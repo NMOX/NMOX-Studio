@@ -4,6 +4,96 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.13.3] - 2026-12-19
+
+**What a real server answered: PostgreSQL's other tables, and an edited
+value that could close its own quote.** 3.13.2 left three questions open
+because no database server was running when it was made (ledger 144).
+They were asked the same day of PostgreSQL 16, MariaDB 11.8 and MongoDB
+7.0 in throwaway containers. One answer was "fine". Two were defects
+that had been in DB Studio since the features were written. *A line that
+says "not measured" is a work order, and a suspicion read from a driver's
+source is not yet a finding: the server said more than the source did.*
+
+### Security
+
+- **An in-grid edit on PostgreSQL could run more than its UPDATE, on a
+  server with `standard_conforming_strings` off.** DB Studio wrote an
+  edited text value as an ordinary literal and left a backslash alone.
+  That is right only while the setting is on. It is a session setting, a
+  server can default it off, and with it off a backslash escapes the
+  quote after it. **Measured on PostgreSQL 16 with the setting off**:
+  the typed value `x\'; DELETE FROM … WHERE id = 2; --` closed the literal
+  early. The UPDATE lost its WHERE and rewrote every row of the table,
+  and the DELETE ran. A value that only ended in a backslash, such as
+  `C:\`, was a syntax error instead of an edit. **Scope**: the setting
+  has been on by default since PostgreSQL 9.1, so this needs a server or
+  a session that turned it off; the value is one you typed or pasted
+  into a cell; Apply shows the statement before it runs. A PostgreSQL
+  value that holds a backslash is now written as an `E''` string with
+  the backslash doubled, which the server reads the same way under
+  either setting. A value with no backslash is the plain literal it
+  always was. 3.13.2 said the in-grid UPDATE uses no `E''` string; from
+  this release it does, read by the pgJDBC that release brought in.
+  `PostgresLiveTest` runs three values through a real server under both
+  settings: one row changes, the value is stored as typed, the other row
+  is untouched.
+
+### Fixed
+
+- **PostgreSQL's partitioned tables, materialized views, foreign tables
+  and temporary tables are in DB Studio's tree.** The tree asked a driver
+  for tables and views. pgJDBC gives each of those four a type of its
+  own, so none was ever listed. For a partitioned table that meant the
+  tree showed `orders_2026` and not `orders`, the table people query.
+  Each is now listed with its kind in grey beside its name, and opens
+  like any table. Only a kind whose columns can be read is shown.
+- **The tree lists tables first and views after.** JDBC orders its answer
+  by the name of the type, which read well while there were two. With
+  more, a foreign table came above every table, and since 3.13.2 a
+  SQLite view came above a full-text table.
+- **A materialized view is refused an in-grid edit as a view.** It has no
+  primary key, so the grid was already read-only, with a sentence about a
+  key it can never have. It now says the result is a view. The same goes
+  for a temporary view.
+
+### Verified
+
+- **The two live MongoDB tests pass on driver 5.17.0**, against MongoDB
+  7.0.50: a read pages past the driver's first batch and leaks no cursor,
+  and Cancel stops the command on the server. Their last recorded run
+  was 3.4.1's, four minor versions of the driver ago.
+- **MariaDB 11.8 was asked the same two questions.** A value with a
+  backslash edits one row and runs nothing else, in either backslash
+  mode. What it does not do is in *Not fixed* below.
+
+### Tests
+
+- `PostgresLiveTest` and `MariaDbLiveTest` join `MongoLiveCursorTest`:
+  each runs only when a system property names a server, and each class
+  comment gives the `docker run` line. CI has no server, so the same
+  decisions are also held without one: the two drivers' own lists of
+  table types are copied into `DbClientSqliteTest`, the literal into
+  `UpdateBuilderTest`, the view rule into `EditGateTest`.
+- Eight mutants, each killed by a named test: one per new kind of table,
+  the order, the view rule, the literal.
+
+### Not fixed
+
+- **MySQL or MariaDB with `NO_BACKSLASH_ESCAPES` stores an edited
+  backslash twice.** DB Studio doubles a backslash for those engines,
+  which is right in the default mode. Measured on MariaDB 11.8 in the
+  other mode: `C:\` is stored as `C:\\`. Nothing breaks out and the grid
+  shows the wrong value after Apply. Ledger 145 has the fix that was not
+  made and why.
+- **A MariaDB temporary table is not in the tree.** The driver lists one
+  when asked and then has no columns for it, so the tree would have
+  gained an entry that opens empty. `MariaDbLiveTest` holds the reason
+  and will fail when it stops being true.
+- Not run: Oracle's MySQL server (MariaDB only, and DB Studio uses one
+  driver for both), an in-grid edit of a foreign table, and the Services
+  window against a PostgreSQL, which lists through the same code.
+
 ## [3.13.2] - 2026-12-19
 
 **A routine bump that was not routine: two security releases, and one
@@ -26856,6 +26946,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.13.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.2...v3.13.3
 [3.13.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.1...v3.13.2
 [3.13.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.12.0...v3.13.0

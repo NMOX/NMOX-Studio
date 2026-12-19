@@ -1589,8 +1589,12 @@ plus named saved queries. **Edit rows in the grid** — single-table,
 primary-keyed results only (the grid tells you *why* when it's
 read-only), and Apply shows you the exact UPDATE statements before
 touching anything. EXPLAIN is a button. Export any grid to CSV or JSON.
-The tree lists a connection's tables and views; a SQLite full-text or
-R-Tree table is there too, with *(virtual table)* beside its name.
+The tree lists a connection's tables first and its views after. A kind
+that is not a plain table says so in grey beside its name: a SQLite
+full-text or R-Tree table is a *(virtual table)*, and on PostgreSQL a
+partitioned table, a foreign table, a temporary table and a materialized
+view are each listed as what they are. A view of any kind is read-only
+in the grid.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
 the connection is ready for the next one.
