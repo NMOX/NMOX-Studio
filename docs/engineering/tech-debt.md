@@ -20,6 +20,38 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.13.2 (2026-12-19)
+
+### 144. What the driver bump did not measure
+
+Three things a database server would answer. None was running when
+3.13.2 was made.
+
+**Which PostgreSQL relations the tree leaves out.** `JdbcCore.listTables`
+asks a driver for the kinds in `SHOWN_TYPES` (TABLE, VIEW, and SQLite's
+VIRTUAL TABLE since 3.13.2). pgJDBC names `PARTITIONED TABLE`,
+`MATERIALIZED VIEW` and `FOREIGN TABLE` as types of their own (read from
+`PgDatabaseMetaData` in 42.7.15), so a partitioned parent or a
+materialized view is probably not in DB Studio's tree, and has probably
+never been. Not measured. To measure: `docker run postgres:16-alpine`,
+create one of each, call `DbClient.listTables()` from a probe test. If
+they are missing, each is one word in `SHOWN_TYPES`, and
+`EditGate` must then say why a materialized view cannot be edited.
+
+**The two live MongoDB tests on driver 5.17.0.** `MongoLiveCursorTest`
+(cursor paging past the first batch, and Cancel killing the operation on
+the server) runs only with `-Dnmox.mongo.live=host:port`. The last run
+the changelog records is 3.4.1's, on driver 5.13.0 against MongoDB
+7.0.43. Four minor versions of the driver have passed since.
+
+**In-grid edits against a PostgreSQL with
+`standard_conforming_strings` off.** `UpdateBuilder` doubles quotes for
+PostgreSQL and leaves a backslash alone, which is right while the setting
+is on (the default since 9.1). With it off, a typed value ending in a
+backslash would escape the closing quote. pgJDBC 42.7.15's notes are
+about exactly this disagreement inside the driver; our own literal has
+the same assumption and it was not probed.
+
 ## Open — added by 3.13.0 (the refresh, 2026-11-13)
 
 ### 143. What the refresh measured and left

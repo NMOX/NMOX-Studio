@@ -4,6 +4,71 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.13.2] - 2026-12-19
+
+**A routine bump that was not routine: two security releases, and one
+change of behaviour that would have taken tables out of DB Studio.**
+Dependabot's pull request 866 moved six versions under the title "Bump
+the maven group", and it was green on all three systems. Read line by
+line, two of its three database drivers are security releases and the
+third changes what a question DB Studio asks is answered with. *A bump
+title is not a changelog, and a green build proves the tests that
+exist.* The six are applied by hand, with the fix the third one needs.
+
+### Security
+
+- **pgJDBC 42.7.14 to 42.7.15** fixes CVE-2026-134841 and
+  CVE-2026-134842: the driver's own reading of JDBC escapes, dollar
+  quotes and `E''` strings could differ from the server's, so text inside
+  a literal could run as SQL, and with `preferQueryMode=simple` a
+  parameter value could. **Reach, measured in this source**: DB Studio
+  sends PostgreSQL only plain statements, never a parameter, never
+  `preferQueryMode`, and a saved connection cannot add a driver option
+  (refused since 3.13.0). The SQL it builds itself, the in-grid UPDATE,
+  uses no escape, dollar quote or `E''` string. What you type in the
+  console is your own SQL either way. The Services window uses this same
+  bundled driver, with whatever URL you gave it there.
+- **MongoDB driver 5.14.0 to 5.17.0.** 5.16.0 fixes CVE-2026-141347:
+  a planted document could make an application load a class it names,
+  through the driver's POJO decoding. **Reach, measured**: DB Studio
+  never asks the driver to decode into a class; it reads `Document`s and
+  renders them. No patch release exists on the 5.14 to 5.16 lines, so
+  nothing was skipped. The four MongoDB jars carry no native library,
+  and their dependency list is the same apart from the version.
+
+### Fixed
+
+- **SQLite's virtual tables stay in DB Studio's tree.** sqlite-jdbc
+  3.55.0.0 gives a full-text (FTS5) or R-Tree table its own JDBC type,
+  `VIRTUAL TABLE`; until then it was a `TABLE`. A caller that asks for
+  tables and views is no longer handed one, and DB Studio asked for
+  exactly those two. Measured on both drivers before the fix: 3.54.1.0
+  lists the FTS5 table, 3.55.0.0 does not. Taken as the bump alone,
+  every full-text table would have left the tree with nothing said. DB
+  Studio now asks each driver which kinds it has and requests the ones
+  the tree shows, so the table is listed with a grey *(virtual table)*
+  beside its name and opens like any other. Three mutants by name.
+
+### Changed
+
+- sqlite-jdbc 3.54.1.0 to 3.55.0.0 (SQLite 3.55.0). It carries the same
+  twenty native libraries, two of them for macOS, so the signing lane
+  sees what it saw.
+- org.json 20260814 to 20261213, through the one root property all eight
+  module copies read.
+- Mockito 5.24.0 to 5.25.0 and maven-surefire-plugin 3.6.1 to 3.7.0
+  (build only). Surefire 3.7.0 starts the test JVM without a shell
+  wrapper; the build is green with it on all three systems.
+
+### Not verified
+
+- The two live MongoDB tests (cursor paging and server-side Cancel
+  against a real server) did not run: they need a server, and none was
+  running here. The driver's other 44 MongoDB tests pass on 5.17.0.
+- Whether PostgreSQL's partitioned tables, materialized views and
+  foreign tables are missing from the tree for the same reason. The
+  driver names each as its own type. Ledger 144 says how to measure it.
+
 ## [3.13.1] - 2026-11-19
 
 **What a command line can prove: the debts in the ledger that needed a
@@ -26772,6 +26837,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.13.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.1...v3.13.2
 [3.13.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.12.0...v3.13.0
 [3.12.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.11.0...v3.12.0
