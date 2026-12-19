@@ -49,6 +49,18 @@ exist.* The six are applied by hand, with the fix the third one needs.
   the tree shows, so the table is listed with a grey *(virtual table)*
   beside its name and opens like any other. Three mutants by name.
 
+- **An edit to `settings.json` or `.editorconfig` could leave the editor
+  on the old margin and indentation.** One file's settings are read from
+  more than one thread, and the read that began first could finish last,
+  putting back an answer read before the edit; nothing asked again until
+  the editor next gained focus. Reads of one file take turns now, so the
+  last read is the answer that stays. Found because `ProjectRulerTest`
+  failed this release's verify, as it had once in November, on branches
+  that never touched it: the platform's own document task resolves every
+  new document off the lane the tests wait on, and a read it began
+  before the test rewrote its settings landed after the test's reset.
+  The reset waits for reads in flight. Two mutants by name.
+
 ### Changed
 
 - sqlite-jdbc 3.54.1.0 to 3.55.0.0 (SQLite 3.55.0). It carries the same
