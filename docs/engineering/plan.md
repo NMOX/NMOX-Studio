@@ -1,5 +1,17 @@
 # The Plan
 
+*Currency addendum 2026-12-19 (3.13.2). One Dependabot pull request,
+read instead of merged. It was green on three systems and titled as
+routine. Two of its three drivers were security releases, and the third
+changed the answer to a question DB Studio asks, which would have taken
+every SQLite full-text table out of the tree. No test covered a virtual
+table, so no lane could say so. The rule the project already had
+(v3.0.2: a bump title is not a changelog; v3.9.0: a dependency whose
+default changes is a product change) now has a third instance and a
+method: for each driver in a bump, read every release between the two
+versions, then ask what our callers assume about each answer that
+changed, and probe it on both versions before fixing anything.*
+
 *Currency addendum 2026-11-19 (3.13.1). The
 first session run from a terminal rather than the desktop app. What it
 taught:

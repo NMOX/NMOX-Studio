@@ -196,6 +196,46 @@ class ShipScriptsGateTest {
                 .isLessThan(indexOfLine(code, "mergeCommit.oid"));
     }
 
+    /**
+     * 3.13.2: {@code gh pr create} printed the new pull request's URL and
+     * then hint lines, {@code | tail -1} took a hint for the answer, and
+     * ship-branch.sh said NO-PR about a pull request that existed. The
+     * script's own extraction line is run here against gh's answers.
+     */
+    @Test
+    @DisplayName("ship-branch.sh finds the pull request's URL anywhere in gh's answer, and none where gh gave none")
+    void shipBranchReadsGhsWholeAnswer() throws Exception {
+        List<String> code = Files.readString(SCRIPTS.resolve("ship-branch.sh")).lines()
+                .filter(l -> !l.stripLeading().startsWith("#")).toList();
+        int create = indexOfLine(code, "gh pr create");
+        assertThat(create).isPositive();
+        assertThat(code.get(create)).as("gh's whole answer is kept").startsWith("OUT=$(").doesNotContain("| tail");
+        String extract = code.get(indexOfLine(code, "URL=$("));
+        assertThat(extract).contains("\"$OUT\"");
+
+        String withHints = "https://github.com/NMOX/NMOX-Studio/pull/867\n"
+                + "hint: if you need to wait for this pull request, use this instead of polling:\n"
+                + "  - See `gh event listen --help` for other event types.";
+        assertThat(extracted(extract, withHints)).isEqualTo("https://github.com/NMOX/NMOX-Studio/pull/867");
+        assertThat(extracted(extract, "Warning: 3 uncommitted changes\n"
+                + "https://github.com/NMOX/NMOX-Studio/pull/12\n")).isEqualTo("https://github.com/NMOX/NMOX-Studio/pull/12");
+        assertThat(extracted(extract, "pull request create failed: GraphQL: No commits between main and x"))
+                .as("no URL, no pull request").isEmpty();
+        assertThat(code.get(indexOfLine(code, "echo NO-PR"))).as("the refusal carries gh's own words")
+                .contains("\"$OUT\"").contains("exit 1");
+    }
+
+    /** Runs the script's URL line with {@code OUT} set, and answers what it put in {@code URL}. */
+    private static String extracted(String urlLine, String ghAnswer) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder("bash", "-c", urlLine + "\nprintf '%s' \"$URL\"");
+        pb.environment().put("OUT", ghAnswer);
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(p.waitFor(20, TimeUnit.SECONDS)).isTrue();
+        return out;
+    }
+
     private static int indexOfLine(List<String> code, String fragment) {
         for (int i = 0; i < code.size(); i++) {
             if (code.get(i).contains(fragment)) {

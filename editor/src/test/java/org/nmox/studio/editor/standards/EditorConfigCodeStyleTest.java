@@ -254,4 +254,98 @@ class EditorConfigCodeStyleTest {
         protected void flushSpi() {
         }
     }
+
+    /**
+     * One file is resolved from more than one thread (this class's lane
+     * for the EDT; inline on the platform's document task and on any other
+     * background asker), and the read that began first could put last. An
+     * answer read before an edit to the settings then replaced the one
+     * read after it. The reader seam holds the first read open while a
+     * second one arrives; under the per-file lock the second waits its
+     * turn, and without it the second finishes first and is overwritten.
+     */
+    @Test
+    @DisplayName("two reads of one file: the read that happened last is the answer that stays")
+    void theLastReadIsTheAnswerThatStays(@TempDir Path dir) throws Exception {
+        java.io.File file = dir.resolve("a.txt").toFile();
+        java.util.concurrent.CountDownLatch firstIsReading = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch letFirstFinish = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        EditorConfigCodeStyle.reader = f -> {
+            if (reads.incrementAndGet() == 1) {
+                firstIsReading.countDown();
+                try {
+                    letFirstFinish.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+                return java.util.Map.of("max_line_length", "100"); // the file as the first read found it
+            }
+            return java.util.Map.of("max_line_length", "72"); // the file as it is now
+        };
+
+        Thread first = new Thread(() -> EditorConfigCodeStyle.propertiesFor(file), "first read");
+        first.setDaemon(true);
+        first.start();
+        assertThat(firstIsReading.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        Thread second = new Thread(() -> EditorConfigCodeStyle.propertiesFor(file), "second read");
+        second.setDaemon(true);
+        second.start();
+        // the second read is either waiting its turn or, were reads
+        // unordered, already done: both are states, not durations
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (second.isAlive() && second.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        letFirstFinish.countDown();
+        first.join(10_000);
+        second.join(10_000);
+
+        assertThat(reads.get()).as("both asked the disk").isEqualTo(2);
+        assertThat(EditorConfigCodeStyle.propertiesFor(file))
+                .as("the answer in memory is the one read last").containsEntry("max_line_length", "72");
+    }
+
+    /**
+     * The tests' own reset has to wait for a read it cannot see on the
+     * lane. A read begun by the platform's document task before a test
+     * rewrote its settings put the old answer back after the clear, and
+     * {@code ProjectRulerTest} read 100 where it had just written 72
+     * (twice in about twenty full builds).
+     */
+    @Test
+    @DisplayName("resetForTest waits for a read in flight, so nothing read before it is in memory after it")
+    void theResetWaitsForAReadInFlight(@TempDir Path dir) throws Exception {
+        java.io.File file = dir.resolve("a.txt").toFile();
+        java.util.concurrent.CountDownLatch reading = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch letItFinish = new java.util.concurrent.CountDownLatch(1);
+        EditorConfigCodeStyle.reader = f -> {
+            reading.countDown();
+            try {
+                letItFinish.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            return java.util.Map.of("max_line_length", "100");
+        };
+        Thread straggler = new Thread(() -> EditorConfigCodeStyle.propertiesFor(file), "a read the lane cannot see");
+        straggler.setDaemon(true);
+        straggler.start();
+        assertThat(reading.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+        Thread reset = new Thread(EditorConfigCodeStyle::resetForTest, "reset");
+        reset.setDaemon(true);
+        reset.start();
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (reset.isAlive() && reset.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        letItFinish.countDown();
+        straggler.join(10_000);
+        reset.join(10_000);
+
+        // the reset restored the real reader, and this folder says nothing
+        assertThat(EditorConfigCodeStyle.propertiesFor(file))
+                .as("what the straggler read is not what is in memory").doesNotContainKey("max_line_length");
+    }
 }

@@ -13,7 +13,9 @@
 #     the marker strings; a substring grep refused clean trees twice);
 #   - the PR title is a quoted ARGUMENT, never a literal spliced into a script
 #     (an apostrophe in "What's New" produced no PR and no error);
-#   - every exit code is checked explicitly (a `| tail` masked a failed rebase).
+#   - every exit code is checked explicitly (a `| tail` masked a failed rebase);
+#   - the PR's URL is read from gh's whole answer, never its last line (gh
+#     appends hints: 3.13.2's PR existed and the script said NO-PR).
 # Usage (from the unit's worktree, on the unit's branch):
 #   scripts/ship-branch.sh <branch> <fork-sha> "<pr title>" <pr-body-file>
 set -u
@@ -68,8 +70,12 @@ fi
 grep -qE '^(<<<<<<< |>>>>>>> )' CHANGELOG.md CLAUDE.md && { echo REAL-MARKERS; exit 1; }
 git log --oneline -3 | cat
 git -c url."git@github.com:".insteadOf="ssh-bypass:" push ssh-bypass:NMOX/NMOX-Studio.git "$BRANCH" 2>&1 | tail -1 || { echo PUSH-FAILED; exit 1; }
-URL=$(gh pr create --head "$BRANCH" --title "$TITLE" --body-file "$BODY" 2>&1 | tail -1)
+# gh can print hint lines after the pull request's URL (seen 2026-12-19).
+# `| tail -1` read a hint as the answer: PR 867 was created and this script
+# said NO-PR (3.13.2). The URL is found anywhere in gh's answer, and when
+# there is none, gh's own last words are printed before the refusal.
+OUT=$(gh pr create --head "$BRANCH" --title "$TITLE" --body-file "$BODY" 2>&1)
+URL=$(printf '%s\n' "$OUT" | grep -oE 'https://github\.com/[^[:space:]]+/pull/[0-9]+' | head -1)
+[ -n "$URL" ] || { printf '%s\n' "$OUT" | tail -5; echo NO-PR; exit 1; }
 echo "$URL"
-PR=$(echo "$URL" | grep -oE 'pull/[0-9]+' | tail -1 | cut -d/ -f2)
-[ -n "$PR" ] || { echo NO-PR; exit 1; }
-echo "PR=$PR"
+echo "PR=${URL##*/}"
