@@ -86,6 +86,34 @@ public final class EditorConfigCodeStyle implements CodeStylePreferences.Provide
     /** The clock; a seam so a test can age an answer without sleeping. */
     static volatile LongSupplier clock = System::currentTimeMillis;
 
+    /** What reads a file's project settings from disk; a seam so a test can hold one read open. */
+    static volatile java.util.function.Function<File, Map<String, String>> reader = ProjectFormatting::propertiesFor;
+
+    /**
+     * One at a time per file (striped): a read and the put of what it read.
+     *
+     * <p>A file is resolved from more than one thread: this class's lane
+     * for the EDT, and inline on whichever background thread asks (the
+     * platform's {@code NbEditorDocument} task reads the indent size of
+     * every document it names). Unordered, the read that STARTED first
+     * could put LAST, so an answer read before an edit to
+     * {@code settings.json} replaced the one read after it, and the editor
+     * kept the old margin until something asked again. Under the lock the
+     * last read is the last put. Stripes, not one lock, so a read hanging
+     * on a dead mount holds up its own stripe and not every file.
+     */
+    private static final Object[] RESOLVE_LOCKS = new Object[16];
+
+    static {
+        for (int i = 0; i < RESOLVE_LOCKS.length; i++) {
+            RESOLVE_LOCKS[i] = new Object();
+        }
+    }
+
+    private static Object lockFor(String key) {
+        return RESOLVE_LOCKS[Math.floorMod(key.hashCode(), RESOLVE_LOCKS.length)];
+    }
+
     /** One file's properties and when they were read. */
     private record Resolved(Map<String, String> props, long at) {
     }
@@ -169,17 +197,20 @@ public final class EditorConfigCodeStyle implements CodeStylePreferences.Provide
 
     private static Map<String, String> resolve(File file, String key) {
         Map<String, String> props;
-        try {
-            props = Map.copyOf(ProjectFormatting.propertiesFor(file));
-        } catch (RuntimeException ex) {
-            // a hostile or broken .editorconfig must not take the editor down with it
-            LOG.log(Level.INFO, "Could not read the formatting settings for " + file, ex);
-            props = Map.of();
+        Resolved before;
+        synchronized (lockFor(key)) {
+            try {
+                props = Map.copyOf(reader.apply(file));
+            } catch (RuntimeException ex) {
+                // a hostile or broken .editorconfig must not take the editor down with it
+                LOG.log(Level.INFO, "Could not read the formatting settings for " + file, ex);
+                props = Map.of();
+            }
+            if (CACHE.size() >= CACHE_CAP) {
+                CACHE.clear();
+            }
+            before = CACHE.put(key, new Resolved(props, clock.getAsLong()));
         }
-        if (CACHE.size() >= CACHE_CAP) {
-            CACHE.clear();
-        }
-        Resolved before = CACHE.put(key, new Resolved(props, clock.getAsLong()));
         // the view read its answer when it was built (or was answered null
         // on the EDT a moment ago): if that answer is no longer the one in
         // memory, the open documents of this file are told to ask again
@@ -295,12 +326,29 @@ public final class EditorConfigCodeStyle implements CodeStylePreferences.Provide
         RP.post(() -> { }).waitFinished();
     }
 
-    /** For the tests: forget every resolved file and restore the clock. */
+    /**
+     * For the tests: forget every resolved file and restore the seams.
+     *
+     * <p>It waits for the lane AND for every read in flight on a thread
+     * the lane cannot see. Without the second wait a read begun by the
+     * platform's document task before a test rewrote its settings file
+     * could put the old answer back after the clear, and the test then
+     * read it as fresh: {@code ProjectRulerTest} failed that way twice in
+     * about twenty full builds (100 where 72 was expected).
+     */
     static void resetForTest() {
         awaitIdle();
+        int waitedFor = 0;
+        for (Object lock : RESOLVE_LOCKS) {
+            synchronized (lock) {
+                waitedFor++; // a resolve that holds this stripe finishes before the clear below
+            }
+        }
+        LOG.log(Level.FINEST, "resetForTest passed {0} stripes", waitedFor);
         CACHE.clear();
         IN_FLIGHT.clear();
         clock = System::currentTimeMillis;
+        reader = ProjectFormatting::propertiesFor;
         tellOpenDocuments = EditorConfigCodeStyle::retellOpenDocuments;
     }
 }
