@@ -187,11 +187,61 @@ class DbClientSqliteTest {
         }
     }
 
+    /**
+     * The two lists are the drivers' own answers, copied from a run against
+     * PostgreSQL 16 (pgJDBC 42.7.15) and MariaDB 11.8 (Connector/J) on
+     * 2026-12-19. Before 3.13.3 the tree asked both for TABLE and VIEW: a
+     * partitioned parent, a materialized view, a foreign table and a
+     * temporary table were not listed, and nothing said so.
+     */
+    @Test
+    @DisplayName("a PostgreSQL or MariaDB driver is asked for every kind that holds or shows rows, and for nothing else")
+    void wantedTypesForTheServerDrivers() {
+        List<String> postgres = List.of("FOREIGN TABLE", "INDEX", "MATERIALIZED VIEW", "PARTITIONED INDEX",
+                "PARTITIONED TABLE", "SEQUENCE", "SYSTEM INDEX", "SYSTEM TABLE", "SYSTEM TOAST INDEX",
+                "SYSTEM TOAST TABLE", "SYSTEM VIEW", "TABLE", "TEMPORARY INDEX", "TEMPORARY SEQUENCE",
+                "TEMPORARY TABLE", "TEMPORARY VIEW", "TYPE", "VIEW");
+        assertThat(JdbcCore.wantedTypes(postgres)).containsExactly("TABLE", "PARTITIONED TABLE",
+                "FOREIGN TABLE", "TEMPORARY TABLE", "VIEW", "MATERIALIZED VIEW", "TEMPORARY VIEW");
+
+        List<String> mariadb = List.of("LOCAL TEMPORARY", "SYSTEM TABLE", "SYSTEM VIEW", "TABLE", "VIEW");
+        assertThat(JdbcCore.wantedTypes(mariadb))
+                .as("LOCAL TEMPORARY is left out on purpose: the driver lists the table and has no columns for it")
+                .containsExactly("TABLE", "VIEW");
+    }
+
+    /**
+     * JDBC orders {@code getTables} by the type's name. With two kinds that
+     * happened to read well (TABLE, VIEW); with more, SQLite's views came
+     * before its full-text tables and PostgreSQL's foreign tables before
+     * every table.
+     */
+    @Test
+    @DisplayName("the tree's order is tables, then views, whatever the kinds are called")
+    void tablesComeBeforeViews(@TempDir Path dir) {
+        try (DbClient client = new DbClient(sqliteSpec(dir.resolve("order.db")), null)) {
+            client.runScript("""
+                    CREATE TABLE z_plain (id INTEGER PRIMARY KEY, body TEXT);
+                    CREATE VIEW a_view AS SELECT * FROM z_plain;
+                    CREATE VIRTUAL TABLE m_notes USING fts5(title);
+                    """, 10);
+
+            assertThat(client.listTables())
+                    .filteredOn(t -> List.of("z_plain", "a_view", "m_notes").contains(t.name()))
+                    .extracting(TableInfo::name).containsExactly("z_plain", "m_notes", "a_view");
+        }
+        assertThat(JdbcCore.shownRank("View ")).as("matched as the driver spells it")
+                .isEqualTo(JdbcCore.shownRank("VIEW")).isGreaterThan(JdbcCore.shownRank("TABLE"));
+        assertThat(JdbcCore.shownRank("SOMETHING NEW")).as("a kind the tree does not know goes last")
+                .isGreaterThan(JdbcCore.shownRank("TEMPORARY VIEW"));
+        assertThat(JdbcCore.shownRank(null)).isEqualTo(JdbcCore.shownRank("SOMETHING NEW"));
+    }
+
     @Test
     @DisplayName("JdbcCore asks only for the table types the driver says it has")
     void wantedTypesFollowTheDriver() {
         assertThat(JdbcCore.wantedTypes(List.of("TABLE", "VIEW", "VIRTUAL TABLE", "SYSTEM TABLE", "GLOBAL TEMPORARY")))
-                .containsExactly("TABLE", "VIEW", "VIRTUAL TABLE");
+                .containsExactly("TABLE", "VIRTUAL TABLE", "VIEW");
         assertThat(JdbcCore.wantedTypes(List.of("TABLE", "VIEW", "SYSTEM TABLE")))
                 .as("a driver with no such type is not asked for it").containsExactly("TABLE", "VIEW");
         assertThat(JdbcCore.wantedTypes(List.of("BASE TABLE", "table ", " View")))

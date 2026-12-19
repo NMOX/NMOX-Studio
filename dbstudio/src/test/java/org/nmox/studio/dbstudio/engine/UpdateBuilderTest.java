@@ -420,16 +420,44 @@ class UpdateBuilderTest {
         assertThat(sql).contains("SET `bio` = 'a\\\\b'");
     }
 
+    /**
+     * Until 3.13.3 a PostgreSQL value kept its backslash in an ordinary
+     * literal, which is right only while standard_conforming_strings is on.
+     * Measured on PostgreSQL 16 with the setting off: the second value
+     * below closed the literal early, the UPDATE lost its WHERE and rewrote
+     * every row, and the DELETE ran. An E'' string with the backslash
+     * doubled reads the same under either setting (PostgresLiveTest).
+     */
     @Test
-    @DisplayName("PostgreSQL/SQLite leave the backslash literal — doubling it would corrupt the value")
-    void postgresBackslashLiteral() {
+    @DisplayName("PostgreSQL: a value with a backslash is an E'' string with the backslash doubled")
+    void postgresBackslashIsAnEscapeString() {
         String pg = UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(), GRID,
                 row("7", "Ann", "30", "1", "hi"), Map.of(4, "C:\\"));
-        assertThat(pg).isEqualTo("UPDATE \"users\" SET \"bio\" = 'C:\\' WHERE \"id\" = 7;");
+        assertThat(pg).isEqualTo("UPDATE \"users\" SET \"bio\" = E'C:\\\\' WHERE \"id\" = 7;");
+
+        String hostile = UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(), GRID,
+                row("7", "Ann", "30", "1", "hi"), Map.of(4, "x\\'; DELETE FROM users; --"));
+        assertThat(hostile).isEqualTo(
+                "UPDATE \"users\" SET \"bio\" = E'x\\\\''; DELETE FROM users; --' WHERE \"id\" = 7;");
+
+        String key = UpdateBuilder.update(DbEngine.POSTGRES, new TableInfo("", "", "paths", "TABLE"),
+                List.of(new ColumnInfo("path", "text", 0, false, true), new ColumnInfo("note", "text", 0, true, false)),
+                List.of("path", "note"), List.of("C:\\tmp", "old"), Map.of(1, "new"));
+        assertThat(key).as("the WHERE's original value is written the same way")
+                .isEqualTo("UPDATE \"paths\" SET \"note\" = 'new' WHERE \"path\" = E'C:\\\\tmp';");
+    }
+
+    @Test
+    @DisplayName("PostgreSQL without a backslash, and SQLite always, keep the plain literal")
+    void plainLiteralsStayPlain() {
+        String pg = UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(), GRID,
+                row("7", "Ann", "30", "1", "hi"), Map.of(4, "it's E'here'"));
+        assertThat(pg).isEqualTo("UPDATE \"users\" SET \"bio\" = 'it''s E''here''' WHERE \"id\" = 7;");
 
         String sqlite = UpdateBuilder.update(DbEngine.SQLITE, USERS, usersColumns(), GRID,
                 row("7", "Ann", "30", "1", "hi"), Map.of(4, "a\\b"));
-        assertThat(sqlite).contains("SET \"bio\" = 'a\\b'");
+        assertThat(sqlite).as("SQLite reads a backslash as itself; doubling it would corrupt the value")
+                .contains("SET \"bio\" = 'a\\b'");
     }
 
     @Test
