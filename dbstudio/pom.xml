@@ -129,12 +129,12 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>42.7.14</version>
+            <version>42.7.15</version>
         </dependency>
         <dependency>
             <groupId>org.xerial</groupId>
             <artifactId>sqlite-jdbc</artifactId>
-            <version>3.54.1.0</version>
+            <version>3.55.0.0</version>
         </dependency>
         <!-- Bundled MongoDB driver (Apache-2, like sqlite-jdbc) — the one
              non-JDBC driver; CouchDB needs none (plain HTTP via the core
@@ -142,7 +142,7 @@
         <dependency>
             <groupId>org.mongodb</groupId>
             <artifactId>mongodb-driver-sync</artifactId>
-            <version>5.14.0</version>
+            <version>5.17.0</version>
         </dependency>
 
         <!-- Quick Search provider (Cmd+I) -->

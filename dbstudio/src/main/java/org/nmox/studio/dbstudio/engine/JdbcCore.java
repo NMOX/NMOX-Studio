@@ -85,19 +85,67 @@ final class JdbcCore {
     }
 
     /**
-     * Tables and views via {@code DatabaseMetaData.getTables}, scoped by
+     * Tables, views and the driver's virtual tables via
+     * {@code DatabaseMetaData.getTables} (see {@link #wantedTypes}), scoped by
      * the caller's catalog and schema pattern (either may be null for
      * "all"). On failure returns what was gathered and logs a WARNING
      * carrying {@code connectionName} — the connect error itself is the
      * backend's {@code open()} return value.
      */
+    /**
+     * The kinds of table the tree shows, in the words JDBC drivers use.
+     * {@code VIRTUAL TABLE} is SQLite's (FTS5, R-Tree), from sqlite-jdbc
+     * 3.55.0.0 on; before that version such a table was a TABLE.
+     */
+    private static final List<String> SHOWN_TYPES = List.of("TABLE", "VIEW", "VIRTUAL TABLE");
+
+    /**
+     * Which table types to ask a driver for: every kind the tree shows
+     * that THIS driver says it has, spelled as the driver spells it.
+     *
+     * <p>{@code getTables} takes types "from the list returned from
+     * getTableTypes", so a type is only asked of a driver that offers it;
+     * a driver that names none gets the two DB Studio has always asked
+     * for. The list is asked each time because the answer belongs to the
+     * driver's version: sqlite-jdbc 3.55.0.0 moved FTS5 and R-Tree tables
+     * out of TABLE into a type of their own, and a fixed
+     * {@code {"TABLE", "VIEW"}} silently stopped listing them.
+     */
+    static String[] wantedTypes(java.util.Collection<String> offered) {
+        List<String> wanted = new ArrayList<>();
+        for (String shown : SHOWN_TYPES) {
+            for (String type : offered) {
+                if (type != null && shown.equalsIgnoreCase(type.trim()) && !wanted.contains(type)) {
+                    wanted.add(type);
+                }
+            }
+        }
+        return wanted.isEmpty() ? new String[]{"TABLE", "VIEW"} : wanted.toArray(String[]::new);
+    }
+
+    /** The driver's own list of table types; empty when it will not say. */
+    private static List<String> offeredTypes(DatabaseMetaData meta) {
+        List<String> offered = new ArrayList<>();
+        try (ResultSet rs = meta.getTableTypes()) {
+            // a driver's vocabulary is a handful of words; the bound is
+            // against one that answers without end
+            while (rs.next() && offered.size() < 64) {
+                offered.add(rs.getString(1));
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "getTableTypes failed; asking for TABLE and VIEW", e);
+            offered.clear();
+        }
+        return offered;
+    }
+
     static List<TableInfo> listTables(Connection connection, String catalog,
             String schemaPattern, String connectionName) {
         List<TableInfo> tables = new ArrayList<>();
         try {
             DatabaseMetaData meta = connection.getMetaData();
             try (ResultSet rs = meta.getTables(catalog, schemaPattern, null,
-                    new String[]{"TABLE", "VIEW"})) {
+                    wantedTypes(offeredTypes(meta)))) {
                 while (rs.next()) {
                     tables.add(new TableInfo(
                             nz(rs.getString("TABLE_CAT")),

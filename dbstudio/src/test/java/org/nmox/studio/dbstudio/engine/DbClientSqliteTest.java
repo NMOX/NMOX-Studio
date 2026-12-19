@@ -152,6 +152,55 @@ class DbClientSqliteTest {
         }
     }
 
+    /**
+     * sqlite-jdbc 3.55.0.0 gave a virtual table its own JDBC type: until
+     * then an FTS5 or R-Tree table was reported as TABLE, and from that
+     * version on a caller that asks for TABLE and VIEW is not handed it.
+     * DB Studio asked for exactly those two, so the bump (a Dependabot
+     * line titled as routine) took every full-text table out of the tree.
+     * Measured on both drivers before the fix: 3.54.1.0 lists
+     * {@code notes} as TABLE; 3.55.0.0 does not list it.
+     */
+    @Test
+    @DisplayName("listTables sees a virtual table, under the driver's own word for it")
+    void listTablesSeesVirtualTables(@TempDir Path dir) {
+        try (DbClient client = new DbClient(sqliteSpec(dir.resolve("fts.db")), null)) {
+            client.runScript("""
+                    CREATE TABLE plain (id INTEGER PRIMARY KEY, body TEXT);
+                    CREATE VIRTUAL TABLE notes USING fts5(title, body);
+                    INSERT INTO notes (title, body) VALUES ('first', 'a note to find');
+                    """, 10);
+
+            List<TableInfo> tables = client.listTables();
+
+            assertThat(tables).extracting(TableInfo::name)
+                    .as("the full-text table is in the tree beside the ordinary one")
+                    .contains("plain", "notes");
+            TableInfo notes = tables.stream().filter(t -> t.name().equals("notes")).findFirst().orElseThrow();
+            assertThat(notes.type()).isEqualTo("VIRTUAL TABLE");
+            assertThat(notes.isView()).as("a virtual table is not a view").isFalse();
+            assertThat(tables.stream().filter(t -> t.name().equals("plain")).findFirst().orElseThrow().type())
+                    .isEqualTo("TABLE");
+            assertThat(tables).extracting(TableInfo::name).as("each table is listed once").doesNotHaveDuplicates();
+            assertThat(client.columns(notes)).extracting(ColumnInfo::name)
+                    .as("and it opens: its columns are read like any table's").contains("title", "body");
+        }
+    }
+
+    @Test
+    @DisplayName("JdbcCore asks only for the table types the driver says it has")
+    void wantedTypesFollowTheDriver() {
+        assertThat(JdbcCore.wantedTypes(List.of("TABLE", "VIEW", "VIRTUAL TABLE", "SYSTEM TABLE", "GLOBAL TEMPORARY")))
+                .containsExactly("TABLE", "VIEW", "VIRTUAL TABLE");
+        assertThat(JdbcCore.wantedTypes(List.of("TABLE", "VIEW", "SYSTEM TABLE")))
+                .as("a driver with no such type is not asked for it").containsExactly("TABLE", "VIEW");
+        assertThat(JdbcCore.wantedTypes(List.of("BASE TABLE", "table ", " View")))
+                .as("matched as the driver spells them, case and padding aside").containsExactly("table ", " View");
+        assertThat(JdbcCore.wantedTypes(List.of()))
+                .as("a driver that names no types gets the question DB Studio has always asked")
+                .containsExactly("TABLE", "VIEW");
+    }
+
     @Test
     @DisplayName("columns() reports names, types, nullability and the primary key")
     void columnsReportTypesAndPrimaryKey(@TempDir Path dir) {

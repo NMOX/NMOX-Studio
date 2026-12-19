@@ -8,7 +8,8 @@ package org.nmox.studio.dbstudio.model;
  * @param catalog the table's catalog, or {@code ""}
  * @param schema  the table's schema, or {@code ""}
  * @param name    the table name
- * @param type    {@code "TABLE"} or {@code "VIEW"} (the JDBC table type)
+ * @param type    the JDBC table type as the driver spells it: {@code "TABLE"},
+ *                {@code "VIEW"}, or SQLite's {@code "VIRTUAL TABLE"}
  */
 public record TableInfo(String catalog, String schema, String name, String type) {
 
