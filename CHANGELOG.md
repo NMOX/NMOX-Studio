@@ -61,6 +61,13 @@ exist.* The six are applied by hand, with the fix the third one needs.
   before the test rewrote its settings landed after the test's reset.
   The reset waits for reads in flight. Two mutants by name.
 
+- **`ship-branch.sh` said NO-PR about a pull request it had just
+  opened.** The GitHub CLI printed hint lines after the new pull
+  request's URL and the script read only the last line. It finds the URL
+  anywhere in the answer now, and prints the CLI's own words when there
+  is none. `ShipScriptsGateTest` runs the script's extraction line
+  against both answers.
+
 ### Changed
 
 - sqlite-jdbc 3.54.1.0 to 3.55.0.0 (SQLite 3.55.0). It carries the same
