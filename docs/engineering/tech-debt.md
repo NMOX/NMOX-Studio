@@ -56,6 +56,21 @@ answers "which table" with a catalog query of its own per result. The
 PostgreSQL one is asked only for a single-table SELECT. None is timed
 against a slow link.
 
+**Not seen on screen: RUN, a grid edit, the Apply preview.** The walk
+of the assembled app (MariaDB 11.8 and PostgreSQL 16, a throwaway
+profile, no keychain) connected, showed tables before views, opened
+`a_b` with its own two columns beside an `a1b`, and typed into the
+console. It could not press RUN. RUN is enabled by a connection selected
+in the tree, and from a background session a tree row can be expanded
+but not selected: an accessibility press opens the row, a keystroke is
+not delivered, and a Quick Search result cannot be activated. So the
+*(temporary table)* label, the read-only reasons in the status line and
+the statement in the Apply preview were not photographed. The gate, the
+statement and the stored value are held by the live tests through the
+same calls the window makes. The window's wiring of them is held by the
+compiler alone: the form of `EditGate.decide` without the backslash mode
+is package-private, so the window cannot call it.
+
 **Not run.** The Services *window* driven by hand against a PostgreSQL:
 the backend under it was run through the platform's Database Explorer
 API (`PostgresLiveTest.aServicesConnectionBehavesTheSame`), the window

@@ -56,14 +56,20 @@ result itself.*
   was another table's, with that table's type. The same list arms
   in-grid edits. The name is now escaped with the driver's own escape
   character, and so is the schema a Services connection lists.
-- **A column the query renamed could stand in for the key.** The gate
-  matched a grid column to a table column by its label, so `SELECT
-  owner_id AS id, note FROM memberships` addressed an edit of `note` by
-  the owner's number, which is another row. Read from the code, not
-  seen in the wild. A select list that gives a value the name of one of
-  the table's own columns now makes the grid read-only, with the column
-  named. A column selected under its own name (`id AS id`, `u.id AS
-  id`) and a rename to a name the table does not have are unaffected.
+- **A column that only had the key's name could stand in for the key.**
+  The gate matched a grid column to a table column by its label. A
+  query can put another value under that label: `SELECT owner_id AS id,
+  note FROM memberships` addressed an edit of `note` by the owner's
+  number, which is another row, and PostgreSQL labels `length(body)` as
+  `length`, which a table can also have as a column. Read from the
+  code, not seen in the wild. Now a select list that gives a value the
+  name of one of the table's own columns makes the grid read-only (an
+  `AS name`, a bare trailing name, and on MySQL, MariaDB and SQLite a
+  string alias), and so does a column the driver says no table gave
+  when its label is one of the table's columns. The refusal names the
+  column: *the id shown here is not the id column of the table*. A
+  column selected under its own name (`id AS id`, `u.id AS id`) and a
+  computed column under a name the table does not have are unaffected.
 - **MySQL and MariaDB under `NO_BACKSLASH_ESCAPES` stored an edited
   backslash twice** (ledger 145). `C:\` became `C:\\`. The gate now
   reads the session's `sql_mode` when it arms an edit, one round trip,
@@ -105,8 +111,8 @@ result itself.*
   MySQL). `PostgresLiveTest` has six tests. The same decisions are held
   where CI can run them, with the real SQLite driver and the drivers'
   recorded answers: `ResultOriginTest`, `UpdateBuilderTargetTest`,
-  `SelectRenamesTest`, `EditGateTest`. Twenty-seven mutants
-  by name, each caught: twenty-four by a test CI runs, three only by a
+  `SelectRenamesTest`, `EditGateTest`. Thirty-one mutants
+  by name, each caught: twenty-eight by a test CI runs, three only by a
   live test (a hidden temporary table, the `SHOW COLUMNS` route, a
   Services schema read as a pattern).
 
@@ -118,8 +124,15 @@ result itself.*
   row, with nothing else run (`aModeThatChangedBeforeApply` measures
   both). Apply reloads the grid, so it shows.
 - Apply does not yet refuse a statement that changed more than one row.
+- **The walk stopped at RUN.** In the assembled app, against MariaDB
+  11.8 and PostgreSQL 16, the tree connected, listed tables before
+  views and opened `a_b` with its own two columns. RUN needs a
+  connection selected in the tree, and a background session can open a
+  tree row but not select one. The grid edit and the Apply preview were
+  not seen on screen. The live tests make the same calls the window
+  makes.
 - The Services *window* was not driven by hand, and no driver but the
-  bundled ones was tried through it. Both are in ledger 146.
+  bundled ones was tried through it. All of this is in ledger 146.
 
 ## [3.13.3] - 2026-12-19
 

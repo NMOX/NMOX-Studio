@@ -1600,10 +1600,12 @@ query on it still gets a grid you can edit.
 An edit is written to the table the rows came from. The server says
 which one, by schema on PostgreSQL and by database on MySQL and MariaDB,
 so two tables of one name are never confused; when the server does not
-say, the grid is read-only and tells you so. A query that renames a
-value to the name of one of the table's own columns (`SELECT owner_id AS
-id …`) is read-only for the same reason: the grid could no longer tell
-which row is which. A backslash you type is stored as one backslash,
+say, the grid is read-only and tells you so. A query that puts another
+value under the name of one of the table's own columns (`SELECT owner_id
+AS id …`, or PostgreSQL's `length(body)` beside a column called
+`length`) is read-only too, and names the column: the grid could no
+longer tell which value belongs to the table. A backslash you type is
+stored as one backslash,
 whichever way a MySQL or MariaDB session is set to read them.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
