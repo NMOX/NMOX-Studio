@@ -85,6 +85,22 @@ public final class UpdateBuilder {
     public static String update(DbEngine engine, TableInfo table, List<ColumnInfo> columns,
             List<String> columnNames, List<String> originalRow,
             Map<Integer, String> editedByColumnIndex) {
+        return update(engine, table, columns, columnNames, originalRow, editedByColumnIndex, true);
+    }
+
+    /**
+     * The same statement for a session whose reading of a backslash is
+     * known.
+     *
+     * @param backslashEscapes MySQL and MariaDB only: true when the session
+     *                         reads a backslash in a string literal as an
+     *                         escape (the default), false under
+     *                         {@code NO_BACKSLASH_ESCAPES} or when the server
+     *                         would not say. Other engines ignore it.
+     */
+    public static String update(DbEngine engine, TableInfo table, List<ColumnInfo> columns,
+            List<String> columnNames, List<String> originalRow,
+            Map<Integer, String> editedByColumnIndex, boolean backslashEscapes) {
         if (engine.kind() != DbEngine.Kind.SQL) {
             throw new IllegalArgumentException(engine.displayName()
                     + " is a document engine — in-grid SQL editing applies to SQL engines only.");
@@ -121,7 +137,7 @@ public final class UpdateBuilder {
                         + " (the key is what addresses the row being updated).");
             }
             sets.add(SqlDialect.quote(quote, column.name()) + " = "
-                    + render(engine, column, edit.getValue()));
+                    + render(engine, column, edit.getValue(), backslashEscapes));
         }
 
         // WHERE — every PK column, original values, grid order
@@ -136,7 +152,8 @@ public final class UpdateBuilder {
                 throw new IllegalArgumentException("Primary key column " + pk.name()
                         + " reads NULL in this row — the row cannot be addressed safely.");
             }
-            wheres.add(SqlDialect.quote(quote, pk.name()) + " = " + render(engine, pk, original));
+            wheres.add(SqlDialect.quote(quote, pk.name()) + " = "
+                    + render(engine, pk, original, backslashEscapes));
         }
         for (ColumnInfo pk : pkColumns) {
             if (indexOfIgnoreCase(columnNames, pk.name()) < 0) {
@@ -146,7 +163,7 @@ public final class UpdateBuilder {
             }
         }
 
-        return "UPDATE " + SqlDialect.qualifiedTable(engine, table)
+        return "UPDATE " + SqlDialect.editTarget(engine, table)
                 + " SET " + String.join(", ", sets)
                 + " WHERE " + String.join(" AND ", wheres) + ";";
     }
@@ -156,6 +173,10 @@ public final class UpdateBuilder {
      * Package-visible for tests; {@code null} renders the NULL keyword.
      */
     static String render(DbEngine engine, ColumnInfo column, String value) {
+        return render(engine, column, value, true);
+    }
+
+    static String render(DbEngine engine, ColumnInfo column, String value, boolean backslashEscapes) {
         if (value == null) {
             return "NULL";
         }
@@ -182,7 +203,43 @@ public final class UpdateBuilder {
         if (engine == DbEngine.POSTGRES && value.indexOf('\\') >= 0) {
             return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
         }
+        boolean mySqlFamily = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;
+        if (mySqlFamily && !backslashEscapes && value.indexOf('\\') >= 0) {
+            return withoutBackslashLiterals(value);
+        }
         return "'" + escapeStringLiteral(engine, value) + "'";
+    }
+
+    /** One backslash, written so that no literal holds one. */
+    private static final String BACKSLASH = "CHAR(92 USING utf8mb4)";
+
+    /**
+     * A MySQL or MariaDB value that holds a backslash, written with no
+     * backslash inside any literal: {@code C:\Users} becomes
+     * {@code CONCAT('C:', CHAR(92 USING utf8mb4), 'Users')}. Both readings
+     * of a backslash store exactly the typed value (measured on MariaDB
+     * 11.8 and MySQL 8.4 under four modes, into a utf8mb4 and a latin1
+     * column), so it is what is written whenever the session is not known
+     * to be in the default mode. {@code USING} matters: a bare
+     * {@code CHAR(92)} or {@code 0x5C} is a binary string, the whole
+     * {@code CONCAT} becomes binary, and a latin1 column then stores an
+     * {@code é} as its two UTF-8 bytes (measured).
+     */
+    private static String withoutBackslashLiterals(String value) {
+        List<String> parts = new ArrayList<>();
+        int from = 0;
+        for (int i = 0; i <= value.length(); i++) {
+            if (i == value.length() || value.charAt(i) == '\\') {
+                if (i > from) {
+                    parts.add("'" + value.substring(from, i).replace("'", "''") + "'");
+                }
+                if (i < value.length()) {
+                    parts.add(BACKSLASH);
+                }
+                from = i + 1;
+            }
+        }
+        return "CONCAT(" + String.join(", ", parts) + ")";
     }
 
     /**
@@ -208,9 +265,14 @@ public final class UpdateBuilder {
      * way under either setting. A value with no backslash stays the plain
      * literal it always was.
      *
-     * <p>Not closed: MySQL and MariaDB under {@code NO_BACKSLASH_ESCAPES}
-     * store the doubled backslash as two (measured on MariaDB 11.8, no
-     * break-out, a wrong value). Debt ledger 145.
+     * <p>MySQL and MariaDB have the mirror of that setting:
+     * {@code sql_mode=NO_BACKSLASH_ESCAPES} makes a backslash ordinary, and
+     * a doubled one was then stored as two (measured on MariaDB 11.8 for
+     * 3.13.3, a wrong value, no break-out). There is no literal those two
+     * read the same way in both modes, so the gate reads the mode when it
+     * arms the edit, and a value that holds a backslash reaches this
+     * method only when the session is known to be in the default mode.
+     * Otherwise {@link #withoutBackslashLiterals} writes it (3.13.4).
      */
     private static String escapeStringLiteral(DbEngine engine, String value) {
         boolean backslashEscapes = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;

@@ -61,4 +61,26 @@ public final class SqlDialect {
     public static String qualifiedTable(DbEngine engine, TableInfo table) {
         return qualifiedTable(identifierQuote(engine), table);
     }
+
+    /**
+     * The table an in-grid edit writes to, named so the statement cannot
+     * reach another one.
+     *
+     * <p>MySQL and MariaDB have no schema inside a database; the database
+     * is the qualifier, and the drivers report it as the catalog. A bare
+     * {@code `acct`} is resolved in whatever database the session is in
+     * when Apply runs, which a {@code USE} in the console can have changed
+     * since the grid loaded. So the edit names the database the rows came
+     * from. Every other engine qualifies with the schema, as
+     * {@link #qualifiedTable(DbEngine, TableInfo)} does.
+     */
+    public static String editTarget(DbEngine engine, TableInfo table) {
+        String quote = identifierQuote(engine);
+        boolean databaseIsTheQualifier = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;
+        String catalog = table.catalog();
+        if (databaseIsTheQualifier && catalog != null && !catalog.isBlank()) {
+            return quote(quote, catalog) + "." + quote(quote, table.name());
+        }
+        return qualifiedTable(quote, table);
+    }
 }

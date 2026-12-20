@@ -2,6 +2,7 @@ package org.nmox.studio.dbstudio.engine;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.DbEngine;
@@ -27,12 +28,20 @@ import org.openide.util.NbBundle.Messages;
  *       single-table SELECT (this naturally rejects {@code EXPLAIN}
  *       output, joins, aggregates, unions — anything whose rows don't
  *       map one-to-one onto table rows);</li>
+ *   <li>the gate can name the exact table the rows came from. On
+ *       PostgreSQL, MySQL and MariaDB that is what the driver reported
+ *       for the result itself ({@link QueryResult#origin}), never a
+ *       table of the same name looked up from the statement's text
+ *       (see {@link #target});</li>
  *   <li>the table is a base table, not a view (when the connection's
  *       container list can tell);</li>
  *   <li>the table's metadata is reachable and shows at least one
  *       primary-key column;</li>
  *   <li>every primary-key column appears in the result grid (the
- *       original key values are what address each row).</li>
+ *       original key values are what address each row);</li>
+ *   <li>the statement renames nothing onto the name of a real column
+ *       ({@link SimpleSelectParser#renamedColumns}): a grid column is
+ *       matched to a table column by its label.</li>
  * </ul>
  *
  * <p>Pure: metadata access is injected as a function, so the decision
@@ -48,7 +57,10 @@ import org.openide.util.NbBundle.Messages;
     "EditGate_isAView=Read-only \u2014 {0} is a view",
     "EditGate_noColumnMetadata=Read-only \u2014 no column metadata for {0}",
     "EditGate_noPrimaryKey=Read-only \u2014 no primary key on {0}",
-    "EditGate_pkNotInResult=Read-only \u2014 primary key column {0} not in the result (SELECT * always works)"
+    "EditGate_pkNotInResult=Read-only \u2014 primary key column {0} not in the result (SELECT * always works)",
+    // 3.13.4: the two refusals that keep an edit on the row it was typed into
+    "EditGate_tableNotConfirmed=Read-only \u2014 the server did not say which table named {0} these rows came from",
+    "EditGate_renamedOntoColumn=Read-only \u2014 the {0} shown here is not the {0} column of the table"
 })
 public final class EditGate {
 
@@ -92,8 +104,23 @@ public final class EditGate {
      *                   {@code backend::columns}; called at most once,
      *                   never for document engines
      */
-    public static Decision decide(DbEngine engine, DbEngine.Kind kind, QueryResult result,
+    static Decision decide(DbEngine engine, DbEngine.Kind kind, QueryResult result,
             List<TableInfo> containers, Function<TableInfo, List<ColumnInfo>> columnsOf) {
+        return decide(engine, kind, result, containers, columnsOf, () -> true);
+    }
+
+    /**
+     * The same decision for a backend that can say how its session reads
+     * a backslash.
+     *
+     * @param backslashEscapes typically {@code backend::backslashEscapes};
+     *                         asked at most once, of MySQL and MariaDB
+     *                         only, and only for a grid that every other
+     *                         rule has already let through
+     */
+    public static Decision decide(DbEngine engine, DbEngine.Kind kind, QueryResult result,
+            List<TableInfo> containers, Function<TableInfo, List<ColumnInfo>> columnsOf,
+            BooleanSupplier backslashEscapes) {
         if (result == null || !result.isResultSet()) {
             return Decision.readOnly(Bundle.EditGate_notAResultGrid());
         }
@@ -107,7 +134,12 @@ public final class EditGate {
         if (parsed.isEmpty()) {
             return Decision.readOnly(Bundle.EditGate_notSingleTableSelect());
         }
-        TableInfo table = resolve(parsed.get(), containers);
+        TableInfo table = target(engine, parsed.get(), result.origin(), containers);
+        if (table == null) {
+            String written = parsed.get();
+            return Decision.readOnly(Bundle.EditGate_tableNotConfirmed(
+                    written.substring(written.lastIndexOf('.') + 1)));
+        }
         if (table.isView()) {
             return Decision.readOnly(Bundle.EditGate_isAView(table.name()));
         }
@@ -124,16 +156,105 @@ public final class EditGate {
                 return Decision.readOnly(Bundle.EditGate_pkNotInResult(pk.name()));
             }
         }
-        return new Decision(new EditSession(result, table, columns), null);
+        for (String renamed : SimpleSelectParser.renamedColumns(result.statement())) {
+            for (ColumnInfo column : columns) {
+                if (column.name().equalsIgnoreCase(renamed)) {
+                    return Decision.readOnly(Bundle.EditGate_renamedOntoColumn(column.name()));
+                }
+            }
+        }
+        // and a value the query computed, under a label the table also has:
+        // PostgreSQL labels length(body) as "length"
+        if (result.origin() != null) {
+            for (int position : result.origin().computed()) {
+                if (position < 0 || position >= result.columnNames().size()) {
+                    continue;
+                }
+                String label = result.columnNames().get(position);
+                for (ColumnInfo column : columns) {
+                    if (column.name().equalsIgnoreCase(label)) {
+                        return Decision.readOnly(Bundle.EditGate_renamedOntoColumn(column.name()));
+                    }
+                }
+            }
+        }
+        boolean mySqlFamily = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;
+        return new Decision(new EditSession(result, table, columns,
+                !mySqlFamily || backslashEscapes.getAsBoolean()), null);
     }
 
     /**
-     * The parsed table reference resolved against the connection's
-     * known containers (name, and schema when the reference is
-     * qualified, both case-insensitively) — that recovers the real
-     * catalog/schema/type. When the containers don't know it (cache
-     * cold, exotic qualification) a plain lookup key is synthesized;
-     * JDBC metadata treats its blank catalog/schema as wildcards.
+     * The table an edit of this grid would write to, or null when the
+     * gate cannot be sure which table that is.
+     *
+     * <p>A name in a statement is resolved by the server: by PostgreSQL's
+     * {@code search_path}, by a temporary table that hides a real one, by
+     * the database a MySQL session is in. Looking the name up in the
+     * connection's own list finds A table of that name. Measured before
+     * 3.13.4, every case with one cell edited: on PostgreSQL 16, with
+     * {@code acct} in two schemas, Apply rewrote the row of the table the
+     * grid had NOT shown, and the same with a temporary {@code acct} over
+     * a real one; on MariaDB 11.8 and MySQL 8.4, {@code SELECT * FROM
+     * otherdb.acct}, a session moved by {@code USE}, and a keyless
+     * temporary copy each took the key of the same-named table in the
+     * connection's database and rewrote two rows; on SQLite an attached
+     * database's table did the same. So:
+     * <ul>
+     *   <li><b>PostgreSQL</b> takes the schema and table the driver
+     *       reported for the result. No schema reported, or a table other
+     *       than the one the statement names: no edit.</li>
+     *   <li><b>MySQL and MariaDB</b> take the database and table the driver
+     *       reported, by the same rule. Among entries of that name in that
+     *       database a temporary one wins, as it does on the server.</li>
+     *   <li><b>SQLite</b>'s driver reports no schema, and needs none: a
+     *       bare name is read by the same rule a query uses, and a name
+     *       written with its schema keeps it, so
+     *       {@code JdbcCore.columns} reads that schema's table.</li>
+     * </ul>
+     */
+    static TableInfo target(DbEngine engine, String parsedName, TableOrigin origin,
+            List<TableInfo> containers) {
+        if (engine == DbEngine.SQLITE) {
+            return resolve(parsedName, containers);
+        }
+        String name = parsedName.substring(parsedName.lastIndexOf('.') + 1);
+        if (origin == null || !origin.table().equalsIgnoreCase(name)) {
+            return null;
+        }
+        if (engine == DbEngine.POSTGRES) {
+            if (origin.schema().isBlank()) {
+                return null;
+            }
+            for (TableInfo container : containers) {
+                if (container.name().equals(origin.table()) && origin.schema().equals(container.schema())) {
+                    return container;
+                }
+            }
+            return new TableInfo(origin.catalog(), origin.schema(), origin.table(), "TABLE");
+        }
+        if (origin.catalog().isBlank()) {
+            return null;
+        }
+        TableInfo found = null;
+        for (TableInfo container : containers) {
+            if (container.name().equalsIgnoreCase(origin.table())
+                    && origin.catalog().equalsIgnoreCase(container.catalog())
+                    && (found == null || (container.isTemporary() && !found.isTemporary()))) {
+                found = container;
+            }
+        }
+        return found != null ? found : new TableInfo(origin.catalog(), "", origin.table(), "TABLE");
+    }
+
+    /**
+     * SQLite's lookup, where the driver reports no schema and the name as
+     * written is all there is: the parsed reference resolved against the
+     * connection's known containers (name, and schema when the reference
+     * is qualified, both case-insensitively), which recovers the real
+     * type. When the containers don't know it (cache cold, an attached
+     * database) a lookup key is synthesized that keeps the schema as
+     * written; {@code JdbcCore.columns} reads that schema's own table.
+     * The server engines do not come here: see {@link #target}.
      */
     static TableInfo resolve(String parsedName, List<TableInfo> containers) {
         int dot = parsedName.lastIndexOf('.');

@@ -773,7 +773,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 List<TableInfo> containers =
                         containerCache.getOrDefault(spec.id(), List.of());
                 decision = EditGate.decide(spec.engine(), backend.kind(), result,
-                        containers, backend::columns);
+                        containers, backend::columns, backend::backslashEscapes);
             }
             tabs.add(new TabContent(result, decision));
         }
@@ -2862,8 +2862,8 @@ public final class DbStudioTopComponent extends TopComponent {
             } else if (userObject instanceof ServicesBranch) {
                 setText(Bundle.DbStudioTopComponent_servicesBranch());
             } else if (userObject instanceof TableInfo info) {
-                String kind = info.type() == null || "TABLE".equalsIgnoreCase(info.type())
-                        ? "" : " <font color='#8a8a8a'>(" + esc(info.type().toLowerCase(java.util.Locale.ROOT)) + ")</font>";
+                String kind = info.kindLabel().isEmpty()
+                        ? "" : " <font color='#8a8a8a'>(" + esc(info.kindLabel()) + ")</font>";
                 setText("<html>" + esc(info.name()) + kind + "</html>");
             } else if (userObject instanceof ColumnInfo column) {
                 setText("<html>" + esc(column.name())

@@ -219,6 +219,12 @@ public final class DbClient implements DbBackend {
         return JdbcCore.columns(connection, table);
     }
 
+    /** See {@link DbBackend#backslashEscapes()}; "no" when the connection will not open. */
+    @Override
+    public synchronized boolean backslashEscapes() {
+        return open() == null && JdbcCore.backslashEscapes(connection);
+    }
+
     /**
      * Splits the script with {@link SqlSplitter} and executes every
      * statement in order on the held connection (opening it first if

@@ -4,6 +4,136 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.13.4] - 2026-12-20
+
+**The table the rows came from.** Ledger 145 held two measured defects
+in DB Studio and a list of things 3.13.3 had not run. Both defects are
+fixed. The list was then run, against PostgreSQL 16, MariaDB 11.8,
+MySQL 8.4 and MongoDB 8.0 in throwaway containers, and running it found
+two defects older and worse than the two the ledger named. An in-grid
+edit could be written to a table the grid was not showing, and a table
+could be described with another table's columns. *The gate asked the
+tree which table a name meant. The server had already said, in the
+result itself.*
+
+### Fixed
+
+- **An in-grid edit could change rows of a table the grid was not
+  showing.** To arm an edit DB Studio read the table's name out of the
+  statement and looked the name up in its own list. A name is not a
+  table. **Measured, one cell edited each time:**
+  - *PostgreSQL 16.* With `acct` in two schemas, `SELECT * FROM acct`
+    showed the row the search path reaches and Apply rewrote the row of
+    the other schema's `acct`. With a temporary `acct` over a real one,
+    the grid showed the temporary row and Apply rewrote the real table.
+  - *MariaDB 11.8 and MySQL 8.4.* `SELECT * FROM other_db.acct`, the
+    same query after `USE other_db`, and a temporary copy with no key
+    over a real table were each addressed by the key of the `acct` in
+    the connection's own database. Two rows were rewritten.
+  - *SQLite.* A table in an attached database (`other.acct`) was
+    addressed by the key of `main.acct`. Two rows were rewritten.
+
+  **Scope**: it needs two tables of one name that a single connection
+  can reach, and Apply showed the statement before it ran. On
+  PostgreSQL that statement named the wrong schema in plain sight. On
+  the others the name was bare and looked right. **Now** every result
+  carries the table its driver says the rows came from
+  (`QueryResult.origin`, read from the result's own metadata), and the
+  gate describes exactly that table: by schema on PostgreSQL, by
+  database on MySQL and MariaDB. When the driver names no table, or a
+  different one, the grid is read-only and says *the server did not say
+  which table named acct these rows came from*. The UPDATE on MySQL and
+  MariaDB now names the database (`` UPDATE `shop`.`orders` ``), so it
+  holds when the session has moved since the grid loaded. SQLite reads
+  a table named with its schema through `pragma_table_info(table,
+  schema)`. A temporary table on MySQL or MariaDB is read with `SHOW
+  COLUMNS`, which sees the table a query sees.
+- **A table with an underscore in its name was described with other
+  tables' columns.** JDBC reads the table name it is handed as a LIKE
+  pattern, where `_` is any one character. **Measured on all four SQL
+  engines**: with `a_b`, `a1b` and `a%b` in one schema, opening `a_b` in
+  the tree showed five columns from three tables, and the first `id`
+  was another table's, with that table's type. The same list arms
+  in-grid edits. The name is now escaped with the driver's own escape
+  character, and so is the schema a Services connection lists.
+- **A column that only had the key's name could stand in for the key.**
+  The gate matched a grid column to a table column by its label. A
+  query can put another value under that label: `SELECT owner_id AS id,
+  note FROM memberships` addressed an edit of `note` by the owner's
+  number, which is another row, and PostgreSQL labels `length(body)` as
+  `length`, which a table can also have as a column. Read from the
+  code, not seen in the wild. Now a select list that gives a value the
+  name of one of the table's own columns makes the grid read-only (an
+  `AS name`, a bare trailing name, and on MySQL, MariaDB and SQLite a
+  string alias), and so does a column the driver says no table gave
+  when its label is one of the table's columns. The refusal names the
+  column: *the id shown here is not the id column of the table*. A
+  column selected under its own name (`id AS id`, `u.id AS id`) and a
+  computed column under a name the table does not have are unaffected.
+- **MySQL and MariaDB under `NO_BACKSLASH_ESCAPES` stored an edited
+  backslash twice** (ledger 145). `C:\` became `C:\\`. The gate now
+  reads the session's `sql_mode` when it arms an edit, one round trip,
+  only for these two engines and only for a grid that is otherwise
+  editable. In the default mode the statement is the one it always was.
+  In the other mode a value that holds a backslash is written with no
+  backslash inside any literal: `CONCAT('C:', CHAR(92 USING utf8mb4))`.
+  That form stores the typed value under either mode, into a `utf8mb4`
+  and a `latin1` column alike (measured on both servers under four
+  modes), so a mode that could not be read gets it too.
+
+### Changed
+
+- **A MariaDB temporary table is in the tree**, marked *(temporary
+  table)*, between the tables and the views (ledger 145). 3.13.3 left
+  the kind out because the driver lists the table and has no columns
+  for it. The columns are now read from the server. MySQL 8.4 keeps a
+  temporary table out of every catalog, so the tree cannot list one. A
+  query on it still gets a grid that knows its key and takes an edit.
+- **On PostgreSQL, MySQL and MariaDB a grid is editable only when the
+  driver names the table.** The bundled drivers do for a plain
+  single-table SELECT. A Services connection through a driver that
+  reports nothing, or reports an alias, is read-only and says why. The
+  two new refusals are in all fifteen languages.
+
+### Verified
+
+- **What ledger 145 listed as not run, run.** Oracle's MySQL server
+  (8.4.13): every live test MariaDB passes, MySQL passes, through the
+  same MariaDB Connector/J 4.0.0. A PostgreSQL temporary table takes an
+  in-grid edit, addressed by its own `pg_temp` schema. A PostgreSQL
+  foreign table is read-only because it has no key, and says so. The
+  two live MongoDB tests pass against MongoDB 8.0.40. A Services
+  connection to PostgreSQL, made through the platform's Database
+  Explorer API with the bundled driver, lists the same kinds in the
+  same order, opens each, and edits the table its rows came from.
+- **Tests.** `MariaDbLiveTest` and the new `MySqlLiveTest` share one
+  body (`MySqlFamilyLive`; `-Dnmox.mysql.live=host:port` names a
+  MySQL). `PostgresLiveTest` has six tests. The same decisions are held
+  where CI can run them, with the real SQLite driver and the drivers'
+  recorded answers: `ResultOriginTest`, `UpdateBuilderTargetTest`,
+  `SelectRenamesTest`, `EditGateTest`. Thirty-one mutants
+  by name, each caught: twenty-eight by a test CI runs, three only by a
+  live test (a hidden temporary table, the `SHOW COLUMNS` route, a
+  Services schema read as a pattern).
+
+### Not fixed, not run
+
+- A `sql_mode` that changes between the moment a grid loads and Apply.
+  A statement written for "no backslash escapes" is right in both
+  modes. The other crossing still stores the backslash twice, in one
+  row, with nothing else run (`aModeThatChangedBeforeApply` measures
+  both). Apply reloads the grid, so it shows.
+- Apply does not yet refuse a statement that changed more than one row.
+- **The walk stopped at RUN.** In the assembled app, against MariaDB
+  11.8 and PostgreSQL 16, the tree connected, listed tables before
+  views and opened `a_b` with its own two columns. RUN needs a
+  connection selected in the tree, and a background session can open a
+  tree row but not select one. The grid edit and the Apply preview were
+  not seen on screen. The live tests make the same calls the window
+  makes.
+- The Services *window* was not driven by hand, and no driver but the
+  bundled ones was tried through it. All of this is in ledger 146.
+
 ## [3.13.3] - 2026-12-19
 
 **What a real server answered: PostgreSQL's other tables, and an edited
@@ -26954,6 +27084,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.13.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.3...v3.13.4
 [3.13.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.2...v3.13.3
 [3.13.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.1...v3.13.2
 [3.13.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.0...v3.13.1

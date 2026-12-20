@@ -107,13 +107,18 @@ final class JdbcCore {
      * showed its partitions and not the parent.
      *
      * <p>A kind is shown only if its columns can be read. MariaDB's
-     * {@code LOCAL TEMPORARY} was measured too (MariaDB 11.8): the driver
-     * lists a temporary table and then has no columns for it, so the tree
-     * would have gained an entry that opens empty. It stays out, on
-     * purpose (debt ledger 145).
+     * {@code LOCAL TEMPORARY} is the measured case (MariaDB 11.8): the
+     * driver lists a temporary table and then has no columns for it, so
+     * 3.13.3 left the kind out rather than show an entry that opened
+     * empty. It is in since 3.13.4, because {@link #columns} now reads a
+     * temporary table's columns from the server itself
+     * ({@code SHOW COLUMNS}). Oracle's MySQL offers the same word and
+     * lists nothing under it (MySQL 8.4): a temporary table there is in
+     * no catalog a driver can read.
      */
     private static final List<String> SHOWN_TYPES = List.of(
             "TABLE", "PARTITIONED TABLE", "VIRTUAL TABLE", "FOREIGN TABLE", "TEMPORARY TABLE",
+            "LOCAL TEMPORARY",
             "VIEW", "MATERIALIZED VIEW", "TEMPORARY VIEW");
 
     /** Where a driver's type sits in the tree: its place in {@link #SHOWN_TYPES}, unknown kinds last. */
@@ -171,7 +176,8 @@ final class JdbcCore {
         List<TableInfo> tables = new ArrayList<>();
         try {
             DatabaseMetaData meta = connection.getMetaData();
-            try (ResultSet rs = meta.getTables(catalog, schemaPattern, null,
+            // the schema is one schema's name, never a pattern: see literalPattern
+            try (ResultSet rs = meta.getTables(catalog, literalPattern(meta, schemaPattern), null,
                     wantedTypes(offeredTypes(meta)))) {
                 while (rs.next()) {
                     tables.add(new TableInfo(
@@ -195,20 +201,58 @@ final class JdbcCore {
      * Columns of one table via {@code getColumns} cross-referenced with
      * {@code getPrimaryKeys}. Same failure contract as
      * {@link #listTables}.
+     *
+     * <p>Two engines answer for the wrong table through that route, and
+     * the answer arms in-grid edits, so each has its own (3.13.4, all
+     * measured):
+     * <ul>
+     *   <li>MySQL and MariaDB keep a temporary table out of
+     *       {@code information_schema.COLUMNS}. The driver has no columns
+     *       for one, and when a temporary table hides a real table of the
+     *       same name it describes the real one, whose key the temporary
+     *       copy need not have. A table that is temporary in this session
+     *       is read with {@code SHOW COLUMNS}, which sees what a query
+     *       sees.</li>
+     *   <li>sqlite-jdbc ignores the schema. Asked for {@code other.acct}
+     *       in an attached database it describes {@code main.acct}. A
+     *       table named with its schema is read with
+     *       {@code pragma_table_info(table, schema)}.</li>
+     * </ul>
      */
     static List<ColumnInfo> columns(Connection connection, TableInfo table) {
+        try {
+            DatabaseMetaData meta = connection.getMetaData();
+            String product = nz(meta.getDatabaseProductName()).toLowerCase(Locale.ROOT);
+            boolean mySqlFamily = product.contains("mysql") || product.contains("mariadb");
+            if (mySqlFamily && (table.isTemporary() || isTemporaryNow(connection, table))) {
+                return showColumns(connection, table);
+            }
+            if (product.contains("sqlite") && blankToNull(table.schema()) != null) {
+                return sqliteSchemaColumns(connection, table);
+            }
+            List<ColumnInfo> columns = metadataColumns(meta, table);
+            // the temporary check can be refused (a privilege, a server that
+            // words its DDL differently); no columns at all is the other sign
+            return columns.isEmpty() && mySqlFamily ? showColumns(connection, table) : columns;
+        } catch (SQLException e) {
+            LOG.log(Level.WARNING, "columns failed for " + table.name(), e);
+            return new ArrayList<>();
+        }
+    }
+
+    private static List<ColumnInfo> metadataColumns(DatabaseMetaData meta, TableInfo table) {
         List<ColumnInfo> columns = new ArrayList<>();
         String catalog = blankToNull(table.catalog());
         String schema = blankToNull(table.schema());
         try {
-            DatabaseMetaData meta = connection.getMetaData();
             Set<String> pkNames = new HashSet<>();
             try (ResultSet rs = meta.getPrimaryKeys(catalog, schema, table.name())) {
                 while (rs.next()) {
                     pkNames.add(rs.getString("COLUMN_NAME"));
                 }
             }
-            try (ResultSet rs = meta.getColumns(catalog, schema, table.name(), null)) {
+            try (ResultSet rs = meta.getColumns(catalog, literalPattern(meta, schema),
+                    literalPattern(meta, table.name()), null)) {
                 while (rs.next()) {
                     String name = nz(rs.getString("COLUMN_NAME"));
                     columns.add(new ColumnInfo(
@@ -223,6 +267,206 @@ final class JdbcCore {
             LOG.log(Level.WARNING, "columns failed for " + table.name(), e);
         }
         return columns;
+    }
+
+    /**
+     * A name as a pattern that matches only itself. {@code getColumns}
+     * reads its schema and table arguments as LIKE patterns, so
+     * {@code a_b} also matched {@code a1b} and {@code a%b}: measured on
+     * all four SQL engines for 3.13.4, {@code a_b} was described by five
+     * columns from three tables, and the first {@code id} was another
+     * table's. The driver names its own escape.
+     */
+    static String literalPattern(DatabaseMetaData meta, String name) throws SQLException {
+        String escape = meta.getSearchStringEscape();
+        return literalPattern(escape, name);
+    }
+
+    static String literalPattern(String escape, String name) {
+        if (name == null || escape == null || escape.isEmpty()) {
+            return name;
+        }
+        StringBuilder pattern = new StringBuilder(name.length() + 4);
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '_' || c == '%' || name.startsWith(escape, i)) {
+                pattern.append(escape);
+            }
+            pattern.append(c);
+        }
+        return pattern.toString();
+    }
+
+    /** The most columns one table is read for; MySQL's own ceiling is 4096. */
+    private static final int MAX_COLUMNS = 4096;
+
+    /** A MySQL or MariaDB table by name, with its database when the entry carries one. */
+    private static String mySqlName(TableInfo table) {
+        String database = blankToNull(table.catalog()) != null ? table.catalog() : blankToNull(table.schema());
+        String name = SqlDialect.quote("`", table.name());
+        return database == null ? name : SqlDialect.quote("`", database) + "." + name;
+    }
+
+    /**
+     * Whether the name is a temporary table in THIS session right now,
+     * which is the table a query on the name reads. The server's own DDL
+     * is the only place that says so on MySQL 8.4, where a temporary table
+     * is in no catalog. Any refusal reads as "no".
+     */
+    private static boolean isTemporaryNow(Connection connection, TableInfo table) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SHOW CREATE TABLE " + mySqlName(table))) {
+            return rs.next() && rs.getMetaData().getColumnCount() >= 2 && isTemporaryDdl(rs.getString(2));
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "SHOW CREATE TABLE refused for " + table.name(), e);
+            return false;
+        }
+    }
+
+    /** True for the DDL both servers print for a temporary table. */
+    static boolean isTemporaryDdl(String ddl) {
+        return ddl != null && ddl.stripLeading().toUpperCase(Locale.ROOT).startsWith("CREATE TEMPORARY TABLE");
+    }
+
+    /** The columns a query on the name sees, from {@code SHOW COLUMNS}. */
+    private static List<ColumnInfo> showColumns(Connection connection, TableInfo table) {
+        List<ColumnInfo> columns = new ArrayList<>();
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SHOW COLUMNS FROM " + mySqlName(table))) {
+            while (rs.next() && columns.size() < MAX_COLUMNS) {
+                columns.add(shownColumn(rs.getString("Field"), rs.getString("Type"),
+                        rs.getString("Null"), rs.getString("Key")));
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.WARNING, "SHOW COLUMNS failed for " + table.name(), e);
+        }
+        return columns;
+    }
+
+    /**
+     * One {@code SHOW COLUMNS} row as a {@link ColumnInfo}. The server
+     * writes the type as it was declared ({@code int(11) unsigned},
+     * {@code decimal(10,2)}, {@code enum('a','b')}); the name is put the
+     * way the driver's {@code TYPE_NAME} puts it ({@code INT UNSIGNED},
+     * {@code DECIMAL}, {@code ENUM}), because {@link UpdateBuilder} decides
+     * how to write a value from it. {@code Key} is {@code PRI} for a
+     * primary key, and for a unique key over columns that cannot be null
+     * when the table has no primary key, which addresses one row as well.
+     */
+    static ColumnInfo shownColumn(String field, String type, String nullable, String key) {
+        String declared = nz(type).trim();
+        int open = declared.indexOf('(');
+        int close = declared.lastIndexOf(')');
+        String typeName = declared;
+        int size = 0;
+        if (open >= 0 && close > open) {
+            typeName = declared.substring(0, open) + declared.substring(close + 1);
+            int end = open + 1;
+            while (end < close && declared.charAt(end) >= '0' && declared.charAt(end) <= '9' && end - open <= 9) {
+                end++;
+            }
+            if (end > open + 1) {
+                size = Integer.parseInt(declared.substring(open + 1, end));
+            }
+        }
+        typeName = typeName.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
+        return new ColumnInfo(nz(field), typeName, size,
+                !"NO".equalsIgnoreCase(nz(nullable).trim()), "PRI".equalsIgnoreCase(nz(key).trim()));
+    }
+
+    /** A SQLite table's columns in the schema it was named with. */
+    private static List<ColumnInfo> sqliteSchemaColumns(Connection connection, TableInfo table) {
+        List<ColumnInfo> columns = new ArrayList<>();
+        try (java.sql.PreparedStatement ps = connection.prepareStatement(
+                "SELECT name, type, \"notnull\", pk FROM pragma_table_info(?, ?)")) {
+            ps.setString(1, table.name());
+            ps.setString(2, table.schema());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next() && columns.size() < MAX_COLUMNS) {
+                    columns.add(new ColumnInfo(nz(rs.getString(1)),
+                            nz(rs.getString(2)).toUpperCase(Locale.ROOT), 0,
+                            rs.getInt(3) == 0, rs.getInt(4) > 0));
+                }
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.WARNING, "pragma_table_info failed for " + table.name(), e);
+        }
+        return columns;
+    }
+
+    /**
+     * Whether this MySQL or MariaDB session reads a backslash inside a
+     * string literal as an escape, which is the default. False under
+     * {@code NO_BACKSLASH_ESCAPES}, and false when the server would not
+     * say: {@link UpdateBuilder} then writes a literal that holds no
+     * backslash at all, which is right under either reading.
+     */
+    static boolean backslashEscapes(Connection connection) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT @@SESSION.sql_mode")) {
+            return rs.next() && backslashEscapes(rs.getString(1));
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "sql_mode was not readable", e);
+            return false;
+        }
+    }
+
+    /** The same decision from the mode's text; null (not read) is "no". */
+    static boolean backslashEscapes(String sqlMode) {
+        if (sqlMode == null) {
+            return false;
+        }
+        for (String mode : sqlMode.split(",")) {
+            if (mode.trim().equalsIgnoreCase("NO_BACKSLASH_ESCAPES")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The one table every column of a result came from, or null when the
+     * driver names none or names more than one. A column that is an
+     * expression has no table and is passed over; it is not editable
+     * anyway.
+     *
+     * <p>pgJDBC answers the standard {@code getSchemaName} with an empty
+     * string and keeps the real schema behind its own
+     * {@code getBaseSchemaName} (measured, pgJDBC 42.7.15). It is called
+     * by name so that a Services connection, whose driver is the
+     * platform's copy in another class loader, answers the same way.
+     */
+    static TableOrigin origin(ResultSetMetaData md) throws SQLException {
+        TableOrigin origin = null;
+        List<Integer> computed = new ArrayList<>();
+        for (int c = 1; c <= md.getColumnCount(); c++) {
+            String table = nz(md.getTableName(c));
+            if (table.isBlank()) {
+                computed.add(c - 1);
+                continue;
+            }
+            TableOrigin here = new TableOrigin(nz(md.getCatalogName(c)), baseSchema(md, c), table);
+            if (origin == null) {
+                origin = here;
+            } else if (!origin.sameTable(here)) {
+                return null;
+            }
+        }
+        return origin == null ? null
+                : new TableOrigin(origin.catalog(), origin.schema(), origin.table(), computed);
+    }
+
+    private static String baseSchema(ResultSetMetaData md, int column) throws SQLException {
+        String schema = nz(md.getSchemaName(column));
+        if (!schema.isBlank()) {
+            return schema;
+        }
+        try {
+            Object base = md.getClass().getMethod("getBaseSchemaName", int.class).invoke(md, column);
+            return base instanceof String s ? s : "";
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return ""; // not pgJDBC: this driver has no more to say
+        }
     }
 
     /**
@@ -387,8 +631,12 @@ final class JdbcCore {
                     }
                     rows.add(row);
                 }
+                // asked only where the edit gate could use the answer: pgJDBC
+                // reads a result's tables with a catalog query of its own
+                TableOrigin origin = SimpleSelectParser.singleTable(statementSql).isPresent()
+                        ? originOrNull(md) : null;
                 return new QueryResult(names, rows, rows.size(), -1,
-                        truncated, elapsedMs(start), null, statementSql);
+                        truncated, elapsedMs(start), null, statementSql, origin);
             }
         } catch (SQLException e) {
             // the driver's words as they are: the TLS sentences belong to the
@@ -398,6 +646,16 @@ final class JdbcCore {
             return errorResult(statementSql, elapsedMs(start), message(e));
         } finally {
             hook.inFlight = null;
+        }
+    }
+
+    /** {@link #origin}, with a driver's refusal read as "it did not say". */
+    private static TableOrigin originOrNull(ResultSetMetaData md) {
+        try {
+            return origin(md);
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the driver did not name the result's table", e);
+            return null;
         }
     }
 
