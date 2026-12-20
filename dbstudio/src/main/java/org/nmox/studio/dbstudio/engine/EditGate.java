@@ -60,7 +60,7 @@ import org.openide.util.NbBundle.Messages;
     "EditGate_pkNotInResult=Read-only \u2014 primary key column {0} not in the result (SELECT * always works)",
     // 3.13.4: the two refusals that keep an edit on the row it was typed into
     "EditGate_tableNotConfirmed=Read-only \u2014 the server did not say which table named {0} these rows came from",
-    "EditGate_renamedOntoColumn=Read-only \u2014 the query renames a value to {0}, and the table has its own {0} column"
+    "EditGate_renamedOntoColumn=Read-only \u2014 the {0} shown here is not the {0} column of the table"
 })
 public final class EditGate {
 
@@ -160,6 +160,21 @@ public final class EditGate {
             for (ColumnInfo column : columns) {
                 if (column.name().equalsIgnoreCase(renamed)) {
                     return Decision.readOnly(Bundle.EditGate_renamedOntoColumn(column.name()));
+                }
+            }
+        }
+        // and a value the query computed, under a label the table also has:
+        // PostgreSQL labels length(body) as "length"
+        if (result.origin() != null) {
+            for (int position : result.origin().computed()) {
+                if (position < 0 || position >= result.columnNames().size()) {
+                    continue;
+                }
+                String label = result.columnNames().get(position);
+                for (ColumnInfo column : columns) {
+                    if (column.name().equalsIgnoreCase(label)) {
+                        return Decision.readOnly(Bundle.EditGate_renamedOntoColumn(column.name()));
+                    }
                 }
             }
         }

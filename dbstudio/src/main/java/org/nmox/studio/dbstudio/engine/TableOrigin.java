@@ -1,5 +1,7 @@
 package org.nmox.studio.dbstudio.engine;
 
+import java.util.List;
+
 /**
  * The one table a result grid's rows came from, as the driver reported
  * it for that very result ({@code ResultSetMetaData}), not as the
@@ -21,15 +23,37 @@ package org.nmox.studio.dbstudio.engine;
  * MySQL alike; sqlite-jdbc gives the table's name and nothing else. A
  * part a driver does not give is {@code ""}.
  *
- * @param catalog the database (MySQL, MariaDB), or {@code ""}
- * @param schema  the schema (PostgreSQL), or {@code ""}
- * @param table   the table's name, never blank
+ * <p>The same metadata says which of the result's columns are NOT a
+ * column of that table: an expression, a function call, a constant.
+ * Every bundled driver leaves the table of such a column blank
+ * (measured). The server still gives it a label, and PostgreSQL labels
+ * {@code length(body)} as {@code length}, which a table can also have as
+ * a column. The edit gate matches a grid column to a table column by
+ * that label, so it needs to know.
+ *
+ * @param catalog  the database (MySQL, MariaDB), or {@code ""}
+ * @param schema   the schema (PostgreSQL), or {@code ""}
+ * @param table    the table's name, never blank
+ * @param computed the result's columns that no table gave, as positions
+ *                 in the grid counted from 0, in order
  */
-public record TableOrigin(String catalog, String schema, String table) {
+public record TableOrigin(String catalog, String schema, String table, List<Integer> computed) {
 
     public TableOrigin {
         catalog = catalog == null ? "" : catalog;
         schema = schema == null ? "" : schema;
         table = table == null ? "" : table;
+        computed = computed == null ? List.of() : List.copyOf(computed);
+    }
+
+    /** A result whose every column is the table's own. */
+    public TableOrigin(String catalog, String schema, String table) {
+        this(catalog, schema, table, List.of());
+    }
+
+    /** True when the two name the same table, whatever their columns. */
+    boolean sameTable(TableOrigin other) {
+        return other != null && catalog.equals(other.catalog) && schema.equals(other.schema)
+                && table.equals(other.table);
     }
 }

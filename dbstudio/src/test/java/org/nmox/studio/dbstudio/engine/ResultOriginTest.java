@@ -70,7 +70,9 @@ class ResultOriginTest {
     void expressionsArePassedOver() throws SQLException {
         ResultSetMetaData mixed = metadata(PgLike.class, new Col("", "", "", ""),
                 new Col("", "", "public", "acct"), new Col(null, null, null, null), new Col("", "", "public", "acct"));
-        assertThat(JdbcCore.origin(mixed)).isEqualTo(new TableOrigin("", "public", "acct"));
+        assertThat(JdbcCore.origin(mixed)).as("and their places in the grid are kept, counted from 0")
+                .isEqualTo(new TableOrigin("", "public", "acct", List.of(0, 2)));
+        assertThat(new TableOrigin("", "public", "acct", null).computed()).isEmpty();
 
         assertThat(JdbcCore.origin(metadata(PgLike.class, new Col("", "", "", ""), new Col("", "", "", " "))))
                 .as("nothing but expressions").isNull();
@@ -116,6 +118,8 @@ class ResultOriginTest {
                     """, 10);
 
             assertThat(client.runScript("SELECT id, upper(body) AS shout FROM acct a;", 10).get(0).origin())
+                    .as("the second column is computed").isEqualTo(new TableOrigin("", "", "acct", List.of(1)));
+            assertThat(client.runScript("SELECT id, body FROM acct;", 10).get(0).origin())
                     .isEqualTo(new TableOrigin("", "", "acct"));
             assertThat(client.runScript("SELECT * FROM acct JOIN orders ON orders.acct_id = acct.id;", 10)
                     .get(0).origin()).isNull();

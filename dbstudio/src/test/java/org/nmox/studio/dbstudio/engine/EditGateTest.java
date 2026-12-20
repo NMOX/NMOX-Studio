@@ -376,12 +376,12 @@ class EditGateTest {
                     grid(statement), CONTAINERS, t -> WITH_PK);
 
             assertThat(decision.editable()).as(statement).isFalse();
-            assertThat(decision.reason()).as(statement).startsWith("Read-only — the query renames a value to ")
-                    .endsWith(" column");
+            assertThat(decision.reason()).as(statement).startsWith("Read-only — the ")
+                    .endsWith(" column of the table");
         }
         assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
                 grid("SELECT owner_id AS id, name FROM users"), CONTAINERS, t -> WITH_PK).reason())
-                .isEqualTo("Read-only — the query renames a value to id, and the table has its own id column");
+                .isEqualTo("Read-only — the id shown here is not the id column of the table");
 
         for (String statement : List.of(
                 "SELECT id AS id, name FROM users",
@@ -391,6 +391,46 @@ class EditGateTest {
             assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
                     grid(statement), CONTAINERS, t -> WITH_PK).editable()).as(statement).isTrue();
         }
+    }
+
+    /**
+     * PostgreSQL labels {@code length(name)} as {@code length}, and a
+     * table can have a column of that name. The driver says which result
+     * columns no table gave ({@link TableOrigin#computed}).
+     */
+    @Test
+    @DisplayName("A computed value under a label the table also has makes the grid read-only")
+    void aComputedValueUnderARealColumnsName() {
+        List<ColumnInfo> withLength = List.of(
+                new ColumnInfo("id", "int4", 10, false, true),
+                new ColumnInfo("name", "text", 0, true, false),
+                new ColumnInfo("length", "int4", 10, true, false));
+        String statement = "SELECT id, name, length(name) FROM users";
+
+        EditGate.Decision computed = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                grid(statement, List.of("id", "name", "length"), new TableOrigin("", "public", "users", List.of(2))),
+                CONTAINERS, t -> withLength);
+        assertThat(computed.editable()).isFalse();
+        assertThat(computed.reason()).isEqualTo("Read-only — the length shown here is not the length column of the table");
+
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                grid("SELECT id, name, length FROM users", List.of("id", "name", "length"),
+                        new TableOrigin("", "public", "users")), CONTAINERS, t -> withLength).editable())
+                .as("the table's own length column").isTrue();
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                grid(statement, List.of("id", "name", "LENGTH"), new TableOrigin("", "public", "users", List.of(2))),
+                CONTAINERS, t -> withLength).editable())
+                .as("the label is matched without case, as the edit session matches it").isFalse();
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                grid(statement, List.of("id", "name", "length"), new TableOrigin("", "public", "users", List.of(2, 9, -1))),
+                CONTAINERS, t -> WITH_PK).editable())
+                .as("a computed column the table has no column for costs nothing; a position off the grid is ignored")
+                .isTrue();
+        assertThat(EditGate.decide(DbEngine.SQLITE, DbEngine.Kind.SQL,
+                grid("SELECT id, name FROM users", List.of("id", "name"), new TableOrigin("", "", "users", List.of(0))),
+                CONTAINERS, t -> WITH_PK).reason())
+                .as("the key itself, computed: SQLite's driver says so too")
+                .isEqualTo("Read-only — the id shown here is not the id column of the table");
     }
 
     // ---- how the session reads a backslash (3.13.4) -------------------

@@ -1,5 +1,19 @@
 # The Plan
 
+*Currency addendum 2026-12-20 (3.13.4). Ledger 145 was two defects and
+a "not run" list, and the list was the larger half. Running an edit on
+a temporary table, which 3.13.3 had only listed, showed that the edit
+gate chose its table by name: with one name in two schemas, two
+databases or under a temporary table, one edited cell rewrote another
+table's row or two rows of the right one. The server had been saying
+which table in every result. The same run measured that JDBC reads a
+table name as a LIKE pattern. The method held and gained a step: the
+probe is a test that prints, and the probe is aimed at the "not run"
+lines first, because a defect that was measured is already half
+understood and one that was never run is the one nobody has looked at.
+Open: Apply still accepts an update that changed two rows (ledger
+146).*
+
 *Currency addendum 2026-12-19 (3.13.3). The three "not measured" lines
 3.13.2 wrote were measured within hours, once a database server could
 run. Two were defects older than the bump that pointed at them: an

@@ -1594,7 +1594,17 @@ that is not a plain table says so in grey beside its name: a SQLite
 full-text or R-Tree table is a *(virtual table)*, and on PostgreSQL a
 partitioned table, a foreign table, a temporary table and a materialized
 view are each listed as what they are. A view of any kind is read-only
-in the grid.
+in the grid. MariaDB lists a temporary table too. MySQL keeps its
+temporary tables out of every list, so one is not in the tree, and a
+query on it still gets a grid you can edit.
+An edit is written to the table the rows came from. The server says
+which one, by schema on PostgreSQL and by database on MySQL and MariaDB,
+so two tables of one name are never confused; when the server does not
+say, the grid is read-only and tells you so. A query that renames a
+value to the name of one of the table's own columns (`SELECT owner_id AS
+id …`) is read-only for the same reason: the grid could no longer tell
+which row is which. A backslash you type is stored as one backslash,
+whichever way a MySQL or MariaDB session is set to read them.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
 the connection is ready for the next one.

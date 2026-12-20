@@ -250,7 +250,8 @@ public final class SimpleSelectParser {
             return null;
         }
         Token last = item.get(n - 1);
-        if (last.type != Type.WORD && last.type != Type.QUOTED_IDENT) {
+        // a string is an alias too on MySQL, MariaDB and SQLite: AS 'id'
+        if (last.type != Type.WORD && last.type != Type.QUOTED_IDENT && last.type != Type.STRING) {
             return null;
         }
         Token before = item.get(n - 2);
@@ -361,8 +362,11 @@ public final class SimpleSelectParser {
                 continue;
             }
             if (c == '\'') {
+                int start = i;
                 i = consumeQuoted(statement, i, '\'');
-                tokens.add(new Token(Type.STRING, ""));
+                // the text is kept for one reader: MySQL and SQLite take a
+                // string as a column's alias (SELECT owner_id AS 'id')
+                tokens.add(new Token(Type.STRING, statement.substring(start + 1, i - 1).replace("''", "'")));
                 continue;
             }
             if (c == '"' || c == '`') {

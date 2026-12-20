@@ -438,19 +438,22 @@ final class JdbcCore {
      */
     static TableOrigin origin(ResultSetMetaData md) throws SQLException {
         TableOrigin origin = null;
+        List<Integer> computed = new ArrayList<>();
         for (int c = 1; c <= md.getColumnCount(); c++) {
             String table = nz(md.getTableName(c));
             if (table.isBlank()) {
+                computed.add(c - 1);
                 continue;
             }
             TableOrigin here = new TableOrigin(nz(md.getCatalogName(c)), baseSchema(md, c), table);
             if (origin == null) {
                 origin = here;
-            } else if (!origin.equals(here)) {
+            } else if (!origin.sameTable(here)) {
                 return null;
             }
         }
-        return origin;
+        return origin == null ? null
+                : new TableOrigin(origin.catalog(), origin.schema(), origin.table(), computed);
     }
 
     private static String baseSchema(ResultSetMetaData md, int column) throws SQLException {

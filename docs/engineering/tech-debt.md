@@ -20,43 +20,83 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
-## Open — added by 3.13.3 (2026-12-19)
+## Open — added by 3.13.4 (2026-12-20)
+
+### 146. What the second live database run measured and left
+
+3.13.4 closed ledger 145 against PostgreSQL 16.16, MariaDB 11.8.10,
+MySQL 8.4.13 and MongoDB 8.0.40. These are what it measured and did not
+fix, and what it did not run.
+
+**A `sql_mode` that changes between the grid and Apply.** The gate
+reads `@@SESSION.sql_mode` when it arms an edit, and Apply runs later.
+A statement written for `NO_BACKSLASH_ESCAPES` holds no backslash in
+any literal and is right in both modes. A statement written for the
+default mode and run after the session lost that mode (a `SET` in the
+console, a reconnect onto a server default) stores the backslash twice:
+one row, nothing else run. `MySqlFamilyLive.aModeThatChangedBeforeApply`
+measures both crossings on both servers. Apply reloads the grid, so the
+doubled value shows at once. To close it, write the mode-proof form
+always, at the cost of the statement Apply shows being harder to read
+for every Windows path, or read the mode again inside Apply.
+
+**Apply does not refuse a statement that changed more than one row.**
+It treats an update count of 0 as a failure and any other count as
+success. Each wrong-table edit 3.13.4 fixed rewrote two rows and Apply
+called it done. "Exactly one row or roll back" would have turned every
+one of them into a refusal, and would catch the next cause nobody has
+thought of. Not built: it needs a transaction around Apply, and a
+Services connection's transaction state belongs to the whole IDE. That
+wants a design, not a patch.
+
+**The extra questions an edit now costs.** Arming an edit on MySQL or
+MariaDB asks the server two more things than before (`SHOW CREATE
+TABLE` for the table, `@@SESSION.sql_mode` for the session), and pgJDBC
+answers "which table" with a catalog query of its own per result. The
+PostgreSQL one is asked only for a single-table SELECT. None is timed
+against a slow link.
+
+**Not run.** The Services *window* driven by hand against a PostgreSQL:
+the backend under it was run through the platform's Database Explorer
+API (`PostgresLiveTest.aServicesConnectionBehavesTheSame`), the window
+was not. Oracle's own Connector/J registered in Services against a
+MySQL: it may report a table's alias as its name, which the gate would
+now refuse as "the server did not say which table", a safe answer and
+an unmeasured one. MySQL 9, MariaDB 12, PostgreSQL 17 and 18. A
+PostgreSQL foreign table that takes writes (`postgres_fdw`) with a key
+declared on it: the one in the test is `file_fdw`.
+
+## Closed by 3.13.4 (2026-12-20)
 
 ### 145. What the live database run measured and left
 
-3.13.3 asked a real PostgreSQL 16, MariaDB 11.8 and MongoDB 7.0 the
-questions ledger 144 held, and fixed what PostgreSQL answered. These
-are what it measured and did not fix, and what it did not run.
+**MySQL and MariaDB under `NO_BACKSLASH_ESCAPES` stored an edited
+backslash twice.** Closed the way the entry preferred: the gate reads
+the session's mode when it arms an edit (`DbBackend.backslashEscapes`),
+and `UpdateBuilder` writes a value with a backslash as
+`CONCAT('C:', CHAR(92 USING utf8mb4))` when the mode is not the default
+one. The default mode's statement is unchanged. What is left is the
+mode changing before Apply (ledger 146).
 
-**MySQL and MariaDB under `NO_BACKSLASH_ESCAPES` store an edited
-backslash twice.** `UpdateBuilder` doubles a backslash for those two
-engines, which is right in the default mode and is what keeps `C:\`
-from swallowing the WHERE. In the other mode the server reads the two
-as two. Measured on MariaDB 11.8: `C:\` is stored as `C:\\`. There is no
-break-out (`MariaDbLiveTest.aBackslashValueNeverBreaksOut` holds that in
-both modes), and the grid shows the wrong value after Apply. Not fixed,
-because each fix has a cost that wants a decision. Reading
-`@@SESSION.sql_mode` when an edit is armed is exact and adds a server
-round trip to `EditGate`, which is pure today. A literal with no
-backslash in it (`CONCAT('C:', CHAR(92 USING utf8mb4))`) needs no round
-trip and makes the statement Apply shows harder to read for every
-Windows path in the common mode. The first is the better one. The mode
-is off by default.
+**A MariaDB temporary table is in the tree.** `LOCAL TEMPORARY` is in
+`JdbcCore.SHOWN_TYPES`, and a table that is temporary in the session is
+read with `SHOW COLUMNS`. The rule held: what the tree lists opens.
+MySQL 8.4 lists a temporary table nowhere, so the tree cannot show one;
+a query on it gets its columns and its key the same way.
 
-**A MariaDB temporary table is not in the tree.** Connector/J offers
-the type `LOCAL TEMPORARY` and lists a temporary table under it, then
-answers `getColumns` with nothing, so the entry would open empty. The
-kind is left out of `JdbcCore.SHOWN_TYPES` on purpose, and
-`MariaDbLiveTest.whatTheTreeListsOpens` asserts the empty answer so it
-fails the day the driver changes. To bring the kind in sooner, read the
-columns with `SHOW COLUMNS FROM` when `getColumns` is empty.
-
-**Not run.** Oracle's MySQL server: only MariaDB was started, and DB
-Studio speaks to both through MariaDB Connector/J. An in-grid edit of a
-PostgreSQL foreign table (the one in the test is `file_fdw`, which is
-read-only) or of a temporary table. The Services window against a
-PostgreSQL: `ServicesBackend` lists through the same `JdbcCore.listTables`
-and so gains the same kinds, unexercised. A MongoDB newer than 7.0.
+**The "not run" list was run**, and it was the larger half of the work.
+Oracle's MySQL 8.4 passes every live test MariaDB passes. MongoDB 8.0
+passes the two live tests. A PostgreSQL temporary table takes an edit;
+a foreign table is read-only for want of a key. Running an edit on a
+temporary table is what showed that the gate chose the table by NAME:
+with the name in two schemas, two databases, an attached database, or
+under a temporary table, the edit was armed with another table's key
+or written to another table. Fixed in 3.13.4 by reading the table from
+the result's own metadata (`TableOrigin`, `EditGate.target`). The same
+run measured that a table name handed to `getColumns` is a LIKE
+pattern (`a_b` was described with `a1b`'s columns), fixed by
+`JdbcCore.literalPattern`. The Services window stays not run by hand
+(ledger 146).
 
 ## Closed by 3.13.3 (2026-12-19)
 

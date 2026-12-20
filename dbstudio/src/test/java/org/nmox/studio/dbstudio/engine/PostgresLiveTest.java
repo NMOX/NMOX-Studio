@@ -243,7 +243,21 @@ class PostgresLiveTest {
             QueryResult renamed = client.runConsole("SELECT id + 1 AS id, body FROM nmox_live.plain;", 10).get(0);
             assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, renamed, listed, client::columns)
                     .reason()).as("the column labelled id is not the key")
-                    .isEqualTo("Read-only — the query renames a value to id, and the table has its own id column");
+                    .isEqualTo("Read-only — the id shown here is not the id column of the table");
+
+            // the server's own label for a function call is the function's name
+            run(client, "CREATE TABLE nmox_live.sized (id int primary key, length int, body text);"
+                    + " INSERT INTO nmox_live.sized VALUES (1, 99, 'four');");
+            QueryResult labelled = client.runConsole("SELECT id, length(body), body FROM nmox_live.sized;", 10).get(0);
+            assertThat(labelled.columnNames()).containsExactly("id", "length", "body");
+            assertThat(labelled.rows()).containsExactly(List.of("1", "4", "four"));
+            assertThat(labelled.origin()).isEqualTo(new TableOrigin("", "nmox_live", "sized", List.of(1)));
+            assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, labelled, listed, client::columns)
+                    .reason()).as("the 4 in the grid is not the table's 99")
+                    .isEqualTo("Read-only — the length shown here is not the length column of the table");
+            QueryResult own = client.runConsole("SELECT id, length, body FROM nmox_live.sized;", 10).get(0);
+            assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, own, listed, client::columns)
+                    .editable()).isTrue();
         }
     }
 

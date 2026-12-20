@@ -138,6 +138,11 @@ abstract class MySqlFamilyLive {
                     .containsExactly(List.of("1", "edited"), List.of("2", "b"));
             assertThat(gate(client, "SELECT * FROM plain_view;").reason())
                     .isEqualTo("Read-only — plain_view is a view");
+            for (String renamed : List.of("SELECT id + 1 AS id, body FROM plain;",
+                    "SELECT id + 1 AS 'id', body FROM plain;", "SELECT id + 1 `id`, body FROM plain;")) {
+                assertThat(gate(client, renamed).reason()).as(renamed)
+                        .isEqualTo("Read-only — the id shown here is not the id column of the table");
+            }
         }
     }
 

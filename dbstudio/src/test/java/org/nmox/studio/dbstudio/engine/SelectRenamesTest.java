@@ -56,6 +56,18 @@ class SelectRenamesTest {
     }
 
     @Test
+    @DisplayName("A string is an alias too, as MySQL, MariaDB and SQLite read it")
+    void aStringIsAnAlias() {
+        assertThat(SimpleSelectParser.renamedColumns("SELECT owner_id AS 'id', note 'the note' FROM memberships"))
+                .containsExactly("id", "the note");
+        assertThat(SimpleSelectParser.renamedColumns("SELECT owner_id AS 'it''s', note FROM t"))
+                .containsExactly("it's");
+        assertThat(SimpleSelectParser.renamedColumns(
+                "SELECT note LIKE 'id', note = 'id', concat(note, 'id'), note || 'id' FROM t"))
+                .as("a string that is an operand").isEmpty();
+    }
+
+    @Test
     @DisplayName("Text it cannot read names nothing, and never throws")
     void nonsense() {
         assertThat(SimpleSelectParser.renamedColumns(null)).isEmpty();
