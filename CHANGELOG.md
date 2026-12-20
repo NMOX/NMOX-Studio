@@ -63,6 +63,11 @@ source is not yet a finding: the server said more than the source did.*
   7.0.50: a read pages past the driver's first batch and leaks no cursor,
   and Cancel stops the command on the server. Their last recorded run
   was 3.4.1's, four minor versions of the driver ago.
+- **Walked in the assembled app** against PostgreSQL 16, in a throwaway
+  home: the connection's tree lists `customers` and `orders_2026`, then
+  `orders` *(partitioned table)*, `host_file` *(foreign table)*,
+  `customer_names` *(view)* and `order_totals` *(materialized view)*,
+  and the materialized view opens to its two columns.
 - **MariaDB 11.8 was asked the same two questions.** A value with a
   backslash edits one row and runs nothing else, in either backslash
   mode. What it does not do is in *Not fixed* below.
@@ -92,7 +97,10 @@ source is not yet a finding: the server said more than the source did.*
   and will fail when it stops being true.
 - Not run: Oracle's MySQL server (MariaDB only, and DB Studio uses one
   driver for both), an in-grid edit of a foreign table, and the Services
-  window against a PostgreSQL, which lists through the same code.
+  window against a PostgreSQL, which lists through the same code. The
+  edit itself was not driven through the window: the walk could click
+  and could not type. `PostgresLiveTest` runs the statement the grid
+  builds against the server instead.
 
 ## [3.13.2] - 2026-12-19
 
