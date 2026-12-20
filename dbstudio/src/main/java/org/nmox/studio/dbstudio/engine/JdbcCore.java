@@ -176,7 +176,8 @@ final class JdbcCore {
         List<TableInfo> tables = new ArrayList<>();
         try {
             DatabaseMetaData meta = connection.getMetaData();
-            try (ResultSet rs = meta.getTables(catalog, schemaPattern, null,
+            // the schema is one schema's name, never a pattern: see literalPattern
+            try (ResultSet rs = meta.getTables(catalog, literalPattern(meta, schemaPattern), null,
                     wantedTypes(offeredTypes(meta)))) {
                 while (rs.next()) {
                     tables.add(new TableInfo(
@@ -250,7 +251,8 @@ final class JdbcCore {
                     pkNames.add(rs.getString("COLUMN_NAME"));
                 }
             }
-            try (ResultSet rs = meta.getColumns(catalog, schema, table.name(), null)) {
+            try (ResultSet rs = meta.getColumns(catalog, literalPattern(meta, schema),
+                    literalPattern(meta, table.name()), null)) {
                 while (rs.next()) {
                     String name = nz(rs.getString("COLUMN_NAME"));
                     columns.add(new ColumnInfo(
@@ -265,6 +267,34 @@ final class JdbcCore {
             LOG.log(Level.WARNING, "columns failed for " + table.name(), e);
         }
         return columns;
+    }
+
+    /**
+     * A name as a pattern that matches only itself. {@code getColumns}
+     * reads its schema and table arguments as LIKE patterns, so
+     * {@code a_b} also matched {@code a1b} and {@code a%b}: measured on
+     * all four SQL engines for 3.13.4, {@code a_b} was described by five
+     * columns from three tables, and the first {@code id} was another
+     * table's. The driver names its own escape.
+     */
+    static String literalPattern(DatabaseMetaData meta, String name) throws SQLException {
+        String escape = meta.getSearchStringEscape();
+        return literalPattern(escape, name);
+    }
+
+    static String literalPattern(String escape, String name) {
+        if (name == null || escape == null || escape.isEmpty()) {
+            return name;
+        }
+        StringBuilder pattern = new StringBuilder(name.length() + 4);
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '_' || c == '%' || name.startsWith(escape, i)) {
+                pattern.append(escape);
+            }
+            pattern.append(c);
+        }
+        return pattern.toString();
     }
 
     /** The most columns one table is read for; MySQL's own ceiling is 4096. */
@@ -598,8 +628,12 @@ final class JdbcCore {
                     }
                     rows.add(row);
                 }
+                // asked only where the edit gate could use the answer: pgJDBC
+                // reads a result's tables with a catalog query of its own
+                TableOrigin origin = SimpleSelectParser.singleTable(statementSql).isPresent()
+                        ? originOrNull(md) : null;
                 return new QueryResult(names, rows, rows.size(), -1,
-                        truncated, elapsedMs(start), null, statementSql, originOrNull(md));
+                        truncated, elapsedMs(start), null, statementSql, origin);
             }
         } catch (SQLException e) {
             // the driver's words as they are: the TLS sentences belong to the

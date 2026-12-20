@@ -209,6 +209,42 @@ class ResultOriginTest {
         }
     }
 
+    @Test
+    @DisplayName("SQLite: a table with an underscore in its name is described by its own columns only")
+    void anUnderscoreIsNotAWildcard(@TempDir Path dir) {
+        try (DbClient client = sqlite(dir.resolve("underscore.db"))) {
+            client.runScript("""
+                    CREATE TABLE a_b (id INTEGER PRIMARY KEY, body TEXT);
+                    CREATE TABLE a1b (id TEXT, other INTEGER);
+                    CREATE TABLE "a%b" (pct INTEGER PRIMARY KEY);
+                    """, 10);
+
+            assertThat(client.columns(new TableInfo("", "", "a_b", "TABLE")))
+                    .extracting(ColumnInfo::name, ColumnInfo::primaryKey).containsExactly(
+                            org.assertj.core.groups.Tuple.tuple("id", true),
+                            org.assertj.core.groups.Tuple.tuple("body", false));
+            assertThat(client.columns(new TableInfo("", "", "a%b", "TABLE")))
+                    .extracting(ColumnInfo::name).containsExactly("pct");
+            assertThat(client.columns(new TableInfo("", "", "a1b", "TABLE")))
+                    .extracting(ColumnInfo::name).containsExactly("id", "other");
+        }
+    }
+
+    @Test
+    @DisplayName("A name becomes a pattern that matches only itself, with the driver's own escape")
+    void literalPatterns() {
+        assertThat(JdbcCore.literalPattern("\\", "a_b")).isEqualTo("a\\_b");
+        assertThat(JdbcCore.literalPattern("\\", "100%_done")).isEqualTo("100\\%\\_done");
+        assertThat(JdbcCore.literalPattern("\\", "back\\slash")).as("the escape itself is escaped")
+                .isEqualTo("back\\\\slash");
+        assertThat(JdbcCore.literalPattern("\\", "plain")).isEqualTo("plain");
+        assertThat(JdbcCore.literalPattern("!!", "a_b!!c")).as("an escape of two characters")
+                .isEqualTo("a!!_b!!!!c");
+        assertThat(JdbcCore.literalPattern("\\", null)).as("no schema stays no schema").isNull();
+        assertThat(JdbcCore.literalPattern("", "a_b")).as("a driver with no escape is given the name").isEqualTo("a_b");
+        assertThat(JdbcCore.literalPattern((String) null, "a_b")).isEqualTo("a_b");
+    }
+
     // ---- the pure pieces of the MySQL and MariaDB route ----------------
 
     @Test

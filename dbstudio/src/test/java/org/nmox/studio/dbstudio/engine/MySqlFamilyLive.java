@@ -281,4 +281,29 @@ abstract class MySqlFamilyLive {
                     .containsExactly(List.of("live row"));
         }
     }
+
+    /**
+     * JDBC reads the table name it is given as a LIKE pattern, in which an
+     * underscore stands for any one character.
+     */
+    @Test
+    @DisplayName("live: a table with an underscore in its name is described by its own columns only")
+    void anUnderscoreIsNotAWildcard() {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            run(client, "CREATE TABLE a_b (id int primary key, body text);"
+                    + " CREATE TABLE a1b (id varchar(5), other int);"
+                    + " CREATE TABLE `a%b` (pct int primary key);");
+
+            assertThat(client.columns(new TableInfo("nmox_live", "", "a_b", "TABLE")))
+                    .extracting(ColumnInfo::name, ColumnInfo::typeName, ColumnInfo::primaryKey).containsExactly(
+                            org.assertj.core.groups.Tuple.tuple("id", "INT", true),
+                            org.assertj.core.groups.Tuple.tuple("body", "TEXT", false));
+            assertThat(client.columns(new TableInfo("nmox_live", "", "a%b", "TABLE")))
+                    .extracting(ColumnInfo::name).containsExactly("pct");
+            assertThat(client.columns(new TableInfo("nmox_live", "", "a1b", "TABLE")))
+                    .extracting(ColumnInfo::name).containsExactly("id", "other");
+        }
+    }
 }

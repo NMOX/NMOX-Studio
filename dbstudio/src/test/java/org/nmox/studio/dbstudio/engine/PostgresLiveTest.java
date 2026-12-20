@@ -246,4 +246,90 @@ class PostgresLiveTest {
                     .isEqualTo("Read-only — the query renames a value to id, and the table has its own id column");
         }
     }
+
+    /**
+     * JDBC reads the table name it is given as a LIKE pattern, in which an
+     * underscore stands for any one character.
+     */
+    @Test
+    @DisplayName("live: a table with an underscore in its name is described by its own columns only")
+    void anUnderscoreIsNotAWildcard() {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            run(client, "CREATE TABLE nmox_live.a_b (id int primary key, body text);"
+                    + " CREATE TABLE nmox_live.\"aXb\" (id text, other int);"
+                    + " CREATE TABLE nmox_live.\"a%b\" (pct int primary key);");
+
+            assertThat(client.columns(new TableInfo("", "nmox_live", "a_b", "TABLE")))
+                    .extracting(ColumnInfo::name, ColumnInfo::typeName, ColumnInfo::primaryKey).containsExactly(
+                            org.assertj.core.groups.Tuple.tuple("id", "int4", true),
+                            org.assertj.core.groups.Tuple.tuple("body", "text", false));
+            assertThat(client.columns(new TableInfo("", "nmox_live", "a%b", "TABLE")))
+                    .extracting(ColumnInfo::name).containsExactly("pct");
+            assertThat(client.columns(new TableInfo("", "nmox_live", "aXb", "TABLE")))
+                    .extracting(ColumnInfo::name).containsExactly("id", "other");
+        }
+    }
+
+    /**
+     * A connection the Services window owns reaches the server through
+     * {@link ServicesBackend}, which 3.13.3 left unexercised against a
+     * PostgreSQL. This is that path without the window: the platform's
+     * own Database Explorer API, connecting with the bundled driver.
+     */
+    @Test
+    @DisplayName("live: a Services connection lists the same kinds, opens each, and edits the table its rows came from")
+    void aServicesConnectionBehavesTheSame() throws Exception {
+        org.netbeans.api.db.explorer.JDBCDriver driver = org.netbeans.api.db.explorer.JDBCDriver.create(
+                "nmox-live-pg", "PostgreSQL (live test)", "org.postgresql.Driver",
+                new java.net.URL[]{org.postgresql.Driver.class.getProtectionDomain().getCodeSource().getLocation()});
+        org.netbeans.api.db.explorer.DatabaseConnection dbconn = org.netbeans.api.db.explorer.DatabaseConnection
+                .create(driver, "jdbc:postgresql://" + host() + ":" + port() + "/postgres",
+                        "postgres", "nmox_live", new String(password()), false);
+        org.netbeans.api.db.explorer.ConnectionManager.getDefault().addConnection(dbconn);
+        try {
+            ServicesBackend backend = new ServicesBackend(dbconn);
+            assertThat(backend.spec().engine()).isEqualTo(DbEngine.POSTGRES);
+            assertThat(backend.open()).as("the platform connects it").isNull();
+
+            // a Services connection lists its own schema; the name is not a pattern
+            assertThat(backend.runConsole("DROP SCHEMA IF EXISTS \"nmoxXlive\" CASCADE;"
+                    + " CREATE SCHEMA \"nmoxXlive\"; CREATE TABLE \"nmoxXlive\".stranger (id int);", 10))
+                    .allSatisfy(r -> assertThat(r.error()).isNull());
+            List<TableInfo> ours = backend.listContainers();
+            assertThat(ours).extracting(TableInfo::schema).containsOnly("nmox_live");
+            assertThat(ours).extracting(TableInfo::name, TableInfo::type).containsExactly(
+                    org.assertj.core.groups.Tuple.tuple("events_2026", "TABLE"),
+                    org.assertj.core.groups.Tuple.tuple("plain", "TABLE"),
+                    org.assertj.core.groups.Tuple.tuple("events", "PARTITIONED TABLE"),
+                    org.assertj.core.groups.Tuple.tuple("outside", "FOREIGN TABLE"),
+                    org.assertj.core.groups.Tuple.tuple("plain_view", "VIEW"),
+                    org.assertj.core.groups.Tuple.tuple("plain_totals", "MATERIALIZED VIEW"));
+            for (TableInfo t : ours) {
+                assertThat(backend.columns(t)).as("%s opens: its columns are read", t.name()).isNotEmpty();
+            }
+
+            QueryResult grid = backend.runConsole("SELECT * FROM nmox_live.plain ORDER BY id;", 10).get(0);
+            assertThat(grid.origin()).isEqualTo(new TableOrigin("", "nmox_live", "plain"));
+            EditGate.Decision decision = EditGate.decide(backend.spec().engine(), backend.kind(), grid,
+                    backend.listContainers(), backend::columns, backend::backslashEscapes);
+            assertThat(decision.reason()).isNull();
+            decision.session().edit(0, 1, "C:\\services");
+            List<String> statements = decision.session().statements(DbEngine.POSTGRES);
+            assertThat(statements).containsExactly(
+                    "UPDATE \"nmox_live\".\"plain\" SET \"body\" = E'C:\\\\services' WHERE \"id\" = 1;");
+            assertThat(backend.runConsole(statements.get(0), 10).get(0).updateCount()).isEqualTo(1);
+            assertThat(backend.runConsole("SELECT id, body FROM nmox_live.plain ORDER BY id;", 10).get(0).rows())
+                    .containsExactly(List.of("1", "C:\\services"), List.of("2", "two"));
+
+            QueryResult totals = backend.runConsole("SELECT * FROM nmox_live.plain_totals;", 10).get(0);
+            assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), totals,
+                    backend.listContainers(), backend::columns, backend::backslashEscapes).reason())
+                    .isEqualTo("Read-only — plain_totals is a view");
+            assertThat(backend.runConsole("DROP SCHEMA \"nmoxXlive\" CASCADE;", 10).get(0).error()).isNull();
+        } finally {
+            org.netbeans.api.db.explorer.ConnectionManager.getDefault().disconnect(dbconn);
+            org.netbeans.api.db.explorer.ConnectionManager.getDefault().removeConnection(dbconn);
+        }
+    }
 }
