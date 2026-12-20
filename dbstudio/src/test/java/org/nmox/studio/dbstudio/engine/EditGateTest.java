@@ -123,6 +123,39 @@ class EditGateTest {
         assertThat(decision.reason()).isEqualTo("Read-only — v_users is a view");
     }
 
+    /**
+     * 3.13.3 put PostgreSQL's materialized views in the tree. One has no
+     * primary key, so the gate already refused it, in words about a key it
+     * can never have. It is refused as what it is, and its columns are not
+     * read to find that out.
+     */
+    @Test
+    @DisplayName("A materialized, temporary or system view is a view; a partitioned or virtual table is not")
+    void everyKindOfViewIsReadOnlyAsAView() {
+        for (String kind : List.of("MATERIALIZED VIEW", "TEMPORARY VIEW", "SYSTEM VIEW", "materialized view ")) {
+            TableInfo totals = new TableInfo("", "public", "totals", kind);
+            boolean[] asked = {false};
+            EditGate.Decision decision = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                    grid("SELECT * FROM totals;"), List.of(USERS, totals), t -> {
+                        asked[0] = true;
+                        return NO_PK;
+                    });
+
+            assertThat(decision.editable()).as(kind).isFalse();
+            assertThat(decision.reason()).as(kind).isEqualTo("Read-only — totals is a view");
+            assertThat(asked[0]).as("%s: refused before its columns are read", kind).isFalse();
+        }
+        for (String kind : List.of("TABLE", "PARTITIONED TABLE", "VIRTUAL TABLE", "FOREIGN TABLE",
+                "TEMPORARY TABLE", "LOCAL TEMPORARY")) {
+            TableInfo events = new TableInfo("", "public", "events", kind);
+            assertThat(events.isView()).as(kind).isFalse();
+            assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                    grid("SELECT * FROM events;"), List.of(events), t -> WITH_PK).editable())
+                    .as("%s with its key in the grid takes an edit", kind).isTrue();
+        }
+        assertThat(new TableInfo("", "", "x", null).isView()).isFalse();
+    }
+
     @Test
     @DisplayName("Unreachable metadata stays read-only")
     void noMetadataReadOnly() {

@@ -20,37 +20,65 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
-## Open — added by 3.13.2 (2026-12-19)
+## Open — added by 3.13.3 (2026-12-19)
+
+### 145. What the live database run measured and left
+
+3.13.3 asked a real PostgreSQL 16, MariaDB 11.8 and MongoDB 7.0 the
+questions ledger 144 held, and fixed what PostgreSQL answered. These
+are what it measured and did not fix, and what it did not run.
+
+**MySQL and MariaDB under `NO_BACKSLASH_ESCAPES` store an edited
+backslash twice.** `UpdateBuilder` doubles a backslash for those two
+engines, which is right in the default mode and is what keeps `C:\`
+from swallowing the WHERE. In the other mode the server reads the two
+as two. Measured on MariaDB 11.8: `C:\` is stored as `C:\\`. There is no
+break-out (`MariaDbLiveTest.aBackslashValueNeverBreaksOut` holds that in
+both modes), and the grid shows the wrong value after Apply. Not fixed,
+because each fix has a cost that wants a decision. Reading
+`@@SESSION.sql_mode` when an edit is armed is exact and adds a server
+round trip to `EditGate`, which is pure today. A literal with no
+backslash in it (`CONCAT('C:', CHAR(92 USING utf8mb4))`) needs no round
+trip and makes the statement Apply shows harder to read for every
+Windows path in the common mode. The first is the better one. The mode
+is off by default.
+
+**A MariaDB temporary table is not in the tree.** Connector/J offers
+the type `LOCAL TEMPORARY` and lists a temporary table under it, then
+answers `getColumns` with nothing, so the entry would open empty. The
+kind is left out of `JdbcCore.SHOWN_TYPES` on purpose, and
+`MariaDbLiveTest.whatTheTreeListsOpens` asserts the empty answer so it
+fails the day the driver changes. To bring the kind in sooner, read the
+columns with `SHOW COLUMNS FROM` when `getColumns` is empty.
+
+**Not run.** Oracle's MySQL server: only MariaDB was started, and DB
+Studio speaks to both through MariaDB Connector/J. An in-grid edit of a
+PostgreSQL foreign table (the one in the test is `file_fdw`, which is
+read-only) or of a temporary table. The Services window against a
+PostgreSQL: `ServicesBackend` lists through the same `JdbcCore.listTables`
+and so gains the same kinds, unexercised. A MongoDB newer than 7.0.
+
+## Closed by 3.13.3 (2026-12-19)
 
 ### 144. What the driver bump did not measure
 
-Three things a database server would answer. None was running when
-3.13.2 was made.
+All three were measured against servers in throwaway containers.
 
-**Which PostgreSQL relations the tree leaves out.** `JdbcCore.listTables`
-asks a driver for the kinds in `SHOWN_TYPES` (TABLE, VIEW, and SQLite's
-VIRTUAL TABLE since 3.13.2). pgJDBC names `PARTITIONED TABLE`,
-`MATERIALIZED VIEW` and `FOREIGN TABLE` as types of their own (read from
-`PgDatabaseMetaData` in 42.7.15), so a partitioned parent or a
-materialized view is probably not in DB Studio's tree, and has probably
-never been. Not measured. To measure: `docker run postgres:16-alpine`,
-create one of each, call `DbClient.listTables()` from a probe test. If
-they are missing, each is one word in `SHOWN_TYPES`, and
-`EditGate` must then say why a materialized view cannot be edited.
+**Which PostgreSQL relations the tree leaves out.** As suspected, and
+one more: a partitioned parent, a materialized view, a foreign table,
+and a temporary table made in the console. Each is one word in
+`JdbcCore.SHOWN_TYPES` now, the tree lists tables before views, and
+`TableInfo.isView` makes every kind of view read-only as a view.
 
-**The two live MongoDB tests on driver 5.17.0.** `MongoLiveCursorTest`
-(cursor paging past the first batch, and Cancel killing the operation on
-the server) runs only with `-Dnmox.mongo.live=host:port`. The last run
-the changelog records is 3.4.1's, on driver 5.13.0 against MongoDB
-7.0.43. Four minor versions of the driver have passed since.
+**The two live MongoDB tests on driver 5.17.0.** Both pass, against
+MongoDB 7.0.50.
 
-**In-grid edits against a PostgreSQL with
-`standard_conforming_strings` off.** `UpdateBuilder` doubles quotes for
-PostgreSQL and leaves a backslash alone, which is right while the setting
-is on (the default since 9.1). With it off, a typed value ending in a
-backslash would escape the closing quote. pgJDBC 42.7.15's notes are
-about exactly this disagreement inside the driver; our own literal has
-the same assumption and it was not probed.
+**In-grid edits against a PostgreSQL with `standard_conforming_strings`
+off.** Worse than the entry guessed. A trailing backslash was a syntax
+error; a backslash and a quote closed the literal, dropped the WHERE,
+rewrote every row and ran a trailing statement. `UpdateBuilder` writes a
+PostgreSQL value that holds a backslash as an `E''` string.
+`PostgresLiveTest` holds both settings.
 
 ## Open — added by 3.13.0 (the refresh, 2026-11-13)
 

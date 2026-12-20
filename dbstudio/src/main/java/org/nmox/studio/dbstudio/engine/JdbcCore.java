@@ -85,19 +85,46 @@ final class JdbcCore {
     }
 
     /**
-     * Tables, views and the driver's virtual tables via
-     * {@code DatabaseMetaData.getTables} (see {@link #wantedTypes}), scoped by
+     * Every kind of table the tree shows (see {@link #SHOWN_TYPES}) via
+     * {@code DatabaseMetaData.getTables}, tables before views, scoped by
      * the caller's catalog and schema pattern (either may be null for
      * "all"). On failure returns what was gathered and logs a WARNING
      * carrying {@code connectionName} — the connect error itself is the
      * backend's {@code open()} return value.
      */
     /**
-     * The kinds of table the tree shows, in the words JDBC drivers use.
-     * {@code VIRTUAL TABLE} is SQLite's (FTS5, R-Tree), from sqlite-jdbc
-     * 3.55.0.0 on; before that version such a table was a TABLE.
+     * The kinds of table the tree shows, in the words JDBC drivers use,
+     * and in the order the tree shows them: what holds rows first, what is
+     * derived from other tables after.
+     *
+     * <p>Each word past the first two was measured against a server before
+     * it was added, because a kind that is not asked for is not listed and
+     * nothing says so: {@code VIRTUAL TABLE} is SQLite's (FTS5, R-Tree),
+     * from sqlite-jdbc 3.55.0.0 on; {@code PARTITIONED TABLE},
+     * {@code FOREIGN TABLE}, {@code MATERIALIZED VIEW} and the two
+     * {@code TEMPORARY} kinds are pgJDBC's (PostgreSQL 16, 3.13.3). A
+     * partitioned parent is the table people query; before 3.13.3 the tree
+     * showed its partitions and not the parent.
+     *
+     * <p>A kind is shown only if its columns can be read. MariaDB's
+     * {@code LOCAL TEMPORARY} was measured too (MariaDB 11.8): the driver
+     * lists a temporary table and then has no columns for it, so the tree
+     * would have gained an entry that opens empty. It stays out, on
+     * purpose (debt ledger 145).
      */
-    private static final List<String> SHOWN_TYPES = List.of("TABLE", "VIEW", "VIRTUAL TABLE");
+    private static final List<String> SHOWN_TYPES = List.of(
+            "TABLE", "PARTITIONED TABLE", "VIRTUAL TABLE", "FOREIGN TABLE", "TEMPORARY TABLE",
+            "VIEW", "MATERIALIZED VIEW", "TEMPORARY VIEW");
+
+    /** Where a driver's type sits in the tree: its place in {@link #SHOWN_TYPES}, unknown kinds last. */
+    static int shownRank(String type) {
+        for (int i = 0; i < SHOWN_TYPES.size(); i++) {
+            if (type != null && SHOWN_TYPES.get(i).equalsIgnoreCase(type.trim())) {
+                return i;
+            }
+        }
+        return SHOWN_TYPES.size();
+    }
 
     /**
      * Which table types to ask a driver for: every kind the tree shows
@@ -157,6 +184,10 @@ final class JdbcCore {
         } catch (SQLException e) {
             LOG.log(Level.WARNING, "listTables failed for " + connectionName, e);
         }
+        // JDBC orders its answer by the type's NAME, which put a foreign
+        // table above every table once more than two kinds were asked for.
+        // The sort is stable: inside a kind the driver's order stands.
+        tables.sort(java.util.Comparator.comparingInt(t -> shownRank(t.type())));
         return tables;
     }
 

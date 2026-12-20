@@ -1,5 +1,17 @@
 # The Plan
 
+*Currency addendum 2026-12-19 (3.13.3). The three "not measured" lines
+3.13.2 wrote were measured within hours, once a database server could
+run. Two were defects older than the bump that pointed at them: an
+in-grid edit that could close its own quote on a PostgreSQL with
+`standard_conforming_strings` off, and four kinds of PostgreSQL table
+that were never in the tree. The method that paid: write the probe as a
+test that prints, run it, and only then write the fix and turn the probe
+into a gated live test beside the unit tests CI can run. The probe also
+refused one of my own additions: MariaDB lists a temporary table and
+has no columns for it, so the kind stayed out. A new kind of table is
+shown only if what the tree lists opens.*
+
 *Currency addendum 2026-12-19 (3.13.2). One Dependabot pull request,
 read instead of merged. It was green on three systems and titled as
 routine. Two of its three drivers were security releases, and the third

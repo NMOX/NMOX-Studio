@@ -179,6 +179,9 @@ public final class UpdateBuilder {
             }
             return trimmed;
         }
+        if (engine == DbEngine.POSTGRES && value.indexOf('\\') >= 0) {
+            return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
+        }
         return "'" + escapeStringLiteral(engine, value) + "'";
     }
 
@@ -190,10 +193,24 @@ public final class UpdateBuilder {
      * {@code 'C:\'} — the server read {@code \'} as an escaped quote,
      * the literal never terminated, and the trailing {@code WHERE …}
      * was swallowed into the string: broken at best, a break-out at
-     * worst. On those engines we double the backslash too. PostgreSQL
-     * (standard_conforming_strings) and SQLite treat backslash as
-     * literal, so doubling it there would corrupt the value — they get
-     * quote-doubling only.
+     * worst. On those engines we double the backslash too. SQLite treats
+     * backslash as literal, so doubling it there would corrupt the value.
+     *
+     * <p>PostgreSQL reads a backslash in an ordinary literal as itself
+     * only while {@code standard_conforming_strings} is on. It is a
+     * session setting, a server can default it off, and this builder
+     * cannot see it. Measured on PostgreSQL 16 with the setting off
+     * (3.13.3): the typed value {@code x\'; DELETE …; --} closed the
+     * literal early, the UPDATE lost its WHERE and rewrote every row, and
+     * the DELETE ran. So a PostgreSQL value that holds a backslash never
+     * reaches this method: {@link #render} writes it as an {@code E''}
+     * string with the backslash doubled, which the server reads the same
+     * way under either setting. A value with no backslash stays the plain
+     * literal it always was.
+     *
+     * <p>Not closed: MySQL and MariaDB under {@code NO_BACKSLASH_ESCAPES}
+     * store the doubled backslash as two (measured on MariaDB 11.8, no
+     * break-out, a wrong value). Debt ledger 145.
      */
     private static String escapeStringLiteral(DbEngine engine, String value) {
         boolean backslashEscapes = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;
