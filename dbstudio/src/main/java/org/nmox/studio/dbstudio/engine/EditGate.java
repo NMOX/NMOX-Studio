@@ -104,7 +104,7 @@ public final class EditGate {
      *                   {@code backend::columns}; called at most once,
      *                   never for document engines
      */
-    public static Decision decide(DbEngine engine, DbEngine.Kind kind, QueryResult result,
+    static Decision decide(DbEngine engine, DbEngine.Kind kind, QueryResult result,
             List<TableInfo> containers, Function<TableInfo, List<ColumnInfo>> columnsOf) {
         return decide(engine, kind, result, containers, columnsOf, () -> true);
     }
@@ -232,12 +232,14 @@ public final class EditGate {
     }
 
     /**
-     * The parsed table reference resolved against the connection's
-     * known containers (name, and schema when the reference is
-     * qualified, both case-insensitively) — that recovers the real
-     * catalog/schema/type. When the containers don't know it (cache
-     * cold, exotic qualification) a plain lookup key is synthesized;
-     * JDBC metadata treats its blank catalog/schema as wildcards.
+     * SQLite's lookup, where the driver reports no schema and the name as
+     * written is all there is: the parsed reference resolved against the
+     * connection's known containers (name, and schema when the reference
+     * is qualified, both case-insensitively), which recovers the real
+     * type. When the containers don't know it (cache cold, an attached
+     * database) a lookup key is synthesized that keeps the schema as
+     * written; {@code JdbcCore.columns} reads that schema's own table.
+     * The server engines do not come here: see {@link #target}.
      */
     static TableInfo resolve(String parsedName, List<TableInfo> containers) {
         int dot = parsedName.lastIndexOf('.');
