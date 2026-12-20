@@ -206,8 +206,29 @@ class DbClientSqliteTest {
 
         List<String> mariadb = List.of("LOCAL TEMPORARY", "SYSTEM TABLE", "SYSTEM VIEW", "TABLE", "VIEW");
         assertThat(JdbcCore.wantedTypes(mariadb))
-                .as("LOCAL TEMPORARY is left out on purpose: the driver lists the table and has no columns for it")
-                .containsExactly("TABLE", "VIEW");
+                .as("LOCAL TEMPORARY is asked for since 3.13.4, when its columns became readable (SHOW COLUMNS)")
+                .containsExactly("TABLE", "LOCAL TEMPORARY", "VIEW");
+        assertThat(JdbcCore.shownRank("LOCAL TEMPORARY")).as("a temporary table sits with the tables")
+                .isGreaterThan(JdbcCore.shownRank("TABLE")).isLessThan(JdbcCore.shownRank("VIEW"));
+    }
+
+    @Test
+    @DisplayName("a table's kind reads as a word after its name, and a temporary table is not a view")
+    void kindLabels() {
+        assertThat(new TableInfo("", "", "t", "TABLE").kindLabel()).isEmpty();
+        assertThat(new TableInfo("", "", "t", " table ").kindLabel()).isEmpty();
+        assertThat(new TableInfo("", "", "t", null).kindLabel()).isEmpty();
+        assertThat(new TableInfo("", "", "t", "MATERIALIZED VIEW").kindLabel()).isEqualTo("materialized view");
+        assertThat(new TableInfo("", "", "t", "TEMPORARY TABLE").kindLabel()).isEqualTo("temporary table");
+        assertThat(new TableInfo("", "", "t", "LOCAL TEMPORARY").kindLabel())
+                .as("MariaDB's word does not say what it is; it reads as PostgreSQL's does")
+                .isEqualTo("temporary table");
+
+        assertThat(new TableInfo("", "", "t", "LOCAL TEMPORARY").isTemporary()).isTrue();
+        assertThat(new TableInfo("", "", "t", "temporary table").isTemporary()).isTrue();
+        assertThat(new TableInfo("", "", "t", "TEMPORARY VIEW").isTemporary()).as("that one is a view").isFalse();
+        assertThat(new TableInfo("", "", "t", "TABLE").isTemporary()).isFalse();
+        assertThat(new TableInfo("", "", "t", null).isTemporary()).isFalse();
     }
 
     /**

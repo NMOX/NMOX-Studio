@@ -77,6 +77,19 @@ public interface DbBackend extends AutoCloseable {
     List<ColumnInfo> columns(TableInfo container);
 
     /**
+     * Whether the session reads a backslash inside a string literal as an
+     * escape. Only MySQL and MariaDB have the question (their
+     * {@code sql_mode} can hold {@code NO_BACKSLASH_ESCAPES}), and the edit
+     * gate asks it of those two alone, when it arms an edit. A JDBC
+     * backend answers "no" when the server would not say, because the
+     * literal written for "no" is right under either reading. One round
+     * trip; never call from the EDT.
+     */
+    default boolean backslashEscapes() {
+        return true;
+    }
+
+    /**
      * Executes console input — a SQL script, a MongoDB command
      * document, or a Mango query — and returns one {@link QueryResult}
      * per executed statement (document backends always execute exactly

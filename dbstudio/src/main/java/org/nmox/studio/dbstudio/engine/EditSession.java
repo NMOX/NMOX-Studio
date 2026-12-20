@@ -46,6 +46,7 @@ public final class EditSession {
     private final List<ColumnInfo> columns;
     private final List<String> columnNames;
     private final List<List<String>> originalRows;
+    private final boolean backslashEscapes;
     private final Map<Cell, String> edits = new HashMap<>();
 
     /**
@@ -55,7 +56,20 @@ public final class EditSession {
      * @param columns the table's column metadata (types + PK flags)
      */
     public EditSession(QueryResult result, TableInfo table, List<ColumnInfo> columns) {
+        this(result, table, columns, true);
+    }
+
+    /**
+     * @param backslashEscapes how the session read a backslash in a string
+     *                         literal when the edit was armed; it matters
+     *                         on MySQL and MariaDB only (see
+     *                         {@link UpdateBuilder#update(DbEngine, TableInfo,
+     *                         List, List, List, Map, boolean)})
+     */
+    public EditSession(QueryResult result, TableInfo table, List<ColumnInfo> columns,
+            boolean backslashEscapes) {
         Objects.requireNonNull(result, "result");
+        this.backslashEscapes = backslashEscapes;
         this.table = Objects.requireNonNull(table, "table");
         this.columns = List.copyOf(columns);
         this.columnNames = result.columnNames(); // already immutable
@@ -155,7 +169,7 @@ public final class EditSession {
         }
         return byRow.entrySet().stream()
                 .map(rowEdits -> UpdateBuilder.update(engine, table, columns, columnNames,
-                        originalRows.get(rowEdits.getKey()), rowEdits.getValue()))
+                        originalRows.get(rowEdits.getKey()), rowEdits.getValue(), backslashEscapes))
                 .toList();
     }
 

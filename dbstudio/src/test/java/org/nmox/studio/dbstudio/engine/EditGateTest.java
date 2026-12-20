@@ -33,9 +33,20 @@ class EditGateTest {
         return grid(statement, List.of("id", "name"));
     }
 
+    /**
+     * A grid as a PostgreSQL driver hands it over: the rows came from the
+     * table the statement names, in {@code public}.
+     */
     private static QueryResult grid(String statement, List<String> columns) {
+        TableOrigin origin = SimpleSelectParser.singleTable(statement)
+                .map(name -> name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT))
+                .map(table -> new TableOrigin("", "public", table)).orElse(null);
+        return grid(statement, columns, origin);
+    }
+
+    private static QueryResult grid(String statement, List<String> columns, TableOrigin origin) {
         return new QueryResult(columns, List.of(List.of("1", "ada")),
-                1, -1, false, 1, null, statement);
+                1, -1, false, 1, null, statement, origin);
     }
 
     @Test
@@ -213,7 +224,7 @@ class EditGateTest {
     }
 
     @Test
-    @DisplayName("A cold container cache synthesizes a wildcard lookup key from the parsed name")
+    @DisplayName("A cold container cache is asked for the exact table the driver named")
     void coldCacheSynthesizesLookup() {
         AtomicReference<TableInfo> asked = new AtomicReference<>();
         EditGate.Decision decision = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
@@ -227,5 +238,204 @@ class EditGateTest {
         assertThat(asked.get().name()).isEqualTo("users");
         assertThat(asked.get().schema()).isEqualTo("public");
         assertThat(asked.get().catalog()).isEmpty();
+    }
+
+    // ---- which table (3.13.4) -----------------------------------------
+
+    private static final String NOT_CONFIRMED =
+            "Read-only — the server did not say which table named acct these rows came from";
+
+    /**
+     * Measured on PostgreSQL 16 before 3.13.4: with {@code acct} in two
+     * schemas the gate took the first container of that name, the grid
+     * showed {@code public.acct} and Apply rewrote {@code aaa_tenant.acct}.
+     * The same with a temporary {@code acct} over a real one.
+     */
+    @Test
+    @DisplayName("PostgreSQL: the table is the one the driver reported, not the first of that name")
+    void theRowsOwnTableWinsOverASameNamedOne() {
+        TableInfo tenant = new TableInfo("postgres", "aaa_tenant", "acct", "TABLE");
+        TableInfo shared = new TableInfo("postgres", "public", "acct", "TABLE");
+        TableInfo temp = new TableInfo("postgres", "pg_temp_3", "acct", "TEMPORARY TABLE");
+        List<TableInfo> listed = List.of(tenant, shared, temp);
+
+        for (TableInfo source : listed) {
+            AtomicReference<TableInfo> asked = new AtomicReference<>();
+            EditGate.Decision decision = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                    grid("SELECT * FROM acct", List.of("id", "name"),
+                            new TableOrigin("", source.schema(), "acct")),
+                    listed, t -> {
+                        asked.set(t);
+                        return WITH_PK;
+                    });
+
+            assertThat(decision.editable()).as(source.schema()).isTrue();
+            assertThat(asked.get()).as("the key is read from %s.acct", source.schema()).isEqualTo(source);
+            assertThat(decision.session().table()).as("and the UPDATE names it").isEqualTo(source);
+        }
+
+        AtomicReference<TableInfo> asked = new AtomicReference<>();
+        EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                grid("SELECT * FROM acct", List.of("id", "name"), new TableOrigin("", "made_later", "acct")),
+                listed, t -> {
+                    asked.set(t);
+                    return WITH_PK;
+                });
+        assertThat(asked.get()).as("a schema the tree has not listed yet is still the one asked")
+                .isEqualTo(new TableInfo("", "made_later", "acct", "TABLE"));
+    }
+
+    @Test
+    @DisplayName("PostgreSQL, MySQL, MariaDB: no table reported, or another one, and the grid is read-only")
+    void anUnconfirmedTableIsReadOnly() {
+        List<TableInfo> listed = List.of(new TableInfo("shop", "public", "acct", "TABLE"));
+        for (DbEngine engine : List.of(DbEngine.POSTGRES, DbEngine.MYSQL, DbEngine.MARIADB)) {
+            for (TableOrigin origin : java.util.Arrays.asList(
+                    null,                                       // the driver named no table
+                    new TableOrigin("", "", "acct"),            // a name and nothing to place it
+                    new TableOrigin("shop", "public", "acct_archive"))) { // not the table the statement names
+                boolean[] columnsRead = {false};
+                EditGate.Decision decision = EditGate.decide(engine, DbEngine.Kind.SQL,
+                        grid("SELECT * FROM acct", List.of("id", "name"), origin), listed, t -> {
+                            columnsRead[0] = true;
+                            return WITH_PK;
+                        });
+
+                assertThat(decision.editable()).as("%s %s", engine, origin).isFalse();
+                assertThat(decision.reason()).as("%s %s", engine, origin).isEqualTo(NOT_CONFIRMED);
+                assertThat(columnsRead[0]).as("refused before any table's columns are read").isFalse();
+            }
+        }
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                grid("SELECT * FROM acct", List.of("id", "name"), new TableOrigin("postgres", "", "acct")),
+                listed, t -> WITH_PK).reason())
+                .as("PostgreSQL needs the schema; a catalog does not place a table").isEqualTo(NOT_CONFIRMED);
+        assertThat(EditGate.decide(DbEngine.MARIADB, DbEngine.Kind.SQL,
+                grid("SELECT * FROM acct", List.of("id", "name"), new TableOrigin("", "public", "acct")),
+                listed, t -> WITH_PK).reason())
+                .as("MariaDB needs the database; it has no schemas").isEqualTo(NOT_CONFIRMED);
+    }
+
+    /**
+     * Measured on MariaDB 11.8 and MySQL 8.4 before 3.13.4: {@code SELECT *
+     * FROM nmox_other.acct}, and {@code SELECT * FROM acct} after
+     * {@code USE nmox_other}, each took the key of {@code acct} in the
+     * connection's own database. One cell edited, two rows rewritten.
+     */
+    @Test
+    @DisplayName("MySQL, MariaDB: the table is in the database the driver reported; a temporary one wins")
+    void theDatabaseTheRowsCameFrom() {
+        TableInfo live = new TableInfo("nmox_live", "", "acct", "TABLE");
+        TableInfo temp = new TableInfo("nmox_live", "", "acct", "LOCAL TEMPORARY");
+        for (DbEngine engine : List.of(DbEngine.MYSQL, DbEngine.MARIADB)) {
+            for (String statement : List.of("SELECT * FROM acct", "SELECT * FROM nmox_other.acct")) {
+                AtomicReference<TableInfo> asked = new AtomicReference<>();
+                EditGate.Decision decision = EditGate.decide(engine, DbEngine.Kind.SQL,
+                        grid(statement, List.of("id", "name"), new TableOrigin("nmox_other", "", "acct")),
+                        List.of(live), t -> {
+                            asked.set(t);
+                            return WITH_PK;
+                        });
+
+                assertThat(decision.editable()).isTrue();
+                assertThat(asked.get()).as("%s: %s", engine, statement)
+                        .isEqualTo(new TableInfo("nmox_other", "", "acct", "TABLE"));
+            }
+            assertThat(EditGate.target(engine, "acct", new TableOrigin("NMOX_LIVE", "", "ACCT"), List.of(live)))
+                    .as("names are matched without case, as the server may fold them").isEqualTo(live);
+            for (List<TableInfo> listed : List.of(List.of(live, temp), List.of(temp, live))) {
+                assertThat(EditGate.target(engine, "acct", new TableOrigin("nmox_live", "", "acct"), listed))
+                        .as("a temporary table hides the real one on the server, so it is the one described")
+                        .isEqualTo(temp);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("SQLite: a bare name is looked up as before, a name with its schema keeps the schema")
+    void sqliteKeepsTheWrittenSchema() {
+        TableInfo acct = new TableInfo("", "", "acct", "TABLE");
+        assertThat(EditGate.target(DbEngine.SQLITE, "acct", null, List.of(acct)))
+                .as("sqlite-jdbc reports no schema, and none is needed").isEqualTo(acct);
+        assertThat(EditGate.target(DbEngine.SQLITE, "other.acct", new TableOrigin("", "", "acct"), List.of(acct)))
+                .as("an attached database's table is asked for in its own schema")
+                .isEqualTo(new TableInfo("", "other", "acct", "TABLE"));
+    }
+
+    // ---- a result column that only looks like the key (3.13.4) --------
+
+    @Test
+    @DisplayName("A value renamed onto a real column's name makes the grid read-only; other renames do not")
+    void aRenameOntoARealColumnIsReadOnly() {
+        for (String statement : List.of(
+                "SELECT owner_id AS id, name FROM users",
+                "SELECT owner_id id, name FROM users",
+                "SELECT id, upper(name) AS name FROM users",
+                "SELECT id, lower(name) \"NAME\" FROM users")) {
+            EditGate.Decision decision = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                    grid(statement), CONTAINERS, t -> WITH_PK);
+
+            assertThat(decision.editable()).as(statement).isFalse();
+            assertThat(decision.reason()).as(statement).startsWith("Read-only — the query renames a value to ")
+                    .endsWith(" column");
+        }
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                grid("SELECT owner_id AS id, name FROM users"), CONTAINERS, t -> WITH_PK).reason())
+                .isEqualTo("Read-only — the query renames a value to id, and the table has its own id column");
+
+        for (String statement : List.of(
+                "SELECT id AS id, name FROM users",
+                "SELECT u.id AS id, u.name name FROM users u",
+                "SELECT id, name, upper(name) AS shout FROM users",
+                "SELECT id, name, length(name) FROM users")) {
+            assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL,
+                    grid(statement), CONTAINERS, t -> WITH_PK).editable()).as(statement).isTrue();
+        }
+    }
+
+    // ---- how the session reads a backslash (3.13.4) -------------------
+
+    @Test
+    @DisplayName("The backslash mode is asked once, of MySQL and MariaDB only, and only for an editable grid")
+    void theBackslashModeIsAskedWhenItMatters() {
+        TableOrigin shopUsers = new TableOrigin("shop", "", "users");
+        List<TableInfo> listed = List.of(new TableInfo("shop", "", "users", "TABLE"));
+        for (DbEngine engine : List.of(DbEngine.MYSQL, DbEngine.MARIADB)) {
+            for (boolean escapes : new boolean[]{true, false}) {
+                int[] asked = {0};
+                EditGate.Decision decision = EditGate.decide(engine, DbEngine.Kind.SQL,
+                        grid("SELECT * FROM users", List.of("id", "name"), shopUsers), listed, t -> WITH_PK,
+                        () -> {
+                            asked[0]++;
+                            return escapes;
+                        });
+
+                assertThat(asked[0]).as("%s asked once", engine).isEqualTo(1);
+                decision.session().edit(0, 1, "C:\\");
+                assertThat(decision.session().statements(engine)).as("%s escapes=%s", engine, escapes)
+                        .containsExactly(escapes
+                                ? "UPDATE `shop`.`users` SET `name` = 'C:\\\\' WHERE `id` = 1;"
+                                : "UPDATE `shop`.`users` SET `name` = CONCAT('C:', CHAR(92 USING utf8mb4))"
+                                        + " WHERE `id` = 1;");
+            }
+            int[] asked = {0};
+            EditGate.decide(engine, DbEngine.Kind.SQL,
+                    grid("SELECT * FROM users", List.of("id", "name"), shopUsers), listed, t -> NO_PK,
+                    () -> {
+                        asked[0]++;
+                        return true;
+                    });
+            assertThat(asked[0]).as("a read-only grid costs no round trip").isZero();
+        }
+        for (DbEngine engine : List.of(DbEngine.POSTGRES, DbEngine.SQLITE)) {
+            int[] asked = {0};
+            EditGate.Decision decision = EditGate.decide(engine, DbEngine.Kind.SQL,
+                    grid("SELECT * FROM users"), CONTAINERS, t -> WITH_PK, () -> {
+                        asked[0]++;
+                        return false;
+                    });
+            assertThat(decision.editable()).isTrue();
+            assertThat(asked[0]).as("%s has no such mode", engine).isZero();
+        }
     }
 }

@@ -24,4 +24,28 @@ public record TableInfo(String catalog, String schema, String name, String type)
     public boolean isView() {
         return type != null && type.trim().toUpperCase(java.util.Locale.ROOT).endsWith("VIEW");
     }
+
+    /**
+     * True when this entry is a table that lives only in the session that
+     * made it: pgJDBC's {@code TEMPORARY TABLE}, MariaDB Connector/J's
+     * {@code LOCAL TEMPORARY}. A temporary view is a view.
+     */
+    public boolean isTemporary() {
+        return type != null && !isView()
+                && type.trim().toUpperCase(java.util.Locale.ROOT).contains("TEMPORARY");
+    }
+
+    /**
+     * The words the tree puts after the name: nothing for a plain table,
+     * otherwise the driver's own word for the kind in lower case. MariaDB's
+     * {@code LOCAL TEMPORARY} is the one word that does not say what it is,
+     * so it reads as PostgreSQL's does.
+     */
+    public String kindLabel() {
+        String kind = type == null ? "" : type.trim().toLowerCase(java.util.Locale.ROOT);
+        if (kind.isEmpty() || kind.equals("table")) {
+            return "";
+        }
+        return kind.equals("local temporary") ? "temporary table" : kind;
+    }
 }

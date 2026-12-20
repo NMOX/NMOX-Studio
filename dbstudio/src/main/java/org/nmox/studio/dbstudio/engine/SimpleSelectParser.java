@@ -176,6 +176,108 @@ public final class SimpleSelectParser {
         return Optional.of(table.toString());
     }
 
+    /** Words that sit before an operand, so the word after one is not an alias. */
+    private static final Set<String> NOT_BEFORE_AN_ALIAS = Set.of(
+            "AND", "OR", "NOT", "IS", "IN", "LIKE", "ILIKE", "BETWEEN", "CASE", "WHEN", "THEN",
+            "ELSE", "DIV", "MOD", "XOR", "REGEXP", "RLIKE", "GLOB", "MATCH", "ESCAPE", "COLLATE",
+            "SIMILAR", "TO", "ALL", "AT", "TIME", "ZONE", "INTERVAL", "BINARY", "DISTINCT", "SELECT");
+
+    /**
+     * The names the select list GIVES its result columns: every explicit
+     * {@code AS name} and every implicit {@code expression name}, in the
+     * order written. A column selected under its own name
+     * ({@code id AS id}, {@code u.id AS id}) is not a rename and is left
+     * out. Empty when there are none, or when the text is not a statement
+     * this parser reads.
+     *
+     * <p>The edit gate needs them because a grid column is matched to a
+     * table column by its label. {@code SELECT owner_id AS id, note FROM
+     * memberships} puts the owner in a column labelled {@code id}; an edit
+     * of {@code note} would then be addressed {@code WHERE id = <the
+     * owner>}, which is another row. So a rename onto a real column's name
+     * makes the grid read-only (3.13.4).
+     *
+     * <p>The implicit form is read with the same bias as the rest of this
+     * class: when a trailing word could be an alias it is reported as one.
+     * A report that turns out not to be an alias costs nothing unless the
+     * table has a column of that name, and then it costs an edit, never a
+     * wrong row.
+     */
+    public static List<String> renamedColumns(String statement) {
+        List<Token> tokens;
+        try {
+            tokens = tokenize(statement);
+        } catch (RuntimeException unterminated) {
+            return List.of();
+        }
+        if (tokens.isEmpty() || !tokens.get(0).isWord("SELECT")) {
+            return List.of();
+        }
+        int from = topLevelFrom(tokens);
+        if (from < 0) {
+            return List.of();
+        }
+        List<String> renamed = new ArrayList<>();
+        List<Token> item = new ArrayList<>();
+        int depth = 0;
+        for (int i = 1; i <= from; i++) {
+            Token t = tokens.get(i);
+            if (i == from || (depth == 0 && t.isPunct(','))) {
+                String alias = aliasOf(item);
+                if (alias != null) {
+                    renamed.add(alias);
+                }
+                item = new ArrayList<>();
+            } else if (t.isPunct('(')) {
+                depth++;
+            } else if (t.isPunct(')')) {
+                // what parentheses held is kept as the one bracket that closed it:
+                // an alias is only ever at the item's own level
+                if (depth > 0 && --depth == 0) {
+                    item.add(t);
+                }
+            } else if (depth == 0) {
+                item.add(t);
+            }
+        }
+        return renamed;
+    }
+
+    /** The name one select-list item gives its column, or null when it gives none. */
+    private static String aliasOf(List<Token> item) {
+        int n = item.size();
+        if (n < 2) {
+            return null;
+        }
+        Token last = item.get(n - 1);
+        if (last.type != Type.WORD && last.type != Type.QUOTED_IDENT) {
+            return null;
+        }
+        Token before = item.get(n - 2);
+        int expressionEnd;
+        if (before.isWord("AS")) {
+            expressionEnd = n - 2;
+        } else if (before.type == Type.QUOTED_IDENT || before.type == Type.STRING
+                || before.isPunct(')') || before.isPunct(']')
+                || (before.type == Type.PUNCT && Character.isDigit(before.text().charAt(0)))
+                || (before.type == Type.WORD && !NOT_BEFORE_AN_ALIAS.contains(before.upper()))) {
+            expressionEnd = n - 1;
+        } else {
+            return null; // an operator or a dot: the last word is an operand
+        }
+        // a column under its own name is not a rename: `id AS id`, `u.id AS id`
+        if (expressionEnd >= 1) {
+            Token column = item.get(expressionEnd - 1);
+            boolean bare = expressionEnd == 1
+                    || (expressionEnd == 3 && item.get(1).isPunct('.'));
+            if (bare && (column.type == Type.WORD || column.type == Type.QUOTED_IDENT)
+                    && column.text().equalsIgnoreCase(last.text())) {
+                return null;
+            }
+        }
+        return last.text();
+    }
+
     /**
      * True when the select list guarantees row-per-table-row: no
      * DISTINCT, no aggregate calls (any depth), no window functions

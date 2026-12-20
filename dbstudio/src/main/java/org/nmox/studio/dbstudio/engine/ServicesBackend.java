@@ -208,6 +208,12 @@ public final class ServicesBackend implements DbBackend {
         return JdbcCore.columns(connection.getJDBCConnection(), container);
     }
 
+    /** See {@link DbBackend#backslashEscapes()}; "no" when the connection will not open. */
+    @Override
+    public synchronized boolean backslashEscapes() {
+        return open() == null && JdbcCore.backslashEscapes(connection.getJDBCConnection());
+    }
+
     /**
      * Runs the console SQL through the shared connection — statement
      * splitting, error-and-continue, row limits and truncation exactly

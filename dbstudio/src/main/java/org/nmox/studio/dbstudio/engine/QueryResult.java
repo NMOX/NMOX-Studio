@@ -31,6 +31,10 @@ import java.util.List;
  * @param error       human-readable failure for THIS statement, or
  *                    null on success
  * @param statement   the SQL text that produced this result
+ * @param origin      the one table the grid's rows came from, as the
+ *                    driver reported it for this result, or null when
+ *                    it named none, named more than one, or this is not
+ *                    a JDBC result (see {@link TableOrigin})
  */
 public record QueryResult(
         List<String> columnNames,
@@ -40,11 +44,18 @@ public record QueryResult(
         boolean truncated,
         long elapsedMs,
         String error,
-        String statement) {
+        String statement,
+        TableOrigin origin) {
 
     public QueryResult {
         columnNames = List.copyOf(columnNames);
         rows = List.copyOf(rows);
+    }
+
+    /** A result whose driver said nothing about where its rows came from. */
+    public QueryResult(List<String> columnNames, List<List<String>> rows, int rowCount,
+            int updateCount, boolean truncated, long elapsedMs, String error, String statement) {
+        this(columnNames, rows, rowCount, updateCount, truncated, elapsedMs, error, statement, null);
     }
 
     /** True when this statement failed. */
