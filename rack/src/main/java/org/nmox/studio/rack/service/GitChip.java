@@ -119,6 +119,11 @@ final class GitChip {
         return repoRoot;
     }
 
+    /** The folder the last aim named: the project, which may lie below the repository's root. */
+    File aimedDir() {
+        return aimedDir;
+    }
+
     /** The operation in progress, or null — for the checkout guard (3.4). */
     GitFacts.InProgress inProgress() {
         return inProgress;

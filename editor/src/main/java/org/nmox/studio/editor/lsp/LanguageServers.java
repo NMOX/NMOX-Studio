@@ -294,7 +294,7 @@ public final class LanguageServers {
     }
 
     /** The {@code tsc} launcher on the PATH, looked for afresh: one the user just installed is seen. */
-    private static File tscOnPath() {
+    static File tscOnPath() {
         for (String pathDir : ToolLocator.augmentedPath().split(File.pathSeparator)) {
             File tsc = ToolLocator.foundIn(new File(pathDir), TsNative.BINARY);
             if (tsc != null) {

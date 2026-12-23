@@ -109,6 +109,10 @@ import org.openide.windows.TopComponent;
     "GitStatusLine_trustNoticeTitle=Git is waiting for a trusted workspace",
     "# {0} = the repository folder's name",
     "GitStatusLine_trustNoticeDetail=Nothing is run in {0} until it is trusted: no change count, no line author, and language servers that run its code stay off. Click to decide.",
+    "# the same notice when code intelligence for a language found in the folder waits too: one notice names all of it",
+    "GitStatusLine_trustNoticeTitleBoth=Git and code intelligence are waiting for a trusted workspace",
+    "# {0} = the repository folder's name, {1} = the languages whose servers wait, as the Language Servers window names them, comma-separated",
+    "GitStatusLine_trustNoticeDetailBoth=Nothing is run in {0} until it is trusted: no change count, no line author, and no hover, completion or go-to-definition for {1}, whose language servers run the project\u2019s code. Click to decide.",
     "GitStatusLine_chipTooltipWaiting=<html>git — {0}<br>changes are not counted until this workspace is trusted: git runs the programs a repository\u2019s configuration names<br>click for the menu</html>",
     "# {0} the branch; {1}, {2}, {3} the optional clauses below, each carrying its own leading separator",
     "GitStatusLine_a11yName=Git: branch {0}{1}{2}{3}",
@@ -197,15 +201,23 @@ public class GitStatusLine implements StatusLineElementProvider {
      *
      * <p>Once per repository per session ({@link TrustNotices}), and never
      * in a documentation run, whose pictures show the product and not this
-     * machine's trust store. Nothing is spawned and nothing is read beyond
-     * what the chip already read to find the repository.
+     * machine's trust store. Nothing is spawned: the chip has read the
+     * repository's root already, and what else waits is read from the
+     * folder, by a bounded look and never by starting anything.
      *
-     * @param out shows the notice for a repository root; the runnable is its click
+     * <p>It is the folder's ONE notice, so it names everything that waits
+     * there: git, and the code intelligence the editor can establish is
+     * waiting for the languages in the folder ({@link TrustWaiters}). The
+     * git chip speaks at the aim, before a file is open, and the language
+     * servers' own notice is not shown once this one has been: a notice
+     * that named only git left a person who opened a TypeScript repository
+     * with no hover and nothing on screen saying why.
+     *
+     * @param out shows the notice
      * @param ask the trust question for a root
      * @return whether a notice was shown
      */
-    static boolean announceWaiting(GitChip chip, java.util.function.BiConsumer<File, Runnable> out,
-            java.util.function.Consumer<File> ask) {
+    static boolean announceWaiting(GitChip chip, Notice out, java.util.function.Consumer<File> ask) {
         File root = chip.repoRoot();
         if (!chip.waitsForTrust() || root == null || System.getProperty("nmox.shots.dir") != null) {
             return false;
@@ -213,20 +225,52 @@ public class GitStatusLine implements StatusLineElementProvider {
         if (!TrustNotices.firstFor(root)) {
             return false;
         }
+        // asked only once the notice is certain: it reads the folder
+        List<String> intelligence = alsoWaiting.apply(root, chip.aimedDir());
         java.util.logging.Logger.getLogger(GitStatusLine.class.getName()).info(
-                "git is waiting for Workspace Trust in " + root);
-        out.accept(root, () -> ask.accept(root));
+                "git is waiting for Workspace Trust in " + root
+                + (intelligence.isEmpty() ? "" : ", and code intelligence for " + String.join(", ", intelligence)));
+        out.show(root, intelligence, () -> ask.accept(root));
         return true;
     }
 
+    /** Shows the folder's one notice. */
+    interface Notice {
+
+        /**
+         * @param root the repository's root
+         * @param intelligence the languages whose code intelligence waits too, possibly none
+         * @param click the notice's click
+         */
+        void show(File root, List<String> intelligence, Runnable click);
+    }
+
+    /**
+     * What else waits in the repository and in the project aimed inside it:
+     * the editor's answer, through {@link TrustWaiters}. Swapped by tests.
+     */
+    static java.util.function.BiFunction<File, File, List<String>> alsoWaiting = TrustWaiters::all;
+
+    /** The notice's two strings: what it says when only git waits, and when code intelligence waits with it. */
+    static String[] noticeText(File root, List<String> intelligence) {
+        String folder = org.nmox.studio.core.util.PlainText.oneLine(root.getName(), 80);
+        if (intelligence.isEmpty()) {
+            return new String[] {Bundle.GitStatusLine_trustNoticeTitle(), Bundle.GitStatusLine_trustNoticeDetail(folder)};
+        }
+        return new String[] {Bundle.GitStatusLine_trustNoticeTitleBoth(),
+            Bundle.GitStatusLine_trustNoticeDetailBoth(folder,
+                    org.nmox.studio.core.util.PlainText.oneLine(String.join(", ", intelligence), 160))};
+    }
+
     /** The notification itself; the folder's name is not at the head of either string, so it paints as text. */
-    private static final java.util.function.BiConsumer<File, Runnable> NOTICE = (root, click) ->
+    private static final Notice NOTICE = (root, intelligence, click) ->
             javax.swing.SwingUtilities.invokeLater(() -> {
                 try {
+                    String[] text = noticeText(root, intelligence);
                     org.openide.awt.NotificationDisplayer.getDefault().notify(
-                            Bundle.GitStatusLine_trustNoticeTitle(),
+                            text[0],
                             javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
-                            Bundle.GitStatusLine_trustNoticeDetail(org.nmox.studio.core.util.PlainText.oneLine(root.getName(), 80)),
+                            text[1],
                             e -> click.run());
                 } catch (RuntimeException | LinkageError ignored) {
                     // notifications unavailable (tests, stripped platform): the chip's menu still asks
