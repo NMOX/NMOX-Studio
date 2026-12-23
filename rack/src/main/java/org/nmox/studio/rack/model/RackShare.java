@@ -243,6 +243,52 @@ public final class RackShare {
         return out;
     }
 
+    /** A patch with its self-starting switches set off, and how many were on. */
+    public record Rested(JSONObject patch, int switchedOff) {
+    }
+
+    /** {@link #rested(JSONObject, Function)} by this install's device declarations. */
+    public static Rested rested(JSONObject patch) {
+        return rested(patch, org.nmox.studio.rack.devices.SelfStarting::keysFor);
+    }
+
+    /**
+     * A project's OWN saved patch as it mounts in a folder nobody has
+     * trusted (3.14.0): every switch whose restore starts something is set
+     * off, and nothing else is touched. No home rewrite, and the header
+     * stays, because this file is not arriving from anywhere: it is the
+     * folder's own, and only what it would START is in question.
+     *
+     * <p>Until 3.14.0 only a rack that came through Import arrived at rest.
+     * A clone's own {@code .nmoxrack.json} mounted as saved, so a TEMPO saved
+     * running, cabled to PING, sent its request every five seconds from the
+     * moment the folder was opened (measured). The decision of which switch
+     * starts something is {@link #startsByItself}'s, the same one Import and
+     * the community-rack gate use.
+     *
+     * @param patch never modified; the answer holds a copy
+     */
+    public static Rested rested(JSONObject patch, Function<String, Set<String>> selfStartingByType) {
+        JSONObject out = new JSONObject(patch.toString());
+        JSONArray devices = out.optJSONArray(RackIO.DEVICES);
+        int off = 0;
+        for (int i = 0; devices != null && i < devices.length(); i++) {
+            JSONObject dj = devices.optJSONObject(i);
+            JSONObject state = dj == null ? null : dj.optJSONObject(RackIO.STATE);
+            if (state == null) {
+                continue; // RackIO judges a slot that is not a device, as it always has
+            }
+            String type = dj.optString(RackIO.TYPE, "?");
+            for (String key : new ArrayList<>(state.keySet())) {
+                if (startsByItself(type, key, state.optString(key, ""), selfStartingByType)) {
+                    state.put(key, "false");
+                    off++;
+                }
+            }
+        }
+        return new Rested(out, off);
+    }
+
     /**
      * What the file holds, asking the installed devices which switches start
      * something: see {@link #inspect(JSONObject, Predicate, Function)}.

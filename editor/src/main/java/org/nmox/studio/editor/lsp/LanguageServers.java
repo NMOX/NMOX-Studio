@@ -76,9 +76,9 @@ public final class LanguageServers {
                 return null;
             }
             ProcessBuilder pb = new ProcessBuilder(resolved);
-            if (dir != null) {
-                pb.directory(dir);
-            }
+            // a file in no project: the server starts in the person's home, not
+            // in whatever folder the IDE was launched from (3.14.0)
+            pb.directory(dir != null ? dir : org.nmox.studio.core.process.ProcessSupport.neutralDir());
             pb.environment().put("PATH", ToolLocator.augmentedPath());
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status

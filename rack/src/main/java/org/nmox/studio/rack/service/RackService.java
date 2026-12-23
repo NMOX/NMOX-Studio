@@ -60,7 +60,9 @@ import org.openide.util.lookup.ServiceProvider;
     "# {0} - the patch file's name; {1} - the file's format number; {2} - the format this build writes",
     "RackService_patchNewer={0} was saved by a newer NMOX Studio (format {1}; this one writes {2}). It is shown, and NMOX Studio won\u2019t write over it.",
     "# {0} - the patch file's name; {1} - how many cables followed their device; {2} - how many were dropped",
-    "RackService_cablesRestored={0}: cables that followed a moved device: {1} \u00b7 cables dropped: {2}"
+    "RackService_cablesRestored={0}: cables that followed a moved device: {1} \u00b7 cables dropped: {2}",
+    "# {0} - the patch file's name; {1} - how many switches were saved on and are off now",
+    "RackService_arrivedAtRest={0}: this folder is not trusted yet, so nothing in its rack was started. Switches left off: {1}. Press one to start it."
 })
 public class RackService {
 
@@ -96,6 +98,7 @@ public class RackService {
                     restartManifestPulse();
                 }
             });
+            WorkspaceTrust.addGrantListener(this::onTrustGranted);
             followOpenProjects();
             aimAtDefaultWorkspace();
             startSessionSnapshots();
@@ -914,8 +917,10 @@ public class RackService {
             return;
         }
         RackIO.CableReport cables;
+        int[] off = {0};
         try {
-            cables = RackIO.fromJson(rack, outcome.doc());
+            // a pull is the same file arriving again: the same question
+            cables = RackIO.fromJson(rack, asMountedHere(outcome.doc(), off));
         } catch (RuntimeException notAPatch) {
             java.util.logging.Logger.getLogger(RackService.class.getName())
                     .warning("Rack patch changed on disk and is not a patch: " + notAPatch);
@@ -926,6 +931,58 @@ public class RackService {
         adoptLoaded(patch, cables, outcome.stamp());
         statusThatLingers(cables.quiet() ? Bundle.RackService_patchReloaded(patch.getName())
                 : cablesSentence(patch, cables));
+        sayArrivedAtRest(patch, off[0]);
+    }
+
+    // ---- an untrusted folder's own rack starts nothing (3.14.0) ----
+
+    /** Whether the aimed folder may start what its files say. Tests replace it. */
+    static volatile java.util.function.Predicate<File> trusted = WorkspaceTrust::isTrusted;
+
+    /**
+     * The project's own patch as it mounts HERE: as saved where the folder
+     * is trusted, and with every self-starting switch off where it is not
+     * ({@link org.nmox.studio.rack.model.RackShare#rested}). Until 3.14.0
+     * only an imported rack arrived at rest; a clone's own
+     * {@code .nmoxrack.json} mounted as saved, and a TEMPO saved running and
+     * cabled to PING sent its request from the moment the folder was opened,
+     * with nobody asked (measured: one request every five seconds).
+     *
+     * @param off receives how many switches were set off
+     */
+    private org.json.JSONObject asMountedHere(org.json.JSONObject doc, int[] off) {
+        if (trusted.test(rack.getProjectDir())) {
+            return doc;
+        }
+        org.nmox.studio.rack.model.RackShare.Rested rested =
+                org.nmox.studio.rack.model.RackShare.rested(doc);
+        off[0] = rested.switchedOff();
+        return rested.patch();
+    }
+
+    /** Refusals speak: switches that were saved on and are off are counted on the status line. */
+    private static void sayArrivedAtRest(File patch, int off) {
+        if (off > 0) {
+            java.util.logging.Logger.getLogger(RackService.class.getName()).info(
+                    "Rack patch " + patch + " mounted at rest: the folder is not trusted; switches left off: " + off);
+            statusThatLingers(Bundle.RackService_arrivedAtRest(patch.getName(), String.valueOf(off)));
+        }
+    }
+
+    /**
+     * A grant, through any door. What waited for it in the rack is asked
+     * again: the version and branch probes that spawned nothing
+     * ({@code devices.CommandProbe}). The switches that arrived off stay off.
+     * Reading the patch again here would remount every device, and the
+     * grant usually arrives from INSIDE a device's Run, whose process a
+     * remount would kill; Load Patch reads the file as saved.
+     */
+    private void onTrustGranted(File granted) {
+        java.awt.EventQueue.invokeLater(() -> {
+            if (trusted.test(rack.getProjectDir())) {
+                rack.reannounceProject();
+            }
+        });
     }
 
     /**
@@ -1250,13 +1307,15 @@ public class RackService {
             // still somebody else's, and the watcher will see it
             long[] seen = stampOf(patch);
             try {
-                RackIO.CableReport cables = RackIO.load(rack, patch);
+                int[] off = {0};
+                RackIO.CableReport cables = RackIO.load(rack, patch, doc -> asMountedHere(doc, off));
                 if (!cables.quiet()) {
                     // a teammate's device edits moved or removed what some
                     // cables were patched to: said, not only logged (3.4)
                     statusThatLingers(cablesSentence(patch, cables));
                 }
                 adoptLoaded(patch, cables, seen);
+                sayArrivedAtRest(patch, off[0]);
             } catch (Exception ex) {
                 java.util.logging.Logger.getLogger(RackService.class.getName())
                         .warning("Could not load rack patch " + patch + ": " + ex);

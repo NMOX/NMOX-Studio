@@ -421,6 +421,18 @@ public final class RackIO {
      * read, and nothing git has not finished merging, is written over.
      */
     public static CableReport load(Rack rack, File file) throws IOException {
+        return load(rack, file, java.util.function.UnaryOperator.identity());
+    }
+
+    /**
+     * {@link #load(Rack, File)} with a say over the document between the
+     * read and the mount (3.14.0): a folder nobody has trusted mounts its
+     * patch with nothing started ({@link RackShare#rested}). The file's
+     * refusals and promises are unchanged; {@code asMounted} sees only a
+     * document that parsed, and what it answers is what mounts.
+     */
+    public static CableReport load(Rack rack, File file,
+            java.util.function.UnaryOperator<JSONObject> asMounted) throws IOException {
         JSONObject root;
         try {
             root = readDocument(file);
@@ -429,7 +441,7 @@ public final class RackIO {
             throw refused;
         }
         try {
-            return fromJson(rack, root);
+            return fromJson(rack, asMounted.apply(root));
         } catch (RuntimeException notAPatch) {
             // valid JSON that is not a patch (a device slot with no type, a
             // cables value of the wrong kind): the same answer as bytes that

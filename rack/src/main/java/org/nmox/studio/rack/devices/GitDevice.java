@@ -79,7 +79,10 @@ public class GitDevice extends CommandDevice {
         StringBuilder branch = new StringBuilder();
         CommandProbe.run(projectDir(), List.of("git", "rev-parse", "--abbrev-ref", "HEAD"),
                 branch::append, code -> onEdt(() ->
-                        branchLcd.setText(code == 0 ? branch.toString() : "NO REPO")));
+                        // a repository nobody trusted is not "no repository": git
+                        // was not asked, because its configuration can run a program
+                        branchLcd.setText(code == 0 ? branch.toString()
+                                : code == CommandProbe.NOT_TRUSTED ? "WAITS FOR TRUST" : "NO REPO")));
         StringBuilder dirt = new StringBuilder();
         CommandProbe.run(projectDir(), List.of("git", "--no-optional-locks", "status", "--porcelain"),
                 dirt::append, code -> onEdt(() ->
