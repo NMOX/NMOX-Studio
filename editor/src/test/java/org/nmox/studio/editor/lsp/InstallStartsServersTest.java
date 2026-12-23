@@ -194,6 +194,11 @@ class InstallStartsServersTest {
         assertThat(joined.projectLocal()).isFalse();
         assertThat(LanguageServerHealth.together(TYPESCRIPT, LanguageServerCatalog.forBinary("ngserver")))
                 .as("an install into the project asks for trust and runs the project's scripts").isNull();
+        // the catalog's project installs are not "-g" today; the rule does not lean on that
+        Server intoProject = new Server("In a project", "in-project", "npm install -g in-project",
+                List.of("npm", "install", "-g", "in-project"), true);
+        assertThat(LanguageServerHealth.together(TYPESCRIPT, intoProject)).isNull();
+        assertThat(LanguageServerHealth.together(intoProject, ESLINT)).isNull();
         assertThat(LanguageServerHealth.together(LanguageServerCatalog.forBinary("gopls"), ESLINT)).isNull();
         assertThat(LanguageServerHealth.together(TYPESCRIPT, LanguageServerCatalog.forBinary("deno")))
                 .as("another toolchain's, or none").isNull();
