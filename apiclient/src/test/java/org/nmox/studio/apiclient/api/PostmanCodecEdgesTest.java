@@ -78,7 +78,7 @@ class PostmanCodecEdgesTest {
     // ---- collection walking ----
 
     @Test
-    @DisplayName("a nameless collection imports as 'Postman import'; one script is counted in the singular")
+    @DisplayName("a nameless collection imports as 'Postman import'; malformed and empty events are not scripts")
     void namelessCollectionAndSingularScript() {
         PostmanCodec.Imported imported = PostmanCodec.parse("""
                 {"item": [
@@ -92,8 +92,12 @@ class PostmanCodecEdgesTest {
                 ]}""");
 
         assertThat(imported.name()).isEqualTo("Postman import");
-        assertThat(imported.notes()).anySatisfy(n ->
-                assertThat(n).contains("1 Postman script "));
+        // "stray", a script-less event and an empty exec are nothing; the
+        // fourth is one script holding one check this cannot translate
+        assertThat(imported.notes()).containsExactly(
+                "0 of 1 Postman check translated to the Tests tab. Only Postman's stock checks"
+                + " have an exact equivalent there; nothing else is guessed.",
+                "Ping: 1 check in its test script not translated — re-create what you need on the Tests tab.");
     }
 
     @Test

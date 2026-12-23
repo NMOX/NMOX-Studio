@@ -104,6 +104,11 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_sendTooltip=Send the request  ({0}Enter)",
     "ApiClientTopComponent_environmentLabel= Environment: ",
     "ApiClientTopComponent_variables=Variables…",
+    "ApiClientTopComponent_environments=Environments…",
+    "ApiClientTopComponent_environmentsTooltip=Add, rename or delete an environment",
+    "ApiClientTopComponent_newEnvironmentItem=New Environment…",
+    "ApiClientTopComponent_renameEnvironmentItem=Rename Environment…",
+    "ApiClientTopComponent_deleteEnvironmentItem=Delete Environment…",
     "ApiClientTopComponent_copyCurl=Copy curl",
     "ApiClientTopComponent_copyCurlTooltip=Copy this request as the exact curl command Send would run",
     "ApiClientTopComponent_copyFetch=Copy fetch",
@@ -149,9 +154,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_importedNamed=Imported \"{0}\": {1,choice,0#{1,number,0} requests|1#{1,number,0} request|1<{1,number,0} requests}",
     "ApiClientTopComponent_importedCount=Imported {0,choice,0#{0,number,0} requests|1#{0,number,0} request|1<{0,number,0} requests}",
     "ApiClientTopComponent_importedFromCapture=Imported {0,choice,0#{0,number,0} requests|1#{0,number,0} request|1<{0,number,0} requests} from the capture",
-    "ApiClientTopComponent_baseUrlInto=, '{{'baseUrl'}}' into {0}",
     "ApiClientTopComponent_variablesInto=, {0,choice,0#{0,number,0} variables|1#{0,number,0} variable|1<{0,number,0} variables} into {1}",
-    "ApiClientTopComponent_notesSuffix= — {0}",
     "ApiClientTopComponent_createdEnvironment=Created environment \"{0}\": {1,choice,0#{1,number,0} variables|1#{1,number,0} variable|1<{1,number,0} variables}",
     "ApiClientTopComponent_updatedEnvironment=Updated environment \"{0}\": {1,choice,0#{1,number,0} variables|1#{1,number,0} variable|1<{1,number,0} variables} added (existing values kept)",
     "ApiClientTopComponent_nothingToExport=Nothing to export — select a collection with requests.",
@@ -159,7 +162,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_pasteCurl=Paste a curl command:",
     "ApiClientTopComponent_importCurlTitle=Import curl",
     "ApiClientTopComponent_importedRequest=Imported \"{0}\".",
-    "ApiClientTopComponent_importedWithNotes=Imported with notes: {0}",
     "ApiClientTopComponent_duplicate=Duplicate",
     "ApiClientTopComponent_rename=Rename…",
     "ApiClientTopComponent_delete=Delete",
@@ -226,6 +228,13 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_deleteCollectionTitle=Delete collection",
     "ApiClientTopComponent_environmentNameInput=Environment name:",
     "ApiClientTopComponent_newEnvironmentTitle=New environment",
+    "ApiClientTopComponent_renameEnvironmentTitle=Rename environment",
+    "ApiClientTopComponent_deleteEnvironmentTitle=Delete environment",
+    "ApiClientTopComponent_deleteEnvironmentConfirm=Delete environment \"{0}\" and its {1,choice,0#{1,number,0} variables|1#{1,number,0} variable|1<{1,number,0} variables}?",
+    "ApiClientTopComponent_environmentNameBlank=An environment needs a name — nothing was changed.",
+    "ApiClientTopComponent_environmentNameTaken=An environment named \"{0}\" already exists — nothing was changed.",
+    "ApiClientTopComponent_environmentAdded=Created environment \"{0}\", now selected.",
+    "ApiClientTopComponent_environmentDeleted=Deleted environment \"{0}\".",
     "ApiClientTopComponent_variablesTitle=Variables for \"{0}\"  (KEY=value per line)",
     "ApiClientTopComponent_couldNotRead=Couldn''t read {0} — starting empty",
     "ApiClientTopComponent_backupKept=The unreadable original was kept at {0}.",
@@ -474,6 +483,14 @@ public final class ApiClientTopComponent extends TopComponent {
         JButton editEnv = new JButton(Bundle.ApiClientTopComponent_variables());
         editEnv.addActionListener(e -> editEnvironment());
         bar.add(editEnv);
+        // the door to a SECOND environment (there was none: the selector
+        // could only ever show what the workspace started with). One menu
+        // button, not three: this toolbar clips without a chevron
+        JButton environments = new JButton(Bundle.ApiClientTopComponent_environments());
+        environments.setToolTipText(Bundle.ApiClientTopComponent_environmentsTooltip());
+        environments.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_environmentsTooltip());
+        environments.addActionListener(e -> showEnvironmentsMenu(environments));
+        bar.add(environments);
         bar.addSeparator();
         methodCombo.setMaximumSize(methodCombo.getPreferredSize());
         methodCombo.addActionListener(e -> {
@@ -800,65 +817,86 @@ public final class ApiClientTopComponent extends TopComponent {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> {
-                Collection c = new Collection();
-                c.name = got.title();
-                c.requests.addAll(got.requests());
-                workspace.collections.add(c);
-                int added = 0;
-                Environment env = workspace.active();
-                if (env != null) {
-                    for (var e : got.variables().entrySet()) {
-                        if (env.variables.putIfAbsent(e.getKey(), e.getValue()) == null) {
-                            added++;
-                        }
-                    }
-                }
-                rebuildTree();
-                current = c.requests.get(0);
-                restoreSelection();
-                touch();
-                StringBuilder msg = new StringBuilder(
-                        Bundle.ApiClientTopComponent_importedNamed(c.name, c.requests.size()));
-                if (added > 0) {
-                    msg.append(Bundle.ApiClientTopComponent_baseUrlInto(env.name));
-                }
-                if (!got.notes().isEmpty()) {
-                    msg.append(Bundle.ApiClientTopComponent_notesSuffix(String.join(" ", got.notes())));
-                }
-                status(msg.append('.').toString());
-            });
+            java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.title(), got.requests(),
+                    got.variables(), got.notes(), false));
         });
     }
 
     private void applyHttpImport(java.io.File file,
             org.nmox.studio.apiclient.api.HttpFileCodec.Imported got) {
+        // file-level @vars go where every import's variables go (ImportMerge)
+        applyCollectionImport(file.getName(), got.requests(), got.variables(), got.notes(), true);
+    }
+
+    /**
+     * EDT. Where every whole-collection import lands — .http, OpenAPI,
+     * Postman, Insomnia, HAR — so the five of them cannot drift apart
+     * again: the requests become a collection, the variables go where
+     * {@link org.nmox.studio.apiclient.api.ImportMerge} says (and the
+     * environment selector is rebuilt when that made or chose one — it
+     * never was, so an environment an import created could not be picked
+     * until a reload), and everything the importer could not bring across
+     * whole goes to {@link #reportImport}.
+     *
+     * @param anonymous the collection is named after a file the user just
+     *        picked, so the summary counts requests instead of repeating it
+     */
+    void applyCollectionImport(String name, java.util.List<Request> requests,
+            Map<String, String> variables, java.util.List<String> importerNotes, boolean anonymous) {
         Collection c = new Collection();
-        c.name = file.getName();
-        c.requests.addAll(got.requests());
+        c.name = name;
+        c.requests.addAll(requests);
         workspace.collections.add(c);
-        // file-level @vars join the active environment, never clobbering
-        int added = 0;
-        Environment env = workspace.active();
-        if (env != null) {
-            for (var e : got.variables().entrySet()) {
-                if (env.variables.putIfAbsent(e.getKey(), e.getValue()) == null) {
-                    added++;
-                }
-            }
+        org.nmox.studio.apiclient.api.ImportMerge.Outcome merged =
+                org.nmox.studio.apiclient.api.ImportMerge.variables(workspace, name, variables);
+        if (merged.environmentsChanged()) {
+            rebuildEnvironments();
         }
         rebuildTree();
         current = c.requests.get(0);
         restoreSelection();
         touch();
-        StringBuilder msg = new StringBuilder(Bundle.ApiClientTopComponent_importedCount(c.requests.size()));
-        if (added > 0) {
-            msg.append(Bundle.ApiClientTopComponent_variablesInto(added, env.name));
+        StringBuilder msg = new StringBuilder(anonymous
+                ? Bundle.ApiClientTopComponent_importedCount(c.requests.size())
+                : Bundle.ApiClientTopComponent_importedNamed(c.name, c.requests.size()));
+        if (merged.added() > 0) {
+            msg.append(Bundle.ApiClientTopComponent_variablesInto(merged.added(), merged.target().name));
         }
-        if (!got.notes().isEmpty()) {
-            msg.append(Bundle.ApiClientTopComponent_notesSuffix(String.join(" ", got.notes())));
+        // where the variables went leads: it decides what every request resolves to
+        java.util.List<String> notes = new java.util.ArrayList<>(merged.notes());
+        notes.addAll(importerNotes);
+        reportImport(msg.append('.').toString(), notes);
+    }
+
+    /**
+     * EDT. The one end of every import. The strip gets the summary and, when
+     * the importer left notes, the fact that a report exists; the notes
+     * themselves are shown until the user closes them
+     * ({@link ImportReport}) — they used to be joined into the strip, which
+     * clears after {@link #NOTICE_MILLIS}.
+     */
+    private void reportImport(String summary, java.util.List<String> notes) {
+        status(ImportReport.stripLine(summary, notes));
+        if (!notes.isEmpty()) {
+            // deferred a dispatch: a dialog opened while the file chooser is
+            // still disposing can stack behind the main window
+            SwingUtilities.invokeLater(() -> reportDialog.accept(summary, notes));
         }
-        status(msg.append('.').toString());
+    }
+
+    /** Shows the import report; a field so a headless test can stand in for the dialog. */
+    java.util.function.BiConsumer<String, java.util.List<String>> reportDialog = ImportReport::show;
+
+    /** EDT. The environment selector, from the model: every environment, the active one chosen. */
+    private void rebuildEnvironments() {
+        withLoading(() -> {
+            DefaultComboBoxModel<String> envs = new DefaultComboBoxModel<>();
+            workspace.environments.forEach(env -> envs.addElement(env.name));
+            envCombo.setModel(envs);
+            if (workspace.active() != null) {
+                envCombo.setSelectedItem(workspace.activeEnvironment);
+            }
+        });
     }
 
     /** Import a Postman Collection v2.x export as a whole collection. */
@@ -884,36 +922,8 @@ public final class ApiClientTopComponent extends TopComponent {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> {
-                Collection c = new Collection();
-                c.name = got.name();
-                c.requests.addAll(got.requests());
-                workspace.collections.add(c);
-                // collection variables join the active environment,
-                // never clobbering — the .http import's law
-                int added = 0;
-                Environment env = workspace.active();
-                if (env != null) {
-                    for (var e : got.variables().entrySet()) {
-                        if (env.variables.putIfAbsent(e.getKey(), e.getValue()) == null) {
-                            added++;
-                        }
-                    }
-                }
-                rebuildTree();
-                current = c.requests.get(0);
-                restoreSelection();
-                touch();
-                StringBuilder msg = new StringBuilder(
-                        Bundle.ApiClientTopComponent_importedNamed(c.name, c.requests.size()));
-                if (added > 0) {
-                    msg.append(Bundle.ApiClientTopComponent_variablesInto(added, env.name));
-                }
-                if (!got.notes().isEmpty()) {
-                    msg.append(Bundle.ApiClientTopComponent_notesSuffix(String.join(" ", got.notes())));
-                }
-                status(msg.append('.').toString());
-            });
+            java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.name(), got.requests(),
+                    got.variables(), got.notes(), false));
         });
     }
 
@@ -984,35 +994,7 @@ public final class ApiClientTopComponent extends TopComponent {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> {
-                Environment env = null;
-                for (Environment e : workspace.environments) {
-                    if (e.name.equals(got.name())) {
-                        env = e;
-                        break;
-                    }
-                }
-                boolean fresh = env == null;
-                if (fresh) {
-                    env = new Environment();
-                    env.name = got.name();
-                    workspace.environments.add(env);
-                }
-                int added = 0;
-                for (var e : got.values().entrySet()) {
-                    if (env.variables.putIfAbsent(e.getKey(), e.getValue()) == null) {
-                        added++;
-                    }
-                }
-                touch();
-                StringBuilder msg = new StringBuilder(fresh
-                        ? Bundle.ApiClientTopComponent_createdEnvironment(env.name, added)
-                        : Bundle.ApiClientTopComponent_updatedEnvironment(env.name, added));
-                if (!got.notes().isEmpty()) {
-                    msg.append(Bundle.ApiClientTopComponent_notesSuffix(String.join(" ", got.notes())));
-                }
-                status(msg.append('.').toString());
-            });
+            java.awt.EventQueue.invokeLater(() -> applyEnvironmentImport(got));
         });
     }
 
@@ -1039,34 +1021,8 @@ public final class ApiClientTopComponent extends TopComponent {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> {
-                Collection c = new Collection();
-                c.name = got.name();
-                c.requests.addAll(got.requests());
-                workspace.collections.add(c);
-                int added = 0;
-                Environment env = workspace.active();
-                if (env != null) {
-                    for (var e : got.variables().entrySet()) {
-                        if (env.variables.putIfAbsent(e.getKey(), e.getValue()) == null) {
-                            added++;
-                        }
-                    }
-                }
-                rebuildTree();
-                current = c.requests.get(0);
-                restoreSelection();
-                touch();
-                StringBuilder msg = new StringBuilder(
-                        Bundle.ApiClientTopComponent_importedNamed(c.name, c.requests.size()));
-                if (added > 0) {
-                    msg.append(Bundle.ApiClientTopComponent_variablesInto(added, env.name));
-                }
-                if (!got.notes().isEmpty()) {
-                    msg.append(Bundle.ApiClientTopComponent_notesSuffix(String.join(" ", got.notes())));
-                }
-                status(msg.append('.').toString());
-            });
+            java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.name(), got.requests(),
+                    got.variables(), got.notes(), false));
         });
     }
 
@@ -1093,23 +1049,40 @@ public final class ApiClientTopComponent extends TopComponent {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> {
-                Collection c = new Collection();
-                c.name = file.getName();
-                c.requests.addAll(got.requests());
-                workspace.collections.add(c);
-                rebuildTree();
-                current = c.requests.get(0);
-                restoreSelection();
-                touch();
-                StringBuilder msg = new StringBuilder(
-                        Bundle.ApiClientTopComponent_importedFromCapture(c.requests.size()));
-                if (!got.notes().isEmpty()) {
-                    msg.append(Bundle.ApiClientTopComponent_notesSuffix(String.join(" ", got.notes())));
-                }
-                status(msg.append('.').toString());
-            });
+            java.awt.EventQueue.invokeLater(() -> applyHarImport(file, got));
         });
+    }
+
+    /**
+     * EDT. An imported environment is the one the user came for: it is
+     * selected, and the selector is rebuilt so it can be seen at all (it
+     * never was — a new environment stayed unpickable until the workspace
+     * was reloaded).
+     */
+    void applyEnvironmentImport(org.nmox.studio.apiclient.api.PostmanCodec.ImportedEnvironment got) {
+        org.nmox.studio.apiclient.api.ImportMerge.Outcome merged =
+                org.nmox.studio.apiclient.api.ImportMerge.environment(workspace, got.name(), got.values());
+        rebuildEnvironments();
+        touch();
+        String summary = (merged.created()
+                ? Bundle.ApiClientTopComponent_createdEnvironment(merged.target().name, merged.added())
+                : Bundle.ApiClientTopComponent_updatedEnvironment(merged.target().name, merged.added())) + ".";
+        java.util.List<String> notes = new java.util.ArrayList<>(merged.notes());
+        notes.addAll(got.notes());
+        reportImport(summary, notes);
+    }
+
+    /** EDT. A capture has no variables and names itself after its file. */
+    private void applyHarImport(java.io.File file, org.nmox.studio.apiclient.api.HarCodec.Imported got) {
+        Collection c = new Collection();
+        c.name = file.getName();
+        c.requests.addAll(got.requests());
+        workspace.collections.add(c);
+        rebuildTree();
+        current = c.requests.get(0);
+        restoreSelection();
+        touch();
+        reportImport(Bundle.ApiClientTopComponent_importedFromCapture(c.requests.size()) + ".", got.notes());
     }
 
     /** Paste a curl command, get a saved request — the reverse of Copy curl. */
@@ -1146,9 +1119,7 @@ public final class ApiClientTopComponent extends TopComponent {
         current = got.request();
         restoreSelection();
         touch();
-        status(got.notes().isEmpty()
-                ? Bundle.ApiClientTopComponent_importedRequest(got.request().name)
-                : Bundle.ApiClientTopComponent_importedWithNotes(String.join(" ", got.notes())));
+        reportImport(Bundle.ApiClientTopComponent_importedRequest(got.request().name), got.notes());
     }
 
     // ---- left: collections tree ----
@@ -2143,21 +2114,108 @@ public final class ApiClientTopComponent extends TopComponent {
     private void editEnvironment() {
         Environment env = workspace.active();
         if (env == null) {
-            NotifyDescriptor.InputLine name = new NotifyDescriptor.InputLine(
-                    Bundle.ApiClientTopComponent_environmentNameInput(), Bundle.ApiClientTopComponent_newEnvironmentTitle());
-            if (DialogDisplayer.getDefault().notify(name) != NotifyDescriptor.OK_OPTION) {
-                return;
+            Environment fresh = newEnvironment();
+            if (fresh != null) {
+                // deferred a dispatch: a dialog opened while the previous one is
+                // still disposing can stack behind the main window
+                SwingUtilities.invokeLater(() -> editVariables(fresh));
             }
-            Environment fresh = new Environment();
-            fresh.name = name.getInputText().isBlank() ? "env" : name.getInputText().trim();
-            workspace.environments.add(fresh);
-            workspace.activeEnvironment = fresh.name;
-            // deferred a dispatch: a dialog opened while the previous one is
-            // still disposing can stack behind the main window
-            SwingUtilities.invokeLater(() -> editVariables(fresh));
             return;
         }
         editVariables(env);
+    }
+
+    /** New / Rename / Delete for environments, on the button beside the selector. */
+    private void showEnvironmentsMenu(JButton anchor) {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem add = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_newEnvironmentItem());
+        add.addActionListener(a -> newEnvironment());
+        javax.swing.JMenuItem rename = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_renameEnvironmentItem());
+        rename.addActionListener(a -> renameEnvironment());
+        javax.swing.JMenuItem delete = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_deleteEnvironmentItem());
+        delete.addActionListener(a -> deleteEnvironment());
+        // Rename and Delete act on the environment the selector shows
+        boolean any = workspace.active() != null;
+        rename.setEnabled(any);
+        delete.setEnabled(any);
+        menu.add(add);
+        menu.add(rename);
+        menu.addSeparator();
+        menu.add(delete);
+        menu.show(anchor, 0, anchor.getHeight());
+    }
+
+    /** Asks a name; null when cancelled. A blank or taken name is refused out loud. */
+    private String askEnvironmentName(String title, String initial, Environment renaming) {
+        NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
+                Bundle.ApiClientTopComponent_environmentNameInput(), title);
+        in.setInputText(initial);
+        if (DialogDisplayer.getDefault().notify(in) != NotifyDescriptor.OK_OPTION) {
+            return null;
+        }
+        String name = org.nmox.studio.apiclient.api.EnvironmentEdits.clean(in.getInputText());
+        if (name == null) {
+            status(Bundle.ApiClientTopComponent_environmentNameBlank());
+            return null;
+        }
+        if (org.nmox.studio.apiclient.api.EnvironmentEdits.taken(workspace, name, renaming)) {
+            // the active environment is found by name: two of one name would
+            // make one of them unreachable
+            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
+                    org.nmox.studio.core.util.PlainDialogs.plain(
+                            Bundle.ApiClientTopComponent_environmentNameTaken(name),
+                            Bundle.ApiClientTopComponent_messageA11y()),
+                    NotifyDescriptor.WARNING_MESSAGE));
+            return null;
+        }
+        return name;
+    }
+
+    /** EDT. A new, empty environment, selected; null when the user backed out. */
+    private Environment newEnvironment() {
+        String name = askEnvironmentName(Bundle.ApiClientTopComponent_newEnvironmentTitle(), "", null);
+        Environment fresh = name == null ? null
+                : org.nmox.studio.apiclient.api.EnvironmentEdits.add(workspace, name);
+        if (fresh == null) {
+            return null;
+        }
+        rebuildEnvironments();
+        touch();
+        status(Bundle.ApiClientTopComponent_environmentAdded(fresh.name));
+        return fresh;
+    }
+
+    private void renameEnvironment() {
+        Environment env = workspace.active();
+        if (env == null) {
+            return;
+        }
+        String name = askEnvironmentName(Bundle.ApiClientTopComponent_renameEnvironmentTitle(), env.name, env);
+        if (name == null || !org.nmox.studio.apiclient.api.EnvironmentEdits.rename(workspace, env, name)) {
+            return;
+        }
+        rebuildEnvironments();
+        touch();
+    }
+
+    private void deleteEnvironment() {
+        Environment env = workspace.active();
+        if (env == null) {
+            return;
+        }
+        // no undo here: the collection delete's safe-default confirm (Enter lands on No)
+        Object answer = DialogDisplayer.getDefault().notify(new NotifyDescriptor(
+                Bundle.ApiClientTopComponent_deleteEnvironmentConfirm(env.name, env.variables.size()),
+                Bundle.ApiClientTopComponent_deleteEnvironmentTitle(),
+                NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.QUESTION_MESSAGE,
+                null, NotifyDescriptor.NO_OPTION));
+        if (answer != NotifyDescriptor.YES_OPTION
+                || !org.nmox.studio.apiclient.api.EnvironmentEdits.delete(workspace, env)) {
+            return;
+        }
+        rebuildEnvironments();
+        touch();
+        status(Bundle.ApiClientTopComponent_environmentDeleted(env.name));
     }
 
     private void editVariables(Environment env) {
@@ -2763,12 +2821,7 @@ public final class ApiClientTopComponent extends TopComponent {
             fresh.variables.put(offer.key(), offer.url());
             workspace.environments.add(fresh);
             workspace.activeEnvironment = fresh.name;
-            withLoading(() -> {
-                DefaultComboBoxModel<String> envs = new DefaultComboBoxModel<>();
-                workspace.environments.forEach(env -> envs.addElement(env.name));
-                envCombo.setModel(envs);
-                envCombo.setSelectedItem(fresh.name);
-            });
+            rebuildEnvironments();
         } else {
             Environment env = null;
             for (Environment candidate : workspace.environments) {
