@@ -4,71 +4,120 @@
 [English](migrating-from-postman.md) · [Español](migrating-from-postman.es.md) · [Français](migrating-from-postman.fr.md) · [Deutsch](migrating-from-postman.de.md) · [Русский](migrating-from-postman.ru.md) · [Українська](migrating-from-postman.uk.md) · [Polski](migrating-from-postman.pl.md) · [Português (Brasil)](migrating-from-postman.pt.md) · [Bahasa Indonesia](migrating-from-postman.id.md) · **Filipino** · [Tiếng Việt](migrating-from-postman.vi.md) · [简体中文](migrating-from-postman.zh.md) · [हिन्दी](migrating-from-postman.hi.md) · [עברית](migrating-from-postman.he.md) · [العربية](migrating-from-postman.ar.md)
 <!-- /languages -->
 
-Binabasa ng Studio ng API ang mga file na mayroon mo na: collection o
+Binabasa ng Studio ng API ang mga file na mayroon ka na: collection o
 environment ng Postman, export ng Insomnia v4 (isinasalin ang estruktura
 ng workspace at ang `{{ _.templates }}`), HAR capture mula sa devtools,
 curl command, file na `.http`, spec ng OpenAPI.
 Dinadala ng gabay na ito ang isang tunay na export ng Postman mula simula
-hanggang wakas — at ipinapakita ang iisang bagay na tahasang ginagawa ng
-NMOX Studio sa ibang paraan: **dumadapo ang mga lihim sa keychain ng
-iyong OS, hindi kailanman sa file na maii-commit.**
+hanggang wakas, at sinasabi nang tahasan kung ano ang nakakatawid at kung
+ano ang hindi. Ang iisang bagay na sadyang ginagawa ng NMOX Studio sa ibang
+paraan: **ang credential na nakikilala ng import ay napupunta sa keychain
+ng iyong OS, hindi sa file na iko-commit mo** — at anumang hindi nakatawid
+nang buo ay nakalista sa isang ulat ng import na nananatiling bukas
+hanggang isara mo ito.
 
 ![Studio ng API, kung saan dumadapo ang mga import: ang puno ng collection, isang request na naipadala, at ang marka nito sa security header](../images/tl/api-studio.png)
 
 ## Bago magsimula
 
+[I-install ang NMOX Studio](../quickstart.tl.md#1-install-one-minute) kung
+hindi mo pa nagagawa: isang minuto, sa macOS, Windows o Linux.
+
 I-export ang iyong collection mula sa Postman: collection ▸ … ▸ Export ▸
-**Collection v2.1**. (Tinatanggihan ang export na v1, na sinasabi ang
-pag-aayos — i-export muli bilang v2.1.) Hiwalay na ini-export ang mga
-environment at ini-import sa **Mag-import… ▸ Postman Environment…** —
-pumapasok ang mga payak na halaga, pinagsasama ang mga import na may
-parehong pangalan nang hindi pinapatungan ang iyong itinakda na, at ang
-mga halagang minarkahan ng Postman bilang *secret* ay nananatili sa labas,
-may paalalang tumuturo sa field ng Auth na nasa keychain, dahil nakatira
-ang mga environment ng Studio ng API sa `.nmoxapi.json` na maii-commit.
+**Collection v2.1**. (Tinatanggihan ang export na v1, at sinasabi kung
+paano ito aayusin — i-export muli bilang v2.1.) Hiwalay na ini-export ang
+mga environment at ini-import sa **Mag-import… ▸ Postman Environment…** —
+pumapasok ang mga payak na halaga, napipili ang environment pagdating na
+pagdating nito, pinagsasama ang mga import na may parehong pangalan nang
+hindi pinapatungan ang naitakda mo na, at ang mga halagang minarkahan ng
+Postman bilang *secret* ay nananatili sa labas, may paalalang tumuturo sa
+field ng Auth na nasa keychain, dahil nakatira ang mga environment ng
+Studio ng API sa `.nmoxapi.json` na maaaring i-commit.
 
 ## Mga hakbang
 
-1. **Buksan ang Studio ng API** (⌥⌘8) at pindutin ang **Mag-import… ▸
-   Postman Collection…**. Piliin ang iyong na-export na `.json`.
+1. **Buksan muna ang iyong repository** ([paano](../quickstart.tl.md#2-open-your-project-one-minute)).
+   Itinatago ng Studio ng API ang workspace nito sa iisang file,
+   `.nmoxapi.json`, sa pinakaitaas ng proyektong nakabukas, kaya kasama
+   ito ng repository saan man mapunta. Kapag walang nakabukas na proyekto,
+   ang file ay ang `.nmoxapi.json` sa iyong home folder — ibang workspace
+   kaysa sa makikita mo kapag may nakabukas nang proyekto. Kaya mag-import
+   pagkatapos mong buksan ang repository, hindi bago.
 
-2. **Suriin ang dumating.** Iniingatan ng mga folder ang kanilang
-   pagkakakilanlan bilang mga pangalang “Folder / Request”. Ang mga
-   `{{variables}}` ng Postman ay ini-import *nang literal* — sila ang
-   sarili ng syntax ng Studio ng API — at sumasama ang mga variable ng
-   collection sa iyong aktibong environment nang hindi pinapatungan ang
-   anumang itinakda mo na. Nagiging `{{id}}` ang mga path variable na `:id`.
+2. **Buksan ang Studio ng API** (⌥⌘8 sa macOS, Ctrl+Alt+8 sa Windows at
+   Linux) at pindutin ang **Mag-import… ▸ Postman Collection…**. Piliin
+   ang iyong na-export na `.json`.
 
-3. **Tingnan ang tab na Auth ng request na may bearer token.** *Naroroon*
-   ang token — ngunit pumasok sa field ng Auth na nasa keychain, hindi sa
-   hanay ng header. Malaya mong i-commit ang `.nmoxapi.json`; hindi rito
-   ang lihim. Anumang hindi kayang ilarawan ng import (multipart body,
-   script) ay pinapangalanan sa status line, hindi kailanman tahimik na
-   sinisira.
+3. **Basahin ang ulat ng import.** Kung may anumang hindi nakatawid nang
+   buo, inililista ito ng isang dialog, tig-isang linya, at nananatili ito
+   hanggang isara mo; inilalagay ng **Kopyahin** ang listahan sa iyong
+   clipboard. Walang inaalis nang walang linya roon.
 
-4. **I-import ang capture ng browser.** Sa tab na Network ng devtools,
+4. **Suriin ang dumating.** Iniingatan ng mga folder ang kanilang
+   pagkakakilanlan bilang mga pangalang “Folder / Request”, gaano man
+   kahaba. Ang mga `{{variables}}` ng Postman ay ini-import *nang
+   literal* — iyon mismo ang syntax ng Studio ng API. Sumasama ang mga
+   variable ng collection sa iyong aktibong environment. Kung may ibang
+   halaga na ang environment na iyon para sa isa sa mga pangalang iyon
+   (nagsisimula ang bagong workspace na nakatakda ang `base_url` sa
+   `http://localhost:3000`), walang pinapatungan: napupunta ang mga
+   variable ng collection sa sarili nilang environment, na ipinangalan sa
+   collection at napili na, at sinasabi iyon ng ulat. Nagiging `{{id}}`
+   ang mga path variable na `:id`, dala ang halagang hawak ng Postman para
+   sa mga ito.
+
+5. **Tingnan ang tab na Auth ng request na may bearer token.** *Naroroon*
+   ang token — ngunit pumasok ito sa field ng Auth na nasa keychain, hindi
+   sa hilera ng header, itinago man ito ng Postman sa tab nitong
+   Authorization o bilang header na `Authorization: Bearer …` o
+   `Basic …`. Wala sa `.nmoxapi.json` ang token na iyon. Dalawang uri ng
+   credential ang naroon pa rin, at pinapangalanan ng ulat ang bawat isa:
+   ang API key, o ang header na `Authorization` sa anumang ibang scheme,
+   ay nananatiling payak na hilera; at ang variable ay payak na teksto sa
+   file, kaya inililista ng ulat ang bawat variable na mukhang credential
+   ang pangalan (`api_key`, `authToken`). Basahin ang listahang iyon bago
+   mo i-commit ang file.
+
+6. **Tingnan ang tab na Mga Test.** Ang mga nakahandang check ng
+   Postman — ang status code ay N, mas mababa sa N ang response time, may
+   naroong header, naglalaman ng isang string ang body — ay nagiging mga
+   hilera roon, at tumatakbo sa bawat pindot ng Ipadala. Walang ibang
+   script na pinapatakbo: walang sandbox ng Postman dito. Sinasabi ng ulat
+   kung ilang check ang naisalin at pinapangalanan ang bawat request na
+   hindi naisalin ang script.
+
+7. **Mag-import ng capture ng browser.** Sa tab na Network ng devtools,
    “Save all as HAR”, saka **Mag-import… ▸ HAR capture…**. Ang iyong
-   trapiko ng XHR/fetch lamang ay ini-import (ang mga asset ng pahina ay
+   trapiko ng XHR/fetch lamang ang ini-import (ang mga asset ng pahina ay
    binibilang nang malakas), inaalis ang mga session cookie — credential
    ang nahuling cookie — at ang naitalang `Authorization` ay inililipat sa
    keychain (Bearer/Basic) o inaalis at binibilang (anumang malabo).
 
-5. **Ipadala ang isa.** Pumili ng request na na-import, lutasin ang
-   `{{baseUrl}}` sa iyong environment kung kailangan, pindutin ang
+8. **Ipadala ang isa.** Pumili ng na-import na request at pindutin ang
    **Ipadala** — at basahin ang marka ng security header sa tab na
-   Mga Pamantayan habang naroroon.
+   Mga Pamantayan habang naroon ka. Para ituon ang parehong mga request sa
+   ibang server, nagdaragdag ng environment ang
+   **Mga Environment… ▸ Bagong environment…**, at ang selector sa tabi
+   nito ang nagpapalipat-lipat sa mga ito.
 
-6. **Baligtarin ang direksyon.** Isinusulat ng
+9. **Baligtarin ang direksyon.** Isinusulat ng
    **Mag-import… ▸ I-export ang koleksyon sa .http…** ang buong collection
-   sa dialect ng REST Client para sa anumang editor o CI runner. Tahasang
-   hindi nasa file ang auth; may komentong nagsasabi kung ano ang idagdag
-   muli ang bawat request na may auth.
+   sa dialect ng REST Client para sa anumang editor o CI runner. Sadyang
+   wala sa file ang auth; bawat request na may auth ay may komentong
+   nagsasabi kung ano ang idadagdag muli.
 
 ## Ang iyong natutunan
 
-- Iisang menu ang paglipat: curl / `.http` / OpenAPI / Postman / HAR
-  papasok, `.http` palabas.
-- Tinutupad ang batas ng mga lihim sa bawat hangganan: papasok sa keychain,
-  nananatili sa keychain.
-- Pinapangalanan ang mga pagtanggi, hindi kailanman tahimik — kung may
-  hindi na-import, sinasabi ng status line kung ano at kung bakit.
+- Iisang menu ang paglipat: curl / `.http` / OpenAPI / Postman / Insomnia /
+  HAR papasok, `.http` palabas.
+- Napupunta sa keychain ang credential na Bearer o Basic sa mismong
+  pag-import. Ang hilera ng API key at ang halaga ng variable ay nasa
+  `.nmoxapi.json`, at pinapangalanan ang mga ito ng ulat ng import, kaya
+  ikaw ang magpapasya bago ka mag-commit.
+- Tinatanggihan, at sinasabi: mga body na multipart form-data at file;
+  OAuth 2.0 at bawat uri ng auth maliban sa Bearer, Basic at API key;
+  anumang script na lampas sa mga nakahandang check. Hindi ini-import ang
+  mga naka-save na halimbawa ng tugon at ang mga paglalarawan, at
+  binibilang ang mga ito ng ulat.
+- Walang inaalis nang tahimik: inililista ng ulat ng import ang hindi
+  nakatawid, at nananatili ito hanggang isara mo.

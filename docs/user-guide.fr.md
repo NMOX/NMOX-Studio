@@ -286,7 +286,7 @@ Composez de vrais Web Components avec des pièces typées qui s’emboîtent, à
 
 ### Studio d’API (⌥⌘8)
 
-Collections, requêtes, environnements à `{{variables}}` et tests, enregistrés dans `.nmoxapi.json` — les secrets restant dans le trousseau, jamais dans ce fichier. Chaque réponse reçoit une note de sécurité tirée de ses en-têtes. Importez depuis curl, `.http`, OpenAPI, Postman, Insomnia et HAR ; exportez en `.http` et copiez en curl ou en `fetch`, variables déjà résolues.
+Collections, requêtes, environnements à `{{variables}}` et tests, enregistrés dans `.nmoxapi.json` — l’identifiant Bearer ou Basic d’une requête est gardé dans le trousseau, pas dans ce fichier ; la valeur d’une variable est dans le fichier. Chaque réponse reçoit une note de sécurité tirée de ses en-têtes. Importez depuis curl, `.http`, OpenAPI, Postman, Insomnia et HAR ; exportez en `.http` et copiez en curl ou en `fetch`, variables déjà résolues.
 
 ### Studio de bases de données (⌥⌘7)
 

@@ -26,7 +26,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
  * bearer tokens and basic credentials land in the keychain-backed Auth
  * field, never as a plaintext header row — whether Postman held them on
  * its Authorization tab or as a typed {@code Authorization} header (the
- * second was a plain row until 3.14; {@link AuthorizationHeader} is the
+ * second used to stay a plain row; {@link AuthorizationHeader} is the
  * lift curl, HAR and .http already shared). Collection-level auth is
  * inherited by requests that declare none, exactly as Postman resolves
  * it.
@@ -456,7 +456,7 @@ public final class PostmanCodec {
 
     /**
      * The secrets law for a credential typed on Postman's Headers tab
-     * (until 3.14 it became a plain row in the committable file):
+     * (it used to become a plain row in the committable file):
      * <ul>
      * <li>switched off: not imported, and said — it was not being sent, and
      *     its value has no business in the file;</li>
@@ -684,7 +684,7 @@ public final class PostmanCodec {
      * have to be copied onto every request beneath it, and the script's
      * author never wrote that — so each is named where it sat. Their checks
      * still count toward the total, so "N of M translated" does not flatter.
-     * (The collection's own scripts were not even counted before 3.14.)
+     * (The collection's own scripts used not to be counted at all.)
      */
     private static void sharedScripts(JSONArray events, String owner, Walk w) {
         if (events == null) {

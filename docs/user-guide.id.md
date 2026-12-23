@@ -286,7 +286,7 @@ Susunlah Web Component yang sungguhan dari kepingan bertipe yang saling mengunci
 
 ### Studio API (⌥⌘8)
 
-Koleksi, permintaan, lingkungan dengan `{{variabel}}`, dan uji, tersimpan di `.nmoxapi.json` — rahasianya hanya di gantungan kunci, tak pernah di berkas itu. Setiap tanggapan mendapat nilai keamanan dari tajuknya sendiri. Impor dari curl, `.http`, OpenAPI, Postman, Insomnia, dan HAR; ekspor ke `.http`, dan salin sebagai curl atau sebagai `fetch`, dengan variabelnya sudah terisi.
+Koleksi, permintaan, lingkungan dengan `{{variabel}}`, dan uji, tersimpan di `.nmoxapi.json` — kredensial Bearer atau Basic sebuah permintaan disimpan di gantungan kunci, bukan di berkas itu; nilai sebuah variabel ada di berkas itu. Setiap tanggapan mendapat nilai keamanan dari tajuknya sendiri. Impor dari curl, `.http`, OpenAPI, Postman, Insomnia, dan HAR; ekspor ke `.http`, dan salin sebagai curl atau sebagai `fetch`, dengan variabelnya sudah terisi.
 
 ### Studio Basis Data (⌥⌘7)
 

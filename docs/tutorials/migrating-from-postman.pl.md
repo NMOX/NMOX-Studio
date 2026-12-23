@@ -9,53 +9,94 @@ eksport Insomnii v4 (ze strukturą przestrzeni roboczej i przetłumaczonymi
 `{{ _.templates }}`), przechwycenie HAR z narzędzi deweloperskich,
 polecenie curl, plik `.http`, specyfikację OpenAPI.
 To przejście prowadzi prawdziwy eksport z Postmana od początku do końca
-— i pokazuje jedną rzecz, którą NMOX Studio celowo robi inaczej:
-**sekrety lądują w pęku kluczy systemu, nigdy w pliku do wersjonowania.**
+i mówi wprost, co przechodzi, a co nie. Jedna rzecz, którą NMOX Studio
+celowo robi inaczej: **poświadczenie, które import rozpozna, trafia do pęku
+kluczy systemu, a nie do pliku, który wersjonujesz** — a wszystko, co nie
+przeszło w całości, jest wypisane w raporcie z importu, który zostaje
+otwarty, dopóki go nie zamkniesz.
 
 ![Studio API, dokąd trafiają importy: drzewo kolekcji, wysłane żądanie i jego ocena nagłówków bezpieczeństwa](../images/pl/api-studio.png)
 
 ## Zanim zaczniesz
 
+[Zainstaluj NMOX Studio](../quickstart.pl.md#1-install-one-minute), jeśli
+jeszcze tego nie zrobiłeś: minuta, w macOS, Windows albo Linuksie.
+
 Wyeksportuj kolekcję z Postmana: kolekcja ▸ … ▸ Export ▸
 **Collection v2.1**. (Eksport v1 zostanie odrzucony, a komunikat powie,
 jak to naprawić — wyeksportuj ponownie jako v2.1.) Środowiska eksportuje
 się osobno i importuje przez **Importuj… ▸ Środowisko Postman…** — zwykłe
-wartości wchodzą, importy o tej samej nazwie scalają się, nie nadpisując
-tego, co już ustawiłeś, a wartości oznaczone w Postmanie jako *secret*
-zostają za drzwiami, z uwagą wskazującą pole Auth oparte na pęku kluczy,
-bo środowiska Studia API mieszkają w wersjonowanym `.nmoxapi.json`.
+wartości wchodzą, środowisko jest wybrane, gdy tylko się pojawi, importy
+o tej samej nazwie scalają się, nie nadpisując tego, co już ustawiłeś,
+a wartości oznaczone w Postmanie jako *secret* zostają za drzwiami,
+z uwagą wskazującą pole Auth oparte na pęku kluczy, bo środowiska Studia
+API mieszkają w wersjonowanym `.nmoxapi.json`.
 
 ## Kroki
 
-1. **Otwórz Studio API** (⌥⌘8) i naciśnij **Importuj… ▸ Kolekcja
-   Postman…**. Wskaż wyeksportowany plik `.json`.
+1. **Najpierw otwórz repozytorium** ([jak](../quickstart.pl.md#2-open-your-project-one-minute)).
+   Studio API trzyma swój obszar roboczy w jednym pliku, `.nmoxapi.json`,
+   na samej górze otwartego projektu, więc podróżuje on razem
+   z repozytorium. Gdy żaden projekt nie jest otwarty, tym plikiem jest
+   `.nmoxapi.json` w twoim katalogu domowym — inny obszar roboczy niż ten,
+   który widzisz po otwarciu projektu. Dlatego importuj po otwarciu
+   repozytorium, nie przed.
 
-2. **Sprawdź, co przyszło.** Foldery zachowują tożsamość jako nazwy
-   „Folder / Żądanie”. `{{variables}}` z Postmana importują się
-   *dosłownie* — to własna składnia Studia API — a zmienne kolekcji
-   dołączają do aktywnego środowiska, nie nadpisując niczego, co już
-   ustawiłeś. Zmienne ścieżki `:id` stają się `{{id}}`.
+2. **Otwórz Studio API** (⌥⌘8 w macOS, Ctrl+Alt+8 w Windows i Linuksie)
+   i naciśnij **Importuj… ▸ Kolekcja Postman…**. Wskaż wyeksportowany plik
+   `.json`.
 
-3. **Zajrzyj na kartę Auth żądania, które miało token bearer.** Token
+3. **Przeczytaj raport z importu.** Jeśli coś nie przeszło w całości, okno
+   dialogowe to wypisuje, po jednym wierszu na każdą rzecz, i zostaje,
+   dopóki go nie zamkniesz; **Kopiuj** umieszcza listę w schowku. Nic nie
+   znika bez wiersza w tym raporcie.
+
+4. **Sprawdź, co przyszło.** Foldery zachowują tożsamość jako nazwy
+   „Folder / Żądanie”, bez względu na długość. `{{variables}}` z Postmana
+   importują się *dosłownie* — to własna składnia Studia API. Zmienne
+   kolekcji dołączają do aktywnego środowiska. Jeśli to środowisko nadaje
+   już którejś z tych nazw inną wartość (nowy obszar roboczy zaczyna
+   z `base_url` ustawionym na `http://localhost:3000`), nic nie zostaje
+   nadpisane: zmienne kolekcji trafiają do własnego środowiska, nazwanego
+   tak jak kolekcja i od razu wybranego, a raport o tym mówi. Zmienne
+   ścieżki `:id` stają się `{{id}}`, z wartością, którą trzymał dla nich
+   Postman.
+
+5. **Zajrzyj na kartę Auth żądania, które miało token bearer.** Token
    *jest* — ale przyszedł przez pole Auth oparte na pęku kluczy, a nie
-   jako wiersz nagłówka. Wrzucaj `.nmoxapi.json` do repozytorium bez obaw;
-   sekretu w nim nie ma. Wszystko, czego import nie umiał odwzorować
-   (treści multipart, skrypty), zostaje nazwane w wierszu stanu — nigdy po
-   cichu przekręcone.
+   jako wiersz nagłówka, niezależnie od tego, czy Postman trzymał go na
+   swojej karcie Authorization, czy jako nagłówek
+   `Authorization: Bearer …` albo `Basic …`. Tego tokenu nie ma
+   w `.nmoxapi.json`. Dwa rodzaje poświadczeń jednak tam są, a raport
+   wymienia każde: klucz API albo nagłówek `Authorization` w dowolnym
+   innym schemacie zostaje zwykłym wierszem; a zmienna to zwykły tekst
+   w pliku, więc raport wypisuje każdą zmienną, której nazwa wygląda na
+   poświadczenie (`api_key`, `authToken`). Przeczytaj tę listę, zanim
+   wrzucisz plik do repozytorium.
 
-4. **Zaimportuj przechwycenie z przeglądarki.** Na karcie Network narzędzi
-   deweloperskich wybierz „Save all as HAR”, potem **Importuj… ▸
-   Przechwycenie HAR…**. Importuje się tylko twój ruch XHR/fetch (zasoby
-   strony zostają policzone na głos), ciasteczka sesji są odrzucane —
+6. **Zajrzyj na kartę Testy.** Gotowe sprawdzenia Postmana — kod statusu
+   to N, czas odpowiedzi jest poniżej N, nagłówek jest obecny, treść
+   zawiera ciąg znaków — stają się tam wierszami i uruchamiają się przy
+   każdym wysłaniu. Żaden inny skrypt nie jest uruchamiany: nie ma tu
+   piaskownicy Postmana. Raport mówi, ile sprawdzeń przełożono, i wymienia
+   każde żądanie, którego skryptu nie przełożono.
+
+7. **Zaimportuj przechwycenie z przeglądarki.** Na karcie Network narzędzi
+   deweloperskich wybierz „Save all as HAR”, potem
+   **Importuj… ▸ Przechwycenie HAR…**. Importuje się tylko twój ruch
+   XHR/fetch (zasoby strony zostają policzone na głos), ciasteczka sesji są
+   odrzucane —
    przechwycone ciasteczko to poświadczenie — a nagrany `Authorization`
    albo przenosi się do pęku kluczy (Bearer/Basic), albo zostaje odrzucony
    i policzony (wszystko nieprzejrzyste).
 
-5. **Wyślij jedno.** Wybierz zaimportowane żądanie, w razie potrzeby
-   ustaw `{{baseUrl}}` w środowisku, naciśnij **Wyślij** — i skoro już tam
-   jesteś, przeczytaj ocenę nagłówków bezpieczeństwa na karcie Standardy.
+8. **Wyślij jedno.** Wybierz zaimportowane żądanie i naciśnij **Wyślij**
+   — i skoro już tam jesteś, przeczytaj ocenę nagłówków bezpieczeństwa na
+   karcie Standardy. Aby skierować te same żądania na inny serwer,
+   **Środowiska… ▸ Nowe środowisko…** dodaje środowisko, a selektor obok
+   przełącza między nimi.
 
-6. **W drugą stronę.** **Importuj… ▸ Eksportuj kolekcję do .http…**
+9. **W drugą stronę.** **Importuj… ▸ Eksportuj kolekcję do .http…**
    zapisuje całą kolekcję w dialekcie REST Client dla dowolnego edytora
    albo uruchamiacza CI. Uwierzytelniania celowo nie ma w pliku; każde
    żądanie z uwierzytelnianiem niesie komentarz, co trzeba dodać
@@ -63,9 +104,15 @@ bo środowiska Studia API mieszkają w wersjonowanym `.nmoxapi.json`.
 
 ## Czego się właśnie nauczyłeś
 
-- Przesiadka to jedno menu: curl / `.http` / OpenAPI / Postman / HAR na
-  wejściu, `.http` na wyjściu.
-- Prawo sekretów obowiązuje na każdej granicy: do pęku kluczy wchodzi,
-  w pęku kluczy zostaje.
-- Odmowy są nazwane, nigdy ciche — jeśli coś się nie zaimportowało,
-  wiersz stanu mówi co i dlaczego.
+- Przesiadka to jedno menu: curl / `.http` / OpenAPI / Postman / Insomnia /
+  HAR na wejściu, `.http` na wyjściu.
+- Poświadczenie Bearer albo Basic trafia przy imporcie do pęku kluczy.
+  Wiersz klucza API i wartość zmiennej są w `.nmoxapi.json`, a raport
+  z importu je wymienia, więc decydujesz, zanim wrzucisz plik do
+  repozytorium.
+- Odrzucone, i powiedziane: treści multipart form-data i treści z pliku;
+  OAuth 2.0 i każdy typ uwierzytelniania poza Bearer, Basic i kluczem API;
+  każdy skrypt wykraczający poza gotowe sprawdzenia. Zapisane przykłady
+  odpowiedzi i opisy się nie importują, a raport je liczy.
+- Nic nie znika po cichu: raport z importu wypisuje, co nie przeszło,
+  i zostaje, dopóki go nie zamkniesz.

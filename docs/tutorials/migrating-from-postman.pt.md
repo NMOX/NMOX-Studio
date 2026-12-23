@@ -9,54 +9,94 @@ do Postman, uma exportação v4 do Insomnia (a estrutura do workspace e os
 `{{ _.templates }}` traduzidos), uma captura HAR das ferramentas de
 desenvolvedor, um comando curl, um arquivo `.http`, uma especificação
 OpenAPI.
-Este passeio leva uma exportação real do Postman de ponta a ponta — e
-mostra a única coisa que o NMOX Studio faz diferente de propósito: **os
-segredos vão para o chaveiro do sistema operacional, nunca para um arquivo
-versionável.**
+Este passeio leva uma exportação real do Postman de ponta a ponta e diz
+com todas as letras o que atravessa e o que não atravessa. A única coisa
+que o NMOX Studio faz diferente de propósito: **uma credencial que a
+importação reconhece vai para o chaveiro do sistema operacional, não para
+um arquivo que você versiona** — e tudo o que não atravessou inteiro fica
+listado em um relatório de importação que continua aberto até você
+fechá-lo.
 
 ![O Estúdio de API, onde as importações chegam: a árvore de coleções, uma requisição enviada e a nota dos cabeçalhos de segurança dela](../images/pt/api-studio.png)
 
 ## Antes de começar
 
+[Instale o NMOX Studio](../quickstart.pt.md#1-install-one-minute) se ainda
+não instalou: um minuto, no macOS, no Windows ou no Linux.
+
 Exporte a sua coleção no Postman: coleção ▸ … ▸ Export ▸
 **Collection v2.1**. (Uma exportação v1 é recusada com a correção explicada
 — exporte de novo como v2.1.) Os ambientes são exportados à parte e
 importados por **Importar… ▸ Ambiente do Postman…** — os valores comuns
-entram, importações com o mesmo nome se mesclam sem sobrescrever o que você
-já definiu, e os valores que o Postman marca como *secret* ficam de fora,
-com uma nota apontando para o campo Auth guardado no chaveiro, porque os
-ambientes do Estúdio de API moram no `.nmoxapi.json` versionável.
+entram, o ambiente fica selecionado assim que chega, importações com o
+mesmo nome se mesclam sem sobrescrever o que você já definiu, e os valores
+que o Postman marca como *secret* ficam de fora, com uma nota apontando
+para o campo Auth guardado no chaveiro, porque os ambientes do Estúdio de
+API moram no `.nmoxapi.json` versionável.
 
 ## Passos
 
-1. **Abra o Estúdio de API** (⌥⌘8) e aperte **Importar… ▸ Coleção do
-   Postman…**. Escolha o `.json` exportado.
+1. **Abra o seu repositório primeiro** ([como](../quickstart.pt.md#2-open-your-project-one-minute)).
+   O Estúdio de API guarda o espaço de trabalho em um único arquivo,
+   `.nmoxapi.json`, na raiz do projeto que está aberto, então ele viaja
+   com o repositório. Sem nenhum projeto aberto, o arquivo é o
+   `.nmoxapi.json` da sua pasta pessoal — um espaço de trabalho diferente
+   do que você vê quando há um projeto aberto. Por isso, importe depois de
+   abrir o repositório, não antes.
 
-2. **Confira o que chegou.** As pastas mantêm a identidade como nomes
-   “Pasta / Requisição”. As `{{variables}}` do Postman entram *literalmente*
-   — são a sintaxe do próprio Estúdio de API — e as variáveis da coleção se
-   juntam ao seu ambiente ativo sem sobrescrever nada que você já tenha
-   definido. As variáveis de caminho `:id` viram `{{id}}`.
+2. **Abra o Estúdio de API** (⌥⌘8 no macOS, Ctrl+Alt+8 no Windows e no
+   Linux) e aperte **Importar… ▸ Coleção do Postman…**. Escolha o `.json`
+   exportado.
 
-3. **Olhe a aba Auth de uma requisição que tinha um token bearer.** O token
-   *está lá* — mas chegou pelo campo Auth guardado no chaveiro, não como uma
-   linha de cabeçalho. Versione o `.nmoxapi.json` à vontade; o segredo não
-   está nele. Qualquer coisa que a importação não conseguiu representar
-   (corpos multipart, scripts) é nomeada na linha de status, nunca
-   estropiada em silêncio.
+3. **Leia o relatório de importação.** Se algo não atravessou inteiro, um
+   diálogo lista tudo, uma linha para cada item, e fica ali até você
+   fechá-lo; **Copiar** põe a lista na área de transferência. Nada é
+   descartado sem uma linha ali.
 
-4. **Importe uma captura do navegador.** Na aba Network das ferramentas de
-   desenvolvedor, use “Save all as HAR”, depois **Importar… ▸ Captura
-   HAR…**. Só o seu tráfego XHR/fetch é importado (os recursos da página são
-   contados em voz alta), os cookies de sessão são descartados — um cookie
-   capturado é uma credencial — e um `Authorization` gravado ou vai para o
-   chaveiro (Bearer/Basic) ou é descartado e contado (qualquer coisa opaca).
+4. **Confira o que chegou.** As pastas mantêm a identidade como nomes
+   “Pasta / Requisição”, por mais longos que sejam. As `{{variables}}` do
+   Postman entram *literalmente* — são a sintaxe do próprio Estúdio de
+   API. As variáveis da coleção se juntam ao seu ambiente ativo. Se esse
+   ambiente já dá um valor diferente a um desses nomes (um espaço de
+   trabalho novo começa com `base_url` definido como
+   `http://localhost:3000`), nada é sobrescrito: as variáveis da coleção
+   vão para um ambiente próprio, com o nome da coleção e já selecionado, e
+   o relatório diz isso. As variáveis de caminho `:id` viram `{{id}}`, com
+   o valor que o Postman guardava para elas.
 
-5. **Envie uma.** Escolha uma requisição importada, resolva `{{baseUrl}}`
-   no seu ambiente se for preciso, aperte **Enviar** — e, já que está ali,
-   leia a nota dos cabeçalhos de segurança na aba Padrões.
+5. **Olhe a aba Auth de uma requisição que tinha um token bearer.** O token
+   *está lá* — mas chegou pelo campo Auth guardado no chaveiro, não como
+   uma linha de cabeçalho, quer o Postman o mantivesse na aba Authorization
+   dele, quer em um cabeçalho `Authorization: Bearer …` ou `Basic …`. Esse
+   token não está no `.nmoxapi.json`. Dois tipos de credencial ainda estão,
+   e o relatório nomeia cada uma: uma chave de API, ou um cabeçalho
+   `Authorization` em qualquer outro esquema, continua como uma linha
+   comum; e uma variável é texto puro no arquivo, então o relatório lista
+   toda variável cujo nome parece uma credencial (`api_key`, `authToken`).
+   Leia essa lista antes de versionar o arquivo.
 
-6. **Faça o caminho inverso.** **Importar… ▸ Exportar coleção para .http…**
+6. **Olhe a aba Testes.** As verificações prontas do Postman — o código de
+   status é N, o tempo de resposta está abaixo de N, um cabeçalho está
+   presente, o corpo contém um texto — viram linhas ali e rodam a cada
+   envio. Nenhum outro script é executado: aqui não há sandbox do Postman.
+   O relatório diz quantas verificações foram traduzidas e nomeia cada
+   requisição cujo script não foi.
+
+7. **Importe uma captura do navegador.** Na aba Network das ferramentas de
+   desenvolvedor, use “Save all as HAR”, depois
+   **Importar… ▸ Captura HAR…**. Só o seu tráfego XHR/fetch é importado
+   (os recursos da página são contados em voz alta), os cookies de sessão
+   são descartados — um cookie capturado é uma credencial — e um
+   `Authorization` gravado ou vai para o chaveiro (Bearer/Basic) ou é
+   descartado e contado (qualquer coisa opaca).
+
+8. **Envie uma.** Escolha uma requisição importada e aperte **Enviar** — e,
+   já que está ali, leia a nota dos cabeçalhos de segurança na aba Padrões.
+   Para apontar as mesmas requisições para outro servidor,
+   **Ambientes… ▸ Novo ambiente…** adiciona um ambiente, e o seletor ao
+   lado alterna entre eles.
+
+9. **Faça o caminho inverso.** **Importar… ▸ Exportar coleção para .http…**
    grava a coleção inteira no dialeto do REST Client, para qualquer editor
    ou executor de CI. A autenticação fica de fora do arquivo de propósito;
    cada requisição autenticada leva um comentário dizendo o que acrescentar
@@ -64,9 +104,15 @@ ambientes do Estúdio de API moram no `.nmoxapi.json` versionável.
 
 ## O que você aprendeu
 
-- A migração é um menu só: curl / `.http` / OpenAPI / Postman / HAR para
-  dentro, `.http` para fora.
-- A lei dos segredos vale em toda fronteira: entram no chaveiro, ficam no
-  chaveiro.
-- As recusas têm nome, nunca são silenciosas — se algo não foi importado, a
-  linha de status diz o quê e por quê.
+- A migração é um menu só: curl / `.http` / OpenAPI / Postman / Insomnia /
+  HAR para dentro, `.http` para fora.
+- Uma credencial Bearer ou Basic vai para o chaveiro na importação. Uma
+  linha de chave de API e o valor de uma variável ficam no
+  `.nmoxapi.json`, e o relatório de importação os nomeia, para você
+  decidir antes de versionar.
+- Recusado, e dito: corpos multipart form-data e de arquivo; OAuth 2.0 e
+  todo tipo de autenticação exceto Bearer, Basic e chave de API; qualquer
+  script além das verificações prontas. Exemplos de resposta salvos e
+  descrições não são importados, e o relatório os conta.
+- Nada é descartado em silêncio: o relatório de importação lista o que não
+  atravessou, e fica aberto até você fechá-lo.

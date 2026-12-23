@@ -1515,8 +1515,9 @@ A Postman-style client that lives with your project. Build requests
 (params, headers, body, auth), organize them in collections, and define
 `{{variables}}` per environment. Every response is graded on its security
 headers — an A–F chip tells you at a glance whether your API sends HSTS,
-CSP, and friends. Write assertions per request and run whole collections
-as a test suite. Everything persists to `.nmoxapi.json` in your project —
+CSP, and friends. Write assertions per request: they run each time you
+send it. (There is no collection runner; **Send** sends the request you
+are on.) Everything persists to `.nmoxapi.json` in your project —
 commit it, and your teammate has your workspace. When a dev server starts
 in the rack, API Studio offers to set `{{baseUrl}}` for you.
 
@@ -1529,7 +1530,9 @@ Studio's own syntax, so they import verbatim), OpenAPI 3 JSON or YAML
 documents (one request per operation, path templates becoming
 `{{variables}}`), **Postman Collections v2.x** (folders keep identity
 as "Folder / Request" names, `{{variables}}` verbatim, bearer/basic
-auth — request-level or inherited — goes keychain-side), and **HAR
+auth — request-level, inherited, or typed as an `Authorization`
+header — goes keychain-side, and Postman's stock test snippets become
+rows on the Tests tab), and **HAR
 captures** from the browser's Network tab (only XHR/fetch traffic
 imports, session cookies and opaque captured Authorization values are
 dropped and counted — recorded credentials never land in a file).
@@ -1538,8 +1541,13 @@ clipboard, and **Export collection to .http…** writes the whole
 collection for any editor or CI runner — with auth deliberately left
 in the keychain and a per-request comment saying what to re-add.
 Imports refuse what they can't represent (multipart forms, `@file`
-bodies, Swagger 2, Postman v1/scripts) instead of
-importing it wrong. See the [migration
+bodies, Swagger 2, Postman v1, OAuth 2.0, any Postman script beyond
+the stock checks) instead of importing it wrong, and whatever did not
+cross whole is listed in an import report that stays open until you
+close it. A variable has no keychain slot: the report names every
+imported variable whose name looks like a credential, because its value
+is in `.nmoxapi.json`. **Environments…**, beside the environment
+selector, adds, renames and deletes environments. See the [migration
 tutorial](tutorials/migrating-from-postman.md) for the full walk.
 
 And when a `.http` file from your repo is already open in the editor,

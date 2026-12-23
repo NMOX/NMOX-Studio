@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * An import, driven through the REAL window: what the selector shows
  * afterwards, what the strip says, and where the notes went.
  *
- * <p>Read before 3.14: an imported Postman environment was added to the
+ * <p>Read before this test existed: an imported Postman environment was added to the
  * model and never to the selector, so it could not be picked until the
  * workspace was reloaded; and every importer joined its notes into a strip
  * that clears after 2.5 seconds. The dialog itself needs a screen, so the

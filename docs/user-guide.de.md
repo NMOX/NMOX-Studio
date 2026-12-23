@@ -286,7 +286,7 @@ Setzen Sie echte Web Components aus typisierten, ineinandergreifenden Teilen zus
 
 ### API-Studio (⌥⌘8)
 
-Sammlungen, Anfragen, Umgebungen mit `{{Variablen}}` und Tests, gesichert in `.nmoxapi.json` — die Geheimnisse allein im Schlüsselbund, nie in dieser Datei. Jede Antwort bekommt eine Sicherheitsnote aus ihren Kopfzeilen. Einlesen aus curl, `.http`, OpenAPI, Postman, Insomnia und HAR; Ausgabe als `.http` und Kopieren als curl oder als `fetch`, mit bereits aufgelösten Variablen.
+Sammlungen, Anfragen, Umgebungen mit `{{Variablen}}` und Tests, gesichert in `.nmoxapi.json` — die Bearer- oder Basic-Zugangsdaten einer Anfrage liegen im Schlüsselbund, nicht in dieser Datei; der Wert einer Variablen steht in der Datei. Jede Antwort bekommt eine Sicherheitsnote aus ihren Kopfzeilen. Einlesen aus curl, `.http`, OpenAPI, Postman, Insomnia und HAR; Ausgabe als `.http` und Kopieren als curl oder als `fetch`, mit bereits aufgelösten Variablen.
 
 ### Datenbank-Studio (⌥⌘7)
 

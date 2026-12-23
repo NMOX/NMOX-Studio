@@ -9,45 +9,83 @@ environnement Postman, un export Insomnia v4 (structure de l’espace de
 travail et `{{ _.templates }}` traduits), une capture HAR des outils de
 développement, une commande curl, un fichier `.http`, une spécification
 OpenAPI.
-Ce parcours prend un vrai export Postman de bout en bout — et montre la
-seule chose que NMOX Studio fait autrement exprès : **les secrets
-atterrissent dans le trousseau de votre système, jamais dans un fichier
-versionnable.**
+Ce parcours prend un vrai export Postman de bout en bout, et dit
+clairement ce qui passe et ce qui ne passe pas. La seule chose que NMOX
+Studio fait autrement exprès : **un identifiant que l’import reconnaît va
+dans le trousseau de votre système, pas dans un fichier que vous
+versionnez** — et tout ce qui n’est pas passé en entier est listé dans un
+rapport d’import qui reste ouvert jusqu’à ce que vous le fermiez.
 
 ![Le Studio d’API, là où arrivent les imports : l’arborescence de la collection, une requête envoyée et la note de ses en-têtes de sécurité](../images/fr/api-studio.png)
 
 ## Avant de commencer
 
+[Installez NMOX Studio](../quickstart.fr.md#1-install-one-minute) si ce
+n’est pas déjà fait : une minute, sous macOS, Windows ou Linux.
+
 Exportez votre collection depuis Postman : collection ▸ … ▸ Export ▸
 **Collection v2.1**. (Un export v1 est refusé avec la correction écrite
 noir sur blanc — réexportez en v2.1.) Les environnements s’exportent à
 part et s’importent par **Importer… ▸ Environnement Postman…** — les
-valeurs simples arrivent, un import de même nom fusionne sans écraser ce
-que vous avez déjà défini, et les valeurs que Postman marque *secrètes*
-restent dehors avec une note qui désigne le champ Auth adossé au trousseau,
-parce que les environnements du Studio d’API vivent dans le
-`.nmoxapi.json` versionnable.
+valeurs simples arrivent, l’environnement est sélectionné dès son arrivée,
+un import de même nom fusionne sans écraser ce que vous avez déjà défini,
+et les valeurs que Postman marque *secrètes* restent dehors avec une note
+qui désigne le champ Auth adossé au trousseau, parce que les
+environnements du Studio d’API vivent dans le `.nmoxapi.json`
+versionnable.
 
 ## Étapes
 
-1. **Ouvrez le Studio d’API** (⌥⌘8) et pressez **Importer… ▸ Collection
-   Postman…**. Choisissez le `.json` exporté.
+1. **Ouvrez d’abord votre dépôt** ([comment](../quickstart.fr.md#2-open-your-project-one-minute)).
+   Le Studio d’API garde son espace de travail dans un seul fichier,
+   `.nmoxapi.json`, à la racine du projet ouvert : il voyage donc avec le
+   dépôt. Sans projet ouvert, le fichier est le `.nmoxapi.json` de votre
+   dossier personnel — un autre espace de travail que celui que vous voyez
+   une fois un projet ouvert. Importez donc après avoir ouvert le dépôt,
+   pas avant.
 
-2. **Vérifiez ce qui est arrivé.** Les dossiers gardent leur identité sous
-   forme de noms « Dossier / Requête ». Les `{{variables}}` de Postman
-   s’importent *telles quelles* — c’est la syntaxe même du Studio d’API —
-   et les variables de collection rejoignent votre environnement actif sans
-   rien écraser de ce que vous avez déjà défini. Les variables de chemin
-   `:id` deviennent `{{id}}`.
+2. **Ouvrez le Studio d’API** (⌥⌘8 sous macOS, Ctrl+Alt+8 sous Windows et
+   Linux) et pressez **Importer… ▸ Collection Postman…**. Choisissez le
+   `.json` exporté.
 
-3. **Regardez l’onglet Auth d’une requête qui avait un jeton bearer.** Le
+3. **Lisez le rapport d’import.** Si quelque chose n’est pas passé en
+   entier, une boîte de dialogue le liste, une ligne par élément, et reste
+   là jusqu’à ce que vous la fermiez ; **Copier** place la liste dans le
+   presse-papiers. Rien n’est écarté sans une ligne à cet endroit.
+
+4. **Vérifiez ce qui est arrivé.** Les dossiers gardent leur identité sous
+   forme de noms « Dossier / Requête », quelle qu’en soit la longueur. Les
+   `{{variables}}` de Postman s’importent *telles quelles* — c’est la
+   syntaxe même du Studio d’API. Les variables de collection rejoignent
+   votre environnement actif. Si cet environnement donne déjà une autre
+   valeur à l’un de ces noms (un nouvel espace de travail démarre avec
+   `base_url` réglé sur `http://localhost:3000`), rien n’est écrasé : les
+   variables de la collection vont dans un environnement à elles, nommé
+   d’après la collection et sélectionné, et le rapport le dit. Les
+   variables de chemin `:id` deviennent `{{id}}`, avec la valeur que
+   Postman leur gardait.
+
+5. **Regardez l’onglet Auth d’une requête qui avait un jeton bearer.** Le
    jeton est *là* — mais il est arrivé par le champ Auth adossé au
-   trousseau, pas par une ligne d’en-tête. Versionnez `.nmoxapi.json` sans
-   crainte ; le secret n’y est pas. Tout ce que l’import n’a pas pu
-   représenter (corps multipart, scripts) est nommé dans la ligne d’état,
-   jamais mutilé en silence.
+   trousseau, pas par une ligne d’en-tête, que Postman l’ait gardé dans
+   son onglet Authorization ou dans un en-tête `Authorization: Bearer …`
+   ou `Basic …`. Ce jeton n’est pas dans `.nmoxapi.json`. Deux sortes
+   d’identifiants y sont encore, et le rapport nomme chacun : une clé
+   d’API, ou un en-tête `Authorization` d’un autre schéma, reste une
+   simple ligne ; et une variable est du texte en clair dans le fichier,
+   le rapport liste donc chaque variable dont le nom ressemble à un
+   identifiant (`api_key`, `authToken`). Lisez cette liste avant de
+   versionner le fichier.
 
-4. **Importez une capture du navigateur.** Dans l’onglet Network des outils
+6. **Regardez l’onglet Tests.** Les vérifications prédéfinies de
+   Postman — le code de statut vaut N, le temps de réponse est inférieur
+   à N, un en-tête est présent, le corps contient une chaîne — y
+   deviennent des lignes et s’exécutent à chaque envoi. Aucun autre script
+   n’est exécuté : il n’y a pas de bac à sable Postman ici. Le rapport dit
+   combien de vérifications ont été traduites et nomme chaque requête dont
+   le script ne l’a pas été.
+
+7. **Importez une capture du navigateur.** Dans l’onglet Network des outils
    de développement, « Save all as HAR », puis **Importer… ▸ Capture HAR…**.
    Seul votre trafic XHR/fetch est importé (les ressources de la page sont
    décomptées à voix haute), les cookies de session sont écartés — un
@@ -55,12 +93,13 @@ parce que les environnements du Studio d’API vivent dans le
    passe soit dans le trousseau (Bearer/Basic), soit est écarté et compté
    (tout ce qui est opaque).
 
-5. **Envoyez-en une.** Choisissez une requête importée, renseignez
-   `{{baseUrl}}` dans votre environnement si nécessaire, pressez
+8. **Envoyez-en une.** Choisissez une requête importée et pressez
    **Envoyer** — et lisez au passage la note des en-têtes de sécurité dans
-   l’onglet Standards.
+   l’onglet Standards. Pour diriger les mêmes requêtes vers un autre
+   serveur, **Environnements… ▸ Nouvel environnement…** ajoute un
+   environnement, et le sélecteur placé à côté passe de l’un à l’autre.
 
-6. **Faites le chemin inverse.** **Importer… ▸ Exporter la collection vers .http…**
+9. **Faites le chemin inverse.** **Importer… ▸ Exporter la collection vers .http…**
    écrit toute la collection dans le dialecte REST Client, pour n’importe
    quel éditeur ou exécuteur d’intégration continue. L’authentification
    n’est volontairement pas dans le fichier ; chaque requête authentifiée
@@ -69,8 +108,15 @@ parce que les environnements du Studio d’API vivent dans le
 ## Ce que vous venez d’apprendre
 
 - La migration tient dans un seul menu : curl / `.http` / OpenAPI /
-  Postman / HAR en entrée, `.http` en sortie.
-- La loi des secrets tient à chaque frontière : entré par le trousseau,
-  resté dans le trousseau.
-- Les refus sont nommés, jamais silencieux — si quelque chose ne s’est pas
-  importé, la ligne d’état dit quoi et pourquoi.
+  Postman / Insomnia / HAR en entrée, `.http` en sortie.
+- Un identifiant Bearer ou Basic va dans le trousseau dès l’import. Une
+  ligne de clé d’API et la valeur d’une variable sont dans
+  `.nmoxapi.json`, et le rapport d’import les nomme : à vous de décider
+  avant de versionner.
+- Refusé, et dit : les corps multipart form-data et de type fichier ;
+  OAuth 2.0 et tout type d’authentification autre que Bearer, Basic et clé
+  d’API ; tout script au-delà des vérifications prédéfinies. Les exemples
+  de réponse enregistrés et les descriptions ne sont pas importés, et le
+  rapport les compte.
+- Rien n’est écarté en silence : le rapport d’import liste ce qui n’est
+  pas passé, et il reste jusqu’à ce que vous le fermiez.

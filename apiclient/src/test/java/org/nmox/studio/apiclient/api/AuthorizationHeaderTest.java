@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The one Authorization lift every importer shares (curl, HAR, .http, and
- * since 3.14 Postman's header rows). What it lifts lands in the
+ * now Postman's header rows). What it lifts lands in the
  * keychain-backed Auth field; what it refuses leaves the request exactly as
  * it was, so each importer can keep, drop or name the header by its own
  * rule.

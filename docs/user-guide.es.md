@@ -286,7 +286,7 @@ Compone Componentes Web reales con piezas encajables y tipadas, como Scratch: la
 
 ### Estudio de API (⌥⌘8)
 
-Colecciones, peticiones, entornos con `{{variables}}` y pruebas, guardado en `.nmoxapi.json` — con los secretos solo en el llavero, nunca en ese archivo. Cada respuesta recibe una nota de seguridad de sus cabeceras. Importa desde curl, `.http`, OpenAPI, Postman, Insomnia y HAR; exporta a `.http` y copia como curl o como `fetch`, con las variables ya resueltas.
+Colecciones, peticiones, entornos con `{{variables}}` y pruebas, guardado en `.nmoxapi.json` — la credencial Bearer o Basic de una petición se guarda en el llavero, no en ese archivo; el valor de una variable está en el archivo. Cada respuesta recibe una nota de seguridad de sus cabeceras. Importa desde curl, `.http`, OpenAPI, Postman, Insomnia y HAR; exporta a `.http` y copia como curl o como `fetch`, con las variables ya resueltas.
 
 ### Estudio de bases de datos (⌥⌘7)
 
