@@ -12,6 +12,18 @@ name: Installed boot
 # of the runner's in reach: the boot fails unless the app reports the bundled
 # runtime as its Java home.
 #
+# "No JDK in reach" was not true until 3.14.0. The boot only unset JAVA_HOME,
+# and a runner keeps its JDKs where every launcher looks for one
+# (/usr/lib/jvm, /Library/Java/JavaVirtualMachines, java on the PATH). So the
+# launcher found a host Java, the bundled line then overrode the choice, the
+# log named the bundled runtime, and the check was green on installs that
+# could not start at all on a machine with no Java: the conf gave up before
+# it reached its own runtime (3.13.4 and every release before it, macOS and
+# Linux). A check that the installer needs no Java has to run where there is
+# none, so the Linux and macOS lanes now take every Java off the runner
+# first and prove nothing answers. Windows is left as it was: its launcher
+# reads the conf's one literal line and never ran the shell block.
+#
 # Runs after every Release, on demand for any tag, and on a push to an
 # installed/** branch (a workflow_dispatch needs the file on the default
 # branch first). Informational, like the update gauntlet: a red run names a
@@ -120,6 +132,19 @@ jobs:
           desktop-file-validate /usr/share/applications/nmox-studio.desktop
           test -f /usr/share/icons/hicolor/512x512/apps/nmox-studio.png
 
+      # A runner is somebody's machine WITH Java. The people an installer is
+      # for have none. Moved, not deleted, and asked afterwards: if any java
+      # still answers, this is not the machine the boot below claims it is.
+      - name: Take every Java off this machine (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          [ ! -d /usr/lib/jvm ] || sudo mv /usr/lib/jvm /usr/lib/jvm.away
+          if command -v java >/dev/null 2>&1 && java -version >/dev/null 2>&1; then
+            echo "a Java still answers on this runner: $(command -v java)"; exit 1
+          fi
+          echo "no Java answers on this machine"
+
       - name: Boot what was installed (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -144,6 +169,20 @@ jobs:
           hdiutil detach "$RUNNER_TEMP/dmg"
           codesign --verify --deep --strict "$RUNNER_TEMP/Applications/NMOX Studio.app"
           spctl --assess --type execute -v "$RUNNER_TEMP/Applications/NMOX Studio.app"
+
+      # /usr/bin/java is a stub on every Mac: it answers only when a JDK is
+      # installed where java_home looks.
+      - name: Take every Java off this machine (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -eu
+          for d in /Library/Java/JavaVirtualMachines "$HOME/Library/Java/JavaVirtualMachines"; do
+            [ ! -d "$d" ] || sudo mv "$d" "$d.away"
+          done
+          if /usr/libexec/java_home >/dev/null 2>&1 || java -version >/dev/null 2>&1; then
+            echo "a Java still answers on this runner"; exit 1
+          fi
+          echo "no Java answers on this machine"
 
       - name: Boot what was installed (macOS)
         if: runner.os == 'macOS'
