@@ -180,6 +180,22 @@ public final class ToolLocator {
         }
     }
 
+    /**
+     * Forgets every name that was looked for and not found, so the next
+     * {@link #resolve} of one looks again. For the one caller that knows
+     * the answer changed: an install this product ran has just succeeded.
+     *
+     * <p>{@link #resolve} remembers a miss for the life of the session,
+     * which is right for a name asked for on every keystroke and wrong
+     * for the moment after an install: the language server a click had
+     * just installed was still "not found" from memory, so the file it
+     * was installed for stayed without it until the IDE was restarted.
+     * What was found stays remembered.
+     */
+    public static void forgetMisses() {
+        CACHE.entrySet().removeIf(entry -> entry.getKey().equals(entry.getValue()));
+    }
+
     /** Test hook: forget cached lookups (the filesystem changed). */
     static void reset() {
         CACHE.clear();

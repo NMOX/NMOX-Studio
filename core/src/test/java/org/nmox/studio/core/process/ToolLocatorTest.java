@@ -65,6 +65,40 @@ class ToolLocatorTest {
     }
 
     @Test
+    @DisplayName("a tool installed after it was looked for is found once the misses are forgotten, and not before")
+    void anInstallIsSeenOnceTheMissesAreForgotten(@org.junit.jupiter.api.io.TempDir java.io.File home)
+            throws Exception {
+        java.io.File volta = new java.io.File(home, ".volta/bin");
+        assertThat(volta.mkdirs()).isTrue();
+        java.io.File had = new java.io.File(volta, "hadtool.cmd");
+        assertThat(had.createNewFile()).isTrue();
+        String realHome = System.getProperty("user.home");
+        try {
+            System.setProperty("user.home", home.getAbsolutePath());
+            ToolLocator.reset();
+            assertThat(ToolLocator.resolve("latertool")).as("not installed yet").isEqualTo("latertool");
+            assertThat(ToolLocator.resolve("hadtool")).isEqualTo(had.getAbsolutePath());
+
+            java.io.File later = new java.io.File(volta, "latertool.cmd");
+            assertThat(later.createNewFile()).isTrue();
+            assertThat(ToolLocator.resolve("latertool"))
+                    .as("the miss is remembered: this is what an install has to undo").isEqualTo("latertool");
+
+            ToolLocator.forgetMisses();
+            assertThat(ToolLocator.resolve("latertool")).isEqualTo(later.getAbsolutePath());
+
+            assertThat(had.delete()).isTrue();
+            ToolLocator.forgetMisses();
+            assertThat(ToolLocator.resolve("hadtool"))
+                    .as("what was found stays remembered: only the misses are asked again")
+                    .isEqualTo(had.getAbsolutePath());
+        } finally {
+            System.setProperty("user.home", realHome);
+            ToolLocator.reset();
+        }
+    }
+
+    @Test
     @DisplayName("Windows-style .exe/.cmd names resolve, and the newest version-manager dir wins")
     void resolvesPathextAndVersionDirs(@org.junit.jupiter.api.io.TempDir java.io.File home)
             throws Exception {

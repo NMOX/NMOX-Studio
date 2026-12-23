@@ -92,6 +92,11 @@ public final class LanguageServerInstaller {
                     // success = the command succeeded; a freshly-installed binary may
                     // not be on the resolved PATH until restart, so trust the exit code
                     Result r = exit == 0 ? Result.INSTALLED : Result.FAILED;
+                    if (exit == 0) {
+                        // the look that found this server missing was remembered for the
+                        // session; before any listener starts a server, it is looked for again
+                        org.nmox.studio.core.process.ToolLocator.forgetMisses();
+                    }
                     listener.onFinished(server, r, exit);
                 });
         LiveRuns.add(new LiveRuns.Run(runId, tab, handle::kill));
