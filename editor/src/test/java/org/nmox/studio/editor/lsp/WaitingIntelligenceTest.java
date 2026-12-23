@@ -212,12 +212,19 @@ class WaitingIntelligenceTest {
 
         file(project, "a/b/c/near.java");
         assertThat(WaitingIntelligence.kinds(project)).containsExactly("java");
-        assertThat(WaitingIntelligence.kinds(project, 1))
-                .as("a look allowed one entry reads the folder and stops at the first folder inside").isEmpty();
         File flat = project("flat");
         file(flat, "One.java");
         assertThat(WaitingIntelligence.kinds(flat)).containsExactly("java");
-        assertThat(WaitingIntelligence.kinds(flat, 1)).as("and at the first file").isEmpty();
+        assertThat(WaitingIntelligence.look(flat, 1).kinds())
+                .as("a look allowed one entry reads the folder and stops at the first file").isEmpty();
+        File hollow = project("hollow");
+        for (int i = 0; i < 20; i++) {
+            Files.createDirectories(hollow.toPath().resolve("folder" + i));
+        }
+        assertThat(WaitingIntelligence.look(hollow, 5).visited())
+                .as("folders count too: twenty empty ones are not all listed by a look allowed five entries")
+                .isEqualTo(6);
+        assertThat(WaitingIntelligence.look(hollow, 4000).visited()).isEqualTo(21);
         assertThat(WaitingIntelligence.MAX_DEPTH).isLessThanOrEqualTo(4);
         assertThat(WaitingIntelligence.MAX_ENTRIES).isLessThanOrEqualTo(4000);
     }

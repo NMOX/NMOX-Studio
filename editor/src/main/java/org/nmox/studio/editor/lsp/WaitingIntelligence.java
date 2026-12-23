@@ -173,11 +173,20 @@ public final class WaitingIntelligence implements TrustWaiters {
      * begins with a dot. A folder it cannot read contributes nothing.
      */
     static Set<String> kinds(File folder) {
-        return kinds(folder, MAX_ENTRIES);
+        return look(folder, MAX_ENTRIES).kinds();
     }
 
-    /** As {@link #kinds(File)}, with the count of entries it may visit said by the caller: a test's way to see the bound. */
-    static Set<String> kinds(File folder, int maxEntries) {
+    /** What one look found, and how many files and folders it visited to find it. */
+    record Look(Set<String> kinds, int visited) {
+    }
+
+    /**
+     * {@link #kinds(File)} with the count of entries it may visit said by
+     * the caller, and what it cost: a test's way to see both bounds. The
+     * count is of files AND folders, because a tree of empty folders costs
+     * a listing each and holds no file to stop at.
+     */
+    static Look look(File folder, int maxEntries) {
         Set<String> asked = new HashSet<>(ALWAYS.keySet());
         asked.addAll(TYPESCRIPT);
         asked.addAll(JAVASCRIPT);
@@ -221,6 +230,6 @@ public final class WaitingIntelligence implements TrustWaiters {
         } catch (IOException | RuntimeException unreadable) {
             // what was found before the walk stopped is still true
         }
-        return found;
+        return new Look(found, visited[0]);
     }
 }
