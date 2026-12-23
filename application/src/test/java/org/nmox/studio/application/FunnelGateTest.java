@@ -94,7 +94,8 @@ class FunnelGateTest {
     /**
      * A {@code gh} that answers {@code gh api [--paginate] <path> [--jq <expr>]}
      * from files, and refuses what the test says it refuses: {@code traffic}
-     * (the workflow's own token) or {@code repo} (no network, no such repository).
+     * (the workflow's own token), {@code repo} or {@code releases} (no network,
+     * no such repository; each alone, because each has a guard of its own).
      */
     private static Path standInGh(Path tmp, String refuses) throws IOException {
         Path fixtures = Files.createDirectories(tmp.resolve("fixtures"));
@@ -129,7 +130,7 @@ class FunnelGateTest {
                 "  */traffic/clones) f=clones.json; kind=traffic ;;",
                 "  */traffic/popular/referrers) f=referrers.json; kind=traffic ;;",
                 "  */traffic/popular/paths) f=paths.json; kind=traffic ;;",
-                "  */releases*) f=releases.json; kind=repo ;;",
+                "  */releases*) f=releases.json; kind=releases ;;",
                 "  repos/*) f=repo.json; kind=repo ;;",
                 "  *) exit 64 ;;",
                 "esac",
@@ -226,7 +227,17 @@ class FunnelGateTest {
     @Test
     @DisplayName("a repository that cannot be read gives no line, and the kept file is not touched")
     void noLineWhenTheRepositoryCannotBeRead(@TempDir Path tmp) throws Exception {
-        standInGh(tmp, "repo");
+        noLineWhenRefused(tmp, "repo");
+    }
+
+    @Test
+    @DisplayName("releases that cannot be read give no line either: a line without downloads would read as a day nobody came")
+    void noLineWhenTheReleasesCannotBeRead(@TempDir Path tmp) throws Exception {
+        noLineWhenRefused(tmp, "releases");
+    }
+
+    private void noLineWhenRefused(Path tmp, String refused) throws Exception {
+        standInGh(tmp, refused);
         Path kept = tmp.resolve("funnel.jsonl");
         String before = "{\"day\":\"2026-01-01\",\"downloads\":{}}\n";
         Files.writeString(kept, before);
@@ -271,7 +282,7 @@ class FunnelGateTest {
     @Test
     @DisplayName("an argument the script does not know is refused before anything is asked of GitHub")
     void unknownArgumentsAreRefused(@TempDir Path tmp) throws Exception {
-        standInGh(tmp, "repo traffic");
+        standInGh(tmp, "repo releases traffic");
         assertThat(run(tmp, SNAPSHOT, "--to", "x").exit()).isEqualTo(2);
         assertThat(run(tmp, SNAPSHOT, "--into").exit()).isEqualTo(2);
     }
