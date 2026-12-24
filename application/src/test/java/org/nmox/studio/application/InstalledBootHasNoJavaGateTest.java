@@ -63,8 +63,22 @@ class InstalledBootHasNoJavaGateTest {
         assertThat(away).contains("if: runner.os == 'macOS'")
                 .contains("/Library/Java/JavaVirtualMachines")
                 .contains("sudo mv \"$d\" \"$d.away\"")
-                .contains("/usr/libexec/java_home >/dev/null 2>&1 || java -version >/dev/null 2>&1; then")
+                .contains("if HOME_SAYS=\"$(/usr/libexec/java_home 2>/dev/null)\"; then")
+                .contains("if java -version >/dev/null 2>&1; then")
                 .contains("exit 1");
+        // The first run of this step on a runner failed with "a Java still
+        // answers" and no word on which: the runner's JAVA_HOME names a JDK
+        // in its tool cache, outside the folders moved away, and macOS's java
+        // stub obeys JAVA_HOME. The app is booted without it, so the question
+        // is asked without it, and a Java that does answer is named.
+        assertThat(away.indexOf("unset JAVA_HOME"))
+                .as("the question is asked the way the app is started: without the runner's JAVA_HOME")
+                .isGreaterThan(away.indexOf("sudo mv"))
+                .isLessThan(away.indexOf("/usr/libexec/java_home"));
+        assertThat(away).as("a Java that still answers is named, so the next failure explains itself")
+                .contains("java_home names $HOME_SAYS").contains("$(command -v java)");
+        assertThat(step(wf, "Boot what was installed (macOS)"))
+                .as("and the boot does not put it back").contains("env -u JAVA_HOME");
         assertThat(wf.indexOf("- name: Take every Java off this machine (macOS)"))
                 .isLessThan(wf.indexOf("- name: Boot what was installed (macOS)"));
     }
@@ -90,6 +104,12 @@ class InstalledBootHasNoJavaGateTest {
                 .contains("if [ -z \"$TAG\" ] && [ -f .github/installed-boot.from-run ]; then")
                 .contains("read -r RUN VERSION < .github/installed-boot.from-run")
                 .contains("echo \"run=$RUN\" >> \"$GITHUB_OUTPUT\"");
+        // The Windows lane read "3.14.0" plus a carriage return and refused it
+        // as "not a version": its checkout ends the file's one line with CRLF.
+        assertThat(pick.indexOf("VERSION=${VERSION%$'\\r'}"))
+                .as("the version is read without a Windows checkout's carriage return, before it is judged")
+                .isGreaterThan(pick.indexOf("read -r RUN VERSION"))
+                .isLessThan(pick.indexOf("is not a version"));
         assertThat(pick.indexOf("TAG=\"${{ github.event.inputs.tag }}\""))
                 .as("a tag somebody asked for by name wins over the file")
                 .isLessThan(pick.indexOf("installed-boot.from-run"));
