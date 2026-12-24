@@ -200,9 +200,30 @@ class SecretRedactionEchoTest {
         assertThat(sent.raw().body()).as("the echo is real").contains("Basic " + wire);
         assertThat(sent.leaving()).doesNotContain(wire).doesNotContain("hunter2-hunter2")
                 .doesNotContain(wire.substring(0, wire.length() - 2));
-        assertThat(sent.disclosed().response().body()).as("what was typed is put back")
-                .contains("Basic deploy:{{api_key}}");
+        assertThat(wire).as("this credential's base64 is padded: the padded token is one of the forms").endsWith("==");
+        assertThat(sent.disclosed().response().body()).as("what was typed is put back, whole: no padding left behind")
+                .contains("Basic deploy:{{api_key}}").doesNotContain("{{api_key}}=");
         assertThat(sent.disclosed().withheld()).isEqualTo(Withheld.NOTHING);
+    }
+
+    @Test
+    @DisplayName("Basic auth whose base64 has one pad, and none: the same, for each length a credential can have")
+    void basicCredentialsOfEveryPadding() {
+        for (String value : new String[] {"hunter2-hunter2a", "hunter2-hunter2ab"}) {
+            Environment e = env("api_key", value);
+            Request r = request("GET", "/headers");
+            r.authType = AuthType.BASIC;
+            r.authToken = "deploy:{{api_key}}";
+
+            Sent sent = send(e, r);
+
+            String wire = base64("deploy:" + value);
+            assertThat(sent.raw().body()).as("the echo is real").contains("Basic " + wire);
+            assertThat(sent.leaving()).as(value).doesNotContain(wire).doesNotContain(value)
+                    .doesNotContain(wire.replace("=", ""));
+            assertThat(sent.disclosed().response().body()).as(value)
+                    .contains("Basic deploy:{{api_key}}").doesNotContain("{{api_key}}=");
+        }
     }
 
     @Test
