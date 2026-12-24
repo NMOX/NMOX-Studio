@@ -143,6 +143,43 @@ class OwnRackIsVouchedTest {
     }
 
     @Test
+    @DisplayName("Load Patch reads and does not vouch: the file nobody saved is still at rest after it, the saved one still carries, and a rack file from elsewhere rests until it is saved here")
+    void loadPatchDoesNotVouch() throws Exception {
+        Files.writeString(patch.toPath(), CABLED, StandardCharsets.UTF_8);
+        RackService service = new RackService();
+        Rack rack = aimedAt(service, home);
+
+        loadPatch(service, rack, patch);
+        assertThat(rack.cablesCarry()).as("read again by the person's own gesture: still a file somebody put there").isFalse();
+        assertThat(statusLine()).isEqualTo(".nmoxrack.json was not saved by this copy of NMOX Studio, so the cables in its"
+                + " rack carry nothing. Save the rack to wake them.");
+
+        service.writePatch(patch, snapshot(rack));
+        loadPatch(service, rack, patch);
+        assertThat(rack.cablesCarry()).as("the file this copy wrote").isTrue();
+
+        File elsewhere = tmp.resolve("downloaded.nmoxrack.json").toFile();
+        Files.writeString(elsewhere.toPath(), CABLED.replace("127.0.0.1:9", "127.0.0.1:10"), StandardCharsets.UTF_8);
+        StatusDisplayer.getDefault().setStatusText("");
+        loadPatch(service, rack, elsewhere);
+        assertThat(rack.cablesCarry()).as("another file's rack is on screen, in a folder nobody is asked about").isFalse();
+        assertThat(statusLine()).contains("carry nothing. Save the rack to wake them.");
+
+        service.writePatch(patch, snapshot(rack));
+        assertThat(rack.cablesCarry()).as("saved here: the person's").isTrue();
+    }
+
+    /** Load Patch as the rack window does it: read, mount on the event thread, tell the service. */
+    private static void loadPatch(RackService service, Rack rack, File file) throws Exception {
+        long[] stamp = RackService.stampBeforeRead(file);
+        JSONObject doc = RackIO.readDocument(file);
+        java.awt.EventQueue.invokeAndWait(() -> service.patchLoaded(file, RackIO.fromJson(rack, doc), stamp));
+        service.awaitPatchIdle();
+        java.awt.EventQueue.invokeAndWait(() -> {
+        });
+    }
+
+    @Test
     @DisplayName("Save makes it the person's: the cables carry at once, and in the next session; a file changed by somebody else since is at rest again")
     void saveMakesItThePersons() throws Exception {
         Files.writeString(patch.toPath(), CABLED, StandardCharsets.UTF_8);

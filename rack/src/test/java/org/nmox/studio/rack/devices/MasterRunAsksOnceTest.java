@@ -143,8 +143,22 @@ class MasterRunAsksOnceTest {
         SwingUtilities.invokeAndWait(() -> {
         });
         String untouched = devices.get(0).statusLcd.getText();
+        List<String> router = new CopyOnWriteArrayList<>();
+        rack.addListener(new Rack.Listener() {
+            @Override
+            public void cablesAtRest() {
+                router.add("a signal was sent and did not travel");
+            }
+
+            @Override
+            public void signalTravelled(org.nmox.studio.rack.model.Cable cable) {
+                router.add("a signal travelled");
+            }
+        });
 
         runSequence();
+
+        assertThat(router).as("refused whole: no trigger was sent at all, so the router has nothing to drop").isEmpty();
 
         assertThat(asked).as("one press, one question, about the folder: not one per device").containsExactly(clone.toFile());
         assertThat(askedOnEdt).containsExactly(false);

@@ -1036,7 +1036,7 @@ public class RackService {
      *
      * <p>How it is told: this copy of the IDE remembers, outside the
      * folder, a digest of the last rack file it wrote there
-     * ({@link #writePatch}) or read at the person's own Load Patch. A file
+     * ({@link #writePatch}). A file
      * with that digest is theirs. Any other is a file somebody put there:
      * an archive unpacked into the default workspace can carry a
      * {@code .nmoxrack.json}, and nothing inside a file can prove who wrote
@@ -1265,12 +1265,29 @@ public class RackService {
      */
     public void patchLoaded(File patch, RackIO.CableReport cables, long[] stamp) {
         if (!patch.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile())) {
+            // A rack file from somewhere else is on screen now. In the two
+            // folders that are never trusted nothing says it is the person's
+            // own, so its cables rest until it is saved here.
+            if (WorkspaceTrust.isOwnFolder(rack.getProjectDir())) {
+                rack.setPatchVouched(false);
+                sayLoadedAtRest();
+            }
             return;
         }
         adoptLoaded(watchedPatch, cables, stamp);
-        // Load Patch is the person's own act on the file they were shown
-        recordOwn(watchedPatch);
-        rack.setPatchVouched(true);
+        // Load Patch reads; it does not vouch. The file is the person's if
+        // this copy wrote it, as at every other read, and Save is what makes
+        // it so: the sentence a rack at rest arrives with says "save".
+        vouchFor(watchedPatch);
+        sayLoadedAtRest();
+    }
+
+    /** After a Load Patch: says so where the rack now on screen has cables that carry nothing. EDT. */
+    private void sayLoadedAtRest() {
+        if (!rack.getCables().isEmpty() && !rack.cablesCarry()) {
+            cablesSaid = false; // another rack than the one the last sentence was about
+            sayCablesAtRest();
+        }
     }
 
     /** The stamp {@link #patchLoaded} wants: taken before the read, so a change during the read is still foreign. */
