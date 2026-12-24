@@ -487,12 +487,37 @@ final class JdbcCore {
     static Answer driverTransactionOpen(Connection connection) {
         Object state = call(connection, "getTransactionState");
         if (state != null) {
+            // FAILED is inside a transaction too: one that will not commit
+            // (see driverTransactionFailed, which is asked before a COMMIT)
             return Answer.of(!"IDLE".equals(state.toString()));
         }
         Object context = call(connection, "getContext");
         Object status = context == null ? null : call(context, "getServerStatus");
         return status instanceof Number n ? Answer.of((n.intValue() & SERVER_STATUS_IN_TRANSACTION) != 0)
                 : Answer.UNKNOWN;
+    }
+
+    /**
+     * Whether a PostgreSQL session is inside a transaction that a
+     * statement has aborted: YES for pgJDBC's {@code FAILED}, NO for
+     * {@code OPEN} and {@code IDLE}, UNKNOWN when the driver is not one
+     * that says.
+     *
+     * <p>PostgreSQL answers a {@code COMMIT} of such a transaction with
+     * the command tag {@code ROLLBACK}, and with no error and no warning.
+     * JDBC has no way to read a command tag, and pgJDBC 42.7.15 keeps
+     * only the count that came with it (read from its bytecode:
+     * {@code StatementResultHandler.handleCommandStatus}; the
+     * {@code raiseExceptionOnSilentRollback} property of earlier lines is
+     * not in this jar). Measured on 2026-12-23 against PostgreSQL 16:
+     * {@code Statement.execute("COMMIT")} after a failed statement
+     * returned as a success with the row unchanged, and so did the
+     * driver's own commit method. So the state is asked BEFORE the
+     * commit, on a connection nobody else can run a statement on.
+     */
+    static Answer driverTransactionFailed(Connection connection) {
+        Object state = call(connection, "getTransactionState");
+        return state == null ? Answer.UNKNOWN : Answer.of("FAILED".equals(state.toString()));
     }
 
     /** The MySQL protocol's SERVER_STATUS_IN_TRANS. */
@@ -535,10 +560,14 @@ final class JdbcCore {
      * {@code SET TRANSACTION ISOLATION LEVEL}: inside a transaction it is
      * refused with error 1568, "Transaction characteristics can't be
      * changed while a transaction is in progress", and outside one it is
-     * accepted. It is asked with the level the session already has, so an
-     * accepted one changes nothing: it sets the next transaction's level
-     * to the level that transaction would have had. In every state tried
-     * it agreed with the protocol's in-transaction bit, a MyISAM write
+     * accepted. It is asked with the level the session already has. An
+     * accepted one is not nothing: it sets the level of the NEXT transaction, and so replaces a level
+     * the person had set for their next transaction alone, with a
+     * {@code SET TRANSACTION} of their own typed into the console. What
+     * makes that harmless is who the next transaction belongs to: this is
+     * asked only on the way into Apply's own, which begins next and would
+     * have used up that one-shot level itself. In every state tried the
+     * answer agreed with the protocol's in-transaction bit, a MyISAM write
      * under {@code autocommit=0} included (in a transaction on MySQL, not
      * on MariaDB).
      */
@@ -634,6 +663,81 @@ final class JdbcCore {
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "standard_conforming_strings was not readable", e);
             return Answer.UNKNOWN;
+        }
+    }
+
+    /**
+     * The character set a session's server reads incoming statements in:
+     * MySQL's and MariaDB's {@code @@character_set_client}, PostgreSQL's
+     * {@code client_encoding}. Null when the server would not say.
+     *
+     * <p>The drivers send UTF-8. A session told otherwise reads other
+     * characters out of the same bytes: measured on 2026-12-23 against
+     * MariaDB 11.8 and MySQL 8.4 under {@code SET NAMES gbk}, a stored key
+     * ending in a character whose second GBK byte is {@code 5C} was
+     * written by the builder as text that is one literal in UTF-8, and
+     * read by the server as a literal that ends early: the
+     * {@code OR k=0x...} behind it ran, and another row was changed.
+     */
+    static String clientCharset(Connection connection, boolean mySqlFamily) {
+        String ask = mySqlFamily ? "SELECT @@character_set_client" : "SHOW client_encoding";
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery(ask)) {
+            return rs.next() ? blankToNull(nz(rs.getString(1)).trim()) : null;
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the client character set was not readable", e);
+            return null;
+        }
+    }
+
+    /** Whether statements written as UTF-8 are read as UTF-8 under this client character set. */
+    static boolean readsUtf8(String clientCharset, boolean mySqlFamily) {
+        if (clientCharset == null) {
+            return false;
+        }
+        String set = clientCharset.toLowerCase(Locale.ROOT);
+        return mySqlFamily ? set.equals("utf8mb4") || set.equals("utf8mb3") || set.equals("utf8")
+                : set.equals("utf8") || set.equals("unicode");
+    }
+
+    /** PostgreSQL's {@code pg_rewrite.ev_type} for a rule on UPDATE. */
+    private static final String RULE_ON_UPDATE = "2";
+
+    /**
+     * The name of a rule that runs INSTEAD of an UPDATE on a PostgreSQL
+     * table, {@code ""} when it has none, null when the catalog would not
+     * say.
+     *
+     * <p>Measured on 2026-12-23 against PostgreSQL 16: with
+     * {@code CREATE RULE ... AS ON UPDATE TO t DO INSTEAD UPDATE shadow ...}
+     * the edit's UPDATE came back with a count of 1, which was the shadow
+     * table's row; Apply said "Applied" and the edited row was unchanged.
+     * A count cannot tell these apart, so the table is asked before a
+     * grid on it is armed. One bounded read of {@code pg_rewrite}, which
+     * every role may read.
+     */
+    static String insteadOfUpdateRule(Connection connection, TableInfo table) {
+        // a table named without its schema is the one the session's search
+        // path finds, which is the one an UPDATE without a schema reaches
+        boolean named = !nz(table.schema()).isBlank();
+        String sql = "SELECT r.rulename FROM pg_catalog.pg_rewrite r"
+                + " JOIN pg_catalog.pg_class c ON c.oid = r.ev_class"
+                + " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+                + " WHERE c.relname = ? AND r.ev_type = ? AND r.is_instead AND "
+                + (named ? "n.nspname = ?" : "pg_catalog.pg_table_is_visible(c.oid)")
+                + " ORDER BY r.rulename LIMIT 1";
+        try (java.sql.PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, table.name());
+            ps.setString(2, RULE_ON_UPDATE);
+            if (named) {
+                ps.setString(3, table.schema());
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? nz(rs.getString(1)) : "";
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "pg_rewrite was not readable", e);
+            return null;
         }
     }
 
@@ -944,9 +1048,23 @@ final class JdbcCore {
      * hazard, only the larger siblings above were.
      */
     static String cell(ResultSet rs, int c) throws SQLException {
+        return read(rs, c).text();
+    }
+
+    /** What a SQL NULL is shown as. */
+    private static final CellMarks.Cell NULL_CELL = new CellMarks.Cell("NULL", CellMarks.Shown.NULL);
+
+    /**
+     * The same cell with what its text IS: the value, or one of the three
+     * things shown in a value's place (SQL NULL, a byte count, a text cut
+     * short). This is the one place cells are made, so it is the one place
+     * that knows; nothing downstream reads the marker text to find out
+     * ({@link CellMarks}).
+     */
+    static CellMarks.Cell read(ResultSet rs, int c) throws SQLException {
         int type = rs.getMetaData().getColumnType(c);
         if (isCappableText(type)) {
-            String capped = cappedText(rs, c);
+            CellMarks.Cell capped = cappedText(rs, c);
             if (capped != null) {
                 return capped;
             }
@@ -955,22 +1073,62 @@ final class JdbcCore {
             // was consumed, so getString below is still correct — just
             // unbounded until it returns, exactly as before this branch.
         }
-        if (type == java.sql.Types.BLOB || type == java.sql.Types.LONGVARBINARY
-                || type == java.sql.Types.VARBINARY || type == java.sql.Types.BINARY) {
-            java.sql.Blob blob = rs.getBlob(c);
-            if (blob == null) {
-                return "NULL";
-            }
-            return Bundle.JdbcCore_binaryCell(blob.length()); // never stringify binary
+        if (isBinary(type)) {
+            long bytes = binaryLength(rs, c, type);
+            return bytes < 0 ? NULL_CELL // never stringify binary
+                    : new CellMarks.Cell(Bundle.JdbcCore_binaryCell(bytes), CellMarks.Shown.BINARY);
         }
         String value = rs.getString(c);
         if (value == null) {
-            return "NULL";
+            return NULL_CELL;
         }
         return value.length() > MAX_CELL_CHARS
-                ? Bundle.JdbcCore_cellTruncated(
-                        value.substring(0, MAX_CELL_CHARS), value.length())
-                : value;
+                ? new CellMarks.Cell(Bundle.JdbcCore_cellTruncated(
+                        value.substring(0, MAX_CELL_CHARS), value.length()), CellMarks.Shown.TRUNCATED)
+                : CellMarks.Cell.value(value);
+    }
+
+    private static boolean isBinary(int type) {
+        return type == java.sql.Types.BLOB || type == java.sql.Types.LONGVARBINARY
+                || type == java.sql.Types.VARBINARY || type == java.sql.Types.BINARY;
+    }
+
+    /**
+     * How many bytes a binary cell holds, or -1 for SQL NULL, without
+     * ever holding the bytes.
+     *
+     * <p>Only a column the driver calls {@code BLOB} is asked through
+     * {@link ResultSet#getBlob}, whose {@code length()} costs nothing.
+     * Every other binary type is counted off {@code getBinaryStream}
+     * through one small buffer. Measured on 2026-12-23: pgJDBC reports a
+     * {@code bytea} column as {@code BINARY} and reads {@code getBlob} on
+     * it as the oid of a large object, so every {@code SELECT} of a
+     * {@code bytea} column failed in the grid with "Bad value for type
+     * long". A {@code BLOB} whose {@code getBlob} throws is counted the
+     * same way: a refusal consumes nothing.
+     */
+    private static long binaryLength(ResultSet rs, int c, int type) throws SQLException {
+        if (type == java.sql.Types.BLOB) {
+            try {
+                java.sql.Blob blob = rs.getBlob(c);
+                return blob == null ? -1 : blob.length();
+            } catch (SQLException | RuntimeException unsupported) {
+                LOG.log(Level.FINE, "getBlob would not serve a BLOB column; counting its stream", unsupported);
+            }
+        }
+        try (java.io.InputStream in = rs.getBinaryStream(c)) {
+            if (in == null) {
+                return -1;
+            }
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
+                total += n;
+            }
+            return total;
+        } catch (java.io.IOException e) {
+            throw new SQLException(e.getMessage(), e);
+        }
     }
 
     /**
@@ -982,7 +1140,7 @@ final class JdbcCore {
      * driver REFUSING, so nothing has been consumed and the plain read is
      * still correct. It is not a way to pretend the cap engaged.
      */
-    private static String cappedText(ResultSet rs, int c) {
+    private static CellMarks.Cell cappedText(ResultSet rs, int c) {
         java.sql.Clob clob;
         try {
             clob = rs.getClob(c);
@@ -990,12 +1148,14 @@ final class JdbcCore {
             return null;
         }
         if (clob == null) {
-            return "NULL"; // SQL NULL, per the getClob contract
+            return NULL_CELL; // SQL NULL, per the getClob contract
         }
         try {
             long len = clob.length();
             String prefix = clob.getSubString(1, (int) Math.min(len, MAX_CELL_CHARS));
-            return len > MAX_CELL_CHARS ? Bundle.JdbcCore_cellTruncated(prefix, len) : prefix;
+            return len > MAX_CELL_CHARS
+                    ? new CellMarks.Cell(Bundle.JdbcCore_cellTruncated(prefix, len), CellMarks.Shown.TRUNCATED)
+                    : CellMarks.Cell.value(prefix);
         } catch (SQLException unsupported) {
             // some drivers hand back a Clob whose length()/getSubString()
             // they never implemented
@@ -1022,6 +1182,7 @@ final class JdbcCore {
                     names.add(md.getColumnLabel(c));
                 }
                 List<List<String>> rows = new ArrayList<>();
+                CellMarks.Builder marks = new CellMarks.Builder();
                 boolean truncated = false;
                 while (rs.next()) {
                     if (rows.size() >= limit) {
@@ -1030,7 +1191,9 @@ final class JdbcCore {
                     }
                     List<String> row = new ArrayList<>(columnCount);
                     for (int c = 1; c <= columnCount; c++) {
-                        row.add(cell(rs, c));
+                        CellMarks.Cell cell = read(rs, c);
+                        marks.mark(rows.size(), c - 1, cell.shown());
+                        row.add(cell.text());
                     }
                     rows.add(row);
                 }
@@ -1039,7 +1202,7 @@ final class JdbcCore {
                 TableOrigin origin = SimpleSelectParser.singleTable(statementSql).isPresent()
                         ? originOrNull(md) : null;
                 return new QueryResult(names, rows, rows.size(), -1,
-                        truncated, elapsedMs(start), null, statementSql, origin);
+                        truncated, elapsedMs(start), null, statementSql, origin, marks.build());
             }
         } catch (SQLException e) {
             // the driver's words as they are: the TLS sentences belong to the

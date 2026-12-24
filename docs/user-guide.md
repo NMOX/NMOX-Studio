@@ -1738,49 +1738,76 @@ stored as one backslash,
 whichever way a MySQL or MariaDB session is set to read them.
 **Apply changes exactly one row for each edited row, or it changes
 nothing.** The statements you were shown run as one transaction. If one
-of them fails, matches no row (someone changed it since the grid
-loaded), or would change more than one row, all of them are rolled back,
-the status line says which statement and how many rows, and your edits
-stay in the grid. The count is of this table's rows: rows that a trigger
-or a rule changes elsewhere are not counted. Before anything runs, every
-statement is read the way the session reads it (backslashes and quotes
-included), and one that does not read as a single UPDATE stops them all.
-**Cancel** works while Apply runs, a statement waiting on another
-session's lock included: the transaction is rolled back and nothing is
-changed.
+of them fails, changes no row, or would change more than one row, all of
+them are rolled back, the status line says which statement and how many
+rows, and your edits stay in the grid. A statement changes no row when
+someone changed the row since the grid loaded, or when a trigger or a
+rule on the table left it as it was; the message names both. The count
+is of this table's rows: rows that a trigger or a rule changes elsewhere
+are not counted. Before anything runs, every statement is read the way
+the session reads it (backslashes and quotes included), and one that
+does not read as a single UPDATE stops them all.
+**Cancel** works from the moment the button lights until Apply reports,
+a statement waiting on another session's lock included: the transaction
+is rolled back and nothing is changed. Pointing DB Studio at another
+project, or closing the window, while an Apply runs cancels it first and
+waits a few seconds for its report before the connection is closed.
+Apply runs only on a connection DB Studio opened itself. A connection
+from the Services window is shared with that window and with the SQL
+editor, and either of them can end or join a transaction between two of
+Apply's statements, so a grid read through one is read-only and says so.
+Add the same database as a connection in DB Studio to edit it there;
+running queries and browsing the tree on the Services connection work as
+before.
 Apply does not join a transaction it did not start: if you typed `BEGIN`
 in the console it runs nothing and asks you to commit or roll back
 first, and if the session has autocommit off it asks for
-`SET autocommit=1`. How far that goes depends on who can be asked.
-PostgreSQL reports the state with every reply, and MySQL and MariaDB are
-asked themselves, with the driver as a second opinion. A connection from
-the Services window on any other database is known only by its driver's
-autocommit flag, so finish a transaction you typed there before you
-press Apply. (Oracle's own Connector/J has not been run through Services
-here; the MariaDB driver DB Studio bundles has.)
+`SET autocommit=1`. PostgreSQL reports the state with every reply, and
+MySQL and MariaDB are asked themselves, with the driver as a second
+opinion. When nobody can say whether a transaction is open, Apply runs
+nothing and says that it could not tell: it will not commit or roll back
+work it may not have started.
+DB Studio writes its statements as UTF-8. If the session reads them as
+anything else (`SET NAMES gbk` on MySQL or MariaDB, a `client_encoding`
+other than UTF8 on PostgreSQL), the server could read a different
+statement from the one you approved, so Apply runs nothing, names the
+setting, and gives the statement that puts it back.
 If a MySQL or
 MariaDB session's `sql_mode` changed after the grid loaded, Apply runs
 nothing and the next Apply shows the statements rewritten for the mode
 the session is in now, so what you approve is always what runs.
+A row is addressed by its key as the table stores it. A key the grid
+shows as a byte count, or cut short because it is very long, is not that
+value, so the row is read-only and its tooltip says why; when no row of
+a result could be addressed the whole grid says so. A cell that shows a
+byte count or a shortened text cannot be edited either. On PostgreSQL
+names are matched exactly, capitals included; on any engine a table with
+two columns whose names differ only by letter case is read-only, because
+an edit could be written to the wrong one. A PostgreSQL table with a
+rule that runs in place of an UPDATE is read-only too, and the grid
+names the rule.
 The window says which of five things happened. Applied. Nothing changed,
 with your edits kept. Preview again (the `sql_mode` case). Stopped after
 rows were changed: a MySQL or MariaDB table on an engine without
 transactions (MyISAM, for one) keeps what each statement wrote, and for
 such a table the preview says so before you press Apply. Or stopped
 without knowing what changed: the database ran more than the one UPDATE,
-the transaction was ended by something else on the connection, or a
-rollback failed. After either of the last two the grid is marked out of
-date and takes no more edits until you re-run the query. When Apply
-cannot vouch for the state the connection was left in, DB Studio closes
-its own (the next query opens a new one, without anything you had `SET`
-in the old session); a Services connection is yours, so the message asks
-you to disconnect and reconnect it there. In-grid editing
+the transaction was ended by something other than Apply, the database
+stopped saying whether it was still open, or a rollback failed. After
+either of the last two the grid is marked out of date and takes no more
+edits until you re-run the query. When the edited table was rolled back
+and a trigger had also written a table without transactions, the message
+says exactly that: your table is as it was, and the other table may have
+kept what was written. When Apply cannot vouch for the state the
+connection was left in, DB Studio closes it (the next query opens a new
+one, without anything you had `SET` in the old session). In-grid editing
 is for the SQL engines; a MongoDB or CouchDB grid is read-only.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
 the connection is ready for the next one.
 NetBeans Database Explorer connections (Oracle, Derby, anything with a
-JDBC driver) appear in the tree too and run in the same console. The
+JDBC driver) appear in the tree too and run in the same console; their
+grids are read-only, for the reason above. The
 PostgreSQL driver that explorer offers (**Window ▸ Services ▸ Databases ▸
 Drivers**) is the one DB Studio bundles and keeps current, so a connection
 made in either place uses the same driver.

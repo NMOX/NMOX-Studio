@@ -433,6 +433,136 @@ class EditGateTest {
                 .isEqualTo("Read-only — the id shown here is not the id column of the table");
     }
 
+    // ---- a connection Apply does not own, names by case, rules --------
+
+    /** A source that answers as a backend would, with the three later questions set per test. */
+    private static EditGate.Source source(List<ColumnInfo> columns, boolean shared, String rule, int[] askedMode) {
+        return new EditGate.Source() {
+            @Override
+            public List<ColumnInfo> columns(TableInfo table) {
+                return columns;
+            }
+
+            @Override
+            public boolean backslashEscapes() {
+                askedMode[0]++;
+                return true;
+            }
+
+            @Override
+            public boolean sharesConnection() {
+                return shared;
+            }
+
+            @Override
+            public String insteadOfUpdateRule(TableInfo table) {
+                return rule;
+            }
+        };
+    }
+
+    static final String SHARED = "Read-only — this connection is shared with the Services window and the SQL editor,"
+            + " so a change made here could not be promised whole; add the same database as a connection in"
+            + " DB Studio to edit it there";
+
+    @Test
+    @DisplayName("A grid on a connection DB Studio does not own is read-only on every engine, with one sentence that says why and what to do; it is said only of a grid that would otherwise be editable")
+    void aSharedConnectionIsReadOnly() {
+        TableOrigin shopUsers = new TableOrigin("shop", "", "users");
+        List<TableInfo> listed = List.of(new TableInfo("shop", "", "users", "TABLE"));
+        for (DbEngine engine : List.of(DbEngine.POSTGRES, DbEngine.SQLITE, DbEngine.MYSQL, DbEngine.MARIADB)) {
+            boolean mySql = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;
+            QueryResult grid = mySql ? grid("SELECT * FROM users", List.of("id", "name"), shopUsers)
+                    : grid("SELECT * FROM users");
+            List<TableInfo> containers = mySql ? listed : CONTAINERS;
+            int[] askedMode = {0};
+
+            EditGate.Decision shared = EditGate.decide(engine, DbEngine.Kind.SQL, grid, containers,
+                    source(WITH_PK, true, "", askedMode));
+
+            assertThat(shared.editable()).as("%s", engine).isFalse();
+            assertThat(shared.session()).as("no session is armed: there is nothing to Apply").isNull();
+            assertThat(shared.reason()).as("%s", engine).isEqualTo(SHARED);
+            assertThat(askedMode[0]).as("and the session is not asked a question for a grid it will not edit").isZero();
+            assertThat(EditGate.decide(engine, DbEngine.Kind.SQL, grid, containers,
+                    source(WITH_PK, false, "", askedMode)).editable())
+                    .as("%s: the same grid on a connection of DB Studio's own", engine).isTrue();
+            assertThat(EditGate.decide(engine, DbEngine.Kind.SQL, grid, containers,
+                    source(NO_PK, true, "", askedMode)).reason())
+                    .as("%s: a grid nobody could edit keeps its own reason; adding the database would not help", engine)
+                    .isEqualTo("Read-only — no primary key on users");
+        }
+    }
+
+    @Test
+    @DisplayName("Two columns whose names differ only by letter case make the grid read-only on any engine, and the sentence names both")
+    void namesThatDifferOnlyByCaseAreReadOnly() {
+        List<ColumnInfo> twinKeys = List.of(
+                new ColumnInfo("ID", "int4", 10, false, true),
+                new ColumnInfo("id", "int4", 10, false, false),
+                new ColumnInfo("note", "text", 0, true, false));
+        List<ColumnInfo> twinNotes = List.of(
+                new ColumnInfo("id", "int4", 10, false, true),
+                new ColumnInfo("Note", "text", 0, true, false),
+                new ColumnInfo("note", "text", 0, true, false));
+        for (DbEngine engine : List.of(DbEngine.POSTGRES, DbEngine.SQLITE)) {
+            assertThat(EditGate.decide(engine, DbEngine.Kind.SQL,
+                    grid("SELECT * FROM users", List.of("ID", "id", "note")), CONTAINERS, t -> twinKeys).reason())
+                    .as("%s", engine).isEqualTo("Read-only — the columns ID and id of users differ only by letter"
+                    + " case, and an edit could be written to the wrong one");
+            assertThat(EditGate.decide(engine, DbEngine.Kind.SQL,
+                    grid("SELECT * FROM users", List.of("id", "Note", "note")), CONTAINERS, t -> twinNotes).reason())
+                    .as("%s", engine).isEqualTo("Read-only — the columns Note and note of users differ only by"
+                    + " letter case, and an edit could be written to the wrong one");
+        }
+    }
+
+    @Test
+    @DisplayName("PostgreSQL matches a grid label to a column exactly: a key the grid shows under another case is not the key; the other engines match without case")
+    void postgresMatchesNamesExactly() {
+        List<ColumnInfo> upperKey = List.of(
+                new ColumnInfo("ID", "int4", 10, false, true),
+                new ColumnInfo("name", "text", 0, true, false));
+        QueryResult labelled = grid("SELECT * FROM users", List.of("id", "name"));
+
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, labelled, CONTAINERS, t -> upperKey).reason())
+                .isEqualTo("Read-only — primary key column ID not in the result (SELECT * always works)");
+        EditGate.Decision sqlite = EditGate.decide(DbEngine.SQLITE, DbEngine.Kind.SQL, labelled, CONTAINERS,
+                t -> upperKey);
+        assertThat(sqlite.editable()).as("SQLite's ID and id are one column").isTrue();
+        sqlite.session().edit(0, 1, "x");
+        assertThat(sqlite.session().statements(DbEngine.SQLITE))
+                .containsExactly("UPDATE \"public\".\"users\" SET \"name\" = 'x' WHERE \"ID\" = 1;");
+
+        // and inside an armed PostgreSQL session a label that is no column's, by case, takes no edit
+        List<ColumnInfo> mixed = List.of(
+                new ColumnInfo("id", "int4", 10, false, true),
+                new ColumnInfo("Name", "text", 0, true, false));
+        EditGate.Decision pg = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, labelled, CONTAINERS, t -> mixed);
+        assertThat(pg.editable()).isTrue();
+        assertThat(pg.session().editableColumn(1)).as("\"name\" is not \"Name\" on PostgreSQL").isFalse();
+    }
+
+    @Test
+    @DisplayName("PostgreSQL: a table with a rule that runs in place of an UPDATE is read-only and names the rule; a table whose rules could not be read is read-only too; nobody else is asked")
+    void anInsteadRuleIsReadOnly() {
+        int[] askedMode = {0};
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid("SELECT * FROM users"), CONTAINERS,
+                source(WITH_PK, false, "quietly", askedMode)).reason())
+                .isEqualTo("Read-only — users has a rule (quietly) that runs in place of an UPDATE, so an edit made"
+                + " here would not change the row it shows");
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid("SELECT * FROM users"), CONTAINERS,
+                source(WITH_PK, false, null, askedMode)).reason())
+                .as("unread is not 'none'")
+                .isEqualTo("Read-only — DB Studio could not read whether users has a rule that runs in place of an"
+                + " UPDATE");
+        assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid("SELECT * FROM users"), CONTAINERS,
+                source(WITH_PK, false, "", askedMode)).editable()).isTrue();
+        assertThat(EditGate.decide(DbEngine.SQLITE, DbEngine.Kind.SQL, grid("SELECT * FROM users"), CONTAINERS,
+                source(WITH_PK, false, null, askedMode)).editable())
+                .as("rules are PostgreSQL's: no other engine's grid waits on the answer").isTrue();
+    }
+
     // ---- how the session reads a backslash (3.13.4) -------------------
 
     @Test

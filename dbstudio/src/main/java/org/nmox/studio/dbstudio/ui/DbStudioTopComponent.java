@@ -54,6 +54,7 @@ import javax.swing.tree.TreeSelectionModel;
 import org.netbeans.api.db.explorer.ConnectionManager;
 import org.netbeans.api.db.explorer.DatabaseConnection;
 import org.nmox.studio.dbstudio.engine.ApplyOutcome;
+import org.nmox.studio.dbstudio.engine.ApplyTicket;
 import org.nmox.studio.dbstudio.engine.DbBackend;
 import org.nmox.studio.dbstudio.engine.EditGate;
 import org.nmox.studio.dbstudio.engine.EditSession;
@@ -411,6 +412,12 @@ public final class DbStudioTopComponent extends TopComponent {
     private boolean running;
     /** The connection the run or Apply in flight is on; what Cancel cancels. EDT only. */
     private ConnectionSpec runningSpec;
+    /**
+     * The Apply in flight, from the moment Cancel is enabled for it until
+     * it reports; null otherwise. EDT only. Cancel is asked of the
+     * ticket, where it cannot be lost, as well as of the backend.
+     */
+    private ApplyTicket applyTicket;
     private String consoleMime = "";
     /** What an empty console currently shows; never runnable (v1.266.0). */
     private String consolePlaceholder = "SELECT \u2026;";
@@ -778,8 +785,11 @@ public final class DbStudioTopComponent extends TopComponent {
             if (result.isResultSet() && backend != null) {
                 List<TableInfo> containers =
                         containerCache.getOrDefault(spec.id(), List.of());
+                // the backend answers for itself, and one of its answers is
+                // whether the connection is DB Studio's own: a Services
+                // connection's grids are read-only, and the gate says why
                 decision = EditGate.decide(spec.engine(), backend.kind(), result,
-                        containers, backend::columns, backend::backslashEscapes);
+                        containers, EditGate.Source.of(backend));
                 if (decision.editable()) {
                     // asked now, off the EDT, so the preview can say before
                     // Apply is pressed what Apply cannot undo on this table
@@ -797,9 +807,39 @@ public final class DbStudioTopComponent extends TopComponent {
         // one selected in the tree by the time Cancel is pressed
         ConnectionSpec spec = runningSpec != null ? runningSpec : activeSpec();
         DbBackend backend = spec == null ? null : backends.get(spec.id());
+        // An Apply's Cancel is kept on its ticket first: the worker may not
+        // have reached the backend yet, or the map may no longer hold it,
+        // and "Cancel requested" below must not be said of a Cancel that
+        // is then forgotten (3.14 second review: Apply committed after it)
+        ApplyTicket ticket = applyTicket;
+        if (ticket != null) {
+            ticket.cancel();
+        }
         if (backend != null) {
             RP.post(backend::cancel); // RP has spare threads while a run blocks one
+        }
+        if (backend != null || ticket != null) {
             status(Bundle.DbStudioTopComponent_cancelRequested(), Color.GRAY);
+        }
+    }
+
+    /**
+     * EDT: backends leave the window (a re-aim, a closed tab, a
+     * connection disconnected, edited or removed). An Apply still
+     * running on one of them is cancelled here and now, and the close,
+     * off the EDT, waits for its report first ({@link ApplyTicket#retire}):
+     * closed under it, the Apply used to commit when its lock wait ended.
+     *
+     * @param specId the one connection leaving, or null when all are
+     */
+    private void retire(List<DbBackend> doomed, String specId) {
+        ApplyTicket running = ApplyTicket.runsOn(applyTicket, specId);
+        if (running != null) {
+            running.cancel();
+        }
+        if (!doomed.isEmpty()) {
+            RP.post(() -> ApplyTicket.retire(running, doomed,
+                    ApplyTicket.REPORT_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS));
         }
     }
 
@@ -1074,31 +1114,42 @@ public final class DbStudioTopComponent extends TopComponent {
         // Apply holds a transaction, and a statement of its own can wait on
         // a lock someone else holds: Cancel is the way out (3.14 review,
         // measured on PostgreSQL: Run and Apply disabled, nothing to press)
+        // This Apply's own Cancel, made before the button is enabled and
+        // kept until the Apply reports: a Cancel pressed while the worker
+        // is still on its way to the driver is not forgotten
+        ApplyTicket ticket = new ApplyTicket(spec.id());
+        applyTicket = ticket;
         cancelButton.setEnabled(true);
         status(Bundle.DbStudioTopComponent_applying(statements.size()), Color.GRAY);
         int count = statements.size();
         String tableName = session.table().name();
         RP.post(() -> {
-            DbBackend backend = backendFor(spec);
             ApplyOutcome outcome;
-            if (backend == null) {
-                outcome = ApplyOutcome.nothingChanged(Bundle.DbStudioTopComponent_connectionGone());
-            } else {
-                String openError = backend.isOpen() ? null : backend.open();
-                // Every statement changes exactly one row, or nothing is
-                // changed: one transaction, counted and committed or rolled
-                // back by the backend (JdbcApply). The window only reports
-                // what came back, and reads WHICH of the five outcomes it
-                // was: each has its own title and its own advice
-                // (ApplyReport), and two of them leave this grid out of date.
-                outcome = openError != null ? ApplyOutcome.nothingChanged(openError)
-                        : session.applyTo(backend, statements);
+            DbBackend backend;
+            try {
+                backend = backendFor(spec);
+                if (backend == null) {
+                    outcome = ApplyOutcome.nothingChanged(Bundle.DbStudioTopComponent_connectionGone());
+                } else {
+                    String openError = backend.isOpen() ? null : backend.open();
+                    // Every statement changes exactly one row, or nothing is
+                    // changed: one transaction, counted and committed or rolled
+                    // back by the backend (JdbcApply). The window only reports
+                    // what came back, and reads WHICH of the five outcomes it
+                    // was: each has its own title and its own advice
+                    // (ApplyReport), and two of them leave this grid out of date.
+                    outcome = openError != null ? ApplyOutcome.nothingChanged(openError)
+                            : session.applyTo(backend, statements, ticket);
+                }
+            } finally {
+                ticket.reported(); // also when nothing was run: a close may be waiting on it
             }
             if (!outcome.applied()) {
                 ApplyOutcome stopped = outcome;
                 SwingUtilities.invokeLater(() -> {
                     running = false;
                     runningSpec = null;
+                    clearTicket(ticket);
                     cancelButton.setEnabled(false);
                     refreshActions();
                     status(ApplyReport.status(stopped), FAIL_RED);
@@ -1119,6 +1170,7 @@ public final class DbStudioTopComponent extends TopComponent {
             SwingUtilities.invokeLater(() -> {
                 running = false;
                 runningSpec = null;
+                clearTicket(ticket);
                 cancelButton.setEnabled(false);
                 refreshActions();
                 fillResultPanel(tabPanel, spec, regated.get(0));
@@ -1131,6 +1183,13 @@ public final class DbStudioTopComponent extends TopComponent {
                 recheckDeferredExternal();
             });
         });
+    }
+
+    /** EDT: the Apply has reported; its ticket is no longer the one Cancel speaks to. */
+    private void clearTicket(ApplyTicket ticket) {
+        if (applyTicket == ticket) {
+            applyTicket = null;
+        }
     }
 
     private static String headerText(QueryResult result) {
@@ -1730,7 +1789,7 @@ public final class DbStudioTopComponent extends TopComponent {
         DbBackend backend = backends.get(spec.id());
         if (backend != null && backend.isOpen()) {
             backends.remove(spec.id());
-            RP.post(backend::close);
+            retire(List.of(backend), spec.id());
             if (node != null) {
                 setPlaceholder(node, Bundle.DbStudioTopComponent_loading());
                 tree.collapsePath(new TreePath(node.getPath()));
@@ -1864,9 +1923,7 @@ public final class DbStudioTopComponent extends TopComponent {
     private void closeAllBackends() {
         List<DbBackend> doomed = new ArrayList<>(backends.values());
         backends.clear();
-        if (!doomed.isEmpty()) {
-            RP.post(() -> doomed.forEach(DbBackend::close));
-        }
+        retire(doomed, null);
     }
 
     // ---- tree building and lazy loading ----
@@ -2221,9 +2278,7 @@ public final class DbStudioTopComponent extends TopComponent {
         holdUntilSaved(updated);
         // settings changed: the old backend and its container cache are stale
         DbBackend stale = backends.remove(spec.id());
-        if (stale != null) {
-            RP.post(stale::close);
-        }
+        retire(stale == null ? List.of() : List.of(stale), spec.id());
         containerCache.remove(spec.id());
         saveWorkspace();
         rebuildTree();
@@ -2255,9 +2310,7 @@ public final class DbStudioTopComponent extends TopComponent {
     /** EDT: the removal the user confirmed — the dialog's other half, reachable by tests. */
     private void removeConfirmed(ConnectionSpec spec) {
         DbBackend backend = backends.remove(spec.id());
-        if (backend != null) {
-            RP.post(backend::close);
-        }
+        retire(backend == null ? List.of() : List.of(backend), spec.id());
         specs.removeIf(s -> s.id().equals(spec.id()));
         // removed before its save landed: it must not come back with a reload
         heldConnections.removeIf(h -> h.spec().id().equals(spec.id()));
@@ -2929,12 +2982,17 @@ public final class DbStudioTopComponent extends TopComponent {
                 boolean isSelected, boolean hasFocus, int row, int column) {
             super.getTableCellRendererComponent(table, value, isSelected, hasFocus,
                     row, column);
+            int modelRow = table.convertRowIndexToModel(row);
+            int modelColumn = table.convertColumnIndexToModel(column);
             if (!isSelected) {
-                boolean dirty = model.isDirty(table.convertRowIndexToModel(row),
-                        table.convertColumnIndexToModel(column));
+                boolean dirty = model.isDirty(modelRow, modelColumn);
                 setBackground(dirty ? blend(table.getBackground(), AMBER)
                         : table.getBackground());
             }
+            // a cell that takes no edit where its neighbours do says why,
+            // where the pointer is; null leaves the grid's own tooltip
+            String why = model.readOnlyReason(modelRow, modelColumn);
+            setToolTipText(why == null ? null : PlainText.plain(why));
             return this;
         }
 

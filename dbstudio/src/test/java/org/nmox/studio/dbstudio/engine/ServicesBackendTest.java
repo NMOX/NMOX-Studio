@@ -118,48 +118,54 @@ class ServicesBackendTest {
         backend.cancel(); // idle cancel stays a no-op
     }
 
-    private static final String SUSPECT = " This connection may have been left inside a transaction, or with"
-            + " autocommit off. Disconnect it and connect it again in the Services window before using it.";
+    /** The one sentence a Services grid gives for being read-only, and Apply gives for refusing. */
+    static final String SHARED = "Read-only \u2014 this connection is shared with the Services window and the SQL"
+            + " editor, so a change made here could not be promised whole; add the same database as a connection"
+            + " in DB Studio to edit it there";
 
     @Test
-    @DisplayName("a connection Apply cannot vouch for is SAID, with the remedy that works for a Services connection, and the state is not softened")
-    void aSuspectConnectionIsSaid() {
-        ApplyOutcome cannotTell = new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL, "The rollback failed (x).");
-
-        assertThat(ServicesBackend.said(new JdbcApply.Ran(cannotTell, true)))
-                .isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL, "The rollback failed (x)." + SUSPECT));
-        assertThat(ServicesBackend.said(new JdbcApply.Ran(cannotTell, false)))
-                .as("a connection that is fine gets no such sentence").isSameAs(cannotTell);
-        ApplyOutcome applied = new ApplyOutcome(ApplyOutcome.State.APPLIED, "Autocommit would not come back.");
-        assertThat(ServicesBackend.said(new JdbcApply.Ran(applied, true)))
-                .as("even a committed Apply says it").isEqualTo(
-                        new ApplyOutcome(ApplyOutcome.State.APPLIED, "Autocommit would not come back." + SUSPECT));
-    }
-
-    @Test
-    @DisplayName("Apply through a Services connection: one row is committed; an Apply it cannot vouch for says so and leaves the IDE's connection open")
-    void applyThroughTheAdapter(@TempDir Path dir) throws DatabaseException {
-        DatabaseConnection dbconn = sqliteServicesConnection(dir.resolve("apply.db"));
+    @DisplayName("a grid on a Services connection is read-only and says why and what to do; Apply itself refuses and runs nothing; reading is unchanged")
+    void aServicesGridIsReadOnlyAndApplyRefuses(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("apply.db");
+        DatabaseConnection dbconn = sqliteServicesConnection(file);
         ConnectionManager.getDefault().addConnection(dbconn);
         try {
             ServicesBackend backend = new ServicesBackend(dbconn);
             backend.runConsole("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT);"
                     + " INSERT INTO books VALUES (1, 'dune'), (2, 'emma');", 10);
-            TableInfo books = new TableInfo("", "", "books", "TABLE");
+            QueryResult grid = backend.runConsole("SELECT id, title FROM books ORDER BY id;", 10).get(0);
+            assertThat(grid.rows()).as("reading is what it was").containsExactly(
+                    List.of("1", "dune"), List.of("2", "emma"));
 
-            assertThat(backend.applyEdits(books,
-                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), true))
-                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
-            assertThat(backend.engineWithoutTransactions(books)).as("MySQL's question, not asked of SQLite").isNull();
+            EditGate.Decision decision = EditGate.decide(backend.spec().engine(), backend.kind(), grid,
+                    backend.listContainers(), EditGate.Source.of(backend));
 
-            ApplyOutcome outcome = backend.applyEdits(books,
-                    List.of("UPDATE \"books\" SET \"title\" = 'x' WHERE \"id\" = 2 RETURNING \"id\";"), true);
+            assertThat(backend.sharesConnection()).isTrue();
+            assertThat(decision.editable()).isFalse();
+            assertThat(decision.reason()).isEqualTo(SHARED);
+            // the connection is the ONLY reason: the same grid, asked of a
+            // source that owns its connection, is armed
+            assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), grid,
+                    backend.listContainers(), backend::columns, () -> true).editable())
+                    .as("nothing else about this grid is in the way").isTrue();
+            // and a grid no connection could edit keeps its own reason: the
+            // sentence that says "add it in DB Studio" is not said of a join
+            QueryResult joined = backend.runConsole("SELECT a.id FROM books a JOIN books b ON a.id = b.id;", 10).get(0);
+            assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), joined,
+                    backend.listContainers(), EditGate.Source.of(backend)).reason())
+                    .isEqualTo("Read-only \u2014 not a single-table SELECT");
 
-            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
-            assertThat(outcome.message()).startsWith("Statement 1 of 1 did not run as one UPDATE").endsWith(SUSPECT);
-            assertThat(backend.isOpen()).as("it is the whole IDE's connection: never closed from here").isTrue();
-            assertThat(backend.runConsole("SELECT id, title FROM books ORDER BY id;", 10).get(0).rows())
-                    .containsExactly(List.of("1", "Dune"), List.of("2", "emma"));
+            ApplyOutcome outcome = backend.applyEdits(new TableInfo("", "", "books", "TABLE"),
+                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), true);
+
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
+            try (java.sql.Connection second = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);
+                 java.sql.Statement st = second.createStatement();
+                 java.sql.ResultSet rs = st.executeQuery("SELECT title FROM books WHERE id = 1")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString(1)).as("seen from a second connection: nothing was run").isEqualTo("dune");
+            }
+            assertThat(backend.isOpen()).as("the IDE's connection is as it was").isTrue();
         } finally {
             ConnectionManager.getDefault().disconnect(dbconn);
             ConnectionManager.getDefault().removeConnection(dbconn);

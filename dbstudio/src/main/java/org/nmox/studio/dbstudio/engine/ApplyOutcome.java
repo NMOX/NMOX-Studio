@@ -29,8 +29,12 @@ public record ApplyOutcome(State state, String message) {
         /** Every statement changed exactly one row, and the transaction was committed. */
         APPLIED,
         /**
-         * The database is as it was: nothing was run, or what ran was
-         * rolled back and nothing says the rollback fell short.
+         * The table the grid shows is as it was: nothing was run, or what
+         * ran was rolled back and nothing says the rollback fell short
+         * for that table. One thing can ride with it, in the message's
+         * own words: a MySQL or MariaDB trigger wrote to another table
+         * that has no transactions, and that table may have kept the
+         * write.
          */
         NOTHING_CHANGED,
         /**

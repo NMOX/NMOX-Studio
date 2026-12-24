@@ -47,6 +47,57 @@ class JdbcApplyTest {
     private static final String NO_ROW = "UPDATE acct SET body = 'edited' WHERE id = 99;";
 
     private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
+
+    /**
+     * MySQL's questions put to a SQLite connection, with the two a SQLite
+     * cannot answer at all answered for it: its standing is clear, and it
+     * reads UTF-8. Left unanswered they are refusals now
+     * ({@link #aSessionNobodyCanSpeakForGetsNothingRun}), and the tests
+     * that use this are about the questions that come after.
+     */
+    private static final JdbcApply.Probe MYSQL_ON_SQLITE = new JdbcApply.Probe() {
+        private final JdbcApply.Probe mySql = JdbcApply.Probe.MYSQL_FAMILY;
+
+        @Override
+        public JdbcApply.Standing standing(Connection c) {
+            return JdbcApply.Standing.CLEAR;
+        }
+
+        @Override
+        public String clientCharsetRefusal(Connection c) {
+            return null;
+        }
+
+        @Override
+        public String autocommitOff() {
+            return mySql.autocommitOff();
+        }
+
+        @Override
+        public JdbcApply.Literals literals(Connection c) {
+            return mySql.literals(c);
+        }
+
+        @Override
+        public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+            return mySql.engine(c, table);
+        }
+
+        @Override
+        public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+            return false; // nobody here can say whether one is: SQLite's driver reports no state
+        }
+
+        @Override
+        public String incompleteRollback(Connection c) {
+            return mySql.incompleteRollback(c);
+        }
+
+        @Override
+        public boolean countsChangedRowsOnly(Connection c) {
+            return mySql.countsChangedRowsOnly(c);
+        }
+    };
     private static final String IN_TRANSACTION = "This session is already inside a transaction."
             + " Apply commits its own change or rolls it back, and will do neither to work it did not start."
             + " Nothing was run. Commit or roll back in the console, then press Apply again.";
@@ -122,6 +173,225 @@ class JdbcApplyTest {
         }
     }
 
+    private static final String STANDING_UNKNOWN = "DB Studio could not tell whether this session is inside a"
+            + " transaction or has autocommit off, and Apply will not commit or roll back work it may not have"
+            + " started. Nothing was run.";
+
+    /** Records every statement text handed to the driver, and passes it on. */
+    private static Connection recording(Connection c, List<String> sent) {
+        return faulty(c, new Fault() {
+            @Override
+            public Object statement(Method method, Object[] args) {
+                if (args != null && args.length > 0 && args[0] instanceof String sql) {
+                    sent.add(sql);
+                }
+                return PASS;
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("UNKNOWN is not NO: a session nobody can speak for gets nothing run, not even a BEGIN, and the sentence says why")
+    void aSessionNobodyCanSpeakForGetsNothingRun(@TempDir Path dir) throws SQLException {
+        // the second review's Unknown probe without a server: SQLite answers none of MySQL's
+        // questions (@@autocommit, @@in_transaction, SET TRANSACTION) and its driver reports no
+        // state, which is a Connection-only driver in front of a server that will not say
+        try (Connection c = seeded(dir)) {
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(c)).isEqualTo(JdbcApply.Standing.UNKNOWN);
+            assertThat(JdbcApply.Probe.POSTGRES.standing(c))
+                    .as("and a PostgreSQL connection whose driver reports no state could not be asked later either")
+                    .isEqualTo(JdbcApply.Standing.UNKNOWN);
+            for (JdbcApply.Probe probe : List.of(JdbcApply.Probe.MYSQL_FAMILY, JdbcApply.Probe.POSTGRES)) {
+                List<String> sent = new ArrayList<>();
+                JdbcApply.Ran ran = JdbcApply.run(recording(c, sent), JdbcApply.Tx.SQLITE, probe, ACCT,
+                        List.of(ONE_ROW), true, HOOK);
+
+                assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(STANDING_UNKNOWN));
+                assertThat(ran.connectionSuspect()).isFalse();
+                assertThat(sent).as("questions only: no BEGIN, no UPDATE, no COMMIT, no ROLLBACK")
+                        .noneMatch(sql -> sql.startsWith("BEGIN") || sql.startsWith("UPDATE")
+                                || sql.startsWith("COMMIT") || sql.startsWith("ROLLBACK"));
+            }
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+        }
+    }
+
+    /** A MySQL-family session as two askers see it: what the server says of autocommit and of a transaction. */
+    private static Connection mySqlSaying(Connection sqlite, String autocommit, String inTransaction) {
+        return faulty(sqlite, new Fault() {
+            @Override
+            public Object statement(Method method, Object[] args) throws SQLException {
+                if (!method.getName().equals("executeQuery")) {
+                    return PASS;
+                }
+                String sql = (String) args[0];
+                String says = sql.contains("@@autocommit") ? autocommit
+                        : sql.contains("@@in_transaction") ? inTransaction : "pass";
+                if ("pass".equals(says)) {
+                    return PASS;
+                }
+                if (says == null) {
+                    throw new SQLException("the server would not say", "HY000", 1105);
+                }
+                return sqlite.createStatement().executeQuery("SELECT " + says);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("a MySQL-family standing is CLEAR only on answers: autocommit read as on, and somebody saying 'not in a transaction'")
+    void aClearStandingTakesAnAnswer(@TempDir Path dir) throws SQLException {
+        JdbcApply.Probe mySql = JdbcApply.Probe.MYSQL_FAMILY;
+        try (Connection c = seeded(dir)) {
+            // the driver here (SQLite's, behind a proxy) reports no state: the server is all there is
+            assertThat(mySql.standing(mySqlSaying(c, "1", "0"))).isEqualTo(JdbcApply.Standing.CLEAR);
+            assertThat(mySql.standing(mySqlSaying(c, "1", "1"))).isEqualTo(JdbcApply.Standing.IN_TRANSACTION);
+            assertThat(mySql.standing(mySqlSaying(c, "0", "0"))).isEqualTo(JdbcApply.Standing.AUTOCOMMIT_OFF);
+            assertThat(mySql.standing(mySqlSaying(c, "1", null)))
+                    .as("the reviewer's case: nobody says whether a transaction is open")
+                    .isEqualTo(JdbcApply.Standing.UNKNOWN);
+            assertThat(mySql.standing(mySqlSaying(c, null, "0")))
+                    .as("and autocommit that could not be read is not autocommit on")
+                    .isEqualTo(JdbcApply.Standing.UNKNOWN);
+            assertThat(mySql.standing(mySqlSaying(c, null, "1")))
+                    .as("a YES is a YES whoever else is silent").isEqualTo(JdbcApply.Standing.IN_TRANSACTION);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("a transaction that a failed statement aborted is rolled back and reported as nothing changed: COMMIT is never sent to be answered with a silent ROLLBACK")
+    void aTransactionAStatementAbortedIsNotCommitted(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        AtomicInteger asked = new AtomicInteger();
+        JdbcApply.Probe aborted = new JdbcApply.Probe() {
+            @Override
+            public Answer transactionFailed(Connection c) {
+                // good before the statement; aborted, by something that failed in it, before the commit
+                return Answer.of(asked.getAndIncrement() > 0);
+            }
+        };
+        try (Connection c = seeded(dir)) {
+            List<String> sent = new ArrayList<>();
+            JdbcApply.Ran ran = JdbcApply.run(recording(c, sent), tx, aborted, ACCT, List.of(ONE_ROW), true, HOOK);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "A statement that failed aborted the transaction Apply began, and the database would have"
+                    + " answered a commit by rolling it back. " + ROLLED_BACK));
+            assertThat(ran.connectionSuspect()).isFalse();
+            assertThat(sent).as("the UPDATE ran, and no COMMIT followed it")
+                    .anyMatch(sql -> sql.startsWith("UPDATE acct")).doesNotContain("COMMIT");
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+            assertBackInAutocommit(c, dir);
+        }
+    }
+
+    @Test
+    @DisplayName("a COMMIT that PostgreSQL answers with 'there is no transaction in progress' is never Applied: something else ended Apply's transaction")
+    void aCommitAnsweredWithNoTransactionIsNotApplied(@TempDir Path dir) throws SQLException {
+        try (Connection c = seeded(dir)) {
+            List<String> sent = new ArrayList<>();
+            Connection warns = faulty(c, new Fault() {
+                private String last = "";
+
+                @Override
+                public Object statement(Method method, Object[] args) {
+                    if (method.getName().equals("execute")) {
+                        last = String.valueOf(args[0]);
+                        sent.add(last);
+                        if (last.equals("ROLLBACK")) {
+                            return false; // PostgreSQL accepts one outside a transaction; SQLite would throw
+                        }
+                    }
+                    // PostgreSQL's COMMIT outside a transaction: success, and this warning
+                    return method.getName().equals("getWarnings") && last.equals("COMMIT")
+                            ? new java.sql.SQLWarning("there is no transaction in progress", "25P01") : PASS;
+                }
+            });
+
+            JdbcApply.Ran ran = JdbcApply.run(warns, JdbcApply.Tx.POSTGRES, JdbcApply.Probe.NONE, ACCT,
+                    List.of(ONE_ROW), true, HOOK);
+
+            assertThat(ran.outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "The transaction Apply began was ended before Apply ended it: by a statement that commits,"
+                    + " or by something else using this connection. " + CANNOT_TELL));
+            assertThat(ran.connectionSuspect()).isTrue();
+            assertThat(sent).contains("COMMIT");
+        }
+    }
+
+    @Test
+    @DisplayName("a session that does not read its statements as UTF-8 gets nothing run, and the sentence names the setting, its value and the remedy")
+    void aSessionThatDoesNotReadUtf8GetsNothingRun(@TempDir Path dir) throws SQLException {
+        assertThat(JdbcCore.readsUtf8("utf8mb4", true)).isTrue();
+        assertThat(JdbcCore.readsUtf8("utf8mb3", true)).isTrue();
+        assertThat(JdbcCore.readsUtf8("UTF8", true)).isTrue();
+        assertThat(JdbcCore.readsUtf8("gbk", true)).isFalse();
+        assertThat(JdbcCore.readsUtf8("latin1", true)).isFalse();
+        assertThat(JdbcCore.readsUtf8(null, true)).as("unread is not UTF-8").isFalse();
+        assertThat(JdbcCore.readsUtf8("UTF8", false)).isTrue();
+        assertThat(JdbcCore.readsUtf8("SQL_ASCII", false)).isFalse();
+        assertThat(JdbcCore.readsUtf8("utf8mb4", false)).as("MySQL's name is not PostgreSQL's").isFalse();
+        try (Connection c = seeded(dir)) {
+            Connection gbk = faulty(c, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) throws SQLException {
+                    return method.getName().equals("executeQuery")
+                            && ((String) args[0]).contains("@@character_set_client")
+                            ? c.createStatement().executeQuery("SELECT 'gbk'") : PASS;
+                }
+            });
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.clientCharsetRefusal(gbk)).isEqualTo(
+                    "This session's character_set_client is gbk. DB Studio writes its statements as UTF-8, and a"
+                    + " server reading them as anything else can read a different statement from the one shown."
+                    + " Nothing was run. Run SET NAMES utf8mb4 in the console, then press Apply again.");
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.clientCharsetRefusal(c)).as("SQLite has no such variable")
+                    .isEqualTo("This session's character_set_client could not be read, so DB Studio cannot tell"
+                    + " whether the server reads these statements as they are shown. Nothing was run.");
+            assertThat(JdbcApply.Probe.POSTGRES.clientCharsetRefusal(c))
+                    .startsWith("This session's client_encoding could not be read");
+
+            JdbcApply.Probe refuses = new JdbcApply.Probe() {
+                @Override
+                public String clientCharsetRefusal(Connection connection) {
+                    return "the refusal";
+                }
+            };
+            List<String> sent = new ArrayList<>();
+            JdbcApply.Ran ran = JdbcApply.run(recording(c, sent), JdbcApply.Tx.SQLITE, refuses, ACCT,
+                    List.of(ONE_ROW), true, HOOK);
+
+            assertThat(ran.outcome()).as("its own sentence says nothing was run; 'rolled back' is not added to it")
+                    .isEqualTo(ApplyOutcome.nothingChanged("the refusal"));
+            assertThat(sent).as("no statement of the edit reached the server").noneMatch(s -> s.startsWith("UPDATE"));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+        }
+    }
+
+    @Test
+    @DisplayName("a Cancel asked for THIS Apply before it reached the driver is kept; a Cancel left over from an earlier run is not")
+    void aCancelBeforeTheDriverIsKept(@TempDir Path dir) throws SQLException {
+        try (Connection c = seeded(dir)) {
+            JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+            hook.cancel(); // pressed for an earlier run on this backend, long over
+            assertThat(JdbcApply.run(c, DbEngine.SQLITE, ACCT, List.of(ONE_ROW), true, hook).outcome().applied())
+                    .as("the backend's own flag is forgotten as an Apply begins").isTrue();
+            assertThat(committed(dir)).contains(List.of("2", "edited"));
+
+            // this Apply's own: asked while the worker was still on its way here
+            ApplyTicket ticket = new ApplyTicket("c1");
+            ticket.cancel();
+            hook.cancel();
+            List<String> sent = new ArrayList<>();
+            JdbcApply.Ran ran = JdbcApply.run(recording(c, sent), DbEngine.SQLITE, ACCT,
+                    List.of("UPDATE acct SET body = 'late' WHERE id = 2;"), true, hook, ticket::cancelled);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Apply was cancelled at statement 1 of 1. " + ROLLED_BACK));
+            assertThat(sent).noneMatch(sql -> sql.startsWith("UPDATE"));
+            assertThat(committed(dir)).as("nothing of the cancelled Apply was kept").contains(List.of("2", "edited"));
+        }
+    }
+
     @Test
     @DisplayName("PostgreSQL answers a BEGIN inside a transaction with a warning, not an error: Apply reads the warning as 'somebody else's', and ends nothing")
     void aBeginThatOnlyWarnsIsARefusal(@TempDir Path dir) throws SQLException {
@@ -160,7 +430,7 @@ class JdbcApplyTest {
         // SQLite has no @@SESSION.sql_mode, which is as close as a test without a server gets
         // to a session whose mode cannot be read; MySqlFamilyLive asks a real one
         try (Connection c = seeded(dir)) {
-            JdbcApply.Ran ran = JdbcApply.run(c, tx, JdbcApply.Probe.MYSQL_FAMILY, ACCT,
+            JdbcApply.Ran ran = JdbcApply.run(c, tx, MYSQL_ON_SQLITE, ACCT,
                     List.of("UPDATE acct SET body = 'C:\\\\' WHERE id = 2;"), true, HOOK);
 
             assertThat(ran.outcome()).as("unread is not changed: the session is not flipped to the other form")
@@ -171,7 +441,7 @@ class JdbcApplyTest {
             assertBackInAutocommit(c, dir);
 
             // and its other two questions are quiet where there is nothing to answer
-            assertThat(JdbcApply.run(c, tx, JdbcApply.Probe.MYSQL_FAMILY, ACCT, List.of(TWO_ROWS), true, HOOK)
+            assertThat(JdbcApply.run(c, tx, MYSQL_ON_SQLITE, ACCT, List.of(TWO_ROWS), true, HOOK)
                     .outcome()).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
                     + " An edit may change exactly one. Nothing was changed: the transaction was rolled back."));
             assertThat(committed(dir)).isEqualTo(SEEDED);
@@ -185,7 +455,7 @@ class JdbcApplyTest {
         try (Connection sqlite = seeded(dir)) {
             // statements written for "no escapes", so the mode is not asked of a SQLite that has none
             Connection saysMyIsam = JdbcCoreTest.answeringAsMySql(sqlite, myisam, "NO", new ArrayList<>());
-            ApplyOutcome onMyIsam = JdbcApply.run(saysMyIsam, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
+            ApplyOutcome onMyIsam = JdbcApply.run(saysMyIsam, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
             assertThat(onMyIsam).as("on such a table the rows WERE changed, and the sentence says so")
                     .isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
@@ -200,7 +470,7 @@ class JdbcApplyTest {
                             "Some non-transactional changed tables couldn't be rolled back", "HY000", 1196) : PASS;
                 }
             });
-            ApplyOutcome warned = JdbcApply.run(warns, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
+            ApplyOutcome warned = JdbcApply.run(warns, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
             assertThat(warned).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
                     "Statement 1 of 1 would have changed 2 rows. An edit may change exactly one."
@@ -216,8 +486,32 @@ class JdbcApplyTest {
                             "Some non-transactional changed tables couldn't be rolled back", "HY000", 1196) : PASS;
                 }
             });
-            assertThat(JdbcApply.run(both, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
+            assertThat(JdbcApply.run(both, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome()).isEqualTo(onMyIsam);
+
+            // The edited table is InnoDB and the warning is raised all the same: a trigger wrote to a
+            // table without transactions. The rollback did not fail for the table the grid shows,
+            // and it is not said to have; what may have been kept is said, and is somewhere else.
+            String innodb = "CREATE TABLE `acct` (\n  `id` int(11) DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+            Connection sideTable = faulty(JdbcCoreTest.answeringAsMySql(sqlite, innodb, "NO", new ArrayList<>()),
+                    new Fault() {
+                        @Override
+                        public Object connection(Method method, Object[] args) {
+                            return method.getName().equals("getWarnings") ? new java.sql.SQLWarning(
+                                    "Some non-transactional changed tables couldn't be rolled back", "HY000", 1196)
+                                    : PASS;
+                        }
+                    });
+            ApplyOutcome side = JdbcApply.run(sideTable, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
+                    ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
+            assertThat(side).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOTHING_CHANGED,
+                    "Statement 1 of 1 would have changed 2 rows. An edit may change exactly one."
+                    + " acct was rolled back, so its rows are as they were. The server reported that a table"
+                    + " without transactions was written as well, which a trigger can do, and that table may have"
+                    + " kept what was written (Some non-transactional changed tables couldn't be rolled back)."));
+            assertThat(side.message()).as("'nothing was changed' is not said: something else may have been")
+                    .doesNotContain("Nothing was changed").doesNotContain("The rollback failed");
+            assertThat(committed(dir)).isEqualTo(SEEDED);
         }
     }
 
@@ -265,8 +559,10 @@ class JdbcApplyTest {
             JdbcApply.Ran ran = apply(c, tx, NO_ROW);
 
             assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(ran.outcome().message()).isEqualTo("Statement 1 of 1 matched 0 rows: the row may have"
-                    + " changed since the grid loaded. Re-run the query and try again. " + ROLLED_BACK);
+            assertThat(ran.outcome().message()).as("a count of 0 is all the server says: it is not called 'matched 0'")
+                    .isEqualTo("Statement 1 of 1 changed no row, the server reported. Either the row has changed"
+                    + " since the grid loaded, or a trigger or a rule on the table left it as it was."
+                    + " Re-run the query and try again. " + ROLLED_BACK);
             assertThat(committed(dir)).isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
         }
@@ -594,8 +890,9 @@ class JdbcApplyTest {
     }
 
     @Test
-    @DisplayName("a transaction that need not be open yet, or that nobody can speak for, is not called lost")
-    void aTransactionNobodyCanSpeakForIsNotCalledLost(@TempDir Path dir) throws SQLException {
+    @DisplayName("a transaction that need not be open yet is not called lost; one that has to be open and that nobody will speak for is not committed, and is not called 'nothing changed' either")
+    void aTransactionNobodyCanSpeakForIsNotCommitted(@TempDir Path dir) throws SQLException {
+        AtomicInteger asked = new AtomicInteger();
         JdbcApply.Probe silent = new JdbcApply.Probe() {
             @Override
             public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
@@ -604,7 +901,19 @@ class JdbcApplyTest {
 
             @Override
             public Answer transactionOpen(Connection connection) {
-                return Answer.UNKNOWN; // neither server nor driver says
+                // it says so before the statement, and then neither server nor driver says
+                return asked.getAndIncrement() == 0 ? Answer.YES : Answer.UNKNOWN;
+            }
+        };
+        JdbcApply.Probe neverSays = new JdbcApply.Probe() {
+            @Override
+            public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+                return true;
+            }
+
+            @Override
+            public Answer transactionOpen(Connection connection) {
+                return Answer.UNKNOWN;
             }
         };
         JdbcApply.Probe notYet = new JdbcApply.Probe() {
@@ -614,8 +923,23 @@ class JdbcApplyTest {
             }
         };
         try (Connection c = seeded(dir)) {
-            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, silent, ACCT, List.of(ONE_ROW), true, HOOK)
-                    .outcome().applied()).isTrue();
+            JdbcApply.Ran unread = JdbcApply.run(c, JdbcApply.Tx.JDBC, silent, ACCT, List.of(ONE_ROW), true, HOOK);
+            assertThat(unread.outcome()).as("UNKNOWN is not YES: what ran is not committed, and is not vouched for")
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "The database stopped saying whether the transaction Apply began is still open, so Apply did"
+                    + " not commit it. " + CANNOT_TELL));
+            assertThat(unread.connectionSuspect()).isTrue();
+            assertThat(committed(dir)).as("and here it was rolled back").isEqualTo(SEEDED);
+
+            JdbcApply.Ran nothingSent = JdbcApply.run(c, JdbcApply.Tx.JDBC, neverSays, ACCT, List.of(ONE_ROW),
+                    true, HOOK);
+            assertThat(nothingSent.outcome()).as("asked before the first statement: nothing ran, and that is known")
+                    .isEqualTo(ApplyOutcome.nothingChanged(
+                    "The database stopped saying whether the transaction Apply began is still open, so Apply did"
+                    + " not commit it. " + ROLLED_BACK));
+            assertThat(nothingSent.connectionSuspect()).isFalse();
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+
             assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, notYet, ACCT,
                     List.of("UPDATE acct SET body = 'again' WHERE id = 2;"), true, HOOK).outcome().applied()).isTrue();
             assertThat(committed(dir)).contains(List.of("2", "again"));

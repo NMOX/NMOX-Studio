@@ -44,10 +44,7 @@ import org.openide.util.NbBundle.Messages;
     "ServicesBackend_servicesHint=connect \"{0}\" once in the Services window \u2014 NetBeans keeps its driver and credentials",
     "ServicesBackend_notConnected=Not connected: {0}",
     "ServicesBackend_causeWithHint={0} \u2014 {1}",
-    "ServicesBackend_couldNotOpen=Could not open connection: {0}",
-    // 3.14: joined on behind an Apply outcome. The connection is the whole
-    // IDE's, so it is not closed from here; the remedy is one that works.
-    "ServicesBackend_connectionSuspect=This connection may have been left inside a transaction, or with autocommit off. Disconnect it and connect it again in the Services window before using it."
+    "ServicesBackend_couldNotOpen=Could not open connection: {0}"
 })
 public final class ServicesBackend implements DbBackend {
 
@@ -211,82 +208,52 @@ public final class ServicesBackend implements DbBackend {
         return JdbcCore.columns(connection.getJDBCConnection(), container);
     }
 
-    /** See {@link DbBackend#backslashEscapes()}; "no" when the connection will not open. */
+    /**
+     * Always true: the connection is the platform's one
+     * {@code java.sql.Connection}, which the Services tree, the SQL
+     * editor and the platform's data grid use without this monitor.
+     */
     @Override
-    public synchronized boolean backslashEscapes() {
-        return open() == null && JdbcCore.backslashEscapes(connection.getJDBCConnection());
+    public boolean sharesConnection() {
+        return true;
     }
 
     /**
-     * See {@link DbBackend#applyEdits}. This connection is NOT DB Studio's
-     * own: the Services tree and the platform's SQL editor hold the same
-     * {@code java.sql.Connection}, and this monitor does not keep them
-     * off it. Apply still runs in a transaction here, because that is how
-     * the platform's own data grid writes to this connection (see
-     * {@link JdbcApply}), and with the same care: a connection found with
-     * autocommit off, or inside a transaction the server or the driver
-     * knows of, is someone's work in progress and gets nothing run.
+     * Refuses, always, and runs nothing: Apply never runs on a connection
+     * DB Studio does not own.
      *
-     * <p>What this cannot rule out, and what it does about it. Apply's
-     * transaction stays open for as long as its statements take, which is
-     * as long as a lock they wait on is held: not "a few milliseconds", as
-     * this comment said before a real server was asked. A statement from
-     * elsewhere in the IDE that arrives in that time joins the
-     * transaction, and is committed or rolled back with it. It is not
-     * left a transaction of its own behind Apply's: on PostgreSQL that
-     * happened in most rounds of a two-thread run while Apply turned
-     * pgJDBC's autocommit flag off and on, and the shared connection came
-     * back in autocommit and inside a transaction nobody ended, so
-     * {@link JdbcApply.Tx#POSTGRES} sends {@code BEGIN} and {@code COMMIT}
-     * itself and never touches the flag; on MariaDB and MySQL turning
-     * autocommit back on commits on the server (all measured, 2026-12-23).
-     * A {@code COMMIT} or {@code ROLLBACK} from elsewhere ENDS Apply's
-     * transaction, and
-     * that is caught: Apply asks whether its transaction is still open
-     * before each statement and before it ends it, and when it is not,
-     * the outcome is {@link ApplyOutcome.State#CANNOT_TELL}, never
-     * "nothing was changed". What stays open is the instant between that
-     * question and the next statement; nothing but a lock this class does
-     * not own could close it.
-     *
-     * <p>When Apply reports a connection it cannot vouch for (it stopped
-     * answering, a rollback failed, autocommit would not come back), the
-     * connection is NOT closed here: it is the whole IDE's. The outcome
-     * says so and names the remedy that works, which is to disconnect and
-     * connect it again in the Services window. Typing COMMIT in the
-     * console is not one: pgJDBC keeps autocommit as a flag of its own,
-     * which no statement reaches (measured).
+     * <p>3.14.0's first cut ran Apply here in a transaction, with nets
+     * around it. The second review ran it against live servers through
+     * this class, with a second thread using the same connection as the
+     * SQL editor and the platform's data grid do, and no net held
+     * (2026-12-23, PostgreSQL 16, MariaDB 11.8, MySQL 8.4):
+     * <ul>
+     *   <li>PostgreSQL: a statement from elsewhere that FAILED aborted
+     *       Apply's transaction; the server answered Apply's
+     *       {@code COMMIT} with a silent {@code ROLLBACK}, and Apply said
+     *       "Applied" with nothing changed: 147 of 150 rounds.</li>
+     *   <li>A write from elsewhere that had answered "1 row" was rolled
+     *       back along with a refused Apply: 1185 of 1704 rounds on
+     *       PostgreSQL, 1785 of 2969 on MariaDB, 1142 of 2091 on
+     *       MySQL.</li>
+     *   <li>A commit, rollback or begin from elsewhere between Apply's
+     *       statements: "Nothing was changed" with rows committed (249 of
+     *       1500 on PostgreSQL), "Applied" with rows missing (104 of
+     *       1500).</li>
+     * </ul>
+     * Nothing this class can do changes that: whoever else holds the
+     * connection can end or join the transaction at any instant, and
+     * there is no lock both sides take. So the edit gate arms no grid on
+     * a connection that {@link #sharesConnection() is shared}, and says
+     * so with the remedy (add the same database as a DB Studio
+     * connection, which DB Studio then owns); this refusal is the second
+     * lock on the same door. Reading, the console and the tree are
+     * unchanged.
      */
     @Override
-    public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
-            boolean writtenForBackslashEscapes) {
-        if (spec.engine() == null) {
-            return ApplyOutcome.nothingChanged(Bundle.EditGate_dialectNotModeled());
-        }
-        String openError = open();
-        if (openError != null) {
-            return ApplyOutcome.nothingChanged(Bundle.ServicesBackend_couldNotOpen(openError));
-        }
-        JdbcApply.Ran ran = JdbcApply.run(connection.getJDBCConnection(), spec.engine(), table, statements,
-                writtenForBackslashEscapes, cancelHook);
-        return said(ran);
-    }
-
-    /** The outcome, with the sentence about the connection joined on when Apply cannot vouch for it. */
-    static ApplyOutcome said(JdbcApply.Ran ran) {
-        if (!ran.connectionSuspect()) {
-            return ran.outcome();
-        }
-        return new ApplyOutcome(ran.outcome().state(),
-                ran.outcome().message() + " " + Bundle.ServicesBackend_connectionSuspect());
-    }
-
-    /** See {@link DbBackend#engineWithoutTransactions}: MySQL and MariaDB only, null when it will not open. */
-    @Override
-    public synchronized String engineWithoutTransactions(TableInfo table) {
-        boolean mySqlFamily = spec.engine() == DbEngine.MYSQL || spec.engine() == DbEngine.MARIADB;
-        return mySqlFamily && table != null && open() == null
-                ? JdbcCore.engineWithoutTransactions(connection.getJDBCConnection(), table) : null;
+    public ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled) {
+        return ApplyOutcome.nothingChanged(Bundle.EditGate_sharedConnection());
     }
 
     /**

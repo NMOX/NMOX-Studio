@@ -57,6 +57,32 @@ class EditableResultsModelTest {
     }
 
     @Test
+    @DisplayName("A cell that is a byte count in place of its value is not editable and says why; the cells beside it are, and say nothing")
+    void aCellThatIsNotItsValueIsNotEditable(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        org.nmox.studio.dbstudio.model.ConnectionSpec spec = new org.nmox.studio.dbstudio.model.ConnectionSpec(
+                "marks", "test db", org.nmox.studio.dbstudio.model.DbEngine.SQLITE, "", -1, "", "",
+                dir.resolve("marks.db").toString());
+        try (org.nmox.studio.dbstudio.engine.DbClient client = new org.nmox.studio.dbstudio.engine.DbClient(spec, null)) {
+            client.runScript("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, pic BLOB);"
+                    + " INSERT INTO users VALUES (1, 'ada', x'0102');", 10);
+            QueryResult grid = client.runConsole("SELECT id, name, pic FROM users;", 10).get(0);
+            EditableResultsModel model = new EditableResultsModel(new EditSession(grid, USERS, List.of(
+                    new ColumnInfo("id", "INTEGER", 10, false, true),
+                    new ColumnInfo("name", "TEXT", 0, true, false),
+                    new ColumnInfo("pic", "BLOB", 0, true, false))), () -> {
+            });
+
+            assertThat(model.getValueAt(0, 2)).isEqualTo("[2 bytes]");
+            assertThat(model.isCellEditable(0, 2)).isFalse();
+            assertThat(model.readOnlyReason(0, 2)).isEqualTo("This cell cannot be edited here: it does not show the"
+                    + " value the table stores (it is binary or cut short).");
+            assertThat(model.isCellEditable(0, 1)).isTrue();
+            assertThat(model.readOnlyReason(0, 1)).isNull();
+            assertThat(model.readOnlyReason(0, 0)).isNull();
+        }
+    }
+
+    @Test
     @DisplayName("A committed edit lands in the session, shows in the grid, pings the callback")
     void setValueEditsAndNotifies() {
         AtomicInteger pings = new AtomicInteger();

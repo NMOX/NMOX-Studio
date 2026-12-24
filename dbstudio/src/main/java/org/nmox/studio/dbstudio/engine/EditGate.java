@@ -41,7 +41,17 @@ import org.openide.util.NbBundle.Messages;
  *       original key values are what address each row);</li>
  *   <li>the statement renames nothing onto the name of a real column
  *       ({@link SimpleSelectParser#renamedColumns}): a grid column is
- *       matched to a table column by its label.</li>
+ *       matched to a table column by its label;</li>
+ *   <li>no two columns of the table differ only by letter case, and a
+ *       name is matched by the engine's own rule ({@link Names});</li>
+ *   <li>on PostgreSQL, no rule runs INSTEAD of an UPDATE on the table;</li>
+ *   <li>at least one row shows its key as the value the table stores
+ *       ({@link CellMarks});</li>
+ *   <li>the connection is DB Studio's own
+ *       ({@link DbBackend#sharesConnection()}): Apply's promise, that
+ *       every statement changes exactly one row or nothing is changed,
+ *       cannot be kept on a connection someone else can run a statement
+ *       on in the middle of it.</li>
  * </ul>
  *
  * <p>Pure: metadata access is injected as a function, so the decision
@@ -60,7 +70,13 @@ import org.openide.util.NbBundle.Messages;
     "EditGate_pkNotInResult=Read-only \u2014 primary key column {0} not in the result (SELECT * always works)",
     // 3.13.4: the two refusals that keep an edit on the row it was typed into
     "EditGate_tableNotConfirmed=Read-only \u2014 the server did not say which table named {0} these rows came from",
-    "EditGate_renamedOntoColumn=Read-only \u2014 the {0} shown here is not the {0} column of the table"
+    "EditGate_renamedOntoColumn=Read-only \u2014 the {0} shown here is not the {0} column of the table",
+    // 3.14, second review: four more ways an edit could land where it was not typed
+    "EditGate_sharedConnection=Read-only \u2014 this connection is shared with the Services window and the SQL editor, so a change made here could not be promised whole; add the same database as a connection in DB Studio to edit it there",
+    "EditGate_ambiguousNames=Read-only \u2014 the columns {0} and {1} of {2} differ only by letter case, and an edit could be written to the wrong one",
+    "EditGate_keyNotShown=Read-only \u2014 the grid does not show the key column {0} as the value the table stores (it is binary or cut short), so no row here could be addressed",
+    "EditGate_insteadRule=Read-only \u2014 {0} has a rule ({1}) that runs in place of an UPDATE, so an edit made here would not change the row it shows",
+    "EditGate_rulesUnread=Read-only \u2014 DB Studio could not read whether {0} has a rule that runs in place of an UPDATE"
 })
 public final class EditGate {
 
@@ -121,6 +137,86 @@ public final class EditGate {
     public static Decision decide(DbEngine engine, DbEngine.Kind kind, QueryResult result,
             List<TableInfo> containers, Function<TableInfo, List<ColumnInfo>> columnsOf,
             BooleanSupplier backslashEscapes) {
+        return decide(engine, kind, result, containers, new Source() {
+            @Override
+            public List<ColumnInfo> columns(TableInfo table) {
+                return columnsOf.apply(table);
+            }
+
+            @Override
+            public boolean backslashEscapes() {
+                return backslashEscapes.getAsBoolean();
+            }
+        });
+    }
+
+    /**
+     * What the gate asks of the connection the rows came through. Each
+     * is asked at most once, off the EDT, and only as far down the list
+     * of rules as the grid gets.
+     */
+    public interface Source {
+
+        /** The table's columns, typically {@link DbBackend#columns}. */
+        List<ColumnInfo> columns(TableInfo table);
+
+        /** See {@link DbBackend#backslashEscapes()}. */
+        boolean backslashEscapes();
+
+        /** See {@link DbBackend#sharesConnection()}. */
+        default boolean sharesConnection() {
+            return false;
+        }
+
+        /** See {@link DbBackend#insteadOfUpdateRule}; asked of PostgreSQL only. */
+        default String insteadOfUpdateRule(TableInfo table) {
+            return "";
+        }
+
+        /** The questions as one backend answers them. */
+        static Source of(DbBackend backend) {
+            return new Source() {
+                @Override
+                public List<ColumnInfo> columns(TableInfo table) {
+                    return backend.columns(table);
+                }
+
+                @Override
+                public boolean backslashEscapes() {
+                    return backend.backslashEscapes();
+                }
+
+                @Override
+                public boolean sharesConnection() {
+                    return backend.sharesConnection();
+                }
+
+                @Override
+                public String insteadOfUpdateRule(TableInfo table) {
+                    return backend.insteadOfUpdateRule(table);
+                }
+            };
+        }
+    }
+
+    /**
+     * The decision itself. The rules run in the order of the list in the
+     * class comment, and the last three are the ones that cost a question
+     * or are true of every grid on the connection:
+     * <ul>
+     *   <li>a PostgreSQL table with a rule that runs INSTEAD of an UPDATE
+     *       is not edited (a count of 1 would be another table's row);</li>
+     *   <li>a grid none of whose rows can be addressed, because a key
+     *       column is shown as a byte count or cut short, is not armed
+     *       (single rows like that are refused by {@link EditSession});</li>
+     *   <li>and LAST, a grid that every other rule would have armed is
+     *       still read-only on a connection DB Studio does not own. Last
+     *       on purpose: the sentence sends the person to add the database
+     *       in DB Studio, and that must not be said of a join.</li>
+     * </ul>
+     */
+    public static Decision decide(DbEngine engine, DbEngine.Kind kind, QueryResult result,
+            List<TableInfo> containers, Source source) {
         if (result == null || !result.isResultSet()) {
             return Decision.readOnly(Bundle.EditGate_notAResultGrid());
         }
@@ -143,19 +239,28 @@ public final class EditGate {
         if (table.isView()) {
             return Decision.readOnly(Bundle.EditGate_isAView(table.name()));
         }
-        List<ColumnInfo> columns = columnsOf.apply(table);
+        List<ColumnInfo> columns = source.columns(table);
         if (columns == null || columns.isEmpty()) {
             return Decision.readOnly(Bundle.EditGate_noColumnMetadata(table.name()));
+        }
+        // before any name is matched: two columns that differ only by case
+        // (PostgreSQL's "ID" and "id") make every match below a guess
+        List<String> collision = Names.collision(columns);
+        if (!collision.isEmpty()) {
+            return Decision.readOnly(Bundle.EditGate_ambiguousNames(
+                    collision.get(0), collision.get(1), table.name()));
         }
         List<ColumnInfo> pkColumns = columns.stream().filter(ColumnInfo::primaryKey).toList();
         if (pkColumns.isEmpty()) {
             return Decision.readOnly(Bundle.EditGate_noPrimaryKey(table.name()));
         }
         for (ColumnInfo pk : pkColumns) {
-            if (!gridHas(result.columnNames(), pk.name())) {
+            if (Names.indexOf(engine, result.columnNames(), pk.name()) < 0) {
                 return Decision.readOnly(Bundle.EditGate_pkNotInResult(pk.name()));
             }
         }
+        // without case on every engine: a value renamed onto a name that is
+        // a column's but for its case is refused rather than reasoned about
         for (String renamed : SimpleSelectParser.renamedColumns(result.statement())) {
             for (ColumnInfo column : columns) {
                 if (column.name().equalsIgnoreCase(renamed)) {
@@ -178,9 +283,29 @@ public final class EditGate {
                 }
             }
         }
+        if (engine == DbEngine.POSTGRES) {
+            String rule = source.insteadOfUpdateRule(table);
+            if (rule == null) {
+                return Decision.readOnly(Bundle.EditGate_rulesUnread(table.name()));
+            }
+            if (!rule.isEmpty()) {
+                return Decision.readOnly(Bundle.EditGate_insteadRule(table.name(), rule));
+            }
+        }
         boolean mySqlFamily = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;
-        return new Decision(new EditSession(result, table, columns,
-                !mySqlFamily || backslashEscapes.getAsBoolean()), null);
+        // the backslash question costs a round trip and is asked last of all,
+        // and not at all of a connection whose grids are read-only anyway
+        boolean shared = source.sharesConnection();
+        EditSession session = new EditSession(engine, result, table, columns,
+                !mySqlFamily || shared || source.backslashEscapes());
+        int key = session.keyNeverShown();
+        if (key >= 0) {
+            return Decision.readOnly(Bundle.EditGate_keyNotShown(result.columnNames().get(key)));
+        }
+        if (shared) {
+            return Decision.readOnly(Bundle.EditGate_sharedConnection());
+        }
+        return new Decision(session, null);
     }
 
     /**
@@ -267,14 +392,5 @@ public final class EditGate {
             }
         }
         return new TableInfo("", schema, name, "TABLE");
-    }
-
-    private static boolean gridHas(List<String> columnNames, String name) {
-        for (String columnName : columnNames) {
-            if (columnName.equalsIgnoreCase(name)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

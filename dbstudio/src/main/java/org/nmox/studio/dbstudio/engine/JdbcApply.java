@@ -7,6 +7,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.nmox.studio.dbstudio.model.DbEngine;
@@ -37,20 +38,38 @@ import org.openide.util.NbBundle.Messages;
  *
  * <p><b>Whose transaction.</b> Apply never ends a transaction it did not
  * start. A session already inside one, or with autocommit off, is refused
- * before anything runs; who is asked is {@link Probe#standing}. The
- * connection is DB Studio's own for a workspace connection
- * ({@link DbClient} opens it and nothing else in the IDE holds it). A
- * Services connection is shared with the whole IDE, and gets the same
- * rule by the same means the platform's own data grid uses on it: read
- * from its bytecode for this change, {@code SQLStatementExecutor.run} in
- * {@code db.dataview} turns autocommit off, runs its row update, rolls
- * back when the count is not 1, and puts autocommit back. So this is how
- * that connection is already written to. On PostgreSQL Apply does NOT
- * do it that way: pgJDBC's autocommit is a flag of the driver's own, and
- * turning it off on a shared connection hands a transaction to whatever
- * statement arrives next from elsewhere (measured; see {@link Tx#POSTGRES},
- * which sends {@code BEGIN} and {@code COMMIT} itself and leaves the flag
- * alone).
+ * before anything runs; who is asked is {@link Probe#standing}, and an
+ * answer nobody would give is a refusal too: "not known to be in a
+ * transaction" is not "not in one" (measured in the second review: with
+ * a driver that reports no state and a server that would not answer,
+ * Apply committed the {@code START TRANSACTION; UPDATE} a person had
+ * typed, and their ROLLBACK then undid nothing).
+ *
+ * <p><b>Whose connection.</b> DB Studio's own, always: {@link DbClient}
+ * opens it, nothing else in the IDE holds it, and its monitor keeps the
+ * tree, the console and Apply off it at the same time. Apply does not
+ * run on a Services connection at all. It did, for the length of one
+ * review: that connection is the platform's shared
+ * {@code java.sql.Connection}, and a statement from the SQL editor or
+ * the platform's data grid can fail inside Apply's transaction, be
+ * rolled back with it, or end it, whatever Apply asks before and after
+ * (the numbers are in {@link ServicesBackend#applyEdits}). The edit gate
+ * arms no grid there. Two of the nets built for it stay, because they
+ * are cheap and true on any connection: {@link Tx#POSTGRES} sends
+ * {@code BEGIN} and {@code COMMIT} itself and leaves pgJDBC's autocommit
+ * flag alone, and a transaction is asked whether it is still Apply's,
+ * and still good, before each statement and before the commit.
+ *
+ * <p><b>The commit's answer.</b> PostgreSQL answers the {@code COMMIT} of
+ * a transaction that a failed statement aborted with a {@code ROLLBACK}
+ * tag, no error and no warning, and JDBC cannot read a command tag. So
+ * the transaction's state is asked just before the commit
+ * ({@link Probe#transactionFailed}), and one that has failed is rolled
+ * back and reported as what it is: nothing changed. A {@code COMMIT} or
+ * a {@code ROLLBACK} that the server answers with "there is no
+ * transaction in progress" (warning 25P01) found Apply's transaction
+ * already ended by something else, and that is
+ * {@link ApplyOutcome.State#CANNOT_TELL}, never "Applied".
  *
  * <p><b>"Nothing was changed" is said only when it is known.</b> A
  * rollback proves nothing about a transaction that is no longer the one
@@ -67,8 +86,7 @@ import org.openide.util.NbBundle.Messages;
  *       transaction, the server or the driver is asked whether that
  *       transaction is still open ({@link Probe#transactionOpen}); if it
  *       is not, something else ended it, and that is CANNOT_TELL too.
- *       This is also what catches a {@code commit()} from elsewhere in
- *       the IDE on a Services connection.</li>
+ *       So is an answer that stops coming.</li>
  * </ul>
  * In each of those cases the connection is reported as one Apply cannot
  * vouch for ({@link Ran#connectionSuspect}).
@@ -109,10 +127,25 @@ import org.openide.util.NbBundle.Messages;
  * statement shown is always the statement run. A mode that could not be
  * READ is a different refusal, and rewrites nothing.
  *
+ * <p><b>The bytes the server reads.</b> The statements are written as
+ * UTF-8, and the reading above is of their characters. A session whose
+ * client character set is anything else reads other characters from the
+ * same bytes, and can read a quote where the builder wrote half of a
+ * letter (measured under {@code SET NAMES gbk}; see
+ * {@link JdbcCore#clientCharset}). So the session's client character set
+ * is asked next to its {@code sql_mode}, inside the transaction, and
+ * anything but UTF-8 gets nothing run, in a sentence that names the
+ * setting.
+ *
  * <p><b>Cancel.</b> Apply holds locks while it runs, and a statement of
  * its own can wait on someone else's. Cancel interrupts the statement in
  * flight and stops the ones not yet run; the transaction is rolled back
- * like any other refusal.
+ * like any other refusal. There are two Cancels and they are not the
+ * same one: the hook's is the backend's, shared with the console, and
+ * is forgotten as an Apply begins so that a Cancel pressed for an
+ * earlier run does not stop this one; {@code cancelled} is this Apply's
+ * own ({@link ApplyTicket}), set from the moment its button is enabled,
+ * and is never forgotten.
  */
 @Messages({
     // 3.14: what Apply says when it does not go through. Each is a whole
@@ -132,7 +165,9 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_manyRows=Statement {0,number,0} of {1,number,0} would have changed {2,number,0} rows. An edit may change exactly one.",
     // the same refusal on a table with no transactions, where it DID
     "JdbcApply_manyRowsKept=Statement {0,number,0} of {1,number,0} changed {2,number,0} rows. An edit may change exactly one.",
-    "JdbcApply_zeroRows=Statement {0,number,0} of {1,number,0} matched 0 rows: the row may have changed since the grid loaded. Re-run the query and try again.",
+    // not "matched 0 rows": a count of 0 is all the server says, and a row that
+    // matched and was left alone by a trigger answers the same (measured, PostgreSQL 16)
+    "JdbcApply_zeroRows=Statement {0,number,0} of {1,number,0} changed no row, the server reported. Either the row has changed since the grid loaded, or a trigger or a rule on the table left it as it was. Re-run the query and try again.",
     "JdbcApply_zeroRowsChanged=Statement {0,number,0} of {1,number,0} changed 0 rows. This connection counts only the rows whose values change (useAffectedRows=true), so either the row has changed since the grid loaded, or it already holds this value. Re-run the query and try again.",
     // the four that carry the driver's own words close after them, so the
     // sentence joined on behind does not read as more of what the driver said
@@ -145,7 +180,16 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_notUndone=What had already run could not be undone: {0} is stored by the {1} engine, which has no transactions. Re-run the query to see the table as it is.",
     "JdbcApply_rollbackFailed=The rollback failed ({0}).",
     "JdbcApply_cannotTell=DB Studio cannot tell whether anything was changed. Re-run the query to see the table as it is.",
-    "JdbcApply_notRestored=The connection could not be put back into autocommit ({0})."
+    "JdbcApply_notRestored=The connection could not be put back into autocommit ({0}).",
+    // 3.14, second review
+    "JdbcApply_standingUnknown=DB Studio could not tell whether this session is inside a transaction or has autocommit off, and Apply will not commit or roll back work it may not have started. Nothing was run.",
+    "JdbcApply_transactionUnread=The database stopped saying whether the transaction Apply began is still open, so Apply did not commit it.",
+    "JdbcApply_transactionAborted=A statement that failed aborted the transaction Apply began, and the database would have answered a commit by rolling it back.",
+    // {0} the setting's name, {1} its value, {2} the statement that puts it right
+    "JdbcApply_clientCharset=This session''s {0} is {1}. DB Studio writes its statements as UTF-8, and a server reading them as anything else can read a different statement from the one shown. Nothing was run. Run {2} in the console, then press Apply again.",
+    "JdbcApply_clientCharsetUnread=This session''s {0} could not be read, so DB Studio cannot tell whether the server reads these statements as they are shown. Nothing was run.",
+    // {0} the edited table, {1} the server's own words
+    "JdbcApply_sideTableKept={0} was rolled back, so its rows are as they were. The server reported that a table without transactions was written as well, which a trigger can do, and that table may have kept what was written ({1})."
 })
 final class JdbcApply {
 
@@ -200,13 +244,15 @@ final class JdbcApply {
             }
 
             @Override
-            void commit(Connection c) throws SQLException {
+            boolean commit(Connection c) throws SQLException {
                 c.commit();
+                return true;
             }
 
             @Override
-            void rollback(Connection c) throws SQLException {
+            boolean rollback(Connection c) throws SQLException {
                 c.rollback();
+                return true;
             }
 
             @Override
@@ -261,16 +307,30 @@ final class JdbcApply {
             }
 
             @Override
-            void commit(Connection c) throws SQLException {
-                try (Statement st = c.createStatement()) {
-                    st.execute("COMMIT");
-                }
+            boolean commit(Connection c) throws SQLException {
+                return endedOne(c, "COMMIT");
             }
 
             @Override
-            void rollback(Connection c) throws SQLException {
+            boolean rollback(Connection c) throws SQLException {
+                return endedOne(c, "ROLLBACK");
+            }
+
+            /**
+             * Sends the statement and reads what can be read of the
+             * answer: outside a transaction PostgreSQL answers both with
+             * success and the warning 25P01, "there is no transaction in
+             * progress". False then: there was none of Apply's to end.
+             */
+            private boolean endedOne(Connection c, String statement) throws SQLException {
                 try (Statement st = c.createStatement()) {
-                    st.execute("ROLLBACK");
+                    st.execute(statement);
+                    for (SQLWarning w = st.getWarnings(); w != null; w = w.getNextWarning()) {
+                        if (NO_ACTIVE_TRANSACTION.equals(w.getSQLState())) {
+                            return false;
+                        }
+                    }
+                    return true;
                 }
             }
 
@@ -312,17 +372,19 @@ final class JdbcApply {
             }
 
             @Override
-            void commit(Connection c) throws SQLException {
+            boolean commit(Connection c) throws SQLException {
                 try (Statement st = c.createStatement()) {
-                    st.execute("COMMIT");
+                    st.execute("COMMIT"); // outside a transaction SQLite refuses it with an error
                 }
+                return true;
             }
 
             @Override
-            void rollback(Connection c) throws SQLException {
+            boolean rollback(Connection c) throws SQLException {
                 try (Statement st = c.createStatement()) {
                     st.execute("ROLLBACK");
                 }
+                return true;
             }
 
             @Override
@@ -361,9 +423,15 @@ final class JdbcApply {
          */
         abstract void begin(Connection c) throws SQLException;
 
-        abstract void commit(Connection c) throws SQLException;
+        /**
+         * Commits. False when the server said there was no transaction to
+         * commit: Apply's had been ended by something else, and what
+         * became of its statements is not known.
+         */
+        abstract boolean commit(Connection c) throws SQLException;
 
-        abstract void rollback(Connection c) throws SQLException;
+        /** Rolls back. False when the server said there was no transaction to roll back. */
+        abstract boolean rollback(Connection c) throws SQLException;
 
         /** Puts the connection back as {@link #begin} found it, after a commit or a rollback. */
         abstract void end(Connection c) throws SQLException;
@@ -377,6 +445,9 @@ final class JdbcApply {
 
         /** PostgreSQL's SQLSTATE for "there is already a transaction in progress". */
         private static final String ACTIVE_TRANSACTION = "25001";
+
+        /** PostgreSQL's SQLSTATE for "there is no transaction in progress". */
+        private static final String NO_ACTIVE_TRANSACTION = "25P01";
 
         static Tx of(DbEngine engine) {
             if (engine == DbEngine.SQLITE) {
@@ -398,7 +469,13 @@ final class JdbcApply {
         /** Inside a transaction someone else began. */
         IN_TRANSACTION,
         /** The server has autocommit off for this session. */
-        AUTOCOMMIT_OFF
+        AUTOCOMMIT_OFF,
+        /**
+         * Nobody would say. Not CLEAR: Apply ends the transaction it
+         * finds itself in, and that may be someone's (second review of
+         * 3.14).
+         */
+        UNKNOWN
     }
 
     /**
@@ -448,6 +525,34 @@ final class JdbcApply {
             public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
                 return answered; // the driver sends BEGIN with the first thing asked
             }
+
+            /**
+             * A driver that reports no state is refused before anything
+             * runs: whether Apply's transaction is still open, and still
+             * good, could not be asked later either. Whether SOMEONE
+             * ELSE's is open is not asked here at all: {@code BEGIN}
+             * answers that itself, with the server's own warning.
+             */
+            @Override
+            public Standing standing(Connection c) {
+                Answer open = JdbcCore.driverTransactionOpen(c);
+                return open.yes() ? Standing.IN_TRANSACTION : open.no() ? Standing.CLEAR : Standing.UNKNOWN;
+            }
+
+            @Override
+            public Answer transactionFailed(Connection c) {
+                return JdbcCore.driverTransactionFailed(c);
+            }
+
+            @Override
+            public String clientCharsetRefusal(Connection c) {
+                String set = JdbcCore.clientCharset(c, false);
+                if (set == null) {
+                    return Bundle.JdbcApply_clientCharsetUnread("client_encoding");
+                }
+                return JdbcCore.readsUtf8(set, false) ? null
+                        : Bundle.JdbcApply_clientCharset("client_encoding", set, "SET client_encoding = 'UTF8'");
+            }
         };
 
         /** MySQL and MariaDB, asked on the connection itself. */
@@ -458,14 +563,38 @@ final class JdbcApply {
              * state at all (traced, not run: no jar here). The driver is
              * the second opinion, and either one saying "in a
              * transaction" is enough to refuse.
+             *
+             * <p>CLEAR takes an answer: autocommit read as on, and at
+             * least one of the two saying "not in a transaction" with
+             * the other not contradicting it. When neither will say, the
+             * standing is UNKNOWN and nothing is run. Measured in the
+             * second review with a {@code Connection}-only proxy in front
+             * of MySQL 8.4 and the server's answer withheld: both were
+             * read as "no", and Apply committed the person's open
+             * {@code START TRANSACTION; UPDATE} with its own.
              */
             @Override
             public Standing standing(Connection c) {
-                if (JdbcCore.mySqlAutocommit(c).no()) {
+                Answer autocommit = JdbcCore.mySqlAutocommit(c);
+                if (autocommit.no()) {
                     return Standing.AUTOCOMMIT_OFF;
                 }
-                boolean server = JdbcCore.mySqlInTransaction(c).yes();
-                return server || JdbcCore.driverSaysInTransaction(c) ? Standing.IN_TRANSACTION : Standing.CLEAR;
+                Answer server = JdbcCore.mySqlInTransaction(c);
+                Answer driver = JdbcCore.driverTransactionOpen(c);
+                if (server.yes() || driver.yes()) {
+                    return Standing.IN_TRANSACTION;
+                }
+                return autocommit.yes() && (server.no() || driver.no()) ? Standing.CLEAR : Standing.UNKNOWN;
+            }
+
+            @Override
+            public String clientCharsetRefusal(Connection c) {
+                String set = JdbcCore.clientCharset(c, true);
+                if (set == null) {
+                    return Bundle.JdbcApply_clientCharsetUnread("character_set_client");
+                }
+                return JdbcCore.readsUtf8(set, true) ? null
+                        : Bundle.JdbcApply_clientCharset("character_set_client", set, "SET NAMES utf8mb4");
             }
 
             @Override
@@ -524,9 +653,34 @@ final class JdbcApply {
             }
         };
 
-        /** What the session is in, before Apply begins: the driver's answer unless an engine has a better one. */
+        /**
+         * What the session is in, before Apply begins. This default is
+         * SQLite's, whose driver reports no state and needs none: its
+         * {@code BEGIN} is refused inside a transaction, by the engine
+         * itself, and that refusal is the answer ({@link Tx#SQLITE}). An
+         * engine whose begin does not answer the question must override
+         * this and say UNKNOWN when nobody will.
+         */
         default Standing standing(Connection c) {
-            return JdbcCore.driverSaysInTransaction(c) ? Standing.IN_TRANSACTION : Standing.CLEAR;
+            return JdbcCore.driverTransactionOpen(c).yes() ? Standing.IN_TRANSACTION : Standing.CLEAR;
+        }
+
+        /**
+         * YES when Apply's transaction has been aborted by a statement
+         * that failed in it, so that a commit would be answered with a
+         * rollback. NO on the engines that have no such state.
+         */
+        default Answer transactionFailed(Connection c) {
+            return Answer.NO;
+        }
+
+        /**
+         * The refusal for a session that does not read its statements as
+         * UTF-8, or that would not say; null when it does, and on the
+         * engines that have no such setting.
+         */
+        default String clientCharsetRefusal(Connection c) {
+            return null;
         }
 
         /** The refusal for a session with autocommit off, with a remedy that works on this engine. */
@@ -593,6 +747,8 @@ final class JdbcApply {
         boolean ranMore;
         /** The transaction Apply began was found ended by something else. */
         boolean lost;
+        /** Whether that transaction is still open could not be asked any more. */
+        boolean unread;
         /** The last statement sent threw. */
         boolean lastFailed;
     }
@@ -609,12 +765,32 @@ final class JdbcApply {
      */
     static Ran run(Connection c, DbEngine engine, TableInfo table, List<String> statements,
             boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook) {
-        return run(c, Tx.of(engine), Probe.of(engine), table, statements, writtenForBackslashEscapes, hook);
+        return run(c, engine, table, statements, writtenForBackslashEscapes, hook, () -> false);
+    }
+
+    /**
+     * The same run with this Apply's own Cancel.
+     *
+     * @param cancelled true once Cancel has been asked for this Apply;
+     *                  never cleared here (see the class comment)
+     */
+    static Ran run(Connection c, DbEngine engine, TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook, BooleanSupplier cancelled) {
+        return run(c, Tx.of(engine), Probe.of(engine), table, statements, writtenForBackslashEscapes, hook,
+                cancelled);
     }
 
     static Ran run(Connection c, Tx tx, Probe probe, TableInfo table, List<String> statements,
             boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook) {
+        return run(c, tx, probe, table, statements, writtenForBackslashEscapes, hook, () -> false);
+    }
+
+    static Ran run(Connection c, Tx tx, Probe probe, TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook, BooleanSupplier ticketCancelled) {
+        // the hook's Cancel is the backend's, and one left over from an
+        // earlier run is forgotten here; this Apply's own is not
         hook.arm();
+        BooleanSupplier cancelled = () -> ticketCancelled.getAsBoolean() || hook.cancelRequested();
         // a transaction of Apply's own, or nothing at all
         try {
             if (!c.getAutoCommit()) {
@@ -626,6 +802,14 @@ final class JdbcApply {
             }
             if (standing == Standing.IN_TRANSACTION) {
                 return notRun(Bundle.JdbcApply_inTransaction());
+            }
+            if (standing != Standing.CLEAR) {
+                // nobody answered; a connection that died while idle answers
+                // nothing either, and that has a truer sentence of its own
+                if (!JdbcCore.alive(c)) {
+                    return new Ran(ApplyOutcome.nothingChanged(Bundle.JdbcApply_connectionLost()), true);
+                }
+                return notRun(Bundle.JdbcApply_standingUnknown());
             }
             tx.begin(c);
         } catch (AlreadyOpen e) {
@@ -662,6 +846,9 @@ final class JdbcApply {
                     head = Bundle.JdbcApply_modeChanged();
                     refusal = ApplyOutcome.State.REWRITE_NEEDED;
                 }
+            } else if ((head = probe.clientCharsetRefusal(c)) != null) {
+                // the reading below is of characters; the server reads bytes
+                saysNothingRan = true;
             } else {
                 engine = probe.engine(c, table);
                 // every statement is read before any of them is run
@@ -673,19 +860,25 @@ final class JdbcApply {
             }
             boolean kept = engine != null && !engine.transactional();
             for (int i = 0; head == null && i < total; i++) {
-                head = stopBefore(c, probe, hook, tally, engine, i + 1, total);
+                head = stopBefore(c, probe, cancelled, tally, engine, i + 1, total);
                 if (head == null) {
-                    head = runOne(c, probe, statements.get(i), i + 1, total, hook, tally, kept);
+                    head = runOne(c, probe, statements.get(i), i + 1, total, hook, cancelled, tally, kept);
                 }
             }
             if (head == null) {
-                head = stopBefore(c, probe, hook, tally, engine, total, total);
+                head = stopBefore(c, probe, cancelled, tally, engine, total, total);
             }
             if (head == null) {
                 commitTried = true;
                 try {
-                    tx.commit(c);
-                    committed = true;
+                    if (tx.commit(c)) {
+                        committed = true;
+                    } else {
+                        // the server had no transaction to commit: Apply's was
+                        // ended by something else, and this is not "Applied"
+                        tally.lost = true;
+                        head = Bundle.JdbcApply_transactionLost();
+                    }
                 } catch (SQLException | RuntimeException e) {
                     head = Bundle.JdbcApply_commitFailed(JdbcCore.message(e));
                 }
@@ -711,21 +904,37 @@ final class JdbcApply {
                 // Not after a commit that failed: a server ends the transaction
                 // when it refuses to commit it (measured, PostgreSQL 16 and a
                 // deferred constraint), and that ending is a rollback.
-                if (!commitTried && !tally.lost && lost(c, probe, tally, engine)) {
+                if (!commitTried && !tally.lost && !tally.unread && lost(c, probe, tally, engine)) {
                     tally.lost = true;
                     said.add(Bundle.JdbcApply_transactionLost());
                 }
                 String rollbackError = null;
+                String sideTable = null;
                 boolean rolledBackItself = false;
                 boolean kept = engine != null && !engine.transactional();
                 try {
                     clearWarnings(c);
-                    tx.rollback(c);
+                    if (!tx.rollback(c) && !commitTried && !tally.lost) {
+                        // the server had no transaction to roll back, and no
+                        // commit of Apply's ended it: something else did
+                        tally.lost = true;
+                        said.add(Bundle.JdbcApply_transactionLost());
+                    }
                     // On a table already known to have no transactions the server's
                     // warning says nothing new, and "the rollback failed" in front
                     // of "could not be undone" says it twice (MySQL 8.4 raises the
                     // warning for a MyISAM write; MariaDB 11.8 does not: measured).
-                    rollbackError = tally.sent > 0 && !kept ? probe.incompleteRollback(c) : null;
+                    String incomplete = tally.sent > 0 && !kept ? probe.incompleteRollback(c) : null;
+                    if (incomplete != null && engine != null && table != null) {
+                        // the edited table HAS transactions, so the rollback did
+                        // not fail for it: what the server is warning about is
+                        // some other table, written by a trigger (measured, InnoDB
+                        // with a trigger into MyISAM: "The rollback failed" was
+                        // said of rows that were in fact rolled back)
+                        sideTable = incomplete;
+                    } else {
+                        rollbackError = incomplete;
+                    }
                 } catch (SQLException | RuntimeException e) {
                     // a statement that failed may have taken the transaction with it
                     if (tally.lastFailed && !tally.ranMore
@@ -743,10 +952,17 @@ final class JdbcApply {
                 if (rollbackError != null) {
                     said.add(Bundle.JdbcApply_rollbackFailed(rollbackError));
                 }
-                if (tally.ranMore || tally.lost) {
+                // unread with nothing sent is no doubt at all: nothing of Apply's ran
+                if (tally.ranMore || tally.lost || (tally.unread && tally.sent > 0)) {
                     state = ApplyOutcome.State.CANNOT_TELL;
                     said.add(Bundle.JdbcApply_cannotTell());
                     suspect = true;
+                } else if (sideTable != null) {
+                    // What is known is said. The state stays NOTHING_CHANGED,
+                    // which is true of the table the grid shows: its edits are
+                    // kept and it still takes them. "Nothing was changed" is
+                    // NOT said: something else may have been.
+                    said.add(Bundle.JdbcApply_sideTableKept(table.name(), sideTable));
                 } else if (tally.mayHaveChanged && kept) {
                     state = ApplyOutcome.State.NOT_UNDONE;
                     said.add(Bundle.JdbcApply_notUndone(table == null ? "" : table.name(), engine.name()));
@@ -777,14 +993,28 @@ final class JdbcApply {
      * commit: a Cancel, or a transaction that is no longer open when it
      * has to be. Null when nothing does.
      */
-    private static String stopBefore(Connection c, Probe probe, JdbcCore.CancelHook hook, Tally tally,
+    private static String stopBefore(Connection c, Probe probe, BooleanSupplier cancelled, Tally tally,
             JdbcCore.TableEngine engine, int n, int total) {
-        if (hook.cancelRequested()) {
+        if (cancelled.getAsBoolean()) {
             return Bundle.JdbcApply_cancelled(n, total);
         }
-        if (lost(c, probe, tally, engine)) {
-            tally.lost = true;
-            return Bundle.JdbcApply_transactionLost();
+        if (probe.mustBeOpen(tally.answered, tally.changedRow, engine)) {
+            Answer open = probe.transactionOpen(c);
+            if (open.no()) {
+                tally.lost = true;
+                return Bundle.JdbcApply_transactionLost();
+            }
+            if (!open.known()) {
+                // asked and answered when Apply began, and not now: nothing
+                // more is run into a transaction nobody can speak for
+                tally.unread = true;
+                return Bundle.JdbcApply_transactionUnread();
+            }
+        }
+        // only a YES stops here: UNKNOWN is the answer of an engine whose
+        // driver has no such state to report, and it was asked at the start
+        if (probe.transactionFailed(c).yes()) {
+            return Bundle.JdbcApply_transactionAborted();
         }
         return null;
     }
@@ -807,7 +1037,7 @@ final class JdbcApply {
 
     /** One statement: null when it changed exactly one row, else the sentence that says what it did instead. */
     private static String runOne(Connection c, Probe probe, String statement, int n, int total,
-            JdbcCore.CancelHook hook, Tally tally, boolean kept) {
+            JdbcCore.CancelHook hook, BooleanSupplier cancelled, Tally tally, boolean kept) {
         List<String> pieces = SqlSplitter.split(statement);
         if (pieces.size() != 1) {
             return Bundle.JdbcApply_notOneUpdate(n, total); // read already; belt and braces
@@ -820,7 +1050,7 @@ final class JdbcApply {
         } catch (SQLException | RuntimeException e) {
             tally.lastFailed = true;
             tally.mayHaveChanged = true; // a statement that failed part-way does not say how far it got
-            return hook.cancelRequested() ? Bundle.JdbcApply_cancelled(n, total)
+            return cancelled.getAsBoolean() ? Bundle.JdbcApply_cancelled(n, total)
                     : Bundle.JdbcApply_failed(n, total, JdbcCore.message(e));
         }
         if (ran.answeredWithRows() || ran.more() || ran.count() < 0) {

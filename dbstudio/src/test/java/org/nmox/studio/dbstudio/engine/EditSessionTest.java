@@ -223,10 +223,14 @@ class EditSessionTest {
         ApplyOutcome answer;
 
         @Override
-        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes) {
+        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes,
+                java.util.function.BooleanSupplier cancelled) {
             log.add(table.name() + " | " + writtenForBackslashEscapes + " | " + String.join(" ", statements));
+            cancelledWhenAsked = cancelled.getAsBoolean();
             return answer;
         }
+
+        boolean cancelledWhenAsked;
 
         @Override
         public org.nmox.studio.dbstudio.model.ConnectionSpec spec() {

@@ -51,10 +51,23 @@ final class EditableResultsModel extends AbstractTableModel {
         return String.class;
     }
 
-    /** Real, non-primary-key table columns only — the session decides. */
+    /**
+     * Real, non-primary-key table columns only, and only in a row whose
+     * key the grid shows as the value the table stores — the session
+     * decides, cell by cell.
+     */
     @Override
     public boolean isCellEditable(int rowIndex, int columnIndex) {
-        return session.editableColumn(columnIndex);
+        return session.editable(rowIndex, columnIndex);
+    }
+
+    /**
+     * Why this cell takes no edit although its column does (a key shown
+     * as a byte count, a text cut short): the sentence for the cell's
+     * tooltip, or null when there is nothing to add to the grid's own.
+     */
+    String readOnlyReason(int rowIndex, int columnIndex) {
+        return session.readOnlyReason(rowIndex, columnIndex);
     }
 
     @Override

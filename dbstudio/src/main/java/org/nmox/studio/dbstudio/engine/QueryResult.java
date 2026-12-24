@@ -35,6 +35,9 @@ import java.util.List;
  *                    driver reported it for this result, or null when
  *                    it named none, named more than one, or this is not
  *                    a JDBC result (see {@link TableOrigin})
+ * @param marks       which cells are not the value the table stores (SQL
+ *                    NULL, binary, text cut short), said by the code that
+ *                    made them; never null
  */
 public record QueryResult(
         List<String> columnNames,
@@ -45,11 +48,21 @@ public record QueryResult(
         long elapsedMs,
         String error,
         String statement,
-        TableOrigin origin) {
+        TableOrigin origin,
+        CellMarks marks) {
 
     public QueryResult {
         columnNames = List.copyOf(columnNames);
         rows = List.copyOf(rows);
+        marks = marks == null ? CellMarks.NONE : marks;
+    }
+
+    /** A result every cell of which is its value. */
+    public QueryResult(List<String> columnNames, List<List<String>> rows, int rowCount,
+            int updateCount, boolean truncated, long elapsedMs, String error, String statement,
+            TableOrigin origin) {
+        this(columnNames, rows, rowCount, updateCount, truncated, elapsedMs, error, statement, origin,
+                CellMarks.NONE);
     }
 
     /** A result whose driver said nothing about where its rows came from. */

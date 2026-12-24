@@ -126,7 +126,10 @@ public final class UpdateBuilder {
                         + " is outside the grid (" + columnNames.size() + " columns).");
             }
             String gridName = columnNames.get(index);
-            ColumnInfo column = columnNamed(columns, gridName);
+            // by the engine's own rule for names: "Note" and "note" are two
+            // columns on PostgreSQL, and an edit of one was written to the
+            // other while this matched without case (3.14 second review)
+            ColumnInfo column = Names.column(engine, columns, gridName);
             if (column == null) {
                 throw new IllegalArgumentException(gridName + " is not a column of table "
                         + table.name() + " — only real table columns can be edited.");
@@ -143,7 +146,7 @@ public final class UpdateBuilder {
         // WHERE — every PK column, original values, grid order
         List<String> wheres = new ArrayList<>();
         for (int i = 0; i < columnNames.size(); i++) {
-            ColumnInfo pk = pkNamed(pkColumns, columnNames.get(i));
+            ColumnInfo pk = Names.column(engine, pkColumns, columnNames.get(i));
             if (pk == null) {
                 continue;
             }
@@ -156,7 +159,7 @@ public final class UpdateBuilder {
                     + render(engine, pk, original, backslashEscapes));
         }
         for (ColumnInfo pk : pkColumns) {
-            if (indexOfIgnoreCase(columnNames, pk.name()) < 0) {
+            if (Names.indexOf(engine, columnNames, pk.name()) < 0) {
                 throw new IllegalArgumentException("Primary key column " + pk.name()
                         + " is not in the result grid — re-run the query selecting it"
                         + " (SELECT * always works).");
@@ -351,30 +354,4 @@ public final class UpdateBuilder {
         return c >= '0' && c <= '9';
     }
 
-    private static ColumnInfo columnNamed(List<ColumnInfo> columns, String name) {
-        for (ColumnInfo column : columns) {
-            if (column.name().equalsIgnoreCase(name)) {
-                return column;
-            }
-        }
-        return null;
-    }
-
-    private static ColumnInfo pkNamed(List<ColumnInfo> pkColumns, String name) {
-        for (ColumnInfo pk : pkColumns) {
-            if (pk.name().equalsIgnoreCase(name)) {
-                return pk;
-            }
-        }
-        return null;
-    }
-
-    private static int indexOfIgnoreCase(List<String> names, String name) {
-        for (int i = 0; i < names.size(); i++) {
-            if (names.get(i).equalsIgnoreCase(name)) {
-                return i;
-            }
-        }
-        return -1;
-    }
 }

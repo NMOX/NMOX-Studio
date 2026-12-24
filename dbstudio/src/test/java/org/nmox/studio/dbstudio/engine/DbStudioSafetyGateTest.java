@@ -70,7 +70,7 @@ class DbStudioSafetyGateTest {
         assertThat(beforeTheReload)
                 .as("the statements the preview showed go to the exactly-one-row rule")
                 .contains("ApplyPreviewDialog.confirm(statements,")
-                .contains("session.applyTo(backend, statements)");
+                .contains("session.applyTo(backend, statements, ticket)");
         assertThat(beforeTheReload)
                 .as("and never to the console path, which commits each statement whatever its count")
                 .doesNotContain("runConsole(");
@@ -81,7 +81,8 @@ class DbStudioSafetyGateTest {
         }
         assertThat(english.getProperty("JdbcApply_zeroRows", ""))
                 .as("and the message is honest about what happened")
-                .contains("matched 0 rows");
+                .contains("changed no row, the server reported").contains("a trigger or a rule")
+                .doesNotContain("matched 0 rows");
         assertThat(english.getProperty("JdbcApply_manyRows", ""))
                 .as("as is the one for more than one row")
                 .contains("would have changed").contains("exactly one");
@@ -115,19 +116,64 @@ class DbStudioSafetyGateTest {
         assertThat(cancel).as("Cancel reaches the backend that is running, whatever the tree now selects")
                 .contains("runningSpec != null ? runningSpec : activeSpec()").contains("backend::cancel");
 
-        // and what the backend cancels is the hook Apply's statements are parked on. For DbClient
-        // the three live cancelDuringALockWaitRollsBack tests time out without it; nothing runs
-        // a Services connection against a lock, so the wiring is read here for both.
-        for (String name : List.of("DbClient", "ServicesBackend")) {
-            String backend = read("src/main/java/org/nmox/studio/dbstudio/engine/" + name + ".java");
-            int a = backend.indexOf("public synchronized ApplyOutcome applyEdits(");
-            assertThat(a).as(name).isPositive();
-            String apply = backend.substring(a, backend.indexOf("\n    }", a));
-            assertThat(apply).as(name + " hands Apply the hook its own cancel() fires")
-                    .contains("writtenForBackslashEscapes, cancelHook);");
-            int k = backend.indexOf("public void cancel() {");
-            assertThat(backend.substring(k, backend.indexOf("\n    }", k))).as(name).contains("cancelHook.cancel();");
-        }
+        // and what the backend cancels is the hook Apply's statements are parked on: the three
+        // live cancelDuringALockWaitRollsBack tests time out without it. The Cancel that belongs
+        // to this Apply alone travels beside it (ApplyTicketTest, aCancelBeforeTheDriverIsKept).
+        String client = read("src/main/java/org/nmox/studio/dbstudio/engine/DbClient.java");
+        int a = client.indexOf("public synchronized ApplyOutcome applyEdits(");
+        assertThat(a).isPositive();
+        assertThat(client.substring(a, client.indexOf("\n    }", a)))
+                .as("DbClient hands Apply the hook its own cancel() fires, and the Apply's own Cancel")
+                .contains("writtenForBackslashEscapes, cancelHook, cancelled);");
+        int k = client.indexOf("public void cancel() {");
+        assertThat(client.substring(k, client.indexOf("\n    }", k))).contains("cancelHook.cancel();");
+    }
+
+    @Test
+    @DisplayName("A Cancel for THIS Apply is kept on its ticket from before the button is enabled, and no backend is closed under a running Apply")
+    void aCancelIsNotLostAndNoBackendLeavesUnderAnApply() throws Exception {
+        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        int m = src.indexOf("private void applyEdits(");
+        String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
+        assertThat(gesture.indexOf("applyTicket = ticket;"))
+                .as("the ticket exists before Cancel can be pressed")
+                .isBetween(0, gesture.indexOf("cancelButton.setEnabled(true);"));
+        assertThat(gesture).as("it is told when there is an outcome, whichever way the worker leaves")
+                .contains("} finally {\n                ticket.reported();");
+        assertThat(count(gesture, "clearTicket(ticket);")).as("and let go on both ways out").isEqualTo(2);
+
+        int c = src.indexOf("private void cancel()");
+        String cancel = src.substring(c, src.indexOf("\n    }", c));
+        assertThat(cancel).as("Cancel is kept on the ticket, not only fired at a backend that may not be there")
+                .contains("ticket.cancel();");
+        assertThat(cancel.indexOf("ticket.cancel();"))
+                .as("before the status line says it was requested")
+                .isLessThan(cancel.indexOf("Bundle.DbStudioTopComponent_cancelRequested()"));
+
+        // every way a backend leaves the window goes through retire(), which
+        // cancels an Apply running on it and waits for its report (ApplyTicketTest)
+        assertThat(src).as("no backend is closed directly").doesNotContain("::close)").doesNotContain(".close());");
+        assertThat(count(src, "retire(")).as("four ways out, and the one method").isGreaterThanOrEqualTo(5);
+        int r = src.indexOf("private void retire(");
+        String retire = src.substring(r, src.indexOf("\n    }", r));
+        assertThat(retire).contains("ApplyTicket.runsOn(applyTicket, specId)").contains("running.cancel();")
+                .contains("ApplyTicket.retire(running, doomed,");
+    }
+
+    @Test
+    @DisplayName("Apply never runs on a Services connection: its backend refuses and holds no transaction code at all")
+    void aSharedConnectionRunsNoApply() throws Exception {
+        String services = read("src/main/java/org/nmox/studio/dbstudio/engine/ServicesBackend.java");
+        int a = services.indexOf("public ApplyOutcome applyEdits(");
+        assertThat(a).isPositive();
+        assertThat(services.substring(a, services.indexOf("\n    }", a)))
+                .contains("return ApplyOutcome.nothingChanged(Bundle.EditGate_sharedConnection());");
+        assertThat(services).as("nothing here reaches the rule that runs statements")
+                .doesNotContain("JdbcApply.run(");
+        assertThat(services).contains("public boolean sharesConnection() {\n        return true;");
+        String window = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        assertThat(window).as("the gate is asked with the backend's own answers, that one among them")
+                .contains("EditGate.Source.of(backend)");
     }
 
     @Test

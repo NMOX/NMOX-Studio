@@ -242,19 +242,28 @@ public final class DbClient implements DbBackend {
      */
     @Override
     public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
-            boolean writtenForBackslashEscapes) {
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled) {
         String openError = open();
         if (openError != null) {
             return ApplyOutcome.nothingChanged(Bundle.DbClient_couldNotOpen(openError));
         }
         JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements,
-                writtenForBackslashEscapes, cancelHook);
+                writtenForBackslashEscapes, cancelHook, cancelled);
         if (!ran.connectionSuspect()) {
             return ran.outcome();
         }
         dropConnection();
         return new ApplyOutcome(ran.outcome().state(),
                 ran.outcome().message() + " " + Bundle.DbClient_connectionDropped());
+    }
+
+    /** See {@link DbBackend#insteadOfUpdateRule}: PostgreSQL only, null when it will not open. */
+    @Override
+    public synchronized String insteadOfUpdateRule(TableInfo table) {
+        if (spec.engine() != DbEngine.POSTGRES) {
+            return "";
+        }
+        return open() == null ? JdbcCore.insteadOfUpdateRule(connection, table) : null;
     }
 
     /** See {@link DbBackend#engineWithoutTransactions}: MySQL and MariaDB only, null when it will not open. */

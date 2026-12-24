@@ -280,7 +280,9 @@ class JdbcCoreTest {
                     DriverTransactionStateTest.mariaShaped(sqlite, 3)))
                     .as("a server that says nothing, and a driver that does: the second opinion counts")
                     .isEqualTo(JdbcApply.Standing.IN_TRANSACTION);
-            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(sqlite)).isEqualTo(JdbcApply.Standing.CLEAR);
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(sqlite))
+                    .as("nobody answered anything: that is not a clear standing")
+                    .isEqualTo(JdbcApply.Standing.UNKNOWN);
         }
     }
 

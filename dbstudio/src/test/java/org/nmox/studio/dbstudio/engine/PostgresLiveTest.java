@@ -231,7 +231,7 @@ class PostgresLiveTest {
             assertThat(rejected.message()).startsWith("Statement 2 of 2 failed (").endsWith("). " + ROLLED_BACK);
             assertThat(client.applyEdits(loose, List.of(
                     "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 99;"), true).message())
-                    .startsWith("Statement 1 of 1 matched 0 rows").endsWith(ROLLED_BACK);
+                    .startsWith("Statement 1 of 1 changed no row, the server reported.").endsWith(ROLLED_BACK);
             assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(plainSeeded);
 
             // 3.13.3's statement, as it was written before that release's fix
@@ -512,19 +512,32 @@ class PostgresLiveTest {
     @Test
     @DisplayName("live: a statement from another thread during Apply is never left a transaction of its own; the connection comes back in autocommit and outside any transaction")
     void aStatementFromElsewhereIsNotLeftATransactionOfItsOwn() throws Exception {
-        try (Connection c = raw()) {
+        // The verdict is the SERVER's, read from a second connection: what pg_stat_activity
+        // says of this backend once the other thread is between statements. (Until the second
+        // review it was the product's own reading of the driver, on the connection under test.)
+        try (Connection c = raw(); Connection witness = raw();
+             java.sql.PreparedStatement seen = witness.prepareStatement(
+                     "SELECT state, xact_start IS NOT NULL FROM pg_stat_activity WHERE pid = ?")) {
+            try (Statement st = c.createStatement(); java.sql.ResultSet rs = st.executeQuery("SELECT pg_backend_pid()")) {
+                assertThat(rs.next()).isTrue();
+                seen.setInt(1, rs.getInt(1));
+            }
+            java.util.concurrent.Semaphore betweenStatements = new java.util.concurrent.Semaphore(1, true);
             java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
             java.util.concurrent.atomic.AtomicInteger arrived = new java.util.concurrent.atomic.AtomicInteger();
             java.util.concurrent.atomic.AtomicReference<Throwable> failed =
                     new java.util.concurrent.atomic.AtomicReference<>();
             Thread elsewhere = new Thread(() -> {
                 while (!stop.get()) {
+                    betweenStatements.acquireUninterruptibly();
                     try (Statement st = c.createStatement()) {
                         st.execute("SELECT 1");
                         arrived.incrementAndGet();
                     } catch (SQLException | RuntimeException e) {
                         failed.compareAndSet(null, e);
                         return;
+                    } finally {
+                        betweenStatements.release();
                     }
                 }
             }, "elsewhere in the IDE");
@@ -540,12 +553,18 @@ class PostgresLiveTest {
                     if (!ran.outcome().applied() || ran.connectionSuspect()) {
                         notApplied++;
                     }
-                    assertThat(c.isValid(3)).isTrue();
-                    if (JdbcCore.driverTransactionOpen(c) != Answer.NO) {
-                        leftInATransaction++;
-                        try (Statement st = c.createStatement()) {
-                            st.execute("COMMIT"); // what a user would have had to type, had they known
+                    betweenStatements.acquireUninterruptibly();
+                    try (java.sql.ResultSet rs = seen.executeQuery()) {
+                        assertThat(rs.next()).as("the backend is there").isTrue();
+                        if (!"idle".equals(rs.getString(1)) || rs.getBoolean(2)) {
+                            leftInATransaction++;
+                            System.out.println("[live] round " + round + ": the server says " + rs.getString(1));
+                            try (Statement st = c.createStatement()) {
+                                st.execute("COMMIT"); // what a user would have had to type, had they known
+                            }
                         }
+                    } finally {
+                        betweenStatements.release();
                     }
                 }
             } finally {
@@ -556,7 +575,8 @@ class PostgresLiveTest {
                     + " transaction " + leftInATransaction + ", not applied " + notApplied);
             assertThat(failed.get()).as("the other thread's statements all ran").isNull();
             assertThat(arrived.get()).as("and there were enough of them to arrive during an Apply").isGreaterThan(rounds);
-            assertThat(leftInATransaction).as("rounds after which the connection was in autocommit AND in a transaction")
+            assertThat(leftInATransaction)
+                    .as("rounds after which the server, asked from another connection, had this one in a transaction")
                     .isZero();
             assertThat(notApplied).as("rounds that did not apply cleanly").isZero();
             assertThat(c.getAutoCommit()).isTrue();
@@ -815,8 +835,8 @@ class PostgresLiveTest {
      * own Database Explorer API, connecting with the bundled driver.
      */
     @Test
-    @DisplayName("live: a Services connection lists the same kinds, opens each, and edits the table its rows came from")
-    void aServicesConnectionBehavesTheSame() throws Exception {
+    @DisplayName("live: a Services connection lists the same kinds, opens each and runs what is typed; its grids are read-only with the one sentence, and Apply runs nothing on it")
+    void aServicesConnectionReadsTheSameAndEditsNothing() throws Exception {
         org.netbeans.api.db.explorer.JDBCDriver driver = org.netbeans.api.db.explorer.JDBCDriver.create(
                 "nmox-live-pg", "PostgreSQL (live test)", "org.postgresql.Driver",
                 new java.net.URL[]{org.postgresql.Driver.class.getProtectionDomain().getCodeSource().getLocation()});
@@ -849,76 +869,603 @@ class PostgresLiveTest {
 
             QueryResult grid = backend.runConsole("SELECT * FROM nmox_live.plain ORDER BY id;", 10).get(0);
             assertThat(grid.origin()).isEqualTo(new TableOrigin("", "nmox_live", "plain"));
+            // The grid is read-only, for the one reason that it is on this connection: the same
+            // grid asked of a source that owns its connection is armed. Until the second review
+            // of ledger 146 Apply ran here, inside a transaction anybody else in the IDE could
+            // end, join or abort (aSharedConnectionIsNeverAppliedOn has the three measured ways).
             EditGate.Decision decision = EditGate.decide(backend.spec().engine(), backend.kind(), grid,
-                    backend.listContainers(), backend::columns, backend::backslashEscapes);
-            assertThat(decision.reason()).isNull();
-            decision.session().edit(0, 1, "C:\\services");
-            List<String> statements = decision.session().statements(DbEngine.POSTGRES);
-            assertThat(statements).containsExactly(
+                    backend.listContainers(), EditGate.Source.of(backend));
+            assertThat(decision.editable()).isFalse();
+            assertThat(decision.reason()).isEqualTo(SHARED);
+            assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), grid,
+                    backend.listContainers(), backend::columns, () -> true).editable())
+                    .as("nothing else about this grid is in the way").isTrue();
+            List<String> statements = List.of(
                     "UPDATE \"nmox_live\".\"plain\" SET \"body\" = E'C:\\\\services' WHERE \"id\" = 1;");
-            // 3.14: Apply's transaction on the connection the whole IDE shares. Ran green on
-            // 2026-12-23 against PostgreSQL 16: the platform hands this connection over in
-            // autocommit. Were it ever to hand one over with autocommit off, the first
-            // assertion fails, and that is the finding.
-            //
-            // The same day this test failed ONCE in about sixteen runs, further down: the
-            // second Apply found the connection in autocommit and inside a transaction. Who
-            // ran a statement on it from another thread was not found (sixty repetitions in
-            // one JVM did not show it again); what such a statement does was measured, and
-            // is why Apply no longer turns pgJDBC's autocommit off (JdbcApply.Tx.POSTGRES,
-            // aStatementFromElsewhereIsNotLeftATransactionOfItsOwn). Each Apply here now
-            // says what the driver and the server see if it happens again.
-            assertThat(dbconn.getJDBCConnection().getAutoCommit()).as("the explorer's connection is in autocommit").isTrue();
-            assertThat(decision.session().applyTo(backend, statements))
-                    .as(() -> sessionAsSeen(dbconn.getJDBCConnection(), pid))
-                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
-            assertThat(JdbcCore.driverTransactionOpen(dbconn.getJDBCConnection()))
-                    .as(() -> "after the first Apply: " + sessionAsSeen(dbconn.getJDBCConnection(), pid))
-                    .isEqualTo(Answer.NO);
-            assertThat(backend.runConsole("SELECT id, body FROM nmox_live.plain ORDER BY id;", 10).get(0).rows())
-                    .containsExactly(List.of("1", "C:\\services"), List.of("2", "two"));
-            assertThat(dbconn.getJDBCConnection().getAutoCommit()).as("and is handed back in autocommit").isTrue();
+            assertThat(backend.applyEdits(PLAIN, statements, true))
+                    .as("and the backend itself runs nothing, whoever asks")
+                    .isEqualTo(ApplyOutcome.nothingChanged(SHARED));
+            try (DbClient second = client()) {
+                assertThat(rows(second, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                        .as("seen from a second connection").isEqualTo(PLAIN_SEEDED);
+                assertThat(rows(second, "SELECT state FROM pg_stat_activity WHERE pid = " + Integer.parseInt(pid) + ";"))
+                        .as(() -> sessionAsSeen(dbconn.getJDBCConnection(), pid))
+                        .containsExactly(List.of("idle"));
+            }
+            assertThat(dbconn.getJDBCConnection().getAutoCommit()).as("the explorer's connection is as it was").isTrue();
 
-            assertThat(backend.runConsole("CREATE TABLE nmox_live.loose (id int, body text);"
-                    + " INSERT INTO nmox_live.loose VALUES (1, 'a'), (1, 'b');", 10))
+            // a transaction the person typed in the console of this connection is theirs still
+            assertThat(backend.runConsole("BEGIN; UPDATE nmox_live.plain SET body = 'typed' WHERE id = 2;", 10))
                     .allSatisfy(r -> assertThat(r.error()).isNull());
-            ApplyOutcome twoRows = backend.applyEdits(new TableInfo("", "nmox_live", "loose", "TABLE"),
-                    List.of("UPDATE \"nmox_live\".\"loose\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;"), true);
-            assertThat(twoRows).as(() -> sessionAsSeen(dbconn.getJDBCConnection(), pid))
-                    .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
-                            + " An edit may change exactly one. " + ROLLED_BACK));
-            assertThat(backend.runConsole("SELECT body FROM nmox_live.loose ORDER BY body;", 10).get(0).rows())
-                    .containsExactly(List.of("a"), List.of("b"));
-            assertThat(dbconn.getJDBCConnection().getAutoCommit()).isTrue();
-
-            // a typed BEGIN on the shared connection is someone's work: nothing is run in it
-            assertThat(backend.runConsole("BEGIN;", 10).get(0).error()).isNull();
-            assertThat(backend.applyEdits(new TableInfo("", "nmox_live", "plain", "TABLE"), statements, true).message())
-                    .startsWith("This session is already inside a transaction.");
+            assertThat(backend.applyEdits(PLAIN, statements, true)).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
+            assertThat(backend.runConsole("SELECT body FROM nmox_live.plain WHERE id = 2;", 10).get(0).rows())
+                    .as("neither committed nor rolled back by the refusal").containsExactly(List.of("typed"));
             assertThat(backend.runConsole("ROLLBACK;", 10).get(0).error()).isNull();
-
-            // an Apply this backend cannot vouch for SAYS so, with the remedy that works here,
-            // and the IDE's connection is neither closed nor left out of autocommit
-            ApplyOutcome answeredWithRows = backend.applyEdits(new TableInfo("", "nmox_live", "plain", "TABLE"),
-                    List.of("UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'x' WHERE \"id\" = 2 RETURNING \"id\";"), true);
-            System.out.println("[live] " + answeredWithRows);
-            assertThat(answeredWithRows.state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
-            assertThat(answeredWithRows.message()).startsWith("Statement 1 of 1 did not run as one UPDATE")
-                    .endsWith(" This connection may have been left inside a transaction, or with autocommit off."
-                            + " Disconnect it and connect it again in the Services window before using it.");
             assertThat(backend.isOpen()).isTrue();
-            assertThat(dbconn.getJDBCConnection().getAutoCommit()).isTrue();
-            assertThat(backend.runConsole("SELECT id, body FROM nmox_live.plain ORDER BY id;", 10).get(0).rows())
-                    .as("and here the rollback did undo it").containsExactly(List.of("1", "C:\\services"), List.of("2", "two"));
+
+            // RUN still writes through this connection, as the SQL editor does
+            assertThat(backend.runConsole("UPDATE nmox_live.plain SET body = 'by RUN' WHERE id = 2;", 10).get(0).error())
+                    .isNull();
+            try (DbClient second = client()) {
+                assertThat(rows(second, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                        .containsExactly(List.of("1", "one"), List.of("2", "by RUN"));
+            }
 
             QueryResult totals = backend.runConsole("SELECT * FROM nmox_live.plain_totals;", 10).get(0);
             assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), totals,
-                    backend.listContainers(), backend::columns, backend::backslashEscapes).reason())
-                    .isEqualTo("Read-only — plain_totals is a view");
+                    backend.listContainers(), EditGate.Source.of(backend)).reason())
+                    .as("a grid nobody could edit keeps its own reason").isEqualTo("Read-only — plain_totals is a view");
             assertThat(backend.runConsole("DROP SCHEMA \"nmoxXlive\" CASCADE;", 10).get(0).error()).isNull();
         } finally {
             org.netbeans.api.db.explorer.ConnectionManager.getDefault().disconnect(dbconn);
             org.netbeans.api.db.explorer.ConnectionManager.getDefault().removeConnection(dbconn);
+        }
+    }
+
+    // ---- the second review of ledger 146 (2026-12-23) -----------------
+
+    private static final String SHARED = EditGateTest.SHARED;
+    private static final String STANDING_UNKNOWN = "DB Studio could not tell whether this session is inside a"
+            + " transaction or has autocommit off, and Apply will not commit or roll back work it may not have"
+            + " started. Nothing was run.";
+    private static final List<String> EDIT_ROW_1 = List.of(
+            "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;");
+
+    private static void exec(Connection c, String... statements) throws SQLException {
+        try (Statement st = c.createStatement()) {
+            for (String sql : statements) {
+                st.execute(sql);
+            }
+        }
+    }
+
+    private interface SqlWork {
+        void on(Connection c) throws SQLException;
+    }
+
+    /** {@link JdbcApply.Probe#POSTGRES}, with something done on the connection the n-th time one question is asked. */
+    private static JdbcApply.Probe postgresWith(String question, int nth, SqlWork work) {
+        int[] asked = {0};
+        return (JdbcApply.Probe) java.lang.reflect.Proxy.newProxyInstance(PostgresLiveTest.class.getClassLoader(),
+                new Class<?>[]{JdbcApply.Probe.class}, (proxy, method, args) -> {
+                    if (method.getName().equals(question) && ++asked[0] == nth) {
+                        work.on((Connection) args[0]);
+                    }
+                    return JdbcApplyTest.invoke(JdbcApply.Probe.POSTGRES, method, args);
+                });
+    }
+
+    /**
+     * The three ways the second review broke the promise through a real
+     * {@code ServicesBackend}, as they are now: while statements from
+     * elsewhere in the IDE fail (SvcWait: 147 of 150 Applies said
+     * "Applied" with nothing changed), write (Svc2: 1185 of 1704 writes
+     * that had answered "1 row" were rolled back with Apply's refusal)
+     * and begin and end transactions (Svc3: "Nothing was changed" with
+     * rows committed 249 times of 1500, "Applied" with rows missing 104
+     * times) on the one connection, Apply runs nothing on it. So nothing
+     * of anybody's is aborted, rolled back or committed by it; every
+     * count is taken from a second connection.
+     */
+    @Test
+    @org.junit.jupiter.api.Timeout(180)
+    @DisplayName("live: on the connection the IDE shares, while statements from elsewhere fail, write and end transactions, Apply runs nothing and says why; what elsewhere wrote is all kept and the edited table is as it was")
+    void aSharedConnectionIsNeverAppliedOn() throws Exception {
+        org.netbeans.api.db.explorer.JDBCDriver driver = org.netbeans.api.db.explorer.JDBCDriver.create(
+                "nmox-live-pg-shared", "PostgreSQL (live test, shared)", "org.postgresql.Driver",
+                new java.net.URL[]{org.postgresql.Driver.class.getProtectionDomain().getCodeSource().getLocation()});
+        org.netbeans.api.db.explorer.DatabaseConnection dbconn = org.netbeans.api.db.explorer.DatabaseConnection
+                .create(driver, "jdbc:postgresql://" + host() + ":" + port() + "/postgres",
+                        "postgres", "nmox_live", new String(password()), false);
+        org.netbeans.api.db.explorer.ConnectionManager.getDefault().addConnection(dbconn);
+        try (Connection witness = raw()) {
+            ServicesBackend backend = new ServicesBackend(dbconn);
+            assertThat(backend.open()).isNull();
+            exec(witness, "CREATE TABLE nmox_live.elsewhere (id int primary key, n int)",
+                    "INSERT INTO nmox_live.elsewhere VALUES (1, 0)");
+            Connection shared = dbconn.getJDBCConnection();
+            int rounds = 100;
+            for (String shape : List.of("fails", "writes", "ends transactions")) {
+                java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+                java.util.concurrent.atomic.AtomicInteger answered = new java.util.concurrent.atomic.AtomicInteger();
+                java.util.concurrent.atomic.AtomicReference<Throwable> failed =
+                        new java.util.concurrent.atomic.AtomicReference<>();
+                Thread elsewhere = new Thread(() -> {
+                    String write = "UPDATE nmox_live.elsewhere SET n = n + 1 WHERE id = 1";
+                    while (!stop.get()) {
+                        try (Statement st = shared.createStatement()) {
+                            if (shape.equals("fails")) {
+                                try {
+                                    st.execute("SELECT 1/0");
+                                } catch (SQLException expected) {
+                                    answered.incrementAndGet();
+                                }
+                            } else if (shape.equals("writes")) {
+                                answered.addAndGet(st.executeUpdate(write));
+                            } else {
+                                st.execute("BEGIN");
+                                int wrote = st.executeUpdate(write);
+                                st.execute("COMMIT");
+                                answered.addAndGet(wrote);
+                            }
+                        } catch (SQLException | RuntimeException e) {
+                            failed.compareAndSet(null, e);
+                            return;
+                        }
+                    }
+                }, "elsewhere in the IDE: " + shape);
+                elsewhere.start();
+                int refused = 0;
+                try {
+                    for (int round = 0; round < rounds; round++) {
+                        int before = answered.get();
+                        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(20);
+                        while (answered.get() == before && failed.get() == null) {
+                            assertThat(System.nanoTime()).as("elsewhere goes on (%s)", shape).isLessThan(deadline);
+                            Thread.onSpinWait();
+                        }
+                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, true).equals(ApplyOutcome.nothingChanged(SHARED))) {
+                            refused++;
+                        }
+                    }
+                } finally {
+                    stop.set(true);
+                    elsewhere.join(20_000);
+                }
+                assertThat(failed.get()).as("%s: nothing of elsewhere's was broken into", shape).isNull();
+                assertThat(refused).as("%s: every Apply was refused with the sentence", shape).isEqualTo(rounds);
+                try (Statement st = witness.createStatement()) {
+                    try (java.sql.ResultSet rs = st.executeQuery("SELECT id, body FROM nmox_live.plain ORDER BY id")) {
+                        assertThat(rs.next()).isTrue();
+                        assertThat(rs.getString(2)).as("%s: the edited table, from a second connection", shape)
+                                .isEqualTo("one");
+                    }
+                    try (java.sql.ResultSet rs = st.executeQuery("SELECT n FROM nmox_live.elsewhere WHERE id = 1")) {
+                        assertThat(rs.next()).isTrue();
+                        if (shape.equals("fails")) {
+                            assertThat(answered.get()).isGreaterThanOrEqualTo(rounds);
+                        } else {
+                            assertThat(rs.getInt(1)).as("%s: every write that answered '1 row' is there", shape)
+                                    .isEqualTo(answered.get());
+                        }
+                        System.out.println("[live] shared connection, elsewhere " + shape + ": " + refused + " of "
+                                + rounds + " Applies refused, " + answered.get() + " statements from elsewhere, n="
+                                + rs.getInt(1));
+                    }
+                    exec(witness, "UPDATE nmox_live.elsewhere SET n = 0 WHERE id = 1");
+                }
+            }
+            QueryResult grid = backend.runConsole("SELECT * FROM nmox_live.plain ORDER BY id;", 10).get(0);
+            assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), grid, backend.listContainers(),
+                    EditGate.Source.of(backend)).reason()).isEqualTo(SHARED);
+        } finally {
+            org.netbeans.api.db.explorer.ConnectionManager.getDefault().disconnect(dbconn);
+            org.netbeans.api.db.explorer.ConnectionManager.getDefault().removeConnection(dbconn);
+        }
+    }
+
+    /**
+     * The mechanism of the review's first finding, on a connection of DB
+     * Studio's own. Measured on 2026-12-23 (PostgreSQL 16, pgJDBC
+     * 42.7.15): a {@code COMMIT} sent into a transaction a failed
+     * statement had aborted came back as a success with the row
+     * unchanged, and the driver keeps no command tag to read. So the
+     * state is asked before the commit, and a failed transaction is
+     * rolled back and reported as what it is.
+     */
+    @Test
+    @DisplayName("live: a transaction that a failed statement aborted is rolled back and reported as nothing changed; COMMIT is not sent to be answered ROLLBACK")
+    void aTransactionAStatementAbortedIsNotCommitted() throws SQLException {
+        try (Connection c = raw(); DbClient other = client()) {
+            JdbcApply.Probe aborting = postgresWith("transactionOpen", 2, connection -> {
+                // after the statement ran, before the commit: something fails in Apply's transaction
+                assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> exec(connection, "SELECT 1/0")))
+                        .isInstanceOf(SQLException.class);
+                assertThat(JdbcCore.driverTransactionFailed(connection)).isEqualTo(Answer.YES);
+                assertThat(JdbcCore.driverTransactionOpen(connection)).as("aborted is still inside").isEqualTo(Answer.YES);
+            });
+
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.POSTGRES, aborting, PLAIN, EDIT_ROW_1, true,
+                    new JdbcCore.CancelHook());
+
+            System.out.println("[live] " + ran);
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "A statement that failed aborted the transaction Apply began, and the database would have"
+                    + " answered a commit by rolling it back. " + ROLLED_BACK));
+            assertThat(ran.connectionSuspect()).isFalse();
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
+            assertThat(JdbcCore.driverTransactionOpen(c)).isEqualTo(Answer.NO);
+            assertThat(JdbcCore.driverTransactionFailed(c)).isEqualTo(Answer.NO);
+            assertThat(JdbcApply.run(c, DbEngine.POSTGRES, PLAIN, EDIT_ROW_1, true, new JdbcCore.CancelHook())
+                    .outcome().applied()).as("and the connection is good for the next Apply").isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("live: a COMMIT the server answers with 'there is no transaction in progress' (25P01) is never Applied")
+    void aCommitAnsweredWithNoTransactionIsNotApplied() throws SQLException {
+        try (Connection c = raw(); DbClient other = client()) {
+            // after the last question Apply asks, before its COMMIT: somebody else commits
+            JdbcApply.Probe committing = postgresWith("transactionFailed", 2, connection -> exec(connection, "COMMIT"));
+
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.POSTGRES, committing, PLAIN, EDIT_ROW_1, true,
+                    new JdbcCore.CancelHook());
+
+            System.out.println("[live] " + ran);
+            assertThat(ran.outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "The transaction Apply began was ended before Apply ended it: by a statement that commits,"
+                    + " or by something else using this connection. " + CANNOT_TELL));
+            assertThat(ran.connectionSuspect()).isTrue();
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .as("that commit kept the row, and Apply does not claim it")
+                    .containsExactly(List.of("1", "EDITED"), List.of("2", "two"));
+
+            exec(c, "BEGIN");
+            assertThat(JdbcApply.Tx.POSTGRES.rollback(c)).as("a rollback of a real transaction").isTrue();
+            assertThat(JdbcApply.Tx.POSTGRES.rollback(c)).as("and of none: the server's warning is read").isFalse();
+            assertThat(JdbcApply.Tx.POSTGRES.commit(c)).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("live: UNKNOWN is not NO: through a driver that reports no transaction state, a typed transaction is neither joined nor committed, and nothing is run")
+    void aDriverThatReportsNoStateIsNotEdited() throws SQLException {
+        try (Connection c = raw(); DbClient other = client()) {
+            Connection silent = JdbcApplyTest.faulty(c, new JdbcApplyTest.Fault() {
+            });
+            assertThat(JdbcCore.driverTransactionOpen(silent)).isEqualTo(Answer.UNKNOWN);
+            exec(c, "BEGIN", "UPDATE nmox_live.plain SET body = 'typed, not committed' WHERE id = 2");
+
+            JdbcApply.Ran ran = JdbcApply.run(silent, DbEngine.POSTGRES, PLAIN, EDIT_ROW_1, true,
+                    new JdbcCore.CancelHook());
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(STANDING_UNKNOWN));
+            assertThat(ran.connectionSuspect()).isFalse();
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .as("the person's transaction was not committed for them").isEqualTo(PLAIN_SEEDED);
+            assertThat(JdbcCore.driverTransactionOpen(c)).as("and is still theirs to end").isEqualTo(Answer.YES);
+            exec(c, "ROLLBACK");
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .as("their ROLLBACK does what it says").isEqualTo(PLAIN_SEEDED);
+        }
+    }
+
+    @Test
+    @DisplayName("live: a session whose client_encoding is not UTF8 is not edited, and the sentence names the setting, its value and the remedy")
+    void aSessionThatDoesNotReadUtf8IsNotEdited() throws SQLException {
+        try (Connection c = DriverManager.getConnection("jdbc:postgresql://" + host() + ":" + port()
+                + "/postgres?allowEncodingChanges=true", "postgres", new String(password()));
+             DbClient other = client()) {
+            assertThat(JdbcCore.clientCharset(c, false)).isEqualTo("UTF8");
+            exec(c, "SET client_encoding = 'LATIN1'");
+
+            JdbcApply.Ran ran = JdbcApply.run(c, DbEngine.POSTGRES, PLAIN, EDIT_ROW_1, true, new JdbcCore.CancelHook());
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "This session's client_encoding is LATIN1. DB Studio writes its statements as UTF-8, and a"
+                    + " server reading them as anything else can read a different statement from the one shown."
+                    + " Nothing was run. Run SET client_encoding = 'UTF8' in the console, then press Apply again."));
+            assertThat(ran.connectionSuspect()).isFalse();
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
+            assertThat(JdbcCore.driverTransactionOpen(c)).as("Apply's transaction was ended").isEqualTo(Answer.NO);
+
+            exec(c, "SET client_encoding = 'UTF8'");
+            assertThat(JdbcApply.run(c, DbEngine.POSTGRES, PLAIN, EDIT_ROW_1, true, new JdbcCore.CancelHook())
+                    .outcome().applied()).as("the remedy the sentence gives works").isTrue();
+        }
+    }
+
+    /**
+     * The review's Marker and Marker2: the grid shows a {@code bytea} key
+     * as a byte count and a long text key cut short, and the SHOWN text
+     * was written into the WHERE. With a second row planted under that
+     * very text as its key, the edit of one row changed the other.
+     */
+    @Test
+    @DisplayName("live: a key the grid shows as a byte count, or cut short, addresses no row: the grid is read-only and says so, a row beside it is edited, and the planted row is not reached")
+    void aKeyTheGridDoesNotShowIsNotAnAddress() throws SQLException {
+        try (Connection admin = raw(); DbClient client = client()) {
+            exec(admin, "CREATE TABLE nmox_live.bin (k bytea primary key, v text)",
+                    "CREATE TABLE nmox_live.longkey (k text primary key, v text)",
+                    "INSERT INTO nmox_live.longkey VALUES (repeat('x', 70000), 'the row edited')");
+            try (java.sql.PreparedStatement ps = admin.prepareStatement(
+                    "INSERT INTO nmox_live.bin VALUES (?, 'the row edited')")) {
+                ps.setBytes(1, new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16});
+                ps.executeUpdate();
+            }
+            QueryResult bin = client.runConsole("SELECT k, v FROM nmox_live.bin;", 10).get(0);
+            assertThat(bin.error()).as("a bytea column is read at all").isNull();
+            String shownBytes = bin.rows().get(0).get(0);
+            assertThat(shownBytes).isEqualTo("[16 bytes]");
+            String shownText = rows(client, "SELECT k, v FROM nmox_live.longkey;").get(0).get(0);
+            assertThat(shownText).endsWith("\u2026[70000 chars, truncated]");
+            try (java.sql.PreparedStatement ps = admin.prepareStatement(
+                    "INSERT INTO nmox_live.bin VALUES (?, 'another row')")) {
+                ps.setBytes(1, shownBytes.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                ps.executeUpdate();
+            }
+            try (java.sql.PreparedStatement ps = admin.prepareStatement(
+                    "INSERT INTO nmox_live.longkey VALUES (?, 'another row')")) {
+                ps.setString(1, shownText);
+                ps.executeUpdate();
+            }
+
+            QueryResult binGrid = client.runConsole("SELECT k, v FROM nmox_live.bin ORDER BY v DESC;", 10).get(0);
+            assertThat(binGrid.marks().at(0, 0)).isEqualTo(CellMarks.Shown.BINARY);
+            EditGate.Decision binGate = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, binGrid,
+                    client.listTables(), EditGate.Source.of(client));
+            assertThat(binGate.editable()).isFalse();
+            assertThat(binGate.reason()).isEqualTo("Read-only \u2014 the grid does not show the key column k as the"
+                    + " value the table stores (it is binary or cut short), so no row here could be addressed");
+
+            exec(admin, "INSERT INTO nmox_live.longkey VALUES ('short', 'a row with a key that is itself')");
+            QueryResult longGrid = client.runConsole(
+                    "SELECT k, v FROM nmox_live.longkey ORDER BY length(k) DESC;", 10).get(0);
+            assertThat(longGrid.rows()).extracting(row -> row.get(1)).containsExactly(
+                    "the row edited", "another row", "a row with a key that is itself");
+            EditGate.Decision longGate = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, longGrid,
+                    client.listTables(), EditGate.Source.of(client));
+            assertThat(longGate.reason()).as("one row can be addressed").isNull();
+            EditSession session = longGate.session();
+            assertThat(session.editable(0, 1)).isFalse();
+            assertThat(session.readOnlyReason(0, 1)).startsWith("This row cannot be edited here: the grid does not"
+                    + " show its key column k as the value the table stores");
+            assertThat(session.editable(1, 1)).as("the planted key is cut short too").isFalse();
+            session.edit(0, 1, "EDITED");
+            session.edit(1, 1, "EDITED");
+            session.edit(2, 1, "EDITED");
+            List<String> statements = session.statements(DbEngine.POSTGRES);
+            assertThat(statements).containsExactly(
+                    "UPDATE \"nmox_live\".\"longkey\" SET \"v\" = 'EDITED' WHERE \"k\" = 'short';");
+            assertThat(session.applyTo(client, statements).applied()).isTrue();
+
+            try (Statement st = admin.createStatement()) {
+                try (java.sql.ResultSet rs = st.executeQuery("SELECT v FROM nmox_live.bin ORDER BY v")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).isEqualTo("another row");
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).isEqualTo("the row edited");
+                }
+                try (java.sql.ResultSet rs = st.executeQuery(
+                        "SELECT string_agg(v, ' | ' ORDER BY length(k) DESC) FROM nmox_live.longkey")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).isEqualTo("the row edited | another row | EDITED");
+                }
+            }
+        }
+    }
+
+    /** The review's PgCase: {@code "ID"} beside {@code "id"}, {@code "Note"} beside {@code "note"}. */
+    @Test
+    @DisplayName("live: a table with two columns that differ only by letter case is read-only and names them; a table whose names merely have capitals is edited by exactly those names")
+    void namesThatDifferOnlyByCaseAreNotGuessedAt() throws SQLException {
+        try (Connection admin = raw(); DbClient client = client()) {
+            exec(admin, "CREATE TABLE nmox_live.twins (\"ID\" int primary key, \"id\" int, \"Note\" text, \"note\" text)",
+                    "INSERT INTO nmox_live.twins VALUES (1, 2, 'upper 1', 'lower 1'), (2, 1, 'upper 2', 'lower 2')",
+                    "CREATE TABLE nmox_live.capitals (\"ID\" int primary key, \"Body\" text)",
+                    "INSERT INTO nmox_live.capitals VALUES (1, 'one'), (2, 'two')");
+
+            QueryResult grid = client.runConsole("SELECT * FROM nmox_live.twins ORDER BY \"ID\";", 10).get(0);
+            assertThat(grid.columnNames()).containsExactly("ID", "id", "Note", "note");
+            EditGate.Decision decision = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid,
+                    client.listTables(), EditGate.Source.of(client));
+            assertThat(decision.editable()).isFalse();
+            assertThat(decision.reason()).isEqualTo("Read-only \u2014 the columns ID and id of twins differ only by"
+                    + " letter case, and an edit could be written to the wrong one");
+
+            QueryResult capitals = client.runConsole("SELECT * FROM nmox_live.capitals ORDER BY \"ID\";", 10).get(0);
+            EditGate.Decision exact = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, capitals,
+                    client.listTables(), EditGate.Source.of(client));
+            assertThat(exact.reason()).isNull();
+            exact.session().edit(1, 1, "EDITED");
+            List<String> statements = exact.session().statements(DbEngine.POSTGRES);
+            assertThat(statements).containsExactly(
+                    "UPDATE \"nmox_live\".\"capitals\" SET \"Body\" = 'EDITED' WHERE \"ID\" = 2;");
+            assertThat(exact.session().applyTo(client, statements).applied()).isTrue();
+            try (Statement st = admin.createStatement();
+                 java.sql.ResultSet rs = st.executeQuery("SELECT (SELECT string_agg(\"ID\" || ':' || \"id\" || ':' ||"
+                         + " \"Note\" || ':' || \"note\", ' | ' ORDER BY \"ID\") FROM nmox_live.twins),"
+                         + " (SELECT string_agg(\"Body\", ' | ' ORDER BY \"ID\") FROM nmox_live.capitals)")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString(1)).isEqualTo("1:2:upper 1:lower 1 | 2:1:upper 2:lower 2");
+                assertThat(rs.getString(2)).isEqualTo("one | EDITED");
+            }
+        }
+    }
+
+    /**
+     * Measured in the second review: with a {@code DO INSTEAD} rule the
+     * edit's UPDATE answered 1, for the shadow table's row, and Apply said
+     * "Applied" over a row that had not changed. And where a trigger
+     * declines the row, "matched 0 rows: the row may have changed" named
+     * a reason that was not the one.
+     */
+    @Test
+    @DisplayName("live: a table with a rule that runs in place of an UPDATE is read-only and names the rule; a rule that runs beside it is not in the way; a trigger that declines the row is reported as the server reported it")
+    void aRuleOrATriggerThatAnswersForTheRowIsSaid() throws SQLException {
+        try (Connection admin = raw(); DbClient client = client()) {
+            exec(admin, "CREATE TABLE nmox_live.ruled (id int primary key, body text)",
+                    "INSERT INTO nmox_live.ruled VALUES (1, 'one')",
+                    "CREATE TABLE nmox_live.shadow (id int primary key, body text)",
+                    "INSERT INTO nmox_live.shadow VALUES (1, 'shadow')",
+                    "CREATE RULE instead_shadow AS ON UPDATE TO nmox_live.ruled"
+                            + " DO INSTEAD UPDATE nmox_live.shadow SET body = NEW.body WHERE id = OLD.id",
+                    "CREATE TABLE nmox_live.also (id int primary key, body text)",
+                    "INSERT INTO nmox_live.also VALUES (1, 'one')",
+                    "CREATE RULE also_told AS ON UPDATE TO nmox_live.also DO ALSO NOTIFY nmox_live_also",
+                    "CREATE TABLE nmox_live.guarded (id int primary key, body text)",
+                    "INSERT INTO nmox_live.guarded VALUES (1, 'one')",
+                    "CREATE FUNCTION nmox_live.decline() RETURNS trigger LANGUAGE plpgsql"
+                            + " AS $$ BEGIN RETURN NULL; END $$",
+                    "CREATE TRIGGER declines BEFORE UPDATE ON nmox_live.guarded"
+                            + " FOR EACH ROW EXECUTE FUNCTION nmox_live.decline()");
+            assertThat(client.open()).isNull();
+            assertThat(client.insteadOfUpdateRule(new TableInfo("", "nmox_live", "ruled", "TABLE")))
+                    .isEqualTo("instead_shadow");
+            assertThat(client.insteadOfUpdateRule(new TableInfo("", "nmox_live", "also", "TABLE"))).isEmpty();
+            assertThat(client.insteadOfUpdateRule(PLAIN)).isEmpty();
+            assertThat(client.insteadOfUpdateRule(new TableInfo("", "nmox_live", "plain_view", "VIEW")))
+                    .as("a view's own rule is ON SELECT").isEmpty();
+
+            QueryResult ruled = client.runConsole("SELECT * FROM nmox_live.ruled;", 10).get(0);
+            assertThat(EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, ruled, client.listTables(),
+                    EditGate.Source.of(client)).reason()).isEqualTo("Read-only \u2014 ruled has a rule"
+                    + " (instead_shadow) that runs in place of an UPDATE, so an edit made here would not change"
+                    + " the row it shows");
+
+            QueryResult also = client.runConsole("SELECT * FROM nmox_live.also;", 10).get(0);
+            EditGate.Decision alsoGate = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, also,
+                    client.listTables(), EditGate.Source.of(client));
+            assertThat(alsoGate.reason()).isNull();
+            alsoGate.session().edit(0, 1, "EDITED");
+            assertThat(alsoGate.session().applyTo(client, alsoGate.session().statements(DbEngine.POSTGRES)).applied())
+                    .isTrue();
+
+            QueryResult guarded = client.runConsole("SELECT * FROM nmox_live.guarded;", 10).get(0);
+            EditGate.Decision guardedGate = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, guarded,
+                    client.listTables(), EditGate.Source.of(client));
+            assertThat(guardedGate.reason()).isNull();
+            guardedGate.session().edit(0, 1, "EDITED");
+            ApplyOutcome declined = guardedGate.session().applyTo(client,
+                    guardedGate.session().statements(DbEngine.POSTGRES));
+            System.out.println("[live] " + declined);
+            assertThat(declined).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 changed no row, the server"
+                    + " reported. Either the row has changed since the grid loaded, or a trigger or a rule on the"
+                    + " table left it as it was. Re-run the query and try again. " + ROLLED_BACK));
+
+            assertThat(rows(client, "SELECT (SELECT body FROM nmox_live.ruled), (SELECT body FROM nmox_live.shadow),"
+                    + " (SELECT body FROM nmox_live.also), (SELECT body FROM nmox_live.guarded);"))
+                    .containsExactly(List.of("one", "shadow", "EDITED", "one"));
+        }
+    }
+
+    /**
+     * Seen in passing by the second review: {@code SELECT} of a
+     * {@code bytea} column failed with "Bad value for type long". pgJDBC
+     * reports {@code bytea} as BINARY and reads {@code getBlob} on it as a
+     * large-object oid.
+     */
+    @Test
+    @DisplayName("live: a bytea column is read: each cell is its byte count, a NULL is NULL, and a hundred thousand bytes are counted without being shown")
+    void binaryCellsAreCountedNotRead() throws SQLException {
+        try (Connection admin = raw(); DbClient client = client()) {
+            exec(admin, "CREATE TABLE nmox_live.bytes (id int primary key, b bytea, note text)",
+                    "INSERT INTO nmox_live.bytes VALUES (1, '\\x010203', 'three'), (2, NULL, 'none'),"
+                            + " (3, decode(repeat('00', 100000), 'hex'), 'many'), (4, '', 'empty')");
+
+            QueryResult grid = client.runConsole("SELECT id, b, note FROM nmox_live.bytes ORDER BY id;", 10).get(0);
+
+            assertThat(grid.error()).isNull();
+            assertThat(grid.rows()).containsExactly(List.of("1", "[3 bytes]", "three"), List.of("2", "NULL", "none"),
+                    List.of("3", "[100000 bytes]", "many"), List.of("4", "[0 bytes]", "empty"));
+            assertThat(grid.marks().at(0, 1)).isEqualTo(CellMarks.Shown.BINARY);
+            assertThat(grid.marks().at(1, 1)).isEqualTo(CellMarks.Shown.NULL);
+            assertThat(grid.marks().at(2, 1)).isEqualTo(CellMarks.Shown.BINARY);
+            assertThat(grid.marks().at(0, 2)).isEqualTo(CellMarks.Shown.VALUE);
+            EditGate.Decision decision = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid,
+                    client.listTables(), EditGate.Source.of(client));
+            assertThat(decision.reason()).isNull();
+            assertThat(decision.session().editable(0, 1)).as("a byte count is not edited over").isFalse();
+            assertThat(decision.session().editable(0, 2)).isTrue();
+        }
+    }
+
+    /** The review's PgTyped: Cancel pressed before the worker reached the driver. */
+    @Test
+    @DisplayName("live: a Cancel asked for this Apply before it reached the driver stops it at statement 1 and nothing is changed; a Cancel left over on the backend does not stop the next Apply")
+    void aCancelAskedBeforeTheDriverIsReached() {
+        try (DbClient client = client(); DbClient other = client()) {
+            assertThat(client.open()).isNull();
+            ApplyTicket ticket = new ApplyTicket("live");
+            ticket.cancel();
+            client.cancel(); // what the button also does; the Apply forgets this one as it begins
+
+            ApplyOutcome outcome = client.applyEdits(PLAIN, EDIT_ROW_1, true, ticket::cancelled);
+
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Apply was cancelled at statement 1 of 1. " + ROLLED_BACK));
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
+            assertThat(client.isOpen()).isTrue();
+
+            client.cancel(); // pressed when nothing was running
+            assertThat(client.applyEdits(PLAIN, EDIT_ROW_1, true).applied()).isTrue();
+        }
+    }
+
+    /**
+     * The review's second Cancel finding: a re-aim or a window close in
+     * the middle of an Apply emptied the window's map, Cancel found no
+     * backend, and the Apply committed when its lock wait ended, after
+     * the window had gone. Here the connection leaves the way the window
+     * now makes it leave.
+     */
+    @Test
+    @org.junit.jupiter.api.Timeout(120)
+    @DisplayName("live: a connection that leaves while its Apply waits on someone else's lock cancels the Apply, waits for its report, and only then closes; nothing is committed afterwards")
+    void aConnectionThatLeavesCancelsItsApplyFirst() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try (DbClient client = client(); DbClient holder = client(); DbClient watcher = client()) {
+            assertThat(client.open()).isNull();
+            assertThat(watcher.open()).isNull();
+            QueryResult grid = client.runConsole("SELECT * FROM nmox_live.plain ORDER BY id;", 10).get(0);
+            EditSession session = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid, client.listTables(),
+                    EditGate.Source.of(client)).session();
+            session.edit(0, 1, "EDITED 1");
+            session.edit(1, 1, "EDITED 2");
+            List<String> statements = session.statements(DbEngine.POSTGRES);
+            run(holder, "BEGIN; UPDATE nmox_live.plain SET body = 'held' WHERE id = 2;");
+            ApplyTicket ticket = new ApplyTicket("live");
+            try {
+                java.util.concurrent.Future<ApplyOutcome> applying =
+                        pool.submit(() -> session.applyTo(client, statements, ticket));
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+                while (!rows(watcher, "SELECT count(*) FROM pg_locks WHERE NOT granted;").equals(List.of(List.of("1")))) {
+                    if (applying.isDone()) {
+                        org.junit.jupiter.api.Assertions.fail("Apply came back without waiting: " + applying.get());
+                    }
+                    assertThat(System.nanoTime()).as("statement 2 came to wait on the lock").isLessThan(deadline);
+                    Thread.sleep(50);
+                }
+
+                // the window is closed, or the workspace re-aimed: every backend goes
+                java.util.concurrent.Future<?> leaving = pool.submit(() -> ApplyTicket.retire(ticket,
+                        List.of(client), ApplyTicket.REPORT_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS));
+                leaving.get(30, java.util.concurrent.TimeUnit.SECONDS);
+
+                assertThat(applying.isDone()).as("the Apply had reported before its connection was closed").isTrue();
+                System.out.println("[live] " + applying.get());
+                assertThat(applying.get()).isEqualTo(ApplyOutcome.nothingChanged(
+                        "Apply was cancelled at statement 2 of 2. " + ROLLED_BACK));
+                assertThat(ticket.hasReported()).isTrue();
+                assertThat(client.isOpen()).as("and then it went").isFalse();
+            } finally {
+                holder.runConsole("ROLLBACK;", 10);
+            }
+            Thread.sleep(300); // a commit that was going to follow the lock would have landed by now
+            assertThat(rows(watcher, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .as("nothing was committed once the lock was let go").isEqualTo(PLAIN_SEEDED);
+        } finally {
+            pool.shutdownNow();
         }
     }
 }

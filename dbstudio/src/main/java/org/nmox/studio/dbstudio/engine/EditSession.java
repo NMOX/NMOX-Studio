@@ -9,6 +9,7 @@ import java.util.TreeMap;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.dbstudio.model.TableInfo;
+import org.openide.util.NbBundle.Messages;
 
 /**
  * The dirty state of one editable result grid: which cells the user
@@ -35,7 +36,22 @@ import org.nmox.studio.dbstudio.model.TableInfo;
  * order (deterministic), and propagates {@link UpdateBuilder}'s
  * {@link IllegalArgumentException} refusals verbatim — those messages
  * were written for the status bar.
+ *
+ * <p><b>A cell that is not its value.</b> Some cells show something in
+ * a value's place: SQL NULL, a byte count for binary, a long text cut
+ * short ({@link CellMarks}). A row is addressed by the text of its key
+ * cells, so a row any of whose key cells is one of those takes no edit
+ * at all ({@link #editable}): the statement would look for a row whose
+ * key IS the shown text, and can find another one (measured, 3.14
+ * second review). A binary or cut-short cell takes no edit either:
+ * what the person would be editing is not what the table holds. Each
+ * says so in the cell's tooltip ({@link #readOnlyReason}).
  */
+@Messages({
+    // 3.14: the two per-cell reasons, shown as the cell's tooltip
+    "EditSession_keyNotShown=This row cannot be edited here: the grid does not show its key column {0} as the value the table stores (it is binary, cut short, or NULL), so the row could not be addressed.",
+    "EditSession_cellNotShown=This cell cannot be edited here: it does not show the value the table stores (it is binary or cut short)."
+})
 public final class EditSession {
 
     /** One grid cell, identified by model row and column. */
@@ -53,6 +69,12 @@ public final class EditSession {
     /** The table's storage engine when it has no transactions (MySQL, MariaDB), else null. */
     private volatile String engineWithoutTransactions;
     private final Map<Cell, String> edits = new HashMap<>();
+    /** Whose rule says when two column names are the same; null compares without case. */
+    private final DbEngine engine;
+    /** Which cells are not the value the table stores. */
+    private final CellMarks marks;
+    /** The grid columns that are primary-key columns of the table. */
+    private final List<Integer> keyColumns;
 
     /**
      * @param result  the grid being edited; its rows are the "original"
@@ -73,12 +95,32 @@ public final class EditSession {
      */
     public EditSession(QueryResult result, TableInfo table, List<ColumnInfo> columns,
             boolean backslashEscapes) {
+        this(null, result, table, columns, backslashEscapes);
+    }
+
+    /**
+     * @param engine the engine whose rule decides when a grid label and a
+     *               table column are the same name ({@link Names}); null
+     *               compares without letter case
+     */
+    public EditSession(DbEngine engine, QueryResult result, TableInfo table, List<ColumnInfo> columns,
+            boolean backslashEscapes) {
         Objects.requireNonNull(result, "result");
+        this.engine = engine;
         this.backslashEscapes = backslashEscapes;
         this.table = Objects.requireNonNull(table, "table");
         this.columns = List.copyOf(columns);
         this.columnNames = result.columnNames(); // already immutable
         this.originalRows = result.rows();
+        this.marks = result.marks();
+        List<Integer> keys = new java.util.ArrayList<>();
+        for (int i = 0; i < columnNames.size(); i++) {
+            ColumnInfo info = columnNamed(columnNames.get(i));
+            if (info != null && info.primaryKey()) {
+                keys.add(i);
+            }
+        }
+        this.keyColumns = List.copyOf(keys);
     }
 
     /** The table the UPDATEs will target. */
@@ -113,13 +155,84 @@ public final class EditSession {
     }
 
     /**
+     * Whether this one cell accepts an edit: its column does
+     * ({@link #editableColumn}), every key cell of its row is the value
+     * the table stores, and so is the cell itself, unless it is SQL NULL
+     * (a NULL is replaced whole by whatever is typed). The table model
+     * asks this for {@code isCellEditable}.
+     */
+    public boolean editable(int row, int column) {
+        return editableColumn(column) && row >= 0 && row < originalRows.size()
+                && unshownKey(row) < 0 && !shownInPlace(row, column);
+    }
+
+    /**
+     * Why a cell whose column takes edits does not: the sentence for its
+     * tooltip, or null when the cell is editable or its column is not
+     * one that could be (the grid's own tooltip covers those).
+     */
+    public String readOnlyReason(int row, int column) {
+        if (!editableColumn(column) || row < 0 || row >= originalRows.size()) {
+            return null;
+        }
+        int key = unshownKey(row);
+        if (key >= 0) {
+            return Bundle.EditSession_keyNotShown(columnNames.get(key));
+        }
+        return shownInPlace(row, column) ? Bundle.EditSession_cellNotShown() : null;
+    }
+
+    /**
+     * The first key column whose cell in every row is not the stored
+     * value, or -1: when there is one, no row of this grid can be
+     * addressed, and the gate says so for the whole grid.
+     */
+    int keyNeverShown() {
+        if (originalRows.isEmpty()) {
+            return -1;
+        }
+        int first = -1;
+        for (int row = 0; row < originalRows.size(); row++) {
+            int key = unshownKey(row);
+            if (key < 0) {
+                return -1;
+            }
+            if (first < 0) {
+                first = key;
+            }
+        }
+        return first;
+    }
+
+    /** The first key column whose cell in this row is not the stored value, or -1. */
+    private int unshownKey(int row) {
+        for (int key : keyColumns) {
+            if (!marks.at(row, key).isValue()) {
+                return key;
+            }
+        }
+        return -1;
+    }
+
+    /** True when the cell shows a byte count or a cut-short text in its value's place. */
+    private boolean shownInPlace(int row, int column) {
+        CellMarks.Shown shown = marks.at(row, column);
+        return shown == CellMarks.Shown.BINARY || shown == CellMarks.Shown.TRUNCATED;
+    }
+
+    /**
      * Records that the user set the cell to {@code newValue}
      * ({@code null} is normalized to the grid's {@code "NULL"} text).
      * Setting a cell back to its original text clears its dirty state.
+     * A cell that takes no edit ({@link #editable}) keeps none: the grid
+     * never offers one, and nothing else may slip one in.
      */
     public void edit(int row, int column, String newValue) {
         Objects.checkIndex(row, originalRows.size());
         Objects.checkIndex(column, columnNames.size());
+        if (unshownKey(row) >= 0 || shownInPlace(row, column)) {
+            return;
+        }
         String normalized = newValue == null ? "NULL" : newValue;
         Cell cell = new Cell(row, column);
         if (normalized.equals(originalText(row, column))) {
@@ -203,11 +316,31 @@ public final class EditSession {
      * backend call.
      */
     public ApplyOutcome applyTo(DbBackend backend, List<String> shown) {
+        return applyTo(backend, shown, new ApplyTicket(""));
+    }
+
+    /**
+     * The same Apply for a window that can cancel it: {@code ticket} is
+     * this Apply's alone, and a Cancel asked of it at any moment since it
+     * was made stops the statements not yet sent
+     * ({@link ApplyTicket}). The ticket is told the backend, and told
+     * when there is an outcome.
+     */
+    public ApplyOutcome applyTo(DbBackend backend, List<String> shown, ApplyTicket ticket) {
+        ticket.runningOn(backend);
+        try {
+            return applyNow(backend, shown, ticket);
+        } finally {
+            ticket.reported();
+        }
+    }
+
+    private ApplyOutcome applyNow(DbBackend backend, List<String> shown, ApplyTicket ticket) {
         if (stale) {
             // nothing is run; what the earlier Apply left is still not known
             return new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL, Bundle.JdbcApply_cannotTell());
         }
-        ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes);
+        ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes, ticket::cancelled);
         if (outcome.state() == ApplyOutcome.State.REWRITE_NEEDED) {
             backslashEscapes = false;
         }
@@ -254,11 +387,6 @@ public final class EditSession {
     }
 
     private ColumnInfo columnNamed(String name) {
-        for (ColumnInfo column : columns) {
-            if (column.name().equalsIgnoreCase(name)) {
-                return column;
-            }
-        }
-        return null;
+        return Names.column(engine, columns, name);
     }
 }

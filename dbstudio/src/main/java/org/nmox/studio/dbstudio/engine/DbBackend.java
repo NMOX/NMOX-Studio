@@ -113,7 +113,42 @@ public interface DbBackend extends AutoCloseable {
      */
     default ApplyOutcome applyEdits(TableInfo table, List<String> statements,
             boolean writtenForBackslashEscapes) {
+        return applyEdits(table, statements, writtenForBackslashEscapes, () -> false);
+    }
+
+    /**
+     * The same Apply, with the Cancel that belongs to it.
+     *
+     * @param cancelled true once Cancel has been asked for THIS Apply, at
+     *                  any moment since its button was enabled
+     *                  ({@link ApplyTicket#cancelled}). It is asked before
+     *                  every statement and before the commit; {@link #cancel()}
+     *                  still interrupts the statement in flight
+     */
+    default ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled) {
         return ApplyOutcome.nothingChanged(Bundle.EditGate_documentEngine());
+    }
+
+    /**
+     * True when the connection is not DB Studio's own: a Services
+     * connection is the platform's one {@code java.sql.Connection}, and
+     * the SQL editor and the platform's data grid run statements on it
+     * without this backend's monitor. A grid on such a connection is
+     * read-only for in-grid edits, and the edit gate says why.
+     */
+    default boolean sharesConnection() {
+        return false;
+    }
+
+    /**
+     * PostgreSQL only: the name of a rule that runs INSTEAD of an UPDATE
+     * on the table, {@code ""} when it has none (and on every other
+     * engine), null when the catalog would not say. Asked by the edit
+     * gate when it arms a grid; one bounded read, off the EDT.
+     */
+    default String insteadOfUpdateRule(TableInfo table) {
+        return "";
     }
 
     /**
