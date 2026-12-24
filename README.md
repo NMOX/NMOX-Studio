@@ -10,11 +10,11 @@ Linux.
 [![Latest release](https://img.shields.io/github/v/release/NMOX/NMOX-Studio)](https://github.com/NMOX/NMOX-Studio/releases/latest)
 [![NetBeans Platform](https://img.shields.io/badge/NetBeans%20Platform-31-green.svg)](https://netbeans.apache.org/)
 
-![An Angular app started from the IDE: the project tree on the left, the app itself in the built-in Browser, the dev server's own output underneath, and the serving chip in the status line](docs/images/angular-serving.png)
+![The Task Rack on an Angular project: MAESTRO, REFLEX, CRATE, SURGE and SCOPE as hardware-styled devices with knobs, LEDs and LCDs](ui/src/main/release/website/shots/rack.png)
 
-*Press Run. The dev server starts, its output scrolls underneath, and the
-app opens in the built-in Browser, whose DevTools take you from an
-element to its line of source.*
+*The Task Rack. Install, build, test, serve and deploy are devices you can
+see. Cable one device's FAIL jack to another's trigger and the pipeline
+runs itself; the patch is a file beside your project.*
 
 **Install:**
 
@@ -52,8 +52,8 @@ in **[the questions page](docs/faq.md)**.
 
 | | |
 |---|---|
-| ![The editor on an Angular template: colour swatches on every oklch value, the file's outline in the Navigator, the running dev server's output below](ui/src/main/release/website/shots/editor.png) | ![The Task Rack on the same project: MAESTRO, REFLEX, CRATE, SURGE and SCOPE as hardware-styled devices with knobs, LEDs and LCDs](ui/src/main/release/website/shots/rack.png) |
-| ***An editor to work in.** 90 language grammars, language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***A task runner you can see.** Install, build, test, serve and deploy are devices on a rack. Cable one device's FAIL jack to another's trigger and the pipeline runs itself; the patch is a file beside your project.* |
+| ![The editor on an Angular template: colour swatches on every oklch value, the file's outline in the Navigator, the running dev server's output below](ui/src/main/release/website/shots/editor.png) | ![An Angular app started from the IDE: the project tree on the left, the app itself in the built-in Browser, the dev server's own output underneath, and the serving chip in the status line](docs/images/angular-serving.png) |
+| ***An editor to work in.** 90 language grammars, language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***Run it and look at it.** Press Run: the dev server starts, its output scrolls underneath, and the app opens in the built-in Browser, whose DevTools take you from an element on the page to the line of source that made it.* |
 
 ## Why this and not another IDE
 
