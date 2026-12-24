@@ -24,7 +24,7 @@ Sie **KEY…** auf der Frontplatte von KVASIR, um den Anbieter zu wählen und
 seinen Schlüssel im Schlüsselbund Ihres Systems abzulegen, oder
 exportieren Sie `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder
 `GEMINI_API_KEY`. Kein Schlüssel, kein Aufruf — jedes Gesicht sagt das
-ehrlich.
+ehrlich. Derselbe **KEY…**-Dialog nimmt statt eines gehosteten Anbieters auch einen eigenen Modellserver an (Ollama, LM Studio, alles OpenAI-Kompatible).
 
 ## Die vier Gesichter
 

@@ -21,7 +21,7 @@ Một khóa dùng cho cả bốn gương mặt — từ nhà cung cấp nào b�
 (Anthropic), ChatGPT (OpenAI) hoặc Gemini (Google). Nhấn **KEY…** trên mặt máy
 KVASIR để chọn nhà cung cấp và lưu khóa của họ vào chùm khóa của hệ điều hành,
 hoặc export `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` hay `GEMINI_API_KEY`. Không
-có khóa thì không có lời gọi — gương mặt nào cũng nói thật điều đó.
+có khóa thì không có lời gọi — gương mặt nào cũng nói thật điều đó. Cũng hộp thoại **KEY…** đó nhận cả máy chủ mô hình của riêng bạn (Ollama, LM Studio, bất kỳ máy chủ nào tương thích OpenAI) thay cho một nhà cung cấp được lưu trữ.
 
 ## Bốn gương mặt
 

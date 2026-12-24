@@ -69,7 +69,7 @@ Les mots qu’emploie NMOX Studio et qu’un autre IDE n’emploie pas, plus les
 <a id="ai"></a>
 ## IA
 
-**KVASIR** — Le nom des fonctions d’IA de NMOX Studio : demander, modifier, compléter, expliquer, rédiger un message de commit. Il fonctionne avec Claude, ChatGPT ou Gemini en utilisant votre propre clé d’API, rangée dans le trousseau du système. Chaque fonction demande votre consentement une fois et nomme exactement ce qu’elle enverra. Rien n’est envoyé tant que vous n’utilisez pas une fonction. Les versions plus anciennes l’appelaient ORACLE.
+**KVASIR** — Le nom des fonctions d’IA de NMOX Studio : demander, modifier, compléter, expliquer, rédiger un message de commit. Il fonctionne avec Claude, ChatGPT ou Gemini en utilisant votre propre clé d’API, rangée dans le trousseau du système. Il fonctionne aussi avec votre propre serveur de modèles (Ollama, LM Studio, tout serveur compatible OpenAI) à l’adresse que vous lui donnez. Chaque fonction demande votre consentement une fois et nomme exactement ce qu’elle enverra. Rien n’est envoyé tant que vous n’utilisez pas une fonction. Les versions plus anciennes l’appelaient ORACLE.
 
 **Agent Port** — **Outils ▸ Agent Port (MCP)…** donne à un agent d’IA qui tourne sur votre machine, comme un assistant de programmation, un accès en lecture seule à l’état de l’IDE par MCP : fichiers ouverts, diagnostics, exécutions, symboles. Il est en lecture seule par conception et n’écoute que sur votre propre machine. [Tutoriel](tutorials/agent-port.md).
 

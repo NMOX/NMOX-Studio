@@ -23,7 +23,7 @@ Una sola clave cubre las cuatro caras, del proveedor que elijas: Claude
 carátula de KVASIR para elegir el proveedor y guardar su clave en el
 llavero de tu sistema operativo, o exporta `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY` o `GEMINI_API_KEY`. Sin clave no hay llamada, y cada cara
-lo dice con honestidad.
+lo dice con honestidad. El mismo diálogo **KEY…** acepta también un servidor de modelos propio (Ollama, LM Studio, cualquiera compatible con OpenAI) en lugar de un proveedor alojado.
 
 ## Las cuatro caras
 

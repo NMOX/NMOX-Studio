@@ -177,6 +177,8 @@ KVASIR trả lời bằng ngôn ngữ mà NMOX Studio đang dùng.
 
 **Chọn AI của bạn, đặt khóa của bạn.** KVASIR làm việc với **Claude (Anthropic)**, **ChatGPT (OpenAI)** hoặc **Gemini (Google)** — khóa của bạn, lựa chọn của bạn. Nhấn **KEY…** để chọn nhà cung cấp và dán khóa của họ; lựa chọn được ghi nhớ, còn khóa chỉ sống trong chùm khóa của hệ điều hành. Các biến môi trường quen thuộc của từng nhà cung cấp cũng được đọc, và khóa đã lưu thắng khóa từ môi trường.
 
+**Hoặc máy chủ mô hình của riêng bạn.** Lựa chọn thứ tư trong cùng danh sách là máy chủ mô hình của riêng bạn (Ollama, LM Studio, bất kỳ máy chủ nào tương thích OpenAI): nhập địa chỉ của nó và tên mô hình. Không cần khóa, trừ khi máy chủ của bạn đòi. `http://` thường chỉ được chấp nhận cho chính máy này (`localhost`, `127.0.0.1`, `[::1]`); mọi máy chủ khác phải là `https://`. Sự đồng ý nêu tên máy chủ, và được hỏi lại khi địa chỉ đổi sang máy chủ khác.
+
 **KVASIR gửi đi những gì, và chỉ có vậy.** Lần đầu bạn nhấn EXPLAIN, một hộp thoại liệt kê đúng những gì sẽ rời khỏi máy bạn và những gì thì không; không có gì được gửi mà thiếu sự đồng ý ấy, và sự đồng ý được tính riêng cho từng nhà cung cấp. Sau một lần EXPLAIN thành công, nút **VIEW** mở câu trả lời như một cuộc trò chuyện — bạn có thể hỏi tiếp về đúng lần hỏng đó.
 
 **Hỏi KVASIR về mã của bạn.** Cũng chính trợ lý ấy với tới trình soạn thảo: chọn một đoạn mã rồi chọn **Hỏi KVASIR về vùng chọn…**, hoặc **Sửa bằng KVASIR…** để nói cần đổi gì và xem một bản trước và một bản sau trước khi bất cứ gì được áp dụng. **⌥⌘G** gợi ý ngay tại con trỏ bằng chữ mờ, chỉ chèn vào nếu bạn nhấn Tab, và dấu nhánh git có thể soạn giúp bạn lời nhắn commit.

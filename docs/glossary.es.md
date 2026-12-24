@@ -141,7 +141,7 @@ PRIMEROS PASOS.
 **KVASIR** — El nombre de las funciones de IA de NMOX Studio: Preguntar,
 Editar, Completar, Explicar y Redactar el mensaje de commit. Funciona con
 Claude, ChatGPT o Gemini usando tu propia clave de API, que se guarda en el
-llavero del sistema operativo. Cada función te pide consentimiento una vez
+llavero del sistema operativo. También funciona con un servidor de modelos propio (Ollama, LM Studio, cualquiera compatible con OpenAI) en la dirección que le des. Cada función te pide consentimiento una vez
 y nombra exactamente lo que enviará. No se envía nada hasta que usas una
 función. Las versiones anteriores lo llamaban ORACLE.
 

@@ -123,7 +123,7 @@ yang mendaftar setiap jendela, dan LANGKAH PERTAMA.
 
 **KVASIR** — Nama fitur-fitur AI NMOX Studio: bertanya, menyunting, melengkapi, menjelaskan,
 dan menyusun pesan komit. Ia bekerja dengan Claude, ChatGPT, atau Gemini memakai
-kunci API Anda sendiri, yang disimpan di gantungan kunci sistem operasi. Setiap
+kunci API Anda sendiri, yang disimpan di gantungan kunci sistem operasi. Ia juga bekerja dengan server model Anda sendiri (Ollama, LM Studio, apa pun yang kompatibel dengan OpenAI) di alamat yang Anda berikan. Setiap
 fitur meminta persetujuan Anda sekali dan menyebut persis apa yang akan dikirimnya.
 Tidak ada yang dikirim sampai Anda memakai sebuah fitur. Rilis-rilis sebelumnya
 menyebutnya ORACLE.

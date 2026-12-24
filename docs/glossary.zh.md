@@ -69,7 +69,7 @@ NMOX Studio 用而别的 IDE 不用的词，以及从 NetBeans 平台透出来�
 <a id="ai"></a>
 ## AI
 
-**KVASIR** — NMOX Studio 的 AI 功能的名字：询问、编辑、补全、解释、起草提交信息。它配合 Claude、ChatGPT 或 Gemini 工作，用的是你自己的 API 密钥，密钥存在操作系统的钥匙串里。每个功能都会先征求一次你的同意，并准确说出会发送什么。在你使用某个功能之前，什么都不会发送。早期版本叫它 ORACLE。
+**KVASIR** — NMOX Studio 的 AI 功能的名字：询问、编辑、补全、解释、起草提交信息。它配合 Claude、ChatGPT 或 Gemini 工作，用的是你自己的 API 密钥，密钥存在操作系统的钥匙串里。它也可以配合你自己的模型服务器（Ollama、LM Studio 或任何兼容 OpenAI 的服务器），地址由你填写。每个功能都会先征求一次你的同意，并准确说出会发送什么。在你使用某个功能之前，什么都不会发送。早期版本叫它 ORACLE。
 
 **Agent Port** — **工具 ▸ Agent Port (MCP)…** 让运行在你机器上的 AI 代理（例如编程助手）通过 MCP 只读地访问 IDE 的状态：打开的文件、诊断、运行、符号。它在设计上就是只读的，而且只在你自己的机器上监听。[教程](tutorials/agent-port.md)。
 

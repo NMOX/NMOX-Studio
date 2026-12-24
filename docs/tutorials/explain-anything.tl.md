@@ -24,7 +24,7 @@ pinili: Claude (Anthropic), ChatGPT (OpenAI) o Gemini (Google). Pindutin ang
 **KEY…** sa faceplate ng KVASIR para piliin ang provider at iimbak ang key
 nito sa keychain ng iyong OS, o i-export ang `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY` o `GEMINI_API_KEY`. Walang key, walang call — tapat na
-sinasabi ito ng bawat mukha.
+sinasabi ito ng bawat mukha. Tumatanggap din ang parehong dialog na **KEY…** ng sarili mong model server (Ollama, LM Studio, anumang compatible sa OpenAI) kapalit ng naka-host na provider.
 
 ## Ang apat na mukha
 

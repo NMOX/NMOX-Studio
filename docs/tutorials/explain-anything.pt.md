@@ -23,7 +23,7 @@ Uma chave cobre as quatro faces — do provedor que você escolher: Claude
 frontal do KVASIR para escolher o provedor e guardar a chave dele no
 chaveiro do sistema operacional, ou exporte `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY` ou `GEMINI_API_KEY`. Sem chave, sem chamada — e toda face
-diz isso com honestidade.
+diz isso com honestidade. A mesma caixa **KEY…** também aceita um servidor de modelos seu (Ollama, LM Studio, qualquer um compatível com OpenAI) no lugar de um provedor hospedado.
 
 ## As quatro faces
 

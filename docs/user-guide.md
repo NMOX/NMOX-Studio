@@ -574,9 +574,10 @@ Press **KEY…**, pick it, and fill in three fields:
 The key field is optional here. Type one only if your server asks for
 one; it goes to the OS keychain like the others, there is no environment
 variable for it, and with none stored no `Authorization` header is sent
-at all. A key is kept for the host and port it was saved for: point the
-address at another server and the key is not sent there until you enter
-it again. A key that an HTTP header cannot carry (a space in the middle,
+at all. A key is kept for the scheme, host and port it was saved for:
+point the address at another server, or at the same server over
+`http://` where it was `https://`, and the key is not sent there until
+you enter it again. A key that an HTTP header cannot carry (a space in the middle,
 or a character that is not plain ASCII, which a copy from a web page can
 leave invisibly) is refused as you type it, with the reason and without
 the key; that holds for the three hosted providers too.
@@ -618,12 +619,22 @@ When the sentence is longer than the display, **VIEW** shows all of it.
 **Stopping an ask.** Press **EXPLAIN** again while the device is
 consulting and the request is stopped: the connection is closed and the
 device is free for the next press. The display says how while it waits.
-This works for every provider.
+Closing an Ask KVASIR window (the editor's, or the one **VIEW** opens)
+while it says Thinking… stops its request the same way, and pressing
+**Complete with KVASIR** again stops the completion still out and asks
+for the new one. **Edit with KVASIR…** and **Draft Commit Message with
+KVASIR…** cannot be stopped: while they wait they are one line in the
+status bar with no window to close, and they end with the answer or at
+the deadline (thirty seconds for a hosted provider, five minutes for
+your own model server). All of this holds for every provider.
 
 If a model spends its whole answer thinking (a block of `<think>` that
-never ends, or reasoning with no answer after it), KVASIR says so and
-suggests raising the model's token limit, rather than showing an empty
-answer. If you change the address while a model is still answering, the
+never ends, or reasoning with no answer after it), KVASIR says so rather
+than showing an empty answer. The sentence names the limit in force,
+which is this app's own: every request asks for at most 4,096 tokens,
+thinking included, so the remedy is a model that answers directly, or
+turning its thinking off on the server. An answer longer than 8 MB is
+refused whole, with a sentence saying so. If you change the address while a model is still answering, the
 answer is shown with a line saying which server it came from; that line
 is KVASIR's, and is not sent back to the model with your follow-ups.
 
@@ -637,8 +648,10 @@ The display is a glance, for every provider: it shows the answer as plain
 text, without the model's markdown marks (the `**` around a label, a
 heading's `#`, the ticks around code), and when the answer is written as
 labelled parts it shows the first sentence of each, so that `Diagnosis:`
-and `Fix:` are both on the glass. **VIEW**, the conversation, History and
-Copy keep the answer exactly as the model wrote it. A row too long for
+and `Fix:` are both on the glass. **VIEW**, and the conversation window
+it opens, keep the answer as the model wrote it; a turn longer than
+100,000 characters is shown as its first 100,000, with a line saying how
+many were left out. A row too long for
 the display ends in an ellipsis, and hovering shows the whole row as
 plain text: an answer written as HTML is shown as the characters it is,
 never rendered, and nothing in it is fetched.
@@ -649,9 +662,12 @@ output to an external service is a choice only you can make. The dialog
 names the vendor that will receive it, and the consent is **per
 provider** — a yes given for Anthropic is not a yes for Google or OpenAI;
 switching providers asks once more. For your own model server the dialog
-names its host and port and says whether that is this machine, and the
-yes is for that host and port: change the address to another server and
-KVASIR asks again. It sends **only**:
+names its host and port and says where that is: this machine for
+`localhost`, `127.x.x.x` or `[::1]`, and for any other address a server
+"which this app cannot tell is this machine" (the name is not looked up
+to find out). The yes is for that scheme, host and port: change the
+address to another server, or the same one between `https://` and
+`http://`, and KVASIR asks again. It sends **only**:
 
 - the failing command (e.g. `npm test`);
 - its exit code;
@@ -667,6 +683,10 @@ press the button.
 
 If the network is down, the key is wrong, or the model declines, KVASIR
 says so plainly on its display — it never fails silently and never crashes.
+A fault inside NMOX Studio itself is said as one too, and says which
+side of the send it fell on: `A FAULT IN THIS APP — NOTHING WAS SENT`,
+or `A FAULT IN THIS APP — THE ANSWER COULD NOT BE READ`. It is not
+reported as being offline.
 
 **Keep asking.** After a successful EXPLAIN, the **VIEW** button opens
 the diagnosis as a conversation: ask follow-ups about the same failure

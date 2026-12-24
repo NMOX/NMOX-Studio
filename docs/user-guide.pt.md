@@ -177,6 +177,8 @@ O KVASIR responde no idioma configurado no NMOX Studio.
 
 **Escolha sua IA, ponha sua chave.** O KVASIR funciona com **Claude (Anthropic)**, **ChatGPT (OpenAI)** ou **Gemini (Google)** — sua chave, sua escolha. Aperte **KEY…** para escolher o provedor e colar a chave dele; a escolha fica lembrada e a chave mora só no chaveiro do sistema operacional. As variáveis de ambiente usuais de cada provedor também são lidas, e uma chave guardada vence uma do ambiente.
 
+**Ou o seu próprio servidor de modelos.** A quarta opção da mesma lista é um servidor de modelos seu (Ollama, LM Studio, qualquer um compatível com OpenAI): informe o endereço dele e o nome de um modelo. Não é preciso chave, a menos que o seu servidor peça uma. O `http://` simples só é aceito para esta máquina (`localhost`, `127.0.0.1`, `[::1]`); qualquer outro host precisa ser `https://`. O consentimento nomeia o servidor, e é pedido de novo quando o endereço muda para outro.
+
 **O que o KVASIR envia — e é tudo o que ele envia.** Na primeira vez que você aperta EXPLAIN, uma caixa de diálogo lista exatamente o que vai sair da sua máquina e o que não vai; nada é enviado sem esse consentimento, e o consentimento vale por provedor. Depois de um EXPLAIN bem-sucedido, o botão **VIEW** abre a resposta como uma conversa — dá para continuar perguntando sobre a mesma falha.
 
 **Pergunte ao KVASIR sobre o seu código.** O mesmo assistente alcança o editor: selecione um trecho e escolha **Perguntar ao KVASIR sobre a seleção…**, ou **Editar com o KVASIR…** para dizer o que mudar e ver um antes e um depois antes de aplicar qualquer coisa. **⌥⌘G** completa no cursor com texto fantasma que só entra se você apertar Tab, e o indicador de ramo do git pode redigir a sua mensagem de commit.

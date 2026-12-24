@@ -351,10 +351,13 @@ TypeScript 7.0.2 (`scripts/probes/tsc-lsp-trust`); `PullDiagnosticsTest`,
 `TsNativeTest`.
 
 ## 🤖 The AI faces
-**Your AI, your key.** KVASIR speaks three wires — Claude (Anthropic),
-ChatGPT (OpenAI) and Gemini (Google); pick one with **KEY…** on the
+**Your AI, your key.** KVASIR speaks four wires — Claude (Anthropic),
+ChatGPT (OpenAI), Gemini (Google), and a model server of your own at an
+address you type (Ollama, LM Studio, anything OpenAI-compatible; plain
+`http://` only for this machine); pick one with **KEY…** on the
 device or in Options ▸ Rack & Cloud, and every face below follows.
-Consent is granted per provider; keys never cross providers.
+Consent is granted per provider, and for your own server per scheme,
+host and port; keys never cross providers.
 **Ask KVASIR** — select code in any editor, right-click, and hold a
 conversation about it; follow-ups carry the full history. **Edit with
 KVASIR** — say what to change and approve the rewrite in a before/after

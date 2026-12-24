@@ -177,6 +177,8 @@ KVASIR menjawab dalam bahasa yang dipilih untuk NMOX Studio.
 
 **Pilih AI Anda, pasang kunci Anda.** KVASIR bekerja dengan **Claude (Anthropic)**, **ChatGPT (OpenAI)** atau **Gemini (Google)** — kunci Anda, pilihan Anda. Tekan **KEY…** untuk memilih penyedia dan menempelkan kuncinya; pilihannya diingat, dan kuncinya hanya tinggal di gantungan kunci sistem operasi. Variabel lingkungan yang lazim bagi tiap penyedia juga dibaca, dan kunci yang tersimpan mengalahkan kunci dari lingkungan.
 
+**Atau server model Anda sendiri.** Pilihan keempat di daftar yang sama adalah server model Anda sendiri (Ollama, LM Studio, apa pun yang kompatibel dengan OpenAI): isi alamatnya dan nama modelnya. Kunci tidak diperlukan kecuali server Anda memintanya. `http://` biasa hanya diterima untuk mesin ini (`localhost`, `127.0.0.1`, `[::1]`); host lain harus `https://`. Persetujuannya menyebut server itu, dan diminta lagi saat alamatnya berganti ke server lain.
+
 **Apa yang KVASIR kirim, dan itu seluruhnya.** Pertama kali Anda menekan EXPLAIN, sebuah dialog merinci persis apa yang akan meninggalkan mesin Anda dan apa yang tidak; tidak ada yang dikirim tanpa persetujuan itu, dan persetujuannya berlaku per penyedia. Setelah EXPLAIN yang berhasil, tombol **VIEW** membuka jawabannya sebagai percakapan — Anda bisa terus bertanya tentang kegagalan yang sama.
 
 **Tanyakan kode Anda kepada KVASIR.** Asisten yang sama menjangkau penyunting: pilih kode lalu pilih **Tanya KVASIR tentang pilihan…**, atau **Sunting dengan KVASIR…** untuk mengatakan apa yang harus diubah dan melihat sebelum dan sesudahnya sebelum apa pun diterapkan. **⌥⌘G** melengkapi di kursor dengan teks bayangan yang hanya masuk bila Anda menekan Tab, dan tanda cabang git dapat menyusun pesan komit Anda.
