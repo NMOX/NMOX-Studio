@@ -67,6 +67,12 @@ public final class DbClient implements DbBackend {
     private Connection connection;           // guarded by this
     /** {@link #connection} as {@link #isOpen()} reads it without the monitor. */
     private volatile Connection liveConnection;
+    /**
+     * Which dial {@link #connection} is ({@link SessionIds}): a new number
+     * each time {@link #open()} connects, NONE while there is none.
+     * Written under the monitor, read without it.
+     */
+    private volatile long session = SessionIds.NONE;
     /** Cancellation seam shared with {@link JdbcCore}; fired by {@link #cancel()}. */
     private final JdbcCore.CancelHook cancelHook = new JdbcCore.CancelHook();
 
@@ -137,12 +143,20 @@ public final class DbClient implements DbBackend {
             Class.forName(spec.engine().driverClass());
             connection = DriverManager.getConnection(urlWithConnectTimeout(), credentials());
             liveConnection = connection;
+            session = SessionIds.next(); // another dial is another session, whatever it is called
             return null;
         } catch (Exception e) {
             connection = null;
             liveConnection = null;
+            session = SessionIds.NONE;
             return MissingPassword.explain(spec, password, humanize(e));
         }
+    }
+
+    /** See {@link DbBackend#session()}. Not synchronized, like {@link #isOpen()}. */
+    @Override
+    public long session() {
+        return session;
     }
 
     /**
@@ -168,6 +182,7 @@ public final class DbClient implements DbBackend {
     public synchronized void close() {
         if (connection != null) {
             liveConnection = null;
+            session = SessionIds.NONE;
             try {
                 connection.close();
             } catch (SQLException e) {
@@ -239,13 +254,21 @@ public final class DbClient implements DbBackend {
      * transaction, and the outcome says so: the next call opens a new one,
      * and whatever was SET in the old session is gone with it (measured: a
      * typed {@code search_path}).
+     *
+     * <p><b>This never dials.</b> It did, through {@link #open()}, and so
+     * the second Apply of a grid ran on a connection the grid had not been
+     * read on: without the time zone its key was shown in, without the
+     * temporary table it showed (third review of 3.14; the cases are in
+     * {@link SessionIds}). The statements run on the session the grid was
+     * read on, or the answer is {@link ApplyOutcome.State#SESSION_GONE}.
+     * An outcome that closed the connection says so in
+     * {@link ApplyOutcome#sessionEnded}, and the grid is done with too.
      */
     @Override
     public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
-            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled) {
-        String openError = open();
-        if (openError != null) {
-            return ApplyOutcome.nothingChanged(Bundle.DbClient_couldNotOpen(openError));
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
+        if (readOn == SessionIds.NONE || readOn != session || !isOpenLocked()) {
+            return ApplyOutcome.sessionGone(Bundle.EditSession_sessionGone());
         }
         JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements,
                 writtenForBackslashEscapes, cancelHook, cancelled);
@@ -253,8 +276,28 @@ public final class DbClient implements DbBackend {
             return ran.outcome();
         }
         dropConnection();
-        return new ApplyOutcome(ran.outcome().state(),
-                ran.outcome().message() + " " + Bundle.DbClient_connectionDropped());
+        return ran.outcome().andSessionEnded(Bundle.DbClient_connectionDropped());
+    }
+
+    /**
+     * Apply for a caller that holds no grid, and so has no session to be
+     * held to: the tests of the rule itself. Opens the connection when
+     * there is none and applies on it. Not the window's road, and not
+     * public: {@code DbStudioSafetyGateTest} holds the window and
+     * {@link EditSession} to the one above.
+     */
+    synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled) {
+        String openError = open();
+        if (openError != null) {
+            return ApplyOutcome.nothingChanged(Bundle.DbClient_couldNotOpen(openError));
+        }
+        return applyEdits(table, statements, writtenForBackslashEscapes, cancelled, session);
+    }
+
+    /** The same, with no Cancel. */
+    ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes) {
+        return applyEdits(table, statements, writtenForBackslashEscapes, () -> false);
     }
 
     /** See {@link DbBackend#insteadOfUpdateRule}: PostgreSQL only, null when it will not open. */
@@ -266,12 +309,19 @@ public final class DbClient implements DbBackend {
         return open() == null ? JdbcCore.insteadOfUpdateRule(connection, table) : null;
     }
 
-    /** See {@link DbBackend#engineWithoutTransactions}: MySQL and MariaDB only, null when it will not open. */
+    /**
+     * See {@link DbBackend#undo}: a question for MySQL and MariaDB only.
+     * A connection that will not open has not read the engine, and says
+     * so: UNKNOWN, not "whole".
+     */
     @Override
-    public synchronized String engineWithoutTransactions(TableInfo table) {
+    public synchronized Undo undo(TableInfo table) {
         boolean mySqlFamily = spec.engine() == DbEngine.MYSQL || spec.engine() == DbEngine.MARIADB;
-        return mySqlFamily && table != null && open() == null
-                ? JdbcCore.engineWithoutTransactions(connection, table) : null;
+        if (!mySqlFamily || table == null) {
+            return Undo.WHOLE;
+        }
+        return open() == null ? Undo.of(JdbcCore.tableEngine(connection, table))
+                : new Undo(Undo.Promise.UNKNOWN, "");
     }
 
     /** Closes the held connection and keeps the password, so the next {@link #open()} dials again. */
@@ -279,6 +329,7 @@ public final class DbClient implements DbBackend {
         Connection dropped = connection;
         connection = null;
         liveConnection = null;
+        session = SessionIds.NONE;
         if (dropped != null) {
             try {
                 dropped.close();
@@ -309,7 +360,10 @@ public final class DbClient implements DbBackend {
                     Bundle.DbClient_couldNotOpen(openError)));
             return results;
         }
-        return JdbcCore.runStatements(connection, statements, rowLimit, cancelHook);
+        // every result says which dial read it: a grid is edited on that one only
+        long readOn = session;
+        return JdbcCore.runStatements(connection, statements, rowLimit, cancelHook).stream()
+                .map(result -> result.onSession(readOn)).toList();
     }
 
     /** {@link DbBackend}'s name for {@link #runScript}. */

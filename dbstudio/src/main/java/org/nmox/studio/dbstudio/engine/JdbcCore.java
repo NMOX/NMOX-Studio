@@ -65,7 +65,39 @@ final class JdbcCore {
      */
     static final class CancelHook {
 
+        /**
+         * The statement a Cancel would interrupt. Parked and taken back
+         * under {@link #boundary} ({@link #park}, {@link #unpark}); read
+         * by {@link #cancel()} under it too.
+         */
         private volatile Statement inFlight;
+
+        /**
+         * Held by a Cancel for as long as its interrupt is on its way to
+         * the server, and taken for an instant by the executing thread
+         * each time a statement begins or has ended.
+         *
+         * <p><b>Why.</b> A Cancel on MySQL and MariaDB is not aimed at a
+         * statement. MariaDB Connector/J 4.0.0 opens a second connection
+         * and sends {@code KILL QUERY <thread>}, which kills whatever the
+         * session is running when it ARRIVES, and it sends it for every
+         * {@code Statement.cancel()}, with a query in flight or not (read
+         * from its bytecode: {@code Statement.cancel} calls
+         * {@code Connection.cancelCurrentQuery} whatever
+         * {@code tryLock} answered). Opening that connection took 0.2 to
+         * 1 ms here; by then the cancelled statement had come back, the
+         * Apply had rolled back and returned, and the kill landed in the
+         * NEXT Apply's first questions (the server's general log,
+         * 2026-12-24, MySQL 8.4: {@code UPDATE}, {@code ROLLBACK},
+         * {@code set autocommit=1}, {@code SELECT @@autocommit}, then the
+         * other connection's {@code KILL QUERY}, in that order). That
+         * Apply was refused as "already inside a transaction" when it was
+         * not: 9 of 16,500 cancelled rounds on MySQL, 4 of 6,500 on
+         * MariaDB. So the executing thread does not leave a statement
+         * while a Cancel for it is still being delivered: the kill has
+         * been answered by the server before anything else is sent.
+         */
+        private final Object boundary = new Object();
 
         /**
          * True from a {@link #cancel()} until the next {@link #arm()}.
@@ -85,19 +117,41 @@ final class JdbcCore {
             return cancelRequested;
         }
 
+        /** The executing thread: this statement is the one a Cancel interrupts from now on. */
+        void park(Statement statement) {
+            synchronized (boundary) {
+                inFlight = statement;
+            }
+        }
+
+        /**
+         * The executing thread: the statement has come back. Waits out a
+         * Cancel that is still being delivered ({@link #boundary}), so
+         * that what is sent next cannot be what it kills.
+         */
+        void unpark() {
+            synchronized (boundary) {
+                inFlight = null;
+            }
+        }
+
         /**
          * Cancels the statement currently executing, if any; a no-op
-         * otherwise. Deliberately lock-free so it can fire while the
-         * backend's monitor is held by the running script.
+         * otherwise. It never takes the backend's monitor, so it can fire
+         * while the running script holds that; the lock it does take is
+         * its own, and the executing thread holds it only for the instant
+         * a statement begins or ends.
          */
         void cancel() {
             cancelRequested = true;
-            Statement running = inFlight;
-            if (running != null) {
-                try {
-                    running.cancel();
-                } catch (SQLException e) {
-                    LOG.log(Level.FINE, "cancel failed", e);
+            synchronized (boundary) {
+                Statement running = inFlight;
+                if (running != null) {
+                    try {
+                        running.cancel();
+                    } catch (SQLException | RuntimeException e) {
+                        LOG.log(Level.FINE, "cancel failed", e);
+                    }
                 }
             }
         }
@@ -330,20 +384,40 @@ final class JdbcCore {
      * Whether the name is a temporary table in THIS session right now,
      * which is the table a query on the name reads. The server's own DDL
      * is the only place that says so on MySQL 8.4, where a temporary table
-     * is in no catalog. Any refusal reads as "no".
+     * is in no catalog. Any refusal reads as "no" here, where the answer
+     * only chooses how the columns are read; {@link #temporaryNow} keeps
+     * the three answers apart for the one caller that must.
      */
     private static boolean isTemporaryNow(Connection connection, TableInfo table) {
-        return isTemporaryDdl(showCreateTable(connection, table));
+        return temporaryNow(connection, table).yes();
     }
 
-    /** The server's own DDL for a MySQL or MariaDB table; null when it would not say. */
-    private static String showCreateTable(Connection connection, TableInfo table) {
+    /** MySQL's and MariaDB's ER_TABLEACCESS_DENIED_ERROR. */
+    private static final int TABLE_ACCESS_DENIED = 1142;
+
+    /**
+     * Whether the name is a temporary table in this session: YES when the
+     * server's DDL for it begins {@code CREATE TEMPORARY TABLE}, NO when
+     * it begins otherwise, and UNKNOWN when the server would not print it.
+     *
+     * <p>One refusal is an answer. An account without the SHOW privilege
+     * on the table is refused with error 1142, and the same account is
+     * shown the DDL of a temporary table of that name, because a
+     * temporary table belongs to the session that made it (measured on
+     * 2026-12-24, MariaDB 11.8 and MySQL 8.4, an account holding only
+     * column grants and CREATE TEMPORARY TABLES). So 1142 is NO.
+     */
+    static Answer temporaryNow(Connection connection, TableInfo table) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SHOW CREATE TABLE " + mySqlName(table))) {
-            return rs.next() && rs.getMetaData().getColumnCount() >= 2 ? rs.getString(2) : null;
-        } catch (SQLException | RuntimeException e) {
+            String ddl = rs.next() && rs.getMetaData().getColumnCount() >= 2 ? rs.getString(2) : null;
+            return ddl == null ? Answer.UNKNOWN : Answer.of(isTemporaryDdl(ddl));
+        } catch (SQLException e) {
             LOG.log(Level.FINE, "SHOW CREATE TABLE refused for " + table.name(), e);
-            return null;
+            return e.getErrorCode() == TABLE_ACCESS_DENIED ? Answer.NO : Answer.UNKNOWN;
+        } catch (RuntimeException e) {
+            LOG.log(Level.FINE, "SHOW CREATE TABLE would not answer for " + table.name(), e);
+            return Answer.UNKNOWN;
         }
     }
 
@@ -352,75 +426,116 @@ final class JdbcCore {
         return ddl != null && ddl.stripLeading().toUpperCase(Locale.ROOT).startsWith("CREATE TEMPORARY TABLE");
     }
 
-    /** The table options line of the DDL both servers print: {@code ) ENGINE=InnoDB DEFAULT CHARSET=…}. */
-    private static final java.util.regex.Pattern DDL_ENGINE = java.util.regex.Pattern.compile(
-            "^\\)\\s*ENGINE\\s*=\\s*([A-Za-z0-9_]{1,64})", java.util.regex.Pattern.MULTILINE);
-
     /**
-     * The storage engine a MySQL or MariaDB table's DDL names, or null
-     * when it names none. Only the line that closes the column list is
-     * read, so {@code ENGINE=} inside a column's comment, or the
-     * per-partition {@code ENGINE = …} both servers print further down,
-     * is not taken for the table's.
-     */
-    static String ddlEngine(String ddl) {
-        if (ddl == null) {
-            return null;
-        }
-        java.util.regex.Matcher m = DDL_ENGINE.matcher(ddl);
-        return m.find() ? m.group(1) : null;
-    }
-
-    /**
-     * The name of the table's storage engine when the SERVER says that
-     * engine has no transactions (MyISAM, MEMORY, Aria, CSV, ARCHIVE …),
-     * else null: the engine is transactional, or the server would not say.
-     * A rollback does nothing to such a table, so Apply cannot promise
-     * that a refused statement changed nothing ({@link JdbcApply}).
+     * A MySQL or MariaDB table's storage engine, and whether a ROLLBACK
+     * undoes what was written to it.
      *
-     * <p>The engine comes from the DDL {@link #isTemporaryNow} already
-     * reads, because a temporary table is in no catalog; whether it has
-     * transactions comes from {@code information_schema.ENGINES}, which
-     * both servers answer for every account. Two round trips, of MySQL
-     * and MariaDB only. Ran green on 2026-12-23 against MariaDB 11.8 and
-     * MySQL 8.4 ({@code MySqlFamilyLive}): MyISAM, MEMORY and CSV are
-     * named on both, Aria on MariaDB and ARCHIVE on MySQL (each server has
-     * only one of those two), InnoDB is not, and an {@code ENGINE=} after
-     * a line break inside a column or table comment is not taken for the
-     * table's: both servers print that line break as {@code \n}.
+     * @param name          the engine as the catalog names it; empty when
+     *                      it could not be read
+     * @param transactional YES for an engine DB Studio has seen roll back,
+     *                      NO for one the server says has no transactions,
+     *                      UNKNOWN for everything else
      */
-    static String engineWithoutTransactions(Connection connection, TableInfo table) {
-        TableEngine engine = tableEngine(connection, table);
-        return engine != null && !engine.transactional() ? engine.name() : null;
-    }
+    record TableEngine(String name, Answer transactional) {
 
-    /** A MySQL or MariaDB table's storage engine, and what the server says of it. */
-    record TableEngine(String name, boolean transactional) {
+        /** The engine nobody could name. */
+        static final TableEngine UNREAD = new TableEngine("", Answer.UNKNOWN);
+
+        TableEngine {
+            name = name == null ? "" : name;
+            transactional = transactional == null ? Answer.UNKNOWN : transactional;
+        }
     }
 
     /**
-     * The table's storage engine and whether the server says it has
-     * transactions; null when the DDL names no engine (a view), or the
-     * server would not say, or says neither YES nor NO.
+     * The one engine a rollback is known to undo: every round of the
+     * live suites and of the reviews' hammers (some 48,500 cancelled,
+     * failed and refused Applies on MariaDB 11.8 and MySQL 8.4) ran on
+     * InnoDB and none left a row behind. No other engine that
+     * {@code information_schema.ENGINES} calls transactional was there to
+     * be proved (MariaDB lists SEQUENCE, which holds no rows to edit), so
+     * none is named.
+     */
+    private static final String KNOWN_TRANSACTIONAL = "InnoDB";
+
+    /** The most rows the catalog is read for one table's engine: the table, and a temporary one over it. */
+    private static final int MAX_ENGINE_ROWS = 8;
+
+    /**
+     * The storage engine of the table a statement on this name writes
+     * to, and whether a rollback undoes it. Never null, and never a
+     * guess: an engine that could not be read is {@link TableEngine#UNREAD},
+     * which {@link JdbcApply} treats as "a rollback may undo nothing".
+     *
+     * <p>Until the third review the engine was the word after
+     * {@code ) ENGINE=} in {@code SHOW CREATE TABLE}, and an unreadable
+     * one was taken for transactional. Both were wrong, measured: an
+     * account holding only column grants is refused that statement
+     * (error 1142) and its MyISAM table read as one a rollback undoes;
+     * and a column named <code>x\n) ENGINE=InnoDB</code> is printed by
+     * both servers with its line break as it is, so the pattern read
+     * InnoDB off a MyISAM table. The catalog is asked instead, with the
+     * database and the name bound:
+     * <ul>
+     *   <li>{@code information_schema.TABLES} answers the column-grants
+     *       account on both servers. The name is compared exactly here as
+     *       well as by the server, and exactly one base table must
+     *       answer.</li>
+     *   <li>A temporary table hides the real one of its name. MariaDB
+     *       lists it there as {@code TEMPORARY}, beside the real table;
+     *       MySQL 8.4 lists only the real one. So {@link #temporaryNow}
+     *       is asked first, and for a temporary table only a row that
+     *       says {@code TEMPORARY} is taken: on MySQL there is none, and
+     *       the engine is unread.</li>
+     *   <li>{@code InnoDB} is transactional. Any other engine is asked of
+     *       {@code information_schema.ENGINES}: NO there is NO, and YES
+     *       there is still UNKNOWN (see {@link #KNOWN_TRANSACTIONAL}).</li>
+     * </ul>
+     * Three round trips at most, of MySQL and MariaDB only.
      */
     static TableEngine tableEngine(Connection connection, TableInfo table) {
-        String engine = ddlEngine(showCreateTable(connection, table));
-        if (engine == null) {
-            return null;
+        Answer temporary = temporaryNow(connection, table);
+        if (!temporary.known()) {
+            return TableEngine.UNREAD;
+        }
+        String database = blankToNull(table.catalog()) != null ? table.catalog() : blankToNull(table.schema());
+        String engine = null;
+        int answers = 0;
+        try (java.sql.PreparedStatement ps = connection.prepareStatement(
+                "SELECT TABLE_NAME, TABLE_TYPE, ENGINE FROM information_schema.TABLES"
+                + " WHERE TABLE_SCHEMA = COALESCE(?, DATABASE()) AND TABLE_NAME = ?")) {
+            ps.setString(1, database);
+            ps.setString(2, table.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                for (int seen = 0; rs.next() && seen < MAX_ENGINE_ROWS; seen++) {
+                    boolean listedTemporary = "TEMPORARY".equalsIgnoreCase(nz(rs.getString(2)).trim());
+                    if (!table.name().equals(rs.getString(1)) || listedTemporary != temporary.yes()) {
+                        continue;
+                    }
+                    answers++;
+                    engine = blankToNull(nz(rs.getString(3)).trim());
+                }
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "information_schema.TABLES was not readable for " + table.name(), e);
+            return TableEngine.UNREAD;
+        }
+        if (answers != 1 || engine == null) {
+            return TableEngine.UNREAD; // a view has no engine; two answers are no answer
+        }
+        if (KNOWN_TRANSACTIONAL.equalsIgnoreCase(engine)) {
+            return new TableEngine(engine, Answer.YES);
         }
         try (java.sql.PreparedStatement ps = connection.prepareStatement(
                 "SELECT TRANSACTIONS FROM information_schema.ENGINES WHERE ENGINE = ?")) {
             ps.setString(1, engine);
             try (ResultSet rs = ps.executeQuery()) {
                 String says = rs.next() ? nz(rs.getString(1)).trim() : "";
-                if ("YES".equalsIgnoreCase(says)) {
-                    return new TableEngine(engine, true);
-                }
-                return "NO".equalsIgnoreCase(says) ? new TableEngine(engine, false) : null;
+                return new TableEngine(engine, "NO".equalsIgnoreCase(says) ? Answer.NO : Answer.UNKNOWN);
             }
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "information_schema.ENGINES was not readable", e);
-            return null;
+            return new TableEngine(engine, Answer.UNKNOWN);
         }
     }
 
@@ -821,15 +936,18 @@ final class JdbcCore {
      */
     static EditRun executeEdit(Connection connection, String sql, CancelHook hook) throws SQLException {
         try (Statement st = connection.createStatement()) {
-            hook.inFlight = st;
-            if (st.execute(sql)) {
-                return new EditRun(true, -1, false);
+            hook.park(st);
+            try {
+                if (st.execute(sql)) {
+                    return new EditRun(true, -1, false, List.of());
+                }
+                int count = st.getUpdateCount();
+                List<Warned> warned = warnings(st);
+                boolean more = st.getMoreResults() || st.getUpdateCount() != -1;
+                return new EditRun(false, count, more, warned);
+            } finally {
+                hook.unpark();
             }
-            int count = st.getUpdateCount();
-            boolean more = st.getMoreResults() || st.getUpdateCount() != -1;
-            return new EditRun(false, count, more);
-        } finally {
-            hook.inFlight = null;
         }
     }
 
@@ -1166,7 +1284,7 @@ final class JdbcCore {
         long start = System.nanoTime();
         int limit = rowLimit <= 0 ? Integer.MAX_VALUE : rowLimit;
         try (Statement st = connection.createStatement()) {
-            hook.inFlight = st;
+            hook.park(st);
             boolean producedResultSet = st.execute(statementSql);
             if (!producedResultSet) {
                 return new QueryResult(List.of(), List.of(), 0, st.getUpdateCount(),
@@ -1209,7 +1327,7 @@ final class JdbcCore {
             // verified -- from a SQLite file (review of 3.9.0)
             return errorResult(statementSql, elapsedMs(start), message(e));
         } finally {
-            hook.inFlight = null;
+            hook.unpark();
         }
     }
 

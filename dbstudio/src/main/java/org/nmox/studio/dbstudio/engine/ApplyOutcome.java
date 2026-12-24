@@ -16,15 +16,24 @@ import java.util.Objects;
  * its own title and its own advice ({@code ApplyReport}), and after the
  * last two the grid is out of date ({@link EditSession#stale()}).
  *
- * @param state   which of the five it was
- * @param message the sentence for the status line. When
- *                {@link State#APPLIED} it is empty, except for the one
- *                thing that can go wrong after a commit: the connection
- *                would not go back into autocommit
+ * <p>A sixth came with the third review: nothing was run, because the
+ * connection the grid was read on is no longer the backend's. And any of
+ * the others can END that connection (Apply could not vouch for it, and
+ * DB Studio closed it): {@link #sessionEnded}. Either way the grid takes
+ * no more edits, since the next connection is another session.
+ *
+ * @param state        which of the six it was
+ * @param message      the sentence for the status line. When
+ *                     {@link State#APPLIED} it is empty, except for the
+ *                     one thing that can go wrong after a commit: the
+ *                     connection would not go back into autocommit
+ * @param sessionEnded true when the session the grid was read on is gone:
+ *                     it was not there to apply on, or this Apply's
+ *                     backend closed it afterwards
  */
-public record ApplyOutcome(State state, String message) {
+public record ApplyOutcome(State state, String message, boolean sessionEnded) {
 
-    /** The five things an Apply can have done. */
+    /** The six things an Apply can have done. */
     public enum State {
         /** Every statement changed exactly one row, and the transaction was committed. */
         APPLIED,
@@ -56,7 +65,13 @@ public record ApplyOutcome(State state, String message) {
          * Apply ended it. Never reported as "nothing was changed" (3.14,
          * measured: a {@code COMMIT} inside the text kept every change).
          */
-        CANNOT_TELL
+        CANNOT_TELL,
+        /**
+         * Nothing was run: the grid was read on a connection that has
+         * since been closed or changed, and a grid is applied on the
+         * session that read it or not at all ({@link SessionIds}).
+         */
+        SESSION_GONE
     }
 
     /** True when the table may no longer be what the grid shows. */
@@ -67,6 +82,22 @@ public record ApplyOutcome(State state, String message) {
     public ApplyOutcome {
         Objects.requireNonNull(state, "state");
         message = message == null ? "" : message;
+        sessionEnded = sessionEnded || state == State.SESSION_GONE;
+    }
+
+    /** An outcome that left the session it ran on as it was. */
+    public ApplyOutcome(State state, String message) {
+        this(state, message, false);
+    }
+
+    /** Nothing was run: the session the grid was read on is no longer there. */
+    public static ApplyOutcome sessionGone(String message) {
+        return new ApplyOutcome(State.SESSION_GONE, message, true);
+    }
+
+    /** The same outcome on a session that was then closed, with the sentence that says so. */
+    public ApplyOutcome andSessionEnded(String said) {
+        return new ApplyOutcome(state, message.isEmpty() ? said : message + " " + said, true);
     }
 
     /** True only when the edits are in the database, committed. */

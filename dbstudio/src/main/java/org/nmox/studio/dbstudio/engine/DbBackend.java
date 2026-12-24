@@ -110,25 +110,36 @@ public interface DbBackend extends AutoCloseable {
      *                                   were written: the answer
      *                                   {@link #backslashEscapes()} gave
      *                                   when the grid was armed
+     * @param cancelled                  true once Cancel has been asked for
+     *                                   THIS Apply, at any moment since its
+     *                                   button was enabled
+     *                                   ({@link ApplyTicket#cancelled}). It
+     *                                   is asked before every statement and
+     *                                   before the commit; {@link #cancel()}
+     *                                   still interrupts the statement in
+     *                                   flight
+     * @param readOn                     the session the grid was read on
+     *                                   ({@link QueryResult#session}). The
+     *                                   statements run on that session or
+     *                                   not at all: when it is no longer
+     *                                   this backend's, the answer is
+     *                                   {@link ApplyOutcome.State#SESSION_GONE}
+     *                                   and nothing dials
      */
     default ApplyOutcome applyEdits(TableInfo table, List<String> statements,
-            boolean writtenForBackslashEscapes) {
-        return applyEdits(table, statements, writtenForBackslashEscapes, () -> false);
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
+        return ApplyOutcome.nothingChanged(Bundle.EditGate_documentEngine());
     }
 
     /**
-     * The same Apply, with the Cancel that belongs to it.
-     *
-     * @param cancelled true once Cancel has been asked for THIS Apply, at
-     *                  any moment since its button was enabled
-     *                  ({@link ApplyTicket#cancelled}). It is asked before
-     *                  every statement and before the commit; {@link #cancel()}
-     *                  still interrupts the statement in flight
+     * The identity of the connection this backend speaks through right
+     * now ({@link SessionIds}): a new one each time it connects,
+     * {@link SessionIds#NONE} while it has none. Every result carries the
+     * one it was read on, and a grid is armed, and applied, only on that
+     * one. Like {@link #isOpen()} it answers at once and never waits on
+     * the monitor a running command holds.
      */
-    default ApplyOutcome applyEdits(TableInfo table, List<String> statements,
-            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled) {
-        return ApplyOutcome.nothingChanged(Bundle.EditGate_documentEngine());
-    }
+    long session();
 
     /**
      * True when the connection is not DB Studio's own: a Services
@@ -152,14 +163,24 @@ public interface DbBackend extends AutoCloseable {
     }
 
     /**
-     * The name of the table's storage engine when it has no transactions
-     * (MySQL's and MariaDB's MyISAM, MEMORY, Aria …), else null. Apply
-     * cannot undo a statement on such a table, and the preview has to say
-     * so BEFORE the user presses Apply, so the window asks when it arms
-     * the grid. Off the EDT, like every backend call.
+     * What Apply can promise about undoing a refused edit of this table
+     * ({@link Undo}): everything, nothing (MySQL's and MariaDB's MyISAM,
+     * MEMORY, Aria …), or that it cannot say, because the table's storage
+     * engine could not be read. The preview has to say which BEFORE the
+     * user presses Apply, so the window asks when it arms the grid. Off
+     * the EDT, like every backend call.
+     */
+    default Undo undo(TableInfo table) {
+        return Undo.WHOLE;
+    }
+
+    /**
+     * The name of the table's storage engine when the server says it has
+     * no transactions, else null: {@link #undo} read for that one answer.
      */
     default String engineWithoutTransactions(TableInfo table) {
-        return null;
+        Undo undo = undo(table);
+        return undo.promise() == Undo.Promise.NONE ? undo.engine() : null;
     }
 
     /**
