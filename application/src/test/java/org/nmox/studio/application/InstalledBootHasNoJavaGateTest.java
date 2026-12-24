@@ -80,4 +80,29 @@ class InstalledBootHasNoJavaGateTest {
         assertThat(wf).as("a Java set up for the workflow is a Java in the launcher's reach")
                 .doesNotContain("setup-java");
     }
+
+    @Test
+    @DisplayName("a dry run's installers can be proven before the tag, and the file that asks for it never ships")
+    void aDryRunCanBeInstalledBeforeTheTag() throws Exception {
+        String wf = workflow();
+        String pick = step(wf, "Pick the release");
+        assertThat(pick).as("the branch names the dry run and the version it was stamped with")
+                .contains("[ -f .github/installed-boot.from-run ]")
+                .contains("read -r RUN VERSION < .github/installed-boot.from-run")
+                .contains("echo \"run=$RUN\" >> \"$GITHUB_OUTPUT\"");
+        assertThat(pick.indexOf("TAG=\"${{ github.event.inputs.tag }}\""))
+                .as("a tag somebody asked for by name wins over the file")
+                .isLessThan(pick.indexOf("installed-boot.from-run"));
+        assertThat(step(wf, "Download the package (Linux)"))
+                .contains("gh run download \"$RUN\"").contains("-n linux-artifacts")
+                .contains("gh release download");
+        assertThat(step(wf, "Download the disk image (macOS)"))
+                .contains("gh run download \"$RUN\"").contains("-n macos-artifacts")
+                .contains("gh release download");
+        assertThat(wf).as("reading another run's artifacts needs the permission").contains("actions: read");
+        assertThat(Files.exists(Path.of("..", ".github", "installed-boot.from-run")))
+                .as("on main this file would make every release's installed boot install an old dry run instead: "
+                        + "it lives on an installed/** proof branch and nowhere else")
+                .isFalse();
+    }
 }
