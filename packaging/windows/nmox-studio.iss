@@ -33,6 +33,15 @@ OutputBaseFilename=NMOX-Studio-{#AppVersion}-windows-setup
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
+; The default is the install a person can finish alone, and the one every
+; check on a runner makes (/CURRENTUSER): for this user, under
+; %LOCALAPPDATA%\Programs, with no administrator and no elevation prompt.
+; Until 3.15.0 PrivilegesRequired was unset, which means admin: the first
+; dialog recommended "all users", and the unsigned setup then raised an
+; "unknown publisher" elevation prompt on top of SmartScreen, on a path no
+; check had ever run. The dialog still offers "all users" for a shared
+; machine; /ALLUSERS on the command line does the same.
+PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 UninstallDisplayName=NMOX Studio
 ; Brand the setup exe itself (and Add/Remove Programs) with the NMOX icon.

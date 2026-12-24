@@ -45,9 +45,12 @@ Download artifacts from the
 
 ## Windows
 
-Run `NMOX-Studio-<version>-windows-setup.exe` and follow the wizard
-(per-user install needs no admin rights). A start-menu entry and
-optional desktop icon point at the 64-bit launcher.
+Run `NMOX-Studio-<version>-windows-setup.exe` and follow the wizard. Its
+first question is who to install for: **Install for me only** is the
+recommended answer, needs no administrator and raises no elevation
+prompt; **Install for all users** is there for a shared machine and asks
+for an administrator. A start-menu entry and optional desktop icon point
+at the 64-bit launcher.
 
 The installer is not yet Authenticode-signed, so SmartScreen shows
 *Windows protected your PC* the first time you run it: click **More
