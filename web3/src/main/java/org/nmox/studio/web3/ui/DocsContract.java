@@ -36,6 +36,12 @@ public final class DocsContract implements DocsScene {
     /** The scene's name, as its picture is named. */
     public static final String ID = "contract-studio";
 
+    /**
+     * The contract the picture has open (3.15.0). With nothing selected the
+     * picture was an empty pane and a hint to select something.
+     */
+    public static final String SHOWN = "StorefrontEscrow";
+
     /** The escrow project's directory under the forge home. */
     public static final String PROJECT = "storefront-escrow";
 
@@ -163,7 +169,7 @@ public final class DocsContract implements DocsScene {
     @Override
     public boolean ready() {
         Web3StudioTopComponent studio = studio();
-        return studio != null && studio.docsReady();
+        return studio != null && studio.docsReady() && studio.docsShow(SHOWN);
     }
 
     private static Web3StudioTopComponent studio() {

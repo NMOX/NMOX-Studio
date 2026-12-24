@@ -1939,6 +1939,49 @@ public final class Web3StudioTopComponent extends TopComponent {
     }
 
     /**
+     * The docs forge (3.15.0): the named contract open in Interact, its
+     * functions and events listed under it in the tree. Until then the
+     * picture was taken with nothing selected and showed a hint where the
+     * studio's work goes. Selecting is Quick Search's own door, so the
+     * picture is of a state a person reaches. True once the tree's
+     * selection is that contract; false when the build holds no such name.
+     */
+    boolean docsShow(String contractName) {
+        return showContract(tree, contractsNode, contractName);
+    }
+
+    /**
+     * Selects and unfolds the named contract under {@code contracts}, and
+     * says whether the tree's selection is now that contract. A name the
+     * branch does not hold changes nothing.
+     */
+    static boolean showContract(JTree tree, DefaultMutableTreeNode contracts, String contractName) {
+        if (!contractName.equals(selectedContractName(tree))) {
+            for (int i = 0; i < contracts.getChildCount(); i++) {
+                DefaultMutableTreeNode child = (DefaultMutableTreeNode) contracts.getChildAt(i);
+                if (child.getUserObject() instanceof ContractArtifact artifact
+                        && artifact.name().equals(contractName)) {
+                    TreePath path = new TreePath(child.getPath());
+                    tree.setSelectionPath(path);
+                    tree.expandPath(path);
+                    tree.scrollPathToVisible(path);
+                    break;
+                }
+            }
+        }
+        return contractName.equals(selectedContractName(tree));
+    }
+
+    /** The contract the tree's selection is, or null. */
+    static String selectedContractName(JTree tree) {
+        TreePath path = tree.getSelectionPath();
+        return path != null
+                && path.getLastPathComponent() instanceof DefaultMutableTreeNode node
+                && node.getUserObject() instanceof ContractArtifact artifact
+                ? artifact.name() : null;
+    }
+
+    /**
      * The combo changed: drop the old client, stop the watch, and probe
      * the new endpoint (chainId + blockNumber + accounts) off-EDT. The
      * chip answers honestly; the FROM combo and every write gate follow
