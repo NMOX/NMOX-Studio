@@ -210,6 +210,31 @@ class SecretVariablesTest {
     }
 
     @Test
+    @DisplayName("a discard whose delete did not take names nothing as gone: it reads the slot back before it says so")
+    void aDiscardThatDoesNotTakeSaysSo(@TempDir File dir) {
+        RecordingKeyring.reset();
+        MemoryKeyring.restore(true); // the platform keyring, over the recording provider
+        try {
+            Environment e = env("Local", "api_key");
+            SecretVariables.Pending pending = SecretVariables.store(dir, e.id,
+                    List.of(Op.save("api_key", "first-value")));
+            String key = "nmox.api." + SecretVariables.slot(dir, e.id, "api_key");
+            assertThat(RecordingKeyring.stored(key)).isEqualTo("first-value");
+            RecordingKeyring.dropDeletes = true;
+
+            assertThat(SecretVariables.discard(pending)).as("still there, so not reported as taken out").isEmpty();
+
+            assertThat(RecordingKeyring.stored(key)).isEqualTo("first-value");
+            RecordingKeyring.dropDeletes = false;
+            assertThat(SecretVariables.discard(pending)).containsExactly("api_key");
+            assertThat(RecordingKeyring.stored(key)).isNull();
+        } finally {
+            RecordingKeyring.reset();
+            MemoryKeyring.force();
+        }
+    }
+
+    @Test
     @DisplayName("saving a blank value is a delete: 'no value on this machine' has one spelling")
     void blankSaveClears(@TempDir File dir) {
         Environment e = env("Local", "k");

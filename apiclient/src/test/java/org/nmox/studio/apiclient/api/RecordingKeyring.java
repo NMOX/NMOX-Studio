@@ -33,6 +33,8 @@ public final class RecordingKeyring implements KeyringProvider {
 
     /** A keychain that takes a save and keeps nothing: a denied prompt, a locked or broken store. */
     public static volatile boolean dropSaves;
+    /** A keychain that takes a delete and removes nothing. */
+    public static volatile boolean dropDeletes;
 
     /**
      * Waits until every call made so far has reached the provider. The
@@ -77,6 +79,7 @@ public final class RecordingKeyring implements KeyringProvider {
     public static void reset() {
         settle();
         dropSaves = false;
+        dropDeletes = false;
         STORE.clear();
         synchronized (CALLS) {
             CALLS.clear();
@@ -116,6 +119,8 @@ public final class RecordingKeyring implements KeyringProvider {
     @Override
     public void delete(String key) {
         note("delete", key, null);
-        STORE.remove(key);
+        if (!dropDeletes) {
+            STORE.remove(key);
+        }
     }
 }
