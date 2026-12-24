@@ -13,8 +13,8 @@ rebuilds that path. The statements run as one transaction, each must
 change exactly one row, every edited cell is read back before the commit,
 and a grid whose names or connection could have come to mean something
 else stops taking edits. The unit was held out of 3.15.0 after its third
-hostile review. Two more rounds followed, and the fourth review found
-that every release until now can write to the wrong table.
+hostile review. Three more rounds followed. The fourth and fifth reviews
+found that every release until now can write to the wrong table.
 
 ### Fixed
 
@@ -25,7 +25,9 @@ that every release until now can write to the wrong table.
   now read-only as soon as a statement that could change what its names
   mean has run on its connection. The list is of what is known to be
   harmless (`SELECT` without `INTO`, `SHOW`, `EXPLAIN`, `INSERT`,
-  `UPDATE`, `DELETE` and a few more); anything else ends the grid.
+  `UPDATE`, `DELETE` and a few more); anything else ends the grid, and so
+  does any statement that failed or was cancelled: on SQLite one of those
+  can undo the whole transaction, a temporary table with it.
 - **DB Studio: a failed Apply left its first statements behind.** They
   now run in one transaction and are rolled back together, on SQLite,
   PostgreSQL, MySQL and MariaDB. On a MySQL or MariaDB table whose engine
@@ -35,8 +37,10 @@ that every release until now can write to the wrong table.
   belongs to the connection it was read on, and ends with it.
 - **DB Studio: the database could store something other than what you
   typed and Apply called it done.** `1.5` in an `INT` column became 2.
-  Each edited cell is read back before the commit; if it differs,
-  nothing is kept and the message says what the column would have held.
+  Each edited cell is read back after its own statement and again after
+  the last one, because a trigger can change an earlier row; if it
+  differs, nothing is kept and the message says what the column would
+  have held.
 - **DB Studio: keys the grid does not show exactly.** A binary or
   shortened key, a `FLOAT`, `REAL` or `BIT` key, or a MySQL `TIMESTAMP`
   key could address another row. Such rows, or the whole grid, are now
@@ -57,9 +61,9 @@ that every release until now can write to the wrong table.
   a transaction between two of Apply's statements. Add the same database
   as a connection in DB Studio to edit it there.
 - **DB Studio: Cancel works during an Apply**, a statement waiting on
-  another session's lock included. A server that does not answer the
-  Cancel is waited for about ten seconds; then the connection is closed
-  and the window says so.
+  another session's lock included. The limit is about ten seconds from the
+  press: when the server has not answered or the statement has not
+  stopped by then, the connection is closed and the window says so.
 - **DB Studio: Apply does not join a transaction you started.** It runs
   nothing and says how to finish yours first.
 - The guide says what Apply does not do: it finds a row by its key alone,

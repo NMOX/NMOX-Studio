@@ -68,8 +68,17 @@ Open, by what is known:
 - InnoDB is the only MySQL or MariaDB engine proved to roll back. Any
   other gets the "may not be undone" preview.
 - `COMMIT` ends a grid on PostgreSQL and on no other server.
-- After a Cancel the server never answers, a connection from the Services
-  window is not closed.
+- A connection from the Services window is shared, so an unanswered
+  Cancel does not close it, and a dead route can still hang a script
+  there.
+- An answered Cancel stops the statement, not the script: the next
+  statement runs. As in every release.
+- PostgreSQL `timetz` refuses some zone abbreviations (`MSK`, for one).
+  Nothing is written.
+- MariaDB's driver dials a second connection inside `abort`; it is given
+  one second, then its socket is closed through a private field. A test
+  checks the field against the shipped jar, and fails when a driver bump
+  renames it.
 - The fourteen translated guides describe the older Apply.
 - **Not run:** Apply in the assembled app against PostgreSQL, MySQL or
   MariaDB (the walk used SQLite; the servers were driven by the tests).
