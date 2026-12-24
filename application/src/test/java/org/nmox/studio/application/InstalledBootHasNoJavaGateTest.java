@@ -87,7 +87,7 @@ class InstalledBootHasNoJavaGateTest {
         String wf = workflow();
         String pick = step(wf, "Pick the release");
         assertThat(pick).as("the branch names the dry run and the version it was stamped with")
-                .contains("[ -f .github/installed-boot.from-run ]")
+                .contains("if [ -z \"$TAG\" ] && [ -f .github/installed-boot.from-run ]; then")
                 .contains("read -r RUN VERSION < .github/installed-boot.from-run")
                 .contains("echo \"run=$RUN\" >> \"$GITHUB_OUTPUT\"");
         assertThat(pick.indexOf("TAG=\"${{ github.event.inputs.tag }}\""))

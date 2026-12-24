@@ -25,7 +25,7 @@ includes its own Java runtime, so there's nothing else to install
 | The facts | |
 |---|---|
 | Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that |
-| Download | 197 to 278 MB by platform; 600 MB installed on macOS |
+| Download | 207 to 293 MB by platform; 600 MB installed on macOS |
 | Memory, idle | 480 to 590 MB |
 | Network without being asked | Two GitHub requests for updates, each with an off switch |
 | AI | Off until you add your own key for Claude, ChatGPT or Gemini |
@@ -41,8 +41,6 @@ in **[the questions page](docs/faq.md)**.
 [the user guide](docs/user-guide.md) · [glossary](docs/glossary.md)
 
 `53 RACK DEVICES` · `90 LANGUAGE GRAMMARS` · `93 LEARNING SPACES` · `5 STUDIOS` · `11 CONTRACT CHAINS`
-
-![A 20-second tour: the Welcome launchpad, the product serving its own website with the ⇄ chip, the teaching loop, the house laws switching to Spanish live, and the Task Rack](docs/images/tour.gif)
 
 ![NMOX Studio — the Task Rack](docs/images/task-rack.png)
 

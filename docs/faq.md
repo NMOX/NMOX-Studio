@@ -36,11 +36,11 @@ Heavier than a text editor, lighter than a browser with forty tabs.
 
 | | |
 |---|---|
-| Download, macOS disk image | 278 MB |
-| Download, Windows installer | 197 MB |
-| Download, Linux `.deb` | 214 MB |
-| Download, Linux `.tar.gz` | 264 MB |
-| Download, portable zip (no Java inside) | 152 MB |
+| Download, macOS disk image | 293 MB |
+| Download, Windows installer | 207 MB |
+| Download, Linux `.deb` | 225 MB |
+| Download, Linux `.tar.gz` | 278 MB |
+| Download, portable zip (no Java inside) | 160 MB |
 | Installed size, macOS | 600 MB |
 | Memory, idle on the Welcome tab | 480 to 590 MB resident |
 | Time to the first window | about 6 seconds |
@@ -168,5 +168,7 @@ not a brand: nothing asks you to know NetBeans.
 **Help ▸ Report a Problem…** opens a GitHub issue with your version,
 operating system and the last errors from the log already filled in, with
 tokens and home paths removed. It sends nothing by itself: you read it
-and press Submit. Questions and ideas go to
-[Discussions](https://github.com/NMOX/NMOX-Studio/discussions).
+and press Submit. **Help ▸ Ask a Question…** opens the question form in
+[Discussions](https://github.com/NMOX/NMOX-Studio/discussions), where an
+answer stays findable. A security defect is reported privately:
+[SECURITY.md](../SECURITY.md) says how and what counts.

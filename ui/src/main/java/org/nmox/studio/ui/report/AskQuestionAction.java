@@ -44,7 +44,7 @@ public final class AskQuestionAction implements ActionListener {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        StatusDisplayer.getDefault().setStatusText(ask());
+        StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(ask()));
     }
 
     /** Opens the page and returns the line the status bar shows. */

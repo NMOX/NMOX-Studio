@@ -36,6 +36,11 @@ Every one of these files includes its own Java runtime, so you have
 nothing else to install. Only the portable zip needs Java 21 or newer
 already on the machine.
 
+The macOS file is built for Apple silicon, the Windows file for x64 and
+the Linux files for x86-64. On any other processor, take the portable zip
+and a Java 21 or newer of your own. Sizes, memory and what the app sends
+over the network are in [Questions people ask first](faq.md).
+
 On macOS the app is notarized by Apple. The first time you open it, macOS
 asks whether to open an app downloaded from the internet: click **Open**.
 
