@@ -173,6 +173,54 @@ abstract class MySqlFamilyLive {
     }
 
     /**
+     * {@link JdbcApply.Probe#MYSQL_FAMILY}, with someone else committing
+     * on the connection the first time Apply asks whether its transaction
+     * is still open: after statement 1 has changed a row, before statement
+     * 2 is sent.
+     */
+    private static final class Interrupted implements JdbcApply.Probe {
+        private static final JdbcApply.Probe REAL = JdbcApply.Probe.MYSQL_FAMILY;
+        private int asked;
+
+        @Override
+        public JdbcApply.Literals literals(Connection c) {
+            return REAL.literals(c);
+        }
+
+        @Override
+        public JdbcApply.Standing standing(Connection c) {
+            return REAL.standing(c);
+        }
+
+        @Override
+        public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+            return REAL.engine(c, table);
+        }
+
+        @Override
+        public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+            return REAL.mustBeOpen(answered, changedRow, engine);
+        }
+
+        @Override
+        public Boolean transactionOpen(Connection c) {
+            if (++asked == 1) {
+                try {
+                    c.commit();
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            return REAL.transactionOpen(c);
+        }
+
+        @Override
+        public String incompleteRollback(Connection c) {
+            return REAL.incompleteRollback(c);
+        }
+    }
+
+    /**
      * A {@code java.sql.Connection} and nothing more: no
      * {@code getContext()}, and an autocommit flag that is the wrapper's
      * own. That is the shape of Oracle's Connector/J as the 3.14 review
@@ -333,6 +381,51 @@ abstract class MySqlFamilyLive {
                         .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
                 assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
                         .containsExactly(List.of("1", "EDITED"), List.of("2", "two"));
+            }
+        }
+    }
+
+    /**
+     * Item 4 of the 3.14 review, on this family: a Services connection is
+     * shared, and a {@code commit()} by someone else between two of
+     * Apply's statements keeps the first. It is noticed twice over here:
+     * by the driver's own bit, and, through a driver that reports nothing,
+     * by the server (MariaDB's {@code @@in_transaction}, MySQL's refusal
+     * or acceptance of {@code SET TRANSACTION}).
+     */
+    @Test
+    @DisplayName("live: a commit by someone else between Apply's statements is noticed, by the driver's bit and by the server alone, and the next statement is not sent")
+    void aForeignCommitBetweenStatementsIsNoticed() throws SQLException {
+        List<String> edits = List.of("UPDATE `nmox_live`.`plain` SET `body` = 'KEPT' WHERE `id` = 1;",
+                "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 2;");
+        ApplyOutcome lost = new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                "The transaction Apply began was ended before Apply ended it: by a statement that commits,"
+                + " or by something else using this connection. " + CANNOT_TELL);
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            try (Connection c = raw("")) {
+                JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, new Interrupted(), PLAIN, edits, true,
+                        new JdbcCore.CancelHook());
+                System.out.println("[live] " + engine() + " foreign commit, driver's bit: " + ran);
+                assertThat(ran.outcome()).isEqualTo(lost);
+                assertThat(ran.connectionSuspect()).isTrue();
+                assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                        .as("statement 1 was kept by that commit, and statement 2 was never sent")
+                        .containsExactly(List.of("1", "KEPT"), List.of("2", "two"));
+                assertThat(c.getAutoCommit()).isTrue();
+
+                exec(c, "UPDATE plain SET body = 'one' WHERE id = 1");
+                Connection silent = silentDriver(c);
+                assertThat(JdbcCore.driverTransactionOpen(silent)).as("this driver has no answer").isNull();
+                ran = JdbcApply.run(silent, JdbcApply.Tx.JDBC, new Interrupted(), PLAIN, edits, true,
+                        new JdbcCore.CancelHook());
+                System.out.println("[live] " + engine() + " foreign commit, server alone: " + ran);
+                assertThat(ran.outcome()).isEqualTo(lost);
+                assertThat(ran.connectionSuspect()).isTrue();
+                assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                        .containsExactly(List.of("1", "KEPT"), List.of("2", "two"));
+                assertThat(JdbcCore.mySqlAutocommit(c)).as("and the session is back in autocommit").isTrue();
             }
         }
     }
