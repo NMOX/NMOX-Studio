@@ -101,18 +101,34 @@ public class PreflightDevice extends RackDevice {
         return CommandDevice.trustCheck.test(folder);
     }
 
+    /**
+     * The checklist runs git too (GIT CLEAN), and git honours the
+     * configuration at its repository's root: where that root is not the
+     * person's own, the question is about whichever of the root and the
+     * project holds the other.
+     */
+    @Override
+    protected java.io.File folderToAsk(java.io.File workingDir) {
+        return withGitRoot(super.folderToAsk(workingDir), workingDir);
+    }
+
+    /** The folder this run was decided for; every check of the run starts there, whatever is aimed by then. */
+    private volatile java.io.File runDir;
+
     private void primaryAction() {
         if (!running.compareAndSet(false, true)) {
             return; // one preflight at a time
         }
         stopRequested = false;
-        List<Check> checks = PreflightPlan.forProject(projectDir());
+        final java.io.File dir = projectDir();
+        runDir = dir;
+        List<Check> checks = PreflightPlan.forProject(dir);
         // The checklist IS the project's own code: `npm test`, `cargo test`,
         // `forge test`. Until 3.15.0 it ran with nobody asked, because this
         // device reaches the engine's exec without CommandDevice.launch,
         // where the question used to live. Asked once, before the first
         // check, so a refusal reads as a refusal and not as six failed checks.
-        if (!checks.isEmpty() && !mayStartIn(projectDir())) {
+        if (!checks.isEmpty() && !mayStartIn(dir)) {
             running.set(false);
             onEdt(() -> {
                 checklistLcd.clear();
@@ -120,7 +136,9 @@ public class PreflightDevice extends RackDevice {
                 verdictLcd.setTextColor(RackStyle.LCD_AMBER);
                 verdictLcd.setText("UNVERIFIED \u2014 NEEDS TRUST");
             });
-            // a pipeline waiting on this verdict hears that there is none
+            // a pipeline waiting on this verdict hears that there is none: a
+            // refusal is a verdict on the patch bay, as CommandDevice.refuseLaunch
+            // has it (a QUORUM wired on DONE waited forever on a silent one)
             emit("fail", Signal.trigger(false));
             emit("done", Signal.trigger(false));
             return;
@@ -149,7 +167,8 @@ public class PreflightDevice extends RackDevice {
         Check check = checks.get(index);
         onEdt(() -> checklistLcd.appendLine("· " + check.name() + " …"));
         StringBuilder output = new StringBuilder();
-        exec(check.command(), Map.of(), projectDir(), line -> {
+        // decided once, in primaryAction, for the whole checklist
+        execDecided(check.command(), Map.of(), runDir, line -> {
             if (output.length() < 20_000) {
                 output.append(line).append('\n');
             }

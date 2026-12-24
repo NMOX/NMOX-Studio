@@ -40,6 +40,51 @@ public final class GitFacts {
     }
 
     /**
+     * The folder whose configuration git would honour if it were started in
+     * {@code dir}: git's own discovery, in git's own order (3.15.0). At each
+     * folder on the way up git first looks for a {@code .git} entry, and
+     * then asks whether the folder is ITSELF a git directory (a bare
+     * repository's layout: {@code HEAD}, {@code objects}, {@code refs}),
+     * and stops at the first that answers. {@link #repoRoot} knows only the
+     * first half, so a plain folder dressed as a bare repository beneath a
+     * real one read as part of the real one, while git read the folder's
+     * own {@code config} and ran the program it named (measured:
+     * {@code core.fsmonitor}, on {@code git status}).
+     *
+     * <p>The second half errs wide on purpose: a {@code HEAD} entry beside
+     * any one of {@code objects}, {@code refs} and {@code commondir} is
+     * enough here, where git wants {@code objects} and {@code refs} both
+     * (or {@code commondir} to find them through).
+     * Whoever asks this is deciding whether git may run, and a folder that
+     * is nearly a git directory is not the place to guess.
+     *
+     * @return that folder, or null when git would find no repository
+     */
+    public static File honouredRoot(File dir) {
+        for (File d = dir; d != null; d = d.getParentFile()) {
+            if (hasDotGit(d) || looksLikeGitDir(d)) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    /** Whether {@code dir} holds a {@code .git} entry: a working tree's root. */
+    public static boolean hasDotGit(File dir) {
+        File dotGit = new File(dir, ".git");
+        return dotGit.isDirectory() || dotGit.isFile();
+    }
+
+    /** Whether git could take {@code dir} itself for a git directory, read widely (see {@link #honouredRoot}). */
+    public static boolean looksLikeGitDir(File dir) {
+        if (!new File(dir, "HEAD").exists()) {
+            return false;
+        }
+        return new File(dir, "objects").exists() || new File(dir, "refs").exists()
+                || new File(dir, "commondir").exists();
+    }
+
+    /**
      * The checked-out branch name from {@code .git/HEAD}, no process:
      * {@code ref: refs/heads/<name>} yields the name (which may itself
      * contain slashes — {@code feature/x}), a bare commit sha (detached

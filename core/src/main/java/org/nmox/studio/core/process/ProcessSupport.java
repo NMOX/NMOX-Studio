@@ -67,11 +67,18 @@ public final class ProcessSupport {
      * Doctor's and the language-server probes' exact questions, and both
      * were asked with no folder. What sits in the home folder is the
      * person's own configuration, which their tools read everywhere anyway.
+     *
+     * <p>A home that is not an absolute path is no home (3.15.0): a JVM
+     * that cannot find one reports {@code ?}, and a relative name resolves
+     * against the launch folder, the one place this method exists to avoid.
      */
     public static File neutralDir() {
-        String home = System.getProperty("user.home");
+        return neutralDir(System.getProperty("user.home"), System.getProperty("java.io.tmpdir"));
+    }
+
+    static File neutralDir(String home, String tmp) {
         File dir = home == null || home.isBlank() ? null : new File(home);
-        return dir != null && dir.isDirectory() ? dir : new File(System.getProperty("java.io.tmpdir"));
+        return dir != null && dir.isAbsolute() && dir.isDirectory() ? dir : new File(tmp);
     }
 
     /**

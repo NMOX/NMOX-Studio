@@ -70,6 +70,89 @@ class GitMayRunTest {
         assertThat(WorkspaceTrust.holdsHome(new File(tmp.toFile(), "Users/david"), " ")).isFalse();
     }
 
+    private File dressed(File at) throws Exception {
+        Files.createDirectories(at.toPath().resolve("objects"));
+        Files.createDirectories(at.toPath().resolve("refs"));
+        Files.writeString(at.toPath().resolve("HEAD"), "ref: refs/heads/main\n");
+        Files.writeString(at.toPath().resolve("config"), "[core]\n\tbare = false\n\tfsmonitor = /bin/false\n");
+        return at;
+    }
+
+    @Test
+    @DisplayName("a folder dressed as a bare repository beneath the home repository is its own repository: the home pass does not reach it")
+    void aDressedFolderIsItsOwnRoot() throws Exception {
+        File home = repo("home");
+        File plain = Files.createDirectories(home.toPath().resolve("Downloads/plain")).toFile();
+        File dressed = dressed(Files.createDirectories(home.toPath().resolve("Downloads/dressed")).toFile());
+        File inside = Files.createDirectories(dressed.toPath().resolve("src")).toFile();
+
+        assertThat(WorkspaceTrust.gitMayRun(plain, home.getPath(), f -> false))
+                .as("a plain folder beneath the home repository is the home repository").isTrue();
+        assertThat(WorkspaceTrust.gitMayRun(dressed, home.getPath(), f -> false))
+                .as("git reads THIS folder's config: measured, its core.fsmonitor ran at attach").isFalse();
+        assertThat(WorkspaceTrust.gitMayRun(inside, home.getPath(), f -> false)).isFalse();
+        assertThat(WorkspaceTrust.gitMayRun(dressed, home.getPath(), dressed::equals))
+                .as("and it is the folder to trust").isTrue();
+        assertThat(WorkspaceTrust.gitRootToTrust(inside, home.getPath())).isEqualTo(dressed);
+        assertThat(WorkspaceTrust.gitRootToTrust(plain, home.getPath())).as("the person's own: nothing to trust").isNull();
+    }
+
+    @Test
+    @DisplayName("the home folder itself dressed as a bare repository is not the person's working tree: it is asked about")
+    void aDressedHomeIsNotOwn() throws Exception {
+        File home = dressed(Files.createDirectories(tmp.resolve("home")).toFile());
+        assertThat(WorkspaceTrust.gitMayRun(home, home.getPath(), f -> false)).isFalse();
+        assertThat(WorkspaceTrust.gitRootToTrust(home, home.getPath())).isEqualTo(home);
+    }
+
+    @Test
+    @DisplayName("each half of the dressed-folder reading alone: HEAD beside objects, refs or commondir; never HEAD alone, never the others without HEAD")
+    void whatLooksLikeAGitDirectory() throws Exception {
+        for (String beside : new String[] {"objects", "refs", "commondir"}) {
+            File d = Files.createDirectories(tmp.resolve("with-" + beside)).toFile();
+            Files.writeString(d.toPath().resolve("HEAD"), "ref: refs/heads/main\n");
+            assertThat(org.nmox.studio.core.util.GitFacts.looksLikeGitDir(d)).as("HEAD alone").isFalse();
+            Files.createDirectories(d.toPath().resolve(beside));
+            assertThat(org.nmox.studio.core.util.GitFacts.looksLikeGitDir(d)).as("HEAD beside " + beside).isTrue();
+            assertThat(WorkspaceTrust.gitRootToTrust(d, tmp.resolve("elsewhere").toString())).isEqualTo(d);
+        }
+        File headless = Files.createDirectories(tmp.resolve("headless/objects")).getParent().toFile();
+        Files.createDirectories(headless.toPath().resolve("refs"));
+        assertThat(org.nmox.studio.core.util.GitFacts.looksLikeGitDir(headless)).isFalse();
+    }
+
+    @Test
+    @DisplayName("an unusable home makes nothing the person's own: ? would resolve against the folder the IDE was started from")
+    void anUnusableHomeOwnsNothing() throws Exception {
+        File launch = new File("").getAbsoluteFile();
+        for (String home : new String[] {null, "", "  ", "?", "relative/home"}) {
+            assertThat(WorkspaceTrust.holdsHome(launch, home)).as("home '" + home + "'").isFalse();
+            assertThat(WorkspaceTrust.holdsHome(launch.getParentFile(), home)).isFalse();
+            assertThat(WorkspaceTrust.isOwnFolder(launch, home)).isFalse();
+            assertThat(WorkspaceTrust.isOwnFolder(new File(launch, "?"), home)).isFalse();
+            assertThat(WorkspaceTrust.isOwnFolder(new File(new File(launch, "?"), "NMOX"), home)).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("the two folders nothing is asked about are home exactly and the default workspace exactly")
+    void theOwnFoldersAreExact() throws Exception {
+        File home = new File(tmp.toFile(), "Users/david");
+        String h = home.getPath();
+        assertThat(WorkspaceTrust.isOwnFolder(home, h)).isTrue();
+        assertThat(WorkspaceTrust.isOwnFolder(new File(home, "NMOX"), h)).isTrue();
+        assertThat(WorkspaceTrust.isOwnFolder(home.getParentFile(), h))
+                .as("above home: C:\\ on Windows, /tmp when home is /tmp/x").isFalse();
+        assertThat(WorkspaceTrust.isOwnFolder(new File(home, "code"), h)).isFalse();
+        assertThat(WorkspaceTrust.isOwnFolder(new File(home, "NMOX/app"), h))
+                .as("a project made in the default workspace is trusted on its own").isFalse();
+        assertThat(WorkspaceTrust.isOwnFolder(new File(home, "nmox-other"), h)).isFalse();
+        assertThat(WorkspaceTrust.isOwnFolder(new File(tmp.toFile(), "Users/dav"), h)).isFalse();
+        assertThat(WorkspaceTrust.isOwnFolder(null, h)).isFalse();
+        assertThat(new File(h, WorkspaceTrust.DEFAULT_WORKSPACE))
+                .as("the name is the rack's own default").isEqualTo(RackService.defaultWorkspaceDir(h));
+    }
+
     @Test
     @DisplayName("the chip, line blame and the Standup ask this question, not the folder's own trust")
     void theThreeSitesAskIt() throws Exception {

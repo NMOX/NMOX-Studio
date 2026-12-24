@@ -516,68 +516,108 @@ public abstract class RackDevice extends JPanel {
     /** Puts the trust question back to production. */
     static void resetTrustQuestion() {
         trustQuestion = org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+        org.nmox.studio.rack.service.TrustAnswers.forgetForTest(); // an answer given through a test's seam is not this session's
     }
 
     /**
-     * Whether a process may be started in {@code workingDir} now (3.15.0):
-     * the last question before every device spawn, asked HERE so that no
-     * device can forget it.
+     * Whether a process may be started in {@code workingDir} now: THE
+     * decision, one per press, made by whoever is about to start something
+     * and before anything of the last run is touched (3.15.0).
      *
      * <p>Until 3.15.0 the question lived in {@code CommandDevice.launch},
-     * and the spawn ledger said this method was reachable only through it.
-     * It was not. PREFLIGHT ran {@code npm test} from here directly, the
-     * REPL's INSTALL ran the command its saved patch carried, the git
-     * device staged with {@code git add -A}, and a command device that
-     * needs no manifest (GIT, TUNNEL, VITALS, BENCH, a static DEVSERVER,
-     * SSH, ANVIL) skipped the question with the manifest check it was
-     * written beside. Measured at the tool level in a hostile folder:
-     * {@code npx serve} ran the folder's own {@code node_modules/.bin/serve},
-     * {@code git status} ran its {@code core.fsmonitor}, and {@code git
-     * commit} its pre-commit hook.
+     * beside the manifest check and skipped with it, and the spawn ledger
+     * said {@link #exec} was reachable only through it. It was not.
+     * PREFLIGHT ran {@code npm test} from here directly, the REPL's INSTALL
+     * ran the command its saved patch carried, the git device staged with
+     * {@code git add -A}, and a command device that needs no manifest (GIT,
+     * TUNNEL, VITALS, BENCH, a static DEVSERVER, SSH, ANVIL) never asked.
+     * Measured at the tool level in a hostile folder: {@code npx serve} ran
+     * the folder's own {@code node_modules/.bin/serve}, {@code git status}
+     * ran its {@code core.fsmonitor}, and {@code git commit} its hook.
      *
-     * <p>The folder asked about is the aimed project when the process starts
-     * inside it (a grant covers subfolders, and it is the folder the person
-     * was shown), and the working folder itself otherwise. The person's own
-     * home folder is not asked about ({@link #isOwnHome}).
+     * <p>The question is about the folder the process starts in, whose
+     * {@code .env} is read into its environment ({@link #folderToAsk}). It
+     * is final: a device changes WHICH folder is asked about or THROUGH
+     * WHICH seam, never whether.
+     *
+     * <p>A Keep Safe answer is remembered for the session
+     * ({@code TrustAnswers}): a start that arrived down a cable (a TEMPO
+     * tick, REFLEX, another device's DONE) is then refused without the
+     * dialog, and a press asks again.
      */
-    protected boolean mayStartIn(File workingDir) {
-        File asked = folderToTrust(workingDir);
-        return isOwnHome(asked) || askTrust(asked);
+    protected final boolean mayStartIn(File workingDir) {
+        File start = workingDir != null ? workingDir : projectDir();
+        if (start == null) {
+            return false;
+        }
+        File ask = folderToAsk(start);
+        return ask == null || org.nmox.studio.rack.service.TrustAnswers.ask(ask, this::askTrust);
     }
 
-    /** Asks the person about {@code folder}. A device family with a seam of its own asks through it. */
+    /** Asks the person about {@code folder}. A device family with a test seam of its own asks through it. */
     protected boolean askTrust(File folder) {
         return trustQuestion.test(folder);
     }
 
     /**
-     * A rack aimed at the person's home folder, with no project open, starts
-     * a REPL or a tunnel there as it always did: the question this method
-     * spares them is "trust your whole home folder?", and a yes to that
-     * trusts every clone beneath it.
+     * The folder a start in {@code workingDir} asks about, or null when
+     * nothing is asked: the person's home folder exactly and the default
+     * workspace exactly ({@code WorkspaceTrust.isOwnFolder}), where a REPL
+     * or a tunnel with no project open starts as it always did.
+     *
+     * <p>Otherwise it is the aimed project when the process starts inside
+     * it: that is the folder the person was shown, its {@code .env} is read
+     * too, and a grant covers its subfolders. A rack aimed at one of the two
+     * own folders is the exception, because everything is inside home: a
+     * start in a folder beneath it asks about THAT folder, so that home's
+     * pass never reaches a clone a mixed-repository device found there.
+     * Outside the aimed project it is the working folder itself.
+     *
+     * <p>The git device overrides it: git also honours the configuration
+     * at its repository's root, wherever that is.
      */
-    protected static boolean isOwnHome(File folder) {
-        return org.nmox.studio.rack.service.WorkspaceTrust.isHomeOrAbove(folder);
+    protected File folderToAsk(File workingDir) {
+        if (ownFoldersUnasked() && org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(workingDir)) {
+            return null;
+        }
+        File aimed = projectDir();
+        if (aimed == null || org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(aimed)) {
+            return workingDir;
+        }
+        return within(workingDir, aimed) ? aimed : workingDir;
     }
 
     /**
-     * The folder a launch in {@code workingDir} asks about: the aimed
-     * project, or the folder itself outside it. A rack aimed at the home
-     * folder is the exception: everything is inside home, so a launch in a
-     * folder beneath it asks about THAT folder, and home's own pass does not
-     * reach the clone a mixed-repository device found there.
+     * Whether this device starts in the person's two own folders without a
+     * question. Yes, for what needs no project to run and asked nothing
+     * there before 3.15.0. No, for what runs a project's own manifest or a
+     * stranger's device: those asked about home before, and still do.
      */
-    protected final File folderToTrust(File workingDir) {
-        File aimed = projectDir();
-        if (workingDir == null || aimed == null) {
-            return workingDir == null ? aimed : workingDir;
+    protected boolean ownFoldersUnasked() {
+        return true;
+    }
+
+    /**
+     * The folder to ask about when a device starts git: {@code own}, this
+     * device's ordinary answer, and the repository root git would honour
+     * from {@code workingDir} unless that is the person's own
+     * ({@code WorkspaceTrust.gitRootToTrust}). Both hold the working
+     * folder, so one holds the other, and the question is about the outer
+     * one: a grant covers what lies beneath it.
+     */
+    protected static File withGitRoot(File own, File workingDir) {
+        File root = org.nmox.studio.rack.service.WorkspaceTrust.gitRootToTrust(workingDir);
+        if (root == null) {
+            return own;
         }
-        String inside = aimed.getAbsolutePath();
-        String dir = workingDir.getAbsolutePath();
-        if (dir.equals(inside)) {
-            return aimed;
-        }
-        return dir.startsWith(inside + File.separator) && !isOwnHome(aimed) ? aimed : workingDir;
+        return own != null && within(root, own) ? own : root;
+    }
+
+    /** Whether {@code folder} is {@code outer} or lies beneath it, on a path boundary. */
+    protected static boolean within(File folder, File outer) {
+        String f = folder.getAbsolutePath();
+        String o = outer.getAbsolutePath();
+        return f.equals(o) || f.startsWith(o.endsWith(File.separator) ? o : o + File.separator);
     }
 
     /** Full control: extra env and an explicit working directory. */
@@ -590,6 +630,12 @@ public abstract class RackDevice extends JPanel {
     /**
      * Full control, and the run is told whether it still owns the device
      * when it finishes — see {@link RunExit}.
+     *
+     * <p>This door asks ({@link #mayStartIn}), so a device that forgets the
+     * question still cannot start a process without it. A refusal HERE can
+     * only be said as a line and an exit of -1, which a caller cannot tell
+     * from a failed run; a device that wants its refusal to read as a
+     * refusal decides first and comes in through {@link #execDecided}.
      */
     protected void exec(List<String> command, Map<String, String> extraEnv, File workingDir,
             Consumer<String> onLine, RunExit onExit) {
@@ -602,9 +648,9 @@ public abstract class RackDevice extends JPanel {
         }
         if (!mayStartIn(workingDir)) {
             // Refused BEFORE a launch is opened: the run in flight, if any,
-            // keeps the device, and nothing is read from the folder (the
-            // dotenv load below reads it). The refusal is said where this
-            // run's lines go, and the caller still hears an exit.
+            // keeps the device, and nothing is read from the folder. The
+            // refusal is said where this run's lines go, and the caller
+            // still hears an exit.
             if (onLine != null) {
                 try {
                     onLine.accept(UNTRUSTED);
@@ -612,6 +658,33 @@ public abstract class RackDevice extends JPanel {
                     // a consumer that throws must not swallow the exit
                 }
             }
+            onExit.finished(-1, false);
+            return;
+        }
+        execDecided(command, extraEnv, workingDir, onLine, onExit);
+    }
+
+    /**
+     * Starts a process WITHOUT the trust question, for a caller that has
+     * just asked it: {@code if (!mayStartIn(dir)) { say so; return; }} and
+     * then this, with the same folder. One decision per press, about one
+     * folder, made before the last run is stopped or its announcements are
+     * cleared; asked again in here it could only be reported as a run that
+     * failed (measured on the first cut of 3.15.0: FAIL [-1], a failure
+     * toast and a LIVE lamp over no process).
+     *
+     * <p>Every caller is a row in {@code SpawnSiteTrustLedgerTest}, which
+     * fails the build on a new one.
+     */
+    protected final void execDecided(List<String> command, Map<String, String> extraEnv, File workingDir,
+            Consumer<String> onLine, IntConsumer onExit) {
+        execDecided(command, extraEnv, workingDir, onLine, (code, superseded) -> onExit.accept(code));
+    }
+
+    /** {@link #execDecided(List, Map, File, Consumer, IntConsumer)}, and the run is told whether it still owns the device. */
+    protected final void execDecided(List<String> command, Map<String, String> extraEnv, File workingDir,
+            Consumer<String> onLine, RunExit onExit) {
+        if (disposed) {
             onExit.finished(-1, false);
             return;
         }
@@ -654,12 +727,22 @@ public abstract class RackDevice extends JPanel {
             // dotenv first (project root, then the lane's own dir in a
             // monorepo), rack-wide overrides above it, per-launch extras
             // on top - the same file the dev's own tooling reads
-            Map<String, String> env = new LinkedHashMap<>(
-                    org.nmox.studio.rack.engine.EnvFiles.load(root));
+            Map<String, String> env = new LinkedHashMap<>();
+            // The aimed folder's .env and its rack's own variables reach the
+            // process only where the decision covered the aimed folder. A
+            // start somewhere else was decided about THAT folder, and an
+            // untrusted folder's .env is never read into an environment:
+            // GIT_CONFIG_COUNT in one is a program for git to run (measured).
+            boolean rootDecided = root != null && decisionCovers(workingDir, root);
+            if (rootDecided) {
+                env.putAll(org.nmox.studio.rack.engine.EnvFiles.load(root));
+            }
             if (workingDir != null && !workingDir.equals(root)) {
                 env.putAll(org.nmox.studio.rack.engine.EnvFiles.load(workingDir));
             }
-            env.putAll(overrides);
+            if (rootDecided) {
+                env.putAll(overrides);
+            }
             env.putAll(extraEnv);
             if (pending.isCancelled()) {
                 // stopped (or replaced, or disposed) before the spawn: no
@@ -676,6 +759,22 @@ public abstract class RackDevice extends JPanel {
                 real.kill();
             }
         });
+    }
+
+    /**
+     * Whether the decision made for a start in {@code workingDir} also
+     * covered {@code root}, the aimed folder: it is one of the person's own
+     * two folders, or it is the working folder, or the folder that was asked
+     * about holds it.
+     */
+    private boolean decisionCovers(File workingDir, File root) {
+        if (org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(root)
+                || workingDir == null || workingDir.equals(root)) {
+            return true;
+        }
+        File asked = folderToAsk(workingDir);
+        return (asked != null && within(root, asked))
+                || org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(root);
     }
 
     /**

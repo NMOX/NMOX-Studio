@@ -51,6 +51,23 @@ class ToolStartsInTheHomeFolderTest {
     }
 
     @Test
+    @DisplayName("a home that is no absolute path is no home: ? resolved against the launch folder is the folder this exists to avoid")
+    void anUnusableHomeIsNotNeutral(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        String fallback = tmp.toString();
+        // a folder really named ? or home in the launch folder must not be taken for the home folder
+        java.io.File here = new java.io.File("").getAbsoluteFile();
+        java.io.File relative = new java.io.File(here, "target");
+        org.junit.jupiter.api.Assumptions.assumeTrue(relative.isDirectory(), "the module's own target folder exists");
+
+        assertThat(ProcessSupport.neutralDir("target", fallback)).as("a relative home that exists here")
+                .isEqualTo(new java.io.File(fallback));
+        assertThat(ProcessSupport.neutralDir("?", fallback)).isEqualTo(new java.io.File(fallback));
+        assertThat(ProcessSupport.neutralDir(" ", fallback)).isEqualTo(new java.io.File(fallback));
+        assertThat(ProcessSupport.neutralDir(null, fallback)).isEqualTo(new java.io.File(fallback));
+        assertThat(ProcessSupport.neutralDir(tmp.toString(), "elsewhere")).as("a real absolute home").isEqualTo(tmp.toFile());
+    }
+
+    @Test
     @DisplayName("a bounded run with no folder answers from the home folder, not from where the IDE was started")
     void aBoundedRunWithNoFolder() throws Exception {
         ProcessSupport.BoundedResult r = ProcessSupport.runBounded(List.of("pwd"), null, Duration.ofSeconds(10));

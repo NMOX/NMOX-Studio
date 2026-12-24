@@ -2627,13 +2627,25 @@ keeps a chord in that profile too.
   program, whether or not the device needs a project file: the git
   buttons, PREFLIGHT, a REPL's START and INSTALL, TUNNEL, BENCH, VITALS,
   a static server, and Build Image and Run Container in the Docker
-  window. Answer **Keep Safe** and the device says
-  `UNTRUSTED WORKSPACE — EXECUTION REFUSED` and starts nothing.
+  window. The question is about the folder the program will start in,
+  and for git also about the repository git would read its
+  configuration from. Answer **Keep Safe** and the device, or the Docker
+  window's status line, says `UNTRUSTED WORKSPACE — EXECUTION REFUSED`
+  and starts nothing. The answer is remembered until you quit: a clock
+  or a cable that would start the same thing again is refused the same
+  way without asking, and your own press asks again. Two folders are
+  not asked about by a device that needs no project (git, a REPL, a
+  tunnel): your home folder itself, and the default workspace `~/NMOX`
+  itself. A folder inside either is asked about like any other, and
+  devices that run a project's own scripts, drop-in devices and the
+  Docker window ask there too.
   Devices that show "installed → latest" wait as
   well, and say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the
-  folder's own configuration first. Trust the folder once and all of it
-  wakes up. The NPM Explorer shows the project you opened and never the
+  folder's own configuration first. Trust the folder once and those
+  checks wake up and the notice goes away; the switches that were left
+  off stay off until you press them, and the status line says how many.
+  The NPM Explorer shows the project you opened and never the
   folder the IDE was started from; with no project it lists your global
   packages.
 - **Session resurrection.** The rack snapshots what's running every few

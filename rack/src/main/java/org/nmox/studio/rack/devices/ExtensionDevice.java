@@ -43,6 +43,18 @@ public final class ExtensionDevice extends RackDevice {
      */
     static Predicate<File> trustGate = WorkspaceTrust::requestTrust;
 
+    /** A plugin's process waits behind the host's question, asked through this device's own seam. */
+    @Override
+    protected boolean askTrust(File folder) {
+        return trustGate.test(folder);
+    }
+
+    /** A stranger's device asks wherever it is aimed, the home folder included, as it always did. */
+    @Override
+    protected boolean ownFoldersUnasked() {
+        return false;
+    }
+
     private static final Color DEFAULT_ACCENT = new Color(120, 150, 170);
 
     private final DeviceLogic logic;
@@ -164,7 +176,8 @@ public final class ExtensionDevice extends RackDevice {
             // the trust gate is the host's job, not the plugin's: running
             // a stranger's tasks asks the human first, exactly like every
             // built-in command device
-            if (!trustGate.test(projectDir())) {
+            final File dir = projectDir();
+            if (!mayStartIn(dir)) {
                 // say WHY, in the host's own words: a bare exit -1 reads
                 // as a crashed tool, and the plugin cannot tell a decline
                 // from a kill (the v2.0.0 walk saw "EXIT -1" where
@@ -178,7 +191,8 @@ public final class ExtensionDevice extends RackDevice {
                 }
                 return;
             }
-            ExtensionDevice.this.exec(command,
+            // decided just above, for this folder
+            ExtensionDevice.this.execDecided(command, java.util.Map.of(), dir,
                     onLine == null ? line -> { } : onLine,
                     onExit == null ? code -> { } : onExit);
         }

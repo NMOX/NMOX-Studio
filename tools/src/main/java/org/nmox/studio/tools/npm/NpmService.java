@@ -89,13 +89,15 @@ public class NpmService {
             List.of(NPM_COMMAND, "ls", "-g", "--depth=0", "--json", "--no-update-notifier");
 
     /**
-     * Where the listing runs: the person's own home folder, never a
-     * project's and never the folder the IDE was started from. Measured in
+     * Where the listing runs: the neutral folder every folder-less child
+     * starts in ({@code ProcessSupport.neutralDir()}: the person's home
+     * folder, or the temporary folder when there is no usable home), never
+     * a project's and never the folder the IDE was started from. Measured in
      * a hostile folder, {@code npm ls -g} reads none of the folder's files
      * (global mode loads no project {@code .npmrc}); the same command
      * WITHOUT {@code -g} read the folder's {@code .npmrc} and asked the
      * registry it named, with a value of the environment in the address.
-     * The home folder keeps that one flag from being the whole defence.
+     * The neutral folder keeps that one flag from being the whole defence.
      */
     static File globalListDir() {
         return org.nmox.studio.core.process.ProcessSupport.neutralDir();

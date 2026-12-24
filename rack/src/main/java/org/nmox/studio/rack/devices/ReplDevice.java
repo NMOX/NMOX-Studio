@@ -176,13 +176,15 @@ public class ReplDevice extends RackDevice {
             append("Set an interpreter command first (e.g. python3).", ERR_TEXT);
             return;
         }
-        if (!mayStartIn(projectDir())) {
+        // one folder: the one asked about is the one the interpreter starts in
+        final java.io.File dir = projectDir();
+        if (!mayStartIn(dir)) {
             append(NEEDS_TRUST, ERR_TEXT);
             return;
         }
         append("$ " + String.join(" ", command), INPUT_ECHO);
         try {
-            session = InteractiveProcess.start(command, projectDir(),
+            session = InteractiveProcess.start(command, dir,
                     line -> onEdt(() -> emitLine(line, false)),
                     line -> onEdt(() -> emitLine(line, true)),
                     code -> onEdt(() -> {
@@ -291,7 +293,8 @@ public class ReplDevice extends RackDevice {
         if (command.isEmpty()) {
             return;
         }
-        if (!mayStartIn(projectDir())) {
+        final java.io.File dir = projectDir();
+        if (!mayStartIn(dir)) {
             append(NEEDS_TRUST, ERR_TEXT);
             return;
         }
@@ -300,7 +303,8 @@ public class ReplDevice extends RackDevice {
         onEdt(() -> installBtn.setLit(true));
         append("$ " + String.join(" ", command), INPUT_ECHO);
         append("installing…", null);
-        exec(command, line -> append(line, null), code -> {
+        // decided just above, for this folder
+        execDecided(command, java.util.Map.of(), dir, line -> append(line, null), code -> {
             installing = false;
             onEdt(() -> installBtn.setLit(false));
             refreshInstall();

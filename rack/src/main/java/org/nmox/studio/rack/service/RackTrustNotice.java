@@ -31,9 +31,12 @@ import org.openide.util.NbBundle;
  * once this one has been. It is never shown where git's notice covers the
  * folder (a repository that waits for trust: that notice is the folder's
  * one notice, and its grant covers the rack), never for the home folder
- * itself (a yes there trusts every clone beneath it), and never in a
- * documentation run, whose pictures show the product and not this
- * machine's trust store.
+ * or the default workspace themselves (a yes there trusts every clone and
+ * every new project beneath it), and never in a documentation run, whose
+ * pictures show the product and not this machine's trust store.
+ *
+ * <p>A grant that covers the folder, through any door, takes the notice
+ * down again: it asked a question that has been answered.
  *
  * <p>Nothing is started to find any of this out. The decision reads the
  * disk (a walk up for {@code .git}, the editor's bounded look), so it is
@@ -61,19 +64,58 @@ final class RackTrustNotice {
          * @param intelligence the languages whose code intelligence waits too, possibly none
          * @param click the notice's click
          */
-        void show(File folder, int switchesOff, List<String> intelligence, Runnable click);
+        /** @return what takes the notice down again */
+        Runnable show(File folder, int switchesOff, List<String> intelligence, Runnable click);
+    }
+
+    /** The notices on screen, by folder, each with what takes it down. */
+    private static final java.util.Map<File, Runnable> SHOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static {
+        WorkspaceTrust.addGrantListener(RackTrustNotice::granted);
+    }
+
+    /**
+     * A grant landed: every notice whose folder it covers is withdrawn.
+     * Until this the notice stayed in the list after the person had
+     * answered it, still saying the folder was waiting.
+     */
+    static void granted(File granted) {
+        if (granted == null) {
+            return;
+        }
+        String g = granted.getAbsolutePath();
+        for (File folder : new java.util.ArrayList<>(SHOWN.keySet())) {
+            String f = folder.getAbsolutePath();
+            if (f.equals(g) || f.startsWith(g.endsWith(File.separator) ? g : g + File.separator)) {
+                Runnable withdraw = SHOWN.remove(folder);
+                if (withdraw != null) {
+                    withdraw.run();
+                }
+            }
+        }
+    }
+
+    /** Test hook: a new session's notices. */
+    static void forgetForTest() {
+        SHOWN.clear();
     }
 
     /**
      * Whether git's notice is the one for this folder: it lies in a
-     * repository, and git may not run there yet. The same two reads the
-     * git chip makes ({@code GitChip.waitsForTrust}). Tests replace it.
+     * working tree, and git may not run at that tree's root yet. The same
+     * two reads the git chip makes ({@code GitChip.waitsForTrust}), about
+     * the same folder the chip asks about: the chip knows only {@code .git}
+     * entries, so a folder dressed as a bare repository has no git notice
+     * and gets this one. Tests replace it.
      */
-    static volatile Predicate<File> gitNoticeCovers =
-            folder -> GitFacts.repoRoot(folder) != null && !WorkspaceTrust.gitMayRun(folder);
+    static volatile Predicate<File> gitNoticeCovers = folder -> {
+        File root = GitFacts.repoRoot(folder);
+        return root != null && !WorkspaceTrust.gitMayRun(root);
+    };
 
-    /** Whether the folder is the person's home folder or one above it. Tests replace it. */
-    static volatile Predicate<File> ownHome = WorkspaceTrust::isHomeOrAbove;
+    /** Whether the folder is one nothing is asked about: home exactly, the default workspace exactly. Tests replace it. */
+    static volatile Predicate<File> ownFolder = WorkspaceTrust::isOwnFolder;
 
     /** What else waits in the folder: the editor's answer, through {@link TrustWaiters}. Tests replace it. */
     static volatile Function<File, List<String>> alsoWaiting = folder -> TrustWaiters.all(folder);
@@ -94,8 +136,9 @@ final class RackTrustNotice {
         if (trusted.test(folder) || gitNoticeCovers.test(folder)) {
             return false;
         }
-        // never an offer to trust the home folder: a yes covers every clone beneath it
-        if (ownHome.test(folder)) {
+        // never an offer to trust the home folder or the default workspace:
+        // a yes covers every clone, and every new project, beneath it
+        if (ownFolder.test(folder)) {
             return false;
         }
         if (!TrustNotices.firstFor(folder)) {
@@ -106,7 +149,13 @@ final class RackTrustNotice {
         Logger.getLogger(RackTrustNotice.class.getName()).info(
                 "the rack of " + folder + " is waiting for Workspace Trust; switches left off: " + switchesOff
                 + (intelligence.isEmpty() ? "" : ", and code intelligence for " + String.join(", ", intelligence)));
-        out.show(folder, switchesOff, intelligence, () -> ask.accept(folder));
+        Runnable withdraw = out.show(folder, switchesOff, intelligence, () -> ask.accept(folder));
+        if (withdraw != null) {
+            SHOWN.put(folder, withdraw);
+            if (trusted.test(folder)) {
+                granted(folder); // the grant landed while the notice was being made
+            }
+        }
         return true;
     }
 
@@ -121,18 +170,40 @@ final class RackTrustNotice {
                             PlainText.oneLine(String.join(", ", intelligence), 160))};
     }
 
-    /** The notification itself; the folder's name is not at the head of either string, so it paints as text. */
-    static final Notice NOTICE = (folder, switchesOff, intelligence, click) ->
+    /**
+     * The notification itself. Swing paints a label as markup only when its
+     * text BEGINS with {@code <html>}, and the folder's name is at the head
+     * of neither string in any language ({@code RackAtRestNoticeTest} holds
+     * that for every bundle), so a folder named like markup paints as its
+     * own characters.
+     */
+    static final Notice NOTICE = (folder, switchesOff, intelligence, click) -> {
+        java.util.concurrent.atomic.AtomicReference<org.openide.awt.Notification> shown =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean withdrawn = new java.util.concurrent.atomic.AtomicBoolean();
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (withdrawn.get()) {
+                return; // answered before it was painted
+            }
+            try {
+                String[] text = noticeText(folder, switchesOff, intelligence);
+                shown.set(org.openide.awt.NotificationDisplayer.getDefault().notify(
+                        text[0],
+                        javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
+                        text[1],
+                        e -> click.run()));
+            } catch (RuntimeException | LinkageError ignored) {
+                // notifications unavailable (tests, stripped platform): the status line has spoken
+            }
+        });
+        return () -> {
+            withdrawn.set(true);
             javax.swing.SwingUtilities.invokeLater(() -> {
-                try {
-                    String[] text = noticeText(folder, switchesOff, intelligence);
-                    org.openide.awt.NotificationDisplayer.getDefault().notify(
-                            text[0],
-                            javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
-                            text[1],
-                            e -> click.run());
-                } catch (RuntimeException | LinkageError ignored) {
-                    // notifications unavailable (tests, stripped platform): the status line has spoken
+                org.openide.awt.Notification n = shown.getAndSet(null);
+                if (n != null) {
+                    n.clear();
                 }
             });
+        };
+    };
 }

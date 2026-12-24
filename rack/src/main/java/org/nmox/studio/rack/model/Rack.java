@@ -528,7 +528,9 @@ public final class Rack {
                     return; // removed while this signal sat in the router queue
                 }
                 try {
-                    target.receive(c.getTo(), signal);
+                    // nobody's press: a Keep Safe already given for a folder
+                    // is not asked for again by what a cable starts
+                    org.nmox.studio.rack.service.TrustAnswers.asRelayed(() -> target.receive(c.getTo(), signal));
                 } catch (RuntimeException ex) {
                     java.util.logging.Logger.getLogger(Rack.class.getName())
                             .warning("Device " + target.getTitle() + " failed on signal: " + ex);

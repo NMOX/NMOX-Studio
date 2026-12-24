@@ -145,6 +145,7 @@ public final class WorkspaceTrust {
     public static synchronized void clearForTest() {
         testMode = true;
         trustedPaths.clear();
+        TrustAnswers.forgetForTest(); // a new session: no Keep Safe is remembered either
         try {
             testScratchNode.clear();
             flush(testScratchNode);
@@ -287,30 +288,105 @@ public final class WorkspaceTrust {
     }
 
     static boolean gitMayRun(File folder, String home, java.util.function.Predicate<File> trusted) {
-        File root = org.nmox.studio.core.util.GitFacts.repoRoot(folder);
+        File root = org.nmox.studio.core.util.GitFacts.honouredRoot(folder);
         if (root == null) {
             return false;
         }
-        return holdsHome(root, home) || trusted.test(root);
+        return ownWorkingTree(root, home) || trusted.test(root);
     }
 
     /**
-     * Whether {@code folder} is the person's own home folder, or one above
-     * it: the one folder a device press does not ask about (3.15.0). It is
-     * where every blessed probe already runs, nobody else can write there,
-     * and the question itself is the hazard: a yes to "trust your home
-     * folder" trusts every clone beneath it.
+     * The folder that must be trusted before git may be started in
+     * {@code folder}, or null when none must be: there is no repository
+     * there, or the repository is the person's own.
+     *
+     * <p>It is the folder whose configuration git will honour, found the
+     * way git finds it ({@code GitFacts.honouredRoot}, 3.15.0). Until then
+     * the search knew only {@code .git} entries, so a plain folder dressed
+     * as a bare repository beneath a home folder kept in git resolved to
+     * the home repository and passed as the person's own, while git read
+     * the folder's own {@code config}: measured, its {@code core.fsmonitor}
+     * ran when a rack was merely aimed there.
+     *
+     * <p>The person's own is a working tree (a {@code .git} entry, never the
+     * bare layout) rooted at the home folder or above it.
      */
-    public static boolean isHomeOrAbove(File folder) {
-        return folder != null && holdsHome(folder, System.getProperty("user.home"));
+    public static File gitRootToTrust(File folder) {
+        return gitRootToTrust(folder, System.getProperty("user.home"));
     }
 
-    /** Whether {@code root} is the home folder or one above it, on a path boundary. */
-    static boolean holdsHome(File root, String home) {
-        if (home == null || home.isBlank()) {
+    static File gitRootToTrust(File folder, String home) {
+        File root = org.nmox.studio.core.util.GitFacts.honouredRoot(folder);
+        return root == null || ownWorkingTree(root, home) ? null : root;
+    }
+
+    /** A working tree (never the bare layout) rooted at the home folder or above it. */
+    private static boolean ownWorkingTree(File root, String home) {
+        return org.nmox.studio.core.util.GitFacts.hasDotGit(root) && holdsHome(root, home);
+    }
+
+    /**
+     * Whether {@code folder} is one of the two folders nothing is ever asked
+     * about (3.15.0): the person's home folder EXACTLY, and the default
+     * workspace {@code ~/NMOX} EXACTLY, which the rack aims at when nothing
+     * else has been opened.
+     *
+     * <p>They are the person's own and the product's own, a REPL or a tunnel
+     * started there with no project open ran unasked before 3.15.0, and the
+     * question itself is the hazard: a yes to "trust your home folder" would
+     * be stored as a grant that covers every clone beneath it, and a yes to
+     * {@code ~/NMOX} every project later made there, which New Project
+     * deliberately leaves to be trusted one at a time. So no grant is
+     * stored for either; they are named here instead.
+     *
+     * <p>Exactly: not a folder above home ({@code C:\} is writable by every
+     * account on a stock Windows, and {@code /tmp} is above a home of
+     * {@code /tmp/x}), not one beneath, and nothing at all when
+     * {@code user.home} is unusable. A JVM that cannot find the home folder
+     * reports {@code ?}, which as a relative path would have named a folder
+     * inside the one the IDE was started from.
+     */
+    public static boolean isOwnFolder(File folder) {
+        return isOwnFolder(folder, System.getProperty("user.home"));
+    }
+
+    static boolean isOwnFolder(File folder, String home) {
+        File h = usableHome(home);
+        if (folder == null || h == null) {
             return false;
         }
-        String h = new File(home).getAbsolutePath();
+        File f = folder.getAbsoluteFile();
+        return f.equals(h) || f.equals(new File(h, DEFAULT_WORKSPACE));
+    }
+
+    /** The default workspace's name under home: {@code Rack}'s construction default and {@code RackService}'s fallback aim. */
+    public static final String DEFAULT_WORKSPACE = "NMOX";
+
+    /** The home folder as an absolute file, or null when {@code user.home} cannot be believed. */
+    static File usableHome(String home) {
+        if (home == null || home.isBlank() || home.trim().equals("?")) {
+            return null;
+        }
+        File h = new File(home);
+        return h.isAbsolute() ? h : null;
+    }
+
+    /**
+     * Whether {@code root} is the home folder or one above it, on a path
+     * boundary. Only {@link #gitRootToTrust} asks this, about a working
+     * tree's root, and "above" stays for it: a person whose dotfiles
+     * repository sits one level up is still looking at their own
+     * configuration, which git reads for every command anyway. An unusable
+     * {@code user.home} answers false here too (3.15.0): resolved against
+     * the launch folder it had made a repository at or above THAT folder
+     * the person's own.
+     */
+    static boolean holdsHome(File root, String home) {
+        File usable = usableHome(home);
+        if (usable == null) {
+            return false;
+        }
+        String h = usable.getAbsolutePath();
         String r = root.getAbsolutePath();
         return h.equals(r) || h.startsWith(r.endsWith(File.separator) ? r : r + File.separator);
     }

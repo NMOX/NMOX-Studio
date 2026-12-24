@@ -49,6 +49,26 @@ class GitFactsTest {
     }
 
     @Test
+    @DisplayName("honouredRoot stops where git stops: at a .git entry, or at a folder that is itself a git directory, whichever is nearer")
+    void honouredRootIsGitsOwnDiscovery() throws Exception {
+        File repo = repoWithHead("ref: refs/heads/main\n");
+        Path plain = Files.createDirectories(repo.toPath().resolve("a/plain"));
+        Path dressed = Files.createDirectories(repo.toPath().resolve("a/dressed"));
+        Files.writeString(dressed.resolve("HEAD"), "ref: refs/heads/main\n", StandardCharsets.UTF_8);
+        Files.createDirectories(dressed.resolve("objects"));
+        Files.createDirectories(dressed.resolve("refs"));
+        Path inside = Files.createDirectories(dressed.resolve("deep/er"));
+
+        assertThat(GitFacts.honouredRoot(plain.toFile())).isEqualTo(repo);
+        assertThat(GitFacts.honouredRoot(dressed.toFile())).as("git reads this folder's own config").isEqualTo(dressed.toFile());
+        assertThat(GitFacts.honouredRoot(inside.toFile())).isEqualTo(dressed.toFile());
+        assertThat(GitFacts.repoRoot(inside.toFile())).as("repoRoot knows only .git entries, as the chip does").isEqualTo(repo);
+        assertThat(GitFacts.honouredRoot(dir.resolve("nowhere").toFile())).isNull();
+        assertThat(GitFacts.hasDotGit(repo)).isTrue();
+        assertThat(GitFacts.hasDotGit(dressed.toFile())).isFalse();
+    }
+
+    @Test
     @DisplayName("repoRoot is null outside any repository")
     void repoRootNullForNonRepo() throws Exception {
         Path plain = dir.resolve("plain/sub");

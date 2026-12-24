@@ -52,20 +52,26 @@ class SpawnSiteTrustLedgerTest {
             + "experiments home, at the user's explicit request; package.json guard; "
             + "the NewProjectDialog blessing verbatim (v2.36.0)"),
             Map.entry("RackDevice.java",
-                "GATED: exec itself asks Workspace Trust about the folder it is about to start in "
-            + "(mayStartIn), before it stops the last run, loads the folder's .env or reaches the "
-            + "lane (3.15.0). This row read GATED-BY-CALLER, 'reachable only through "
-            + "CommandDevice.launch, whose trustCheck gates before exec', and both halves were "
-            + "false: PREFLIGHT, the REPL's INSTALL and the git device's `git add -A` reached exec "
-            + "without launch, and launch asked only where a device required a manifest, so GIT, "
-            + "SSH, TUNNEL, VITALS, BENCH, ANVIL and the static dev servers never asked. Measured "
-            + "with their argv in a hostile folder: `npx serve` ran the folder's own "
-            + "node_modules/.bin/serve, `git status` its core.fsmonitor, `git commit` its hook"),
+                "GATED: every door from a device to a process asks Workspace Trust about the folder "
+            + "the process will start in, whose .env is read into its environment (mayStartIn, "
+            + "final; 3.15.0). exec asks it itself, before the last run is stopped or the lane is "
+            + "reached. execDecided, which holds the one CommandExecutor.run, is for a caller that "
+            + "has just asked and wants its refusal to read as a refusal: its callers are "
+            + "enumerated in CALLER_GATED below. Never asked about: the home folder exactly and "
+            + "the default workspace exactly, for a device that needs no project. This row read "
+            + "GATED-BY-CALLER, 'reachable only through CommandDevice.launch, whose trustCheck "
+            + "gates before exec', and both halves were false: PREFLIGHT, the REPL's INSTALL and "
+            + "the git device's `git add -A` reached exec without launch, and launch asked only "
+            + "where a device required a manifest, so GIT, SSH, TUNNEL, VITALS, BENCH, ANVIL and "
+            + "the static dev servers never asked. Measured with their argv in a hostile folder: "
+            + "`npx serve` ran the folder's own node_modules/.bin/serve, `git status` its "
+            + "core.fsmonitor, `git commit` its hook"),
             Map.entry("DockerPanelTopComponent.java",
-                "GATED: requestTrust before Build Image and Run Container (3.15.0). This row read "
-            + "BLESSED for 'our own fixed docker verbs', and `docker build .` is aimed at the "
-            + "folder: it builds the Dockerfile found there, and the image is then run with a "
-            + "published port. The panel's polled verbs are DockerClient's, in the other ledger"),
+                "GATED: requestTrust before Build Image and Run Container, through DockerizeGate, "
+            + "which says a Keep Safe on the status line (3.15.0). This row read BLESSED for 'our "
+            + "own fixed docker verbs', and `docker build .` is aimed at the folder: it builds the "
+            + "Dockerfile found there, and the image is then run with a published port. The "
+            + "panel's polled verbs are DockerClient's, in the other ledger"),
             Map.entry("NgSchematicAction.java",
                 "GATED: requestTrust before ng generate — the CLI and the project's "
             + "schematics execute the repo's own code (v1.239.0)"),
@@ -73,37 +79,95 @@ class SpawnSiteTrustLedgerTest {
                 "GATED: requestTrust on the project before a .vscode/tasks.json task spawns — the "
             + "task's command is the repository's own text; npm-type tasks go to NpmService's "
             + "own gate (v3.1.0)")
-    );;
+    );
+
+    /**
+     * How many {@code CommandExecutor.run} calls each classified file holds.
+     * A row argues for the spawn somebody read; a second call added to a
+     * file already listed was argued for by nobody, and a ledger keyed by
+     * file name alone could not see it (3.15.0 review).
+     */
+    private static final Map<String, Integer> RUN_SITES = Map.ofEntries(
+            Map.entry("WebProjectActionProvider.java", 1), Map.entry("NpmService.java", 1),
+            Map.entry("RunFocusedTestAction.java", 1), Map.entry("ProjectConfigDialog.java", 1),
+            Map.entry("LanguageServerInstaller.java", 1), Map.entry("NewProjectDialog.java", 1),
+            Map.entry("NewExperimentAction.java", 1), Map.entry("RackDevice.java", 1),
+            Map.entry("DockerPanelTopComponent.java", 1), Map.entry("NgSchematicAction.java", 1),
+            Map.entry("VsCodeTaskSearchProvider.java", 1));
+
+    /** A call or a method reference: {@code CommandExecutor::run} handed to something is the same door. */
+    private static final java.util.regex.Pattern RUN_CALL = java.util.regex.Pattern.compile(
+            "CommandExecutor\\s*(?:\\.|::)\\s*run\\b");
 
     @Test
     @DisplayName("every CommandExecutor.run caller is classified in the trust ledger")
     void everySpawnSiteIsClassified() throws IOException {
-        Set<String> found = new TreeSet<>();
-        for (String module : new String[]{"core", "editor", "tools", "rack", "project",
-            "ui", "apiclient", "dbstudio", "web3", "infra"}) {
-            Path src = Path.of("..", module, "src", "main", "java");
-            if (!Files.isDirectory(src)) {
-                continue;
-            }
-            try (Stream<Path> files = Files.walk(src)) {
-                files.filter(p -> p.toString().endsWith(".java"))
-                        .filter(p -> {
-                            try {
-                                return Files.readString(p).contains("CommandExecutor.run(");
-                            } catch (IOException e) {
-                                return false;
-                            }
-                        })
-                        .forEach(p -> found.add(p.getFileName().toString()));
-            }
-        }
+        Map<String, Integer> found = census(RUN_CALL, modules());
         // CommandExecutor.java itself hosts the primitive, not a call site
         found.remove("CommandExecutor.java");
-        assertThat(found)
+        assertThat(found.keySet())
                 .as("a spawn site missing from the ledger is UNCLASSIFIED — decide "
                         + "whether its argv is project-controlled, gate it or bless "
                         + "it IN THE LEDGER, and only then add it here")
                 .isEqualTo(new TreeSet<>(LEDGER.keySet()));
+        assertThat(found)
+                .as("a file's row covers the calls that were read when it was written: a new call "
+                        + "in a listed file is a new site. Re-argue the row, then change the count")
+                .isEqualTo(new java.util.TreeMap<>(RUN_SITES));
+    }
+
+    /**
+     * The product's modules, from the root pom. The list was spelled out
+     * in four scans, and a module added to the build was in none of them
+     * until somebody remembered.
+     */
+    private static java.util.List<String> modules() throws IOException {
+        java.util.List<String> modules = new java.util.ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<module>\\s*([^<\\s]+)\\s*</module>")
+                .matcher(Files.readString(Path.of("..", "pom.xml")).replace("\r\n", "\n"));
+        while (m.find()) {
+            assertThat(Path.of("..", m.group(1))).as("a module the root pom names").isDirectory();
+            modules.add(m.group(1));
+        }
+        assertThat(modules).as("the root pom was read")
+                .contains("core", "editor", "tools", "rack", "project", "ui", "apiclient", "dbstudio", "web3", "infra");
+        return modules;
+    }
+
+    /** {@link #modules()} without core, which hosts the primitives the other modules are counted for calling. */
+    private static java.util.List<String> modulesOutsideCore() throws IOException {
+        java.util.List<String> modules = modules();
+        modules.remove("core");
+        return modules;
+    }
+
+    /** file name → how many times {@code call} occurs in its code, comments apart, over the given modules' main sources. */
+    private static Map<String, Integer> census(java.util.regex.Pattern call, java.util.List<String> modules)
+            throws IOException {
+        Map<String, Integer> found = new java.util.TreeMap<>();
+        for (String module : modules) {
+            Path src = Path.of("..", module, "src", "main", "java");
+            if (!Files.isDirectory(src)) {
+                continue; // branding and the application module ship no Java of their own
+            }
+            try (Stream<Path> files = Files.walk(src)) {
+                for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                    java.util.regex.Matcher m = call.matcher(code(Files.readString(p)));
+                    int n = 0;
+                    while (m.find()) {
+                        n++;
+                    }
+                    if (n > 0) {
+                        found.merge(p.getFileName().toString(), n, Integer::sum);
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    private static String codeOf(String path) throws IOException {
+        return code(Files.readString(Path.of(path)));
     }
 
     @Test
@@ -116,32 +180,115 @@ class SpawnSiteTrustLedgerTest {
                 "ProjectConfigDialog.java", "../rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectConfigDialog.java",
                 "LanguageServerInstaller.java", "../editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServerInstaller.java",
                 "VsCodeTaskSearchProvider.java", "../tools/src/main/java/org/nmox/studio/tools/vscode/VsCodeTaskSearchProvider.java",
-                "DockerPanelTopComponent.java", "../rack/src/main/java/org/nmox/studio/rack/docker/DockerPanelTopComponent.java");
+                "NgSchematicAction.java", "../ui/src/main/java/org/nmox/studio/ui/actions/NgSchematicAction.java");
         for (Map.Entry<String, String> e : paths.entrySet()) {
-            assertThat(Files.readString(Path.of(e.getValue())))
-                    .as(e.getKey() + " is classified GATED — the gate must exist in its source")
-                    .contains("WorkspaceTrust.requestTrust");
+            assertThat(codeOf(e.getValue()))
+                    .as(e.getKey() + " is classified GATED — the gate must exist in its CODE: a comment "
+                            + "that names it satisfied this check until 3.15.0")
+                    .contains("WorkspaceTrust.requestTrust(");
         }
-        // the rack engine's own door: asked in exec, before the last run is
-        // stopped or the lane is reached (3.15.0)
-        String device = code(Files.readString(Path.of(
-                "../rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java")));
-        assertThat(device).contains("WorkspaceTrust::requestTrust");
+        assertThat(code("// WorkspaceTrust.requestTrust(dir)\n/* WorkspaceTrust.requestTrust(dir) */ spawn();"))
+                .as("the stripper this gate reads through").doesNotContain("requestTrust");
+        // the Docker window's one door: the question, then the spawn it guards
+        String docker = codeOf("../rack/src/main/java/org/nmox/studio/rack/docker/DockerPanelTopComponent.java");
+        int dockerGate = docker.indexOf(
+                "DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::requestTrust, this::status, () -> {");
+        assertThat(dockerGate).as("Build Image and Run Container ask").isPositive();
+        assertThat(docker.indexOf("CommandExecutor.run(")).as("and the spawn is what the gate runs").isGreaterThan(dockerGate);
+        assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGate.java"))
+                .contains("if (dir == null || !question.test(dir)) {");
+        // the rack engine's own doors (3.15.0): exec asks before it hands over to
+        // execDecided, and execDecided is the only place the process is made
+        String device = codeOf("../rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java");
+        assertThat(device).contains("WorkspaceTrust::requestTrust")
+                .contains("protected final boolean mayStartIn(File workingDir) {");
         int asks = device.indexOf("if (!mayStartIn(workingDir)) {");
+        int handsOver = device.indexOf("execDecided(command, extraEnv, workingDir, onLine, onExit);");
+        int decided = device.lastIndexOf("protected final void execDecided(");
         assertThat(asks).as("exec asks").isPositive();
-        assertThat(asks).as("before anything of the launch happens")
-                .isLessThan(device.indexOf("launchSeq.incrementAndGet()"))
-                .isLessThan(device.indexOf("CommandExecutor.run("));
+        assertThat(handsOver).as("and only then hands over").isGreaterThan(asks);
+        assertThat(decided).isGreaterThan(handsOver);
+        assertThat(device.indexOf("launchSeq.incrementAndGet()")).as("nothing of a launch happens outside execDecided")
+                .isGreaterThan(decided);
+        assertThat(device.indexOf("CommandExecutor.run(")).isGreaterThan(decided);
         // web3's forge buttons gate through the soft-dependency facade
-        assertThat(Files.readString(Path.of(
-                "../web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java")))
+        assertThat(codeOf("../web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java"))
                 .as("Contract Studio's forge build/test execute the repo's Foundry "
                         + "project (ffi = host commands) — gated via TrustGate (v1.224.0)")
                 .contains("TrustGate.find()");
         // and the rack publishes the facade's one implementation
-        assertThat(Files.readString(Path.of(
-                "../rack/src/main/java/org/nmox/studio/rack/service/RackTrustGate.java")))
+        assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/service/RackTrustGate.java"))
                 .contains("@ServiceProvider(service = TrustGate.class)");
+    }
+
+    /**
+     * Doors that do not ask, because whoever calls them has: each caller
+     * is named with the number of its calls, so a new caller, or a second
+     * call in an old one, fails here until somebody has read it (3.15.0
+     * review: a GATED-BY-CALLER row was a promise about files nobody listed).
+     */
+    private record CallerGated(String door, java.util.regex.Pattern call, String itself, Map<String, Integer> callers) {
+    }
+
+    private static final java.util.List<CallerGated> CALLER_GATED = java.util.List.of(
+            new CallerGated("RackDevice.execDecided: each caller asks mayStartIn about the same folder first",
+                    java.util.regex.Pattern.compile("\\bexecDecided\\s*\\("), "RackDevice.java",
+                    Map.of("CommandDevice.java", 2, "GitDevice.java", 1, "PreflightDevice.java", 1,
+                            "ReplDevice.java", 1, "ExtensionDevice.java", 1)),
+            new CallerGated("InteractiveProcess.start: the REPL device asks before START",
+                    java.util.regex.Pattern.compile("InteractiveProcess\\s*(?:\\.|::)\\s*start\\b"), "InteractiveProcess.java",
+                    Map.of("ReplDevice.java", 1)),
+            new CallerGated("JsDebugServer: every debug door asks requestTrust before an adapter exists",
+                    java.util.regex.Pattern.compile("JsDebugServer\\s*(?:\\.|::)\\s*\\w+\\s*\\(|new\\s+JsDebugServer\\b"),
+                    "JsDebugServer.java", Map.of("DapDebugAction.java", 1, "BrowserDebugAction.java", 1)),
+            new CallerGated("TerminalDoor.open: the Ops Hub hands it an SshTarget argv and the home folder",
+                    java.util.regex.Pattern.compile("TerminalDoor\\s*(?:\\.|::)\\s*open\\b"), "TerminalDoor.java",
+                    Map.of("OpsHubTopComponent.java", 2)));
+
+    @Test
+    @DisplayName("every caller of a door that leaves the question to its caller is named, with its number of calls")
+    void everyCallerOfACallerGatedDoorIsNamed() throws IOException {
+        for (CallerGated door : CALLER_GATED) {
+            Map<String, Integer> found = census(door.call(), modules());
+            found.remove(door.itself());
+            assertThat(found).as(door.door() + ". A new caller, or a new call: read it, see that it asks, then name it")
+                    .isEqualTo(new java.util.TreeMap<>(door.callers()));
+        }
+        // each execDecided caller asks in its own code
+        for (String caller : java.util.List.of("devices/CommandDevice.java", "devices/GitDevice.java",
+                "devices/PreflightDevice.java", "devices/ReplDevice.java", "devices/ExtensionDevice.java")) {
+            String src = codeOf("../rack/src/main/java/org/nmox/studio/rack/" + caller);
+            assertThat(src.indexOf("mayStartIn(")).as(caller + " asks").isPositive()
+                    .as(caller + " asks BEFORE its first decided start").isLessThan(src.indexOf("execDecided("));
+        }
+    }
+
+    /**
+     * Who changes the question. {@code mayStartIn} is final; what a device
+     * can change is the folder asked about, the seam asked through, and
+     * whether the person's own two folders are asked about at all. Each
+     * override is named with its reason, and a new one fails here.
+     */
+    private static final Map<String, String> QUESTION_OVERRIDES = Map.of(
+            "RackDevice.java", "4: declares mayStartIn (final), askTrust, folderToAsk and ownFoldersUnasked",
+            "CommandDevice.java", "2: askTrust through the family's trustCheck seam; ownFoldersUnasked only "
+                    + "for a device that needs no manifest, so one that runs a project's manifest asks at home as before",
+            "GitDevice.java", "1: folderToAsk adds the repository root git would honour, unless it is the person's own",
+            "PreflightDevice.java", "2: askTrust through trustCheck; folderToAsk adds the repository root, its checklist runs git",
+            "ReplDevice.java", "1: askTrust through trustCheck",
+            "ExtensionDevice.java", "2: askTrust through its trustGate seam; ownFoldersUnasked false, a "
+                    + "stranger's device asks wherever it is aimed");
+
+    @Test
+    @DisplayName("every device that changes which folder is asked about, or through what, is named with its reason")
+    void everyChangeToTheQuestionIsNamed() throws IOException {
+        Map<String, Integer> found = census(java.util.regex.Pattern.compile(
+                "(?:boolean\\s+(?:mayStartIn|askTrust|ownFoldersUnasked)|File\\s+folderToAsk)\\s*\\("), modules());
+        Map<String, Integer> named = new java.util.TreeMap<>();
+        QUESTION_OVERRIDES.forEach((file, why) -> named.put(file, Integer.valueOf(why.substring(0, why.indexOf(':')))));
+        assertThat(found).as("an override of the trust question nobody argued for").isEqualTo(named);
+        assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java"))
+                .as("whether to ask is nobody's to override").contains("protected final boolean mayStartIn(");
     }
 
     /**
@@ -251,7 +398,7 @@ class SpawnSiteTrustLedgerTest {
                 + "folder, with -g. Measured with npm 10.9.4 and 11.21.3 in a hostile folder: "
                 + "`npm ls -g --depth=0 --json` read none of the folder's files and honoured none of "
                 + "its .npmrc, while the same command without -g read the .npmrc and asked the "
-                + "registry it named with a value of the environment in the address. The home "
+                + "registry it named with a value of the environment in the address. The neutral "
                 + "folder is there so that one flag is not the whole defence (3.15.0, which also "
                 + "added --no-update-notifier: npm followed the listing with a request to the "
                 + "registry for its own newest version)"),
@@ -293,10 +440,12 @@ class SpawnSiteTrustLedgerTest {
                 + "behind isTrusted (v1.102.0). Invisible to the substring scan until v2.85.0"));
 
     /**
-     * The third enumeration (3.15.0): a bare {@code new ProcessBuilder(}
-     * outside core. Neither scan above sees one, and two exist: the
-     * language servers' launch and the Python and Go debug adapters. Both
-     * were gated; nothing would have failed had either stopped being.
+     * The third enumeration (3.15.0): a process made without
+     * {@code ProcessSupport}. Neither scan above sees one, and three files
+     * do it: the language servers' launch, the Python and Go debug adapters,
+     * and the Ops Hub's terminal door, which reaches the platform's own
+     * {@code NativeProcessBuilder} by reflection and was in no ledger until
+     * the 3.15.0 review read for the class's name and not for a constructor.
      */
     private static final Map<String, String> RAW_LEDGER = Map.ofEntries(
             Map.entry("LanguageServers.java",
@@ -304,44 +453,126 @@ class SpawnSiteTrustLedgerTest {
                 + "the server starts in the project's folder, or the neutral one for a file in no project"),
             Map.entry("DapDebugAction.java",
                 "GATED: every debug door asks requestTrust about the trust root before an adapter "
-                + "is started (v1.37.0); debugpy and dlv start in the debugged file's folder"));
+                + "is started (v1.37.0); debugpy and dlv start in the debugged file's folder"),
+            Map.entry("TerminalDoor.java",
+                "BLESSED: `ssh` or `mosh` in a Terminal tab, to a host of the Ops Hub, at the "
+                + "person's own Connect, Logs or Shell (3.11.0). The argv is SshTarget's, which "
+                + "refuses option-looking and shell-looking names, and a container's name is "
+                + "checked against docker's rule before it is put in the remote line; nothing of a "
+                + "project is named or read, and what the line carries runs on the server. "
+                + "runs in: the folder its caller names, and its two callers (CALLER_GATED) both "
+                + "name the home folder, where ssh reads the person's own ~/.ssh and the Hub's "
+                + "known_hosts. Both pass user.home as it is: a JVM with no usable home would name "
+                + "a relative folder here (not fixed in 3.15.0; ProcessSupport.neutralDir is the answer)"));
 
+    /** How many raw process sites each classified file holds: see {@link #RUN_SITES}. */
+    private static final Map<String, Integer> RAW_SITES = Map.of(
+            "LanguageServers.java", 1, "DapDebugAction.java", 2, "TerminalDoor.java", 2);
+
+    /**
+     * A process made without ProcessSupport, however it is spelled: the
+     * constructor (with or without {@code java.lang.}), a method reference
+     * to it or to {@code start}, {@code Runtime.exec}, and the platform's
+     * native-execution classes, which are reached by name through
+     * reflection.
+     */
     private static final java.util.regex.Pattern RAW_CALL = java.util.regex.Pattern.compile(
-            "new\\s+ProcessBuilder\\s*\\(|Runtime\\s*\\.\\s*getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\(");
+            "new\\s+(?:java\\s*\\.\\s*lang\\s*\\.\\s*)?ProcessBuilder\\s*\\("
+            + "|ProcessBuilder\\s*::\\s*(?:new|start)"
+            + "|Runtime\\s*\\.\\s*getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\("
+            + "|NativeProcessBuilder|NativeExecutionService");
 
     @Test
-    @DisplayName("every bare ProcessBuilder outside core is classified too, and its gate is in its source")
+    @DisplayName("every process made without ProcessSupport outside core is classified too, and its gate is in its source")
     void everyRawSpawnIsClassified() throws IOException {
-        Map<String, Path> found = new java.util.TreeMap<>();
-        for (String module : MODULES_OUTSIDE_CORE) {
-            Path src = Path.of("..", module, "src", "main", "java");
-            if (!Files.isDirectory(src)) {
-                continue;
-            }
-            try (Stream<Path> files = Files.walk(src)) {
-                for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                    if (RAW_CALL.matcher(code(Files.readString(p))).find()) {
-                        found.put(p.getFileName().toString(), p);
-                    }
-                }
-            }
-        }
+        Map<String, Integer> found = census(RAW_CALL, modulesOutsideCore());
         assertThat(found.keySet())
                 .as("a process started without ProcessSupport is seen by neither ledger above: "
                         + "use ProcessSupport.builder, or gate it and classify it here")
                 .isEqualTo(new TreeSet<>(RAW_LEDGER.keySet()));
-        assertThat(code(Files.readString(found.get("LanguageServers.java"))))
+        assertThat(found).as("a new site in a listed file: re-argue the row, then change the count")
+                .isEqualTo(new java.util.TreeMap<>(RAW_SITES));
+        assertThat(codeOf("../editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java"))
                 .contains("ServerTrust.refuses(command.get(0), dir)");
-        assertThat(code(Files.readString(found.get("DapDebugAction.java"))))
+        assertThat(codeOf("../editor/src/main/java/org/nmox/studio/editor/debug/DapDebugAction.java"))
                 .contains("WorkspaceTrust.requestTrust(");
     }
 
-    private static final String[] MODULES_OUTSIDE_CORE = {"editor", "tools", "rack", "project",
-        "ui", "apiclient", "dbstudio", "web3", "infra"};
+    @Test
+    @DisplayName("the census sees every spelling of a spawn: a full class name, a method reference, the platform's builder by name")
+    void theCensusSeesEverySpelling() {
+        for (String spelled : java.util.List.of(
+                "new ProcessBuilder(cmd)", "new java.lang.ProcessBuilder(cmd)", "new java . lang . ProcessBuilder (cmd)",
+                "run(ProcessBuilder::new)", "run(ProcessBuilder::start)", "Runtime.getRuntime().exec(cmd)",
+                "Class.forName(\"org.netbeans.modules.nativeexecution.api.NativeProcessBuilder\")",
+                "Class.forName(\"org.netbeans.modules.nativeexecution.api.execution.NativeExecutionService\")")) {
+            assertThat(RAW_CALL.matcher(code(spelled)).find()).as(spelled).isTrue();
+        }
+        assertThat(RUN_CALL.matcher("spawn(CommandExecutor::run)").find()).isTrue();
+        assertThat(RUN_CALL.matcher("CommandExecutor\n        .run(tab, dir").find()).isTrue();
+        assertThat(BUILDER_CALL.matcher("lane.submit(ProcessSupport::runBounded)").find()).isTrue();
+        assertThat(BUILDER_CALL.matcher("ProcessSupport::builder").find()).isTrue();
+        assertThat(RAW_CALL.matcher(code("// new ProcessBuilder(cmd) would do it")).find())
+                .as("a comment is not a site").isFalse();
+    }
 
-    /** Source without its comments: a gate named in a comment is not a gate. */
-    private static String code(String src) {
-        return src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)^\\s*//.*$", "");
+    /**
+     * Source without its comments: a gate named in a comment is not a gate.
+     * String-aware since the 3.15.0 review: two regular expressions took a
+     * {@code /*} inside a string literal for a comment's start and removed
+     * the code after it, up to the next real comment's end (measured in
+     * ProjectTemplates, LintDevice, Workspaces and SqlSplitter: a glob such
+     * as {@code "src/**"} is enough). Line ends are normalised first.
+     */
+    static String code(String raw) {
+        String src = raw.replace("\r\n", "\n");
+        StringBuilder out = new StringBuilder(src.length());
+        int i = 0;
+        int n = src.length();
+        while (i < n) {
+            char c = src.charAt(i);
+            if (src.startsWith("\"\"\"", i)) {
+                int j = src.indexOf("\"\"\"", i + 3);
+                while (j > 0 && src.charAt(j - 1) == '\\') {
+                    j = src.indexOf("\"\"\"", j + 1);
+                }
+                j = j < 0 ? n : j + 3;
+                out.append(src, i, j);
+                i = j;
+            } else if (c == '"' || c == '\'') {
+                int j = i + 1;
+                while (j < n && src.charAt(j) != c && src.charAt(j) != '\n') {
+                    j += src.charAt(j) == '\\' ? 2 : 1;
+                }
+                j = Math.min(n, j + 1);
+                out.append(src, i, j);
+                i = j;
+            } else if (src.startsWith("//", i)) {
+                int j = src.indexOf('\n', i);
+                i = j < 0 ? n : j;
+            } else if (src.startsWith("/*", i)) {
+                int j = src.indexOf("*/", i + 2);
+                out.append(' ');
+                i = j < 0 ? n : j + 2;
+            } else {
+                out.append(c);
+                i++;
+            }
+        }
+        return out.toString();
+    }
+
+    @Test
+    @DisplayName("the comment stripper knows a string from a comment: a glob in a literal does not swallow the code after it")
+    void theStripperKnowsStrings() {
+        String src = "a(\"src/**\"); spawn(); // not this\nb('\"'); /* nor\n this */ c(\"*/ kept\"); d(\"a\\\"/*\");\r\ne();\n"
+                + "f(\"\"\"\n  /* text block */\n  \"\"\"); g();";
+        String code = code(src);
+        assertThat(code).contains("spawn();").contains("b('\"');").contains("c(\"*/ kept\");")
+                .contains("d(\"a\\\"/*\");").contains("e();").contains("/* text block */").contains("g();")
+                .doesNotContain("not this").doesNotContain("nor").doesNotContain("\r");
+        assertThat(code("x(); /* never closed")).isEqualTo("x();  ");
+        assertThat(code("x(); // last line")).isEqualTo("x(); ");
     }
 
     /**
@@ -412,7 +643,7 @@ class SpawnSiteTrustLedgerTest {
         java.util.regex.Pattern bounded = java.util.regex.Pattern.compile(
                 "runBounded\\s*\\((?s:.*?)\\)\\s*;");
         Set<String> checked = new TreeSet<>();
-        for (String module : MODULES_OUTSIDE_CORE) {
+        for (String module : modulesOutsideCore()) {
             Path root = Path.of("..", module, "src", "main", "java");
             if (!Files.isDirectory(root)) {
                 continue;
@@ -445,50 +676,46 @@ class SpawnSiteTrustLedgerTest {
                 "OpsHub.java", "ReducedMotion.java", "ComplexTextShaping.java");
     }
 
-    /** A builder()/runBounded() call however the formatter broke the line. */
+    /** A builder()/runBounded() call however the formatter broke the line, or a method reference to either. */
     private static final java.util.regex.Pattern BUILDER_CALL = java.util.regex.Pattern.compile(
-            "ProcessSupport\\s*\\.\\s*(builder|runBounded)\\s*\\(");
+            "ProcessSupport\\s*(?:\\.|::)\\s*(?:builder|runBounded)\\b");
+
+    /** How many builder()/runBounded() calls each classified file holds: see {@link #RUN_SITES}. */
+    private static final Map<String, Integer> BUILDER_SITES = Map.ofEntries(
+            Map.entry("JsDebugServer.java", 2), Map.entry("PrettierFormatter.java", 1),
+            Map.entry("SassCompiler.java", 1), Map.entry("DockerClient.java", 1),
+            Map.entry("CommandExecutor.java", 1), Map.entry("InteractiveProcess.java", 1),
+            Map.entry("Web3StudioTopComponent.java", 1), Map.entry("CheckMyWorkAction.java", 1),
+            Map.entry("ComplexTextShaping.java", 1), Map.entry("CommandProbe.java", 1),
+            Map.entry("OpsHub.java", 1), Map.entry("ReducedMotion.java", 1),
+            Map.entry("ProcessRemoteRunner.java", 1), Map.entry("EnvironmentDoctor.java", 1),
+            Map.entry("GitSetupAction.java", 1), Map.entry("GitStatusLine.java", 9),
+            Map.entry("DocsContract.java", 1), Map.entry("ImagePress.java", 1),
+            Map.entry("NpmService.java", 2), Map.entry("PortScanner.java", 1),
+            Map.entry("LineBlame.java", 1), Map.entry("TasksTopComponent.java", 1),
+            Map.entry("ProjectTemplates.java", 2), Map.entry("LanguageServers.java", 2));
 
     @Test
     @DisplayName("every ProcessSupport.builder caller outside core is classified too")
     void everyBuilderSiteIsClassified() throws IOException {
-        Set<String> found = new TreeSet<>();
-        for (String module : new String[]{"editor", "tools", "rack", "project",
-            "ui", "apiclient", "dbstudio", "web3", "infra"}) {
-            Path src = Path.of("..", module, "src", "main", "java");
-            if (!Files.isDirectory(src)) {
-                continue;
-            }
-            try (Stream<Path> files = Files.walk(src)) {
-                files.filter(p -> p.toString().endsWith(".java"))
-                        .filter(p -> {
-                            try {
-                                String body = Files.readString(p);
-                                // whitespace-tolerant: ProjectTemplates spelled the call
-                                // as `ProcessSupport\n    .runBounded(` and evaded a
-                                // substring scan for ~45 releases (v2.85.0 review)
-                                return BUILDER_CALL.matcher(body).find();
-                            } catch (IOException e) {
-                                return false;
-                            }
-                        })
-                        .forEach(p -> found.add(p.getFileName().toString()));
-            }
-        }
-        assertThat(found)
+        // whitespace-tolerant: ProjectTemplates spelled the call as
+        // `ProcessSupport\n    .runBounded(` and evaded a substring scan for
+        // ~45 releases (v2.85.0 review)
+        Map<String, Integer> found = census(BUILDER_CALL, modulesOutsideCore());
+        assertThat(found.keySet())
                 .as("a ProcessSupport.builder site missing from BUILDER_LEDGER is "
                         + "UNCLASSIFIED — gate it or bless it in writing first")
                 .isEqualTo(new TreeSet<>(BUILDER_LEDGER.keySet()));
+        assertThat(found).as("a new call in a listed file: re-argue the row, then change the count")
+                .isEqualTo(new java.util.TreeMap<>(BUILDER_SITES));
     }
 
     @Test
     @DisplayName("the builder ledger's GATED rows are true in source")
     void gatedBuilderFilesReallyGate() throws IOException {
-        assertThat(Files.readString(Path.of(
-                "../editor/src/main/java/org/nmox/studio/editor/sass/SassCompiler.java")))
-                .contains("WorkspaceTrust.isTrusted");
-        assertThat(Files.readString(Path.of(
-                "../editor/src/main/java/org/nmox/studio/editor/format/PrettierFormatter.java")))
-                .contains("WorkspaceTrust.isTrusted");
+        assertThat(codeOf("../editor/src/main/java/org/nmox/studio/editor/sass/SassCompiler.java"))
+                .contains("WorkspaceTrust.isTrusted(");
+        assertThat(codeOf("../editor/src/main/java/org/nmox/studio/editor/format/PrettierFormatter.java"))
+                .contains("WorkspaceTrust.isTrusted(");
     }
 }

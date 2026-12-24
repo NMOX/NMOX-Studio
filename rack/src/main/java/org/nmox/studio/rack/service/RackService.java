@@ -62,7 +62,9 @@ import org.openide.util.lookup.ServiceProvider;
     "# {0} - the patch file's name; {1} - how many cables followed their device; {2} - how many were dropped",
     "RackService_cablesRestored={0}: cables that followed a moved device: {1} \u00b7 cables dropped: {2}",
     "# {0} - the patch file's name; {1} - how many switches were saved on and are off now",
-    "RackService_arrivedAtRest={0}: this folder is not trusted yet, so nothing in its rack was started. Switches left off: {1}. Press one to start it."
+    "RackService_arrivedAtRest={0}: this folder is not trusted yet, so nothing in its rack was started. Switches left off: {1}. Press one to start it.",
+    "# said when the folder is trusted after its rack arrived with switches off; {0} - how many switches were left off and still are",
+    "RackService_trustedStillOff=This folder is trusted now. The switches left off in its rack stay off: {0}. Press one to start it."
 })
 public class RackService {
 
@@ -968,11 +970,13 @@ public class RackService {
      * lane, because deciding it reads the disk.
      */
     private static void sayArrivedAtRest(File patch, int off) {
+        restedOff = null; // this mount's answer replaces the last one's
         if (off > 0) {
             java.util.logging.Logger.getLogger(RackService.class.getName()).info(
                     "Rack patch " + patch + " mounted at rest: the folder is not trusted; switches left off: " + off);
             statusThatLingers(Bundle.RackService_arrivedAtRest(patch.getName(), String.valueOf(off)));
             File folder = patch.getAbsoluteFile().getParentFile();
+            restedOff = new Rested(folder, off);
             PATCH_RP.post(() -> RackTrustNotice.announce(folder, off, trusted, atRestNotice, RackService::askTrust));
         }
     }
@@ -1000,10 +1004,33 @@ public class RackService {
      */
     private void onTrustGranted(File granted) {
         java.awt.EventQueue.invokeLater(() -> {
-            if (trusted.test(rack.getProjectDir())) {
+            File aimed = rack.getProjectDir();
+            if (trusted.test(aimed)) {
                 rack.reannounceProject();
+                // Refusals speak, and so does what a yes did NOT do: the
+                // switches are still off, and until 3.15.0 nothing said so.
+                Rested rested = takeRested(aimed);
+                if (rested != null) {
+                    statusThatLingers(Bundle.RackService_trustedStillOff(String.valueOf(rested.off())));
+                }
             }
         });
+    }
+
+    /** The folder whose rack last arrived at rest here, and how many switches that left off. */
+    private record Rested(File folder, int off) {
+    }
+
+    private static volatile Rested restedOff;
+
+    /** The at-rest count for {@code aimed}, once: the sentence about it is said one time. */
+    private static synchronized Rested takeRested(File aimed) {
+        Rested rested = restedOff;
+        if (rested == null || !rested.folder().equals(aimed.getAbsoluteFile())) {
+            return null;
+        }
+        restedOff = null;
+        return rested;
     }
 
     /**

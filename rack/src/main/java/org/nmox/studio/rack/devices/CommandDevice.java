@@ -330,39 +330,25 @@ public abstract class CommandDevice extends RackDevice {
      */
     static void resetTrustCheck() {
         trustCheck = org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+        org.nmox.studio.rack.service.TrustAnswers.forgetForTest(); // an answer given through a test's seam is not this session's
     }
 
-    /**
-     * The engine's last question before a spawn, answered by this family's
-     * one seam: a command device that reaches {@code exec} without passing
-     * {@link #launch} (the git device's {@code git add -A} before a commit)
-     * is asked the same thing, about the same folder.
-     */
-    @Override
-    protected boolean mayStartIn(java.io.File workingDir) {
-        java.io.File asked = folderToTrust(workingDir);
-        return asked != null && asked.equals(projectDir()) ? trustedToLaunch() : isOwnHome(asked) || askTrust(asked);
-    }
-
+    /** This family asks through its own seam, so one test switch covers every command device. */
     @Override
     protected boolean askTrust(java.io.File folder) {
         return trustCheck.test(folder);
     }
 
     /**
-     * Whether this device's tool may be started in the aimed project now.
-     * It asks the person when the folder is not trusted yet, so it is called
-     * only where a launch is about to happen. The git device asks about the
-     * repository's root instead, where the configuration git honours lives.
-     *
-     * <p>A device that needs no manifest is not asked about the person's own
-     * home folder, where it ran unasked before 3.15.0 and where the question
-     * would be "trust everything beneath your home folder?". A device that
-     * needs one still asks there, as it always has.
+     * A device that runs the project's own manifest asks wherever that
+     * manifest is, the home folder included, as it did before 3.15.0. One
+     * that needs no manifest (GIT, TUNNEL, VITALS, SSH, ANVIL, a static
+     * DEVSERVER) asked nothing anywhere until 3.15.0, and still asks
+     * nothing in the home folder itself or the default workspace itself.
      */
-    protected boolean trustedToLaunch() {
-        java.io.File dir = projectDir();
-        return (!requiresProjectManifest() && isOwnHome(dir)) || trustCheck.test(dir);
+    @Override
+    protected boolean ownFoldersUnasked() {
+        return !requiresProjectManifest();
     }
 
     /**
@@ -399,11 +385,16 @@ public abstract class CommandDevice extends RackDevice {
             refuseLaunch(NO_MANIFEST);
             return false;
         }
-        // every launch, manifest or not (3.15.0): this question was written
+        // Every launch, manifest or not (3.15.0): this question was written
         // beside the manifest check and skipped with it, so GIT, TUNNEL,
         // VITALS, BENCH, SSH, ANVIL and a static DEVSERVER started their
-        // tool in a folder nobody trusted without asking
-        if (!trustedToLaunch()) {
+        // tool in a folder nobody trusted without asking. It is asked about
+        // the folder the tool will START in, which in a mixed repository is
+        // not the aimed one, and it is asked HERE, before the last run's
+        // serving announcement is cleared: a Keep Safe leaves everything as
+        // it was and returns false, so no caller raises a gate over nothing.
+        final java.io.File start = commandDir();
+        if (!mayStartIn(start)) {
             refuseLaunch(UNTRUSTED);
             return false;
         }
@@ -420,7 +411,7 @@ public abstract class CommandDevice extends RackDevice {
             statusLcd.setTextColor(RackStyle.LCD_AMBER);
             statusLcd.setText("RUNNING " + String.join(" ", command));
         });
-        exec(command, extraEnv, commandDir(), line -> {
+        execDecided(command, extraEnv, start, line -> {
             activity.pulse(0.35 + Math.min(0.6, line.length() / 160.0));
             onLine(line);
             emit("out", Signal.data(line));
@@ -486,9 +477,13 @@ public abstract class CommandDevice extends RackDevice {
             refuseLaunch(NO_MANIFEST);
             return;
         }
-        if (!trustedToLaunch()) {
-            refuseLaunch(UNTRUSTED);
-            return;
+        // one decision for the whole train, before its first step: a step
+        // refused halfway would read as a step that failed
+        for (Step step : steps) {
+            if (!mayStartIn(step.dir())) {
+                refuseLaunch(UNTRUSTED);
+                return;
+            }
         }
         final long launchedAt = System.currentTimeMillis();
         stopRequested = false;
@@ -507,7 +502,7 @@ public abstract class CommandDevice extends RackDevice {
             statusLcd.setText((index + 1) + "/" + steps.size() + "  "
                     + String.join(" ", step.command()));
         });
-        exec(step.command(), Map.of(), step.dir(), line -> {
+        execDecided(step.command(), Map.of(), step.dir(), line -> {
             activity.pulse(0.35 + Math.min(0.6, line.length() / 160.0));
             onLine(line);
             emit("out", Signal.data(line));

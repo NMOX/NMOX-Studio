@@ -1,11 +1,15 @@
 package org.nmox.studio.rack.docker;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.nmox.studio.rack.GateSources;
+import org.nmox.studio.rack.model.RackDevice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,24 +32,47 @@ class DockerBuildAsksTrustTest {
     }
 
     @Test
-    @DisplayName("the trust question comes before the spawn, about the project folder, and a no starts nothing")
-    void trustBeforeTheSpawn() throws Exception {
-        String src = source();
-        int m = src.indexOf("private void dockerizeCommand(String... args) {");
-        assertThat(m).isPositive();
-        String body = src.substring(m, src.indexOf("\n    }\n", m));
-        int gate = body.indexOf("if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(projectDir())) {\n            return;");
-        int spawn = body.indexOf("CommandExecutor.run(");
-        assertThat(gate).as("the question, and a no returns").isPositive();
-        assertThat(spawn).as("the spawn").isPositive();
-        assertThat(gate).as("asked BEFORE docker is started").isLessThan(spawn);
+    @DisplayName("Keep Safe starts nothing and says so in the rack's own words; a yes starts docker; the question is about the folder docker would start in")
+    void keepSafeIsSaid() throws Exception {
+        File dir = new File("some-project").getAbsoluteFile();
+        List<File> asked = new ArrayList<>();
+        List<String> said = new ArrayList<>();
+        int[] spawns = {0};
+
+        boolean started = DockerizeGate.start(dir, folder -> {
+            asked.add(folder);
+            return false;
+        }, said::add, () -> spawns[0]++);
+
+        assertThat(started).isFalse();
+        assertThat(asked).containsExactly(dir);
+        assertThat(spawns[0]).as("docker build, in a folder nobody trusted").isZero();
+        assertThat(said).as("a button that does nothing reads as a broken button")
+                .containsExactly(RackDevice.UNTRUSTED);
+
+        said.clear();
+        assertThat(DockerizeGate.start(dir, folder -> true, said::add, () -> spawns[0]++)).isTrue();
+        assertThat(spawns[0]).isEqualTo(1);
+        assertThat(said).as("nothing to refuse").isEmpty();
+
+        assertThat(DockerizeGate.start(null, folder -> true, said::add, () -> spawns[0]++))
+                .as("no folder is no place to start docker").isFalse();
+        assertThat(spawns[0]).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("the panel has one door to a docker process in the project folder, and both buttons go through it")
+    @DisplayName("WIRING PIN (source text): the window's one docker spawn in the project folder is inside that gate, asked through Workspace Trust, and both buttons go through it")
     void oneDoor() throws Exception {
         String src = source();
         assertThat(src.split("CommandExecutor\\.run\\(", -1)).as("one spawn in the project folder").hasSize(2);
+        int m = src.indexOf("private void dockerizeCommand(String... args) {");
+        assertThat(m).isPositive();
+        String body = src.substring(m, src.indexOf("\n    }\n", m));
+        int gate = body.indexOf("DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::requestTrust, this::status, () -> {");
+        assertThat(gate).as("the gate, with the production question and the status line").isPositive();
+        assertThat(body.indexOf("CommandExecutor.run(\"HARBOR\", dir,")).as("the spawn is what the gate runs, in the folder asked about")
+                .isGreaterThan(gate);
+        assertThat(body.substring(0, gate)).as("nothing is started before the gate").doesNotContain("CommandExecutor");
         assertThat(src).contains("dockerizeCommand(\"build\", \"-t\", imageName(), \".\")")
                 .contains("dockerizeCommand(\"run\", \"-d\", \"--name\"");
     }

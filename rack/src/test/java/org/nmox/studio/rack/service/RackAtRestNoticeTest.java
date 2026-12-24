@@ -42,6 +42,8 @@ class RackAtRestNoticeTest {
     private final List<Integer> counted = new CopyOnWriteArrayList<>();
     private final List<List<String>> named = new CopyOnWriteArrayList<>();
     private final List<Runnable> clicks = new CopyOnWriteArrayList<>();
+    private final List<File> withdrawn = new CopyOnWriteArrayList<>();
+    private final List<Boolean> lookedOnEdt = new CopyOnWriteArrayList<>();
     private final List<File> asked = new ArrayList<>();
     private final List<File> lookedIn = new ArrayList<>();
     private List<String> intelligence = List.of();
@@ -52,12 +54,14 @@ class RackAtRestNoticeTest {
     private Function<File, List<String>> alsoBefore;
     private Predicate<File> homeBefore;
     private RackTrustNotice.Notice noticeBefore;
+    private String userHomeBefore;
 
     private final RackTrustNotice.Notice recorder = (folder, off, waiting, click) -> {
         shown.add(folder);
         counted.add(off);
         named.add(waiting);
         clicks.add(click);
+        return () -> withdrawn.add(folder);
     };
 
     @BeforeEach
@@ -69,10 +73,13 @@ class RackAtRestNoticeTest {
         gitBefore = RackTrustNotice.gitNoticeCovers;
         alsoBefore = RackTrustNotice.alsoWaiting;
         noticeBefore = RackService.atRestNotice;
-        homeBefore = RackTrustNotice.ownHome;
+        homeBefore = RackTrustNotice.ownFolder;
+        userHomeBefore = System.getProperty("user.home");
+        RackTrustNotice.forgetForTest();
         RackTrustNotice.gitNoticeCovers = folder -> false;
         RackTrustNotice.alsoWaiting = folder -> {
             lookedIn.add(folder);
+            lookedOnEdt.add(java.awt.EventQueue.isDispatchThread());
             return intelligence;
         };
     }
@@ -83,10 +90,13 @@ class RackAtRestNoticeTest {
         RackService.trusted = trustedBefore;
         RackTrustNotice.gitNoticeCovers = gitBefore;
         RackTrustNotice.alsoWaiting = alsoBefore;
-        RackTrustNotice.ownHome = homeBefore;
+        RackTrustNotice.ownFolder = homeBefore;
         RackService.atRestNotice = noticeBefore;
         System.clearProperty("nmox.shots.dir");
+        System.setProperty("user.home", userHomeBefore);
         TrustNotices.forgetForTest();
+        RackTrustNotice.forgetForTest();
+        WorkspaceTrust.clearForTest();
     }
 
     private boolean announce(File folder, int off) {
@@ -141,18 +151,20 @@ class RackAtRestNoticeTest {
     }
 
     @Test
-    @DisplayName("the home folder is never offered for trust: a yes there would cover every clone beneath it")
-    void homeIsNeverOffered() throws Exception {
+    @DisplayName("the home folder and the default workspace are never offered for trust: a yes there would cover every clone and every new project beneath")
+    void theOwnFoldersAreNeverOffered() throws Exception {
         File home = Files.createDirectory(tmp.resolve("home")).toFile();
+        File workspace = Files.createDirectory(home.toPath().resolve("NMOX")).toFile();
         File below = Files.createDirectory(home.toPath().resolve("download")).toFile();
-        RackTrustNotice.ownHome = folder -> folder.equals(home);
+        File project = Files.createDirectory(workspace.toPath().resolve("app")).toFile();
+        System.setProperty("user.home", home.getPath());   // production's own rule, over a home of this test's
 
         assertThat(announce(home, 2)).isFalse();
+        assertThat(announce(workspace, 2)).isFalse();
         assertThat(shown).isEmpty();
         assertThat(announce(below, 2)).as("a folder beneath home is an ordinary folder").isTrue();
-
-        assertThat(homeBefore.test(new File(System.getProperty("user.home")))).as("production reads the real home").isTrue();
-        assertThat(homeBefore.test(below)).isFalse();
+        assertThat(announce(project, 2)).as("and so is a project made in the default workspace").isTrue();
+        assertThat(announce(tmp.toFile(), 2)).as("and the folder above home").isTrue();
     }
 
     @Test
@@ -170,6 +182,22 @@ class RackAtRestNoticeTest {
             assertThat(RackTrustNotice.gitNoticeCovers.test(plain)).as("no repository: git says nothing here").isFalse();
             assertThat(RackTrustNotice.gitNoticeCovers.test(repo)).as("a repository nobody trusted").isTrue();
             assertThat(RackTrustNotice.gitNoticeCovers.test(trustedRepo)).as("git may run: it announces nothing").isFalse();
+
+            // a folder dressed as a bare repository inside a repository the chip is content with:
+            // the chip knows only .git entries, so it shows no notice there, and this one must
+            File dressed = Files.createDirectory(trustedRepo.toPath().resolve("dressed")).toFile();
+            Files.writeString(dressed.toPath().resolve("HEAD"), "ref: refs/heads/main\n");
+            Files.createDirectory(dressed.toPath().resolve("objects"));
+            assertThat(WorkspaceTrust.gitMayRun(dressed)).as("the fixture: trusted with its parent").isTrue();
+            File homeRepo = Files.createDirectory(tmp.resolve("home")).toFile();
+            Files.createDirectory(homeRepo.toPath().resolve(".git"));
+            System.setProperty("user.home", homeRepo.getPath());
+            File dressedAtHome = Files.createDirectory(homeRepo.toPath().resolve("dressed")).toFile();
+            Files.writeString(dressedAtHome.toPath().resolve("HEAD"), "ref: refs/heads/main\n");
+            Files.createDirectory(dressedAtHome.toPath().resolve("objects"));
+            assertThat(WorkspaceTrust.gitMayRun(dressedAtHome)).as("the fixture: git may not run here").isFalse();
+            assertThat(RackTrustNotice.gitNoticeCovers.test(dressedAtHome))
+                    .as("the chip sees the home repository and announces nothing, so git's notice does not cover it").isFalse();
         } finally {
             WorkspaceTrust.clearForTest();
         }
@@ -195,6 +223,31 @@ class RackAtRestNoticeTest {
     }
 
     @Test
+    @DisplayName("a folder named like markup paints as its own characters in every language: neither string of the notice begins with it")
+    void aFolderNamedLikeMarkupIsNotRendered() throws Exception {
+        File loud = new File(tmp.toFile(), "<html><img src=x onerror=y>");
+        List<String> languages = new ArrayList<>(List.of(""));
+        try (var bundles = Files.list(Path.of("src/main/resources/org/nmox/studio/rack/service"))) {
+            bundles.map(p -> p.getFileName().toString())
+                    .filter(n -> n.startsWith("Bundle_") && n.endsWith(".properties"))
+                    .forEach(n -> languages.add(n.substring("Bundle_".length(), n.length() - ".properties".length())));
+        }
+        assertThat(languages).as("every shipped language").hasSizeGreaterThanOrEqualTo(15);
+        for (String language : languages) {
+            Locale.setDefault(language.isEmpty() ? Locale.ENGLISH : Locale.forLanguageTag(language));
+            for (List<String> waiting : List.of(List.<String>of(), List.of("<html>Rust"))) {
+                for (String text : RackTrustNotice.noticeText(loud, 1, waiting)) {
+                    assertThat(javax.swing.plaf.basic.BasicHTML.isHTMLString(text))
+                            .as("Swing would render this as markup (" + language + "): " + text).isFalse();
+                    assertThat(text).as(language).doesNotStartWith("<");
+                }
+                assertThat(RackTrustNotice.noticeText(loud, 1, waiting)[1])
+                        .as("the name is there, as characters (" + language + ")").contains("<html><img src=x onerror=y>");
+            }
+        }
+    }
+
+    @Test
     @DisplayName("the languages named are the ones the editor reports for the folder")
     void theNoticeNamesWhatElseWaits() throws Exception {
         File folder = Files.createDirectory(tmp.resolve("typed")).toFile();
@@ -215,11 +268,13 @@ class RackAtRestNoticeTest {
         RackService service = new RackService();
         Rack rack = service.getRack();
         try {
-            rack.setProjectDir(proj.toFile());
+            javax.swing.SwingUtilities.invokeAndWait(() -> rack.setProjectDir(proj.toFile())); // as an aim arrives
             service.awaitPatchIdle();
 
             assertThat(shown).containsExactly(proj.toFile().getAbsoluteFile());
             assertThat(counted).containsExactly(1);
+            assertThat(lookedOnEdt).as("deciding the notice reads the disk: never on the event thread")
+                    .containsExactly(false);
         } finally {
             rack.shutdown();
         }
@@ -244,22 +299,68 @@ class RackAtRestNoticeTest {
         }
     }
 
+    /** Counts how often the rack tells its devices about the project. */
+    private static final class Listens extends org.nmox.studio.rack.model.RackDevice {
+
+        final java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+
+        Listens() {
+            super("test-listens", "LISTENS", "TEST", java.awt.Color.GRAY, 1);
+        }
+
+        @Override
+        public void projectChanged(File dir) {
+            told.incrementAndGet();
+        }
+    }
+
     @Test
-    @DisplayName("a grant through the notice reaches the rack: the probes that waited are asked again")
-    void aGrantWakesTheRack() throws Exception {
-        String src = org.nmox.studio.rack.GateSources.stripComments(Files.readString(
-                Path.of("src/main/java/org/nmox/studio/rack/service/RackService.java"),
-                StandardCharsets.UTF_8).replace("\r\n", "\n"));
-        int ask = src.indexOf("private static void askTrust(File folder) {");
-        assertThat(src.substring(ask, src.indexOf("\n    }\n", ask)))
-                .as("the click asks the question every other door asks: a yes fires the grant listeners")
-                .contains("WorkspaceTrust.requestTrust(folder);");
-        assertThat(src).contains("WorkspaceTrust.addGrantListener(this::onTrustGranted);");
-        int granted = src.indexOf("private void onTrustGranted(File granted) {");
-        assertThat(src.substring(granted, src.indexOf("\n    }\n", granted))).contains("rack.reannounceProject();");
-        int say = src.indexOf("private static void sayArrivedAtRest(File patch, int off) {");
-        assertThat(src.substring(say, src.indexOf("\n    }\n", say)))
-                .as("decided off the event thread: it reads the disk")
-                .contains("PATCH_RP.post(() -> RackTrustNotice.announce(folder, off, trusted, atRestNotice, RackService::askTrust));");
+    @DisplayName("a grant, through any door: the notice is withdrawn, the rack's probes are asked again, and the status line says the switches are still off")
+    void aGrantIsHeard() throws Exception {
+        Path proj = Files.createDirectory(tmp.resolve("clone"));
+        Files.writeString(proj.resolve(RackIO.DEFAULT_FILENAME), RUNNING_CLOCK, StandardCharsets.UTF_8);
+        WorkspaceTrust.clearForTest();
+        RackService.atRestNotice = recorder;
+        RackService service = new RackService();
+        Rack rack = service.getRack();
+        try {
+            rack.setProjectDir(proj.toFile());
+            service.awaitPatchIdle();
+            assertThat(shown).as("the fixture: the store's own answer left this rack at rest")
+                    .containsExactly(proj.toFile().getAbsoluteFile());
+            Listens listens = new Listens();
+            rack.addDevice(listens);
+            int before = listens.told.get();
+
+            WorkspaceTrust.trust(proj.toFile());   // what a yes at the dialog does, whichever door raised it
+            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
+            assertThat(withdrawn).as("the notice asked a question that has been answered")
+                    .containsExactly(proj.toFile().getAbsoluteFile());
+            assertThat(listens.told.get()).as("the probes that waited are asked again").isGreaterThan(before);
+            assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText())
+                    .as("a yes does not start what arrived off, and says so")
+                    .isEqualTo(Bundle.RackService_trustedStillOff("1"));
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("a grant for another folder withdraws nothing, and one for a folder above withdraws what it covers")
+    void onlyACoveringGrantWithdraws() throws Exception {
+        File parent = Files.createDirectory(tmp.resolve("work")).toFile();
+        File folder = Files.createDirectory(parent.toPath().resolve("clone")).toFile();
+        File sibling = Files.createDirectory(parent.toPath().resolve("clone-other")).toFile();
+        assertThat(announce(folder, 1)).isTrue();
+
+        RackTrustNotice.granted(sibling);
+        RackTrustNotice.granted(new File(folder, "inside"));
+        assertThat(withdrawn).isEmpty();
+
+        RackTrustNotice.granted(parent);
+        assertThat(withdrawn).containsExactly(folder);
+        RackTrustNotice.granted(parent);
+        assertThat(withdrawn).as("once").hasSize(1);
     }
 }
