@@ -231,6 +231,7 @@ public final class DapProxy {
                     // the launcher's end is the session's: whatever the
                     // target's end was waiting for has been said
                     heldEnd.set(null);
+                    endTold.set(true);
                     forwardToClient(frame, null);
                     endSession();
                 } else {
@@ -708,10 +709,15 @@ public final class DapProxy {
             return;
         }
         JSONObject held = heldEnd.getAndSet(null);
-        if (held != null) {
-            // the launcher never said its own: the client still hears the end
+        if (endTold.compareAndSet(false, true)) {
+            // the launcher never said its own: the client still hears the end,
+            // in the target's words when it had some. An adapter that hangs up
+            // without a word is said here too: its links close in no order, and
+            // the reply to a `disconnect` can be left unread on the second
+            // (the macOS lane, Node 24.24, 2026-12-24)
             try {
-                forwardToClient(held, null);
+                forwardToClient(held != null ? held : new JSONObject()
+                        .put("type", "event").put("event", "terminated"), null);
             } catch (IOException ex) {
                 LOG.log(Level.FINE, "the held end did not reach the client", ex);
             }
@@ -774,6 +780,9 @@ public final class DapProxy {
     }
 
     private volatile long endGraceMillis = END_GRACE_MILLIS;
+
+    /** Whether the client has been told, by anyone, that the session ended. */
+    private final AtomicBoolean endTold = new AtomicBoolean();
 
     /** A target's {@code terminated}, held until the launcher's or the grace. */
     private final java.util.concurrent.atomic.AtomicReference<JSONObject> heldEnd =

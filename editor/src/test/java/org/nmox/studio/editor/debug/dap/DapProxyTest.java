@@ -489,6 +489,24 @@ class DapProxyTest {
     }
 
     @Test
+    @DisplayName("an adapter that hangs up without a word: the client is still told, once, that the session ended")
+    void aSilentHangUpIsStillAnEnd() throws Exception {
+        // the macOS lane (Node 24.24, 2026-12-24): after `disconnect` the client
+        // heard nothing at all, no reply and no end. The adapter's first link
+        // had closed, the proxy closed the second with whatever it still held,
+        // and the client was left with a closed stream and no reason
+        spliceChild();
+        client.request("disconnect", new JSONObject());
+        assertThat(adapter.childReceived().getString("command")).isEqualTo("disconnect");
+
+        adapter.close(); // no answer, no terminated
+
+        assertThat(client.awaitEvent("terminated")).as("the end, said by the proxy").isNotNull();
+        assertThat(client.awaitEof(5_000)).as("then a clean EOF").isTrue();
+        assertThat(client.eventCount("terminated")).as("the session ends once").isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("once the client closes its socket, the loopback pair is reaped — no FD leak per session")
     void shouldReapClientPairAfterClientCloses() throws Exception {
         // ledger 55 M1: production never calls close() (the proxy is a local
