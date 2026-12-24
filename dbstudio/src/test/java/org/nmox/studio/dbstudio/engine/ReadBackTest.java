@@ -369,8 +369,11 @@ class ReadBackTest {
         log.setLevel(java.util.logging.Level.ALL);
         log.addHandler(ear);
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("g.db"))) {
-            assertThat(new ReadBack(DbEngine.SQLITE, "SELECT hunter2, NULL FROM t", List.of(new Cell("v", "x", How.TEXT)))
-                    .ask(c).verdict()).isEqualTo(ReadBack.Verdict.UNREAD);
+            String query = "SELECT hunter2, NULL";
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> c.createStatement().executeQuery(query))
+                    .as("the server's own words quote it").hasMessageContaining("hunter2");
+            assertThat(new ReadBack(DbEngine.SQLITE, query, List.of(new Cell("v", "x", How.TEXT))).ask(c).verdict())
+                    .isEqualTo(ReadBack.Verdict.UNREAD);
         } finally {
             log.removeHandler(ear);
             log.setLevel(was);

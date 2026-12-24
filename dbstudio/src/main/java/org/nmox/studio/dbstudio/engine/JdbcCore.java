@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.nmox.studio.core.util.Threads;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.dbstudio.model.TableInfo;
@@ -378,7 +379,7 @@ final class JdbcCore {
          * runs the statement may be in a read that never ends.
          */
         private void watch(Press press) {
-            Thread watcher = new Thread(() -> {
+            Threads.startDaemon(() -> {
                 synchronized (boundary) {
                     while (step == press.step || delivering == press) {
                         long left = press.left();
@@ -398,8 +399,6 @@ final class JdbcCore {
                 }
                 abortOwn();
             }, "DB Studio Cancel limit");
-            watcher.setDaemon(true);
-            watcher.start();
         }
 
         /**
@@ -440,15 +439,13 @@ final class JdbcCore {
      * call in this process, and needs nobody's answer.
      */
     static void abort(Connection connection) {
-        Thread aborting = new Thread(() -> {
+        Thread aborting = Threads.startDaemon(() -> {
             try {
                 connection.abort(Runnable::run);
             } catch (SQLException | RuntimeException e) {
                 LOG.log(Level.FINE, "abort failed", e);
             }
         }, "DB Studio abort");
-        aborting.setDaemon(true);
-        aborting.start();
         try {
             aborting.join(ABORT_MILLIS);
         } catch (InterruptedException e) {

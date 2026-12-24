@@ -206,7 +206,7 @@ import org.openide.util.NbBundle.Messages;
     // fifth review: the same row, read again when every statement had run. True of a table that
     // was rolled back and of one that was not; {2} the column, {3} what it held
     "JdbcApply_changedAgain=The value that statement {0,number,0} of {1,number,0} stored was changed again before the commit, by another statement or by a trigger: {2} read back as \"{3}\".",
-    // PostgreSQL: a constraint put off to the commit. {0} the server's own words
+    // PostgreSQL: a constraint put off to the commit. {0} what the server said
     "JdbcApply_deferredRefused=The database refused the change when it checked what it checks last, before the commit ({0}).",
     // {2} the column, {3} what was typed, {4} the labels it was declared with
     "JdbcApply_notALabel=Statement {0,number,0} of {1,number,0} puts \"{3}\" into {2}, which takes one of these values only: {4}. Nothing was run.",
