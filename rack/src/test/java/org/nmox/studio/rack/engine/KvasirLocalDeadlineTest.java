@@ -151,21 +151,56 @@ class KvasirLocalDeadlineTest {
                 .as("the connection was really closed, not merely forgotten").isTrue();
     }
 
-    @Test
-    @DisplayName("stop with nothing running does nothing, and does not poison the next ask")
-    void stopWithNothingRunning() throws IOException {
-        KvasirClient client = new KvasirClient(KvasirClient.httpTransport(), () -> KvasirProvider.LOCAL);
-        client.stop();
-        client.stop();
+    /** An address on this machine nothing listens at: an ask there fails as itself, at once. */
+    private static String nothingListens() throws IOException {
         int closedPort;
         try (ServerSocket taken = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             closedPort = taken.getLocalPort();
         }
         assertThat(KvasirLocal.save("http://127.0.0.1:" + closedPort + "/v1", "m", "")).isEmpty();
-        // nothing listens there now: the ask fails as itself, not as "stopped"
+        return "Nothing is listening at 127.0.0.1:" + closedPort + ". Is your model server running?";
+    }
+
+    @Test
+    @DisplayName("A STOP BEFORE THE SEND REGISTERS IS KEPT: the send it was meant for ends the moment it registers, nothing reaches the server, and it says so without claiming a connection was closed")
+    void aStopBeforeTheSendRegistersIsKept() throws Exception {
+        // measured 2026-12-23: stop() 0 to 1 ms after ask() found nothing in
+        // flight and was lost; the ask then waited its whole deadline
+        assertThat(KvasirLocal.save(base(), "m", "")).isEmpty();
+        KvasirClient client = new KvasirClient(KvasirClient.httpTransport(), () -> KvasirProvider.LOCAL);
+        client.stop();
+
+        long started = System.nanoTime();
         assertThatThrownBy(() -> client.converse(List.of(new Turn("user", "why?")), "m", null))
                 .isInstanceOf(IOException.class)
-                .hasMessage("Nothing is listening at 127.0.0.1:" + closedPort + ". Is your model server running?");
+                .hasMessage("Stopped. Nothing was sent.");
+        assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).isLessThan(5_000L);
+        assertThat(requestRead.await(400, TimeUnit.MILLISECONDS)).as("the server never saw a request").isFalse();
+    }
+
+    @Test
+    @DisplayName("a kept stop ends ONE send: the ask after it runs as itself")
+    void aKeptStopEndsOneSend() throws IOException {
+        KvasirClient client = new KvasirClient(KvasirClient.httpTransport(), () -> KvasirProvider.LOCAL);
+        String nothingListens = nothingListens();
+        client.stop();
+        client.stop();
+        assertThatThrownBy(() -> client.converse(List.of(new Turn("user", "why?")), "m", null))
+                .isInstanceOf(IOException.class).hasMessage("Stopped. Nothing was sent.");
+        assertThatThrownBy(() -> client.converse(List.of(new Turn("user", "why?")), "m", null))
+                .as("the stop was used up: this ask fails as itself, not as 'stopped'")
+                .isInstanceOf(IOException.class).hasMessage(nothingListens);
+    }
+
+    @Test
+    @DisplayName("a stop whose ask is over is forgotten: it does not end an unrelated send later")
+    void aForgottenStopEndsNothing() throws IOException {
+        KvasirClient client = new KvasirClient(KvasirClient.httpTransport(), () -> KvasirProvider.LOCAL);
+        String nothingListens = nothingListens();
+        client.stop();
+        client.forgetStop();
+        assertThatThrownBy(() -> client.converse(List.of(new Turn("user", "why?")), "m", null))
+                .isInstanceOf(IOException.class).hasMessage(nothingListens);
     }
 
     @Test
@@ -198,14 +233,16 @@ class KvasirLocalDeadlineTest {
 
     @Test
     @DisplayName("an exchange ended before it began sends nothing that is waited for: stop wins a race with the send")
-    void anExchangeEndedFirstNeverWaits() {
+    void anExchangeEndedFirstNeverWaits() throws InterruptedException {
         KvasirClient.Exchange ended = new KvasirClient.Exchange();
         ended.end(KvasirClient.Ended.Why.STOPPED);
         long started = System.nanoTime();
         assertThatThrownBy(() -> KvasirClient.localPost(base() + "/chat/completions", "{\"model\":\"m\"}", null, 30,
                 ended))
                 .isInstanceOf(IOException.class)
-                .hasMessage("Stopped. The connection to " + where() + " was closed.");
+                .as("no connection was opened, so none is said to have been closed")
+                .hasMessage("Stopped. Nothing was sent.");
         assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).isLessThan(5_000L);
+        assertThat(requestRead.await(400, TimeUnit.MILLISECONDS)).as("nothing reached the server").isFalse();
     }
 }

@@ -245,6 +245,7 @@ public class KvasirDevice extends RackDevice {
             try {
                 autoConsultBody(checked);
             } finally {
+                client.forgetStop(); // the ask is over: a stop it did not use ends nothing later
                 onEdt(() -> thinking(false));
             }
         });
@@ -283,6 +284,7 @@ public class KvasirDevice extends RackDevice {
         }
         lastAutoConsultAt = clock.getAsLong();
         stopAsked = false; // a stop belongs to the ask it stopped, not to this one
+        client.forgetStop();
         return checked;
     }
 
@@ -386,6 +388,9 @@ public class KvasirDevice extends RackDevice {
             return;
         }
         stopAsked = false;
+        // from here a second press is a stop of THIS ask, and the client
+        // keeps one that lands before the request is in flight
+        client.forgetStop();
         thinking(true);
         onConsultLane(() -> {
             // a key saved a moment ago (KEY… then EXPLAIN) is the key this
@@ -399,7 +404,7 @@ public class KvasirDevice extends RackDevice {
                 // Peek whether a key exists so we refuse before prompting for
                 // consent or hitting the network — wipe the peek immediately.
                 char[] peek = keySource.get();
-                boolean haveKey = peek != null && peek.length > 0;
+                boolean haveKey = !KvasirClient.noKey(peek);
                 java.util.Optional<String> setup = client.setupRefusal(peek);
                 if (peek != null) {
                     Arrays.fill(peek, '\0');
@@ -426,6 +431,7 @@ public class KvasirDevice extends RackDevice {
                 }
                 consult(consent);
             } finally {
+                client.forgetStop(); // the ask is over: a stop it did not use ends nothing later
                 onEdt(() -> thinking(false));
             }
         });
@@ -492,7 +498,7 @@ public class KvasirDevice extends RackDevice {
         KvasirProvider asked = client.provider();
         try {
             // ---- KEY GATE ---- (a provider that needs no key passes it)
-            if ((key == null || key.length == 0) && asked.needsKey()) {
+            if (KvasirClient.noKey(key) && asked.needsKey()) { // a key of spaces is no key
                 return setVerdict(NO_KEY, RackStyle.LCD_AMBER);
             }
             // ---- SETUP GATE ---- no address, a refused one, no model
@@ -521,7 +527,10 @@ public class KvasirDevice extends RackDevice {
             // assemblePrompt(ctx) verbatim, the same bytes explain() sent
             org.nmox.studio.rack.engine.KvasirConversation convo =
                     org.nmox.studio.rack.engine.KvasirConversation.forFailure(maybe.get());
-            convo.record("", text);
+            // the model's turn is the model's words; the note about which
+            // server answered rides beside it for the reader and is not
+            // sent back as something the model said
+            convo.record("", answer, elsewhere.orElse(""));
             lastConversation = convo;
             lastFailure = maybe.get();
             // composability (v1.91.0): the full text rides the OUT jack —

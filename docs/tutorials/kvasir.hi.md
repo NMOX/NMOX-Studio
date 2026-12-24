@@ -14,7 +14,7 @@ Claude, ChatGPT या Gemini — से पूछता है कि क्य
 ## शुरू करने से पहले
 
 आपको उन तीन प्रदाताओं में से किसी एक की API कुंजी चाहिए जिनसे KVASIR बात
-करता है: Anthropic (Claude), OpenAI (ChatGPT) या Google (Gemini)। फ़ेसप्लेट
+करता है: Anthropic (Claude), OpenAI (ChatGPT) या Google (Gemini)। अपने मॉडल सर्वर (Ollama, LM Studio, कोई भी OpenAI-संगत सर्वर) के साथ कुंजी की ज़रूरत नहीं: **KEY…** में उसे चुनें और उसका पता तथा मॉडल का नाम दें। फ़ेसप्लेट
 पर **KEY…** दबाएँ, प्रदाता चुनें और उसकी कुंजी OS कीचेन में रखें, या
 प्रदाता का परिवेश-चर export करें —
 `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

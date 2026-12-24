@@ -83,6 +83,28 @@ class KvasirEndpointTest {
     }
 
     @Test
+    @DisplayName("THE REFUSAL SAYS ONLY WHAT IS KNOWN: an address that may well BE this machine, written another way, is not called another machine")
+    void theRefusalSaysOnlyWhatIsKnown() {
+        // measured 2026-12-23: each of these was told "The host … is another
+        // machine", which nothing here had established (three of them are
+        // this machine by any resolver's reading). What is known is that the
+        // address is not WRITTEN in an accepted form
+        assertThat(KvasirEndpoint.parse("http://foo.localhost:11434/v1").sentence())
+                .isEqualTo("Plain http:// is accepted only for this machine, written as localhost, 127.0.0.1, "
+                        + "[::1]. foo.localhost is not one of those, so your code and key could cross the "
+                        + "network unencrypted. If the server is on this machine, write its address one of "
+                        + "those ways; otherwise use https://.");
+        for (String typed : List.of("http://foo.localhost:11434/v1", "http://localhost.:11434/v1",
+                "http://[0::1]:11434/v1", "http://[::1%lo0]:11434/v1", "http://0.0.0.0:11434/v1",
+                "http://2130706433:11434/v1", "http://192.168.1.20:1234/v1", "http://models.example.com/v1")) {
+            Verdict v = KvasirEndpoint.parse(typed);
+            assertThat(v.ok()).as(typed).isFalse();
+            assertThat(v.sentence()).as(typed).isNotBlank()
+                    .doesNotContain("another machine").doesNotContain("would cross");
+        }
+    }
+
+    @Test
     @DisplayName("REFUSED over plain http: a name or shorthand that only RESOLVES to loopback (no lookup is made)")
     void onlyTheLiteralFormsCount() {
         for (String notLiteral : List.of(

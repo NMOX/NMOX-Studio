@@ -10,7 +10,7 @@ KVASIR הוא מכשיר בראק שקורא את ההרצה האחרונה שנ
 
 ## לפני שמתחילים
 
-צריך מפתח API מאחד משלושת הספקים ש‑KVASIR מדבר איתם: Anthropic ‏(Claude), ‏OpenAI ‏(ChatGPT) או Google ‏(Gemini). לחצו **KEY…** על הלוח הקדמי כדי לבחור את הספק ולשמור את המפתח שלו במחזיק המפתחות של המערכת, או ייצאו את משתנה הסביבה של הספק — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, ‏`OPENAI_API_KEY` / `CHATGPT_API_KEY`, או `GEMINI_API_KEY` / `GOOGLE_API_KEY`. בחירת הספק חלה על כל הפנים של KVASIR, והיא זמינה גם תחת אפשרויות ◂ ראק וענן.
+צריך מפתח API מאחד משלושת הספקים ש‑KVASIR מדבר איתם: Anthropic ‏(Claude), ‏OpenAI ‏(ChatGPT) או Google ‏(Gemini). עם שרת מודלים משלכם (Ollama, ‏LM Studio או כל שרת תואם OpenAI) לא צריך מפתח: בחרו בו תחת **KEY…** והזינו את הכתובת שלו ושם של מודל. לחצו **KEY…** על הלוח הקדמי כדי לבחור את הספק ולשמור את המפתח שלו במחזיק המפתחות של המערכת, או ייצאו את משתנה הסביבה של הספק — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, ‏`OPENAI_API_KEY` / `CHATGPT_API_KEY`, או `GEMINI_API_KEY` / `GOOGLE_API_KEY`. בחירת הספק חלה על כל הפנים של KVASIR, והיא זמינה גם תחת אפשרויות ◂ ראק וענן.
 
 ## צעדים
 

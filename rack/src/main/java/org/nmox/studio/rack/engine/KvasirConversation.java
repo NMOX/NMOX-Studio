@@ -30,6 +30,8 @@ public final class KvasirConversation {
     /** Builds the FIRST user turn from the first question's text. */
     private final Function<String, String> openingTurn;
     private final List<Turn> turns = new ArrayList<>();
+    /** Notes for the reader, by the index of the turn each stands under; never sent. */
+    private final java.util.Map<Integer, String> notes = new java.util.HashMap<>();
 
     /** A conversation about a code selection (the editor's Ask). */
     public KvasirConversation(CodeQuestion subject) {
@@ -123,9 +125,30 @@ public final class KvasirConversation {
 
     /** Commits an exchange after the API answered. */
     public void record(String userText, String answer) {
+        record(userText, answer, "");
+    }
+
+    /**
+     * Commits an exchange together with a note FOR THE READER about it
+     * (which server the answer came from, when that is no longer the one
+     * set). The note is this app's sentence, not the model's: it is shown
+     * under the answer wherever the conversation is shown, and it is never
+     * part of {@link #outgoing}. It used to be appended to the answer
+     * itself, and so went back to the model on every follow-up as words
+     * the model had supposedly said.
+     */
+    public void record(String userText, String answer, String noteForReader) {
         List<Turn> sent = outgoing(userText);
         turns.clear();
         turns.addAll(sent);
         turns.add(new Turn("assistant", answer));
+        if (noteForReader != null && !noteForReader.isBlank()) {
+            notes.put(turns.size() - 1, noteForReader);
+        }
+    }
+
+    /** The reader's note under the turn at {@code index} of {@link #history()}; empty when it has none. */
+    public String noteUnder(int index) {
+        return notes.getOrDefault(index, "");
     }
 }

@@ -15,7 +15,7 @@ tylko ograniczony kontekst porażki.
 ## Zanim zaczniesz
 
 Potrzebujesz klucza API od jednego z trzech dostawców, z którymi KVASIR
-rozmawia: Anthropic (Claude), OpenAI (ChatGPT) albo Google (Gemini).
+rozmawia: Anthropic (Claude), OpenAI (ChatGPT) albo Google (Gemini). Z własnym serwerem modeli (Ollama, LM Studio, dowolny zgodny z OpenAI) klucz nie jest potrzebny: wybierz go pod **KEY…** i podaj jego adres oraz nazwę modelu.
 Naciśnij **KEY…** na płycie czołowej, żeby wybrać dostawcę i zapisać jego
 klucz w pęku kluczy systemu, albo wyeksportuj zmienną środowiskową
 dostawcy — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

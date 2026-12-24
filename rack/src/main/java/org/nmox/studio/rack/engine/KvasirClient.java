@@ -182,6 +182,10 @@ public final class KvasirClient {
          */
         default void stop() {
         }
+
+        /** A stop kept for a send that has not registered yet is discarded. Nothing to do by default. */
+        default void forgetStop() {
+        }
     }
 
     private final Transport transport;
@@ -218,9 +222,8 @@ public final class KvasirClient {
      */
     public java.util.Optional<String> setupRefusal(char[] apiKey) {
         KvasirProvider p = provider.get();
-        if (p.needsKey() && (apiKey == null || apiKey.length == 0)) {
-            return java.util.Optional.of("No API key for " + p.label()
-                    + ". Set one on the KVASIR device (KEY…) or export " + p.envHint() + ".");
+        if (p.needsKey() && noKey(apiKey)) {
+            return java.util.Optional.of(noKeySentence(p));
         }
         // a key no header can carry, said here so no consent is asked for a
         // request that cannot be made (and so the JDK never gets to refuse
@@ -233,13 +236,50 @@ public final class KvasirClient {
     }
 
     /**
+     * True for no key at all: null, empty, or nothing but spaces and
+     * control characters. A key of spaces used to pass the "is there a
+     * key" gate and went out as an empty header.
+     */
+    public static boolean noKey(char[] apiKey) {
+        if (apiKey != null) {
+            for (char c : apiKey) {
+                if (c > ' ') {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static String noKeySentence(KvasirProvider p) {
+        return "No API key for " + p.label()
+                + ". Set one on the KVASIR device (KEY…) or export " + p.envHint() + ".";
+    }
+
+    /**
      * Stops the ask this client has in flight, if any: its connection is
      * closed and the waiting call throws with a sentence saying it was
-     * stopped. Safe from any thread; nothing happens when nothing is
-     * running.
+     * stopped. Safe from any thread.
+     *
+     * <p>A stop that arrives before the send has registered is KEPT: the
+     * send it was meant for is ended the moment it registers, before
+     * anything goes out. (It used to be lost: a stop in the instant between
+     * "ask" and "the request is in flight" found nothing to end, and the
+     * ask ran its whole deadline.) A kept stop ends one send and is then
+     * used up; {@link #forgetStop()} discards one whose ask is over.
      */
     public void stop() {
         transport.stop();
+    }
+
+    /**
+     * Discards a kept stop. A face with a stop gesture calls this when an
+     * ask begins and again when it ends: a stop belongs to the ask it was
+     * pressed during, and must not end an unrelated send later (the
+     * device's follow-up window shares this client).
+     */
+    public void forgetStop() {
+        transport.forgetStop();
     }
 
     /**
@@ -495,6 +535,8 @@ public final class KvasirClient {
     private static final class HttpTransport implements Transport {
 
         private final Set<Exchange> running = ConcurrentHashMap.newKeySet();
+        /** A stop that found nothing in flight, kept for the send it was meant for. */
+        private volatile boolean stopKept;
 
         @Override
         public String post(String url, String jsonBody, char[] apiKey) throws IOException {
@@ -505,19 +547,32 @@ public final class KvasirClient {
         public String post(KvasirProvider p, String url, String jsonBody, char[] apiKey)
                 throws IOException {
             Exchange exchange = new Exchange();
+            // registered FIRST, then the kept stop is read: stop() sets the
+            // flag and then walks the set, so whichever comes first, one of
+            // the two sees the other
             running.add(exchange);
             try {
+                if (stopKept) {
+                    exchange.end(Ended.Why.STOPPED);
+                }
                 return httpPost(p, url, jsonBody, apiKey, exchange);
             } finally {
                 running.remove(exchange);
+                stopKept = false; // a stop ends one send
             }
         }
 
         @Override
         public void stop() {
+            stopKept = true;
             for (Exchange exchange : running) {
                 exchange.end(Ended.Why.STOPPED);
             }
+        }
+
+        @Override
+        public void forgetStop() {
+            stopKept = false;
         }
     }
 
@@ -594,14 +649,26 @@ public final class KvasirClient {
         }
 
         private final Why why;
+        private final boolean sent;
 
         Ended(Why why) {
+            this(why, true);
+        }
+
+        /** {@code sent} false: it was ended before the request was handed to the network at all. */
+        Ended(Why why, boolean sent) {
             super(why.name());
             this.why = why;
+            this.sent = sent;
         }
 
         Why why() {
             return why;
+        }
+
+        /** False when nothing was sent and no connection was opened for it. */
+        boolean sent() {
+            return sent;
         }
     }
 
@@ -625,6 +692,11 @@ public final class KvasirClient {
      */
     private static Answer exchange(HttpClient client, HttpRequest request, Duration total,
             Exchange exchange) throws IOException {
+        if (exchange.ended() != null) {
+            // ended before it began (a stop that was already asked): the
+            // request is never handed to the client, so nothing is sent
+            throw new Ended(exchange.ended(), false);
+        }
         long deadline = System.nanoTime() + total.toNanos();
         CompletableFuture<HttpResponse<java.io.InputStream>> send =
                 client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
@@ -820,6 +892,10 @@ public final class KvasirClient {
         if (keyHeader == null) {
             throw new IOException(KvasirLocal.keyRefusal(apiKey).orElseThrow());
         }
+        if (exchange.ended() == Ended.Why.STOPPED) {
+            // stopped already: not even the loopback probe below is made
+            throw new IOException(KvasirLocal.stoppedUnsent());
+        }
         String target = wireUrl(at);
         Map<String, String> auth = KvasirProvider.LOCAL.authHeaders(keyHeader);
         HttpRequest request = request(target, jsonBody, auth, totalSeconds);
@@ -828,13 +904,16 @@ public final class KvasirClient {
             answer = exchange(clientFor(at), request, Duration.ofSeconds(totalSeconds), exchange);
         } catch (Ended ended) {
             throw new IOException(switch (ended.why()) {
-                case STOPPED -> KvasirLocal.stopped(at);
+                // "the connection was closed" is said only when one may
+                // have been opened
+                case STOPPED -> ended.sent() ? KvasirLocal.stopped(at) : KvasirLocal.stoppedUnsent();
                 case TOO_SLOW -> KvasirLocal.tooSlow(at);
                 case INTERRUPTED -> "Interrupted while reaching KVASIR.";
             });
         } catch (IOException e) {
-            // no cause chained and no transport message: only its type
-            throw new IOException(KvasirLocal.unreachable(at, e));
+            // no cause chained; the transport's own words are used only for
+            // a failed HTTPS handshake, bounded and with the key taken out
+            throw new IOException(KvasirLocal.unreachable(at, e, keyHeader));
         }
         String asked = "";
         try {
@@ -887,6 +966,10 @@ public final class KvasirClient {
         String keyHeader = KvasirLocal.sendableKey(apiKey);
         if (keyHeader == null) {
             throw new IOException(KvasirLocal.keyUnsendable());
+        }
+        if (keyHeader.isEmpty()) {
+            // a key of spaces is no key: never an empty auth header on the wire
+            throw new IOException(noKeySentence(p));
         }
         HttpRequest request = request(url, jsonBody, p.authHeaders(keyHeader), TIMEOUT_SECONDS);
         try {

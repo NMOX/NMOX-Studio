@@ -99,9 +99,7 @@ public final class AskKvasirDialog {
         ask.addActionListener(e -> submit.run());
         input.addActionListener(e -> submit.run());
 
-        for (org.nmox.studio.rack.engine.KvasirClient.Turn t : convo.history()) {
-            append(("user".equals(t.role()) ? Bundle.AskKvasirDialog_youPrefix() : Bundle.AskKvasirDialog_kvasirPrefix()) + t.text() + "\n\n");
-        }
+        append(historyText(convo));
         dialog.setVisible(true);
         if (convo.exchanges() == 0) {
             send(firstQuestion);
@@ -153,6 +151,28 @@ public final class AskKvasirDialog {
                 return new AskKvasirEngine.Result(AskKvasirEngine.Status.FAILED, KvasirClient.fault(broke));
             }
         };
+    }
+
+    /**
+     * The conversation so far as the window shows it: each turn under its
+     * prefix, and under an answer the note this app wrote about it, if any
+     * (the note is shown, never sent: {@link KvasirConversation#noteUnder}).
+     */
+    static String historyText(KvasirConversation convo) {
+        StringBuilder shown = new StringBuilder();
+        java.util.List<org.nmox.studio.rack.engine.KvasirClient.Turn> history = convo.history();
+        for (int i = 0; i < history.size(); i++) {
+            org.nmox.studio.rack.engine.KvasirClient.Turn t = history.get(i);
+            shown.append("user".equals(t.role())
+                    ? Bundle.AskKvasirDialog_youPrefix() : Bundle.AskKvasirDialog_kvasirPrefix())
+                    .append(t.text());
+            String note = convo.noteUnder(i);
+            if (!note.isEmpty()) {
+                shown.append("\n\n").append(note);
+            }
+            shown.append("\n\n");
+        }
+        return shown.toString();
     }
 
     /** Test reader: whether the person can type the next question. */

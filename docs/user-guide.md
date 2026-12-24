@@ -583,8 +583,10 @@ the key; that holds for the three hosted providers too.
 
 The address has a law. `https://` is accepted to any host. Plain
 `http://` is accepted **only for this machine**, written literally as
-`localhost`, `127.x.x.x` or `[::1]`; a name that merely resolves to this
-machine is not looked up, so it counts as another machine. An address
+`localhost`, `127.x.x.x` or `[::1]`; a name or a shorthand that merely
+resolves to this machine (`my.localhost`, `0.0.0.0`) is not looked up, so
+over plain http it is refused, and the refusal says to write one of those
+three forms. An address
 with a user name and password, a query string or a fragment is refused,
 and each refusal says what to change. OK stays disabled, and Options will
 not apply, while the address is refused.
@@ -608,8 +610,10 @@ thirty seconds in all. KVASIR does not follow a redirect from your
 server to another address; it tells you and stops. And a failure is
 shown as its own sentence on the display: for instance, that nothing is
 listening at `localhost:11434`, or that the server answered 404 for the
-model name you gave. When the sentence is longer than the display,
-**VIEW** shows all of it.
+model name you gave. A failed `https://` connection says which failure
+it was: the server did not answer in HTTPS at all (it speaks plain http),
+its certificate is not trusted, or its certificate is for another name.
+When the sentence is longer than the display, **VIEW** shows all of it.
 
 **Stopping an ask.** Press **EXPLAIN** again while the device is
 consulting and the request is stopped: the connection is closed and the
@@ -620,14 +624,24 @@ If a model spends its whole answer thinking (a block of `<think>` that
 never ends, or reasoning with no answer after it), KVASIR says so and
 suggests raising the model's token limit, rather than showing an empty
 answer. If you change the address while a model is still answering, the
-answer is shown with a line saying which server it came from.
+answer is shown with a line saying which server it came from; that line
+is KVASIR's, and is not sent back to the model with your follow-ups.
+
+An automatic EXPLAIN (a cable into KVASIR's trigger jack) goes only to
+the provider and address your consent was checked for when the failure
+arrived. Change either in the moment before it is sent and that one is
+skipped; the display says so, and pressing **EXPLAIN** asks with what is
+now set.
 
 The display is a glance, for every provider: it shows the answer as plain
 text, without the model's markdown marks (the `**` around a label, a
 heading's `#`, the ticks around code), and when the answer is written as
 labelled parts it shows the first sentence of each, so that `Diagnosis:`
 and `Fix:` are both on the glass. **VIEW**, the conversation, History and
-Copy keep the answer exactly as the model wrote it.
+Copy keep the answer exactly as the model wrote it. A row too long for
+the display ends in an ellipsis, and hovering shows the whole row as
+plain text: an answer written as HTML is shown as the characters it is,
+never rendered, and nothing in it is fetched.
 
 **What KVASIR sends, and the whole of it.** The first time you press
 EXPLAIN, KVASIR asks for a one-time consent, because sending your build

@@ -45,6 +45,10 @@ final class KvasirLcdText {
 
     /** How many rows of an answer the verdict LCD shows. */
     static final int ROWS = 3;
+    /** How much of an answer {@link #glance} reads: its first 16,384 characters. */
+    static final int MAX_CHARS = 16_384;
+    /** How much of one line {@link #glance} reads: a row shows about sixty characters. */
+    static final int MAX_LINE_CHARS = 2_000;
 
     /** Where emphasis may open: after nothing, a space, or one of these. */
     private static final String BEFORE = "([{\"'\u201C\u2018\u00AB>\u2014\u2013-:|";
@@ -67,9 +71,16 @@ final class KvasirLcdText {
         if (answer == null) {
             return "";
         }
+        // Only the head of the answer is read: three rows of a faceplate
+        // cannot show more of it, and the answer may be megabytes (the cap
+        // on a response is 8 MB). Measured 2026-12-23, before this bound and
+        // the single pass in markEmphasis: 200 kB of "**a " on one line held
+        // the consult lane for 12 s, and 1 MB did not finish in 20 s.
+        String head = answer.length() > MAX_CHARS ? answer.substring(0, MAX_CHARS) : answer;
         List<String> lines = new ArrayList<>();
         boolean fenced = false;
-        for (String raw : answer.replace("\r\n", "\n").split("\n", -1)) {
+        for (String whole : head.replace("\r\n", "\n").split("\n", -1)) {
+            String raw = whole.length() > MAX_LINE_CHARS ? whole.substring(0, MAX_LINE_CHARS) : whole;
             String trimmed = raw.strip();
             if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
                 fenced = !fenced; // the mark takes no row; what it fences is code, shown as written
@@ -149,8 +160,14 @@ final class KvasirLcdText {
         return text;
     }
 
-    /** One line with its markdown emphasis, heading mark and code ticks removed. */
-    static String plain(String line) {
+    /**
+     * One line with its markdown emphasis, heading mark and code ticks
+     * removed. The emphasis and heading scans read the line once, front to
+     * back; the code-span scan re-reads only for a tick run whose length
+     * has no partner, which a line of {@link #MAX_LINE_CHARS} bounds. (A
+     * {@code CharSequence} so a test can count the reads.)
+     */
+    static String plain(CharSequence line) {
         int n = line.length();
         boolean[] code = new boolean[n]; // a tick of a code span, or what is between two
         boolean[] drop = new boolean[n];
@@ -168,7 +185,7 @@ final class KvasirLcdText {
     }
 
     /** A run of N ticks opens a span that the next run of exactly N closes. */
-    private static void markCodeSpans(String line, boolean[] code, boolean[] drop) {
+    private static void markCodeSpans(CharSequence line, boolean[] code, boolean[] drop) {
         int n = line.length();
         int i = 0;
         while (i < n) {
@@ -200,7 +217,7 @@ final class KvasirLcdText {
         }
     }
 
-    private static void markHeading(String line, boolean[] drop) {
+    private static void markHeading(CharSequence line, boolean[] drop) {
         int n = line.length();
         int start = 0;
         while (start < n && start < 3 && line.charAt(start) == ' ') {
@@ -229,7 +246,7 @@ final class KvasirLcdText {
      * inside a word, a glob, a power operator, a pair with nothing to
      * close it) is left alone.
      */
-    private static void markEmphasis(String line, char mark, boolean[] code, boolean[] drop) {
+    private static void markEmphasis(CharSequence line, char mark, boolean[] code, boolean[] drop) {
         int n = line.length();
         int i = 0;
         while (i < n) {
@@ -245,10 +262,14 @@ final class KvasirLcdText {
                 }
             }
             if (close < 0) {
-                i += 2;
-                continue;
+                // Whether a place closes is a fact about that place, not
+                // about the opener looking for it. None from here to the
+                // end means none for any later opener either, so the scan
+                // is over. (It used to go on to the next opener and read to
+                // the end again: quadratic in a line of unclosed pairs.)
+                return;
             }
-            boolean oneIdentifier = mark == '_' && IDENTIFIER.matcher(line.substring(i + 2, close)).matches();
+            boolean oneIdentifier = mark == '_' && IDENTIFIER.matcher(line.subSequence(i + 2, close)).matches();
             if (!oneIdentifier) {
                 drop[i] = true;
                 drop[i + 1] = true;
@@ -259,9 +280,9 @@ final class KvasirLcdText {
         }
     }
 
-    private static boolean opens(String line, int i, char mark, boolean[] code) {
+    private static boolean opens(CharSequence line, int i, char mark, boolean[] code) {
         int n = line.length();
-        if (line.charAt(i) != mark || code[i] || run(line, i) != 2) {
+        if (line.charAt(i) != mark || code[i] || !exactlyTwo(line, i)) {
             return false;
         }
         if (i > 0) {
@@ -278,9 +299,9 @@ final class KvasirLcdText {
         return !Character.isWhitespace(line.charAt(i + 2));
     }
 
-    private static boolean closes(String line, int j, char mark, boolean[] code) {
+    private static boolean closes(CharSequence line, int j, char mark, boolean[] code) {
         int n = line.length();
-        if (line.charAt(j) != mark || code[j] || run(line, j) != 2 || line.charAt(j - 1) == mark) {
+        if (line.charAt(j) != mark || code[j] || line.charAt(j - 1) == mark || !exactlyTwo(line, j)) {
             return false;
         }
         char prev = line.charAt(j - 1);
@@ -294,8 +315,20 @@ final class KvasirLcdText {
         return Character.isWhitespace(next) || AFTER.indexOf(next) >= 0;
     }
 
+    /**
+     * Whether the character at {@code i} stands exactly twice from there:
+     * the same question as {@code run(line, i) == 2}, asked by reading at
+     * most three characters. Counting the whole run at every place inside a
+     * long run of marks is quadratic in the run.
+     */
+    private static boolean exactlyTwo(CharSequence line, int i) {
+        int n = line.length();
+        char c = line.charAt(i);
+        return i + 1 < n && line.charAt(i + 1) == c && (i + 2 >= n || line.charAt(i + 2) != c);
+    }
+
     /** How many of the character at {@code i} stand in a row from there. */
-    private static int run(String line, int i) {
+    private static int run(CharSequence line, int i) {
         char c = line.charAt(i);
         int end = i;
         while (end < line.length() && line.charAt(end) == c) {

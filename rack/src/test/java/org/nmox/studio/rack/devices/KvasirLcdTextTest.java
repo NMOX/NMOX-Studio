@@ -178,4 +178,89 @@ class KvasirLcdTextTest {
         assertThat(KvasirLcdText.labelOnly("- Fix:")).isTrue();
         assertThat(KvasirLcdText.labelOnly("Fix: x")).isFalse();
     }
+
+    // ---- the work it does, counted ------------------------------------------
+
+    /** A line that counts how often it is read. */
+    private static final class Counted implements CharSequence {
+
+        private final String text;
+        private long reads;
+
+        Counted(String text) {
+            this.text = text;
+        }
+
+        @Override
+        public char charAt(int index) {
+            reads++;
+            return text.charAt(index);
+        }
+
+        @Override
+        public int length() {
+            return text.length();
+        }
+
+        @Override
+        public CharSequence subSequence(int start, int end) {
+            return text.subSequence(start, end);
+        }
+
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+
+    private static long readsPerCharacter(String line, String expected) {
+        Counted counted = new Counted(line);
+        assertThat(KvasirLcdText.plain(counted)).isEqualTo(expected);
+        return counted.reads / line.length();
+    }
+
+    @Test
+    @DisplayName("THE EMPHASIS SCAN READS A LINE ONCE: 200,000 pairs that never close, and a 200,000-star run, cost a few reads a character, not a read of the rest of the line for each")
+    void theEmphasisScanReadsALineOnce() {
+        // measured 2026-12-23: 200 kB of "**a " on one line took 12 s here.
+        // Every "**a" opens, nothing closes, and each opener read to the end
+        // of the line: 100,000 reads a character for this input. The work is
+        // counted, not timed, so the test means the same on any machine.
+        String neverCloses = "**a ".repeat(200_000);
+        assertThat(readsPerCharacter(neverCloses, neverCloses)).as("opener after opener, none closed")
+                .isLessThan(20);
+        String underscores = "__a ".repeat(200_000);
+        assertThat(readsPerCharacter(underscores, underscores)).isLessThan(20);
+        // a closer looked for through one long run of marks: counting the
+        // run from every place inside it is quadratic in the run
+        String longRun = "**a" + "*".repeat(200_000) + " then **b** ends";
+        assertThat(readsPerCharacter(longRun, "a" + "*".repeat(200_000) + " then **b ends"))
+                .as("a closer sought across a long run of stars: the first place that closes is after b")
+                .isLessThan(20);
+        // and the scan still pairs what does close, after pairs that did
+        assertThat(KvasirLcdText.plain("**a** and **b** and **c")).isEqualTo("a and b and **c");
+        assertThat(KvasirLcdText.plain("**a and **b** and **c**")).as("the first closer closes the first opener")
+                .isEqualTo("a and **b and c");
+    }
+
+    @Test
+    @DisplayName("GLANCE READS THE HEAD OF AN ANSWER: its first 16,384 characters, each line to 2,000; eight megabytes of unclosed emphasis come back at once")
+    void glanceReadsTheHeadOfAnAnswer() {
+        String huge = "Diagnosis: the port is taken.\n" + "**a ".repeat(2_000_000);
+        assertThat(huge.length()).isGreaterThan(8_000_000);
+        String shown = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                java.time.Duration.ofSeconds(20), () -> KvasirLcdText.glance(huge));
+        assertThat(shown).isEqualTo(KvasirLcdText.glance(huge.substring(0, KvasirLcdText.MAX_CHARS)));
+        assertThat(shown).startsWith("Diagnosis: the port is taken.\n**a **a ");
+        assertThat(shown.split("\n")[1]).as("one line is read to 2,000 characters; the LCD cuts the row to its width")
+                .hasSize(KvasirLcdText.MAX_LINE_CHARS - 1); // the trailing space of the cut is stripped
+
+        // DECIDED: what lies past the head is not looked at, so a second
+        // labelled section 17,000 characters down does not make the LCD show
+        // sections; it shows the first rows, as for any answer
+        String farFix = "Diagnosis: one.\n" + "word ".repeat(3_400) + "\nFix: two.";
+        assertThat(KvasirLcdText.glance(farFix)).startsWith("Diagnosis: one.\nword word");
+        String nearFix = "Diagnosis: one.\n" + "word ".repeat(300) + "\nFix: two.";
+        assertThat(KvasirLcdText.glance(nearFix)).isEqualTo("Diagnosis: one.\nFix: two.");
+    }
 }

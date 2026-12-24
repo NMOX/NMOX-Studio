@@ -172,10 +172,16 @@ class KvasirDeviceLocalTest {
                 + "the question was asked. The address has been changed since.";
         assertThat(spy.urls).containsExactly("https://gateway.example.com/v1/chat/completions");
         assertThat(status.replace('\n', ' ')).isEqualTo(note);
-        var history = device.lastConversationForTest().history();
+        var convo = device.lastConversationForTest();
+        var history = convo.history();
         assertThat(history.get(history.size() - 1).text())
-                .as("VIEW opens the conversation, so the note is there too")
-                .startsWith("The port is taken. Stop the other server.").endsWith(note);
+                .as("the model's turn is the model's words and nothing else")
+                .isEqualTo("The port is taken. Stop the other server.");
+        assertThat(convo.noteUnder(history.size() - 1))
+                .as("VIEW opens the conversation, and shows the note under the answer").isEqualTo(note);
+        assertThat(convo.outgoing("and then?"))
+                .as("a follow-up does not send the note back as something the model said")
+                .noneMatch(turn -> turn.text().contains("This answer came from"));
     }
 
     @Test
@@ -193,6 +199,17 @@ class KvasirDeviceLocalTest {
         var history = device.lastConversationForTest().history();
         assertThat(history.get(history.size() - 1).text())
                 .as("the conversation VIEW opens, which History and Copy read too").isEqualTo(spy.answer);
+    }
+
+    @Test
+    @DisplayName("a hosted key of nothing but spaces is NO KEY on the LCD, and nothing is posted")
+    void aKeyOfSpacesIsNoKey() {
+        Spy spy = new Spy();
+        KvasirDevice device = wired(spy, "   ".toCharArray());
+        device.client = new KvasirClient(spy, () -> KvasirProvider.ANTHROPIC);
+
+        assertThat(device.consult(true)).isEqualTo("NO API KEY \u2014 PRESS KEY\u2026 TO SET ONE");
+        assertThat(spy.urls).isEmpty();
     }
 
     // ---- the cable path: one reading, checked and then sent -----------------

@@ -378,6 +378,23 @@ class KvasirLocalWireTest {
         }
     }
 
+    @Test
+    @DisplayName("HTTPS TYPED AGAINST A PLAIN-HTTP SERVER says the server did not answer in HTTPS, and says nothing about a certificate (there was none)")
+    void httpsAgainstAPlainHttpServerSaysSo() {
+        // the real thing: this test's server speaks plain http, and the
+        // address says https. Measured 2026-12-23, it read "Its certificate
+        // is not one this app trusts."
+        assertThatThrownBy(() -> KvasirClient.localPost("https://" + where() + "/v1/chat/completions",
+                "{\"model\":\"m\"}", "sk-local-123".toCharArray(), 20, new KvasirClient.Exchange()))
+                .isInstanceOf(IOException.class)
+                .hasMessage("The server at " + where() + " did not answer in HTTPS. If it speaks plain http, "
+                        + "write http:// (allowed only on this machine).")
+                .hasNoCause();
+        synchronized (seen) {
+            assertThat(seen).as("no request, and so no key, reached the server in the clear").isEmpty();
+        }
+    }
+
     // ---- every engine, keyless ------------------------------------------------
 
     @Test

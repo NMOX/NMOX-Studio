@@ -15,7 +15,7 @@ kegagalan yang terbatas.
 ## Sebelum mulai
 
 Anda butuh kunci API dari salah satu dari tiga penyedia yang dilayani KVASIR:
-Anthropic (Claude), OpenAI (ChatGPT), atau Google (Gemini). Tekan **KEY…** di
+Anthropic (Claude), OpenAI (ChatGPT), atau Google (Gemini). Dengan server model Anda sendiri (Ollama, LM Studio, apa pun yang kompatibel dengan OpenAI) Anda tidak butuh kunci: pilih di **KEY…** lalu isi alamatnya dan nama modelnya. Tekan **KEY…** di
 panel depan untuk memilih penyedia dan menyimpan kuncinya di gantungan kunci
 sistem operasi, atau ekspor variabel lingkungan milik penyedia itu —
 `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

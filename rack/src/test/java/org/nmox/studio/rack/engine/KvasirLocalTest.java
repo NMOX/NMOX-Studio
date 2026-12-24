@@ -390,11 +390,75 @@ class KvasirLocalTest {
                         + "machine can take a while to load: try again, or name a smaller model.");
         assertThat(KvasirLocal.unreachable(gw, new HttpConnectTimeoutException("SECRET-IN-MESSAGE")))
                 .isEqualTo("Cannot reach gateway.example.com:443 (HttpConnectTimeoutException).");
-        assertThat(KvasirLocal.unreachable(gw, new javax.net.ssl.SSLHandshakeException("SECRET-IN-MESSAGE")))
-                .isEqualTo("No trusted HTTPS connection could be made to gateway.example.com:443. "
-                        + "Its certificate is not one this app trusts.");
         assertThat(KvasirLocal.unreachable(gw, new IOException("SECRET-IN-MESSAGE")))
                 .isEqualTo("Cannot reach gateway.example.com:443 (IOException).");
+    }
+
+    private static javax.net.ssl.SSLHandshakeException handshake(String said, Throwable cause) {
+        javax.net.ssl.SSLHandshakeException failed = new javax.net.ssl.SSLHandshakeException(said);
+        failed.initCause(cause);
+        return failed;
+    }
+
+    @Test
+    @DisplayName("A FAILED HTTPS CONNECTION SAYS WHICH FAILURE: not HTTPS at all, a certificate nobody vouches for, a certificate for another name, or the runtime's own reason")
+    void httpsFailuresSayWhich() {
+        // measured 2026-12-23: https typed against a server that speaks plain
+        // http said "Its certificate is not one this app trusts", with no
+        // certificate involved. The shapes below are JDK 25's own.
+        KvasirEndpoint gw = at("https://gateway.example.com/v1");
+        String notHttps = "The server at gateway.example.com:443 did not answer in HTTPS. If it speaks plain "
+                + "http, write http:// (allowed only on this machine).";
+        assertThat(KvasirLocal.unreachable(gw,
+                new javax.net.ssl.SSLException("Unrecognized SSL message, plaintext connection?")))
+                .isEqualTo(notHttps);
+        assertThat(KvasirLocal.unreachable(gw,
+                new javax.net.ssl.SSLException("Unsupported or unrecognized SSL message")))
+                .isEqualTo(notHttps);
+
+        String untrusted = "No trusted HTTPS connection could be made to gateway.example.com:443. "
+                + "Its certificate is not one this app trusts.";
+        assertThat(KvasirLocal.unreachable(gw, handshake("(certificate_unknown) PKIX path building failed",
+                new java.security.cert.CertificateException("PKIX path building failed",
+                        new java.security.cert.CertPathBuilderException("unable to find valid certification path")))))
+                .as("no path to a trusted root (self-signed, a private CA)").isEqualTo(untrusted);
+        assertThat(KvasirLocal.unreachable(gw, handshake("PKIX path validation failed",
+                new java.security.cert.CertPathValidatorException("validity check failed"))))
+                .as("expired, revoked").isEqualTo(untrusted);
+        assertThat(KvasirLocal.unreachable(gw, handshake("bad_certificate",
+                new java.security.cert.CertificateException("some other certificate fault"))))
+                .as("any other fault of the certificate").isEqualTo(untrusted);
+
+        String otherName = "The certificate of the server at gateway.example.com:443 was issued for another "
+                + "name. Type the address with the name the certificate carries.";
+        for (String jdkSays : List.of("No subject alternative DNS name matching gateway.example.com found.",
+                "No subject alternative names matching IP address 10.0.0.7 found",
+                "No subject alternative names present", "No name matching gateway.example.com found")) {
+            assertThat(KvasirLocal.unreachable(gw, handshake(jdkSays,
+                    new java.security.cert.CertificateException(jdkSays)))).as(jdkSays).isEqualTo(otherName);
+        }
+
+        assertThat(KvasirLocal.unreachable(gw,
+                new javax.net.ssl.SSLHandshakeException("Remote host terminated the handshake")))
+                .as("anything else, in the runtime's own words")
+                .isEqualTo("No HTTPS connection could be made to gateway.example.com:443: "
+                        + "SSLHandshakeException: Remote host terminated the handshake");
+        assertThat(KvasirLocal.unreachable(gw, new javax.net.ssl.SSLException((String) null)))
+                .isEqualTo("No HTTPS connection could be made to gateway.example.com:443: SSLException");
+    }
+
+    @Test
+    @DisplayName("the runtime's own reason is shown with the key taken out, no control or direction characters, and capped")
+    void theRuntimesReasonIsMadeFitToShow() {
+        KvasirEndpoint gw = at("https://gateway.example.com/v1");
+        assertThat(KvasirLocal.unreachable(gw,
+                new javax.net.ssl.SSLException("alert near sk-local-123\u001b[31m \u202Edesrever\n line two"),
+                "sk-local-123"))
+                .isEqualTo("No HTTPS connection could be made to gateway.example.com:443: "
+                        + "SSLException: alert near \u2026[31m desrever line two");
+        String capped = KvasirLocal.unreachable(gw, new javax.net.ssl.SSLException("x".repeat(5000)), "");
+        assertThat(capped).hasSize(("No HTTPS connection could be made to gateway.example.com:443: ").length()
+                + KvasirLocal.MAX_REASON_CHARS + 1).endsWith("\u2026");
     }
 
     @Test
@@ -420,11 +484,17 @@ class KvasirLocalTest {
         assertThat(KvasirLocal.statusRefusal(gw, 403, "m", false, ""))
                 .contains("The server at gateway.example.com:443 asked for a key (HTTP 403) and none is stored "
                         + "for it. Press KEY… on the KVASIR device to add one.");
-        for (int redirect : new int[]{301, 302, 307, 308}) {
+        for (int redirect : new int[]{301, 302, 303, 307, 308}) {
             assertThat(KvasirLocal.statusRefusal(gw, redirect, "m", true, "ignored"))
                     .contains("The server at gateway.example.com:443 answered with a redirect, and KVASIR does "
                             + "not follow one to another address. Type the address the model server itself "
                             + "answers at.");
+        }
+        // 304 "not modified" sends nobody anywhere, and neither do the other
+        // 3xx codes that are not redirects: each is named as the status it is
+        for (int notARedirect : new int[]{300, 304, 305, 306, 399}) {
+            assertThat(KvasirLocal.statusRefusal(gw, notARedirect, "m", true, ""))
+                    .contains("The server at gateway.example.com:443 answered HTTP " + notARedirect + ".");
         }
         assertThat(KvasirLocal.statusRefusal(gw, 500, "m", true, "out of memory"))
                 .contains("The server at gateway.example.com:443 answered HTTP 500. The server said: out of memory");
@@ -448,6 +518,25 @@ class KvasirLocalTest {
         assertThat(longSaid.length()).isEqualTo(KvasirLocal.MAX_SAID_CHARS + 1);
     }
 
+    @Test
+    @DisplayName("A SERVER'S WORDS CANNOT STEER THE SCREEN: escape sequences, other control characters and the characters that reorder or hide text are taken out; the joiners a script needs stay")
+    void aServersWordsCannotSteerTheScreen() {
+        // measured 2026-12-23: ESC and U+202E in error.message reached the
+        // LCD, the status line and whatever the sentence was pasted into
+        String steered = new JSONObject().put("error", new JSONObject().put("message",
+                "bad\u001b[2J request \u202Edesrever\u202C \u2066iso\u2069 \u200Fmark\u0007 \u0000nul \u009Bcsi "
+                + "soft\u00ADhyphen bom\uFEFF")).toString();
+        assertThat(KvasirLocal.serverSaid(steered, ""))
+                .isEqualTo("bad[2J request desrever iso mark nul csi softhyphen bom");
+        // U+200C between two Persian letters decides how they join
+        String persian = "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645";
+        assertThat(KvasirLocal.serverSaid(new JSONObject().put("error", persian).toString(), ""))
+                .isEqualTo(persian);
+        assertThat(KvasirLocal.serverSaid(new JSONObject().put("error", "a\u00A0b\u2028c\u2029d\te").toString(), ""))
+                .as("every kind of space and line end is one space").isEqualTo("a b c d e");
+        assertThat(KvasirLocal.shown("  \u001b  ", "", 10)).isEmpty();
+    }
+
     // ---- the setup gate the engines ask -------------------------------------
 
     @Test
@@ -461,6 +550,16 @@ class KvasirLocalTest {
                 + "KVASIR device (KEY…) or export ANTHROPIC_API_KEY / CLAUDE_API_KEY.");
         assertThat(claude.setupRefusal(new char[0])).isPresent();
         assertThat(claude.setupRefusal("sk".toCharArray())).isEmpty();
+        // a key of nothing but spaces is no key: it used to pass this gate
+        // and go out as an empty header
+        for (String blank : List.of(" ", "   ", "\t", " \r\n ", "\u0000")) {
+            assertThat(claude.setupRefusal(blank.toCharArray())).as("a key of %d blank characters", blank.length())
+                    .hasValueSatisfying(s -> assertThat(s).startsWith("No API key for Claude (Anthropic)."));
+            assertThat(KvasirClient.noKey(blank.toCharArray())).isTrue();
+        }
+        assertThat(KvasirClient.noKey(null)).isTrue();
+        assertThat(KvasirClient.noKey(new char[0])).isTrue();
+        assertThat(KvasirClient.noKey(" k ".toCharArray())).isFalse();
 
         KvasirClient local = new KvasirClient(never, () -> LOCAL);
         assertThat(local.setupRefusal(null)).as("no address yet")
@@ -543,9 +642,21 @@ class KvasirLocalTest {
             assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
             return key;
         }, convo -> true);
-        AskKvasirEngine.Result result = engine.converse(new KvasirConversation(
-                new KvasirClient.CodeQuestion("A.java", "text/x-java", "int a;", "why?")), "why?",
-                LOCAL.model(Depth.FAST));
+        KvasirConversation convo = new KvasirConversation(
+                new KvasirClient.CodeQuestion("A.java", "text/x-java", "int a;", "why?"));
+        AskKvasirEngine.Result result = engine.converse(convo, "why?", LOCAL.model(Depth.FAST));
+
+        // THE NOTE IS THIS APP'S, NOT THE MODEL'S: it stands under the answer
+        // for the reader and is never sent back as something the model said
+        // (it used to be recorded as the model's turn and re-sent on follow-ups)
+        String note = "This answer came from the server at gateway.example.com:443, the address in force "
+                + "when the question was asked. The address has been changed since.";
+        assertThat(convo.history().get(1).text()).as("the model's turn is the model's words")
+                .isEqualTo("Fix the import.");
+        assertThat(convo.noteUnder(1)).isEqualTo(note);
+        assertThat(convo.noteUnder(0)).isEmpty();
+        assertThat(convo.outgoing("and then?")).extracting(Turn::text)
+                .as("what a follow-up sends").noneMatch(text -> text.contains("This answer came from"));
 
         assertThat(spy.urls).as("the request went to the server the key belongs to")
                 .containsExactly("https://gateway.example.com/v1/chat/completions");

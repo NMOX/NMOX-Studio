@@ -13,8 +13,11 @@ project files or secrets are sent, only the bounded failure context.
 
 ## Before you start
 
-You need an API key from one of the three providers KVASIR speaks:
-Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini). Press **KEY…**
+You need an API key from one of the three hosted providers KVASIR speaks:
+Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini). With a model
+server of your own (Ollama, LM Studio, anything OpenAI-compatible) you
+need no key: pick it under **KEY…** and give its address and a model
+name. Press **KEY…**
 on the faceplate to pick the provider and store its key in the OS
 keychain, or export the provider's environment variable —
 `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

@@ -79,11 +79,12 @@ public final class AskKvasirEngine {
                 return new Result(Status.NO_CONSENT, "Kept local — nothing was sent.");
             }
             String answer = client.converse(convo.outgoing(userText), model, key);
-            convo.record(userText, answer);
-            // the conversation keeps the model's words; the person is also
-            // told when they came from a server that is no longer the one set
-            return new Result(Status.ANSWERED, client.answeredElsewhere()
-                    .map(note -> answer + "\n\n" + note).orElse(answer));
+            // the conversation keeps the model's words as the model's turn;
+            // the person is also told when they came from a server that is
+            // no longer the one set, in a note that is shown and never sent
+            java.util.Optional<String> elsewhere = client.answeredElsewhere();
+            convo.record(userText, answer, elsewhere.orElse(""));
+            return new Result(Status.ANSWERED, elsewhere.map(note -> answer + "\n\n" + note).orElse(answer));
         } catch (IOException e) {
             return new Result(Status.FAILED, "KVASIR could not answer: " + e.getMessage());
         } finally {

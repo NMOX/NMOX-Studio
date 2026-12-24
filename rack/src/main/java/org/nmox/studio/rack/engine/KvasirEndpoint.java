@@ -72,7 +72,7 @@ import org.openide.util.NbBundle.Messages;
     "# {1} - the literal loopback forms",
     "# {2} - the host that was typed",
     "# {3} - https://",
-    "KvasirEndpoint_plainHttp=Plain {0} is accepted only for this machine ({1}). The host {2} is another machine, so your code and key would cross the network unencrypted. Use {3}."
+    "KvasirEndpoint_plainHttp=Plain {0} is accepted only for this machine, written as {1}. {2} is not one of those, so your code and key could cross the network unencrypted. If the server is on this machine, write its address one of those ways; otherwise use {3}."
 })
 public final class KvasirEndpoint {
 

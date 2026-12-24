@@ -15,7 +15,7 @@ secret n’est envoyé, seulement le contexte borné de l’échec.
 ## Avant de commencer
 
 Il vous faut une clé d’API chez l’un des trois fournisseurs que parle
-KVASIR : Anthropic (Claude), OpenAI (ChatGPT) ou Google (Gemini). Pressez
+KVASIR : Anthropic (Claude), OpenAI (ChatGPT) ou Google (Gemini). Avec votre propre serveur de modèles (Ollama, LM Studio, tout serveur compatible OpenAI), aucune clé n’est nécessaire : choisissez-le sous **KEY…** et indiquez son adresse et un nom de modèle. Pressez
 **KEY…** sur la façade pour choisir le fournisseur et ranger sa clé dans
 le trousseau du système, ou exportez la variable d’environnement du
 fournisseur — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

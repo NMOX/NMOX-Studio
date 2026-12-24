@@ -174,6 +174,12 @@ class KvasirKeyGuardTest {
             assertThatThrownBy(() -> KvasirClient.httpTransport().post(hosted, base() + "/chat", "{}",
                     "sk-SECRET KEY".toCharArray()))
                     .as(hosted.name()).isInstanceOf(IOException.class).hasMessage(SENTENCE).hasNoCause();
+            // and a key of nothing but spaces, which trims to an empty header
+            // value: refused as "no key", again aimed only at this test's server
+            assertThatThrownBy(() -> KvasirClient.httpTransport().post(hosted, base() + "/chat", "{}",
+                    "   ".toCharArray()))
+                    .as(hosted.name()).isInstanceOf(IOException.class)
+                    .hasMessageStartingWith("No API key for " + hosted.label() + ".").hasNoCause();
             assertThat(auths).as("%s: nothing was sent", hosted.name()).isEmpty();
         }
         nothingHeldTheKey(SENTENCE);

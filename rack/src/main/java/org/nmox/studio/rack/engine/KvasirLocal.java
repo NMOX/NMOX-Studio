@@ -78,6 +78,14 @@ import org.openide.util.NbPreferences;
     "KvasirLocal_thinkingOnly=The model spent its whole answer thinking and never answered. Raise its token limit on the server, or name a model that answers directly.",
     "# {0} - host:port",
     "KvasirLocal_stopped=Stopped. The connection to {0} was closed.",
+    "KvasirLocal_stoppedUnsent=Stopped. Nothing was sent.",
+    "# {0} - host:port",
+    "KvasirLocal_tlsNotHttps=The server at {0} did not answer in HTTPS. If it speaks plain http, write http:// (allowed only on this machine).",
+    "# {0} - host:port",
+    "KvasirLocal_tlsName=The certificate of the server at {0} was issued for another name. Type the address with the name the certificate carries.",
+    "# {0} - host:port",
+    "# {1} - the reason in the words of the Java runtime, which are English",
+    "KvasirLocal_tlsOther=No HTTPS connection could be made to {0}: {1}",
     "# {0} - host:port",
     "KvasirLocal_answeredBy=This answer came from the server at {0}, the address in force when the question was asked. The address has been changed since."
 })
@@ -283,6 +291,11 @@ public final class KvasirLocal {
         return Bundle.KvasirLocal_stopped(at.authority());
     }
 
+    /** The sentence for an ask stopped before anything was sent: no connection was opened, so none is said to be closed. */
+    static String stoppedUnsent() {
+        return Bundle.KvasirLocal_stoppedUnsent();
+    }
+
     /** The sentence for an ask that ran out its whole deadline. */
     static String tooSlow(KvasirEndpoint at) {
         return Bundle.KvasirLocal_tooSlow(at.authority());
@@ -411,6 +424,15 @@ public final class KvasirLocal {
      * transport message can echo a header.
      */
     static String unreachable(KvasirEndpoint at, IOException failed) {
+        return unreachable(at, failed, "");
+    }
+
+    /**
+     * As above, for a send that carried {@code secret} (the key): a failed
+     * HTTPS handshake is the one failure whose own words are shown, with
+     * the key taken out of them.
+     */
+    static String unreachable(KvasirEndpoint at, IOException failed, String secret) {
         String where = at.authority();
         if (failed instanceof HttpConnectTimeoutException) {
             return Bundle.KvasirLocal_unreachable(where, failed.getClass().getSimpleName());
@@ -427,9 +449,122 @@ public final class KvasirLocal {
             return Bundle.KvasirLocal_refused(where);
         }
         if (failed instanceof javax.net.ssl.SSLException) {
-            return Bundle.KvasirLocal_tls(where);
+            return tlsFailure(where, failed, secret);
         }
         return Bundle.KvasirLocal_unreachable(where, failed.getClass().getSimpleName());
+    }
+
+    /**
+     * Which of four things a failed HTTPS connection was. Every one of them
+     * used to read "its certificate is not one this app trusts", including
+     * https typed against a server that speaks plain http, where no
+     * certificate was involved at all. The shapes are the JDK's, measured
+     * on JDK 25 (2026-12-23):
+     * <ul>
+     * <li>an answer that is not TLS: {@code SSLException} "Unrecognized SSL
+     * message, plaintext connection?" (or "Unsupported or unrecognized SSL
+     * message");</li>
+     * <li>a certificate with no path to a trusted root: a
+     * {@code CertPathBuilderException} or {@code CertPathValidatorException}
+     * in the cause chain;</li>
+     * <li>a trusted certificate for another name: a bare
+     * {@code CertificateException} "No subject alternative … matching …" or
+     * "No name matching …";</li>
+     * <li>anything else (the server hung up, no protocol in common), told
+     * in the runtime's own words, bounded and with the key taken out.</li>
+     * </ul>
+     */
+    private static String tlsFailure(String where, IOException failed, String secret) {
+        boolean notTls = false;
+        boolean noPath = false;
+        boolean otherName = false;
+        boolean certificate = false;
+        int depth = 0;
+        for (Throwable t = failed; t != null && depth < 12; t = t.getCause(), depth++) {
+            String said = t.getMessage() == null ? "" : t.getMessage();
+            if (said.contains("nrecognized SSL message") || said.contains("plaintext connection")) {
+                notTls = true;
+            }
+            if (t instanceof java.security.cert.CertPathBuilderException
+                    || t instanceof java.security.cert.CertPathValidatorException) {
+                noPath = true;
+            }
+            if (t instanceof java.security.cert.CertificateException) {
+                certificate = true;
+                if (said.startsWith("No subject alternative") || said.startsWith("No name matching")) {
+                    otherName = true;
+                }
+            }
+        }
+        if (notTls) {
+            return Bundle.KvasirLocal_tlsNotHttps(where);
+        }
+        if (noPath) {
+            return Bundle.KvasirLocal_tls(where);
+        }
+        if (otherName) {
+            return Bundle.KvasirLocal_tlsName(where);
+        }
+        if (certificate) {
+            return Bundle.KvasirLocal_tls(where);
+        }
+        String own = failed.getMessage() == null ? "" : failed.getMessage();
+        String reason = shown(failed.getClass().getSimpleName() + (own.isBlank() ? "" : ": " + own),
+                secret, MAX_REASON_CHARS);
+        return Bundle.KvasirLocal_tlsOther(where, reason);
+    }
+
+    /** The cap on a runtime's own reason inside a sentence. */
+    static final int MAX_REASON_CHARS = 160;
+
+    /**
+     * Text that came from outside this app (a server's error message, the
+     * runtime's reason for a failed handshake) made fit to show: the key
+     * taken out, every control character and every character that
+     * reorders or hides text removed, on one line, capped. A server could
+     * otherwise send an escape sequence to a terminal the text is later
+     * pasted into, or U+202E to make a sentence read backwards.
+     */
+    static String shown(String raw, String secret, int cap) {
+        String text = raw == null ? "" : raw;
+        if (secret != null && !secret.isEmpty()) {
+            text = text.replace(secret, "\u2026");
+        }
+        StringBuilder kept = new StringBuilder(Math.min(text.length(), cap + 16));
+        boolean space = false;
+        for (int i = 0; i < text.length() && kept.length() <= cap; i++) {
+            char c = text.charAt(i);
+            if (Character.isWhitespace(c) || c == '\u00a0' || c == '\u2028' || c == '\u2029') {
+                space = kept.length() > 0;
+                continue;
+            }
+            if (Character.isISOControl(c) || isDirectionControl(c)) {
+                continue;
+            }
+            if (space) {
+                kept.append(' ');
+                space = false;
+            }
+            kept.append(c);
+        }
+        return kept.length() > cap
+                ? KvasirClient.CodeQuestion.truncate(kept.toString(), cap) + "\u2026" : kept.toString();
+    }
+
+    /**
+     * The bidi marks, embeddings, overrides and isolates, and the other
+     * invisible format characters; not the two joiners (U+200C, U+200D),
+     * which Persian, the Indic scripts and emoji sequences need to read
+     * right.
+     */
+    private static boolean isDirectionControl(char c) {
+        if (c == '\u200c' || c == '\u200d') {
+            return false;
+        }
+        return c == '\u061c' || c == '\u200e' || c == '\u200f'
+                || (c >= '\u202a' && c <= '\u202e')
+                || (c >= '\u2066' && c <= '\u2069')
+                || Character.getType(c) == Character.FORMAT;
     }
 
     /**
@@ -451,7 +586,9 @@ public final class KvasirLocal {
                             + " " + Bundle.KvasirLocal_serverSaid(said));
         }
         String sentence;
-        if (status >= 300 && status < 400) {
+        if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+            // the redirects, and only they: 304 "not modified" and the rest
+            // of the 3xx range send nobody anywhere and get the plain line
             return Optional.of(Bundle.KvasirLocal_redirect(where));
         } else if (status == 401 || status == 403) {
             sentence = keySent ? Bundle.KvasirLocal_keyRefused(where, code)
@@ -485,12 +622,7 @@ public final class KvasirLocal {
         } catch (RuntimeException notJson) {
             return "";
         }
-        if (secret != null && !secret.isEmpty()) {
-            said = said.replace(secret, "\u2026");
-        }
-        said = said.replaceAll("\\s+", " ").strip();
-        return said.length() > MAX_SAID_CHARS
-                ? KvasirClient.CodeQuestion.truncate(said, MAX_SAID_CHARS) + "\u2026" : said;
+        return shown(said, secret, MAX_SAID_CHARS);
     }
 
     // ---- plumbing ---------------------------------------------------------
