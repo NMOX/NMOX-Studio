@@ -4,6 +4,217 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.14.0] - 2026-12-23
+
+**Ready for company.** The product is about to be shown to developers
+for the first time, so this release asked one question of every stage a
+stranger passes through: see it, download it, start it, try it for ten
+minutes, trust it, bring their work, say something back. Two of the
+answers were defects in every release so far. **An installed copy would
+not start on a Mac or a Linux machine that had no Java of its own**, and
+**a cloned folder's saved rack ran that folder's code before anyone had
+trusted it.** Both are fixed, both are held by a check that runs where
+the old one could not see. *A check that the installer needs no Java has
+to run on a machine that has none. Ours ran on a build server.*
+
+### Fixed
+
+- **The installed app needed a Java it said it did not need.** Every
+  installer carries its own runtime, and on macOS and Linux the launcher
+  never reached it: the launcher's configuration looked for a Java 21 on
+  the machine first and gave up with exit 3 before the line that names
+  the bundled one. On a developer's machine a Java was always found, so
+  nobody saw it. **Measured** on a GitHub runner with every Java removed:
+  the released 3.13.4 Debian package answered "NMOX Studio requires Java
+  21 or newer, and none was found." Windows was never affected; its
+  launcher reads one line of the file and does not run it.
+  - The bundled runtime is now asked first, and asked whether it RUNS,
+    not whether it exists (`nmox_bundled_runs` in `nmoxstudio.conf`). A
+    host Java is looked for only when there is no bundled one or it will
+    not start.
+  - One script writes the bundled line into the configuration for every
+    installer (`packaging/tools/conf-bundled-jre.sh`). It was written in
+    three places.
+  - **Installed boot** removes every Java from the Linux and macOS runners
+    before it starts the installed app, proves none answers, and fails
+    unless the app reports the bundled runtime as its Java home. It can
+    now also install a release DRY RUN's installers from an `installed/**`
+    branch, so a launcher change is proven before its tag exists.
+  - `LauncherJavaSelectionTest` (17), `InstalledBootHasNoJavaGateTest` (4).
+- **An Intel Mac was told to right-click an app that could never start.**
+  The bundled runtime is built for Apple silicon. On an Intel Mac it
+  cannot run, and the launcher blamed Gatekeeper, because every download
+  carries the quarantine attribute. The launcher now asks the processor
+  first: it starts on the Mac's own Java 21 when there is one, and
+  otherwise says the copy is built for Apple silicon and where to get a
+  Java. `MacLauncherProcessorTest` (5).
+- **A folder nobody trusted could run its own code through its saved
+  rack.** The README said a cloned repository's code never runs without a
+  yes. **Measured in the assembled app, in folders never trusted:** with a
+  `.nmoxrack.json` in the clone, a PHOENIX device's version probe ran
+  `mix hex.info`, which evaluated the clone's `mix.exs`; a VITE device's
+  probe ran `npm view`, which asked the registry the clone's `.npmrc`
+  named and sent it an environment variable the file interpolated; GIT
+  ran the program the clone's `core.fsmonitor` named; and a TEMPO saved
+  as running, cabled to PING, sent a request every five seconds. The
+  probes had been classed as safe because their arguments are fixed. The
+  arguments were fixed and the folder was not.
+  - Every device probe waits for Workspace Trust (`CommandProbe.mayRun`),
+    and git is asked git's own question. A device that is waiting says
+    **trust to check** on its faceplate; GIT says **WAITS FOR TRUST**.
+  - An untrusted folder's own rack mounts **at rest**: every switch that
+    starts something by itself is left off, and the status line says how
+    many (`RackShare.rested`, `RackService.asMountedHere`). The file is
+    not rewritten. When trust is granted the devices look again.
+  - A tool started with no folder of its own starts in the home folder,
+    never in the folder the IDE was launched from
+    (`ProcessSupport.neutralDir`). `nmox .` keeps the terminal's folder,
+    and **measured** there: `yarn --version` runs the program a
+    `.yarnrc.yml` names, and `python3 -c "import pylsp"` imports a
+    `pylsp.py` beside it.
+  - After the fix the same three fixtures left no marker in the assembled
+    app. `CommandProbeTrustTest` (9), `ProbesSayTheyWaitTest` (3),
+    `RackShareRestedTest` (7), `UntrustedRackArrivesAtRestTest` (6),
+    `ToolStartsInTheHomeFolderTest` (6); the spawn ledger's entry for the
+    probe is GATED, not BLESSED.
+- **The first notice in a cloned TypeScript repository was about git.**
+  An untrusted folder gets one notice, and it was titled "Git is waiting
+  for a trusted workspace". The language servers' own notice is not shown
+  after it, so the first hover returned nothing and nothing on screen
+  named TypeScript. The notice now says everything that waits: git, and
+  code intelligence for each language found in the folder, read from the
+  folder with the launch site's own rules and never by starting anything
+  (`TrustWaiters`, `WaitingIntelligence`).
+- **A language server installed from its notice did not start.** The
+  click installed it and said to reopen the file, and reopening did not
+  help: the look that had found the binary missing was remembered for the
+  session. A successful install now forgets the misses and sends the open
+  editors to their servers, the way a trust grant does.
+- **F5 did nothing.** In the default keymap the platform's F5 is Continue
+  alone, so with no program paused the key was dead. It now starts or
+  continues. Start offers the project's `.vscode/launch.json`
+  configurations first and falls back to Debug Main Project; a project
+  with neither is told so, where it used to be told to open a project it
+  already had open. The Eclipse, Emacs, IntelliJ and NetBeans 5.5
+  profiles keep their own F5.
+- **Open Folder put the Workbench in front, which shows no files.** The
+  file tree the quickstart names was one tab behind. It is in front now.
+- **A Postman import put a typed token in a file you commit.** A `Bearer`
+  or `Basic` value typed on Postman's Headers tab became a plain header
+  row in `.nmoxapi.json`. Every importer now lifts it into the
+  keychain-backed Auth field through one implementation
+  (`AuthorizationHeader`; curl, HAR and `.http` each had a copy, Postman
+  had none). A scheme the Auth field cannot hold stays a row and is
+  named; a switched-off row is dropped and named; the Auth tab wins over
+  a header row.
+- **A Postman import dropped things without a word.** Path-variable
+  values, scripts on a collection or folder, saved examples,
+  descriptions, switched-off form fields, names past 48 characters, a raw
+  body's language. Each now arrives or is counted and named. With no
+  environment active, every imported variable used to be dropped; one is
+  now made and selected. When the active environment disagrees with the
+  import about any name, the import's variables go whole into their own
+  environment, so imported requests resolve as they did where they came
+  from (`ImportMerge`; the rule holds for every importer).
+- **What an import could not bring across was shown for two and a half
+  seconds.** Every importer's notes were joined into the status strip,
+  which clears itself. They are a dialog now, one note to a line, with
+  Copy, shown until it is closed (`ImportReport`).
+
+### Added
+
+- **Questions people ask first** ([docs/faq.md](docs/faq.md)). What it
+  is and why you might not want it, how heavy it is, what leaves your
+  machine, whether the AI sees your code, whether VS Code extensions
+  work, which processors each installer is for, how to remove it and
+  what stays, who makes it and how, why NetBeans. Every number was
+  measured on release 3.13.4 and the page says how. The questions came
+  from the first comments of fourteen launch threads for developer tools.
+- **Nothing reports usage, and a gate holds it.** The product has no
+  analytics and no crash reporter. That was true and nothing held it:
+  the NetBeans Platform ships a usage-statistics module whose jar is in
+  the app, switched off only because nothing asks for it. The boot check
+  that every pull request and release runs now refuses a start whose
+  module list contains it, and `NoTelemetryGateTest` reads every file
+  under every module's `src/main` for the name of a reporting service.
+- **Help ▸ Ask a Question…** opens the project's question form in the
+  browser. Until now the only door was a bug report. The address carries
+  a category and nothing about the machine; with no browser, the status
+  line gives the address. Fourteen languages. Discussions gained forms
+  for questions, ideas and things people made, and the issue chooser
+  points at them.
+- **A security policy** ([SECURITY.md](SECURITY.md)): where to report
+  privately, and the five promises whose breaking is a vulnerability.
+- **The numbers are kept.** GitHub forgets who visited after fourteen
+  days and never kept a history of downloads. `scripts/funnel-snapshot.sh`
+  writes one line a day (stars, downloads per installer, update-catalog
+  fetches, visitors and referrers when the token may read them) and the
+  **Funnel** workflow commits it to a `funnel` branch;
+  `scripts/funnel-report.sh` reads the lines as differences between days.
+  Visitors need a token only the owner can store (`FUNNEL_TOKEN`); without
+  it the line says the read was refused. `FunnelGateTest` (15).
+- **The product plan** ([docs/engineering/product-plan-3.14.md](docs/engineering/product-plan-3.14.md)):
+  where the product stands, who it is for, each stage a newcomer passes
+  through, what is not done in rank order, and what waits on the owner.
+- **TypeScript and ESLint in one click.** A project that uses both and
+  has neither server gets one notice, and its click is one
+  `npm install -g` of both. Nothing is installed before the click, and
+  an install into a project keeps its own notice and its trust question.
+- **Postman's stock tests arrive as tests.** The snippets Postman's own
+  sidebar inserts for a status code (two spellings), a response time, a
+  header being present and the body containing a text land on the Tests
+  tab, and only when the whole test is made of those lines. No JavaScript
+  is run. Everything else, every JSON check included, is counted and the
+  request is named (`PostmanChecks`).
+- **API Studio ▸ Environments…** adds, renames and deletes an
+  environment. The selector could only show what the workspace started
+  with.
+- **Run Focused Test has a chord**, Cmd+; C (Ctrl+; C), VS Code's own.
+  **Tools ▸ Use the VS Code Keymap** is a menu row, and the first notice
+  about a project's `.vscode` files says where it is, once.
+
+### Changed
+
+- **One number per fact on the front door.** The README said five
+  studios and named six things; the website said seven. The website said
+  five database engines; there are six. It said "EVM artifacts" for a
+  studio that drives eleven chains. `docs/tour.md` said 87 grammars
+  against 90 for three releases, because no census read it; it is read
+  now. The README's "five studios" are the five things named Studio, and
+  the website's heading says seven tools.
+- **Pictures match their captions.** The README showed an empty DB
+  Studio under a sentence about six engines; it shows the staged one with
+  rows, and the forge no longer keeps the empty shot. The editor caption
+  describes the picture above it. The tour recording is gone: it was four
+  months old, called KVASIR by its former name and showed a chord that
+  has since moved.
+- **Every download table says which processor.** macOS for Apple
+  silicon, Windows for x64, Linux for x86-64, with the size of each file
+  and the portable zip as the way onto anything else. `INSTALL.md` gained
+  **Removing it**, with what is left behind on purpose, and names the
+  Windows settings folder the bug template already named.
+- **The website can be shared.** It had no description and no preview
+  picture, so a pasted link showed a bare address. It links the
+  questions page first.
+- `docs/kitchen-sink.md` said nothing phones home without a button
+  press. After consent, a KVASIR device cabled to a failing run explains
+  the failure without one, because the cable is the instruction. The
+  page says that now.
+- The German and Hindi guides named **Report a Problem…** by words the
+  menu does not use.
+- The quickstart says that trust is asked when a folder is opened, not
+  at the first Run, and that TypeScript and JavaScript intelligence is one
+  install. It said neither. Fifteen languages.
+- The Postman migration tutorial promised that nothing is dropped. It
+  promises the report. Fifteen languages.
+
+### Proof
+
+- Mutants by name, each caught by the test that exists for it: 57 in the
+  launcher, funnel, trust, launch-folder, telemetry and Help work, and 33
+  in the import work, nine of those run a second time by a second hand.
+- Not seen, not run and not fixed are in ledger 147.
+
 ## [3.13.4] - 2026-12-20
 
 **The table the rows came from.** Ledger 145 held two measured defects
@@ -27084,6 +27295,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.14.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.4...v3.14.0
 [3.13.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.3...v3.13.4
 [3.13.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.2...v3.13.3
 [3.13.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.1...v3.13.2

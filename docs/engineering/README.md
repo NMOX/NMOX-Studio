@@ -34,6 +34,9 @@ Every document here is current; the v0.x-era papers were removed in
 - **[dx-plan-3.5.md](./dx-plan-3.5.md)** — the plan for 3.5, shipped as 3.5.0: what
   someone who installs the Windows or the Linux build sees, measured by
   booting and photographing the assembled app on both.
+- **[product-plan-3.14.md](./product-plan-3.14.md)** — the product reading before the
+  first time the product is shown to developers: where it stands, who it is for, each
+  stage a newcomer passes through, what is not done in rank order, what waits on the owner.
 - **[tech-debt.md](./tech-debt.md)** — the current debt ledger: open
   items with their deferral reasons, closed items by version.
 - **[status-history.md](./status-history.md)** — the release-by-release

@@ -20,6 +20,86 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.14.0 (ready for company, 2026-12-23)
+
+### 147. What the newcomer's path measured and left
+
+3.14.0 walked each stage a stranger passes through and fixed what turned
+people away. These are what it measured or read and did not fix, and what
+it did not run. The ranked product reading of the same list is
+[product-plan-3.14.md](product-plan-3.14.md), section 4.
+
+**Trust: what still starts or reads in a folder nobody trusted.**
+- `HarborDevice` and `SonarDevice` poll the Docker CLI, and `NpmService`
+  runs `npm ls`, with the project folder as the working folder and no
+  trust question. Read from the spawn ledger, where each is BLESSED for a
+  fixed argv. The probes were BLESSED for the same reason and were not
+  safe (`npm` obeys the folder's `.npmrc`). **Not measured** for these
+  three. To close it: run the hostile fixtures against each, then gate or
+  move the working folder.
+- `NpmExplorerTopComponent` falls back to the IDE's launch folder
+  (`user.dir`) when no project is aimed. Read, not walked.
+- `AnchorDevice` and `StellarDevice` show `?` while their probe waits for
+  trust. The nine framework devices and GIT say that they wait.
+- The Environment Doctor and the language-server presence checks now
+  start in the home folder. The tool-level cause was measured
+  (`yarn --version`, `python3 -c "import pylsp"`); the same path through
+  the IDE, started by `nmox .` in a hostile folder, was **not walked**.
+- A folder that is not a git repository and carries a rack gets the
+  status-line sentence that its rack arrived at rest, and no notice with
+  a click that asks for trust. The git chip's notice is the only one.
+
+**Seen and not seen.**
+- After the fix the three hostile fixtures left no marker in the
+  assembled app, and the log said the rack was mounted at rest. The
+  status-line sentence and the **trust to check** faceplate text were
+  **not seen on screen**; unit tests hold them.
+- The Intel Mac sentence was run through the launcher with a stand-in
+  for `file` and `uname`. **No Intel Mac was used.**
+- Help ▸ Ask a Question… was not pressed in the assembled app.
+
+**The front door.**
+- The README's first picture is an idle rack over a Grunt and jQuery
+  demo, and its editor picture is nine lines of jQuery. Both are the
+  forge's staged scene, which the guide uses in fifteen languages, so a
+  better scene is one forge run per language.
+- `docs/faq.md` and `SECURITY.md` are English only.
+- The README still carries its feature list three times.
+- The website's studio grid and "Read on" list are English in every
+  language.
+- The memory and start-time figures in the questions page were taken
+  while the machine was running a build. They are stated as a range and
+  the page says so. **Not remeasured idle.**
+- The table of unprompted network requests was read from the source. **No
+  traffic capture was taken.**
+
+**Installing.**
+- No Intel Mac build and no Linux arm64 build. Both are pointed at the
+  portable zip, which is **not tested** on either.
+- No winget, Scoop, Flathub or AUR package. The first two wait on a
+  signed Windows installer (ledger 86b).
+- The Windows installer's mode dialog (all users or just me) was not
+  walked; the install audit inferred that it defaults to all users, which
+  needs an administrator.
+- A reinstall inherits the old trust grants: they live in Java's per-user
+  preferences, which no uninstaller removes. Said in `INSTALL.md`; not
+  changed.
+
+**API Studio, against what a Postman collection can hold.** No
+collection runner, no multipart sending, no OAuth 2, no cookie jar, no
+keychain-backed variable: an imported credential-named variable is kept
+in the committable file and NAMED in the import report. The Insomnia,
+HAR, `.http` and curl importers still cut request names at 48
+characters. The fixtures are hand-written; **no real Postman export was
+imported.**
+
+**Listening.**
+- Private vulnerability reporting is switched off on the repository, so
+  `SECURITY.md` names it and a fallback. Switching it on is the owner's.
+- Visitors and referrers are archived only if the owner stores
+  `FUNNEL_TOKEN`.
+- The repository's wiki is enabled and empty.
+
 ## Open — added by 3.13.4 (2026-12-20)
 
 ### 146. What the second live database run measured and left

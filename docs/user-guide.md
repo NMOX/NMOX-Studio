@@ -2152,6 +2152,20 @@ keeps a chord in that profile too.
 
 ## 10. The safety nets (things you don't have to do anything for)
 
+- **A folder you have not trusted starts nothing.** Open a repository
+  somebody else wrote and none of its code runs: no language server that
+  executes the project, no git hook, no task. That covers the folder's
+  own saved rack too. A `.nmoxrack.json` that came with the clone mounts
+  **at rest**: every switch that starts something by itself (TEMPO's
+  clock, REFLEX armed to fire on save, TAIL following a log, a drop-in
+  device's own toggle) is left off, and the status line says how many
+  were. The
+  file is not changed, and pressing a switch asks the trust question
+  like any other run. Devices that show "installed → latest" wait as
+  well, and say **trust to check** where the version would be, because
+  the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the
+  folder's own configuration first. Trust the folder once and all of it
+  wakes up.
 - **Session resurrection.** The rack snapshots what's running every few
   seconds. Force-quit, crash, `kill -9` — on relaunch a toast offers to
   restart exactly the session you lost, one click.

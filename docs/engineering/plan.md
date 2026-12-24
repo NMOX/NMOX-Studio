@@ -1,5 +1,27 @@
 # The Plan
 
+*Currency addendum 2026-12-23 (3.14.0). The owner is about to show the
+product to developers, and asked for the product side of that. The read
+is in [product-plan-3.14.md](product-plan-3.14.md); what it taught the
+method:*
+
+1. *A check proves what its machine can show. The installed-boot check
+   was green for months on installers that could not start without a
+   Java, because every runner has one. The fix to the check was to take
+   the Java away, and the rule is general: ask of each gate what its
+   environment makes true without the product's help.*
+2. *"Fixed argv" was the reason three kinds of spawn were classed as
+   safe. A tool reads the folder it is started in before it reads its
+   arguments. The ledger's question is now where the tool runs, as well
+   as what it is told.*
+3. *Simulated readers find fast and infer freely. Five of them produced
+   the whole agenda in an hour, and each said which claims it had not
+   run. Every one acted on was measured first; two were wrong in detail
+   and right in substance.*
+4. *With no users yet, the numbers that exist are small and partly our
+   own robots'. Write them down daily anyway: the first fortnight people
+   arrive in is the one worth having, and GitHub keeps fourteen days.*
+
 *Currency addendum 2026-12-20 (3.13.4). Ledger 145 was two defects and
 a "not run" list, and the list was the larger half. Running an edit on
 a temporary table, which 3.13.3 had only listed, showed that the edit
