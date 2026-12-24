@@ -60,6 +60,23 @@ class EditGateTest {
         assertThat(decision.session().table()).isEqualTo(USERS);
     }
 
+    /** The seventh review: 20 grids on a server 100 ms away outlasted the Cancel's limit, and the session was closed. */
+    @Test
+    @DisplayName("once Cancel was pressed the server is asked nothing more about a grid, which is read-only and says why; what needs no question keeps its own reason")
+    void aCancelledRunAsksNothing() {
+        for (DbEngine engine : List.of(DbEngine.MYSQL, DbEngine.POSTGRES, DbEngine.SQLITE)) {
+            DbBackend asked = (DbBackend) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{DbBackend.class}, (proxy, method, args) -> {
+                        throw new AssertionError(engine + " was asked " + method.getName());
+                    });
+            assertThat(EditGate.decide(engine, DbEngine.Kind.SQL, grid("SELECT * FROM users"), CONTAINERS,
+                    EditGate.Source.of(asked, () -> true))).isEqualTo(new EditGate.Decision(null,
+                    "Read-only \u2014 run the query again to edit: Cancel was pressed before DB Studio had checked this grid"));
+            assertThat(EditGate.decide(engine, DbEngine.Kind.SQL, grid("SELECT 1"), CONTAINERS,
+                    EditGate.Source.of(asked, () -> true)).reason()).doesNotContain("Cancel");
+        }
+    }
+
     @Test
     @DisplayName("Document engines stay read-only")
     void documentEngineReadOnly() {

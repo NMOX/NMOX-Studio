@@ -179,7 +179,7 @@ class DbStudioSafetyGateTest {
         assertThat(services).contains("public boolean sharesConnection() {\n        return true;");
         String window = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
         assertThat(window).as("the gate is asked with the backend's own answers, that one among them")
-                .contains("EditGate.Source.of(backend)");
+                .contains("EditGate.Source.of(backend, cancelled)");
     }
 
     @Test

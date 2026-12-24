@@ -242,9 +242,9 @@ class CancelHookTest {
         java.util.Properties said = org.postgresql.Driver.parseURL(url, null);
         String seconds = said.getProperty("cancelSignalTimeout");
         assertThat(Integer.parseInt(seconds) * 1000).isGreaterThan(JdbcCore.CancelHook.WAIT_MILLIS);
-        assertThat(said.getProperty("loginTimeout")).as("a server that accepts and never speaks: 40 seconds, and waiting")
-                .isEqualTo("10");
-        assertThat(said.getProperty("socketTimeout")).as("which ends the thread loginTimeout leaves behind").isEqualTo("10");
+        assertThat(said.getProperty("loginTimeout")).as("a login that asks a directory server can take 12 seconds")
+                .isEqualTo("30");
+        assertThat(said.getProperty("socketTimeout")).as("which ends the thread loginTimeout leaves behind").isEqualTo("30");
     }
 
     @Test
@@ -554,6 +554,17 @@ class CancelHookTest {
         assertThat(spared.await(800, TimeUnit.MILLISECONDS)).as("which was over in time").isFalse();
         hook.end(later);
         assertThat(hook.takeUnanswered()).isFalse();
+
+        CountDownLatch behindToo = new CountDownLatch(1);
+        hook.owns(owned(behindToo));
+        long ahead = hook.begin();
+        long behind = hook.begin();
+        hook.cancel();
+        hook.end(ahead);
+        assertThat(hook.pressed()).as("what waited behind it was there when it was pressed").isTrue();
+        assertThat(behindToo.await(15, TimeUnit.SECONDS)).as("and has the same limit").isTrue();
+        hook.end(behind);
+        assertThat(hook.takeUnanswered()).isTrue();
     }
 
     @Test

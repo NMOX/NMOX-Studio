@@ -67,6 +67,9 @@ class StuckConnectionWindowTest {
         private volatile String gaveUp;
         /** What a run comes back with, or null for one update that went well. */
         private volatile List<QueryResult> answers;
+        /** Why it cannot be opened, or null when it can. */
+        private volatile String refuses;
+        private volatile List<ColumnInfo> has = List.of();
 
         Stuck(ConnectionSpec spec, String waitsIn) {
             this.spec = spec;
@@ -100,9 +103,9 @@ class StuckConnectionWindowTest {
         public String open() {
             if (!open) {
                 at("open");
-                open = true;
+                open = refuses == null;
             }
-            return null;
+            return refuses;
         }
 
         @Override
@@ -147,7 +150,7 @@ class StuckConnectionWindowTest {
         @Override
         public List<ColumnInfo> columns(TableInfo container) {
             at("columns");
-            return List.of();
+            return has;
         }
 
         @Override
@@ -523,6 +526,49 @@ class StuckConnectionWindowTest {
         assertThat(words(tabs.getComponentAt(0))).contains("Its connection was closed or changed: re-run the query to edit");
     }
 
+    /** The seventh review: "(no columns)" was said of a table after its connection had been given up. */
+    @Test
+    @DisplayName("a table opened again after its connection was closed is read on a new one, or it is said why not; it is never shown to have no columns")
+    void theColumnsAfterTheConnectionWasClosed() throws Exception {
+        Stuck one = stuck("one", "nowhere");
+        one.has = List.of(new ColumnInfo("id", "INTEGER", 10, false, true));
+        showTree();
+        connect(one.spec());
+        until("listed", () -> status().startsWith("Connected: "));
+        DefaultMutableTreeNode table = (DefaultMutableTreeNode) node(one.spec()).getFirstChild();
+        Callable<Object> open = () -> call("loadColumns", new Class<?>[]{ConnectionSpec.class, TableInfo.class,
+            DefaultMutableTreeNode.class}, one.spec(), table.getUserObject(), table);
+
+        one.open = false;
+        one.refuses = "the server is away";
+        onEdt(open);
+        until("refused", () -> !lit());
+        assertThat(table.getFirstChild()).as("opening it again asks again").hasToString(LOADING);
+        assertThat(status()).isEqualTo("Connect failed: the server is away");
+
+        one.refuses = null;
+        onEdt(open);
+        until("read", () -> !lit());
+        assertThat(((DefaultMutableTreeNode) table.getFirstChild()).getUserObject()).isEqualTo(one.has.get(0));
+    }
+
+    @Test
+    @DisplayName("pressed while the edit gate asks about the first grid, Cancel spares the server the questions about the others")
+    void aCancelDuringTheGatesQuestions() throws Exception {
+        Stuck one = stuck("one", "columns");
+        QueryResult first = new QueryResult(List.of("id"), List.of(List.of("1")), 1, -1, false, 1, null, "SELECT * FROM t");
+        QueryResult second = new QueryResult(List.of("id"), List.of(List.of("1")), 1, -1, false, 1, null, "SELECT * FROM u");
+        one.answers = List.of(first, second);
+        JTabbedPane tabs = field("resultsTabs");
+        showTree();
+        run(one.spec(), "SELECT * FROM t; SELECT * FROM u");
+        one.awaitWaiting();
+        press();
+        until("the run", () -> !running());
+        assertThat(one.log.stream().filter("columns"::equals)).hasSize(1);
+        assertThat(words(tabs.getComponentAt(1))).contains("Cancel was pressed before DB Studio had checked this grid");
+    }
+
     @Test
     @DisplayName("a question of the edit gate that was given up is said after the run it belonged to")
     void aRunWhoseConnectionWasGivenUp() throws Exception {
@@ -554,6 +600,37 @@ class StuckConnectionWindowTest {
             until("over", () -> !lit());
             assertThat(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - pressed)).isLessThan(5);
             assertThat(status()).isEqualTo("Cancelled before \"connection t\" was read.");
+        }
+    }
+
+    /** The Test's connection is its own and not among those that leave with a project: nothing told it to stop. */
+    @Test
+    @DisplayName("pointing DB Studio at another project ends a Test, whose connection is not the window's, and what is being read")
+    void aReAimEndsWhatIsBeingRead() throws Exception {
+        try (ServerSocket silent = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+            ConnectionSpec spec = new ConnectionSpec("t", "connection t", DbEngine.POSTGRES, "127.0.0.1",
+                    silent.getLocalPort(), "db", "u", "");
+            List<ConnectionSpec> specs = field("specs");
+            specs.add(spec);
+            Stuck one = stuck("one", "listContainers");
+            showTree();
+            connect(one.spec());
+            one.awaitWaiting();
+            onEdt(() -> {
+                window.selectConnection("t");
+                return call("testSelected", new Class<?>[0]);
+            });
+            silent.accept(); // it is connecting
+            long left = System.nanoTime();
+            onEdt(() -> {
+                List<ConnectionSpec> leaving = List.copyOf(specs);
+                specs.clear();
+                return call("closeAllBackends", new Class<?>[]{List.class}, leaving);
+            });
+            until("both are over", () -> !lit());
+            assertThat(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - left)).isLessThan(5);
+            assertThat(status()).as("neither reports to the project that came").startsWith("Cancelled before ");
+            assertThat((Map<?, ?>) field("containerCache")).as("nor leaves its tables there").isEmpty();
         }
     }
 

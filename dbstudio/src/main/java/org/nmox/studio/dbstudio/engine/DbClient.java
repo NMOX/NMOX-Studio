@@ -66,8 +66,12 @@ public final class DbClient implements DbBackend {
     /** Connect-phase timeout applied to every open/test. */
     private static final int CONNECT_TIMEOUT_SECONDS = 5;
 
-    /** What a PostgreSQL connect may take in all, its login included. */
-    private static final int LOGIN_TIMEOUT_SECONDS = 10;
+    /**
+     * What a PostgreSQL connect may take in all, its login included. Long
+     * enough for a login that asks a directory server: one of 12 seconds
+     * used to succeed, and Cancel ends a connect at once (seventh review).
+     */
+    private static final int LOGIN_TIMEOUT_SECONDS = 30;
 
     private final ConnectionSpec spec;
     private final char[] password;

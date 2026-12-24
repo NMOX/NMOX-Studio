@@ -155,8 +155,8 @@ class ReplacedConnectionTest {
     private EditableResultsModel run(ConnectionSpec spec, String script) throws Exception {
         DbBackend backend = backendFor(spec);
         List<QueryResult> results = backend.runConsole(script, 100);
-        List<?> tabs = call("gateAll", new Class<?>[]{DbBackend.class, ConnectionSpec.class, List.class},
-                backend, spec, results);
+        List<?> tabs = call("gateAll", new Class<?>[]{DbBackend.class, ConnectionSpec.class, List.class,
+            java.util.function.BooleanSupplier.class}, backend, spec, results, (java.util.function.BooleanSupplier) () -> false);
         onEdt(() -> call("showResults", new Class<?>[]{ConnectionSpec.class, List.class, long.class}, spec, tabs, 1L));
         return shownModel();
     }
@@ -386,6 +386,54 @@ class ReplacedConnectionTest {
         assertThat(stored("staging")).as("applied").isEqualTo("typed");
         assertThat(other.session().laterStatement()).as("the other grid was told").isTrue();
         assertThat(modelIn(tabs.getComponentAt(0)).session().stale()).as("the refreshed one takes edits").isFalse();
+    }
+
+    /**
+     * The seventh review: Cancel pressed right after the COMMIT, on a
+     * server that had gone silent, and the refresh of the grid connected
+     * again and waited there, with no Cancel that could reach it.
+     */
+    @Test
+    @DisplayName("a Cancel too late for the Apply, which took the connection with it, connects to nothing again; one that left it lets the grid be read again")
+    void theRefreshAfterACancelThatTookTheConnection() throws Exception {
+        for (boolean taken : new boolean[]{true, false}) {
+            DbBackend real = backendFor(staging);
+            String typed = "typed, taken " + taken;
+            List<String> since = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            backends().put(staging.id(), (DbBackend) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{DbBackend.class}, (proxy, method, args) -> {
+                        since.add(method.getName());
+                        Object answer = method.invoke(real, args);
+                        if (method.getName().equals("applyEdits") && args.length > 3) { // committed, and then the press
+                            ((org.nmox.studio.dbstudio.engine.ApplyTicket) field("applyTicket")).cancel();
+                            if (taken) {
+                                real.close();
+                            }
+                            since.clear();
+                        }
+                        return answer;
+                    }));
+            JTabbedPane tabs = field("resultsTabs");
+            EditableResultsModel model = run(staging);
+            onEdt(() -> {
+                model.setValueAt(typed, 0, 1);
+                org.openide.util.Lookup yes = new org.openide.util.lookup.ProxyLookup(
+                        org.openide.util.lookup.Lookups.singleton(new PressesApply()), org.openide.util.Lookup.getDefault());
+                org.openide.util.lookup.Lookups.executeWith(yes, button(tabs.getComponentAt(0), "Apply")::doClick);
+                return null;
+            });
+            for (int i = 0; i < 400 && (Boolean) field("running"); i++) {
+                Thread.sleep(25);
+                onEdt(() -> null);
+            }
+
+            assertThat(stored("staging")).as("applied").isEqualTo(typed);
+            assertThat(real.isOpen()).as("connected again after %s", since).isEqualTo(!taken);
+            assertThat(((javax.swing.JLabel) field("statusLabel")).getText()).startsWith("Applied");
+            assertThat(modelIn(tabs.getComponentAt(0)) != null).as("the grid is read again").isEqualTo(!taken);
+            backends().remove(staging.id());
+            real.close();
+        }
     }
 
     private static javax.swing.AbstractButton button(Component c, String startsWith) {

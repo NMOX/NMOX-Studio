@@ -98,7 +98,9 @@ import org.openide.util.NbBundle.Messages;
     "EditGate_sessionCharsetUnread=Read-only \u2014 this session''s {0} could not be read, so DB Studio cannot tell whether the text shown here is the text the table stores",
     "EditGate_sessionGone=Read-only \u2014 this grid was read on a connection that has since been closed or changed; run the query again to edit it",
     // 3.14, fourth review: {@link LaterStatements}; the remedy first, as above
-    "EditGate_laterStatement=Read-only \u2014 run the query again to edit: a later statement on this connection may have changed which table a name means or how a value reads"
+    "EditGate_laterStatement=Read-only \u2014 run the query again to edit: a later statement on this connection may have changed which table a name means or how a value reads",
+    // seventh review: {@link Source#cancelled}
+    "EditGate_cancelled=Read-only \u2014 run the query again to edit: Cancel was pressed before DB Studio had checked this grid"
 })
 public final class EditGate {
 
@@ -224,9 +226,30 @@ public final class EditGate {
             return false;
         }
 
-        /** The questions as one backend answers them. */
+        /**
+         * Whether Cancel has been pressed for the run this grid is from:
+         * then none of the others is asked. Twenty grids are up to 180
+         * round trips, and on a healthy server 100 ms away they outlasted
+         * the Cancel's limit, which closed the connection and lost the
+         * open transaction on it (seventh review).
+         */
+        default boolean cancelled() {
+            return false;
+        }
+
+        /** The questions as one backend answers them, with nobody to cancel them. */
         static Source of(DbBackend backend) {
+            return of(backend, () -> false);
+        }
+
+        /** The same until {@code cancelled}. */
+        static Source of(DbBackend backend, BooleanSupplier cancelled) {
             return new Source() {
+                @Override
+                public boolean cancelled() {
+                    return cancelled.getAsBoolean();
+                }
+
                 @Override
                 public String charsetReason() {
                     return backend.charsetReason();
@@ -305,6 +328,9 @@ public final class EditGate {
         Optional<String> parsed = SimpleSelectParser.singleTable(result.statement());
         if (parsed.isEmpty()) {
             return Decision.readOnly(Bundle.EditGate_notSingleTableSelect());
+        }
+        if (source.cancelled()) {
+            return Decision.readOnly(Bundle.EditGate_cancelled()); // everything below asks the server
         }
         boolean mySqlFamily = engine == DbEngine.MYSQL || engine == DbEngine.MARIADB;
         TableInfo table = target(engine, parsed.get(), result.origin(), containers,

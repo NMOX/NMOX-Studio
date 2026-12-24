@@ -781,7 +781,7 @@ public final class DbStudioTopComponent extends TopComponent {
             try {
                 backend = backendFor(spec);
                 if (backend == null) { // it just left the explorer, or this window
-                    tabs = gateAll(null, spec, List.of(failed(noBackend(spec), text)));
+                    tabs = gateAll(null, spec, List.of(failed(noBackend(spec), text)), ticket::cancelled);
                 } else {
                     // the run and the gate's questions after it are one piece of work to Cancel
                     try (DbBackend.Work whole = backend.working()) {
@@ -793,7 +793,7 @@ public final class DbStudioTopComponent extends TopComponent {
                         }
                         tabs = gateAll(backend, spec, openError != null && !ticket.cancelled()
                                 ? List.of(failed(openError, text))
-                                : backend.runConsole(text, limit, ticket::cancelled));
+                                : backend.runConsole(text, limit, ticket::cancelled), ticket::cancelled);
                     }
                     gaveUp = backend.gaveUp();
                 }
@@ -843,9 +843,12 @@ public final class DbStudioTopComponent extends TopComponent {
      * The editability verdict for each result, computed off-EDT right
      * after the run (metadata lookups ride the still-warm backend).
      * Only result grids get a verdict; updates and errors carry null.
+     *
+     * @param cancelled whether Cancel was pressed for this run: the grids
+     *                  not asked about by then are read-only, and say so
      */
     private List<TabContent> gateAll(DbBackend backend, ConnectionSpec spec,
-            List<QueryResult> results) {
+            List<QueryResult> results, java.util.function.BooleanSupplier cancelled) {
         List<TabContent> tabs = new ArrayList<>();
         for (QueryResult result : results) {
             EditGate.Decision decision = null;
@@ -856,7 +859,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 // whether the connection is DB Studio's own: a Services
                 // connection's grids are read-only, and the gate says why
                 decision = EditGate.decide(spec.engine(), backend.kind(), result,
-                        containers, EditGate.Source.of(backend));
+                        containers, EditGate.Source.of(backend, cancelled));
                 if (decision.editable()) {
                     // asked now, off the EDT, so the preview can say before
                     // Apply is pressed what Apply cannot undo on this table
@@ -933,7 +936,9 @@ public final class DbStudioTopComponent extends TopComponent {
         if (running != null) {
             running.cancel();
         }
-        reading.stream().filter(read -> ApplyTicket.runsOn(read, specId) != null).forEach(ApplyTicket::cancel);
+        List<ApplyTicket> read = reading.stream().filter(each -> ApplyTicket.runsOn(each, specId) != null).toList();
+        read.forEach(ApplyTicket::cancel);
+        CANCELS.post(() -> read.forEach(ApplyTicket::stop)); // a Test's connection is not among the doomed
         if (specId == null) {
             lanes.clear();
             connecting.clear();
@@ -1351,14 +1356,16 @@ public final class DbStudioTopComponent extends TopComponent {
                 return;
             }
             // fresh truth: re-run the original query, re-gate, refill the tab
-            boolean tooLate = ticket.cancelled(); // for the Apply, which it did not stop; the next one is for this
+            // A Cancel pressed too late to stop the Apply is not for this, unless it took
+            // the connection: then nothing is dialled for a server that did not answer it
+            boolean tooLate = ticket.cancelled() && backend.isOpen();
+            java.util.function.BooleanSupplier cancelled = () -> !tooLate && ticket.cancelled();
             QueryResult freshResult;
             List<TabContent> regated;
             try (DbBackend.Work whole = backend.working()) {
-                List<QueryResult> fresh = backend.runConsole(content.result().statement(), limit,
-                        () -> !tooLate && ticket.cancelled());
+                List<QueryResult> fresh = backend.runConsole(content.result().statement(), limit, cancelled);
                 freshResult = fresh.isEmpty() ? content.result() : fresh.get(0);
-                regated = gateAll(backend, spec, List.of(freshResult));
+                regated = gateAll(backend, spec, List.of(freshResult), cancelled);
             }
             String gaveUp = backend.gaveUp();
             SwingUtilities.invokeLater(() -> {
@@ -2326,11 +2333,17 @@ public final class DbStudioTopComponent extends TopComponent {
         lane(spec).post(() -> {
             DbBackend backend = backends.get(spec.id());
             List<ColumnInfo> columns = List.of();
+            String error = null;
             String gaveUp = null;
             if (backend != null) {
                 try (DbBackend.Work whole = backend.working()) {
                     ticket.runningOn(backend);
-                    if (!ticket.cancelled() && backend.isOpen()) {
+                    if (!ticket.cancelled() && !backend.isOpen()) {
+                        // closed when an earlier listing was given up, or by the server:
+                        // "(no columns)" was said of the table then (seventh review)
+                        error = backend.open();
+                    }
+                    if (error == null && !ticket.cancelled()) {
                         columns = backend.columns(info);
                     }
                 }
@@ -2338,6 +2351,7 @@ public final class DbStudioTopComponent extends TopComponent {
             }
             ticket.reported();
             List<ColumnInfo> read = columns;
+            String failure = error;
             String gone = gaveUp;
             SwingUtilities.invokeLater(() -> {
                 loadingNodes.remove(node);
@@ -2346,6 +2360,11 @@ public final class DbStudioTopComponent extends TopComponent {
                     if (backend != null && backends.get(spec.id()) == backend) { // else the tree shows another by now
                         notRead(node, info.name(), gone, spec);
                     }
+                    return;
+                }
+                if (failure != null) {
+                    status(Bundle.DbStudioTopComponent_connectFailed(failure), FAIL_RED);
+                    tree.collapsePath(new TreePath(node.getPath())); // opening it again asks again
                     return;
                 }
                 node.removeAllChildren();

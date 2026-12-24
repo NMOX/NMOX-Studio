@@ -1793,8 +1793,14 @@ takes up to a second more), runs nothing more on it and says so. A
 statement given up that way in the console can still take effect on the
 server: look before you run it again. An Apply that ends this way says it
 cannot tell whether anything was changed, because nobody was left to ask:
-run the query again. **Disconnect** cancels what is running first, with
-the same limit, and a connection that is stuck holds up no other one.
+run the query again. Grids that DB Studio had not checked yet when you
+pressed Cancel are read-only and say so; the rows are all there, and
+running the query again makes them editable. **Disconnect** cancels what is
+running first, with the same limit. Reading the tables of a connection that
+is stuck holds up no other connection, but there is one Run or Apply at a
+time: while one is stuck, **Run** waits until you cancel it.
+A PostgreSQL server that takes longer than thirty seconds to let you in is
+given up without a press.
 Three things are outside that limit. A SQLite statement waiting for another program's
 lock gives up at SQLite's own `busy_timeout` (three seconds unless you set
 it). A connection of the Services window is shared with the rest of the
