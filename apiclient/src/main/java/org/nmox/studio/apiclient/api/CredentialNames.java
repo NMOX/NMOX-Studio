@@ -8,18 +8,21 @@ import java.util.Set;
 /**
  * Does a variable's NAME say it holds a credential?
  *
- * <p>An environment lives in the committable {@code .nmoxapi.json} and has
- * no keychain slot, so an imported {@code api_key} or {@code authToken} is
- * a secret on its way into git. The import cannot move it anywhere safer
- * and must not drop it without a word, so it imports the value and NAMES
- * it in the report; this is the test that decides which names are named.
+ * <p>An environment lives in the committable {@code .nmoxapi.json}, so an
+ * imported {@code api_key} or {@code authToken} left as a plain variable
+ * is a secret on its way into git. A variable once had no keychain slot,
+ * and the import could only NAME such a variable in its report. Since
+ * secret variables it does more: a name this test flags is imported
+ * AS a secret ({@link ImportMerge}), its value in the keychain and only
+ * its name in the file. The same test finds the plain variables an older
+ * workspace still holds ({@link SecretVariables#plainCredentials}).
  *
  * <p>The name is cut into words at {@code _}, {@code -}, {@code .},
  * spaces, digits and camelCase humps, and matched word by word, so
  * {@code author} and {@code tokenizer} are not credentials while
  * {@code OAuthToken}, {@code X-API-Key} and {@code client_secret} are. A
- * false positive costs one line in a report; a false negative costs a
- * leaked key, so the list leans wide.
+ * false positive costs a masked row the user can untick ({@code auth_url}
+ * is one); a false negative costs a leaked key, so the list leans wide.
  */
 public final class CredentialNames {
 
