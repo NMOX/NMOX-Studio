@@ -1741,12 +1741,16 @@ nothing.** The statements you were shown run as one transaction. If one
 of them fails, changes no row, or would change more than one row, all of
 them are rolled back, the status line says which statement and how many
 rows, and your edits stay in the grid. A statement changes no row when
-someone changed the row since the grid loaded, when a trigger or a rule
-on the table left it as it was, or when the key as the grid shows it does
-not find the row (PostgreSQL row security that lets you read a row and
-not change it, for one); the message names all three. The count
+the row was deleted or given another key since the grid loaded, when a
+trigger or a rule on the table left it as it was, or when the key as the
+grid shows it does not find the row (PostgreSQL row security that lets
+you read a row and not change it, for one). The count
 is of this table's rows: rows that a trigger or a rule changes elsewhere
-are not counted. Before anything runs, every statement is read the way
+are not counted. **Apply does not notice another person's edit to the
+same cell.** The row is found by its key alone, so if someone stored a
+new value there after the grid loaded, yours replaces it and nothing says
+so. On a table other people are writing to, run the query again before
+you edit. Before anything runs, every statement is read the way
 the session reads it (backslashes and quotes included), and one that
 does not read as a single UPDATE stops them all.
 **What is stored is what you typed, or nothing is.** A database can store
