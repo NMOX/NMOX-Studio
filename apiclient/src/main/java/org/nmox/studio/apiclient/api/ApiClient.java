@@ -23,25 +23,43 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
  */
 public final class ApiClient {
 
-    private final HttpClient client = org.nmox.studio.core.http.HttpClientFactory.shared();
+    /** Follows no redirect on its own: {@link #exchange} decides each one. */
+    private final HttpClient client = org.nmox.studio.core.http.HttpClientFactory.sharedNoRedirects();
 
     /** Builds the wire request from a saved request + resolved variables. */
     public static HttpRequest build(Request request, Map<String, String> vars) {
-        String url = appendParams(Variables.resolve(request.url, vars), request.params, vars);
+        return build(request, vars, resolvedUrl(request, vars), request.method);
+    }
+
+    private static boolean bodyMethod(String method) {
+        return method.equals("POST") || method.equals("PUT") || method.equals("PATCH");
+    }
+
+    /** True when {@link #build} puts a body on the wire for this method. */
+    private static boolean hasBody(Request request, Map<String, String> vars, String method) {
+        String body = Variables.resolve(request.body, vars);
+        return bodyMethod(method) && body != null && !body.isBlank();
+    }
+
+    /**
+     * One hop: the request's headers and auth, to {@code url} with
+     * {@code method}. The first hop's are the request's own; a followed
+     * redirect's are what the redirect named.
+     */
+    private static HttpRequest build(Request request, Map<String, String> vars, String url, String method) {
         // localhost may resolve to a stack the dev server did not bind
         // (v1.259.0/v1.260.0: HttpClient dials only the first address;
         // ng serve binds only [::1]) — probe-and-rewrite before dialing
         HttpRequest.Builder b = CleartextHttp.pinVersion(HttpRequest.newBuilder(
-                URI.create(LoopbackUrls.resolve(url.trim()))), url)
+                URI.create(LoopbackUrls.resolve(url.trim()))), url.trim())
                 .timeout(Duration.ofSeconds(30));
 
-        boolean bodyMethod = request.method.equals("POST") || request.method.equals("PUT")
-                || request.method.equals("PATCH");
+        boolean bodyMethod = bodyMethod(method);
         String body = Variables.resolve(request.body, vars);
-        if (bodyMethod && body != null && !body.isBlank()) {
-            b.method(request.method, HttpRequest.BodyPublishers.ofString(body));
+        if (hasBody(request, vars, method)) {
+            b.method(method, HttpRequest.BodyPublishers.ofString(body));
         } else {
-            b.method(request.method, HttpRequest.BodyPublishers.noBody());
+            b.method(method, HttpRequest.BodyPublishers.noBody());
         }
 
         boolean hasContentType = false;
@@ -226,20 +244,171 @@ public final class ApiClient {
      * to its {@code {{name}}}, because that text is shown and may be copied.
      */
     public ApiResponse send(Request request, SecretVariables.Resolved resolved) {
+        return exchange(request, resolved).response();
+    }
+
+    /** How many redirects one send follows before it stops and shows the next one. */
+    public static final int MAX_HOPS = 5;
+
+    /**
+     * One send, with what became of its redirects.
+     *
+     * @param response the LAST response: the answer, or the redirect that
+     *        was not followed
+     * @param hops how many redirects were followed
+     * @param stop why the last response, a redirect, was not followed
+     * @param pointedTo where that redirect pointed, absolute; null unless
+     *        {@code stop} says one was refused. A server wrote it: redact
+     *        it before it is shown
+     */
+    public record Outcome(ApiResponse response, int hops, Stop stop, String pointedTo) {
+
+        Outcome(ApiResponse response) {
+            this(response, 0, Stop.NONE, null);
+        }
+    }
+
+    /** Why a redirect was not followed. */
+    public enum Stop {
+        /** Nothing was refused. */
+        NONE,
+        /** It led to another origin and the request carries something that could be a credential. */
+        CREDENTIAL,
+        /** It led to another origin and asked for the request's body again (307, 308). */
+        BODY,
+        /** It led from https to plain http. */
+        CLEARTEXT,
+        /** {@link #MAX_HOPS} were followed already. */
+        TOO_MANY
+    }
+
+    /**
+     * The send, following redirects itself by ONE rule for every request.
+     * The JDK's client is told to follow none ({@code HttpClientFactory.
+     * sharedNoRedirects}): left to itself it took every header but
+     * Authorization and Cookie to another host, and on 307 and 308 the body
+     * too (measured, {@code RedirectCarriesSecretsTest}), while the first
+     * fix, "a request with a secret variable follows nothing", broke a
+     * trailing-slash redirect on the same host and still let a literal
+     * {@code X-Api-Key} row go wherever a server pointed.
+     *
+     * <ul>
+     * <li>A redirect to the SAME origin ({@code scheme://host:port},
+     *     {@link SecretLedger#originOf}) is followed: 301, 302 and 303 as
+     *     a GET without a body unless the method was GET or HEAD; 307 and
+     *     308 with the method and the body kept.</li>
+     * <li>A redirect to ANOTHER origin is followed only when the request
+     *     carries nothing that could be a credential ({@link
+     *     #carriesCredential}), and a 307 or 308 only when it has no
+     *     body.</li>
+     * <li>https to http is never followed.</li>
+     * <li>At most {@link #MAX_HOPS}; each hop has the first one's timeout,
+     *     and only the last response's body is read, under the first
+     *     one's cap.</li>
+     * </ul>
+     * A redirect that is not followed comes back as the answer, with where
+     * it pointed.
+     */
+    public Outcome exchange(Request request, SecretVariables.Resolved resolved) {
         if (!resolved.missing().isEmpty()) {
-            return ApiResponse.failure(0, "not sent: secret variable with no value on this machine "
-                    + SecretVariables.braced(resolved.missing()));
+            return new Outcome(ApiResponse.failure(0, "not sent: secret variable with no value on this machine "
+                    + SecretVariables.braced(resolved.missing())));
         }
-        if (resolved.secretValues().isEmpty()) {
-            return send(request, resolved.vars());
+        Outcome out = follow(request, resolved);
+        // a failure that quotes the resolved URL: each secret back to its {{name}}
+        return new Outcome(resolved.redaction(request).failure(out.response()),
+                out.hops(), out.stop(), out.pointedTo());
+    }
+
+    /**
+     * True when the request carries something that must not follow a
+     * redirect to another origin: a secret variable, an Auth-tab
+     * credential, user information in the URL, or a header or query
+     * parameter whose NAME says credential ({@link CredentialNames}: that
+     * covers {@code Authorization}, {@code Cookie}, {@code X-Api-Key},
+     * {@code ?access_token=}). By name, because a literal value typed into
+     * a row is not a variable this class could know the secrecy of.
+     *
+     * @param url the URL of the hop about to be left, as dialled
+     */
+    static boolean carriesCredential(Request request, SecretVariables.Resolved resolved, String url) {
+        if (!resolved.secretValues().isEmpty()) {
+            return true;
         }
-        // A request that carries a secret goes to the host it names and no
-        // further: the shared client follows a redirect to ANOTHER host with
-        // every header but Authorization and Cookie still on it, and on 307
-        // and 308 with the body (measured, RedirectCarriesSecretsTest). The
-        // 3xx comes back as the answer; redirectTarget says where it pointed.
-        return resolved.redaction(request).failure(
-                send(request, resolved.vars(), org.nmox.studio.core.http.HttpClientFactory.sharedNoRedirects()));
+        if (request.foreignAuthType != null || (request.authType != AuthType.NONE
+                && request.authToken != null && !request.authToken.isBlank())) {
+            return true;
+        }
+        for (Pair h : request.headers) {
+            if (h != null && h.enabled && h.name != null
+                    && CredentialNames.looksLikeCredential(Variables.resolve(h.name, resolved.vars()))) {
+                return true;
+            }
+        }
+        try {
+            URI uri = URI.create(url);
+            if (uri.getRawUserInfo() != null) {
+                return true;
+            }
+            String query = uri.getRawQuery();
+            for (String pair : query == null ? new String[0] : query.split("[&;]")) {
+                int eq = pair.indexOf('=');
+                String name = java.net.URLDecoder.decode(eq < 0 ? pair : pair.substring(0, eq),
+                        StandardCharsets.UTF_8);
+                if (CredentialNames.looksLikeCredential(name)) {
+                    return true;
+                }
+            }
+        } catch (IllegalArgumentException unreadable) {
+            return true; // what cannot be read is not waved through
+        }
+        return false;
+    }
+
+    private static boolean redirect(int status) {
+        return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+    }
+
+    /** Where a redirect points, absolute, or null when it names no http(s) place. */
+    private static String target(String askedUrl, HttpResponse<?> response) {
+        if (!redirect(response.statusCode())) {
+            return null;
+        }
+        String location = response.headers().firstValue("location").orElse(null);
+        if (location == null || location.isBlank()) {
+            return null;
+        }
+        try {
+            String absolute = URI.create(askedUrl.trim()).resolve(location.trim()).toString();
+            String origin = SecretLedger.originOf(absolute);
+            return origin != null && (origin.startsWith("http://") || origin.startsWith("https://"))
+                    ? absolute : null;
+        } catch (IllegalArgumentException malformed) {
+            return null;
+        }
+    }
+
+    /**
+     * The table: may a redirect from {@code from} to {@code to} be
+     * followed, and if not, why. {@code NONE} is yes.
+     */
+    static Stop stop(Request request, SecretVariables.Resolved resolved, String from, String to,
+            int status, boolean body, int hops) {
+        String here = SecretLedger.originOf(from);
+        String there = SecretLedger.originOf(to);
+        if (here != null && here.startsWith("https://") && there.startsWith("http://")) {
+            return Stop.CLEARTEXT;
+        }
+        if (hops >= MAX_HOPS) {
+            return Stop.TOO_MANY;
+        }
+        if (there.equals(here)) {
+            return Stop.NONE;
+        }
+        if (carriesCredential(request, resolved, from)) {
+            return Stop.CREDENTIAL;
+        }
+        return body && (status == 307 || status == 308) ? Stop.BODY : Stop.NONE;
     }
 
     /**
@@ -278,37 +447,46 @@ public final class ApiClient {
      * too, never sent (the UI refuses first, in words; this is the floor).
      */
     public ApiResponse send(Request request, Map<String, String> vars) {
-        return send(request, vars, client);
+        return exchange(request, SecretVariables.Resolved.plain(vars)).response();
     }
 
-    private ApiResponse send(Request request, Map<String, String> vars, HttpClient http) {
+    private Outcome follow(Request request, SecretVariables.Resolved resolved) {
+        Map<String, String> vars = resolved.vars();
         Credential credential = credential(request, vars);
         if (credential != Credential.PRESENT) {
-            return ApiResponse.failure(0, "not sent: credential " + credential);
+            return new Outcome(ApiResponse.failure(0, "not sent: credential " + credential));
         }
         long start = System.nanoTime();
+        int hops = 0;
+        Stop stop = Stop.NONE;
+        String pointedTo = null;
         try {
-            HttpResponse<java.io.InputStream> response = http.send(build(request, vars),
-                    HttpResponse.BodyHandlers.ofInputStream());
-            org.nmox.studio.core.http.HttpBodies.Capped capped;
-            try (java.io.InputStream in = response.body()) {
-                capped = org.nmox.studio.core.http.HttpBodies.read(in, MAX_BODY_BYTES,
-                        charsetOf(response.headers().firstValue("content-type").orElse("")),
-                        BODY_DEADLINE);
-                // closing the stream aborts the rest of the transfer —
-                // we never drain what we won't show
-            } catch (org.nmox.studio.core.http.HttpBodies.StalledException
-                    | org.nmox.studio.core.http.HttpBodies.BrokenBodyException bodyFailed) {
-                // the server answered; its body did not arrive whole. Say
-                // that — HttpBodies names the shortfall — not "No route — closed"
-                long ms = (System.nanoTime() - start) / 1_000_000;
-                return ApiResponse.bodyBroken(ms, response.statusCode(),
-                        new LinkedHashMap<>(response.headers().map()), bodyFailed.getMessage());
+            String url = resolvedUrl(request, vars);
+            String method = request.method;
+            HttpResponse<java.io.InputStream> response;
+            while (true) {
+                HttpRequest wire = build(request, vars, url, method);
+                response = client.send(wire, HttpResponse.BodyHandlers.ofInputStream());
+                String to = target(url, response);
+                if (to == null) {
+                    break;
+                }
+                int status = response.statusCode();
+                stop = stop(request, resolved, url, to, status, hasBody(request, vars, method), hops);
+                if (stop != Stop.NONE) {
+                    pointedTo = to;
+                    break;
+                }
+                // not read: closing it lets go of the rest of a redirect's body
+                response.body().close();
+                hops++;
+                url = to;
+                if (status != 307 && status != 308 && !method.equals("GET") && !method.equals("HEAD")) {
+                    method = "GET";
+                }
             }
-            long ms = (System.nanoTime() - start) / 1_000_000;
-            Map<String, java.util.List<String>> headers = new LinkedHashMap<>(response.headers().map());
-            return new ApiResponse(response.statusCode(), ms,
-                    capped.byteLength(), headers, capped.text(), null, capped.truncated());
+            ApiResponse last = read(response, start);
+            return new Outcome(last, hops, stop, pointedTo);
         } catch (InterruptedException cancelled) {
             // a Cancel press interrupts the send worker (the RP is
             // created interruptible) — this is a user verdict, not a
@@ -316,12 +494,37 @@ public final class ApiClient {
             // pool thread
             Thread.currentThread().interrupt();
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return ApiResponse.failure(ms, "cancelled");
+            return new Outcome(ApiResponse.failure(ms, "cancelled"), hops, Stop.NONE, null);
         } catch (Exception ex) {
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return ApiResponse.failure(ms,
-                    ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
+            return new Outcome(ApiResponse.failure(ms,
+                    ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()),
+                    hops, Stop.NONE, null);
         }
+    }
+
+    /** The last response of a send, its body read under the cap. */
+    private static ApiResponse read(HttpResponse<java.io.InputStream> response, long start)
+            throws java.io.IOException {
+        org.nmox.studio.core.http.HttpBodies.Capped capped;
+        try (java.io.InputStream in = response.body()) {
+            capped = org.nmox.studio.core.http.HttpBodies.read(in, MAX_BODY_BYTES,
+                    charsetOf(response.headers().firstValue("content-type").orElse("")),
+                    BODY_DEADLINE);
+            // closing the stream aborts the rest of the transfer —
+            // we never drain what we won't show
+        } catch (org.nmox.studio.core.http.HttpBodies.StalledException
+                | org.nmox.studio.core.http.HttpBodies.BrokenBodyException bodyFailed) {
+            // the server answered; its body did not arrive whole. Say
+            // that — HttpBodies names the shortfall — not "No route — closed"
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            return ApiResponse.bodyBroken(ms, response.statusCode(),
+                    new LinkedHashMap<>(response.headers().map()), bodyFailed.getMessage());
+        }
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        Map<String, java.util.List<String>> headers = new LinkedHashMap<>(response.headers().map());
+        return new ApiResponse(response.statusCode(), ms,
+                capped.byteLength(), headers, capped.text(), null, capped.truncated());
     }
 
     /** Charset from a Content-Type header value; UTF-8 when absent or unknown. */

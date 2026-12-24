@@ -129,15 +129,129 @@ class SecretVariablesWindowTest {
 
         assertThat(window.armedResponse().body()).as("the server's answer is the user's to read").contains(MARKER);
         String[] disclosure = window.explainDisclosure();
-        assertThat(disclosure[0]).as("the consent line: nothing is withheld")
-                .startsWith("the request's method and URL (query values masked), the response status, its headers");
-        assertThat(disclosure[1]).contains("{\"you sent\":\"{{api_key}}\"}").doesNotContain(MARKER);
+        assertThat(disclosure[0]).as("the consent line: by default the response's values and body stay here")
+                .startsWith("the request's method and URL as written").contains("NOT their values and NOT the body");
+        assertThat(disclosure[1]).doesNotContain("you sent").doesNotContain("Body:").doesNotContain(MARKER);
+        assertThat(window.explainIncluded()[1]).as("what the person would be shown to include")
+                .contains("{\"you sent\":\"{{api_key}}\"}").doesNotContain(MARKER);
         assertThat(window.disclosable().response().headers().entrySet().stream()
                 .filter(h -> "x-echo".equalsIgnoreCase(h.getKey())).findFirst().orElseThrow().getValue())
                 .containsExactly("{{api_key}}");
         SwingUtilities.invokeAndWait(window::clearResponse);
         assertThat(window.disclosable()).as("a re-aim forgets it with the response").isNull();
         assertThat(window.explainDisclosure()).isNull();
+        assertThat(window.explainIncluded()).isNull();
+    }
+
+    @Test
+    @DisplayName("Explain on a response to a request that used a secret: asked every time, and by default NO header value and NO body leave")
+    void explainSendsNoBodyByDefault(@TempDir File dir) throws Exception {
+        Environment e = fx.workspaceOnDisk(dir, "/echo");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        fx.send(window);
+
+        fx.explain(window);
+        fx.explain(window);
+
+        assertThat(fx.explainAsked).as("its own question, each time: KVASIR's consent is given once and for all")
+                .hasSize(2);
+        assertThat(fx.explainAsked.get(0)).isEqualTo("Explain sends the request's method and URL as written"
+                + " (variables not filled in, query values masked), the response status, and the names of the"
+                + " response headers. NOT their values and NOT the body: this request used a secret variable, and a"
+                + " server can send a secret back in a form that cannot be recognised. | include offered: true");
+        assertThat(fx.previewed).as("the default shows no preview: there is nothing of the response in it").isEmpty();
+        assertThat(fx.explained).hasSize(2);
+        org.nmox.studio.core.spi.KvasirAsk.Disclosure left = fx.explained.get(0);
+        assertThat(left.body()).isEqualTo("An HTTP response I need explained.\n\n"
+                + "Request: GET {{base_url}}/echo?key=…\n"
+                + "Status: 200\n"
+                + "Response header names: " + headerNames(window) + "\n"
+                + "[The response header values and the body are not included: the request used a secret, and a"
+                + " server can send a secret back in a form that cannot be recognised.]\n\n"
+                + "What does this response mean, and what should I check first?");
+        assertThat(left.body() + left.what() + left.title()).doesNotContain(MARKER).doesNotContain("you sent")
+                .doesNotContain("127.0.0.1");
+        assertThat(left.what()).contains("NOT their values and NOT the body");
+    }
+
+    private static String headerNames(ApiClientTopComponent window) {
+        List<String> names = new ArrayList<>(window.armedResponse().headers().keySet());
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        return String.join(", ", names);
+    }
+
+    @Test
+    @DisplayName("Include the Response…: the person is shown the exact text, redacted, and only Send This from that view sends it")
+    void explainIncludesOnlyFromThePreview(@TempDir File dir) throws Exception {
+        Environment e = fx.workspaceOnDisk(dir, "/echo");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        fx.send(window);
+        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+
+        fx.previewAnswer = false;
+        fx.explain(window);
+        assertThat(fx.previewed).hasSize(1);
+        assertThat(fx.explained).as("Cancel in the preview: nothing left").isEmpty();
+
+        fx.previewAnswer = true;
+        fx.explain(window);
+
+        assertThat(fx.explained).hasSize(1);
+        assertThat(fx.explained.get(0).body()).as("what was shown is what was sent, to the character")
+                .isEqualTo(fx.previewed.get(1))
+                .contains("Body:\n{\"you sent\":\"{{api_key}}\"}").contains("x-echo: {{api_key}}")
+                .doesNotContain(MARKER);
+        assertThat(fx.explained.get(0).what()).contains("as shown to you before sending");
+
+        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.CANCEL;
+        fx.explain(window);
+        assertThat(fx.explained).as("Cancel at the first question").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("an honest server's decoded echo (+ as a space) through the window: not in the default, redacted in the preview")
+    void aDecodedEchoNeverLeavesTheWindow(@TempDir File dir) throws Exception {
+        String key = "abc+def/ghi123==";
+        Environment e = fx.workspaceOnDisk(dir, "/decoded");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", key)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        Request r = workspace(window).collections.get(0).requests.get(0);
+        fx.onEdt(window, r.headers::clear);
+
+        fx.send(window);
+        assertThat(window.armedResponse().body()).as("the echo is real: the query came back decoded")
+                .isEqualTo("key=abc def/ghi123==");
+
+        fx.explain(window);
+        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explain(window);
+
+        assertThat(fx.explained).hasSize(2);
+        assertThat(fx.explained.get(0).body()).as("the default").doesNotContain("abc def").doesNotContain("Body:");
+        assertThat(fx.explained.get(1).body()).as("included").contains("Body:\nkey={{api_key}}")
+                .doesNotContain("abc def").doesNotContain("ghi123");
+    }
+
+    @Test
+    @DisplayName("a request that used no secret is explained as before: no question of API Studio's own, and the response goes")
+    void explainWithoutASecretAsksNothingMore(@TempDir File dir) throws Exception {
+        Environment e = fx.workspaceOnDisk(dir, "/pets");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        Request r = workspace(window).collections.get(0).requests.get(0);
+        fx.onEdt(window, () -> {
+            r.url = "{{base_url}}/pets";
+            r.headers.clear();
+        });
+        fx.send(window);
+
+        fx.explain(window);
+
+        assertThat(fx.explainAsked).isEmpty();
+        assertThat(fx.explained).hasSize(1);
+        assertThat(fx.explained.get(0).body()).contains("Body:\n{\"ok\":true}");
     }
 
     @Test
@@ -159,14 +273,15 @@ class SecretVariablesWindowTest {
         String wire = Base64.getEncoder().encodeToString(("deploy:" + MARKER).getBytes(StandardCharsets.UTF_8));
         assertThat(window.armedResponse().body()).as("the echo is real: the pane holds the header as sent")
                 .contains("Basic " + wire);
-        String[] disclosure = window.explainDisclosure();
+        assertThat(window.explainDisclosure()[1]).as("the default").doesNotContain("Basic").doesNotContain("Body:");
+        String[] disclosure = window.explainIncluded();
         assertThat(disclosure[1]).doesNotContain(wire).doesNotContain(wire.replace("=", ""))
                 .doesNotContain(MARKER).contains("Basic deploy:{{api_key}}");
         assertThat(strip(window)).doesNotContain(MARKER).doesNotContain(wire);
     }
 
     @Test
-    @DisplayName("a secret shorter than eight characters: Explain's consent line and prompt say the headers and body are withheld, and why")
+    @DisplayName("a secret shorter than eight characters: Include the Response… is not offered, and the question says why")
     void aShortSecretWithholdsWhatExplainSends(@TempDir File dir) throws Exception {
         Environment e = fx.workspaceOnDisk(dir, "/echo");
         StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "ok")));
@@ -176,11 +291,23 @@ class SecretVariablesWindowTest {
 
         assertThat(window.armedResponse().body()).as("on screen, the answer is whole").contains("{\"you sent\":\"ok\"}");
         assertThat(window.disclosable().withheld()).isEqualTo(SecretRedaction.Withheld.SHORT_SECRET);
-        String[] disclosure = window.explainDisclosure();
-        assertThat(disclosure[0]).contains("NOT the headers and NOT the body")
-                .contains("a secret variable shorter than 8 characters");
-        assertThat(disclosure[1]).doesNotContain("you sent").doesNotContain("Body:")
-                .contains("[The response headers and body are withheld: the request used a secret variable shorter than 8");
+        assertThat(window.explainIncluded()).as("nothing the search stands behind could be shown").isNull();
+
+        // even an answer of Include cannot include: the choice is not there to be taken
+        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explain(window);
+        assertThat(fx.explained).isEmpty();
+        assertThat(fx.previewed).isEmpty();
+        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.WITHOUT;
+        fx.explain(window);
+
+        assertThat(fx.explainAsked.get(0)).endsWith("\n\nThe response cannot be included: this request used a secret"
+                + " variable shorter than 8 characters, which cannot be told from ordinary text."
+                + " | include offered: false");
+        assertThat(fx.explained).hasSize(1);
+        assertThat(fx.explained.get(0).body()).doesNotContain("you sent").doesNotContain("Body:")
+                .contains("Status: 200")
+                .contains("[The response header values and the body are not included:");
     }
 
     // ---- the log ----

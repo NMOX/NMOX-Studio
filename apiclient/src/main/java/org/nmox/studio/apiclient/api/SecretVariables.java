@@ -258,10 +258,13 @@ public final class SecretVariables {
      * that reuses a name it is also leaving, the values those slots held
      * ({@code overwritten}) so a refused write can put them back.
      * {@code stored} names the slots that were given a value, so a write
-     * that did not happen can say where those values are.
+     * that did not happen can say where those values are. {@code
+     * hostsBefore} is where a name a rename wrote over had been sent, so a
+     * refused write gives it its own approvals back and not the other
+     * secret's.
      */
     public record Pending(File workspaceDir, String environmentId, List<String> leaving,
-            Map<String, String> overwritten, List<String> stored) {
+            Map<String, String> overwritten, List<String> stored, Map<String, List<String>> hostsBefore) {
 
         /** True when nothing waits on the file write. */
         public boolean isEmpty() {
@@ -333,6 +336,21 @@ public final class SecretVariables {
         Map<String, String> overwritten = new LinkedHashMap<>();
         List<String> stored = new ArrayList<>();
         Map<String, String> wrote = new LinkedHashMap<>();
+        // Where each renamed secret has been goes with it, and the renames
+        // of one edit are a permutation: all read, then all written. One
+        // after another, two secrets that swapped names both ended with the
+        // first one's approvals.
+        Map<String, String> renames = new LinkedHashMap<>();
+        Map<String, List<String>> hostsBefore = new LinkedHashMap<>();
+        for (Op op : ops) {
+            if (op.kind() == Op.Kind.MOVE) {
+                renames.put(op.name(), op.to());
+                if (defined.contains(op.to())) {
+                    hostsBefore.put(op.to(), SecretLedger.hosts(workspaceDir, environmentId, op.to()));
+                }
+            }
+        }
+        SecretLedger.copyAll(workspaceDir, environmentId, renames);
         for (Op op : ops) {
             String target = op.kind() == Op.Kind.MOVE ? op.to() : op.name();
             String value = op.kind() == Op.Kind.MOVE ? before.get(op.name()) : op.value();
@@ -344,9 +362,7 @@ public final class SecretVariables {
             if (left.contains(target) && before.get(target) != null) {
                 overwritten.put(target, before.get(target));
             }
-            if (op.kind() == Op.Kind.MOVE) {
-                SecretLedger.copy(workspaceDir, environmentId, op.name(), target);
-            } else {
+            if (op.kind() != Op.Kind.MOVE) {
                 SecretLedger.define(workspaceDir, environmentId, target);
             }
             ApiSecrets.saveVariable(slot(workspaceDir, environmentId, target), value == null ? "" : value);
@@ -375,7 +391,7 @@ public final class SecretVariables {
                 leaving.add(name);
             }
         }
-        return new Pending(workspaceDir, environmentId, leaving, overwritten, stored);
+        return new Pending(workspaceDir, environmentId, leaving, overwritten, stored, hostsBefore);
     }
 
     /**
@@ -414,6 +430,32 @@ public final class SecretVariables {
     public static void undo(Pending pending) {
         pending.overwritten().forEach((name, value) -> ApiSecrets.saveVariable(
                 slot(pending.workspaceDir(), pending.environmentId(), name), value));
+        SecretLedger.restoreHosts(pending.workspaceDir(), pending.environmentId(), pending.hostsBefore());
+    }
+
+    /**
+     * Off the EDT, when the file was not written AND does not hold this
+     * environment's id. An environment that never had a secret has no id in
+     * the file, so the id is minted afresh at every load: a value stored
+     * under this load's id is under a name nothing will ever read again,
+     * and a review measured the notice "the values set in this edit are in
+     * this machine's keychain" telling a person to rely on exactly that.
+     * So the values this edit stored are taken back out, each read back to
+     * see that it is gone.
+     *
+     * @return the names whose values are verifiably no longer kept
+     */
+    public static List<String> discard(Pending pending) {
+        List<String> gone = new ArrayList<>();
+        for (String name : pending.stored()) {
+            String slot = slot(pending.workspaceDir(), pending.environmentId(), name);
+            ApiSecrets.deleteVariable(slot);
+            SecretLedger.forget(pending.workspaceDir(), pending.environmentId(), name);
+            if (ApiSecrets.readVariable(slot).isEmpty()) {
+                gone.add(name);
+            }
+        }
+        return gone;
     }
 
     /**

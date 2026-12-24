@@ -39,38 +39,66 @@ class SecretLedgerTest {
         PersonalState.setBaseForTest(null);
     }
 
-    // ---- the host ----
+    // ---- the origin ----
 
     @Test
-    @DisplayName("hostOf: host:port, lower-cased, with the scheme's own port written out")
-    void hostOfNormalises() {
-        assertThat(SecretLedger.hostOf("https://API.Example.com/v1/pets?k=1")).isEqualTo("api.example.com:443");
-        assertThat(SecretLedger.hostOf("https://api.example.com:443/")).isEqualTo("api.example.com:443");
-        assertThat(SecretLedger.hostOf("http://api.example.com")).isEqualTo("api.example.com:80");
-        assertThat(SecretLedger.hostOf("http://api.example.com:8080/x")).isEqualTo("api.example.com:8080");
-        assertThat(SecretLedger.hostOf("  http://127.0.0.1:3000/x ")).isEqualTo("127.0.0.1:3000");
-        assertThat(SecretLedger.hostOf("wss://Stream.example.com/feed")).isEqualTo("stream.example.com:443");
-        assertThat(SecretLedger.hostOf("https://user:pw@api.example.com/x")).as("userinfo is not the host")
-                .isEqualTo("api.example.com:443");
-        assertThat(SecretLedger.hostOf("http://[::1]:8080/x")).isEqualTo("[::1]:8080");
+    @DisplayName("originOf: scheme://host:port, lower-cased, with the scheme's own port written out")
+    void originOfNormalises() {
+        assertThat(SecretLedger.originOf("https://API.Example.com/v1/pets?k=1")).isEqualTo("https://api.example.com:443");
+        assertThat(SecretLedger.originOf("https://api.example.com:443/")).isEqualTo("https://api.example.com:443");
+        assertThat(SecretLedger.originOf("HTTP://api.example.com")).isEqualTo("http://api.example.com:80");
+        assertThat(SecretLedger.originOf("http://api.example.com:8080/x")).isEqualTo("http://api.example.com:8080");
+        assertThat(SecretLedger.originOf("  http://127.0.0.1:3000/x ")).isEqualTo("http://127.0.0.1:3000");
+        assertThat(SecretLedger.originOf("wss://Stream.example.com/feed")).isEqualTo("wss://stream.example.com:443");
+        assertThat(SecretLedger.originOf("https://user:pw@api.example.com/x")).as("userinfo is not the host")
+                .isEqualTo("https://api.example.com:443");
+        assertThat(SecretLedger.originOf("http://[::1]:8080/x")).isEqualTo("http://[::1]:8080");
     }
 
     @Test
-    @DisplayName("hostOf: no host is null, never a guess")
-    void hostOfNothing() {
-        assertThat(SecretLedger.hostOf(null)).isNull();
-        assertThat(SecretLedger.hostOf("")).isNull();
-        assertThat(SecretLedger.hostOf("/relative/path?k=1")).isNull();
-        assertThat(SecretLedger.hostOf("not a url at all")).isNull();
-        assertThat(SecretLedger.hostOf("https:///nohost")).isNull();
-        assertThat(SecretLedger.hostOf("{{base_url}}/pets")).as("an unresolved variable").isNull();
+    @DisplayName("originOf: no scheme or no host is null, never a guess")
+    void originOfNothing() {
+        assertThat(SecretLedger.originOf(null)).isNull();
+        assertThat(SecretLedger.originOf("")).isNull();
+        assertThat(SecretLedger.originOf("/relative/path?k=1")).isNull();
+        assertThat(SecretLedger.originOf("//api.example.com/x")).as("no scheme: nothing says how it would travel").isNull();
+        assertThat(SecretLedger.originOf("not a url at all")).isNull();
+        assertThat(SecretLedger.originOf("https:///nohost")).isNull();
+        assertThat(SecretLedger.originOf("{{base_url}}/pets")).as("an unresolved variable").isNull();
     }
 
     @Test
-    @DisplayName("two hosts that differ only in port are two hosts")
-    void aPortIsPartOfTheHost() {
-        assertThat(SecretLedger.hostOf("http://127.0.0.1:3000/")).isNotEqualTo(SecretLedger.hostOf("http://127.0.0.1:3001/"));
-        assertThat(SecretLedger.hostOf("http://example.com/")).isNotEqualTo(SecretLedger.hostOf("https://example.com/"));
+    @DisplayName("the key is the origin: the same host over http is not the place a yes to https was given for")
+    void theSchemeIsPartOfTheKey() {
+        // the review's pair: one key under host:port, so cleartext went unasked after an https yes
+        assertThat(SecretLedger.originOf("http://api.example.com:443/x"))
+                .isNotEqualTo(SecretLedger.originOf("https://api.example.com/x"));
+        assertThat(SecretLedger.originOf("http://127.0.0.1:3000/")).isNotEqualTo(SecretLedger.originOf("http://127.0.0.1:3001/"));
+        assertThat(SecretLedger.originOf("http://example.com/")).isNotEqualTo(SecretLedger.originOf("https://example.com/"));
+        assertThat(SecretLedger.originOf("https://example.com/a/b?c=d")).as("the path is not part of it")
+                .isEqualTo(SecretLedger.originOf("https://example.com/z"));
+
+        SecretLedger.define(dir, "e", "k");
+        SecretLedger.allow(dir, "e", "k", SecretLedger.originOf("https://api.example.com/x"));
+        assertThat(SecretLedger.hosts(dir, "e", "k"))
+                .doesNotContain(SecretLedger.originOf("http://api.example.com:443/x"));
+    }
+
+    @Test
+    @DisplayName("cleartext off this machine: plain http to anything but a loopback name or address")
+    void cleartextOffLoopback() {
+        assertThat(SecretLedger.cleartextOffLoopback("http://api.example.com:80")).isTrue();
+        assertThat(SecretLedger.cleartextOffLoopback("http://192.168.1.20:8080")).isTrue();
+        assertThat(SecretLedger.cleartextOffLoopback("ws://stream.example.com:80")).isTrue();
+        assertThat(SecretLedger.cleartextOffLoopback("http://localhost.example.com:80")).as("not a loopback name").isTrue();
+        assertThat(SecretLedger.cleartextOffLoopback("http://127.0.0.1.example.com:80")).isTrue();
+        assertThat(SecretLedger.cleartextOffLoopback("https://api.example.com:443")).isFalse();
+        assertThat(SecretLedger.cleartextOffLoopback("http://localhost:3000")).isFalse();
+        assertThat(SecretLedger.cleartextOffLoopback("http://app.localhost:3000")).isFalse();
+        assertThat(SecretLedger.cleartextOffLoopback("http://127.0.0.1:3000")).isFalse();
+        assertThat(SecretLedger.cleartextOffLoopback("http://127.8.9.10:80")).isFalse();
+        assertThat(SecretLedger.cleartextOffLoopback("http://[::1]:8080")).isFalse();
+        assertThat(SecretLedger.cleartextOffLoopback(null)).isFalse();
     }
 
     // ---- what is remembered ----
@@ -78,17 +106,17 @@ class SecretLedgerTest {
     @Test
     @DisplayName("a host is remembered only for a secret this machine holds, per environment and per name")
     void allowIsForDefinedNamesOnly() {
-        SecretLedger.allow(dir, "env-1", "api_key", "api.example.com:443");
+        SecretLedger.allow(dir, "env-1", "api_key", "https://api.example.com:443");
         assertThat(SecretLedger.hosts(dir, "env-1", "api_key")).as("not defined: nothing to remember it for").isEmpty();
         assertThat(SecretLedger.defined(dir, "env-1")).isEmpty();
 
         SecretLedger.define(dir, "env-1", "api_key");
         SecretLedger.define(dir, "env-2", "api_key");
-        SecretLedger.allow(dir, "env-1", "api_key", "api.example.com:443");
-        SecretLedger.allow(dir, "env-1", "api_key", "api.example.com:443");
+        SecretLedger.allow(dir, "env-1", "api_key", "https://api.example.com:443");
+        SecretLedger.allow(dir, "env-1", "api_key", "https://api.example.com:443");
         SecretLedger.allow(dir, "env-1", "api_key", null);
 
-        assertThat(SecretLedger.hosts(dir, "env-1", "api_key")).containsExactly("api.example.com:443");
+        assertThat(SecretLedger.hosts(dir, "env-1", "api_key")).containsExactly("https://api.example.com:443");
         assertThat(SecretLedger.hosts(dir, "env-2", "api_key")).as("another environment's secret has been nowhere")
                 .isEmpty();
         assertThat(SecretLedger.hosts(dir, "env-1", "token")).isEmpty();
@@ -99,27 +127,27 @@ class SecretLedgerTest {
     void theHostListIsBounded() {
         SecretLedger.define(dir, "e", "k");
         for (int i = 0; i < SecretLedger.MAX_HOSTS + 5; i++) {
-            SecretLedger.allow(dir, "e", "k", "h" + i + ".example.com:443");
+            SecretLedger.allow(dir, "e", "k", "https://h" + i + ".example.com:443");
         }
         List<String> hosts = SecretLedger.hosts(dir, "e", "k");
         assertThat(hosts).hasSize(SecretLedger.MAX_HOSTS).hasSize(32)
-                .doesNotContain("h0.example.com:443", "h4.example.com:443")
-                .startsWith("h5.example.com:443").endsWith("h36.example.com:443");
+                .doesNotContain("https://h0.example.com:443", "https://h4.example.com:443")
+                .startsWith("https://h5.example.com:443").endsWith("https://h36.example.com:443");
         // a host used again moves to the newest end instead of being dropped next
-        SecretLedger.allow(dir, "e", "k", "h5.example.com:443");
-        assertThat(SecretLedger.hosts(dir, "e", "k")).hasSize(32).endsWith("h5.example.com:443");
+        SecretLedger.allow(dir, "e", "k", "https://h5.example.com:443");
+        assertThat(SecretLedger.hosts(dir, "e", "k")).hasSize(32).endsWith("https://h5.example.com:443");
     }
 
     @Test
     @DisplayName("a retyped value keeps where the secret has been; forgetting the name forgets it; a rename carries it")
     void defineForgetCopy() {
         SecretLedger.define(dir, "e", "k");
-        SecretLedger.allow(dir, "e", "k", "a.example.com:443");
+        SecretLedger.allow(dir, "e", "k", "https://a.example.com:443");
         SecretLedger.define(dir, "e", "k");
-        assertThat(SecretLedger.hosts(dir, "e", "k")).containsExactly("a.example.com:443");
+        assertThat(SecretLedger.hosts(dir, "e", "k")).containsExactly("https://a.example.com:443");
 
         SecretLedger.copy(dir, "e", "k", "renamed");
-        assertThat(SecretLedger.hosts(dir, "e", "renamed")).containsExactly("a.example.com:443");
+        assertThat(SecretLedger.hosts(dir, "e", "renamed")).containsExactly("https://a.example.com:443");
         assertThat(SecretLedger.defined(dir, "e")).containsExactlyInAnyOrder("k", "renamed");
 
         SecretLedger.forget(dir, "e", "k");
@@ -171,7 +199,7 @@ class SecretLedgerTest {
     @DisplayName("the ledger is one small document in personal state: names and hosts, nothing in the project folder")
     void whereItIsKept() throws Exception {
         SecretLedger.define(dir, "e", "api_key");
-        SecretLedger.allow(dir, "e", "api_key", "api.example.com:443");
+        SecretLedger.allow(dir, "e", "api_key", "https://api.example.com:443");
 
         try (Stream<Path> project = Files.list(dir.toPath())) {
             assertThat(project).as("nothing is written beside the shared file").isEmpty();
@@ -182,7 +210,7 @@ class SecretLedgerTest {
         }
         assertThat(written).hasSize(1);
         assertThat(written.get(0).toString()).contains(SecretLedger.STUDIO);
-        assertThat(Files.readString(written.get(0))).contains("\"api_key\"").contains("api.example.com:443");
+        assertThat(Files.readString(written.get(0))).contains("\"api_key\"").contains("https://api.example.com:443");
     }
 
     @Test
@@ -194,5 +222,80 @@ class SecretLedgerTest {
         assertThat(SecretLedger.hosts(dir, "e", "api_key")).isEmpty();
         SecretLedger.define(dir, "e", "again");
         assertThat(SecretLedger.defined(dir, "e")).containsExactly("again");
+    }
+
+    // ---- a request's Auth-tab credential ----
+
+    @Test
+    @DisplayName("a request's saved token has its own list, per request id, and needs no secret variable to exist")
+    void aTokenRemembersItsOrigins() {
+        assertThat(SecretLedger.tokenHosts(dir, "req-1")).isEmpty();
+        SecretLedger.allowToken(dir, "req-1", "https://api.example.com:443");
+        SecretLedger.allowToken(dir, "req-1", "https://api.example.com:443");
+        SecretLedger.allowToken(dir, "req-1", null);
+        SecretLedger.allowToken(dir, null, "https://api.example.com:443");
+
+        assertThat(SecretLedger.tokenHosts(dir, "req-1")).containsExactly("https://api.example.com:443");
+        assertThat(SecretLedger.tokenHosts(dir, "req-2")).as("another request has been nowhere").isEmpty();
+        assertThat(SecretLedger.defined(dir, "req-1")).as("a request id is not an environment").isEmpty();
+    }
+
+    @Test
+    @DisplayName("reconcile never retires a request's entry: the file lists variables, and a token is not one")
+    void reconcileLeavesTokensAlone() {
+        SecretLedger.allowToken(dir, "req-1", "https://api.example.com:443");
+        SecretLedger.define(dir, "e", "k");
+        long day = 24L * 60 * 60 * 1000;
+        SecretLedger.reconcile(dir, Map.of(), 0);
+        assertThat(SecretLedger.reconcile(dir, Map.of(), 31 * day)).containsOnlyKeys("e");
+        assertThat(SecretLedger.tokenHosts(dir, "req-1")).containsExactly("https://api.example.com:443");
+    }
+
+    // ---- renames, and the cap ----
+
+    @Test
+    @DisplayName("two secrets that swap names keep their own approvals: the renames of one edit are one step")
+    void aSwapIsAPermutation() {
+        SecretLedger.define(dir, "e", "a");
+        SecretLedger.define(dir, "e", "b");
+        SecretLedger.allow(dir, "e", "a", "https://a.example.com:443");
+        SecretLedger.allow(dir, "e", "b", "https://b.example.com:443");
+
+        SecretLedger.copyAll(dir, "e", Map.of("a", "b", "b", "a"));
+
+        assertThat(SecretLedger.hosts(dir, "e", "b")).as("what was a").containsExactly("https://a.example.com:443");
+        assertThat(SecretLedger.hosts(dir, "e", "a")).as("what was b").containsExactly("https://b.example.com:443");
+    }
+
+    @Test
+    @DisplayName("past the cap the LEAST RECENTLY USED name goes, not the one whose name sorts or hashes first")
+    void theCapDropsTheLeastRecentlyUsed() throws Exception {
+        // a full environment, written in one go (two thousand defines are two thousand file writes)
+        org.json.JSONObject env = new org.json.JSONObject();
+        for (int i = 0; i < SecretLedger.MAX_NAMES; i++) {
+            env.put("name" + i, new org.json.JSONObject().put("hosts", new org.json.JSONArray()).put("used", i + 1));
+        }
+        PersonalState.write(dir, SecretLedger.STUDIO, new org.json.JSONObject().put("version", 2)
+                .put("tick", SecretLedger.MAX_NAMES)
+                .put("environments", new org.json.JSONObject().put("e", env)).toString());
+        assertThat(SecretLedger.defined(dir, "e")).hasSize(SecretLedger.MAX_NAMES);
+        // name0 is the oldest; using it makes name1 the oldest
+        SecretLedger.used(dir, "e", List.of("name0"), null);
+        SecretLedger.define(dir, "e", "one-more");
+
+        Set<String> defined = SecretLedger.defined(dir, "e");
+        assertThat(defined).hasSize(SecretLedger.MAX_NAMES).contains("name0", "one-more", "name2")
+                .doesNotContain("name1");
+    }
+
+    @Test
+    @DisplayName("used() writes only when the order changes: a run of sends of one request is one write")
+    void usedIsQuietWhenNothingChanges() throws Exception {
+        SecretLedger.define(dir, "e", "a");
+        SecretLedger.define(dir, "e", "b");
+        SecretLedger.used(dir, "e", List.of("a"), null);
+        String once = PersonalState.read(dir, SecretLedger.STUDIO);
+        SecretLedger.used(dir, "e", List.of("a"), null);
+        assertThat(PersonalState.read(dir, SecretLedger.STUDIO)).isEqualTo(once);
     }
 }

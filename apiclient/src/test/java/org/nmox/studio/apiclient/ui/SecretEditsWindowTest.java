@@ -310,7 +310,147 @@ class SecretEditsWindowTest {
                 + " file-holds-token-value=false file-holds-api-key-value=true");
         assertThat(StoredSecrets.slot(dir, env.id, "api_key")).as("deleted once the file had it").isEmpty();
         assertThat(StoredSecrets.slot(dir, env.id, "token")).isEqualTo("plain-token-value");
+        assertThat(fx.noticed).as("and the one thing the edit cannot do is said: git remembers").containsExactly(history("token"));
+    }
+
+    /** What ticking Secret says about a value the file held as plain text until now. */
+    private static String history(String names) {
+        return "A value that was in .nmoxapi.json is now a secret | From now on the file records only the name: "
+                + names + ". The old value stays in the file’s history if it was ever committed; if it was,"
+                + " replace the credential at its provider.";
+    }
+
+    @Test
+    @DisplayName("ticking Secret on a value the file held says what the tick cannot undo; a secret that was never plain says nothing")
+    void tickingSecretOnAFiledValueNamesTheHistory() throws Exception {
+        ApiClientTopComponent window = windowWithSecret();
+        Environment env = workspace(window).active();
+        fx.onEdt(window, () -> {
+            env.variables.put("db_password", "hunter2-in-the-file");
+            env.variables.put("region", "eu-west-1");
+        });
+        fx.save(window);
+        assertThat(Files.readString(file(dir), StandardCharsets.UTF_8)).as("the fixture: it is in the file")
+                .contains("hunter2-in-the-file");
+
+        // a brand-new secret, a new value for an old one, a plain edit: none was ever plain text in the file
+        List<VariableEdits.Row> fresh = VariableEdits.rows(env);
+        VariableEdits.Row added = new VariableEdits.Row(null, false, "never-in-the-file");
+        added.name = "new_key";
+        added.secret = true;
+        fresh.add(added);
+        row(fresh, "api_key").value = "rotated-key-2";
+        row(fresh, "region").value = "eu-central-1";
+        fx.onEdt(window, () -> window.applyVariableEdits(env, VariableEdits.plan(env, fresh)));
+        fx.settle(window);
         assertThat(fx.noticed).isEmpty();
+
+        List<VariableEdits.Row> ticked = VariableEdits.rows(env);
+        row(ticked, "db_password").secret = true;
+        fx.onEdt(window, () -> window.applyVariableEdits(env, VariableEdits.plan(env, ticked)));
+        fx.settle(window);
+
+        assertThat(fx.noticed).containsExactly(history("db_password"));
+        assertThat(Files.readString(file(dir), StandardCharsets.UTF_8)).doesNotContain("hunter2-in-the-file");
+    }
+
+    // ---- the first secret of an environment ----
+
+    /** A workspace whose environment has no secret yet: the file keeps no id for it, so each load mints one. */
+    private ApiClientTopComponent windowWithNoSecretYet() throws Exception {
+        fx.workspaceOnDisk(dir, "/pets");
+        Workspace w = org.nmox.studio.apiclient.api.WorkspaceIO.load(dir);
+        w.environments.get(0).secrets.clear();
+        Request r = w.collections.get(0).requests.get(0);
+        r.url = "{{base_url}}/pets";
+        r.headers.clear();
+        org.nmox.studio.apiclient.api.WorkspaceIO.save(dir, w);
+        assertThat(Files.readString(file(dir), StandardCharsets.UTF_8)).as("the fixture: no secret, so no id")
+                .doesNotContain("\"secrets\"");
+        return fx.loaded(dir);
+    }
+
+    private static List<VariableEdits.Row> withFirstSecret(Environment env) {
+        List<VariableEdits.Row> rows = new ArrayList<>(VariableEdits.rows(env));
+        VariableEdits.Row added = new VariableEdits.Row(null, false, MARKER);
+        added.name = "api_key";
+        added.secret = true;
+        rows.add(added);
+        return rows;
+    }
+
+    @Test
+    @DisplayName("W5: an environment's FIRST secret and a refused write: the value is taken back out of the keychain, and the notice says it was not kept")
+    void theFirstSecretWithARefusedWriteIsNotKept() throws Exception {
+        ApiClientTopComponent window = windowWithNoSecretYet();
+        Environment env = workspace(window).active();
+        String editId = env.id;
+        assertThat(org.nmox.studio.apiclient.api.WorkspaceIO.holdsEnvironment(dir, editId))
+                .as("the file has never heard of this id").isFalse();
+        // what the keychain held when the write was tried: the store did happen first
+        List<String> atWrite = java.util.Collections.synchronizedList(new ArrayList<>());
+        window.fileWriter = (target, content) -> {
+            atWrite.add(StoredSecrets.slot(dir, editId, "api_key"));
+            AtomicFiles.writeString(target, content);
+        };
+        changeOnDisk();
+
+        fx.onEdt(window, () -> window.applyVariableEdits(env, VariableEdits.plan(env, withFirstSecret(env))));
+        fx.settle(window);
+
+        Environment now = workspace(window).active();
+        assertThat(now.id).as("the reload minted another id: nothing would ever have read the old slot")
+                .isNotEqualTo(editId);
+        assertThat(now.secrets).isEmpty();
+        assertThat(StoredSecrets.slot(dir, editId, "api_key")).as("so the value was taken back out").isEmpty();
+        assertThat(org.nmox.studio.apiclient.api.SecretLedger.defined(dir, editId)).isEmpty();
+        String words = REFUSED + " The values set in this edit were not kept: api_key. Set them again.";
+        assertThat(fx.noticed).containsExactly("API Studio can't save its workspace | " + words);
+        assertThat(strip(window)).isEqualTo(words).doesNotContain("are in this machine’s keychain");
+        assertThat(SecretWindowFixture.everythingUnder(personal)).doesNotContain(MARKER);
+        assertThat(atWrite).as("a refused write never reached the writer").isEmpty();
+    }
+
+    @Test
+    @DisplayName("an environment's first secret and a FAILED write: not kept either, and said; with the id in the file the value stays and is said to")
+    void theFirstSecretWithAFailedWriteIsNotKept() throws Exception {
+        ApiClientTopComponent window = windowWithNoSecretYet();
+        Environment env = workspace(window).active();
+        List<String> atWrite = java.util.Collections.synchronizedList(new ArrayList<>());
+        window.fileWriter = (target, content) -> {
+            atWrite.add(StoredSecrets.slot(dir, env.id, "api_key"));
+            throw new java.io.IOException("No space left on device");
+        };
+
+        fx.onEdt(window, () -> window.applyVariableEdits(env, VariableEdits.plan(env, withFirstSecret(env))));
+        fx.settle(window);
+
+        assertThat(atWrite).as("the value was in the keychain before the file was tried").containsExactly(MARKER);
+        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).as("and is not there now").isEmpty();
+        assertThat(strip(window)).isEqualTo(
+                ".nmoxapi.json could not be written, so the change to the secret variables is on screen only."
+                + " The values set in this edit were not kept: api_key. Set them again.");
+    }
+
+    @Test
+    @DisplayName("a refused write where the file DOES hold the environment's id: a new secret's value stays in the keychain, as the notice says")
+    void aLaterSecretWithARefusedWriteIsKept() throws Exception {
+        ApiClientTopComponent window = windowWithSecret();
+        Environment env = workspace(window).active();
+        assertThat(org.nmox.studio.apiclient.api.WorkspaceIO.holdsEnvironment(dir, env.id)).isTrue();
+        changeOnDisk();
+        List<VariableEdits.Row> rows = new ArrayList<>(VariableEdits.rows(env));
+        VariableEdits.Row added = new VariableEdits.Row(null, false, "second-secret-value");
+        added.name = "second_key";
+        added.secret = true;
+        rows.add(added);
+
+        fx.onEdt(window, () -> window.applyVariableEdits(env, VariableEdits.plan(env, rows)));
+        fx.settle(window);
+
+        assertThat(workspace(window).active().id).as("the id came back from the file").isEqualTo(env.id);
+        assertThat(strip(window)).doesNotContain("were not kept");
+        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).isEqualTo(MARKER);
     }
 
     // ---- a read-only workspace ----
@@ -495,7 +635,7 @@ class SecretEditsWindowTest {
         assertThat(now.active().secrets).as("and read the edit back").containsExactlyInAnyOrder("api_key", "token");
         assertThat(Files.readString(file(dir), StandardCharsets.UTF_8)).doesNotContain("soon-secret-value");
         assertThat(StoredSecrets.slot(dir, env.id, "token")).isEqualTo("soon-secret-value");
-        assertThat(fx.noticed).isEmpty();
+        assertThat(fx.noticed).containsExactly(history("token"));
     }
 
     private static Workspace workspace0(ApiClientTopComponent window) {

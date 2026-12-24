@@ -430,7 +430,7 @@ public final class WorkspaceIO {
         // is this request's keychain key, and a file must not be able to
         // name a variable's value as some request's Bearer token.
         String id = rj.optString("id", "");
-        if (!id.isEmpty() && !id.startsWith(ApiSecrets.VARIABLE)) {
+        if (!id.isEmpty() && !id.startsWith(ApiSecrets.VARIABLE) && !id.startsWith(ApiSecrets.REQUEST)) {
             r.id = id;
         }
         r.name = rj.optString("name", "request");
@@ -546,6 +546,35 @@ public final class WorkspaceIO {
         public boolean readOnly() {
             return unreadable || conflicted || newerFormat;
         }
+    }
+
+    /**
+     * Disk work, bounded: does the workspace file in {@code dir} record an
+     * environment under this id? A secret's keychain slot is filed under
+     * its environment's id, and an environment that never had a secret has
+     * none in the file: the id is minted afresh at every load, so a value
+     * stored under it while the file was not written belongs to nothing.
+     * False for a file that is missing, unreadable or not JSON: what cannot
+     * be shown to hold the id is treated as not holding it.
+     */
+    public static boolean holdsEnvironment(File dir, String environmentId) {
+        File f = new File(dir, FILENAME);
+        if (environmentId == null || environmentId.isEmpty() || !f.isFile()) {
+            return false;
+        }
+        try {
+            JSONArray envs = new JSONObject(org.nmox.studio.core.util.BoundedReads.read(f.toPath()))
+                    .optJSONArray("environments");
+            for (int i = 0; envs != null && i < envs.length(); i++) {
+                JSONObject env = envs.optJSONObject(i);
+                if (env != null && environmentId.equals(env.optString("id", ""))) {
+                    return true;
+                }
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            return false;
+        }
+        return false;
     }
 
     /**

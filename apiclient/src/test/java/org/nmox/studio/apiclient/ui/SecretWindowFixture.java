@@ -61,6 +61,17 @@ final class SecretWindowFixture implements AutoCloseable {
     final List<String> said = Collections.synchronizedList(new ArrayList<>());
     /** Each import report's notes. */
     final List<List<String>> reported = Collections.synchronizedList(new ArrayList<>());
+    /** Each first question Explain put: its words, and whether Include the Response… was offered. */
+    final List<String> explainAsked = Collections.synchronizedList(new ArrayList<>());
+    /** What the user answers to it. */
+    volatile ApiClientTopComponent.ExplainChoice explainAnswer = ApiClientTopComponent.ExplainChoice.WITHOUT;
+    /** Each text the preview showed. */
+    final List<String> previewed = Collections.synchronizedList(new ArrayList<>());
+    /** What the user answers to the preview: true is Send This. */
+    volatile boolean previewAnswer = true;
+    /** Everything that was handed to the AI provider's door: what would have left the machine. */
+    final List<org.nmox.studio.core.spi.KvasirAsk.Disclosure> explained =
+            Collections.synchronizedList(new ArrayList<>());
 
     private final Path personal;
     private final boolean keyringWas;
@@ -118,6 +129,38 @@ final class SecretWindowFixture implements AutoCloseable {
             ex.sendResponseHeaders(307, -1);
             ex.close();
         });
+        // an honest handler: the query as every framework hands it over, decoded (+ is a space)
+        own.createContext("/decoded", ex -> {
+            byte[] body = java.net.URLDecoder.decode(ex.getRequestURI().getRawQuery(), StandardCharsets.UTF_8)
+                    .getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "text/plain");
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        // a directory asked for without its slash: a redirect that stays on this origin
+        own.createContext("/dir", ex -> {
+            seen.add(ex.getRequestURI() + " | " + ex.getRequestHeaders().getFirst("X-Api-Key")
+                    + " | " + ex.getRequestHeaders().getFirst("Authorization"));
+            if (ex.getRequestURI().getPath().equals("/dir")) {
+                ex.getResponseHeaders().set("Location", "/dir/");
+                ex.sendResponseHeaders(301, -1);
+            } else {
+                byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "application/json");
+                ex.sendResponseHeaders(200, body.length);
+                ex.getResponseBody().write(body);
+            }
+            ex.close();
+        });
+        // a login bounce that writes the key it was sent into where it points
+        own.createContext("/bounce", ex -> {
+            ex.getResponseHeaders().set("Location", "http://127.0.0.1:" + otherPort + "/login?next="
+                    + java.net.URLEncoder.encode(String.valueOf(ex.getRequestHeaders().getFirst("X-Api-Key")),
+                            StandardCharsets.UTF_8));
+            ex.sendResponseHeaders(302, -1);
+            ex.close();
+        });
         PersonalState.setBaseForTest(personal);
         keyringWas = MemoryKeyring.force();
     }
@@ -130,12 +173,24 @@ final class SecretWindowFixture implements AutoCloseable {
         MemoryKeyring.restore(keyringWas);
     }
 
+    /** The request's own origin, as the question and the ledger spell it. */
     String host() {
-        return "127.0.0.1:" + port;
+        return "http://127.0.0.1:" + port;
     }
 
     String otherHost() {
-        return "127.0.0.1:" + otherPort;
+        return "http://127.0.0.1:" + otherPort;
+    }
+
+    /** Presses Explain… and waits for the event thread: what it handed over is in {@link #explained}. */
+    void explain(ApiClientTopComponent window) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                call(window, "explainResponse");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
     }
 
     // ---- the workspace ----
@@ -214,6 +269,18 @@ final class SecretWindowFixture implements AutoCloseable {
                 made[0].hostQuestion = ask -> {
                     asked.add(ask);
                     return answer;
+                };
+                made[0].explainQuestion = (text, mayInclude) -> {
+                    explainAsked.add(text + " | include offered: " + mayInclude);
+                    return explainAnswer;
+                };
+                made[0].explainPreview = text -> {
+                    previewed.add(text);
+                    return previewAnswer;
+                };
+                made[0].explainer = () -> disclosure -> {
+                    explained.add(disclosure);
+                    return true;
                 };
                 try {
                     call(made[0], "loadWorkspace");

@@ -30,8 +30,8 @@ import java.util.TreeMap;
  */
 @org.openide.util.NbBundle.Messages({
     "ResponseDisclosure_what=the request''s method and URL (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body",
-    "ResponseDisclosure_whatShortSecret=the request''s method and URL (query values masked) and the response status. NOT the headers and NOT the body: this request used a secret variable shorter than {0,number,0} characters, which cannot be told from ordinary text, so it could not be taken out of them",
-    "ResponseDisclosure_whatNotText=the request's method and URL (query values masked) and the response status. NOT the headers and NOT the body: this request used a secret variable and the response is not text, so the secret could not be searched for in it"
+    "ResponseDisclosure_whatSecretUsed=the request's method and URL as written (variables not filled in, query values masked), the response status, and the names of the response headers. NOT their values and NOT the body: this request used a secret variable, and a server can send a secret back in a form that cannot be recognised",
+    "ResponseDisclosure_whatIncluded=the request''s method and URL as written (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body, as shown to you before sending, with the known forms of this request''s secret variables taken out"
 })
 public final class ResponseDisclosure {
 
@@ -102,35 +102,63 @@ public final class ResponseDisclosure {
      * same method's {@link #body} produces exactly these pieces.
      */
     public static String what(SecretRedaction.Withheld withheld) {
-        return switch (withheld == null ? SecretRedaction.Withheld.NOTHING : withheld) {
-            case SHORT_SECRET -> Bundle.ResponseDisclosure_whatShortSecret(SecretRedaction.MIN_LENGTH);
-            case NOT_TEXT -> Bundle.ResponseDisclosure_whatNotText();
-            case NOTHING -> Bundle.ResponseDisclosure_what(MAX_BODY_CHARS);
-        };
+        return withheld == null || withheld == SecretRedaction.Withheld.NOTHING
+                ? Bundle.ResponseDisclosure_what(MAX_BODY_CHARS) : Bundle.ResponseDisclosure_whatSecretUsed();
     }
 
     /**
-     * The opening turn for a response a send with secret variables got
-     * back: the redacted response, or, when redaction could not be trusted,
-     * no headers and no body and a line that says why (the model is told
-     * what it was not shown, so it does not guess at a body).
+     * The summary for a response the person read in the preview and chose
+     * to include: what {@link #included} produces.
+     */
+    public static String whatIncluded() {
+        return Bundle.ResponseDisclosure_whatIncluded(MAX_BODY_CHARS);
+    }
+
+    /**
+     * The opening turn as it goes BY DEFAULT. For a request that used no
+     * secret variable that is the response ({@link #body(String, String,
+     * ApiResponse)}). For one that did, it is the request line, the status
+     * and the response header NAMES, and a line that says the rest was left
+     * out (the model is told what it was not shown, so it does not guess at
+     * a body). No header value and no byte of the body is in it, whatever
+     * the search for the secret would or would not have found: two reviews
+     * each found a form of a secret the search did not know.
+     *
+     * @param url the URL as the person typed it, with {@code {{name}}} for
+     *        every variable: never the resolved one
      */
     public static String body(String method, String url, SecretRedaction.Disclosable disclosable) {
-        String text = body(method, url, disclosable.response());
-        String why = switch (disclosable.withheld()) {
-            case SHORT_SECRET -> "[The response headers and body are withheld: the request used a secret variable"
-                    + " shorter than " + SecretRedaction.MIN_LENGTH + " characters, which cannot be told from"
-                    + " ordinary text and so cannot be removed from them.]";
-            case NOT_TEXT -> "[The response headers and body are withheld: the request used a secret variable"
-                    + " and the response is not text, so the secret cannot be searched for in it.]";
-            case NOTHING -> null;
-        };
-        if (why == null) {
-            return text;
+        if (disclosable.withheld() == SecretRedaction.Withheld.NOTHING) {
+            return body(method, url, disclosable.response());
         }
-        int question = text.lastIndexOf("\n\nWhat does this");
-        return question < 0 ? text + "\n" + why
-                : text.substring(0, question) + "\n" + why + text.substring(question);
+        ApiResponse r = disclosable.response();
+        StringBuilder sb = new StringBuilder("An HTTP response I need explained.\n\n")
+                .append("Request: ").append(method == null ? "GET" : method)
+                .append(' ').append(maskQuery(url)).append('\n');
+        if (r == null || !r.reached()) {
+            // the failure text is this machine's own, with the secret searched for and taken out
+            sb.append("Result: no route — ").append(r == null ? "unknown error" : String.valueOf(r.error()));
+        } else {
+            sb.append("Status: ").append(r.status()).append('\n');
+            if (!disclosable.headerNames().isEmpty()) {
+                List<String> names = new java.util.ArrayList<>(disclosable.headerNames());
+                names.sort(String.CASE_INSENSITIVE_ORDER);
+                sb.append("Response header names: ").append(String.join(", ", names)).append('\n');
+            }
+            sb.append("[The response header values and the body are not included: the request used a secret,"
+                    + " and a server can send a secret back in a form that cannot be recognised.]");
+        }
+        return sb.append("\n\nWhat does this response mean, and what should I check first?").toString();
+    }
+
+    /**
+     * The opening turn with the response in it, for the person to READ
+     * before it is sent: the redacted response of a request that used a
+     * secret variable. Null when it may not be included at all (a secret
+     * too short to search for, or a response that is not text).
+     */
+    public static String included(String method, String url, SecretRedaction.Disclosable disclosable) {
+        return disclosable.withheld().mayInclude() ? body(method, url, disclosable.response()) : null;
     }
 
     /**

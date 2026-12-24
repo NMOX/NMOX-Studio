@@ -119,6 +119,20 @@ public final class ApiModel {
             }
             return copy;
         }
+
+        /**
+         * The request as it is at this moment, under its OWN id and name:
+         * what a send works from. The model object is edited on the EDT
+         * while a send's worker runs, so a worker that read it twice could
+         * ask about one URL and dial another; it reads this copy, taken
+         * once on the EDT, and nothing else.
+         */
+        public static Request snapshot(Request src) {
+            Request copy = duplicate(src);
+            copy.id = src.id;
+            copy.name = src.name;
+            return copy;
+        }
     }
 
     /** A named group of requests - Postman's "collection". */

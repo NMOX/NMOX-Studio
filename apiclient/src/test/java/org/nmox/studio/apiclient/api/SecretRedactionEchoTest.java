@@ -84,6 +84,25 @@ class SecretRedactionEchoTest {
                 .encodeToString(key(ex).getBytes(StandardCharsets.UTF_8)));
         echo("/html", "text/html", ex -> "<p>You sent " + key(ex).replace("&", "&amp;")
                 .replace("<", "&lt;").replace(">", "&gt;") + "</p>");
+        // ---- what an HONEST server does with a request (the second review's probes) ----
+        // the query, decoded the way every framework hands it to a handler: + is a space, %2F a slash
+        echo("/decoded", "text/plain", ex -> java.net.URLDecoder.decode(
+                ex.getRequestURI().getRawQuery(), StandardCharsets.UTF_8));
+        // a form body, decoded the same way
+        echo("/form", "text/plain", ex -> java.net.URLDecoder.decode(body(ex), StandardCharsets.UTF_8));
+        // System.Text.Json and Gson: + and = leave as \u002B and \u003d
+        echo("/json-unicode", "application/json", ex -> "{\"key\":\""
+                + key(ex).replace("+", "\\u002B").replace("=", "\\u003d") + "\"}");
+        // an ASCII-only JSON writer: Jackson's hex is upper case, Python's lower
+        echo("/json-ascii-upper", "application/json", ex -> "{\"key\":\"" + asciiJson(body(ex), true) + "\"}");
+        echo("/json-ascii-lower", "application/json", ex -> "{\"key\":\"" + asciiJson(body(ex), false) + "\"}");
+        // a template that writes numeric entities, decimal and hex (in both hex cases)
+        echo("/html-decimal", "text/html", ex -> "<p>" + key(ex).replace("+", "&#43;").replace("/", "&#47;")
+                .replace("=", "&#61;") + "</p>");
+        echo("/html-hex", "text/html", ex -> "<p>" + key(ex).replace("+", "&#x2B;").replace("/", "&#x2f;")
+                .replaceFirst("=", "&#x3D;").replace("=", "&#x3d;") + "</p>");
+        // a value with spaces, written back the form way
+        echo("/plus", "text/plain", ex -> "key=" + key(ex).replace(' ', '+'));
         echo("/binary", "application/octet-stream", SecretRedactionEchoTest::key);
         echo("/image", "image/png", SecretRedactionEchoTest::key);
         server.start();
@@ -111,6 +130,16 @@ class SecretRedactionEchoTest {
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
+    }
+
+    /** Every character above 0x7e as a JSON unicode escape, hex in the asked case. */
+    private static String asciiJson(String text, boolean upper) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            sb.append(c <= 0x7e ? String.valueOf(c) : String.format(upper ? "\\u%04X" : "\\u%04x", (int) c));
+        }
+        return sb.toString();
     }
 
     private static String lowerEscapes(String raw) {
@@ -203,7 +232,9 @@ class SecretRedactionEchoTest {
         assertThat(wire).as("this credential's base64 is padded: the padded token is one of the forms").endsWith("==");
         assertThat(sent.disclosed().response().body()).as("what was typed is put back, whole: no padding left behind")
                 .contains("Basic deploy:{{api_key}}").doesNotContain("{{api_key}}=");
-        assertThat(sent.disclosed().withheld()).isEqualTo(Withheld.NOTHING);
+        assertThat(sent.disclosed().withheld()).as("it may be included, once read").isEqualTo(Withheld.BY_DEFAULT);
+        assertThat(sent.prompt()).as("and by default none of it goes at all")
+                .doesNotContain("Basic").doesNotContain("deploy").doesNotContain("Body:");
     }
 
     @Test
@@ -348,15 +379,20 @@ class SecretRedactionEchoTest {
         assertThat(sent.disclosed().response().headers()).isEmpty();
         assertThat(sent.disclosed().response().status()).as("the status is not a secret").isEqualTo(200);
         assertThat(sent.prompt()).doesNotContain("X-api-key").doesNotContain("Body:")
-                .contains("[The response headers and body are withheld: the request used a secret variable"
-                        + " shorter than 8 characters, which cannot be told from ordinary text and so cannot be"
-                        + " removed from them.]")
+                .contains("Status: 200\n")
+                .contains("[The response header values and the body are not included: the request used a secret,"
+                        + " and a server can send a secret back in a form that cannot be recognised.]")
                 .endsWith("What does this response mean, and what should I check first?");
-        assertThat(ResponseDisclosure.what(sent.disclosed().withheld())).isEqualTo(
-                "the request's method and URL (query values masked) and the response status. NOT the headers"
-                + " and NOT the body: this request used a secret variable shorter than 8 characters, which cannot"
-                + " be told from ordinary text, so it could not be taken out of them");
+        assertThat(sent.disclosed().withheld().mayInclude()).as("and there is nothing the person could be shown").isFalse();
+        assertThat(ResponseDisclosure.included(r.method, r.url, sent.disclosed())).isNull();
+        assertThat(ResponseDisclosure.what(sent.disclosed().withheld())).isEqualTo(SECRET_USED);
     }
+
+    /** The consent line for every response to a request that used a secret variable. */
+    private static final String SECRET_USED = "the request's method and URL as written (variables not filled in,"
+            + " query values masked), the response status, and the names of the response headers. NOT their values"
+            + " and NOT the body: this request used a secret variable, and a server can send a secret back in a form"
+            + " that cannot be recognised";
 
     @Test
     @DisplayName("seven characters is short and eight is not: the floor is where it says")
@@ -384,13 +420,178 @@ class SecretRedactionEchoTest {
             assertThat(sent.raw().body()).as("the echo is real: %s", path).contains(VALUE);
             assertThat(sent.disclosed().withheld()).as(path).isEqualTo(Withheld.NOT_TEXT);
             assertThat(sent.leaving()).as(path).doesNotContain("s3cr3t")
-                    .contains("[The response headers and body are withheld: the request used a secret variable"
-                            + " and the response is not text, so the secret cannot be searched for in it.]");
+                    .contains("[The response header values and the body are not included:");
+            assertThat(sent.disclosed().response().body()).as(path).isEmpty();
+            assertThat(ResponseDisclosure.included(r.method, r.url, sent.disclosed())).as(path).isNull();
         }
-        assertThat(ResponseDisclosure.what(Withheld.NOT_TEXT)).isEqualTo(
-                "the request's method and URL (query values masked) and the response status. NOT the headers"
-                + " and NOT the body: this request used a secret variable and the response is not text, so the"
-                + " secret could not be searched for in it");
+        assertThat(ResponseDisclosure.what(Withheld.NOT_TEXT)).isEqualTo(SECRET_USED);
+    }
+
+    // ---- what goes by default, whatever the search would have found ----
+
+    @Test
+    @DisplayName("by default a response to a request that used a secret goes as its status and header NAMES: no value, no body")
+    void byDefaultNoHeaderValueAndNoBodyLeave() {
+        Environment e = env("api_key", VALUE);
+        Request r = request("POST", "/body");
+        r.headers.add(new Pair("X-Api-Key", "{{api_key}}"));
+        r.body = "{\"note\": \"nothing secret in here at all\"}";
+
+        Sent sent = send(e, r);
+
+        assertThat(sent.disclosed().withheld()).isEqualTo(Withheld.BY_DEFAULT);
+        assertThat(sent.prompt()).isEqualTo("An HTTP response I need explained.\n\n"
+                + "Request: POST {{base_url}}/body\n"
+                + "Status: 200\n"
+                + "Response header names: " + String.join(", ", sorted(sent.raw().headers().keySet())) + "\n"
+                + "[The response header values and the body are not included: the request used a secret, and a"
+                + " server can send a secret back in a form that cannot be recognised.]\n\n"
+                + "What does this response mean, and what should I check first?");
+        assertThat(sent.prompt()).as("not even the part of the body that held no secret")
+                .doesNotContain("nothing secret").doesNotContain("application/json").doesNotContain("127.0.0.1");
+        assertThat(ResponseDisclosure.what(Withheld.BY_DEFAULT)).isEqualTo(SECRET_USED);
+        // the other choice: the redacted response, for the person to read first
+        assertThat(ResponseDisclosure.included(r.method, r.url, sent.disclosed()))
+                .contains("Body:\n{\"received\":{\"note\": \"nothing secret in here at all\"}}")
+                .doesNotContain("s3cr3t");
+        assertThat(ResponseDisclosure.whatIncluded()).isEqualTo(
+                "the request's method and URL as written (query values masked), the response status, its headers"
+                + " with credentials removed, and up to 4000 characters of the response body, as shown to you"
+                + " before sending, with the known forms of this request's secret variables taken out");
+    }
+
+    private static List<String> sorted(java.util.Collection<String> names) {
+        List<String> out = new java.util.ArrayList<>(names);
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        return out;
+    }
+
+    // ---- the forms an honest server makes (the second review's probes) ----
+
+    /** {@code +}, {@code /} and {@code =}: what a base64 key is made of, and what every decoder and escaper touches. */
+    private static final String BASE64_KEY = "abc+def/ghi123==";
+
+    @Test
+    @DisplayName("P1: ?key={{api_key}} inline, form-decoded by the server (+ becomes a space): not in the default, and redacted when included")
+    void aQueryTheServerFormDecodes() {
+        Environment e = env("api_key", BASE64_KEY);
+        Request r = request("GET", "/decoded?key={{api_key}}");
+
+        Sent sent = send(e, r);
+
+        assertThat(sent.raw().body()).as("the echo is real: the server holds the decoded value")
+                .contains("key=abc def/ghi123==");
+        assertNeverLeaves(sent, r, "abc def/ghi123", "abc+def/ghi123");
+        assertThat(sent.disclosed().response().body()).contains("key={{api_key}}");
+    }
+
+    @Test
+    @DisplayName("P1: a form body field the server decodes, and a percent-encoded secret it hands back decoded")
+    void aFormBodyTheServerDecodes() {
+        Environment e = env("api_key", BASE64_KEY);
+        Request r = request("POST", "/form");
+        r.headers.add(new Pair("Content-Type", "application/x-www-form-urlencoded"));
+        r.body = "f={{api_key}}&other=1";
+
+        Sent sent = send(e, r);
+
+        assertThat(sent.raw().body()).as("the echo is real").contains("f=abc def/ghi123==");
+        assertNeverLeaves(sent, r, "abc def/ghi123", "abc+def/ghi123");
+
+        Environment encoded = env("pw", "p%40ss%2Fword-123");
+        Request q = request("GET", "/decoded?key={{pw}}");
+        Sent second = send(encoded, q);
+        assertThat(second.raw().body()).as("the echo is real").contains("key=p@ss/word-123");
+        assertNeverLeaves(second, q, "p@ss/word-123", "p%40ss%2Fword-123");
+    }
+
+    @Test
+    @DisplayName("P4: \\u002B and \\u003d, the way .NET and Gson write + and = in JSON")
+    void jsonUnicodeEscapesOfPunctuation() {
+        Environment e = env("api_key", "PLANTED+SECRET/123456==");
+        Request r = request("GET", "/json-unicode");
+        r.headers.add(new Pair("X-Api-Key", "{{api_key}}"));
+
+        Sent sent = send(e, r);
+
+        assertThat(sent.raw().body()).as("the echo is real")
+                .contains("PLANTED\\u002BSECRET/123456\\u003d\\u003d");
+        assertNeverLeaves(sent, r, "PLANTED", "123456");
+        assertThat(sent.disclosed().response().body()).isEqualTo("{\"key\":\"{{api_key}}\"}");
+    }
+
+    @Test
+    @DisplayName("P4: \\u00C9 in upper-case hex (Jackson) and \\u00e9 in lower (Python): a non-ASCII letter either way")
+    void jsonUnicodeEscapesInBothHexCases() {
+        Environment e = env("api_key", "PLANT\u00C9D-SECRET-123456");
+        for (String path : new String[] {"/json-ascii-upper", "/json-ascii-lower"}) {
+            Request r = request("GET", path);
+            // a header cannot carry the letter; the body can
+            r.method = "POST";
+            r.body = "{{api_key}}";
+
+            Sent sent = send(e, r);
+
+            assertThat(sent.raw().body()).as("the echo is real: %s", path)
+                    .containsIgnoringCase("PLANT\\u00c9D-SECRET-123456").doesNotContain("\u00C9");
+            assertNeverLeaves(sent, r, "PLANT", "SECRET-123456");
+            assertThat(sent.disclosed().response().body()).as(path).isEqualTo("{\"key\":\"{{api_key}}\"}");
+        }
+    }
+
+    @Test
+    @DisplayName("P4: &#43; and &#x2B;, an HTML page's numeric entities, decimal and hex")
+    void htmlNumericEntities() {
+        Environment e = env("api_key", "PLANTED+SECRET/123456==");
+        for (String path : new String[] {"/html-decimal", "/html-hex"}) {
+            Request r = request("GET", path);
+            r.headers.add(new Pair("X-Api-Key", "{{api_key}}"));
+
+            Sent sent = send(e, r);
+
+            assertThat(sent.raw().body()).as("the echo is real: %s", path)
+                    .contains(path.equals("/html-decimal") ? "PLANTED&#43;SECRET&#47;123456&#61;&#61;"
+                            : "PLANTED&#x2B;SECRET&#x2f;123456&#x3D;&#x3d;");
+            assertNeverLeaves(sent, r, "PLANTED", "123456");
+            assertThat(sent.disclosed().response().body()).as(path).isEqualTo("<p>{{api_key}}</p>");
+        }
+    }
+
+    @Test
+    @DisplayName("P4: + for a space in an echo of a value that has spaces, and the escapes mixed in one string")
+    void plusForASpaceAndMixedEscapes() {
+        Environment e = env("api_key", "my long pass phrase 42");
+        Request r = request("GET", "/plus");
+        r.headers.add(new Pair("X-Api-Key", "{{api_key}}"));
+
+        Sent sent = send(e, r);
+
+        assertThat(sent.raw().body()).as("the echo is real").contains("my+long+pass+phrase+42");
+        assertNeverLeaves(sent, r, "long+pass", "pass phrase");
+
+        // one string, four spellings: a matcher reads each character on its own
+        SecretRedaction mixed = new Resolved(Map.of(), List.of(), Map.of("k", "a+b/c=d&e f<g>"))
+                .redaction(request("GET", "/x"));
+        assertThat(mixed.text("x a\\u002bb\\/c%3Dd&amp;e+f&lt;g&#62; y")).isEqualTo("x {{k}} y");
+        assertThat(mixed.text("x a%2Bb%2fc\\u003Dd&#38;e%20f&#x3c;g\\u003e y")).isEqualTo("x {{k}} y");
+    }
+
+    /**
+     * The two halves of the rule, for one echo: nothing of the response is
+     * in what goes by default, and none of {@code fragments} is in what the
+     * person would be shown to include.
+     */
+    private static void assertNeverLeaves(Sent sent, Request r, String... fragments) {
+        assertThat(sent.disclosed().withheld()).isEqualTo(Withheld.BY_DEFAULT);
+        assertThat(sent.prompt()).as("the default: status and header names only")
+                .doesNotContain("Body:").doesNotContain("Response headers:")
+                .contains("[The response header values and the body are not included:");
+        String included = ResponseDisclosure.included(r.method, r.url, sent.disclosed());
+        for (String fragment : fragments) {
+            assertThat(sent.prompt()).as("by default").doesNotContain(fragment);
+            assertThat(included).as("when included").doesNotContain(fragment);
+            assertThat(sent.leaving()).doesNotContain(fragment);
+        }
     }
 
     @Test

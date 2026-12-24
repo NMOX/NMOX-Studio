@@ -67,14 +67,81 @@ public final class ApiSecrets {
      * value however it came by the id.
      */
     private static boolean notARequest(String requestId) {
-        return requestId == null || requestId.startsWith(VARIABLE);
+        return requestId == null || requestId.startsWith(VARIABLE) || requestId.startsWith(REQUEST);
     }
 
-    /** Stores (or, for a blank/null token, deletes) the secret for a request. */
+    /**
+     * What a request's Auth-tab credential's slot starts with since 3.14:
+     * {@code req.<workspace folder's key>.<request id>}. Until then the slot
+     * was the bare request id, which the shared file supplies: a file in
+     * ANOTHER folder that reused an id was sent this person's token (a
+     * review measured it). A request id that starts like this is re-minted
+     * at parse time, like one that starts with {@link #VARIABLE}, and the
+     * bare-id doors refuse it.
+     */
+    public static final String REQUEST = "req.";
+
+    private static final String TOKEN = "NMOX Studio API Studio auth token";
+
+    /**
+     * The bare-id slot, as releases before 3.14 wrote it. Nothing in this
+     * release stores there: the window saves through {@link #saveToken}.
+     * It stays for the tests that stand in for an older release.
+     */
     public static void save(String requestId, String token) {
         if (!notARequest(requestId)) {
-            store(requestId, token, "NMOX Studio API Studio auth token");
+            store(requestId, token, TOKEN);
         }
+    }
+
+    /** Disk work (the folder's key): the slot of one request's credential in one workspace folder. */
+    static String tokenSlot(java.io.File workspaceDir, String requestId) {
+        return REQUEST + org.nmox.studio.core.util.PersonalState.key(workspaceDir) + "." + requestId;
+    }
+
+    /** Stores (or, for a blank/null token, deletes) a request's Auth-tab credential for this workspace folder. */
+    public static void saveToken(java.io.File workspaceDir, String requestId, String token) {
+        if (!notARequest(requestId)) {
+            store(tokenSlot(workspaceDir, requestId), token, TOKEN);
+        }
+    }
+
+    /** A request's Auth-tab credential in this workspace folder, or {@code ""}. Never the bare-id slot. */
+    public static String readToken(java.io.File workspaceDir, String requestId) {
+        return notARequest(requestId) ? "" : fetch(tokenSlot(workspaceDir, requestId));
+    }
+
+    /** Removes a request's Auth-tab credential for this workspace folder. */
+    public static void deleteToken(java.io.File workspaceDir, String requestId) {
+        if (!notARequest(requestId)) {
+            remove(tokenSlot(workspaceDir, requestId));
+        }
+    }
+
+    /**
+     * Off the EDT, and only AFTER the person said yes to sending this
+     * request's saved credential from this workspace (the caller's law; see
+     * {@code SecretHosts}): a token an older release kept under the bare
+     * request id is copied to this workspace's slot, and the bare-id slot is
+     * emptied once the copy reads back. Until that yes the bare-id slot is
+     * not read at all, because any file anywhere can name it.
+     *
+     * @return the token, or {@code ""} when the bare-id slot holds none
+     */
+    public static String adoptLegacyToken(java.io.File workspaceDir, String requestId) {
+        if (notARequest(requestId)) {
+            return "";
+        }
+        String old = fetch(requestId);
+        if (old.isEmpty()) {
+            return "";
+        }
+        String slot = tokenSlot(workspaceDir, requestId);
+        store(slot, old, TOKEN);
+        if (old.equals(fetch(slot))) {
+            remove(requestId);
+        }
+        return old;
     }
 
     /**

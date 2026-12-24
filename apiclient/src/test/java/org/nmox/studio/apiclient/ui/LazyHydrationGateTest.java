@@ -50,15 +50,21 @@ class LazyHydrationGateTest {
         String src = source();
         assertThat(method(src, "private void bindRequest("))
                 .as("selection shows the real token once loaded").contains("hydrateAuth(");
-        assertThat(method(src, "private void send()"))
+        // each names the workspace folder: the slot is this folder's own for
+        // the request since 3.14 (a bare id was any folder's to claim)
+        String send = method(src, "private void send()");
+        assertThat(send)
                 .as("a send loads the token on the send lane, off the EDT")
-                .contains("hydrateAuthNow(request)");
+                .contains("hydrateAuthNow(live, snapshot.workspaceDir())");
+        assertThat(send.indexOf("hydrateAuthNow(live, snapshot.workspaceDir())"))
+                .as("and only after the question of where it would go has been answered")
+                .isGreaterThan(send.indexOf("hosts.refusalBeforeKeychain("));
         assertThat(method(src, "private void duplicateSelected("))
                 .as("duplicating an untouched request must still carry its secret")
-                .contains("hydrateAuthNow(source)");
+                .contains("hydrateAuthNow(source, dir)");
         assertThat(src)
                 .as("copy-curl renders what Send would run — auth included")
-                .contains("hydrateAuthNow(target)");
+                .contains("hydrateAuthNow(target, dir)");
     }
 
     @Test
@@ -77,11 +83,14 @@ class LazyHydrationGateTest {
     @Test
     @DisplayName("a consulted id is never consulted again — a denied prompt stays denied")
     void deniedPromptCachedPerSession() throws Exception {
-        String body = method(source(), "private void hydrateAuthNow(");
+        String body = method(source(), "private String hydrateAuthNow(");
         assertThat(body)
                 .as("the add-and-check is the once-per-session guarantee: "
                         + "without it every selection re-fires the OS prompt "
                         + "the user already denied")
-                .contains("!hydratedAuth.add(r.id)");
+                .contains("if (hydratedAuth.add(r.id) && ");
+        assertThat(body)
+                .as("this workspace's own slot, never the bare request id a shared file supplies")
+                .contains("ApiSecrets.readToken(dir, r.id)").doesNotContain("ApiSecrets.read(");
     }
 }
