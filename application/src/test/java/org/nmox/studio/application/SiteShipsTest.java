@@ -156,6 +156,37 @@ class SiteShipsTest {
                 .containsPattern("<a href=\"https://[^\"]+\" data-i18n=\"site\\.readon\\.[a-z]+\">");
     }
 
+    /**
+     * The page said "One line." under a two-line install command, in the
+     * markup only: all fifteen catalogs said "Two lines: one trusts the tap,
+     * one installs". The script paints the catalog's text over the markup, so
+     * a visitor with a browser never saw the stale sentence, and a search
+     * engine, a link preview and a reader without scripts saw nothing else
+     * (measured in 3.15.0: 2 of the page's 48 keyed elements disagreed).
+     * So the English catalog and the markup are one text, for every key on
+     * the page, not only for the lists the last change touched.
+     */
+    @Test
+    @DisplayName("what the page says before its script runs is what the English catalog says, for every key")
+    void theMarkupIsTheEnglishCatalog() throws Exception {
+        String html = source("index.html");
+        JSONObject english = new JSONObject(source("locales/en.json"));
+        List<String> differs = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.TreeSet<>();
+        Matcher m = KEYED.matcher(html);
+        while (m.find()) {
+            seen.add(m.group(2));
+            String shown = m.group(3).strip().replaceAll("\\s+", " ");
+            String answered = english.optString(m.group(2)).strip().replaceAll("\\s+", " ");
+            if (!shown.equals(answered)) {
+                differs.add(m.group(2) + ": the page says \"" + shown + "\", en.json says \"" + answered + "\"");
+            }
+        }
+        assertThat(seen).as("every key the English catalog answers was read off the page")
+                .isEqualTo(english.keySet());
+        assertThat(differs).as("a sentence the page shows before its script runs, and replaces after").isEmpty();
+    }
+
     /** A site file as text, line ends normalised: the Windows lane checks the tree out with CRLF. */
     private static String source(String file) throws java.io.IOException {
         return Files.readString(SITE.resolve(file)).replace("\r\n", "\n");
