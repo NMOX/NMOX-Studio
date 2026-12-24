@@ -54,6 +54,13 @@ public class DriverTransactionStateTest {
         return shaped(real, MariaShaped.class, "getContext", new Context(serverStatus));
     }
 
+    /** The same with a status that moves, as the driver's does with every answer. */
+    static Connection mariaShaped(Connection real, java.util.function.IntSupplier serverStatus) {
+        return (Connection) Proxy.newProxyInstance(DriverTransactionStateTest.class.getClassLoader(),
+                new Class<?>[]{MariaShaped.class}, (proxy, method, args) -> method.getName().equals("getContext")
+                        ? new Context(serverStatus.getAsInt()) : JdbcApplyTest.invoke(real, method, args));
+    }
+
     private static Connection shaped(Connection real, Class<? extends Connection> shape, String extra, Object answer) {
         return (Connection) Proxy.newProxyInstance(DriverTransactionStateTest.class.getClassLoader(),
                 new Class<?>[]{shape}, (proxy, method, args) ->

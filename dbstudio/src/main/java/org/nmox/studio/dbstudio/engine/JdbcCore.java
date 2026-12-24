@@ -178,6 +178,9 @@ final class JdbcCore {
         /** The connection a missed limit is about to abort: {@link #own} as it was then; guarded likewise. */
         private Connection condemned;
 
+        /** The statement that was still running then, or null; guarded likewise. */
+        private Statement stuck;
+
         /** The pieces of work under way, by number, oldest first; guarded likewise. */
         private final java.util.TreeSet<Long> under = new java.util.TreeSet<>();
 
@@ -284,8 +287,8 @@ final class JdbcCore {
                     made = connect.call();
                 } catch (Exception e) {
                     failed = e;
-                } catch (LinkageError e) {
-                    failed = new SQLException(e); // a driver that will not load; the caller is waiting
+                } catch (Error e) {
+                    failed = new SQLException(e); // a driver that will not load, or anything else: the caller is waiting
                 }
                 synchronized (boundary) {
                     dial.made = made;
@@ -445,6 +448,7 @@ final class JdbcCore {
             unanswered = true;
             aborting = true;
             condemned = own;
+            stuck = inFlight;
             boundary.notifyAll();
         }
 
@@ -457,13 +461,16 @@ final class JdbcCore {
          */
         private void abortOwn() {
             Connection late;
+            Statement running;
             synchronized (boundary) {
                 late = condemned;
                 condemned = null;
+                running = stuck;
+                stuck = null;
             }
             try {
                 if (late != null) {
-                    abort(late);
+                    abort(late, running);
                 }
             } finally {
                 synchronized (boundary) {
@@ -513,7 +520,7 @@ final class JdbcCore {
                 running.cancel();
                 answered = true;
             } catch (SQLException | RuntimeException e) {
-                answered = neverSentOrAnswered(e);
+                answered = neverSentOrAnswered(e) || refusedAsClosed(e, running);
                 LOG.log(Level.FINE, "cancel failed", e);
             } finally {
                 synchronized (boundary) {
@@ -576,6 +583,26 @@ final class JdbcCore {
             }
             return false;
         }
+
+        /**
+         * Whether the driver would not cancel the statement because it was
+         * closed already, which it finds out before it sends anything.
+         * MariaDB Connector/J 4.0.0 says so with SQLState 42000, a vendor
+         * code of -1 and no cause; a failure on the way to the server has
+         * a connection's SQLState (08…), a cause, or both.
+         */
+        private static boolean refusedAsClosed(Exception failure, Statement running) {
+            if (!(failure instanceof SQLException sql) || sql.getCause() != null
+                    || sql.getSQLState() == null || sql.getSQLState().startsWith("08")) {
+                return false;
+            }
+            try {
+                return running.isClosed();
+            } catch (SQLException | RuntimeException e) {
+                LOG.log(Level.FINE, "the statement would not say whether it is closed", e);
+                return false;
+            }
+        }
     }
 
     /** How long {@link #abort} takes at the most. */
@@ -603,19 +630,28 @@ final class JdbcCore {
      * the IDE was restarted (sixth review). So a connection that is still
      * open is closed as well. That close waits for the statement, which
      * SQLite gives up at its own {@code busy_timeout}, and nobody waits
-     * for the close.
+     * for the close. A long query has no such end, and SQLite forgets an
+     * interrupt that reaches it before the statement has begun, so the
+     * statement that is running is cancelled once more first (seventh
+     * review: such a query was still running after 14 seconds, and after
+     * a Disconnect).
      *
      * <p>No part of it is waited for beyond {@link #ABORT_MILLIS}: over
      * TLS a socket's own {@code close} blocks behind a write that is
      * stuck (sixth review; 60 MB over a route that had stopped reading,
      * not back after 25 seconds). With {@code SO_LINGER} at 0 it does not
      * ask to say goodbye first ({@code SSLSocketImpl.closeNotify}).
+     *
+     * @param running the statement running on it, or null when none is
      */
-    static void abort(Connection connection) {
+    static void abort(Connection connection, Statement running) {
         Thread aborting = Threads.startDaemon(() -> {
             try {
                 connection.abort(Runnable::run);
                 if (!connection.isClosed()) {
+                    if (running != null) {
+                        running.cancel();
+                    }
                     connection.close();
                 }
             } catch (SQLException | RuntimeException e) {
@@ -635,6 +671,11 @@ final class JdbcCore {
                 }
             }, "DB Studio abort"), ABORT_MILLIS - DRIVER_MILLIS);
         }
+    }
+
+    /** The same where nothing is known to run on it. */
+    static void abort(Connection connection) {
+        abort(connection, null);
     }
 
     /** Closes a connection the ordinary way, and {@link #abort}s one that will not be closed within its second. */
@@ -1133,6 +1174,13 @@ final class JdbcCore {
      * else. And UNKNOWN is not NO: a boolean form of this question once
      * read a silent driver as "not in a transaction", and Apply committed
      * a person's open work with its own.
+     *
+     * <p>Asked after a statement that SUCCEEDED. MariaDB Connector/J sets
+     * its bit itself after any error ({@code ErrorPacket}, 4.0.0), to be
+     * on the safe side: a YES then says nothing of the server. Taken for
+     * the server's word, it had every Apply refused as "already inside a
+     * transaction" on a MySQL that does not know a variable Apply had
+     * asked for (seventh review; MySQL before 5.7.20).
      */
     static Answer driverTransactionOpen(Connection connection) {
         Object state = call(connection, "getTransactionState");
@@ -1269,20 +1317,33 @@ final class JdbcCore {
     /** The statement that sets the next transaction to the isolation level the session already has. */
     private static String sameIsolationLevel(Connection connection) {
         String level;
-        try (Statement st = connection.createStatement();
-             ResultSet rs = st.executeQuery("SELECT @@transaction_isolation")) {
-            level = rs.next() ? nz(rs.getString(1)).trim().toUpperCase(Locale.ROOT) : "";
+        try (Statement st = connection.createStatement()) {
+            level = isolationLevel(st);
         } catch (SQLException | RuntimeException e) {
-            LOG.log(Level.FINE, "@@transaction_isolation was not readable", e);
+            LOG.log(Level.FINE, "the isolation level was not readable", e);
             return null;
         }
-        return switch (level) {
+        return switch (nz(level).trim().toUpperCase(Locale.ROOT)) {
             case "READ-UNCOMMITTED" -> "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED";
             case "READ-COMMITTED" -> "SET TRANSACTION ISOLATION LEVEL READ COMMITTED";
             case "REPEATABLE-READ" -> "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ";
             case "SERIALIZABLE" -> "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE";
             default -> null;
         };
+    }
+
+    /** The session's isolation level by its name since MySQL 5.7.20, or by the only one a server before that knows. */
+    private static String isolationLevel(Statement st) throws SQLException {
+        try (ResultSet rs = st.executeQuery("SELECT @@transaction_isolation")) {
+            return rs.next() ? rs.getString(1) : null;
+        } catch (SQLException e) {
+            if (e.getErrorCode() != UNKNOWN_SYSTEM_VARIABLE) {
+                throw e;
+            }
+        }
+        try (ResultSet rs = st.executeQuery("SELECT @@tx_isolation")) {
+            return rs.next() ? rs.getString(1) : null;
+        }
     }
 
     /**
@@ -2149,40 +2210,15 @@ final class JdbcCore {
         int limit = rowLimit <= 0 ? Integer.MAX_VALUE : rowLimit;
         try (Statement st = connection.createStatement()) {
             hook.park(st);
-            boolean producedResultSet = st.execute(statementSql);
-            if (!producedResultSet) {
-                return new QueryResult(List.of(), List.of(), 0, st.getUpdateCount(),
-                        false, elapsedMs(start), null, statementSql);
-            }
-            try (ResultSet rs = st.getResultSet()) {
-                ResultSetMetaData md = rs.getMetaData();
-                int columnCount = md.getColumnCount();
-                List<String> names = new ArrayList<>(columnCount);
-                for (int c = 1; c <= columnCount; c++) {
-                    names.add(md.getColumnLabel(c));
-                }
-                List<List<String>> rows = new ArrayList<>();
-                CellMarks.Builder marks = new CellMarks.Builder();
-                boolean truncated = false;
-                while (rs.next()) {
-                    if (rows.size() >= limit) {
-                        truncated = true;
-                        break;
-                    }
-                    List<String> row = new ArrayList<>(columnCount);
-                    for (int c = 1; c <= columnCount; c++) {
-                        CellMarks.Cell cell = read(rs, c);
-                        marks.mark(rows.size(), c - 1, cell.shown());
-                        row.add(cell.text());
-                    }
-                    rows.add(row);
-                }
-                // asked only where the edit gate could use the answer: pgJDBC
-                // reads a result's tables with a catalog query of its own
-                TableOrigin origin = SimpleSelectParser.singleTable(statementSql).isPresent()
-                        ? originOrNull(md) : null;
-                return new QueryResult(names, rows, rows.size(), -1,
-                        truncated, elapsedMs(start), null, statementSql, origin, marks.build());
+            try {
+                return answerOf(st, statementSql, limit, start);
+            } finally {
+                // while it is still open: a Cancel pressed in between found a
+                // statement the driver would not cancel any more, and that was
+                // taken for a server that did not answer (seventh review: 23 of
+                // 240 cancelled scripts on healthy MySQL and MariaDB servers
+                // lost their connection and the open transaction on it)
+                hook.unpark();
             }
         } catch (SQLException e) {
             // the driver's words as they are: the TLS sentences belong to the
@@ -2190,8 +2226,44 @@ final class JdbcCore {
             // ssl_certificates" came back as a certificate that could not be
             // verified -- from a SQLite file (review of 3.9.0)
             return errorResult(statementSql, elapsedMs(start), message(e));
-        } finally {
-            hook.unpark();
+        }
+    }
+
+    /** Runs the statement and reads all of what the console shows of its answer. */
+    private static QueryResult answerOf(Statement st, String statementSql, int limit, long start) throws SQLException {
+        if (!st.execute(statementSql)) {
+            return new QueryResult(List.of(), List.of(), 0, st.getUpdateCount(),
+                    false, elapsedMs(start), null, statementSql);
+        }
+        try (ResultSet rs = st.getResultSet()) {
+            ResultSetMetaData md = rs.getMetaData();
+            int columnCount = md.getColumnCount();
+            List<String> names = new ArrayList<>(columnCount);
+            for (int c = 1; c <= columnCount; c++) {
+                names.add(md.getColumnLabel(c));
+            }
+            List<List<String>> rows = new ArrayList<>();
+            CellMarks.Builder marks = new CellMarks.Builder();
+            boolean truncated = false;
+            while (rs.next()) {
+                if (rows.size() >= limit) {
+                    truncated = true;
+                    break;
+                }
+                List<String> row = new ArrayList<>(columnCount);
+                for (int c = 1; c <= columnCount; c++) {
+                    CellMarks.Cell cell = read(rs, c);
+                    marks.mark(rows.size(), c - 1, cell.shown());
+                    row.add(cell.text());
+                }
+                rows.add(row);
+            }
+            // asked only where the edit gate could use the answer: pgJDBC
+            // reads a result's tables with a catalog query of its own
+            TableOrigin origin = SimpleSelectParser.singleTable(statementSql).isPresent()
+                    ? originOrNull(md) : null;
+            return new QueryResult(names, rows, rows.size(), -1,
+                    truncated, elapsedMs(start), null, statementSql, origin, marks.build());
         }
     }
 

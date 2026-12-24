@@ -8,6 +8,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.TableInfo;
 
@@ -425,12 +427,130 @@ class JdbcCoreTest {
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(answeringItsStanding(sqlite, "1", "0", null, 0, asked)))
                     .isEqualTo(JdbcApply.Standing.CLEAR);
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(
-                    DriverTransactionStateTest.mariaShaped(sqlite, 3)))
-                    .as("a server that says nothing, and a driver that does: the second opinion counts")
+                    DriverTransactionStateTest.mariaShaped(answeringItsStanding(sqlite, "1", null, null, 0, asked), 3)))
+                    .as("a server that says no more than its autocommit, and a driver that does: the second opinion counts")
                     .isEqualTo(JdbcApply.Standing.IN_TRANSACTION);
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(DriverTransactionStateTest.mariaShaped(sqlite, 3)))
+                    .as("a server that answered nothing: after an error the driver says YES by itself")
+                    .isEqualTo(JdbcApply.Standing.UNKNOWN);
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(sqlite))
                     .as("nobody answered anything: that is not a clear standing")
                     .isEqualTo(JdbcApply.Standing.UNKNOWN);
+        }
+    }
+
+    /**
+     * A MySQL server behind MariaDB Connector/J, whose in-transaction bit
+     * is the server's after an answer and 1 after ANY error (4.0.0,
+     * {@code ErrorPacket}; run against MySQL 8.4 in the seventh review).
+     * Other statements are SQLite's to run.
+     */
+    private static final class OldMySql {
+        final java.util.Map<String, String> variables;
+        final List<String> asked = new java.util.ArrayList<>();
+        final Connection sqlite;
+        boolean inTransaction;
+        /** The question at which the connection is reset, or null. */
+        String resetAt;
+        boolean reset;
+        private boolean lastFailed;
+
+        OldMySql(Connection sqlite, java.util.Map<String, String> variables) {
+            this.sqlite = sqlite;
+            this.variables = variables;
+        }
+
+        Connection connection() {
+            return DriverTransactionStateTest.mariaShaped(JdbcApplyTest.faulty(sqlite, new JdbcApplyTest.Fault() {
+                @Override
+                public Object connection(java.lang.reflect.Method method, Object[] args) throws SQLException {
+                    if (reset && method.getName().equals("isValid")) {
+                        return Boolean.FALSE;
+                    }
+                    if (reset && method.getName().equals("setAutoCommit")) {
+                        throw new SQLException("Socket error", "08000");
+                    }
+                    return PASS;
+                }
+
+                @Override
+                public Object statement(java.lang.reflect.Method method, Object[] args) throws SQLException {
+                    if (!method.getName().startsWith("execute")) {
+                        return PASS;
+                    }
+                    String sql = (String) args[0];
+                    asked.add(sql);
+                    lastFailed = true;
+                    reset |= sql.equals(resetAt);
+                    if (reset) {
+                        throw new SQLException("Socket error", "08000");
+                    }
+                    if (sql.startsWith("SET TRANSACTION")) {
+                        if (inTransaction) {
+                            throw new SQLException("a transaction is in progress", "25001", 1568);
+                        }
+                        lastFailed = false;
+                        return Boolean.FALSE;
+                    }
+                    if (sql.startsWith("SELECT @@")) {
+                        String value = variables.get(sql.substring("SELECT @@".length()));
+                        if (value == null) {
+                            throw new SQLException("Unknown system variable", "HY000", 1193);
+                        }
+                        lastFailed = false;
+                        java.sql.PreparedStatement ps = sqlite.prepareStatement("SELECT ?");
+                        ps.setString(1, value);
+                        return ps.executeQuery();
+                    }
+                    lastFailed = false;
+                    return PASS;
+                }
+            }), () -> lastFailed || inTransaction ? 3 : 2);
+        }
+    }
+
+    @Test
+    @DisplayName("a MySQL before 5.7.20, which has @@tx_isolation and not @@transaction_isolation, is asked by that name; and one with neither is judged by the driver as it was before the question failed")
+    void anOlderMySqlIsNotInATransactionForNotKnowingAVariable(@TempDir Path dir) throws SQLException {
+        try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("standing.db"))) {
+            OldMySql old = new OldMySql(sqlite, java.util.Map.of("autocommit", "1", "tx_isolation", "REPEATABLE-READ"));
+            assertThat(JdbcCore.mySqlInTransaction(old.connection())).isEqualTo(Answer.NO);
+            assertThat(old.asked).containsExactly("SELECT @@in_transaction", "SELECT @@transaction_isolation",
+                    "SELECT @@tx_isolation", "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(old.connection())).isEqualTo(JdbcApply.Standing.CLEAR);
+            old.inTransaction = true;
+            assertThat(JdbcCore.mySqlInTransaction(old.connection())).isEqualTo(Answer.YES);
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(old.connection()))
+                    .isEqualTo(JdbcApply.Standing.IN_TRANSACTION);
+
+            OldMySql neither = new OldMySql(sqlite, java.util.Map.of("autocommit", "1"));
+            assertThat(JdbcCore.mySqlInTransaction(neither.connection())).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.driverTransactionOpen(neither.connection())).as("after an error, whatever is true")
+                    .isEqualTo(Answer.YES);
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(neither.connection()))
+                    .as("every Apply was refused here").isEqualTo(JdbcApply.Standing.CLEAR);
+            neither.inTransaction = true;
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(neither.connection()))
+                    .as("and a typed START TRANSACTION still is").isEqualTo(JdbcApply.Standing.IN_TRANSACTION);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SELECT @@autocommit", "SELECT @@in_transaction", "SELECT @@transaction_isolation",
+        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"})
+    @DisplayName("a connection lost under one of the questions about a transaction is said to be lost, not to be inside a transaction")
+    void aConnectionLostUnderTheQuestionIsSaidToBeLost(String at, @TempDir Path dir) throws SQLException {
+        try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("lost.db"))) {
+            OldMySql server = new OldMySql(sqlite, java.util.Map.of("autocommit", "1",
+                    "transaction_isolation", "REPEATABLE-READ"));
+            server.resetAt = at;
+            JdbcApply.Ran ran = JdbcApply.run(server.connection(), JdbcApply.Tx.JDBC, JdbcApply.Probe.MYSQL_FAMILY,
+                    new TableInfo("", "", "t", "TABLE"), List.of("UPDATE t SET v = 1 WHERE id = 1"), true,
+                    new JdbcCore.CancelHook());
+            assertThat(server.reset).isTrue();
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "This connection stopped answering before anything was run. Nothing was changed."));
+            assertThat(ran.connectionSuspect()).as("so that its owner closes it, and says so").isTrue();
         }
     }
 

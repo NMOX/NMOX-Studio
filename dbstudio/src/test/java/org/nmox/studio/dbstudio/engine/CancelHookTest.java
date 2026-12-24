@@ -284,6 +284,153 @@ class CancelHookTest {
         });
     }
 
+    /**
+     * A Cancel pressed in the instant a statement is closed, which is
+     * what an ordinary Cancel of a script of short statements often is
+     * (seventh review: 15 of 60 on healthy servers lost the connection
+     * and the open transaction).
+     */
+    @Test
+    @DisplayName("a statement is taken back before it is closed, a console's and an Apply's: a Cancel pressed while it closes finds nothing to cancel")
+    void aStatementIsTakenBackBeforeItIsClosed() throws Exception {
+        List<String> order = new CopyOnWriteArrayList<>();
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+        java.util.concurrent.atomic.AtomicBoolean counted = new java.util.concurrent.atomic.AtomicBoolean();
+        Statement one = (Statement) Proxy.newProxyInstance(CancelHookTest.class.getClassLoader(),
+                new Class<?>[]{Statement.class}, (p, method, args) -> switch (method.getName()) {
+                    case "execute", "getMoreResults" -> false;
+                    case "getUpdateCount" -> counted.getAndSet(!counted.get()) ? -1 : 1;
+                    case "close" -> {
+                        order.add("closing");
+                        hook.cancel();
+                        yield null;
+                    }
+                    case "cancel" -> {
+                        order.add("cancelled while it closes");
+                        yield null;
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        java.sql.Connection connection = (java.sql.Connection) Proxy.newProxyInstance(
+                CancelHookTest.class.getClassLoader(), new Class<?>[]{java.sql.Connection.class},
+                (p, method, args) -> {
+                    assertThat(method.getName()).isEqualTo("createStatement");
+                    return one;
+                });
+
+        List<QueryResult> ran = JdbcCore.runStatements(connection, List.of("UPDATE t SET v = 1"), 10, hook, () -> false, 1);
+        assertThat(ran).singleElement().satisfies(result -> assertThat(result.error()).isNull());
+        assertThat(order).as("the console").containsExactly("closing");
+        counted.set(false);
+        assertThat(JdbcCore.executeEdit(connection, "UPDATE t SET v = 1", hook).count()).isEqualTo(1);
+        assertThat(order).as("an Apply").containsExactly("closing", "closing");
+        assertThat(hook.unanswered()).isFalse();
+    }
+
+    /** What the shipped driver says when asked to cancel a statement that is closed; no server is needed for it. */
+    private static java.sql.SQLException mariaDbsWordForAClosedStatement() throws Exception {
+        java.lang.reflect.InvocationHandler nobody = (p, method, args) -> method.getReturnType() == boolean.class
+                ? false : method.getReturnType() == int.class ? (Object) 0 : null;
+        ClassLoader loader = org.mariadb.jdbc.Statement.class.getClassLoader();
+        Object version = Proxy.newProxyInstance(loader, new Class<?>[]{org.mariadb.jdbc.client.ServerVersion.class}, nobody);
+        Object context = Proxy.newProxyInstance(loader, new Class<?>[]{org.mariadb.jdbc.client.Context.class},
+                (p, method, args) -> method.getName().equals("getVersion") ? version : nobody.invoke(p, method, args));
+        org.mariadb.jdbc.Configuration conf = org.mariadb.jdbc.Configuration.parse("jdbc:mariadb://h/d");
+        org.mariadb.jdbc.client.Client client = (org.mariadb.jdbc.client.Client) Proxy.newProxyInstance(loader,
+                new Class<?>[]{org.mariadb.jdbc.client.Client.class}, (p, method, args) -> switch (method.getName()) {
+                    case "getExceptionFactory" -> new org.mariadb.jdbc.export.ExceptionFactory(conf, null);
+                    case "getContext" -> context;
+                    default -> nobody.invoke(p, method, args);
+                });
+        org.mariadb.jdbc.client.util.ClosableLock lock = new org.mariadb.jdbc.client.util.ClosableLock();
+        Statement closed = new org.mariadb.jdbc.Statement(new org.mariadb.jdbc.Connection(conf, lock, client), lock,
+                0, 0, 0, 0);
+        closed.close();
+        assertThat(closed.isClosed()).isTrue();
+        try {
+            closed.cancel();
+        } catch (java.sql.SQLException e) {
+            return e;
+        }
+        throw new AssertionError("the driver cancelled a closed statement");
+    }
+
+    @Test
+    @DisplayName("a Cancel the driver refused because the statement was closed was never sent, and says nothing against the connection; a silence does, closed or not")
+    void aClosedStatementIsNotASilentServer() throws Exception {
+        java.sql.SQLException refused = mariaDbsWordForAClosedStatement();
+        assertThat((Throwable) refused).hasMessageContaining("closed statement").hasNoCause();
+        assertThat(afterACancelThatFailed(refused, () -> true)).as("the shipped MariaDB driver's refusal").isFalse();
+        assertThat(afterACancelThatFailed(refused, () -> false)).as("the same words, of a statement still open").isTrue();
+        assertThat(afterACancelThatFailed(refused, () -> {
+            throw new java.sql.SQLException("it will not say");
+        })).isTrue();
+        assertThat(afterACancelThatFailed(new java.sql.SQLException("Socket error", "08000"), () -> true)).isTrue();
+        assertThat(afterACancelThatFailed(new java.sql.SQLException("no answer"), () -> true)).isTrue();
+        assertThat(afterACancelThatFailed(new java.sql.SQLException("no answer", "HY000",
+                new java.net.SocketTimeoutException("Read timed out")), () -> true)).isTrue();
+        assertThat(afterACancelThatFailed(new IllegalStateException("anything"), () -> true)).isTrue();
+    }
+
+    /** Whether the hook holds a failed Cancel against the connection. */
+    private static boolean afterACancelThatFailed(Exception failure, java.util.concurrent.Callable<Boolean> isClosed) {
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+        hook.park((Statement) Proxy.newProxyInstance(CancelHookTest.class.getClassLoader(),
+                new Class<?>[]{Statement.class}, (p, method, args) -> {
+                    if (method.getName().equals("isClosed")) {
+                        return isClosed.call();
+                    }
+                    throw failure;
+                }));
+        hook.cancel();
+        hook.unpark();
+        return hook.unanswered();
+    }
+
+    /** SQLite forgets an interrupt that comes before the statement has begun; its driver's abort does nothing. */
+    @Test
+    @Timeout(30)
+    @DisplayName("at the limit a statement that is still running is cancelled once more where an abort leaves the connection open, and not where it closed it")
+    void theStatementIsCancelledOnceMoreBeforeTheClose() throws Exception {
+        for (boolean abortCloses : new boolean[]{false, true}) {
+            List<String> order = new CopyOnWriteArrayList<>();
+            CountDownLatch over = new CountDownLatch(1);
+            JdbcCore.CancelHook hook = new JdbcCore.CancelHook(200);
+            hook.owns((java.sql.Connection) Proxy.newProxyInstance(CancelHookTest.class.getClassLoader(),
+                    new Class<?>[]{java.sql.Connection.class}, (p, method, args) -> {
+                        if (method.getName().equals("isClosed")) {
+                            if (abortCloses) {
+                                over.countDown();
+                            }
+                            return abortCloses;
+                        }
+                        order.add(method.getName());
+                        if (method.getName().equals("close")) {
+                            over.countDown();
+                        }
+                        return null;
+                    }));
+            hook.park(statement(() -> order.add("cancel")));
+            hook.cancel();
+            assertThat(over.await(15, TimeUnit.SECONDS)).isTrue();
+            hook.unpark();
+            assertThat(order).containsExactly(abortCloses
+                    ? new String[]{"cancel", "abort"} : new String[]{"cancel", "abort", "cancel", "close"});
+        }
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("a connect that ends in any Error is answered with it: whoever is waiting does not wait for ever")
+    void aConnectThatEndsInAnError() {
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+        for (Error error : List.of(new NoClassDefFoundError("the driver"), new StackOverflowError(), new AssertionError("no"))) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> hook.dial(() -> {
+                throw error;
+            })).isInstanceOf(java.sql.SQLException.class).hasCause(error);
+        }
+    }
+
     private static DbClient client(java.nio.file.Path dir) {
         return new DbClient(new org.nmox.studio.dbstudio.model.ConnectionSpec("c", "c",
                 org.nmox.studio.dbstudio.model.DbEngine.SQLITE, "", 0, "", "", dir.resolve("c.db").toString()), null);

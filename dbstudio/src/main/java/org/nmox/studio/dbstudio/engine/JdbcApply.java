@@ -626,8 +626,11 @@ final class JdbcApply {
                 if (autocommit.no()) {
                     return Standing.AUTOCOMMIT_OFF;
                 }
+                // between the two: this answer came back whole, and the questions
+                // to the server below can fail, after which the driver says "in
+                // a transaction" whatever is true (see driverTransactionOpen)
+                Answer driver = autocommit.known() ? JdbcCore.driverTransactionOpen(c) : Answer.UNKNOWN;
                 Answer server = JdbcCore.mySqlInTransaction(c);
-                Answer driver = JdbcCore.driverTransactionOpen(c);
                 if (server.yes() || driver.yes()) {
                     return Standing.IN_TRANSACTION;
                 }

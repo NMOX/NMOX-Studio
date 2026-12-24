@@ -1828,8 +1828,8 @@ abstract class MySqlFamilyLive {
     @DisplayName("live: UNKNOWN is not NO: when neither the server nor the driver will say whether a transaction is open, or whether autocommit is on, nothing is run and the person's typed transaction is still theirs to roll back")
     void aSessionNobodyCanSpeakForIsNotEdited() throws SQLException {
         java.util.Map<String, java.util.Map<String, Integer>> cases = new java.util.LinkedHashMap<>();
-        cases.put("no @@in_transaction and no @@transaction_isolation",
-                java.util.Map.of("@@in_transaction", 1193, "@@transaction_isolation", 1193));
+        cases.put("no @@in_transaction, no @@transaction_isolation and no @@tx_isolation",
+                java.util.Map.of("@@in_transaction", 1193, "@@transaction_isolation", 1193, "@@tx_isolation", 1193));
         cases.put("SET TRANSACTION refused with a code that is not 1568",
                 java.util.Map.of("@@in_transaction", 1193, "SET TRANSACTION ISOLATION", 1235));
         try (DbClient client = client()) {
@@ -1857,6 +1857,20 @@ abstract class MySqlFamilyLive {
                     assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
                             .as("%s: and their ROLLBACK does what it says", refused.getKey()).isEqualTo(PLAIN_SEEDED);
                 }
+            }
+            // without the newer name alone: the older one is asked where the server has it (MariaDB does,
+            // MySQL 8.4 does not)
+            try (Connection real = raw("")) {
+                java.util.Map<String, Integer> older = java.util.Map.of("@@in_transaction", 1193,
+                        "@@transaction_isolation", 1193);
+                Connection silent = silentAndRefusing(real, older);
+                boolean hasTheOlder = engine() == DbEngine.MARIADB;
+                assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(silent)).isEqualTo(
+                        hasTheOlder ? JdbcApply.Standing.CLEAR : JdbcApply.Standing.UNKNOWN);
+                exec(real, "START TRANSACTION", "UPDATE plain SET body = 'typed, not committed' WHERE id = 2");
+                assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(silent)).isEqualTo(
+                        hasTheOlder ? JdbcApply.Standing.IN_TRANSACTION : JdbcApply.Standing.UNKNOWN);
+                exec(real, "ROLLBACK");
             }
             // and autocommit that could not be read is not autocommit on: SET autocommit=0 was typed
             try (Connection real = raw("")) {
