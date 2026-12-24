@@ -20,6 +20,109 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.15.0 (2026-12-24)
+
+### 148. What the night after 3.14.0 reviewed, measured and left
+
+Six units were built in one night, each read by fresh hostile reviewers
+with their own probes. A unit shipped only when a review found no
+blocker. Three shipped in 3.15.0. This item is what the reviews measured
+in the code that DID NOT ship, which is the code 3.15.0 still runs, and
+what the shipped units left.
+
+**Workspace Trust: reviewed three times, not shipped.** The unit closes
+some of these and opened usability defects of its own; its fourth round
+is in progress. Until it ships, these stand, each measured on the unit's
+branch by a reviewer's probe and present in main by the reviewer's
+reading of it:
+- A tool started in a trusted folder that lies inside an untrusted
+  repository can run that outer repository's git configuration. The GIT
+  device asks git's own question; an extension device that runs
+  `git status`, and any build tool that calls git itself, do not.
+  **Measured:** `go build` in a subfolder ran the enclosing repository's
+  `core.fsmonitor` program. Checking the arguments cannot close this; the
+  planned fix fences every child process (`GIT_CEILING_DIRECTORIES`, and
+  one `mayStart` question for every door).
+- A rack mounted at rest in an untrusted folder leaves its switches off,
+  and its cables still carry: a device a person presses can fire the next
+  one down the cable, an HTTP send included.
+- A grant on the home folder or on `~/NMOX` covers every clone beneath
+  it, and nothing says so.
+- The SSH device hands its host field to `ssh` as written; a host that
+  begins with a dash is read as an option. It is typed by the person or
+  loaded from a rack file.
+- A launch with no screen answers yes to every trust question
+  (`WorkspaceTrust`, the headless branch).
+- The spawn census reads source text and misses reflection, method
+  handles, `jshell`, `URLDisplayer` and library spawners.
+- The test suites write the developer's real preference store: the real
+  trust node on the build machine held 3,415 temp-folder grants from
+  test runs, and one test plants a sentinel there. Planned: a private
+  store per test JVM.
+
+**API Studio's secrets: reviewed three times, not shipped.** In 3.15.0,
+as in every release since 1.97.0:
+- A request's saved token or password lives in a keychain slot named by
+  the request's id alone. A `.nmoxapi.json` from elsewhere that reuses
+  the id is sent that token, to whatever host its URL names, with no
+  question.
+- A token carried in the file replaces the one saved for that request.
+- A redirect to another site is followed by the shared client; what it
+  carries across was **read, not measured** on main.
+- Explain sends the response body to the AI provider after KVASIR's own
+  consent; a server that echoes a credential back puts it in that text.
+- There are no secret variables: an environment's values are in the
+  file.
+
+**KVASIR's own model server: what is open.**
+- Never run against a real Ollama or LM Studio. The Options panel and
+  the KEY… dialog were not seen in the assembled app (the screen grant
+  had expired and nobody was there to renew it).
+- Edit with KVASIR and the commit draft cannot be stopped; a stop needs
+  a cancellable progress handle on the status line.
+- The device and its VIEW window share one client, so a stop on either
+  stops both.
+- `CompleteWithKvasirAction`'s newest-wins wiring is not driven by a
+  test; only the rule object is.
+- The consent prompt names `host:port` while the grant is per scheme.
+- `RtlPlaceholderIsolationGateTest` checks arguments only: a bare Latin
+  literal that ends in a neutral character, in an Arabic or Hebrew
+  value, is caught by nothing.
+- No gate holds "never assert on what a key accessor returned"; the
+  sweep was by hand.
+- The hosted providers' "KVASIR error: …" text does not pass through the
+  cleaner the own-server path uses.
+
+**The front door.**
+- About twenty-five older English pictures, taken by hand, show a path
+  under the author's home folder; three show a LAN address; one shows a
+  commit email. A text-recognition pass over all 468 pictures found
+  them. Retaking them is the owner's call.
+- The 266 translated pictures still carry the black title band and the
+  name of whoever ran the forge. Both are fixed in the forge; the
+  pictures change when each language is next regenerated (about 76 MB of
+  git weight).
+- The fourteen translated guides' alt text for the Contract Studio
+  picture still describes the old, empty picture.
+- The website's editor picture shows a path under the author's home and
+  the search chord of an older release. It was kept: it is the better
+  picture.
+- The `.deb` control file's `Maintainer:` field carries a personal email
+  address.
+- Windows: the setup is unsigned (86b); the per-user default was
+  **measured on a runner**, not on a person's machine.
+
+**The words.**
+- `VsCodeLaunchSearchProvider.message`, `VsCodeTaskProblems.message` and
+  `VsCodeTaskSearchProvider.message` always format, whatever the value
+  holds; the apostrophe gate classes them as formatted, which is true
+  today and is not held.
+- The branding module's locale jars are outside the apostrophe gate.
+- The README spells two counts as words ("six engines", "eleven
+  chains"); the website binds its numerals to the enums.
+- The fourteen website captions and alts written this release were not
+  read by a native reader.
+
 ## Open — added by 3.14.0 (ready for company, 2026-12-23)
 
 ### 147. What the newcomer's path measured and left
