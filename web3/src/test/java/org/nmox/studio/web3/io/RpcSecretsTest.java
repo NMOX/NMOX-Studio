@@ -25,15 +25,24 @@ class RpcSecretsTest {
     void saveReadRoundTrip() {
         RpcSecrets.save("net-rt", "https://x.io/v3/KEY".toCharArray());
 
-        assertThat(RpcSecrets.read("net-rt"))
-                .isEqualTo("https://x.io/v3/KEY".toCharArray());
+        assertThat(reads(RpcSecrets.read("net-rt"), "https://x.io/v3/KEY")).isTrue();
         RpcSecrets.delete("net-rt");
+    }
+
+    /**
+     * Whether the secret read is the one expected, as a boolean. No
+     * assertion in this class is handed what {@code read} returned: a
+     * failing {@code isEqualTo} or {@code isNull} prints its actual value,
+     * and the day the seam above stops holding that is a real RPC key.
+     */
+    private static boolean reads(char[] read, String expected) {
+        return read != null && java.util.Arrays.equals(read, expected.toCharArray());
     }
 
     @Test
     @DisplayName("read returns null for a network that never saved a URL")
     void readUnknownIsNull() {
-        assertThat(RpcSecrets.read("net-never-saved")).isNull();
+        assertThat(RpcSecrets.read("net-never-saved") == null).isTrue();
     }
 
     @Test
@@ -42,7 +51,7 @@ class RpcSecretsTest {
         RpcSecrets.save("net-del", "gone".toCharArray());
         RpcSecrets.delete("net-del");
 
-        assertThat(RpcSecrets.read("net-del")).isNull();
+        assertThat(RpcSecrets.read("net-del") == null).isTrue();
         RpcSecrets.delete("net-del"); // no-op, no throw
     }
 
@@ -52,7 +61,7 @@ class RpcSecretsTest {
         RpcSecrets.save("net-ow", "old".toCharArray());
         RpcSecrets.save("net-ow", "new".toCharArray());
 
-        assertThat(RpcSecrets.read("net-ow")).isEqualTo("new".toCharArray());
+        assertThat(reads(RpcSecrets.read("net-ow"), "new")).isTrue();
         RpcSecrets.delete("net-ow");
     }
 
@@ -62,7 +71,7 @@ class RpcSecretsTest {
         RpcSecrets.save("net-null", "was-here".toCharArray());
         RpcSecrets.save("net-null", null);
 
-        assertThat(RpcSecrets.read("net-null")).isNull();
+        assertThat(RpcSecrets.read("net-null") == null).isTrue();
     }
 
     @Test
@@ -73,12 +82,12 @@ class RpcSecretsTest {
         java.util.Arrays.fill(mine, 'x'); // caller wipes its array, as it should
 
         char[] out = RpcSecrets.read("net-copy");
-        assertThat(out).isEqualTo("keepsafe".toCharArray());
+        assertThat(reads(out, "keepsafe")).isTrue();
 
         java.util.Arrays.fill(out, 'y'); // and mutating the returned copy...
-        assertThat(RpcSecrets.read("net-copy"))
+        assertThat(reads(RpcSecrets.read("net-copy"), "keepsafe"))
                 .as("...does not corrupt the stored value")
-                .isEqualTo("keepsafe".toCharArray());
+                .isTrue();
         RpcSecrets.delete("net-copy");
     }
 
@@ -87,7 +96,7 @@ class RpcSecretsTest {
     void nullIdSafe() {
         RpcSecrets.save(null, "x".toCharArray());
         RpcSecrets.delete(null);
-        assertThat(RpcSecrets.read(null)).isNull();
+        assertThat(RpcSecrets.read(null) == null).isTrue();
     }
 
     @Test

@@ -25,14 +25,24 @@ class PasswordsTest {
     void saveReadRoundTrip() {
         Passwords.save("spec-rt", "s3cret!".toCharArray());
 
-        assertThat(Passwords.read("spec-rt")).isEqualTo("s3cret!".toCharArray());
+        assertThat(reads(Passwords.read("spec-rt"), "s3cret!")).isTrue();
         Passwords.delete("spec-rt");
+    }
+
+    /**
+     * Whether the password read is the one expected, as a boolean. No
+     * assertion in this class is handed what {@code read} returned: a
+     * failing {@code isEqualTo} or {@code isNull} prints its actual value,
+     * and the day the seam above stops holding that is a real password.
+     */
+    private static boolean reads(char[] read, String expected) {
+        return read != null && java.util.Arrays.equals(read, expected.toCharArray());
     }
 
     @Test
     @DisplayName("read returns null for a spec that never saved a password")
     void readUnknownIsNull() {
-        assertThat(Passwords.read("spec-never-saved")).isNull();
+        assertThat(Passwords.read("spec-never-saved") == null).isTrue();
     }
 
     @Test
@@ -41,7 +51,7 @@ class PasswordsTest {
         Passwords.save("spec-del", "gone".toCharArray());
         Passwords.delete("spec-del");
 
-        assertThat(Passwords.read("spec-del")).isNull();
+        assertThat(Passwords.read("spec-del") == null).isTrue();
         Passwords.delete("spec-del"); // no-op, no throw
     }
 
@@ -51,7 +61,7 @@ class PasswordsTest {
         Passwords.save("spec-ow", "old".toCharArray());
         Passwords.save("spec-ow", "new".toCharArray());
 
-        assertThat(Passwords.read("spec-ow")).isEqualTo("new".toCharArray());
+        assertThat(reads(Passwords.read("spec-ow"), "new")).isTrue();
         Passwords.delete("spec-ow");
     }
 
@@ -61,7 +71,7 @@ class PasswordsTest {
         Passwords.save("spec-null", "was-here".toCharArray());
         Passwords.save("spec-null", null);
 
-        assertThat(Passwords.read("spec-null")).isNull();
+        assertThat(Passwords.read("spec-null") == null).isTrue();
     }
 
     @Test
@@ -72,12 +82,12 @@ class PasswordsTest {
         java.util.Arrays.fill(mine, 'x'); // caller wipes its array, as it should
 
         char[] out = Passwords.read("spec-copy");
-        assertThat(out).isEqualTo("keepsafe".toCharArray());
+        assertThat(reads(out, "keepsafe")).isTrue();
 
         java.util.Arrays.fill(out, 'y'); // and mutating the returned copy...
-        assertThat(Passwords.read("spec-copy"))
+        assertThat(reads(Passwords.read("spec-copy"), "keepsafe"))
                 .as("...does not corrupt the stored value")
-                .isEqualTo("keepsafe".toCharArray());
+                .isTrue();
         Passwords.delete("spec-copy");
     }
 
@@ -86,7 +96,7 @@ class PasswordsTest {
     void nullSpecIdSafe() {
         Passwords.save(null, "x".toCharArray());
         Passwords.delete(null);
-        assertThat(Passwords.read(null)).isNull();
+        assertThat(Passwords.read(null) == null).isTrue();
     }
 
     @Test
