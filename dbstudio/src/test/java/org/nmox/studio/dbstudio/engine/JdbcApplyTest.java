@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.dbstudio.model.TableInfo;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -100,6 +101,43 @@ class JdbcApplyTest {
 
     private static JdbcApply.Ran apply(Connection c, JdbcApply.Tx tx, String... statements) {
         return JdbcApply.run(c, tx, JdbcApply.Probe.NONE, ACCT, List.of(statements), true, HOOK);
+    }
+
+    // ---- which engine gets what -------------------------------------
+
+    @Test
+    @DisplayName("SQLite's transaction is opened in SQL and the servers' through JDBC; only MySQL and MariaDB are asked MySQL's questions")
+    void eachEngineGetsItsOwnTransactionAndQuestions() {
+        assertThat(JdbcApply.Tx.of(DbEngine.SQLITE)).isSameAs(JdbcApply.Tx.SQLITE);
+        assertThat(JdbcApply.Probe.of(DbEngine.SQLITE)).isSameAs(JdbcApply.Probe.NONE);
+        assertThat(JdbcApply.Tx.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Tx.JDBC);
+        assertThat(JdbcApply.Probe.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Probe.NONE);
+        for (DbEngine family : List.of(DbEngine.MYSQL, DbEngine.MARIADB)) {
+            assertThat(JdbcApply.Tx.of(family)).isSameAs(JdbcApply.Tx.JDBC);
+            assertThat(JdbcApply.Probe.of(family)).isSameAs(JdbcApply.Probe.MYSQL_FAMILY);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("MySQL's questions really go to the session: one that will not say its sql_mode is not trusted to escape, and gets nothing run")
+    void aSessionThatWillNotSayItsModeIsNotTrusted(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        // SQLite has no @@SESSION.sql_mode, which is as close as a test without a server gets
+        // to a session whose mode cannot be read; MySqlFamilyLive asks a real one
+        try (Connection c = seeded(dir)) {
+            JdbcApply.Ran ran = JdbcApply.run(c, tx, JdbcApply.Probe.MYSQL_FAMILY, ACCT,
+                    List.of("UPDATE acct SET body = 'C:\\\\' WHERE id = 2;"), true, HOOK);
+
+            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.REWRITE_NEEDED);
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+            assertBackInAutocommit(c, dir);
+
+            // and its other two questions are quiet where there is nothing to answer
+            assertThat(JdbcApply.run(c, tx, JdbcApply.Probe.MYSQL_FAMILY, ACCT, List.of(TWO_ROWS), true, HOOK)
+                    .outcome()).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
+                    + " An edit may change exactly one. Nothing was changed: the transaction was rolled back."));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+        }
     }
 
     // ---- the rule ---------------------------------------------------

@@ -417,6 +417,33 @@ class DbClientSqliteTest {
     }
 
     @Test
+    @DisplayName("when the rollback itself fails, Apply says it cannot tell, and the client drops the connection instead of reusing one it cannot vouch for")
+    void applyDropsAConnectionItCannotVouchFor(@TempDir Path dir) {
+        try (DbClient client = new DbClient(sqliteSpec(dir.resolve("apply.db")), null)) {
+            client.runScript("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);"
+                    + " INSERT INTO users VALUES (1, 'ada'), (2, 'grace');", 10);
+
+            // SQLite's own way for a statement to end the transaction it runs in: OR ROLLBACK
+            // on a conflict. Apply's ROLLBACK then has no transaction to end, and fails.
+            ApplyOutcome outcome = client.applyEdits(new TableInfo("", "", "users", "TABLE"),
+                    List.of("UPDATE OR ROLLBACK \"users\" SET \"id\" = 1 WHERE \"id\" = 2;"), true);
+
+            assertThat(outcome.state()).as("never NOTHING_CHANGED: Apply was not the one that undid it")
+                    .isEqualTo(ApplyOutcome.State.NOT_UNDONE);
+            assertThat(outcome.message()).startsWith("Statement 1 of 1 failed: ")
+                    .contains(" The rollback failed: ")
+                    .endsWith(" DB Studio cannot tell whether anything was changed."
+                            + " Re-run the query to see the table as it is.")
+                    .doesNotContain("Nothing was changed");
+            assertThat(client.isOpen()).as("the connection is closed, not kept").isFalse();
+            assertThat(rows(client, "SELECT id, name FROM users ORDER BY id;"))
+                    .as("and the next use dials a fresh one")
+                    .containsExactly(List.of("1", "ada"), List.of("2", "grace"));
+            assertThat(client.isOpen()).isTrue();
+        }
+    }
+
+    @Test
     @DisplayName("Apply on a connection that will not open says so and runs nothing; a document backend has no Apply")
     void applyWithoutAConnection(@TempDir Path dir) {
         DbClient broken = new DbClient(sqliteSpec(dir.resolve("no/such/subdir/x.db")), null);
