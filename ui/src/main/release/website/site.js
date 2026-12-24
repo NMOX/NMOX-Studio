@@ -1,15 +1,24 @@
-/* The site's one behavior: copy the install line, honestly. */
+/* The site's one behavior: copy the install line, honestly.
+   The button holds its three states as three keyed spans, so the
+   I18n Kit translates each one like any other text, and each still
+   says its English when no catalog loaded. This script shows one of
+   them; it writes no word of its own. */
 const btn = document.getElementById('copy-install');
 if (btn) {
+  const show = (id) => {
+    for (const state of btn.children) {
+      state.hidden = state.id !== id;
+    }
+  };
   btn.addEventListener('click', async () => {
     const line = document.getElementById('install-line').textContent;
     try {
       await navigator.clipboard.writeText(line);
-      btn.textContent = 'copied';
+      show('copy-done');
     } catch (e) {
-      btn.textContent = 'select it';
+      show('copy-failed');
     }
-    setTimeout(() => { btn.textContent = 'copy'; }, 2000);
+    setTimeout(() => show('copy-ready'), 2000);
   });
 }
 /* Language buttons ride the I18n Kit's setLocale. */

@@ -38,7 +38,9 @@ class SiteShipsTest {
     @DisplayName("the markup's data-i18n keys equal both catalogs' key sets")
     void i18nKeysAgree() throws Exception {
         String html = Files.readString(SITE.resolve("index.html"));
-        Matcher m = Pattern.compile("data-i18n=\"([^\"]+)\"").matcher(html);
+        // a key on the element's text, or on one of its attributes
+        // (data-i18n-alt, data-i18n-aria-label): both are asked of the catalog
+        Matcher m = Pattern.compile("data-i18n(?:-[a-z-]+)?=\"([^\"]+)\"").matcher(html);
         java.util.Set<String> markup = new java.util.TreeSet<>();
         while (m.find()) {
             markup.add(m.group(1));
@@ -149,7 +151,8 @@ class SiteShipsTest {
                         + html.substring(next, Math.min(html.length(), next + 40)));
             }
         }
-        assertThat(keyed).as("keyed elements on the page, one at least for each key the catalog answers")
+        assertThat(keyed + heard(html).size())
+                .as("keyed elements and keyed attributes on the page, one at least for each key the catalog answers")
                 .isGreaterThanOrEqualTo(english.length());
         assertThat(erased).as("a keyed element whose children the catalog's text would replace").isEmpty();
         assertThat(html).as("a Read on link keeps its address beside its key")
@@ -182,9 +185,218 @@ class SiteShipsTest {
                 differs.add(m.group(2) + ": the page says \"" + shown + "\", en.json says \"" + answered + "\"");
             }
         }
+        for (Heard h : heard(html)) {
+            seen.add(h.key());
+            if (!h.said().equals(english.optString(h.key()))) {
+                differs.add(h.key() + ": the page's " + h.attribute() + " says \"" + h.said()
+                        + "\", en.json says \"" + english.optString(h.key()) + "\"");
+            }
+        }
         assertThat(seen).as("every key the English catalog answers was read off the page")
                 .isEqualTo(english.keySet());
         assertThat(differs).as("a sentence the page shows before its script runs, and replaces after").isEmpty();
+    }
+
+    /**
+     * Stripped of its keyed elements the page still said, in English whatever
+     * language was chosen: "Skip to content", the copy button and its two
+     * states, the four steps of the loop, three footer links and the tab's
+     * title. The lists were held ({@link #gridAndReadOnAreKeyed}); the page
+     * was not. So the law is the page's: every run of text in the body sits in
+     * a keyed element, and what is left is counted here and is one of five
+     * things that are the same in every language. The product's name and
+     * GitHub's. A tool's name in the grid. A language button's code. The
+     * install commands, which are typed as they are. And a run with no letter
+     * in it (the separator dot, the decorative bar), which says nothing.
+     */
+    @Test
+    @DisplayName("no sentence on the page is left without a key: what stays unkeyed is a name, a command or an ornament")
+    void thePageHoldsNoUnkeyedWords() throws Exception {
+        String html = source("index.html");
+        List<String> locales = locales();
+        assertThat(html).as("the tab's title is read too").containsPattern("<title data-i18n=\"[^\"]+\">[^<]+</title>");
+        String body = html.substring(html.indexOf("<body"), html.indexOf("</body>"));
+        assertThat(count(body, " data-i18n=\"")).as("the census read the page").isGreaterThan(40);
+
+        List<String> words = new java.util.ArrayList<>();
+        List<String> left = new java.util.ArrayList<>();
+        for (String run : KEYED.matcher(body).replaceAll(" ").replaceAll("<[^>]+>", "\u0000").split("\u0000")) {
+            String text = run.strip();
+            if (text.isEmpty()) {
+                continue;
+            }
+            left.add(text);
+            boolean name = NAMES.contains(text) || TOOLS.contains(text);
+            boolean language = text.matches("[A-Z]{2}") && locales.contains(text.toLowerCase(java.util.Locale.ROOT));
+            boolean command = text.lines().allMatch(line -> line.startsWith("brew "));
+            boolean ornament = text.codePoints().noneMatch(Character::isLetterOrDigit);
+            if (!name && !language && !command && !ornament) {
+                words.add(text);
+            }
+        }
+        assertThat(left).as("the census found the page's names, or it read nothing")
+                .contains("NMOX STUDIO", "GitHub", "·").containsAll(TOOLS);
+        assertThat(words).as("text a visitor reads that no catalog can replace").isEmpty();
+    }
+
+    /** The product's name and the name of the site its source lives on. */
+    private static final java.util.Set<String> NAMES = java.util.Set.of("NMOX STUDIO", "GitHub");
+
+    /** The seven tools of the grid, by the name each has in every language's page. */
+    private static final java.util.Set<String> TOOLS =
+            java.util.Set.of("API", "DB", "Contract", "Infra", "Blocks", "Browser", "Tasks");
+
+    /**
+     * The helper set text and nothing else, so every picture's description
+     * and every label a screen reader says stayed English: the reader who
+     * cannot see the page was the one it did not translate for. An attribute
+     * is keyed by its own name ({@code data-i18n-alt}), the helper names the
+     * attributes it applies, and the list here is read from the helper, so a
+     * key on an attribute it does not apply fails instead of doing nothing.
+     * A language button is the one exception: it says its language's own
+     * name, in that language, whoever is reading.
+     */
+    @Test
+    @DisplayName("every alt and aria-label on the page carries a key the helper applies, and English is the markup's own text")
+    void whatIsHeardIsKeyed() throws Exception {
+        String html = source("index.html");
+        JSONObject english = new JSONObject(source("locales/en.json"));
+        List<String> applied = appliedAttributes();
+        assertThat(applied).as("the attributes i18n.js translates").contains("alt", "aria-label");
+
+        List<String> wrong = new java.util.ArrayList<>();
+        int pictures = 0;
+        Matcher tag = TAG.matcher(html);
+        while (tag.find()) {
+            java.util.Map<String, String> attrs = attributes(tag.group(2));
+            for (String name : applied) {
+                String said = attrs.get(name);
+                String key = attrs.get("data-i18n-" + name);
+                if (said == null && key == null) {
+                    continue;
+                }
+                String where = "<" + tag.group(1) + " " + name + "=\"" + said + "\">";
+                if (attrs.containsKey("data-setlocale")) {
+                    if (key != null || !attrs.get("data-setlocale").equals(attrs.get("lang"))) {
+                        wrong.add(where + " is a language's own name: unkeyed, and marked with its lang");
+                    }
+                } else if (key == null) {
+                    wrong.add(where + " has no data-i18n-" + name);
+                } else if (said == null || said.isBlank()) {
+                    wrong.add(where + " says nothing before the script runs");
+                } else if (!said.equals(english.optString(key))) {
+                    wrong.add(where + " is not en.json's " + key + ": \"" + english.optString(key) + "\"");
+                } else if (name.equals("alt")) {
+                    pictures++;
+                }
+            }
+            for (String attr : attrs.keySet()) {
+                if (attr.startsWith("data-i18n-") && !applied.contains(attr.substring("data-i18n-".length()))) {
+                    wrong.add("<" + tag.group(1) + " " + attr + "> keys an attribute i18n.js does not apply");
+                }
+            }
+        }
+        assertThat(pictures).as("every picture on the page has a keyed description")
+                .isEqualTo(count(html, "<img ")).isPositive();
+        assertThat(wrong).as("words a screen reader says that no catalog can replace").isEmpty();
+    }
+
+    /**
+     * The copy button's three states were three English literals in
+     * {@code site.js}: "copy", "copied", "select it". They are three keyed
+     * spans in the button now, one of them shown, so the helper translates
+     * them with everything else and each still says its English when no
+     * catalog loaded. The script shows one and writes nothing; held two ways,
+     * because either alone can be walked around: every literal in it is an
+     * id on the page, an attribute on the page, an event or a loopback host,
+     * and it never assigns text.
+     */
+    @Test
+    @DisplayName("site.js shows a visitor no word of its own: the copy button's states are keyed markup, and the script only reveals one")
+    void theScriptWritesNoWordOfItsOwn() throws Exception {
+        String html = source("index.html");
+        JSONObject english = new JSONObject(source("locales/en.json"));
+        String js = source("site.js").replaceAll("(?s)/\\*.*?\\*/", " ");
+
+        String button = inside(html, "id=\"copy-install\"", "</button>");
+        assertThat(keysOf(button, english)).as("the copy button's states, each a keyed span").hasSize(3);
+        assertThat(unkeyedText(button)).as("text in the copy button that no catalog can replace").isEmpty();
+        assertThat(count(button, "<span ") - count(button, " hidden"))
+                .as("states the button shows at once before anyone clicks").isEqualTo(1);
+
+        List<String> literals = new java.util.ArrayList<>();
+        List<String> words = new java.util.ArrayList<>();
+        Matcher quoted = Pattern.compile("'([^'\\n]*)'|\"([^\"\\n]*)\"|`([^`]*)`").matcher(js);
+        while (quoted.find()) {
+            String literal = quoted.group(1) != null ? quoted.group(1)
+                    : quoted.group(2) != null ? quoted.group(2) : quoted.group(3);
+            literals.add(literal);
+            boolean id = html.contains(" id=\"" + literal + "\"");
+            boolean attribute = literal.matches("\\[?[a-z-]+\\]?")
+                    && html.contains(" " + literal.replaceAll("[\\[\\]]", "") + "=\"");
+            if (!id && !attribute && !EVENTS.contains(literal) && !LOOPBACK.contains(literal)) {
+                words.add(literal);
+            }
+        }
+        assertThat(words).as("a literal in site.js that is no id, attribute, event or host: a word it could show").isEmpty();
+        Matcher state = Pattern.compile("<span id=\"([^\"]+)\"").matcher(button);
+        while (state.find()) {
+            assertThat(literals).as("site.js can show the copy button's state %s", state.group(1)).contains(state.group(1));
+        }
+        assertThat(js).as("site.js assigns text to the page")
+                .doesNotContainPattern("\\.(textContent|innerText|innerHTML|outerHTML|title|alt|placeholder|ariaLabel|value)\\s*=(?!=)")
+                .doesNotContainPattern("\\b(setAttribute|insertAdjacent\\w+|createTextNode|append|prepend|write|alert|confirm|prompt)\\s*\\(");
+    }
+
+    /** The DOM events site.js listens for. */
+    private static final java.util.Set<String> EVENTS = java.util.Set.of("click");
+
+    /** The hosts on which the page is being served by the app itself. */
+    private static final java.util.Set<String> LOOPBACK = java.util.Set.of("127.0.0.1", "localhost", "[::1]", "::1");
+
+    /** An opening tag: its name, its attributes. */
+    private static final Pattern TAG = Pattern.compile("<(\\w+)\\b([^>]*)>");
+
+    /** One attribute that a person reads or hears, with the key that translates it. */
+    private record Heard(String attribute, String said, String key) {
+    }
+
+    /** Every keyed attribute on the page, with what it says before the script runs. */
+    private static List<Heard> heard(String html) {
+        List<Heard> heard = new java.util.ArrayList<>();
+        Matcher tag = TAG.matcher(html);
+        while (tag.find()) {
+            java.util.Map<String, String> attrs = attributes(tag.group(2));
+            for (java.util.Map.Entry<String, String> e : attrs.entrySet()) {
+                if (e.getKey().startsWith("data-i18n-")) {
+                    String name = e.getKey().substring("data-i18n-".length());
+                    heard.add(new Heard(name, attrs.getOrDefault(name, ""), e.getValue()));
+                }
+            }
+        }
+        return heard;
+    }
+
+    /** A tag's attributes by name; one with no value (hidden) maps to the empty string. */
+    private static java.util.Map<String, String> attributes(String inTag) {
+        java.util.Map<String, String> attrs = new java.util.LinkedHashMap<>();
+        Matcher a = Pattern.compile("([\\w-]+)(?:=\"([^\"]*)\")?").matcher(inTag);
+        while (a.find()) {
+            attrs.put(a.group(1), a.group(2) == null ? "" : a.group(2));
+        }
+        return attrs;
+    }
+
+    /** The attributes i18n.js translates, read from the helper's own list. */
+    private static List<String> appliedAttributes() throws java.io.IOException {
+        Matcher list = Pattern.compile("attributes: \\[([^\\]]*)\\]").matcher(source("i18n.js"));
+        assertThat(list.find()).as("i18n.js names the attributes it translates").isTrue();
+        List<String> names = new java.util.ArrayList<>();
+        Matcher name = Pattern.compile("'([a-z-]+)'").matcher(list.group(1));
+        while (name.find()) {
+            names.add(name.group(1));
+        }
+        return names;
     }
 
     /** A site file as text, line ends normalised: the Windows lane checks the tree out with CRLF. */
