@@ -849,4 +849,34 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.seen).last().asString().startsWith("/pets?key=" + MARKER);
         assertThat(StoredSecrets.hosts(dir, onDisk.id, "service_key")).containsExactly(fx.host());
     }
+
+    @Test
+    @DisplayName("the request is copied once at Send: an edit that lands while the question is open moves neither the send nor what Explain says was sent")
+    void anEditWhileTheQuestionIsOpenDoesNotMoveTheSend() throws Exception {
+        ApiClientTopComponent window = window("/pets");
+        Request live = workspace(window).collections.get(0).requests.get(0);
+        // the question is answered on the event thread, where the model is edited: whatever
+        // else runs there before the answer (a reload, a selection) is this edit
+        window.hostQuestion = ask -> {
+            fx.asked.add(ask);
+            live.method = "DELETE";
+            live.url = fx.otherHost() + "/elsewhere?key={{api_key}}";
+            return true;
+        };
+
+        fx.send(window);
+
+        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.asked.get(0).host()).isEqualTo(fx.host());
+        assertThat(fx.otherSeen).as("the yes was for one host, and the worker held the model's own object:"
+                + " it resolved the URL again after the answer, and the secret went where the edit pointed").isEmpty();
+        assertThat(fx.seen).containsExactly("/pets?key=" + MARKER + " | " + MARKER + " | null");
+        assertThat(StoredSecrets.hosts(dir, onDisk.id, "api_key")).containsExactly(fx.host());
+
+        fx.explain(window);
+
+        assertThat(fx.explained).hasSize(1);
+        assertThat(fx.explained.get(0).body()).as("the request this response answers, not the one on screen now")
+                .contains("Request: GET {{base_url}}/pets?key=…").doesNotContain("DELETE").doesNotContain("elsewhere");
+    }
 }
