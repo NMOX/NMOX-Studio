@@ -52,8 +52,8 @@ in **[the questions page](docs/faq.md)**.
 
 | | |
 |---|---|
-| ![The editor on an Angular template: colour swatches on every oklch value, the file's outline in the Navigator, the running dev server's output below](ui/src/main/release/website/shots/editor.png) | ![An Angular app started from the IDE: the project tree on the left, the app itself in the built-in Browser, the dev server's own output underneath, and the serving chip in the status line](docs/images/angular-serving.png) |
-| ***An editor to work in.** 90 language grammars, language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***Run it and look at it.** Press Run: the dev server starts, its output scrolls underneath, and the app opens in the built-in Browser, whose DevTools take you from an element on the page to the line of source that made it.* |
+| ![The editor on an Angular template: colour swatches on every oklch value, the file's outline in the Navigator, the running dev server's output below](ui/src/main/release/website/shots/editor.png) | ![A served page in the built-in Browser with DevTools open underneath: Pick element has outlined the page's heading, the DOM tree has the same h1 selected, and its computed styles are listed beside it](docs/images/story-06-devtools-pick.png) |
+| ***An editor to work in.** 90 language grammars, language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***Run it and look at it.** Press Run and the page opens in the built-in Browser. Its DevTools are part of the IDE: Pick element ties what you point at to the DOM tree and its computed styles, and Open Source takes you to the line that made it.* |
 
 ## Why this and not another IDE
 
