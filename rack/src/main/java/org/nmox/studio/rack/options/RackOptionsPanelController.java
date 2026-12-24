@@ -47,6 +47,8 @@ public class RackOptionsPanelController extends OptionsPanelController {
     private JSpinner reflexInterval;
     private javax.swing.JCheckBox openServedPage;
     private javax.swing.JComboBox<String> kvasirProvider;
+    /** The own-model provider's address and model names; in force only while it is the one picked. */
+    private org.nmox.studio.rack.service.KvasirLocalPanel kvasirLocal;
     private JPasswordField doToken;
     private JPasswordField hetznerToken;
     private JPasswordField cloudflareToken;
@@ -62,6 +64,7 @@ public class RackOptionsPanelController extends OptionsPanelController {
                 .getBoolean(org.nmox.studio.rack.service.OpenOnServe.PREF_OPEN_ON_RUN, true));
         kvasirProvider.setSelectedIndex(
                 org.nmox.studio.rack.engine.KvasirProvider.configured().ordinal());
+        kvasirLocal.setActive(ownModelPicked());
         doToken.setText("");
         hetznerToken.setText("");
         cloudflareToken.setText("");
@@ -76,8 +79,14 @@ public class RackOptionsPanelController extends OptionsPanelController {
                         openServedPage.isSelected());
         // the KVASIR provider is a plain preference (a vendor name is not a
         // secret); its keys are set on the device's KEY… dialog, per provider
-        org.nmox.studio.rack.engine.KvasirProvider.remember(
-                org.nmox.studio.rack.engine.KvasirProvider.values()[kvasirProvider.getSelectedIndex()]);
+        // The own-model provider's address is saved first, and the provider
+        // is remembered only if that address may be saved: isValid() keeps
+        // OK and Apply off while it is refused, so the second half of this
+        // guard is for a caller that applies without asking.
+        if (!ownModelPicked() || kvasirLocal.save()) {
+            org.nmox.studio.rack.engine.KvasirProvider.remember(
+                    org.nmox.studio.rack.engine.KvasirProvider.values()[kvasirProvider.getSelectedIndex()]);
+        }
         // Keychain writes may block on an OS unlock prompt — off the EDT,
         // like every other keyring user in the suite.
         char[] doTok = doToken.getPassword();
@@ -127,7 +136,22 @@ public class RackOptionsPanelController extends OptionsPanelController {
 
     @Override
     public boolean isValid() {
-        return true;
+        // an own-model provider with an address the URL law refuses, or
+        // with no model name, cannot be applied; the panel says why
+        return panel == null || !ownModelPicked() || kvasirLocal.refusal().isEmpty();
+    }
+
+    /** True while the provider combo shows the own-model provider. */
+    private boolean ownModelPicked() {
+        return org.nmox.studio.rack.engine.KvasirProvider.values()[kvasirProvider.getSelectedIndex()]
+                == org.nmox.studio.rack.engine.KvasirProvider.LOCAL;
+    }
+
+    /** A provider pick or a field edit can change both "changed" and "valid". */
+    private void kvasirMoved() {
+        boolean valid = isValid();
+        pcs.firePropertyChange(OptionsPanelController.PROP_VALID, !valid, valid);
+        changed();
     }
 
     /**
@@ -186,7 +210,13 @@ public class RackOptionsPanelController extends OptionsPanelController {
         }
         kvasirProvider = new javax.swing.JComboBox<>(providerLabels);
         kvasirProvider.getAccessibleContext().setAccessibleName(Bundle.RackOptionsPanelController_providerCombo());
-        kvasirProvider.addActionListener(e -> changed());
+        kvasirLocal = new org.nmox.studio.rack.service.KvasirLocalPanel();
+        kvasirLocal.setOnChange(this::kvasirMoved);
+        kvasirProvider.addActionListener(e -> {
+            kvasirLocal.setActive(ownModelPicked());
+            kvasirMoved();
+        });
+        kvasirLocal.setActive(ownModelPicked());
         doToken = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JPasswordField(28));
         hetznerToken = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JPasswordField(28));
         cloudflareToken = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JPasswordField(28));
@@ -244,6 +274,17 @@ public class RackOptionsPanelController extends OptionsPanelController {
         panel.add(providerLabel, c);
         c.gridx = 1;
         panel.add(kvasirProvider, c);
+
+        // under the provider it belongs to; greyed unless that provider is
+        // the one picked. Its key is set where every KVASIR key is, on the
+        // device's KEY… button (the note at the foot says so)
+        c.gridx = 0;
+        c.gridy++;
+        c.gridwidth = 2;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        panel.add(kvasirLocal, c);
+        c.fill = GridBagConstraints.NONE;
+        c.gridwidth = 1;
 
         c.gridx = 0;
         c.gridy++;

@@ -53,6 +53,9 @@ public class KvasirDevice extends RackDevice {
     private static final String IDLE_READY = "READY — LAST RUN FAILED, PRESS EXPLAIN";
     private static final String IDLE_NOTHING = "NOTHING TO EXPLAIN — NO FAILED RUN";
     private static final String NO_KEY = "NO API KEY — PRESS KEY… TO SET ONE";
+    /** The own-model provider is chosen and has no address, or no model name. */
+    static final String NO_SERVER = "NO MODEL SERVER SET — PRESS KEY… TO NAME ONE";
+    static final String SERVER_SET = "YOUR MODEL SERVER IS SET — PRESS EXPLAIN";
     private static final String NO_CONSENT = "EXPLAIN NEEDS YOUR OK — PRESS AGAIN";
     private static final String THINKING = "CONSULTING KVASIR…";
     private static final String OFFLINE = "OFFLINE — COULD NOT REACH KVASIR";
@@ -115,7 +118,7 @@ public class KvasirDevice extends RackDevice {
         super("kvasir", "KVASIR", "ERROR EXPLAINER", new Color(120, 90, 220), 2);
 
         explain = place(new RackButton("EXPLAIN", RackStyle.QUERY), RackStyle.TRANSPORT_X, 46);
-        explain.setToolTipText("Ask KVASIR to explain the last failed run (sends it to your chosen AI — Claude, ChatGPT or Gemini)");
+        explain.setToolTipText("Ask KVASIR to explain the last failed run (sends it to your chosen AI — Claude, ChatGPT, Gemini or your own model server)");
         explain.addActionListener(e -> onExplain());
 
         view = place(new RackButton("VIEW", RackStyle.QUERY), 110, 46);
@@ -130,7 +133,7 @@ public class KvasirDevice extends RackDevice {
         verdict.appendLine(IDLE_NOTHING);
 
         RackButton key = place(new RackButton("KEY…", RackStyle.MUTATE), 676, 46);
-        key.setToolTipText("Pick the AI (Claude, ChatGPT or Gemini) and set its API key — stored in the OS keychain, never on disk");
+        key.setToolTipText("Pick the AI (Claude, ChatGPT, Gemini or your own model server) and set its API key — stored in the OS keychain, never on disk");
         key.addActionListener(e -> promptForKey());
 
         // FAST is the cheap default (index 0); DEEP upgrades the model. The
@@ -300,8 +303,16 @@ public class KvasirDevice extends RackDevice {
                 if (peek != null) {
                     Arrays.fill(peek, '\0');
                 }
-                if (!haveKey) {
+                // the own-model provider needs no key; it needs an address
+                // and a model name instead, and is refused here for the
+                // same reason: before the consent prompt names a recipient
+                KvasirProvider asked = client.provider();
+                if (!haveKey && asked.needsKey()) {
                     setVerdict(NO_KEY, RackStyle.LCD_AMBER);
+                    return;
+                }
+                if (asked.notReady().isPresent()) {
+                    setVerdict(NO_SERVER, RackStyle.LCD_AMBER);
                     return;
                 }
                 boolean consent = consentCheck.getAsBoolean();
@@ -335,9 +346,14 @@ public class KvasirDevice extends RackDevice {
             return setVerdict(IDLE_NOTHING, RackStyle.LCD_TEXT);
         }
         char[] key = keySource.get();
+        KvasirProvider asked = client.provider();
         try {
-            if (key == null || key.length == 0) {           // ---- KEY GATE ----
+            // ---- KEY GATE ---- (a provider that needs no key passes it)
+            if ((key == null || key.length == 0) && asked.needsKey()) {
                 return setVerdict(NO_KEY, RackStyle.LCD_AMBER);
+            }
+            if (asked.notReady().isPresent()) {             // ---- SETUP GATE ----
+                return setVerdict(NO_SERVER, RackStyle.LCD_AMBER);
             }
             if (!consentGranted) {                          // ---- CONSENT GATE ----
                 return setVerdict(NO_CONSENT, RackStyle.LCD_AMBER);
@@ -357,8 +373,14 @@ public class KvasirDevice extends RackDevice {
             emit("out", org.nmox.studio.rack.model.Signal.data(text));
             return setVerdict(firstLines(text), RackStyle.LCD_TEXT);
         } catch (java.io.IOException e) {
-            // honest, never a throw: the message is already key-free
-            return setVerdict(OFFLINE, new Color(255, 90, 80));
+            // honest, never a throw: the message is already key-free.
+            // A model server of the user's own fails in ways they can fix
+            // from the sentence (nothing listening, a model name it does
+            // not have), so its own sentence is shown, not the one line
+            // that fits every hosted failure.
+            String said = e.getMessage();
+            return setVerdict(asked == KvasirProvider.LOCAL && said != null && !said.isBlank()
+                    ? wrapForLcd(said) : OFFLINE, new Color(255, 90, 80));
         } finally {
             if (key != null) {
                 Arrays.fill(key, '\0');
@@ -402,6 +424,31 @@ public class KvasirDevice extends RackDevice {
         return text;
     }
 
+    /** About what one line of the verdict LCD holds in its monospaced face. */
+    static final int LCD_COLUMNS = 56;
+
+    /**
+     * A sentence broken at spaces into LCD-width lines. The LCD draws one
+     * line per {@code \n} and clips what does not fit, so a sentence handed
+     * to it whole would show its first third.
+     */
+    static String wrapForLcd(String sentence) {
+        StringBuilder out = new StringBuilder();
+        int lineLength = 0;
+        for (String word : sentence.strip().split("\\s+")) {
+            if (lineLength > 0 && lineLength + 1 + word.length() > LCD_COLUMNS) {
+                out.append('\n');
+                lineLength = 0;
+            } else if (lineLength > 0) {
+                out.append(' ');
+                lineLength++;
+            }
+            out.append(word);
+            lineLength += word.length();
+        }
+        return out.toString();
+    }
+
     /** The first few lines of the explanation — the glanceable verdict. */
     private static String firstLines(String text) {
         String[] lines = text.split("\n", -1);
@@ -418,13 +465,16 @@ public class KvasirDevice extends RackDevice {
     // ---- the key dialog (password field, never InputLine) ------------------
 
     /**
-     * The provider-and-key dialog: which AI answers (Claude, ChatGPT or
-     * Gemini — remembered for every KVASIR face) and that provider's key
+     * The provider-and-key dialog: which AI answers (Claude, ChatGPT,
+     * Gemini or the user's own model server — remembered for every KVASIR
+     * face) and that provider's key
      * in a password field — never the LcdDisplay double-click editor,
      * whose {@code InputLine} echoes plaintext. On OK the key goes straight
      * to the keychain off the EDT. A blank key keeps the one already
      * stored (switching providers must not demand retyping); the checkbox
-     * is the explicit way to forget one.
+     * is the explicit way to forget one. The own-model provider adds its
+     * address and model names ({@code KvasirLocalPanel}); OK is disabled
+     * while that provider is picked and its address is refused.
      */
     private void promptForKey() {
         KvasirProvider[] providers = KvasirProvider.values();
@@ -441,21 +491,44 @@ public class KvasirDevice extends RackDevice {
                 "Forget the stored key for this provider");
         javax.swing.JLabel keyLabel = new javax.swing.JLabel(
                 PlainText.plain(keyPrompt(providers[provider.getSelectedIndex()])));
-        provider.addActionListener(e -> keyLabel.setText(
-                PlainText.plain(keyPrompt(providers[provider.getSelectedIndex()]))));
+        // the own-model provider's address and model names: one panel, the
+        // same one Options shows, in force only while that provider is the
+        // one picked above it
+        org.nmox.studio.rack.service.KvasirLocalPanel local =
+                new org.nmox.studio.rack.service.KvasirLocalPanel();
+        local.setTypedKey(field::getPassword);
 
-        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.GridLayout(0, 1, 0, 6));
-        panel.add(new javax.swing.JLabel("Which AI answers KVASIR (every face follows this choice):"));
-        panel.add(provider);
-        panel.add(keyLabel);
-        panel.add(field);
-        panel.add(forget);
-        panel.add(new javax.swing.JLabel(
+        javax.swing.JPanel keys = new javax.swing.JPanel(new java.awt.GridLayout(0, 1, 0, 6));
+        keys.add(new javax.swing.JLabel("Which AI answers KVASIR (every face follows this choice):"));
+        keys.add(provider);
+        keys.add(keyLabel);
+        keys.add(field);
+        keys.add(forget);
+        keys.add(new javax.swing.JLabel(
                 "Leave the key blank to keep the one already stored. Keys live in the OS keychain, never on disk."));
+        javax.swing.JPanel panel = new javax.swing.JPanel(new BorderLayout(0, 12));
+        panel.add(keys, BorderLayout.PAGE_START);
+        panel.add(local, BorderLayout.CENTER);
         org.openide.NotifyDescriptor nd = new org.openide.NotifyDescriptor(
                 panel, "KVASIR — provider and API key",
                 org.openide.NotifyDescriptor.OK_CANCEL_OPTION,
                 org.openide.NotifyDescriptor.PLAIN_MESSAGE, null, null);
+        // OK is offered only for something that can be saved: while the
+        // own-model provider is picked and its address or model name is
+        // refused, the panel says why and the button waits
+        Runnable settle = () -> {
+            boolean own = providers[provider.getSelectedIndex()] == KvasirProvider.LOCAL;
+            nd.setValid(!own || local.refusal().isEmpty());
+        };
+        local.setOnChange(settle);
+        provider.addActionListener(e -> {
+            KvasirProvider picked = providers[provider.getSelectedIndex()];
+            keyLabel.setText(PlainText.plain(keyPrompt(picked)));
+            local.setActive(picked == KvasirProvider.LOCAL);
+            settle.run();
+        });
+        local.setActive(providers[provider.getSelectedIndex()] == KvasirProvider.LOCAL);
+        settle.run();
         if (org.openide.DialogDisplayer.getDefault().notify(nd)
                 != org.openide.NotifyDescriptor.OK_OPTION) {
             return;
@@ -463,6 +536,14 @@ public class KvasirDevice extends RackDevice {
         KvasirProvider chosen = providers[provider.getSelectedIndex()];
         char[] entered = field.getPassword();
         boolean drop = forget.isSelected();
+        // the address is saved BEFORE the provider is remembered and before
+        // the key is: a key is bound to the server it is saved for, and a
+        // provider nothing can reach must not become the one in force
+        if (chosen == KvasirProvider.LOCAL && !local.save()) {
+            Arrays.fill(entered, '\0');
+            setVerdict(NO_SERVER, RackStyle.LCD_AMBER);
+            return;
+        }
         KvasirProvider.remember(chosen);
         onConsultLane(() -> {
             try {
@@ -474,6 +555,12 @@ public class KvasirDevice extends RackDevice {
             } finally {
                 Arrays.fill(entered, '\0');
             }
+            if (chosen == KvasirProvider.LOCAL) {
+                // a key is optional there; what makes it ready is the address
+                onEdt(() -> setVerdict(chosen.notReady().isEmpty() ? SERVER_SET : NO_SERVER,
+                        RackStyle.LCD_TEXT));
+                return;
+            }
             boolean has = KvasirKeys.hasKey(chosen);
             onEdt(() -> setVerdict(has
                     ? chosen.product().toUpperCase(Locale.ROOT) + " KEY SET — PRESS EXPLAIN"
@@ -482,7 +569,10 @@ public class KvasirDevice extends RackDevice {
     }
 
     /** The key field's caption; its two sinks above guard it with PlainText.plain (the markup-render law). */
-    private static String keyPrompt(KvasirProvider p) {
+    static String keyPrompt(KvasirProvider p) {
+        if (p == KvasirProvider.LOCAL) {
+            return "API key for your own model server, only if it asks for one (stored in the OS keychain):";
+        }
         return p.vendor() + " API key for " + p.product() + " (stored in the OS keychain):";
     }
 
@@ -541,6 +631,12 @@ public class KvasirDevice extends RackDevice {
         for (KvasirProvider p : KvasirProvider.values()) {
             if (names.length() > 0) {
                 names.append(" / ");
+            }
+            if (p == KvasirProvider.LOCAL) {
+                // its names are the user's, read from preferences; a tooltip
+                // built when the device mounts says so rather than reading them
+                names.append("your own");
+                continue;
             }
             String label = p.depthLabel(depth);
             names.append(label.startsWith("GPT") ? label : p == KvasirProvider.GOOGLE ? "Gemini " + label : label);

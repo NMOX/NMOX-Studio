@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.rack.engine.KvasirLocal;
 import org.nmox.studio.rack.engine.KvasirProvider;
 
 /**
@@ -18,6 +19,13 @@ import org.nmox.studio.rack.engine.KvasirProvider;
  * {@code CLAUDE_API_KEY}, {@code OPENAI_API_KEY} / {@code CHATGPT_API_KEY}, {@code GEMINI_API_KEY} /
  * {@code GOOGLE_API_KEY}) are the only doors (the
  * {@code RpcSecrets}/{@code Passwords} idiom, verbatim).
+ *
+ * <p>The user's own model server ({@link KvasirProvider#LOCAL},
+ * {@code "nmox.kvasir.local.apikey"}) has an OPTIONAL key and no
+ * environment variable. Its key is bound to the {@code host:port} it was
+ * saved for ({@link KvasirLocal#keyHost()}): {@link #read} answers null for
+ * any other address, so a key typed for one server never follows a changed
+ * address to another.
  *
  * <p>The no-argument methods act on the {@link KvasirProvider#configured()
  * configured provider}, which is what every engine's {@code keySource}
@@ -108,6 +116,17 @@ public final class KvasirKeys {
             delete(provider);
             return;
         }
+        if (provider == KvasirProvider.LOCAL) {
+            // the key is bound to the server it is being saved for, BEFORE
+            // it is stored. With no valid address there is no server to
+            // bind it to, and a key that belongs to nowhere is not kept:
+            // it could only ever be sent somewhere it was not typed for.
+            String server = KvasirLocal.authority();
+            if (server.isEmpty()) {
+                return;
+            }
+            KvasirLocal.bindKeyTo(server);
+        }
         String name = provider.keyringName();
         if (keyringUsable) {
             try {
@@ -128,6 +147,28 @@ public final class KvasirKeys {
      * caller's copy — wipe it after use.
      */
     public static char[] read(KvasirProvider provider) {
+        if (provider == KvasirProvider.LOCAL) {
+            return readLocalFor(KvasirLocal.authority());
+        }
+        return readStored(provider);
+    }
+
+    /**
+     * The user's own model server's key, but only for the {@code host:port}
+     * it was saved for: null for any other, WITHOUT asking the keychain
+     * (so a changed address neither sends the old server's key to the new
+     * one nor raises an unlock prompt for a key that will not be used).
+     * Test Connection asks with the address as typed; a send asks with the
+     * address as stored.
+     */
+    public static char[] readLocalFor(String authority) {
+        if (!KvasirLocal.keyIsFor(authority)) {
+            return null;
+        }
+        return readStored(KvasirProvider.LOCAL);
+    }
+
+    private static char[] readStored(KvasirProvider provider) {
         String name = provider.keyringName();
         boolean legacyEligible = provider == KvasirProvider.ANTHROPIC;
         if (keyringUsable) {
@@ -183,6 +224,9 @@ public final class KvasirKeys {
 
     /** Removes one provider's stored key, if any. Its env fallbacks are untouched. */
     public static void delete(KvasirProvider provider) {
+        if (provider == KvasirProvider.LOCAL) {
+            KvasirLocal.bindKeyTo("");
+        }
         String name = provider.keyringName();
         boolean legacyEligible = provider == KvasirProvider.ANTHROPIC;
         if (keyringUsable) {
@@ -208,7 +252,10 @@ public final class KvasirKeys {
     }
 
     private static String description(KvasirProvider provider) {
-        return "NMOX Studio KVASIR — " + provider.vendor() + " API key";
+        // the keychain's own list is not translated with the app: one fixed
+        // name per entry, so the entry reads the same after a language switch
+        return "NMOX Studio KVASIR — " + (provider == KvasirProvider.LOCAL
+                ? "own model server" : provider.vendor()) + " API key";
     }
 
     /** Test seam: a key stored under the pre-rename name, in the in-memory fallback. */

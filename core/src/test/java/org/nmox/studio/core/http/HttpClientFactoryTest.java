@@ -22,6 +22,18 @@ class HttpClientFactoryTest {
     }
 
     @Test
+    @DisplayName("unredirected() is one client too, with a connect timeout, and it never follows a redirect")
+    void unredirectedNeverFollows() {
+        assertThat(HttpClientFactory.unredirected()).isSameAs(HttpClientFactory.unredirected())
+                .isNotSameAs(HttpClientFactory.shared());
+        assertThat(HttpClientFactory.unredirected().followRedirects()).isEqualTo(HttpClient.Redirect.NEVER);
+        assertThat(HttpClientFactory.unredirected().connectTimeout()).isPresent();
+        assertThat(HttpClientFactory.shared().followRedirects())
+                .as("the shared pool keeps the behaviour its callers were written for")
+                .isEqualTo(HttpClient.Redirect.NORMAL);
+    }
+
+    @Test
     @DisplayName("the shared client carries a real connect timeout")
     void connectTimeoutIsSet() {
         assertThat(HttpClientFactory.shared().connectTimeout()).isPresent();

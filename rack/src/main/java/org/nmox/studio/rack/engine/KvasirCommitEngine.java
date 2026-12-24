@@ -38,11 +38,9 @@ public final class KvasirCommitEngine {
             String model) {
         char[] key = keySource.get();
         try {
-            if (key == null || key.length == 0) {
-                return new Draft(Status.NO_KEY,
-                        "No API key for " + client.provider().label()
-                        + ". Set one on the KVASIR device (KEY…) or export "
-                        + client.provider().envHint() + ".");
+            java.util.Optional<String> setup = client.setupRefusal(key);
+            if (setup.isPresent()) {
+                return new Draft(Status.NO_KEY, setup.get());
             }
             if (!consentGate.test(projectName)) {
                 return new Draft(Status.NO_CONSENT, "Kept local — nothing was sent.");

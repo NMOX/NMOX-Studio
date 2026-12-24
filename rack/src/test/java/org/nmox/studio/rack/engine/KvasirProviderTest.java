@@ -160,10 +160,19 @@ class KvasirProviderTest {
         assertThat(o).containsExactly(Map.entry("Authorization", "Bearer k-2"));
         Map<String, String> g = KvasirProvider.GOOGLE.authHeaders("k-3");
         assertThat(g).containsExactly(Map.entry("x-goog-api-key", "k-3"));
+        Map<String, String> l = KvasirProvider.LOCAL.authHeaders("k-4");
+        assertThat(l).containsExactly(Map.entry("Authorization", "Bearer k-4"));
         for (KvasirProvider p : KvasirProvider.values()) {
             long carrying = p.authHeaders("SECRET").values().stream()
                     .filter(v -> v.contains("SECRET")).count();
             assertThat(carrying).as(p + " carries the key exactly once").isEqualTo(1);
+            if (p == KvasirProvider.LOCAL) {
+                // the one provider with no address of its own: until the user
+                // names a server there is no URL at all (KvasirLocalTest holds
+                // the rest of its law, plain http to this machine included)
+                assertThat(p.endpoint(p.model(Depth.FAST))).isEmpty();
+                continue;
+            }
             assertThat(p.endpoint(p.model(Depth.FAST))).doesNotContain("SECRET").startsWith("https://");
         }
     }
@@ -221,6 +230,12 @@ class KvasirProviderTest {
     void retiredAndCurrentAreDisjoint() {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (KvasirProvider p : KvasirProvider.values()) {
+            if (p == KvasirProvider.LOCAL) {
+                // ships no model id at all: the user names the models their own server has
+                assertThat(p.defaultModel(Depth.FAST)).isEmpty();
+                assertThat(p.defaultModel(Depth.DEEP)).isEmpty();
+                continue;
+            }
             for (Depth d : Depth.values()) {
                 assertThat(seen.add(p.defaultModel(d))).as("default listed once: %s", p.defaultModel(d)).isTrue();
                 assertThat(p.retiredDepthOf(p.defaultModel(d))).as("%s is current, not retired", p.defaultModel(d))
@@ -280,7 +295,7 @@ class KvasirProviderTest {
             return switch (p) {
                 case ANTHROPIC -> new JSONObject().put("content", new JSONArray().put(
                         new JSONObject().put("type", "text").put("text", "claude says"))).toString();
-                case OPENAI -> openAiResponse("chatgpt says", "stop", null);
+                case OPENAI, LOCAL -> openAiResponse("chatgpt says", "stop", null);
                 case GOOGLE -> geminiResponse(new JSONArray().put(
                         new JSONObject().put("text", "gemini says")), "STOP");
             };

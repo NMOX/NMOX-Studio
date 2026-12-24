@@ -39,6 +39,13 @@ import org.nmox.studio.core.http.HttpClientFactory;
  * up to five sampled error lines, the device name and the project name —
  * and nothing else: no source, no environment, no secrets.
  *
+ * <p><b>The fourth provider</b> ({@link KvasirProvider#LOCAL}) is a model
+ * server the user names, so its endpoint is not a constant: it is read
+ * through {@link KvasirEndpoint}'s URL law at every send, posted without
+ * following redirects, given minutes rather than seconds, and sent an
+ * {@code Authorization} header only when a key was stored for that very
+ * {@code host:port} (see {@code localPost}).
+ *
  * <p>Synchronous; never call from the EDT.
  */
 public final class KvasirClient {
@@ -185,6 +192,22 @@ public final class KvasirClient {
     }
 
     /**
+     * The setup gate every engine asks FIRST, before the consent prompt and
+     * before anything is sent: why the provider cannot be asked with this
+     * key, as the sentence to show, or empty when it can. A hosted provider
+     * needs its key. The user's own model server needs none, but needs an
+     * address the URL law accepts and a model name.
+     */
+    public java.util.Optional<String> setupRefusal(char[] apiKey) {
+        KvasirProvider p = provider.get();
+        if (p.needsKey() && (apiKey == null || apiKey.length == 0)) {
+            return java.util.Optional.of("No API key for " + p.label()
+                    + ". Set one on the KVASIR device (KEY…) or export " + p.envHint() + ".");
+        }
+        return p.notReady();
+    }
+
+    /**
      * Explains a failed run. {@code model} is a bare model id
      * ({@link #MODEL_HAIKU}/{@link #MODEL_SONNET}); {@code apiKey} is the
      * Anthropic key. The caller keeps ownership of the key array.
@@ -214,6 +237,14 @@ public final class KvasirClient {
      */
     private String send(List<Turn> turns, String model, char[] apiKey) throws IOException {
         KvasirProvider p = provider.get();
+        // a provider that cannot be addressed posts nothing: the engines ask
+        // setupRefusal() before the consent prompt, and this is the same
+        // question asked again at the last moment, for the callers that do
+        // not (and for a preference edited between the two)
+        java.util.Optional<String> notReady = p.notReady();
+        if (notReady.isPresent()) {
+            throw new IOException(notReady.get());
+        }
         String resolved = p.resolve(model);
         String response = transport.post(p, p.endpoint(resolved),
                 p.requestBody(resolved, turns), apiKey);
@@ -391,8 +422,136 @@ public final class KvasirClient {
         };
     }
 
+    /** What one question to the user's own model server came back as. */
+    public record LocalProbe(boolean ok, String sentence) {
+    }
+
+    /**
+     * Test Connection: ONE short fixed question to the address and model as
+     * typed (not as saved), so a person can find out before pressing OK.
+     * It sends none of the user's text, which is why it asks no consent.
+     * It does send the key when one is given, to the host the same dialog
+     * shows. Bounded by {@link KvasirLocal#TEST_TIMEOUT_SECONDS}; blocking,
+     * so never on the paint thread. Every outcome is a sentence.
+     */
+    public static LocalProbe testLocal(String typedUrl, String typedModel, char[] apiKey) {
+        KvasirEndpoint.Verdict v = KvasirEndpoint.parse(typedUrl);
+        if (!v.ok()) {
+            return new LocalProbe(false, v.sentence());
+        }
+        java.util.Optional<String> model = KvasirLocal.cleanModel(typedModel);
+        if (model.isEmpty()) {
+            return new LocalProbe(false, KvasirLocal.refusal(typedUrl, typedModel, "").orElse(""));
+        }
+        String where = v.endpoint().authority();
+        try {
+            String body = KvasirProvider.localBody(model.get(),
+                    List.of(new Turn("user", "Say OK.")), TEST_OUTPUT_TOKENS);
+            String answer = localPost(v.endpoint().chatCompletionsUrl(), body, apiKey,
+                    KvasirLocal.TEST_TIMEOUT_SECONDS);
+            JSONObject root = new JSONObject(answer);
+            JSONArray choices = root.optJSONArray("choices");
+            if (choices == null || choices.isEmpty()) {
+                return new LocalProbe(false, Bundle.KvasirLocal_testNotChat(where));
+            }
+            // the server's own name for what answered, when it gives one:
+            // a gateway that maps the asked name onto another says so here
+            String answered = root.optString("model", "");
+            return new LocalProbe(true, Bundle.KvasirLocal_testOk(where,
+                    KvasirLocal.cleanModel(answered).orElse(model.get())));
+        } catch (IOException e) {
+            return new LocalProbe(false, e.getMessage());
+        } catch (RuntimeException notJson) {
+            return new LocalProbe(false, Bundle.KvasirLocal_testNotChat(where));
+        }
+    }
+
+    /**
+     * The test question's output cap. A handful of tokens is all "OK"
+     * needs; a reasoning model may spend them thinking and say nothing,
+     * which is why the test counts a well-formed answer, not its text.
+     */
+    static final int TEST_OUTPUT_TOKENS = 8;
+
+    /**
+     * The post to a model server the user named. It differs from the
+     * hosted post in five ways, each for a reason:
+     * <ul>
+     * <li>the address is read through {@link KvasirEndpoint} AGAIN here, so
+     * no caller and no edited preference can post plain http to another
+     * machine;</li>
+     * <li>no redirect is followed ({@link HttpClientFactory#unredirected()}):
+     * the consent named one {@code host:port};</li>
+     * <li>plain http is pinned to HTTP/1.1 ({@code CleartextHttp}: a
+     * server that ignores the h2c upgrade would hang to the timeout);</li>
+     * <li>the deadline is the caller's, minutes rather than seconds
+     * ({@link KvasirLocal#TIMEOUT_SECONDS});</li>
+     * <li>the status is read, because a compatible server's 404 for a
+     * model it does not have is the commonest first-run failure and
+     * deserves the model's name in the sentence.</li>
+     * </ul>
+     * The body read is capped and deadlined exactly as the hosted one.
+     */
+    private static String localPost(String url, String jsonBody, char[] apiKey, int timeoutSeconds)
+            throws IOException {
+        KvasirEndpoint.Verdict verdict = KvasirEndpoint.parse(url);
+        if (!verdict.ok()) {
+            throw new IOException(verdict.sentence());
+        }
+        KvasirEndpoint at = verdict.endpoint();
+        String target = at.chatCompletionsUrl();
+        String keyHeader = apiKey == null ? "" : new String(apiKey);
+        HttpRequest.Builder builder = org.nmox.studio.core.http.CleartextHttp.pinVersion(
+                HttpRequest.newBuilder(URI.create(target)), target)
+                .timeout(Duration.ofSeconds(timeoutSeconds))
+                .header("content-type", "application/json");
+        Map<String, String> auth = KvasirProvider.LOCAL.authHeaders(keyHeader);
+        for (Map.Entry<String, String> h : auth.entrySet()) {
+            builder.header(h.getKey(), h.getValue());
+        }
+        HttpRequest request = builder
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<java.io.InputStream> response;
+        try {
+            response = HttpClientFactory.unredirected()
+                    .send(request, HttpResponse.BodyHandlers.ofInputStream());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while reaching KVASIR.");
+        } catch (IOException e) {
+            // no cause chained and no transport message: only its type
+            throw new IOException(KvasirLocal.unreachable(at, e));
+        }
+        String body;
+        try (java.io.InputStream in = response.body()) {
+            // the request timeout ends at the headers. A server that sends
+            // them early and the answer when the model has finished (a
+            // gateway in front of one) is given the same patience again for
+            // the body, and no more: the read is deadlined as well as capped
+            body = org.nmox.studio.core.http.HttpBodies.readUtf8(in,
+                    org.nmox.studio.core.http.HttpBodies.DEFAULT_CAP_BYTES,
+                    Duration.ofSeconds(timeoutSeconds)).text();
+        }
+        String asked = "";
+        try {
+            asked = new JSONObject(jsonBody).optString("model", "");
+        } catch (RuntimeException notOurBody) {
+            // the body is ours and is JSON; a caller's that is not names no model
+        }
+        java.util.Optional<String> refused = KvasirLocal.statusRefusal(at, response.statusCode(),
+                asked, !auth.isEmpty(), KvasirLocal.serverSaid(body, keyHeader));
+        if (refused.isPresent()) {
+            throw new IOException(refused.get());
+        }
+        return body;
+    }
+
     private static String httpPost(KvasirProvider p, String url, String jsonBody, char[] apiKey)
             throws IOException {
+        if (p == KvasirProvider.LOCAL) {
+            return localPost(url, jsonBody, apiKey, KvasirLocal.TIMEOUT_SECONDS);
+        }
         {
             // The header API takes a String; the key is stringified only for
             // the lifetime of this request and never stored, logged, or

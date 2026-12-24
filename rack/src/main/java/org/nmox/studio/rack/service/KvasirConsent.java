@@ -6,6 +6,7 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import org.nmox.studio.rack.engine.KvasirClient;
 import org.nmox.studio.rack.engine.KvasirClient.FailureContext;
+import org.nmox.studio.rack.engine.KvasirLocal;
 import org.nmox.studio.rack.engine.KvasirProvider;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -40,14 +41,20 @@ import org.openide.util.NbPreferences;
  */
 @org.openide.util.NbBundle.Messages({
     "KvasirConsent_recipient={0}''s API ({1})",
-    "KvasirConsent_failureMessage=<html><b>Send this failure to {0} for an explanation?</b><br><br>KVASIR will send <b>only</b> the following, and nothing else:<ul><li>the failing command: <code>{1}</code></li><li>its exit code: <code>{2}</code></li><li>up to five sampled error lines</li><li>the device (task lane): <code>{3}</code></li><li>the project name: <code>{4}</code></li></ul>It does <b>not</b> send your source files, environment variables, or any secret.<br><br>Your API key is used to authenticate the request. This choice is remembered.</html>",
+    "KvasirConsent_failureMessage=<html><b>Send this failure to {0} for an explanation?</b><br><br>KVASIR will send <b>only</b> the following, and nothing else:<ul><li>the failing command: <code>{1}</code></li><li>its exit code: <code>{2}</code></li><li>up to five sampled error lines</li><li>the device (task lane): <code>{3}</code></li><li>the project name: <code>{4}</code></li></ul>It does <b>not</b> send your source files, environment variables, or any secret.<br><br>{5} This choice is remembered.</html>",
     "KvasirConsent_sendToKvasir=Send to KVASIR",
     "KvasirConsent_keepLocal=Keep Local",
     "KvasirConsent_failureTitle=KVASIR — send failure for explanation?",
-    "KvasirConsent_kindMessage=<html><b>Send this to {0} for an explanation?</b><br><br>KVASIR will send <b>only</b> the following, and nothing else:<ul><li>{1}</li></ul>It sends <b>nothing</b> beyond the line above — no environment variables, no secrets, nothing it did not name.<br><br>Your API key is used to authenticate the request. This choice is remembered for this kind of request only.</html>",
+    "KvasirConsent_kindMessage=<html><b>Send this to {0} for an explanation?</b><br><br>KVASIR will send <b>only</b> the following, and nothing else:<ul><li>{1}</li></ul>It sends <b>nothing</b> beyond the line above — no environment variables, no secrets, nothing it did not name.<br><br>{2} This choice is remembered for this kind of request only.</html>",
     "KvasirConsent_kindTitle=KVASIR — send for explanation?",
-    "KvasirConsent_codeMessage=<html><b>Send this code selection to {0}?</b><br><br>Ask KVASIR will send <b>only</b> the following, and nothing else:<ul><li>the code you selected ({1,choice,0#{1} characters|1#{1} character|1<{1} characters})</li><li>the file''s name: <code>{2}</code></li><li>its language: <code>{3}</code></li><li>your question</li></ul>It does <b>not</b> send the rest of the file, other files, environment variables, or any secret.<br><br>Your API key authenticates the request. This choice is remembered.</html>",
+    "KvasirConsent_codeMessage=<html><b>Send this code selection to {0}?</b><br><br>Ask KVASIR will send <b>only</b> the following, and nothing else:<ul><li>the code you selected ({1,choice,0#{1} characters|1#{1} character|1<{1} characters})</li><li>the file''s name: <code>{2}</code></li><li>its language: <code>{3}</code></li><li>your question</li></ul>It does <b>not</b> send the rest of the file, other files, environment variables, or any secret.<br><br>{4} This choice is remembered.</html>",
     "KvasirConsent_codeTitle=Ask KVASIR — send selected code?",
+    "# {0} - host:port of the address the user typed",
+    "KvasirConsent_recipientLocalHere=your own model server at {0}, an address on this machine",
+    "# {0} - host:port of the address the user typed",
+    "KvasirConsent_recipientLocalAway=your own model server at {0}, which is another machine",
+    "KvasirConsent_keyAuthenticates=Your API key is used to authenticate the request.",
+    "KvasirConsent_noKeySent=No API key is sent: none is stored for this server.",
     "KvasirConsent_unknown=(unknown)"
 })
 public final class KvasirConsent {
@@ -133,18 +140,83 @@ public final class KvasirConsent {
 
     /** The vendor the configured provider's request goes to, for the dialogs. */
     private static String recipient() {
-        KvasirProvider p = KvasirProvider.configured();
+        return recipient(KvasirProvider.configured());
+    }
+
+    /**
+     * Who receives the request, in the words the three dialogs put after
+     * "send this to". For the user's own model server that is the
+     * {@code host:port} of the address they typed, and whether that
+     * address is on this machine: the one thing a person deciding whether
+     * their code may leave needs to read. "An address on this machine" is
+     * what the URL law can vouch for (a literal loopback form); what
+     * listens there is the user's own.
+     */
+    static String recipient(KvasirProvider p) {
+        if (p == KvasirProvider.LOCAL) {
+            String server = escape(KvasirLocal.authority());
+            return KvasirLocal.onThisMachine()
+                    ? Bundle.KvasirConsent_recipientLocalHere(server)
+                    : Bundle.KvasirConsent_recipientLocalAway(server);
+        }
         return Bundle.KvasirConsent_recipient(escape(p.vendor()), escape(p.product()));
+    }
+
+    /**
+     * The dialogs' line about the key. It used to be one fixed sentence,
+     * "Your API key is used to authenticate the request", which is false
+     * for a model server that was given no key: nothing authenticates that
+     * request and no key is sent. Asked of a preference (which server a
+     * key was saved for), never of the keychain, because these dialogs may
+     * be raised from any thread.
+     */
+    static String keyLine(KvasirProvider p) {
+        boolean keyed = p.needsKey() || KvasirLocal.keyIsFor(KvasirLocal.authority());
+        return keyed ? Bundle.KvasirConsent_keyAuthenticates() : Bundle.KvasirConsent_noKeySent();
+    }
+
+    private static String keyLine() {
+        return keyLine(KvasirProvider.configured());
     }
 
     /** True once the user has agreed to send failure context to the configured provider. */
     public static boolean isGranted() {
-        return PREFS.getBoolean(scoped(GRANTED_KEY), false);
+        return granted(GRANTED_KEY);
     }
 
     /** Records consent (used after the dialog is accepted). */
     static void grant() {
-        PREFS.putBoolean(scoped(GRANTED_KEY), true);
+        record(GRANTED_KEY);
+    }
+
+    /**
+     * Whether a grant is held, for the configured provider. A hosted
+     * provider's grant is a boolean: its recipient is fixed. The user's own
+     * model server's grant is the {@code host:port} it was GIVEN FOR, and
+     * it holds only while the address still names that one: a yes to send
+     * a failure to {@code localhost:11434} is not a yes to send it to the
+     * gateway the address was changed to, and changing back asks again,
+     * because only one server's yes is remembered at a time. With no valid
+     * address there is nobody to have said yes about.
+     */
+    private static boolean granted(String baseKey) {
+        if (KvasirProvider.configured() == KvasirProvider.LOCAL) {
+            String server = KvasirLocal.authority();
+            return !server.isEmpty() && server.equals(PREFS.get(scoped(baseKey), ""));
+        }
+        return PREFS.getBoolean(scoped(baseKey), false);
+    }
+
+    /** Records a grant for the configured provider, and for the server it names. */
+    private static void record(String baseKey) {
+        if (KvasirProvider.configured() == KvasirProvider.LOCAL) {
+            String server = KvasirLocal.authority();
+            if (!server.isEmpty()) {
+                PREFS.put(scoped(baseKey), server);
+            }
+            return;
+        }
+        PREFS.putBoolean(scoped(baseKey), true);
     }
 
     /** Test hook: forget the configured provider's grant. */
@@ -170,7 +242,8 @@ public final class KvasirConsent {
             return true;
         }
         String message = Bundle.KvasirConsent_failureMessage(recipient(), escape(ctx.command()),
-                String.valueOf(ctx.exitCode()), escape(ctx.device()), escape(ctx.projectName()));
+                String.valueOf(ctx.exitCode()), escape(ctx.device()), escape(ctx.projectName()),
+                keyLine());
         Object sendOption = Bundle.KvasirConsent_sendToKvasir();
         Object keepLocal = Bundle.KvasirConsent_keepLocal();
         NotifyDescriptor nd = new NotifyDescriptor(
@@ -192,11 +265,11 @@ public final class KvasirConsent {
     /** True once this flow kind has been granted. Package-visible key shape
      *  mirrors the two named grants above: one preference per disclosure. */
     public static boolean isKindGranted(String kind) {
-        return PREFS.getBoolean(scoped(kindKey(kind)), false);
+        return granted(kindKey(kind));
     }
 
     static void grantKind(String kind) {
-        PREFS.putBoolean(scoped(kindKey(kind)), true);
+        record(kindKey(kind));
     }
 
     /** Test hook: forget one kind's grant for the configured provider. */
@@ -231,7 +304,7 @@ public final class KvasirConsent {
         // files" line could contradict the bullet it sat under (caught
         // live, v2.39.5). Say only what is always true: nothing beyond
         // what the bullet names.
-        String message = Bundle.KvasirConsent_kindMessage(recipient(), escape(what));
+        String message = Bundle.KvasirConsent_kindMessage(recipient(), escape(what), keyLine());
         Object sendOption = Bundle.KvasirConsent_sendToKvasir();
         Object keepLocal = Bundle.KvasirConsent_keepLocal();
         NotifyDescriptor nd = new NotifyDescriptor(
@@ -252,11 +325,11 @@ public final class KvasirConsent {
 
     /** True once the user has agreed to send SELECTED CODE to the API. */
     public static boolean isCodeGranted() {
-        return PREFS.getBoolean(scoped(CODE_GRANTED_KEY), false);
+        return granted(CODE_GRANTED_KEY);
     }
 
     static void grantCode() {
-        PREFS.putBoolean(scoped(CODE_GRANTED_KEY), true);
+        record(CODE_GRANTED_KEY);
     }
 
     /** Test hook: forget the configured provider's code grant. */
@@ -283,7 +356,7 @@ public final class KvasirConsent {
         }
         // the count rides as a NUMBER: a ChoiceFormat branch refuses a String
         String message = Bundle.KvasirConsent_codeMessage(recipient(), q.code().length(),
-                escape(q.fileName()), escape(q.language()));
+                escape(q.fileName()), escape(q.language()), keyLine());
         Object sendOption = Bundle.KvasirConsent_sendToKvasir();
         Object keepLocal = Bundle.KvasirConsent_keepLocal();
         NotifyDescriptor nd = new NotifyDescriptor(

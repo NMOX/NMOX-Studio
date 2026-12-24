@@ -39,11 +39,9 @@ public final class KvasirCompleteEngine {
     public Proposal propose(CompletionRequest r, String lineBeforeCaret, String model) {
         char[] key = keySource.get();
         try {
-            if (key == null || key.length == 0) {
-                return new Proposal(Status.NO_KEY,
-                        "No API key for " + client.provider().label()
-                        + ". Set one on the KVASIR device (KEY…) or export "
-                        + client.provider().envHint() + ".", null);
+            java.util.Optional<String> setup = client.setupRefusal(key);
+            if (setup.isPresent()) {
+                return new Proposal(Status.NO_KEY, setup.get(), null);
             }
             if (!consentGate.test(r)) {
                 return new Proposal(Status.NO_CONSENT, "Kept local — nothing was sent.", null);

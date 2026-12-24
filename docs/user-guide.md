@@ -535,7 +535,8 @@ your project.
 KVASIR answers in the language NMOX Studio is set to.
 
 **Pick your AI, set your key.** KVASIR works with **Claude (Anthropic)**,
-**ChatGPT (OpenAI)** or **Gemini (Google)** — your key, your pick. Press
+**ChatGPT (OpenAI)**, **Gemini (Google)**, or a model server of your own
+(below) — your key, your pick. Press
 **KEY…** to choose the provider and paste its key; the choice is remembered
 for every KVASIR face (EXPLAIN, Ask, Edit, Complete, Draft Commit Message,
 the studio explainers) and also sits in Options ▸ Rack & Cloud. FAST and
@@ -552,12 +553,60 @@ answered without waiting for a release: the preference
 `kvasir.model.<anthropic|openai|google>.<fast|deep>` pins another. No key,
 no call — KVASIR just says so.
 
+**Or your own model server.** The fourth provider in the same list is
+**Your own model (OpenAI-compatible)**: any server that speaks the OpenAI
+chat API at an address you type. That covers Ollama, LM Studio, llama.cpp
+and vLLM on your own machine, and a gateway your company runs. NMOX Studio
+neither bundles nor starts a model; it posts to the one you already run.
+Press **KEY…**, pick it, and fill in three fields:
+
+- **Model server address**: where the API begins, for example
+  `http://localhost:11434/v1` (Ollama) or `http://localhost:1234/v1`
+  (LM Studio). KVASIR adds `/chat/completions`; an address with no path
+  gets `/v1/chat/completions`, and the line under the fields shows the
+  exact URL it will post to.
+- **Model for Fast**: the model's name exactly as the server lists it
+  (`qwen2.5-coder:7b`, say). There is no default, because KVASIR cannot
+  know what you have pulled.
+- **Model for Deep**: a second name for the DEEP position. Left blank,
+  DEEP uses the Fast model.
+
+The key field is optional here. Type one only if your server asks for
+one; it goes to the OS keychain like the others, there is no environment
+variable for it, and with none stored no `Authorization` header is sent
+at all. A key is kept for the host and port it was saved for: point the
+address at another server and the key is not sent there until you enter
+it again.
+
+The address has a law. `https://` is accepted to any host. Plain
+`http://` is accepted **only for this machine**, written literally as
+`localhost`, `127.x.x.x` or `[::1]`; a name that merely resolves to this
+machine is not looked up, so it counts as another machine. An address
+with a user name and password, a query string or a fragment is refused,
+and each refusal says what to change. OK stays disabled, and Options will
+not apply, while the address is refused.
+
+**Test Connection** sends one short fixed question (none of your code) to
+the address as typed and reports the outcome as a sentence. It asks only
+when you click it.
+
+Three things differ from the hosted providers. A request may take up to
+five minutes rather than thirty seconds, since a model on your own
+machine can spend a while loading before its first answer. KVASIR does
+not follow a redirect from your server to another address; it tells you
+and stops. And a failure is shown as its own sentence on the display: for
+instance, that nothing is listening at `localhost:11434`, or that the
+server answered 404 for the model name you gave.
+
 **What KVASIR sends, and the whole of it.** The first time you press
 EXPLAIN, KVASIR asks for a one-time consent, because sending your build
 output to an external service is a choice only you can make. The dialog
 names the vendor that will receive it, and the consent is **per
 provider** — a yes given for Anthropic is not a yes for Google or OpenAI;
-switching providers asks once more. It sends **only**:
+switching providers asks once more. For your own model server the dialog
+names its host and port and says whether that is this machine, and the
+yes is for that host and port: change the address to another server and
+KVASIR asks again. It sends **only**:
 
 - the failing command (e.g. `npm test`);
 - its exit code;
@@ -567,7 +616,8 @@ switching providers asks once more. It sends **only**:
 
 It does **not** send your source files, your environment variables, your
 `.env`, or any secret. Your API key authenticates the request and is never
-part of the message. The consent is remembered; everything is off until you
+part of the message (a model server with no key stored is sent none, and
+the dialog says so). The consent is remembered; everything is off until you
 press the button.
 
 If the network is down, the key is wrong, or the model declines, KVASIR

@@ -79,14 +79,39 @@ says how many it left off.
 
 ## Does the AI see my code?
 
-Not unless you give it a key and say yes. KVASIR does nothing until you
-add your own key for Claude, ChatGPT or Gemini, and the key is stored in
-the operating system's keychain. Each kind of request asks for consent
-once and names exactly what will be sent. After that consent, a KVASIR
+Not unless you set it up and say yes. KVASIR does nothing until you add
+your own key for Claude, ChatGPT or Gemini, or give it the address of a
+model server of your own. A key is stored in the operating system's
+keychain. Each kind of request asks for consent once and names exactly
+what will be sent and who receives it. After that consent, a KVASIR
 device you cabled to a failing task explains the failure without another
-click, because the cable is the instruction. There is no bundled model
-and no local-model provider yet. With no key, every AI surface says so
-and nothing is sent.
+click, because the cable is the instruction. With nothing set up, every
+AI surface says so and nothing is sent.
+
+## Can the AI run on my own machine?
+
+Yes, if you already run a model server. There is no bundled model, and
+NMOX Studio does not install or start one. KVASIR's fourth provider,
+**Your own model (OpenAI-compatible)**, posts to an address you type:
+Ollama, LM Studio, llama.cpp, vLLM, or a gateway your company runs.
+Press **KEY…** on the KVASIR device, pick it, and give the address (for
+Ollama, `http://localhost:11434/v1`) and the model's name as the server
+lists it. A key is optional; with none stored, no `Authorization` header
+is sent at all.
+
+Plain `http://` is accepted only for this machine, written as
+`localhost`, `127.0.0.1` or `[::1]`. Any other host must be `https://`,
+because your code would otherwise cross the network unencrypted. The
+consent dialog names the host and port and says whether that is this
+machine, and the yes is for that host and port: change the address to
+another server and you are asked again. A model on this machine sends
+nothing off it; a server on another machine receives what the dialog
+lists, the same as a hosted provider would.
+
+Not measured: the provider is tested against a stand-in server that
+speaks the same protocol, and the request fields are the ones Ollama's
+and LM Studio's own documentation list. It has not yet been run against
+either of them.
 
 ## Do my VS Code extensions work?
 

@@ -160,6 +160,16 @@ class PluralCopyGateTest {
 
         m.put("TerminalDoor_logsTitle",
                 "NOT A COUNT: {0} is the container's NAME — a Terminal tab titled \"shop-web logs\"");
+        // the three KVASIR consent dialogs end "<what happens to the key> This
+        // choice is remembered": the argument is a whole SENTENCE about the
+        // key (KvasirConsent.keyLine: it authenticates the request, or none
+        // is sent to a model server that has none), and "This" opens the next one
+        m.put("KvasirConsent_failureMessage",
+                "NOT A COUNT: {5} is the sentence about the API key, and \"This choice\" starts the next");
+        m.put("KvasirConsent_kindMessage",
+                "NOT A COUNT: {2} is the sentence about the API key, and \"This choice\" starts the next");
+        m.put("KvasirConsent_codeMessage",
+                "NOT A COUNT: {4} is the sentence about the API key, and \"This choice\" starts the next");
 
         // CONSTANT / OVER A CAP — the number is a fixed ceiling or is past
         // one by construction, so it can never read "1".

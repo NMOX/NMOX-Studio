@@ -61,11 +61,11 @@ public final class AskKvasirEngine {
         }
         char[] key = keySource.get();
         try {
-            if (key == null || key.length == 0) {
-                return new Result(Status.NO_KEY,
-                        "No API key for " + client.provider().label()
-                        + ". Set one on the KVASIR device (KEY…) or export "
-                        + client.provider().envHint() + ".");
+            // the setup gate: a hosted provider with no key, or the user's
+            // own model server with no address or model, sends nothing
+            java.util.Optional<String> setup = client.setupRefusal(key);
+            if (setup.isPresent()) {
+                return new Result(Status.NO_KEY, setup.get());
             }
             if (!consentGate.test(convo)) {
                 return new Result(Status.NO_CONSENT, "Kept local — nothing was sent.");
