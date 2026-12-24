@@ -2383,15 +2383,21 @@ public final class DbStudioTopComponent extends TopComponent {
         javax.swing.Icon icon = javax.swing.UIManager.getIcon(
                 ok ? "OptionPane.informationIcon" : "OptionPane.errorIcon");
         // the detail is often a driver's message, and with no action the platform
-        // hands it to a bare JLabel (NotificationImpl.createDetails, read from the
-        // bytecode): text beginning <html> would be painted as markup, and pgJDBC
-        // puts the SERVER's severity field at the head of its message. The title
+        // hands a string to a bare JLabel (NotificationImpl.createDetails, read from
+        // the bytecode): text beginning <html> would be painted as markup, pgJDBC
+        // puts the SERVER's severity field at the head of its message, and a long
+        // sentence ran off the window's edge. A BalloonText does neither. The title
         // carries a connection's name from .nmoxdb.json, and the platform's markup
         // builder throws for a control character in it.
         org.openide.awt.NotificationDisplayer.getDefault().notify(
-                PlainText.oneLine(title, 300), icon, detail == null ? "" : PlainText.plain(detail), null,
+                PlainText.oneLine(title, 300), icon, balloonText(detail), balloonText(detail),
                 ok ? org.openide.awt.NotificationDisplayer.Priority.LOW
                    : org.openide.awt.NotificationDisplayer.Priority.NORMAL);
+    }
+
+    /** One for the balloon and one for the list it is kept in: a component has one parent. */
+    private static JComponent balloonText(String detail) {
+        return org.nmox.studio.core.util.TextDirection.followsReader(new BalloonText(detail == null ? "" : detail));
     }
 
     // ---- CRUD ----
@@ -2963,6 +2969,8 @@ public final class DbStudioTopComponent extends TopComponent {
     private void status(String message, Color color) {
         statusLabel.setForeground(color);
         statusLabel.setText(PlainText.plain(message));
+        // the toolbar shows as much of a long outcome as it has room for
+        statusLabel.setToolTipText(PlainText.plain(message));
         org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(message));
     }
 

@@ -49,6 +49,10 @@ found that every release until now can write to the wrong table.
   and sends an emoji as `?`, which can be another row's key. The grid is
   read-only, names the setting, and gives the statement that puts it
   back.
+- **DB Studio: a long notification ran off the window.** Its text was one
+  line however long, so the beginning was past the left edge. It is
+  broken into lines now, and the status line's whole text is on its
+  tooltip.
 - **The debugger: a debug adapter that hangs up without a word** left the
   editor with a closed connection and no end to the session. The session
   is now ended for you. Found by a test that failed once on the macOS
