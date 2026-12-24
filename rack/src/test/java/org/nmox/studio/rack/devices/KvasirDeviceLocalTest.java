@@ -270,6 +270,28 @@ class KvasirDeviceLocalTest {
     }
 
     @Test
+    @DisplayName("EACH SETTING ALONE: the address moved and the model names kept, or one model name changed and the address kept, and the auto-explain is skipped")
+    void eachSettingAloneSkipsTheAutoExplain() {
+        // the test above moves the address AND the model, so a check that
+        // forgot the address still passed it (mutant P05, 2026-12-23): the
+        // address is the part the consent is about, so it is held alone here
+        List<Runnable> moves = List.of(
+                () -> assertThat(KvasirLocal.save("https://gateway.example.com/v1", "llama3.2", "big")).isEmpty(),
+                () -> assertThat(KvasirLocal.save("http://localhost:11434/v1", "another", "big")).isEmpty(),
+                () -> assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "bigger")).isEmpty());
+        for (Runnable move : moves) {
+            assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "big")).isEmpty();
+            Spy spy = new Spy();
+            KvasirDevice device = cabled(spy, null, move);
+            device.consentCheck = () -> true;
+
+            assertThat(device.autoConsultNow()).as("move %d", moves.indexOf(move)).isNull();
+            assertThat(spy.urls).as("move %d", moves.indexOf(move)).isEmpty();
+            assertThat(lcd(device)).isEqualTo(KvasirDevice.AUTO_SETTINGS_MOVED);
+        }
+    }
+
+    @Test
     @DisplayName("AN AUTO-EXPLAIN NEVER FOLLOWS A SWITCHED PROVIDER: switched between the consent check and the send, no key goes anywhere")
     void anAutoExplainNeverFollowsASwitchedProvider() {
         // the second measured variant: the provider switched to a hosted
