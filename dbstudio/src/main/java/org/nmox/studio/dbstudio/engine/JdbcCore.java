@@ -48,7 +48,9 @@ import org.openide.util.NbBundle.Messages;
     // chrome (shift-2970): the honest markers an oversize cell carries.
     // {n,number,0} keeps the digits ungrouped, as the concatenation printed them.
     "JdbcCore_cellTruncated={0} \u2026[{1,number,0} chars, truncated]",
-    "JdbcCore_binaryCell=[{0,number,0} bytes]"
+    "JdbcCore_binaryCell=[{0,number,0} bytes]",
+    // 3.14, fourth review: a script stops where a Cancel was sent and never answered
+    "JdbcCore_cancelUnanswered=The server did not answer the Cancel, so nothing after this statement was run."
 })
 final class JdbcCore {
 
@@ -97,8 +99,57 @@ final class JdbcCore {
          * MariaDB. So the executing thread does not leave a statement
          * while a Cancel for it is still being delivered: the kill has
          * been answered by the server before anything else is sent.
+         *
+         * <p><b>For at most {@link #waitMillis}.</b> The second connection
+         * can open and then never answer (a dropped route, a proxy that
+         * holds on), and the wait was then as long as that: measured in
+         * the fourth review, still waiting after 45 seconds with the
+         * statement long over. When the time is up nobody knows whether
+         * the kill has arrived, or will, so the connection is no longer
+         * one to send anything of worth on: {@link #takeUnanswered}.
          */
         private final Object boundary = new Object();
+
+        /** How long the end of a statement waits for a Cancel to be answered. */
+        static final int WAIT_MILLIS = 10_000;
+
+        private final long waitMillis;
+
+        /** The Cancel on its way to the server, or null; guarded by {@link #boundary}. */
+        private Object delivering;
+
+        /** True once a Cancel was sent and no answer to it came; guarded by {@link #boundary}. */
+        private boolean unanswered;
+
+        CancelHook() {
+            this(WAIT_MILLIS);
+        }
+
+        /** With another limit, for the tests of it. */
+        CancelHook(long waitMillis) {
+            this.waitMillis = waitMillis;
+        }
+
+        /**
+         * Whether a Cancel was sent and never answered since this was last
+         * asked. It may still reach the server and interrupt whatever this
+         * connection runs then, so the backend that owns the connection
+         * closes it.
+         */
+        boolean takeUnanswered() {
+            synchronized (boundary) {
+                boolean was = unanswered;
+                unanswered = false;
+                return was;
+            }
+        }
+
+        /** The same question, leaving the answer for {@link #takeUnanswered}. */
+        boolean unanswered() {
+            synchronized (boundary) {
+                return unanswered;
+            }
+        }
 
         /**
          * True from a {@link #cancel()} until the next {@link #arm()}.
@@ -128,11 +179,30 @@ final class JdbcCore {
         /**
          * The executing thread: the statement has come back. Waits out a
          * Cancel that is still being delivered ({@link #boundary}), so
-         * that what is sent next cannot be what it kills.
+         * that what is sent next cannot be what it kills, and gives up on
+         * one that is not answered in time.
          */
         void unpark() {
+            boolean interrupted = false;
             synchronized (boundary) {
                 inFlight = null;
+                long until = System.nanoTime() + waitMillis * 1_000_000L;
+                while (delivering != null) {
+                    long left = (until - System.nanoTime()) / 1_000_000L;
+                    if (left <= 0) {
+                        delivering = null;
+                        unanswered = true;
+                        break;
+                    }
+                    try {
+                        boundary.wait(left);
+                    } catch (InterruptedException e) {
+                        interrupted = true; // the kill is no less on its way
+                    }
+                }
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
             }
         }
 
@@ -140,21 +210,55 @@ final class JdbcCore {
          * Cancels the statement currently executing, if any; a no-op
          * otherwise. It never takes the backend's monitor, so it can fire
          * while the running script holds that; the lock it does take is
-         * its own, and the executing thread holds it only for the instant
-         * a statement begins or ends.
+         * its own, and neither thread holds it while it waits. One Cancel
+         * is under way at a time: a second press while the first is not
+         * answered has nothing to add to it.
          */
         void cancel() {
             cancelRequested = true;
+            Statement running;
+            Object mine = new Object();
             synchronized (boundary) {
-                Statement running = inFlight;
-                if (running != null) {
-                    try {
-                        running.cancel();
-                    } catch (SQLException | RuntimeException e) {
-                        LOG.log(Level.FINE, "cancel failed", e);
+                running = inFlight;
+                if (running == null || delivering != null) {
+                    return;
+                }
+                delivering = mine;
+            }
+            boolean answered = false;
+            try {
+                running.cancel();
+                answered = true;
+            } catch (SQLException | RuntimeException e) {
+                answered = neverSentOrAnswered(e);
+                LOG.log(Level.FINE, "cancel failed", e);
+            } finally {
+                synchronized (boundary) {
+                    if (delivering == mine) { // else the statement has given up on it, and said so
+                        delivering = null;
+                        unanswered |= !answered;
+                        boundary.notifyAll();
                     }
                 }
             }
+        }
+
+        /**
+         * Whether a Cancel that failed leaves nothing on its way: the
+         * second connection was refused, or the server answered with an
+         * error of its own (too many connections). Anything else, a
+         * silence above all, may have been sent.
+         */
+        private static boolean neverSentOrAnswered(Throwable failure) {
+            Throwable cause = failure;
+            for (int depth = 0; cause != null && depth < 16; depth++) {
+                if (cause instanceof java.net.ConnectException
+                        || cause instanceof SQLException sql && sql.getErrorCode() > 0) {
+                    return true;
+                }
+                cause = cause.getCause();
+            }
+            return false;
         }
     }
 
@@ -1266,6 +1370,11 @@ final class JdbcCore {
             results.add(executeOne(connection, statement, rowLimit, hook).onSession(session.now()));
             if (!LaterStatements.isOne(statement)) {
                 session.moveOn();
+            }
+            if (hook.unanswered()) {
+                // the kill may yet arrive, and would end the next statement instead
+                results.add(errorResult(statement, 0, Bundle.JdbcCore_cancelUnanswered()));
+                break;
             }
         }
         return results;

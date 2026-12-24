@@ -157,14 +157,17 @@ public final class DbClient implements DbBackend {
         try {
             Class.forName(spec.engine().driverClass());
             connection = DriverManager.getConnection(urlWithConnectTimeout(), credentials());
+            if (isMySqlFamily()) {
+                // the limit in the URL is for the connection a Cancel opens (connectionUrl);
+                // a statement of the user's own may take as long as it takes
+                connection.setNetworkTimeout(Runnable::run, 0);
+            }
             liveConnection = connection;
             movedOnFrom.clear();
             session = SessionIds.next(); // another dial is another session, whatever it is called
             return null;
         } catch (Exception e) {
-            connection = null;
-            liveConnection = null;
-            session = SessionIds.NONE;
+            dropConnection();
             return MissingPassword.explain(spec, password, humanize(e));
         }
     }
@@ -299,7 +302,8 @@ public final class DbClient implements DbBackend {
         }
         JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements,
                 writtenForBackslashEscapes, cancelHook, cancelled);
-        if (!ran.connectionSuspect()) {
+        boolean cancelUnanswered = cancelHook.takeUnanswered(); // it may yet land in whatever runs next here
+        if (!ran.connectionSuspect() && !cancelUnanswered) {
             return ran.outcome();
         }
         dropConnection();
@@ -429,7 +433,14 @@ public final class DbClient implements DbBackend {
         // every result says which dial read it, and since which statement: a
         // grid is edited on that dial only, and only while its names still
         // mean what they meant (LaterStatements)
-        return JdbcCore.runStatements(connection, spec.engine(), statements, rowLimit, cancelHook, sessionNumber);
+        results = JdbcCore.runStatements(connection, spec.engine(), statements, rowLimit, cancelHook, sessionNumber);
+        if (cancelHook.takeUnanswered()) {
+            dropConnection();
+            QueryResult last = results.remove(results.size() - 1); // the sentence that says the script stopped here
+            results.add(JdbcCore.errorResult(last.statement(), 0,
+                    last.error() + " " + Bundle.DbClient_connectionDropped()));
+        }
+        return results;
     }
 
     /** {@link DbBackend}'s name for {@link #runScript}. */
@@ -490,6 +501,11 @@ public final class DbClient implements DbBackend {
         String url = spec.engine().jdbcUrl(spec);
         return switch (spec.engine()) {
             case MYSQL, MARIADB -> url + "?connectTimeout=" + (CONNECT_TIMEOUT_SECONDS * 1000)
+                    // The driver sends a Cancel as KILL QUERY on a connection of its own, made
+                    // from this URL, and with no limit here waits for its answer for ever, holding
+                    // the statement's lock when the statement is just over (Connector/J 4.0.0,
+                    // read from its bytecode). open() takes the limit off the held connection.
+                    + "&socketTimeout=" + JdbcCore.CancelHook.WAIT_MILLIS
                     + "&sslMode=" + (spec.secure() ? "verify-full" : "disable")
                     // MySQL 8's default plugin (caching_sha2_password) will not take a
                     // password over a plain connection until it has either TLS or the

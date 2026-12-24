@@ -306,8 +306,10 @@ public final class ServicesBackend implements DbBackend {
                     Bundle.ServicesBackend_couldNotOpen(openError)));
             return results;
         }
-        return JdbcCore.runStatements(connection.getJDBCConnection(),
+        results = JdbcCore.runStatements(connection.getJDBCConnection(),
                 statements, rowLimit, cancelHook, session());
+        cancelHook.takeUnanswered(); // the script has said it; the connection is not DB Studio's to close
+        return results;
     }
 
     /**

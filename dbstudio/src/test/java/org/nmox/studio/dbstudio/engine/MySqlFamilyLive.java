@@ -518,14 +518,16 @@ abstract class MySqlFamilyLive {
             seed(client);
             assertThat(holder.open()).isNull();
             assertThat(watcher.open()).isNull();
+            String applies = rows(client, "SELECT connection_id();").get(0).get(0);
             run(holder, "START TRANSACTION; UPDATE plain SET body = 'held' WHERE id = 2;");
             try {
                 java.util.concurrent.Future<ApplyOutcome> applying = pool.submit(() -> client.applyEdits(PLAIN, List.of(
                         "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED 1' WHERE `id` = 1;",
                         "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED 2' WHERE `id` = 2;"), true));
                 long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
-                while (!rows(watcher, "SELECT count(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT';")
-                        .equals(List.of(List.of("1")))) {
+                // this Apply's own wait: someone else on the server may be waiting on a lock too
+                while (!rows(watcher, "SELECT count(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'"
+                        + " AND trx_mysql_thread_id = " + applies + ";").equals(List.of(List.of("1")))) {
                     if (applying.isDone()) {
                         org.junit.jupiter.api.Assertions.fail("Apply came back without waiting: " + applying.get());
                     }
@@ -555,6 +557,122 @@ abstract class MySqlFamilyLive {
             assertThat(client.applyEdits(PLAIN, List.of(
                     "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;"), true).applied())
                     .as("and the same connection applies the next edit: that Cancel is not remembered").isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * In front of the server: everything passes until a client says KILL,
+     * and nothing that client says after that arrives. The connection the
+     * driver opens for a Cancel is then open, and never answered.
+     */
+    private static final class SwallowsKill implements AutoCloseable {
+        private final java.net.ServerSocket door;
+        private final List<java.net.Socket> open = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private volatile boolean swallowed;
+
+        SwallowsKill(int server) throws java.io.IOException {
+            door = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
+            daemon(() -> {
+                while (true) {
+                    java.net.Socket in = door.accept();
+                    java.net.Socket out = new java.net.Socket("127.0.0.1", server);
+                    open.add(in);
+                    open.add(out);
+                    daemon(() -> pump(in, out));
+                    daemon(() -> pump(out, in));
+                }
+            });
+        }
+
+        private static void daemon(java.util.concurrent.Callable<?> work) {
+            Thread t = new Thread(() -> {
+                try {
+                    work.call();
+                } catch (Exception closed) {
+                    // the test is over
+                }
+            }, "proxy");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        private Void pump(java.net.Socket from, java.net.Socket to) throws java.io.IOException {
+            byte[] buffer = new byte[8192];
+            boolean cut = false;
+            int n;
+            while ((n = from.getInputStream().read(buffer)) >= 0) {
+                if (new String(buffer, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1).contains("KILL QUERY")) {
+                    cut = true;
+                    swallowed = true;
+                }
+                if (!cut) {
+                    to.getOutputStream().write(buffer, 0, n);
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public void close() throws java.io.IOException {
+            door.close();
+            for (java.net.Socket socket : open) {
+                socket.close();
+            }
+        }
+    }
+
+    /** The fourth review's {@code Kill killcut}: 45 seconds, and still waiting. */
+    @Test
+    @DisplayName("live: a Cancel whose connection opens and never answers is waited for ten seconds; the edit is rolled back, the connection closed, and its grids are done with")
+    void aCancelThatIsNeverAnsweredIsNotWaitedForForever() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool();
+        String[] hostPort = System.getProperty(property()).split(":");
+        try (SwallowsKill proxy = new SwallowsKill(Integer.parseInt(hostPort[1]));
+             DbClient holder = client(); DbClient watcher = client();
+             DbClient client = new DbClient(new ConnectionSpec("live", "live", engine(), "127.0.0.1",
+                     proxy.door.getLocalPort(), "nmox_live", "root", "", false),
+                     LivePassword.of(property()).toCharArray())) {
+            assertThat(watcher.open()).isNull();
+            seed(watcher);
+            assertThat(holder.open()).isNull();
+            EditSession session = armedForReal(client, "SELECT * FROM plain ORDER BY id;").session();
+            session.edit(0, 1, "EDITED 1");
+            session.edit(1, 1, "EDITED 2");
+            java.lang.reflect.Field held = DbClient.class.getDeclaredField("connection");
+            held.setAccessible(true);
+            assertThat(((Connection) held.get(client)).getNetworkTimeout())
+                    .as("the limit is on the Cancel's connection, not on the user's own statements").isZero();
+            String applies = rows(client, "SELECT connection_id();").get(0).get(0);
+            run(holder, "START TRANSACTION; UPDATE plain SET body = 'held' WHERE id = 2;");
+            java.util.concurrent.Future<ApplyOutcome> applying = pool.submit(
+                    () -> session.applyTo(client, session.statements(engine())));
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+            while (!rows(watcher, "SELECT count(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'"
+                    + " AND trx_mysql_thread_id = " + applies + ";").equals(List.of(List.of("1")))) {
+                assertThat(System.nanoTime()).as("statement 2 comes to wait on the lock").isLessThan(deadline);
+                Thread.sleep(300);
+            }
+
+            long pressed = System.nanoTime();
+            java.util.concurrent.Future<?> cancel = pool.submit(client::cancel);
+            while (!proxy.swallowed) {
+                assertThat(System.nanoTime()).as("the KILL is sent").isLessThan(deadline);
+                Thread.sleep(20);
+            }
+            holder.runConsole("ROLLBACK;", 10); // the statement comes back by itself; the kill never arrives
+
+            ApplyOutcome outcome = applying.get(40, java.util.concurrent.TimeUnit.SECONDS);
+            long waited = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - pressed);
+            System.out.println("[live] after " + waited + " ms: " + outcome);
+            assertThat(outcome).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOTHING_CHANGED,
+                    "Apply was cancelled at statement 2 of 2. " + ROLLED_BACK + DROPPED, true));
+            assertThat(waited).isBetween(9_000L, 25_000L);
+            assertThat(client.isOpen()).isFalse();
+            assertThat(session.stale()).isTrue();
+            cancel.get(20, java.util.concurrent.TimeUnit.SECONDS); // and the thread that pressed it is let go
+            assertThat(rows(watcher, "SELECT id, body FROM plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
         } finally {
             pool.shutdownNow();
         }
