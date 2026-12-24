@@ -78,6 +78,121 @@ class SiteShipsTest {
         assertThat(html).contains("skip-link").contains("lang=\"en\"").contains("id=\"main\"");
     }
 
+    /** An element that carries a key, and holds text only: its tag, its key, its text. */
+    private static final Pattern KEYED =
+            Pattern.compile("<(\\w+)\\b[^>]*\\bdata-i18n=\"([^\"]+)\"[^>]*>([^<]*)</\\1>");
+
+    /**
+     * The seven tools and the nine "Read on" links stayed English while the
+     * rest of the page spoke fifteen languages: {@link #i18nKeysAgree} holds
+     * the keys the markup HAS against the catalogs, and a sentence with no key
+     * at all is in neither set, so the law passed over the two lists a visitor
+     * reads last.
+     * This one starts from the text instead: inside the grid and the list,
+     * whatever a visitor can read sits in an element with a key, a tool's
+     * name aside (API, DB, Contract… are names, the same in every language).
+     * The English catalog says what the markup says, so the page reads the
+     * same before the script runs and after.
+     */
+    @Test
+    @DisplayName("every sentence in the studio grid and every Read on link carries a key, and English is the markup's own text")
+    void gridAndReadOnAreKeyed() throws Exception {
+        String html = Files.readString(SITE.resolve("index.html"));
+        JSONObject english = new JSONObject(Files.readString(SITE.resolve("locales/en.json")));
+
+        String grid = inside(html, "class=\"studio-grid\"", "</section>");
+        List<String> names = new java.util.ArrayList<>();
+        Matcher h3 = Pattern.compile("<h3>([^<]*)</h3>").matcher(grid);
+        while (h3.find()) {
+            names.add(h3.group(1));
+        }
+        assertThat(names).as("the grid's tools, by name").isNotEmpty()
+                .allSatisfy(name -> assertThat(name)
+                        .as("a heading left without a key is a name, one Latin word, the same in every language")
+                        .matches("[A-Z][A-Za-z]+"));
+        List<String> gridKeys = keysOf(grid, english);
+        assertThat(gridKeys).as("one keyed sentence for each tool in the grid")
+                .hasSize(count(grid, "role=\"listitem\"")).hasSameSizeAs(names)
+                .allSatisfy(key -> assertThat(key).startsWith("site.studios."));
+        assertThat(unkeyedText(grid.replaceAll("<h3>[^<]*</h3>", "")))
+                .as("text in the studio grid that no catalog can replace").isEmpty();
+
+        String list = inside(html, "class=\"readon-list\"", "</ul>");
+        List<String> listKeys = keysOf(list, english);
+        assertThat(listKeys).as("one keyed link for each row of Read on").isNotEmpty()
+                .hasSize(count(list, "<li>"))
+                .allSatisfy(key -> assertThat(key).startsWith("site.readon."));
+        assertThat(unkeyedText(list)).as("text in the Read on list that no catalog can replace").isEmpty();
+    }
+
+    /**
+     * {@code applyTranslations} sets {@code textContent}, which replaces
+     * everything inside the element: a key on a {@code <li>} would erase the
+     * link inside it, and a key on a paragraph would erase its
+     * {@code <strong>}. So a key sits on the element that holds the words and
+     * nothing else; on a link that is the {@code <a>}, whose {@code href} is an
+     * attribute and stays.
+     */
+    @Test
+    @DisplayName("a key sits on an element that holds only text, so applying a catalog erases no link and no markup")
+    void aKeyedElementHoldsOnlyText() throws Exception {
+        String html = Files.readString(SITE.resolve("index.html"));
+        JSONObject english = new JSONObject(Files.readString(SITE.resolve("locales/en.json")));
+        Matcher open = Pattern.compile("<(\\w+)\\b[^>]*\\bdata-i18n=\"([^\"]+)\"[^>]*>").matcher(html);
+        List<String> erased = new java.util.ArrayList<>();
+        int keyed = 0;
+        while (open.find()) {
+            keyed++;
+            int next = Math.max(open.end(), html.indexOf('<', open.end()));
+            if (!html.startsWith("</" + open.group(1) + ">", next)) {
+                erased.add(open.group(2) + " is on a <" + open.group(1) + "> that holds "
+                        + html.substring(next, Math.min(html.length(), next + 40)));
+            }
+        }
+        assertThat(keyed).as("keyed elements on the page, one at least for each key the catalog answers")
+                .isGreaterThanOrEqualTo(english.length());
+        assertThat(erased).as("a keyed element whose children the catalog's text would replace").isEmpty();
+        assertThat(html).as("a Read on link keeps its address beside its key")
+                .containsPattern("<a href=\"https://[^\"]+\" data-i18n=\"site\\.readon\\.[a-z]+\">");
+    }
+
+    /** What lies inside the element whose opening tag carries {@code marker}, up to {@code close}. */
+    private static String inside(String html, String marker, String close) {
+        int at = html.indexOf(marker);
+        assertThat(at).as("the page has an element with %s", marker).isGreaterThanOrEqualTo(0);
+        int from = html.indexOf('>', at) + 1;
+        int to = html.indexOf(close, from);
+        assertThat(to).as("%s closes", marker).isGreaterThan(from);
+        return html.substring(from, to);
+    }
+
+    /** The keys of a block's keyed elements, each held to the English catalog's value on the way. */
+    private static List<String> keysOf(String block, JSONObject english) {
+        List<String> keys = new java.util.ArrayList<>();
+        Matcher m = KEYED.matcher(block);
+        while (m.find()) {
+            keys.add(m.group(2));
+            assertThat(english.optString(m.group(2)))
+                    .as("en.json's %s is the text the markup shows before the script runs", m.group(2))
+                    .isEqualTo(m.group(3).strip().replaceAll("\\s+", " "));
+        }
+        assertThat(keys).as("a key used twice in one list").doesNotHaveDuplicates();
+        return keys;
+    }
+
+    /** The text a block still shows once its keyed elements are taken out: nothing, when all of it is keyed. */
+    private static String unkeyedText(String block) {
+        return KEYED.matcher(block).replaceAll("").replaceAll("<[^>]+>", " ").strip();
+    }
+
+    private static int count(String text, String part) {
+        int n = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length())) {
+            n++;
+        }
+        return n;
+    }
+
     /** Every catalog the site ships, by language tag, from the directory. */
     private static java.util.List<String> locales() throws Exception {
         try (java.util.stream.Stream<java.nio.file.Path> s =
