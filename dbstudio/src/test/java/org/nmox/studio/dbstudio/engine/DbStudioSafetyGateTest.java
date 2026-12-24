@@ -3,6 +3,7 @@ package org.nmox.studio.dbstudio.engine;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -113,6 +114,20 @@ class DbStudioSafetyGateTest {
         String cancel = src.substring(c, src.indexOf("\n    }", c));
         assertThat(cancel).as("Cancel reaches the backend that is running, whatever the tree now selects")
                 .contains("runningSpec != null ? runningSpec : activeSpec()").contains("backend::cancel");
+
+        // and what the backend cancels is the hook Apply's statements are parked on. For DbClient
+        // the three live cancelDuringALockWaitRollsBack tests time out without it; nothing runs
+        // a Services connection against a lock, so the wiring is read here for both.
+        for (String name : List.of("DbClient", "ServicesBackend")) {
+            String backend = read("src/main/java/org/nmox/studio/dbstudio/engine/" + name + ".java");
+            int a = backend.indexOf("public synchronized ApplyOutcome applyEdits(");
+            assertThat(a).as(name).isPositive();
+            String apply = backend.substring(a, backend.indexOf("\n    }", a));
+            assertThat(apply).as(name + " hands Apply the hook its own cancel() fires")
+                    .contains("writtenForBackslashEscapes, cancelHook);");
+            int k = backend.indexOf("public void cancel() {");
+            assertThat(backend.substring(k, backend.indexOf("\n    }", k))).as(name).contains("cancelHook.cancel();");
+        }
     }
 
     @Test
