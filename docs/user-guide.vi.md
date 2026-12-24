@@ -286,7 +286,7 @@ Ghép các Web Component thật từ những mảnh có kiểu khớp vào nhau,
 
 ### Studio API (⌥⌘8)
 
-Bộ sưu tập, yêu cầu, môi trường với `{{biến}}` và các bài kiểm thử, lưu trong `.nmoxapi.json` — còn bí mật thì chỉ nằm trong chùm khóa, không bao giờ trong tệp ấy. Mỗi phản hồi được chấm một điểm an toàn từ chính các tiêu đề của nó. Nhập từ curl, `.http`, OpenAPI, Postman, Insomnia và HAR; xuất ra `.http`, và chép thành curl hoặc thành `fetch`, với các biến đã được thay sẵn.
+Bộ sưu tập, yêu cầu, môi trường với `{{biến}}` và các bài kiểm thử, lưu trong `.nmoxapi.json` — thông tin xác thực Bearer hoặc Basic của một yêu cầu được giữ trong chùm khóa, không nằm trong tệp ấy; còn giá trị của một biến thì nằm trong tệp. Mỗi phản hồi được chấm một điểm an toàn từ chính các tiêu đề của nó. Nhập từ curl, `.http`, OpenAPI, Postman, Insomnia và HAR; xuất ra `.http`, và chép thành curl hoặc thành `fetch`, với các biến đã được thay sẵn.
 
 ### Studio cơ sở dữ liệu (⌥⌘7)
 
@@ -437,7 +437,7 @@ Một cột thứ tư liệt kê sáu động tác đầu tiên — mở một d
 
 ### Ba câu trả lời của trình đơn Trợ giúp
 
-**Có gì mới…** đưa ra ghi chú của bản bạn đang chạy, gói ngay trong bản dựng; lần khởi động đầu sau một lần cập nhật, nó tự mở với những bản mà máy bạn chưa từng thấy. **Báo cáo sự cố…** soạn một bản báo gồm môi trường của bạn và bốn mươi dòng nhật ký cuối, đã che bớt — thư mục nhà của bạn thành `~`, tên đăng nhập thành `<user>`, thứ gì trông như một bí mật thành `[redacted]` —; bạn sửa lại, rồi **Mở trên GitHub** điền sẵn một phiếu mà chính bạn gửi đi, hoặc bạn sao chép nó. Sản phẩm không bao giờ tự mình gửi gì cả. **Phím tắt bàn phím…** liệt kê mọi phím tắt của NMOX trong hồ sơ đang dùng, cùng các phím toàn cục (các cửa ⌥⌘K / ⇧⌘N / ⇧⌘L của trang Chào mừng), đọc từ sơ đồ phím đang chạy, nên nó không thể lệch khỏi những gì trình đơn làm.
+**Có gì mới…** đưa ra ghi chú của bản bạn đang chạy, gói ngay trong bản dựng; lần khởi động đầu sau một lần cập nhật, nó tự mở với những bản mà máy bạn chưa từng thấy. **Báo cáo sự cố…** soạn một bản báo gồm môi trường của bạn và bốn mươi dòng nhật ký cuối, đã che bớt — thư mục nhà của bạn thành `~`, tên đăng nhập thành `<user>`, thứ gì trông như một bí mật thành `[redacted]` —; bạn sửa lại, rồi **Mở trên GitHub** điền sẵn một phiếu mà chính bạn gửi đi, hoặc bạn sao chép nó. Sản phẩm không bao giờ tự mình gửi gì cả. **Phím tắt bàn phím…** liệt kê mọi phím tắt của NMOX trong hồ sơ đang dùng, cùng các phím toàn cục (các cửa ⌥⌘K / ⇧⌘N / ⇧⌘L của trang Chào mừng), đọc từ sơ đồ phím đang chạy, nên nó không thể lệch khỏi những gì trình đơn làm. **Đặt câu hỏi…** mở trang câu hỏi của dự án trong trình duyệt của bạn; bản thân ứng dụng không gửi gì đi.
 
 <a id="12-when-somethings-wrong"></a>
 ## 12. Khi có gì đó không ổn

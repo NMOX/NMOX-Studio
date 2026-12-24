@@ -370,20 +370,38 @@ if [ "$PROBE_OK" = "0" ]; then
     fi
     exec /bin/sh "$RES/bin/nmoxstudio" -J-Xdock:name="NMOX Studio" "$@"
 fi
+# The bundled runtime is built for ONE processor, and a Mac with another
+# cannot run it. That is not Gatekeeper's doing, and until 3.14.0 it was
+# blamed on Gatekeeper: every download carries the quarantine attribute,
+# so an Intel Mac was told to right-click an app that could never start
+# this way. The processor is asked first, and the runtime's own file says
+# what it was built for.
+MACHINE=$(uname -m)
+WRONG_PROCESSOR=no
+case "$(file "$RES/jre/bin/java" 2>/dev/null)" in
+    *"$MACHINE"*) ;;
+    *executable*) WRONG_PROCESSOR=yes ;;
+esac
 # A quarantined bundle is the common cause of a hung/blocked probe -
 # name the actual fix instead of blaming a missing JDK.
 APP=$(cd "$DIR/../.." && pwd)
-if xattr -p com.apple.quarantine "$APP" >/dev/null 2>&1; then
+if [ "$WRONG_PROCESSOR" = no ] && xattr -p com.apple.quarantine "$APP" >/dev/null 2>&1; then
     osascript -e 'display dialog "macOS Gatekeeper has quarantined NMOX Studio, which blocks its bundled Java runtime from starting.\n\nFix (one time): right-click NMOX Studio in Applications and choose Open - or run:\n\nxattr -d com.apple.quarantine \"/Applications/NMOX Studio.app\"" buttons {"OK"} default button 1 with title "NMOX Studio" with icon caution' >/dev/null 2>&1 || true
     exit 1
 fi
-JDK=$(/usr/libexec/java_home -v 21+ 2>/dev/null || true)
+# nmox_java_home_cmd: the same seam etc/nmoxstudio.conf has, so the branches
+# below can be run where no Mac has the Java (or the lack of one) they need
+JDK=$("${nmox_java_home_cmd:-/usr/libexec/java_home}" -v 21+ 2>/dev/null || true)
 if [ -n "$JDK" ]; then
     if [ "$FROM_TERMINAL" = yes ]; then
         nohup /bin/sh "$RES/bin/nmoxstudio" --jdkhome "$JDK" -J-Xdock:name="NMOX Studio" "$@" </dev/null >/dev/null 2>&1 &
         nmox_finish
     fi
     exec /bin/sh "$RES/bin/nmoxstudio" --jdkhome "$JDK" -J-Xdock:name="NMOX Studio" "$@"
+fi
+if [ "$WRONG_PROCESSOR" = yes ]; then
+    osascript -e 'display dialog "This copy of NMOX Studio is built for Apple silicon, and its bundled Java runtime cannot run on this Mac'"'"'s processor ('"$MACHINE"').\n\nIt can start on a Java 21 or newer of your own instead: install one built for this Mac (for example Temurin, from adoptium.net) and open NMOX Studio again." buttons {"OK"} default button "OK" with icon stop with title "NMOX Studio"' >/dev/null 2>&1 || echo "NMOX Studio: this copy is built for Apple silicon and its bundled Java runtime cannot run on this processor ($MACHINE). Install a Java 21 or newer built for this Mac and open it again." >&2
+    exit 1
 fi
 osascript -e 'display dialog "NMOX Studio could not start its bundled Java runtime on this machine, and no Java 21+ installation was found.\n\nInstall a JDK 21 or newer (for example Temurin from adoptium.net) and launch again." buttons {"OK"} default button 1 with title "NMOX Studio" with icon caution' >/dev/null 2>&1 || true
 exit 1

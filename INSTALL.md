@@ -4,6 +4,25 @@ NMOX Studio runs on macOS, Windows and Linux. **The installers bundle
 their own Java runtime — you do not need a JDK installed.** That covers
 the `.dmg`, the `-setup.exe`, the `.deb` and the `.tar.gz`.
 
+| | Installer | Processor | Download |
+|---|---|---|---|
+| macOS 11 or newer | `.dmg`, or the Homebrew cask | Apple silicon | 293 MB |
+| Windows 10 or newer | `-setup.exe` | x64 | 207 MB |
+| Linux | `.deb` | x86-64 | 225 MB |
+| Linux | `.tar.gz` | x86-64 | 278 MB |
+| Any of them | `-portable.zip`, with your own Java 21+ | whatever your Java runs on | 160 MB |
+
+Sizes are release 3.13.4's. The bundled runtime is built for one
+processor: on an Intel Mac or an arm64 Linux machine, use the portable
+zip. That path is not tested on every release, and the built-in Browser
+needs JavaFX, which a plain JDK does not carry.
+
+**Releases 3.13.4 and earlier, on macOS and Linux:** the installed app
+looked for a Java 21 on the machine before it reached its own, and
+refused to start without one. 3.14.0 fixes it. If an older release
+answers *NMOX Studio requires Java 21 or newer, and none was found*,
+install the current one.
+
 The one exception is `-portable.zip`, which is deliberately
 bring-your-own-Java and needs **Java 21 or newer** (set `JAVA_HOME`, have
 `java` on the PATH, or pass `--jdkhome /path/to/jdk` at launch).
@@ -92,6 +111,25 @@ extract anywhere and run `bin/nmoxstudio` (macOS/Linux) or
 This is the **one artifact that does not bundle a Java runtime** — it
 needs Java 21+ on the machine. Every other download brings its own.
 
+## Removing it
+
+- **Homebrew:** `brew uninstall --cask --zap nmox-studio` removes the app,
+  its settings and its caches.
+- **macOS, from the DMG:** move **NMOX Studio** from Applications to the
+  Trash.
+- **Windows:** Settings ▸ Apps ▸ Installed apps ▸ NMOX Studio ▸ Uninstall.
+- **Debian/Ubuntu:** `sudo apt remove nmox-studio`.
+- **tar.gz or portable zip:** delete the extracted folder.
+
+What stays, because it is yours: `~/.nmox/` (your devices, templates and
+learning spaces), the settings folder named under
+[Troubleshooting](#troubleshooting) unless Homebrew's `--zap` removed it,
+the secrets you saved in the operating system's keychain, the list of
+folders you trusted (in Java's per-user preferences, under
+`org/nmox/studio`), and the files the studios wrote beside your projects
+(`.nmoxrack.json`, `.nmoxapi.json` and their kin). Delete those by hand
+for a machine with no trace.
+
 ## Verifying what you downloaded
 
 Two checks, because they answer different questions: GPG for *are these the
@@ -126,4 +164,4 @@ release.
   locations automatically.
 - **Settings location** — user data lives under
   `~/Library/Application Support/nmoxstudio` (macOS),
-  `%LOCALAPPDATA%\nmoxstudio` (Windows), `~/.nmoxstudio` (Linux).
+  `%APPDATA%\nmoxstudio` (Windows), `~/.nmoxstudio` (Linux).

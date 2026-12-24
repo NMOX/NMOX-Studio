@@ -30,16 +30,27 @@ class GitTrustNoticeTest {
     private final List<File> shown = new ArrayList<>();
     private final List<Runnable> clicks = new ArrayList<>();
     private final List<File> asked = new ArrayList<>();
+    /** What the notice was told waits besides git, one entry per notice shown. */
+    private final List<List<String>> named = new ArrayList<>();
+    /** The folders the editor's answer was asked about, in order. */
+    private final List<File> lookedIn = new ArrayList<>();
+    private List<String> intelligence = List.of();
 
     @BeforeEach
     void freshSession() {
         TrustNotices.forgetForTest();
         GitChip.trusted = folder -> false;
+        GitStatusLine.alsoWaiting = (root, aimed) -> {
+            lookedIn.add(root);
+            lookedIn.add(aimed);
+            return intelligence;
+        };
     }
 
     @AfterEach
     void theRealQuestionAgain() {
         GitChip.trusted = WorkspaceTrust::gitMayRun;
+        GitStatusLine.alsoWaiting = TrustWaiters::all;
         System.clearProperty("nmox.shots.dir");
     }
 
@@ -51,10 +62,52 @@ class GitTrustNoticeTest {
     }
 
     private boolean announce(GitChip chip) {
-        return GitStatusLine.announceWaiting(chip, (root, click) -> {
+        return GitStatusLine.announceWaiting(chip, (root, waiting, click) -> {
             shown.add(root);
+            named.add(waiting);
             clicks.add(click);
         }, asked::add);
+    }
+
+    @Test
+    @DisplayName("the one notice names the code intelligence that waits with git, asked of the root and the aimed project")
+    void theNoticeNamesWhatElseWaits() throws Exception {
+        File repo = repo("typed");
+        File app = new File(repo, "packages/app");
+        Files.createDirectories(app.toPath());
+        intelligence = List.of("TypeScript / JavaScript", "ESLint (JS / TS)");
+        GitChip chip = new GitChip();
+        chip.aim(app);
+
+        assertThat(announce(chip)).isTrue();
+        assertThat(named).containsExactly(List.of("TypeScript / JavaScript", "ESLint (JS / TS)"));
+        assertThat(lookedIn).as("the repository, and the project aimed inside it").containsExactly(repo, app);
+
+        assertThat(announce(chip)).as("once per folder: the second aim shows nothing").isFalse();
+        assertThat(lookedIn).as("and reads nothing: the folder is looked in only for a notice that will be shown")
+                .hasSize(2);
+    }
+
+    @Test
+    @DisplayName("the notice says git alone when nothing else waits, and git with the languages by name when they do")
+    void theWordsFollowWhatWaits() throws Exception {
+        File repo = repo("worded");
+
+        String[] alone = GitStatusLine.noticeText(repo, List.of());
+        assertThat(alone[0]).isEqualTo(Bundle.GitStatusLine_trustNoticeTitle());
+        assertThat(alone[1]).isEqualTo(Bundle.GitStatusLine_trustNoticeDetail("worded"));
+
+        String[] both = GitStatusLine.noticeText(repo, List.of("TypeScript / JavaScript", "Rust"));
+        assertThat(both[0]).isEqualTo(Bundle.GitStatusLine_trustNoticeTitleBoth())
+                .contains("Git").contains("code intelligence");
+        assertThat(both[1]).contains("worded").contains("TypeScript / JavaScript, Rust")
+                .contains("hover").contains("change count");
+    }
+
+    @Test
+    @DisplayName("with no editor to ask, nothing else is named: the lookup has no provider in this module")
+    void withoutAnEditorNothingElseIsNamed() throws Exception {
+        assertThat(TrustWaiters.all(repo("bare"), null)).isEmpty();
     }
 
     @Test

@@ -140,31 +140,18 @@ public final class HttpFileCodec {
     /** Same Authorization lift as the curl import — secrets go keychain-side. */
     private static void liftOrAdd(ApiModel.Request r, String name, String value,
             List<String> notes) {
-        if ("Authorization".equalsIgnoreCase(name)) {
-            if (value.regionMatches(true, 0, "Bearer ", 0, 7)) {
-                r.authType = AuthType.BEARER;
-                r.authToken = value.substring(7).trim();
+        if (AuthorizationHeader.is(name)) {
+            // the dialect allows both raw base64 AND "Basic user pass"
+            if (value.regionMatches(true, 0, "Basic ", 0, 6)
+                    && value.substring(6).trim().contains(" ")) {
+                r.authType = AuthType.BASIC;
+                r.authToken = value.substring(6).trim().replaceFirst("\\s+", ":");
                 return;
             }
-            if (value.regionMatches(true, 0, "Basic ", 0, 6)) {
-                String rest = value.substring(6).trim();
-                // the dialect allows both raw base64 AND "Basic user pass"
-                if (rest.contains(" ")) {
-                    r.authType = AuthType.BASIC;
-                    r.authToken = rest.replaceFirst("\\s+", ":");
-                    return;
-                }
-                try {
-                    String decoded = new String(java.util.Base64.getDecoder().decode(rest),
-                            java.nio.charset.StandardCharsets.UTF_8);
-                    if (decoded.contains(":")) {
-                        r.authType = AuthType.BASIC;
-                        r.authToken = decoded;
-                        return;
-                    }
-                } catch (IllegalArgumentException notBase64) {
-                    // fall through: may be a {{var}} — keep as a header
-                }
+            // everything else is the shared lift; what it refuses (a
+            // {{var}}, an opaque scheme) stays a header, with the note
+            if (AuthorizationHeader.lift(r, value)) {
+                return;
             }
             notes.add(Bundle.HttpFileCodec_authorizationKept());
         }

@@ -50,15 +50,19 @@ Un dossier compte comme un projet s’il contient un `package.json`, un `Cargo.t
 Trois choses se produisent quand vous ouvrez un projet :
 
 - Le **Studio de projet**, à gauche, montre vos fichiers.
-- La barre d’état, en bas, montre votre branche git et le nombre de fichiers modifiés.
+- La barre d’état, en bas, montre votre branche git. Le nombre de fichiers modifiés s’y ajoute une fois le dossier approuvé, car les compter exécute git.
 - Le **Rack de tâches** est préparé pour le genre de projet que c’est. Un projet Vite reçoit une console Vite, un projet Cargo reçoit des voies pour exécuter, déboguer et tester, et ainsi de suite.
+
+Si le dossier est un dépôt git que vous n’avez pas encore approuvé, une notification dit ce qui attend que vous le fassiez : le nombre de fichiers modifiés, ainsi que le survol, la complétion et l’accès à la définition pour les langages dont les serveurs exécutent le code du projet. Cliquez sur la notification pour décider.
+
+Le survol, la complétion et l’accès à la définition viennent de serveurs de langage, que NMOX Studio n’embarque pas. Pour TypeScript et JavaScript, c’est une seule installation : la première fois que vous ouvrez un fichier `.ts` ou `.js` sans lui, une notification nomme `typescript-language-server`, et un clic l’installe avec npm, avec le serveur d’ESLint quand le projet a une configuration ESLint. (Sans npm dans votre PATH, le clic copie la commande.) Les fichiers ouverts reçoivent leur intelligence à la fin de l’installation ; vous n’avez pas à les rouvrir. Un projet où TypeScript 7 est installé utilise son propre compilateur et n’a besoin de rien d’autre.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. L’exécuter (une minute)
 
 Appuyez sur **▶** dans la barre d’outils, ou sur F6. Il exécute votre projet comme ses outils l’exécutent : le script `dev`, `start` ou `serve` de `package.json`, `cargo run`, `go run`. Il utilise le gestionnaire de paquets de votre projet : npm, pnpm ou yarn, ou bun pour un projet Bun.
 
-La première fois que vous exécutez quoi que ce soit dans un projet, NMOX Studio vous demande si vous faites confiance au dossier. Un projet que vous n’avez pas approuvé n’exécute rien de son propre code : ni scripts, ni compilations, ni tests. Pour votre propre code, cliquez sur **Approuver l’espace de travail**.
+NMOX Studio vous demande si vous faites confiance à un dossier quand vous cliquez sur cette notification, ou la première fois que vous y exécutez quoi que ce soit. Un projet que vous n’avez pas approuvé n’exécute rien de son propre code : ni scripts, ni compilations, ni tests, et pas davantage git ou un serveur de langage, puisque tous deux exécutent ce que le projet désigne. Pour votre propre code, cliquez sur **Approuver l’espace de travail**.
 
 Si votre projet est un serveur de développement, son adresse apparaît dans la barre d’état à côté d’un symbole **⇄**, et la page s’ouvre dans l’onglet **Navigateur web**. Modifiez un fichier et enregistrez : la page se recharge.
 

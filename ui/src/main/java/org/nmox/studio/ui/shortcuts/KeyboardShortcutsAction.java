@@ -34,7 +34,7 @@ import org.openide.util.Utilities;
  */
 @ActionID(category = "Help", id = "org.nmox.studio.ui.shortcuts.KeyboardShortcutsAction")
 @ActionRegistration(displayName = "#CTL_KeyboardShortcutsAction", lazy = true)
-@ActionReference(path = "Menu/Help", position = 228)
+@ActionReference(path = "Menu/Help", position = 229)
 @Messages({
     "CTL_KeyboardShortcutsAction=Keyboard Shortcuts…",
     "KeyboardShortcutsAction_colShortcut=Shortcut",

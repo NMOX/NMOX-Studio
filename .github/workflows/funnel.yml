@@ -1,0 +1,81 @@
+name: Funnel
+
+# Once a day, writes down how far people got: scripts/funnel-snapshot.sh
+# takes one line of JSON (stars, downloads per kind of installer summed over
+# every release, fetches of the update catalog, and the repository's traffic
+# when the token may read it) and this keeps it as funnel.jsonl on the
+# `metrics` branch. scripts/funnel-report.sh reads it back.
+#
+# The product sends nothing home, so these are the only numbers there are,
+# and GitHub forgets the traffic half after fourteen days. Nothing kept them
+# before 3.14.0: the day the product is first shown to people would have
+# been unreadable a month later.
+#
+# What is PUBLIC here, and whose decision it is. The metrics branch can be
+# read by anyone, like the rest of the repository. With the workflow's own
+# token a line holds only what is public already (stars, download counts).
+# Traffic (views, visitors, referrers, the pages read) needs a token that
+# may read repository administration; the owner stores one as the secret
+# FUNNEL_TOKEN if the owner wants those numbers kept, and storing it is
+# what makes them public. Without the secret the line says so
+# (`traffic_refused`) and the run is green.
+#
+# Informational: on demand and daily, never on a pull request or a push, so
+# it cannot be made a required check and no release waits for it. It writes
+# to one branch, `metrics`, and to nothing else.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: funnel
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    name: keep today's line
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # The branch as it stands, or the start of one: an orphan, so the
+      # numbers never carry the source tree's history and the source tree
+      # never carries the numbers.
+      - name: The metrics branch, or the start of one
+        run: |
+          set -euo pipefail
+          if git fetch --depth=1 origin metrics; then
+            git worktree add --detach "$RUNNER_TEMP/metrics" FETCH_HEAD
+          else
+            git worktree add --orphan -b metrics "$RUNNER_TEMP/metrics"
+          fi
+
+      - name: Take today's line
+        env:
+          GH_TOKEN: ${{ secrets.FUNNEL_TOKEN || github.token }}
+        run: scripts/funnel-snapshot.sh --into "$RUNNER_TEMP/metrics/funnel.jsonl"
+
+      - name: Keep it
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/metrics"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add funnel.jsonl
+          git commit -q -m "funnel: $(date -u +%Y-%m-%d)"
+          git push origin HEAD:refs/heads/metrics
+
+      - name: What the lines say
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/metrics/funnel.jsonl" ]; then
+            { echo '```'; scripts/funnel-report.sh "$RUNNER_TEMP/metrics/funnel.jsonl"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No line was kept: read the steps above." >> "$GITHUB_STEP_SUMMARY"
+          fi

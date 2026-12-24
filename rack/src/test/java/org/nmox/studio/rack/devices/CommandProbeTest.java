@@ -22,6 +22,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisabledOnOs(OS.WINDOWS) // relies on POSIX printf
 class CommandProbeTest {
 
+    /** A folder to probe in; these three promises are about a probe that RUNS, so it is trusted. */
+    private static final java.io.File HERE = new java.io.File(System.getProperty("java.io.tmpdir"));
+
+    private java.util.function.Predicate<java.io.File> trustedBefore;
+
+    @org.junit.jupiter.api.BeforeEach
+    void trusted() {
+        trustedBefore = CommandProbe.trusted;
+        CommandProbe.trusted = dir -> true;
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restore() {
+        CommandProbe.trusted = trustedBefore;
+    }
+
     @Test
     @DisplayName("Delivers output line by line, then the exit code")
     void deliversLinesThenExit() throws Exception {
@@ -29,7 +45,7 @@ class CommandProbeTest {
         AtomicInteger exit = new AtomicInteger(Integer.MIN_VALUE);
         CountDownLatch done = new CountDownLatch(1);
 
-        CommandProbe.run(null, List.of("printf", "one\\ntwo\\n"),
+        CommandProbe.run(HERE, List.of("printf", "one\\ntwo\\n"),
                 lines::add, code -> {
                     exit.set(code);
                     done.countDown();
@@ -48,7 +64,7 @@ class CommandProbeTest {
         AtomicInteger exit = new AtomicInteger(Integer.MIN_VALUE);
         CountDownLatch done = new CountDownLatch(1);
 
-        CommandProbe.run(null, List.of("printf", "boom\\nsafe\\n"),
+        CommandProbe.run(HERE, List.of("printf", "boom\\nsafe\\n"),
                 line -> {
                     delivered.add(line);
                     if ("boom".equals(line)) {
@@ -74,7 +90,7 @@ class CommandProbeTest {
         AtomicInteger exit = new AtomicInteger(Integer.MIN_VALUE);
         CountDownLatch done = new CountDownLatch(1);
 
-        CommandProbe.run(null, List.of("nmox-definitely-not-a-real-binary-xyz"),
+        CommandProbe.run(HERE, List.of("nmox-definitely-not-a-real-binary-xyz"),
                 line -> {
                 }, code -> {
                     exit.set(code);

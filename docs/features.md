@@ -541,9 +541,11 @@ response time, body contains, JSON path, header present) that turn a
 probe into a check. The workspace persists as `.nmoxapi.json` beside the
 project. **Import what you already have**: curl commands, `.http`/`.rest`
 files, OpenAPI 3 specs (JSON or YAML), **Postman Collections**, and **HAR captures**
-from the browser's Network tab — with every secret routed to the OS
-keychain at the border (captured cookies and opaque credentials are
-dropped and counted, never written to a committable file) — and export
+from the browser's Network tab — with Bearer and Basic credentials routed
+to the OS keychain at the border (captured cookies and opaque recorded
+credentials are dropped and counted), and an import report that names
+whatever did not cross whole and every credential-named variable that
+now sits in the file — and export
 any collection back out as a `.http` file. See the
 [migration tutorial](tutorials/migrating-from-postman.md).
 

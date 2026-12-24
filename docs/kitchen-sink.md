@@ -497,8 +497,9 @@ Both flows earn **their own consent, per provider** (a dialog that
 names the vendor and exactly what is sent and what never leaves the
 machine) and need that provider's API key (keychain-only, or
 `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY`). No key, no
-consent, offline? The LCD says so honestly; nothing phones home without
-the button press. Fast/Deep picks the model in the provider's own pair,
+consent, offline? The LCD says so honestly; nothing is sent before that
+consent, and after it a KVASIR device you cabled to a failing run explains
+the failure without another press: the cable is the instruction. Fast/Deep picks the model in the provider's own pair,
 fixed per conversation so the transcript never lies about who answered.
 
 ## 21. Angular, first-class

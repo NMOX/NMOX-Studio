@@ -54,7 +54,8 @@ Kolumny macOS używają symboli z paska menu (⌃ Control, ⌥ Option, ⇧ Shift
 | Skopiuj jego ścieżkę względną | ⇧⌥⌘C | Edycja ▸ Kopiuj ścieżkę względną (bez skrótu) | Ctrl+K Ctrl+Shift+Alt+C | Edycja ▸ Kopiuj ścieżkę względną (bez skrótu) |
 | Panel problemów | ⇧⌘M | **⌘6** — Elementy do zrobienia (⇧⌘M przełącza tu zakładkę) | Ctrl+Shift+M | **Ctrl+6** |
 | Przełącz pułapkę | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| Zacznij debugowanie | F5 | **⇧⌘F5** — Debuguj plik | F5 | **Ctrl+Shift+F5** |
+| Zacznij debugowanie | F5 | **F5** — zaczyna debugowanie albo wznawia wstrzymane | F5 | **F5** |
+| Uruchom test pod kursorem | ⌘; C | **⌘; C** — Uruchom wskazany test | Ctrl+; C | **Ctrl+; C** |
 | Uruchom bez debugowania | ⌃F5 | **F6** — Uruchom projekt | Ctrl+F5 | **F6** |
 | Ustawienia | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | Narzędzia ▸ Opcje (bez skrótu) |
 
@@ -62,9 +63,13 @@ Każdy skrót NMOX w tabeli został odczytany z dostarczanej mapy klawiszy, a ni
 z pamięci (⌘, należy do menu aplikacji w macOS). Kilku rzeczy tabela
 nie powie w komórce:
 
-- **F5 jest zajęte podczas debugowania.** Znaczy tu *Kontynuuj*, tak jak
-  w każdym IDE z rodziny NetBeans, więc debugowanie zaczyna się od
-  **⇧⌘F5** (Ctrl+Shift+F5), a wznawia od F5.
+- **F5 zaczyna debugowanie albo wznawia wstrzymane.** Gdy nic nie jest
+  debugowane, pokazuje konfiguracje z `.vscode/launch.json` projektu, jeśli
+  jakieś tam są, a jeśli nie ma żadnej, debuguje projekt. **⇧⌘F5**
+  (Ctrl+Shift+F5) debuguje plik z edytora.
+- **⌘; C uruchamia test pod kursorem** w plikach JavaScript, TypeScript,
+  Python, Go, Rust, Elixir i PHP: naciśnij ⌘; (Ctrl+;), puść, potem C. Ten
+  sam wiersz jest w menu kontekstowym edytora jako *Uruchom wskazany test*.
 - **⌃R to tu Zmiana nazwy**, dlatego *Przełącz projekt* mieszka pod ⌥⌘P,
   a nie pod skrótem Open Recent z VS Code. Zmiana nazwy działa tam, gdzie
   obsługuje ją język stojący za plikiem.
@@ -160,6 +165,8 @@ Use the VS Code Keymap*) albo wybierz **VS Code**
 w Narzędzia ▸ Opcje ▸ Skróty klawiszowe ▸ Profile
 (w macOS: NMOX Studio ▸ Settings… ▸ Skróty klawiszowe ▸ Profile). Pasek stanu mówi, w którym profilu jesteś i jak
 wrócić; nic nigdy nie przełącza go za ciebie.
+Przełącznik jest też wierszem menu:
+**Narzędzia ▸ Użyj mapy klawiszy VS Code**.
 
 W tym profilu domyślne skróty VS Code robią to samo co w VS Code, w macOS
 tak samo jak w Windows i Linuksie, wszędzie tam, gdzie ten produkt ma daną

@@ -92,6 +92,19 @@
         <file name="DS-6.shadow_hidden"/>
         <!-- the empty platform dashboard's chord (see Menu/Window above) -->
         <file name="SO-W.shadow_hidden"/>
+        <!-- F5 starts debugging, and continues a paused session: one key for
+             both, as in VS Code. The default profile's own F5 is Continue
+             alone, which is disabled until a session has paused, so the key
+             a newcomer presses first did nothing; it is masked below
+             (Keymaps/NetBeans/F5.shadow_hidden) and this binding takes its
+             place, the D-O arrangement. The action continues through the
+             platform's own Continue, so a paused session resumes as before.
+             Eclipse, Emacs, Idea and NetBeans55 define their own F5 and a
+             profile's shadow replaces a Shortcuts entry of its name, so
+             each keeps its meaning (VsCodeKeymapResolutionTest). -->
+        <file name="F5.shadow">
+            <attr name="originalFile" stringvalue="Actions/Debug/org-nmox-studio-ui-keymap-StartOrContinueDebuggingAction.instance"/>
+        </file>
         <!-- Cmd+P (Go to File) is NOT here: Shortcuts/ entries lose to
              Keymaps-profile claims and to focused-editor keybindings —
              the v1.38.1 lesson. The binding lives as a Keymaps shadow
@@ -184,6 +197,10 @@
                  binding - profile entries outrank Shortcuts. Mask it so
                  Cmd+O opens files, like every other editor on earth. -->
             <file name="D-O.shadow_hidden"/>
+            <!-- the platform's F5 here is Continue alone; Shortcuts/F5 above
+                 is Start Debugging or Continue, and a profile entry outranks
+                 Shortcuts, so this one is masked for that one to be heard -->
+            <file name="F5.shadow_hidden"/>
             <!-- NO D-P mask here (v1.216.0): the v1.212.0 one targeted
                  Keymaps/NetBeans/D-P.shadow, which no shipped cluster
                  defines — a shadow_hidden of a nonexistent file masks

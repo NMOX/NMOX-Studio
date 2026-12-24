@@ -55,7 +55,8 @@ mesmo atalho num teclado de PC.
 | Copiar o caminho relativo dele | ⇧⌥⌘C | Editar ▸ Copiar caminho relativo (sem atalho) | Ctrl+K Ctrl+Shift+Alt+C | Editar ▸ Copiar caminho relativo (sem atalho) |
 | O painel de problemas | ⇧⌘M | **⌘6** — Itens de ação (aqui ⇧⌘M liga e desliga um marcador) | Ctrl+Shift+M | **Ctrl+6** |
 | Ligar ou desligar um ponto de interrupção | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| Começar a depurar | F5 | **⇧⌘F5** — Depurar o arquivo | F5 | **Ctrl+Shift+F5** |
+| Começar a depurar | F5 | **F5** — começa uma depuração, ou continua uma pausada | F5 | **F5** |
+| Executar o teste sob o cursor | ⌘; C | **⌘; C** — Executar o teste em foco | Ctrl+; C | **Ctrl+; C** |
 | Executar sem depurar | ⌃F5 | **F6** — Executar Projeto | Ctrl+F5 | **F6** |
 | Configurações | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | Ferramentas ▸ Opções (sem atalho) |
 
@@ -63,9 +64,14 @@ Todos os atalhos do NMOX nesta tabela foram lidos do mapa de teclado que é
 entregue (o ⌘, é do próprio menu do aplicativo no macOS), e não de memória.
 Algumas coisas não cabem numa célula:
 
-- **F5 fica ocupado durante a depuração.** Aqui ele quer dizer *Continuar*,
-  como em todas as IDEs da família NetBeans, então uma depuração começa com
-  **⇧⌘F5** (Ctrl+Shift+F5) e continua com F5.
+- **F5 começa uma depuração, ou continua uma pausada.** Sem nada sendo
+  depurado, ele lista as configurações do `.vscode/launch.json` do projeto
+  quando há alguma, e depura o projeto quando não há nenhuma. **⇧⌘F5**
+  (Ctrl+Shift+F5) depura o arquivo do editor.
+- **⌘; C executa o teste sob o cursor** em arquivos JavaScript, TypeScript,
+  Python, Go, Rust, Elixir e PHP: pressione ⌘; (Ctrl+;), solte, depois C. A
+  mesma linha está no menu de contexto do editor, como *Executar o teste em
+  foco*.
 - **⌃R é Renomear aqui**, e é por isso que *Alternar projeto* fica em ⌥⌘P
   em vez do atalho de Abrir Recente do VS Code. Renomear funciona onde a
   linguagem por trás do arquivo dá suporte.
@@ -164,6 +170,8 @@ de teclado do VS Code* na Pesquisa rápida (⇧⌘P ou ⌘I; a linha é
 Ferramentas ▸ Opções ▸ Atalhos de teclado ▸ Profile (no macOS,
 NMOX Studio ▸ Settings… ▸ Atalhos de teclado ▸ Profile). A barra de status
 diz em que perfil você está e como voltar; nada jamais o troca por você.
+A troca também é uma linha de menu:
+**Ferramentas ▸ Usar o mapa de teclado do VS Code**.
 
 Nesse perfil, os atalhos padrão do VS Code fazem o que fazem no VS Code,
 no macOS e também no Windows e no Linux, onde quer que este produto tenha

@@ -51,9 +51,36 @@ public final class ProcessSupport {
         return new File(org.openide.util.BaseUtilities.isWindows() ? "NUL" : "/dev/null");
     }
 
-    /** A hardened ProcessBuilder for a dev-tool command line. */
+    /**
+     * Where a tool is started when its caller names no folder (3.14.0): the
+     * person's own home, never the folder the IDE happened to be started
+     * from.
+     *
+     * <p>A child with no folder of its own inherits the IDE's, and the IDE's
+     * is wherever it was launched: {@code /} from the Finder, but the
+     * terminal's current folder from the {@code nmox} command, and that is
+     * often the clone somebody just made. A tool asked only for its version
+     * reads the folder it is started in before it answers. Measured:
+     * {@code yarn --version} ran the program a folder's {@code .yarnrc.yml}
+     * named as {@code yarnPath}, and {@code python3 -c "import pylsp"}
+     * imported the folder's own {@code pylsp.py}. Those are the Environment
+     * Doctor's and the language-server probes' exact questions, and both
+     * were asked with no folder. What sits in the home folder is the
+     * person's own configuration, which their tools read everywhere anyway.
+     */
+    public static File neutralDir() {
+        String home = System.getProperty("user.home");
+        File dir = home == null || home.isBlank() ? null : new File(home);
+        return dir != null && dir.isDirectory() ? dir : new File(System.getProperty("java.io.tmpdir"));
+    }
+
+    /**
+     * A hardened ProcessBuilder for a dev-tool command line. It starts in
+     * {@link #neutralDir()} until the caller names the folder it means.
+     */
     public static ProcessBuilder builder(List<String> command) {
         ProcessBuilder pb = new ProcessBuilder(ToolLocator.resolveCommand(command))
+                .directory(neutralDir())
                 .redirectInput(nullDevice());
         Map<String, String> env = pb.environment();
         env.put("PATH", ToolLocator.augmentedPath());

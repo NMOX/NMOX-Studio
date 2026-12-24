@@ -122,7 +122,7 @@ public class ArtisanDevice extends CommandDevice {
         onEdt(() -> {
             versionLcd.setTextColor(outdated ? RackStyle.LCD_AMBER : RackStyle.LCD_TEXT);
             versionLcd.setText("laravel " + (installed == null ? "?" : installed)
-                    + " → " + (latest == null ? "checking…" : latest)
+                    + " → " + (latest == null ? CommandProbe.pending(commandDir()) : latest)
                     + (latest != null && !outdated ? "  ✓" : ""));
             currentLed.setOn(latest != null && !outdated);
             outdatedLed.setOn(outdated);

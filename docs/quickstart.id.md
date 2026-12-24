@@ -70,11 +70,28 @@ juga dihitung.
 Tiga hal terjadi ketika Anda membuka sebuah proyek:
 
 - **Studio Proyek**, di sebelah kiri, menampilkan berkas Anda.
-- Baris status, di bagian bawah, menampilkan cabang git Anda dan jumlah
-  berkas yang berubah.
+- Baris status, di bagian bawah, menampilkan cabang git Anda. Jumlah berkas
+  yang berubah ikut tampil setelah folder itu dipercaya, karena
+  menghitungnya menjalankan git.
 - **Rak Tugas** disiapkan sesuai jenis proyeknya. Proyek Vite mendapat
   konsol Vite, proyek Cargo mendapat jalur jalankan, debug, dan uji, dan
   seterusnya.
+
+Jika folder itu adalah repositori git yang belum Anda percayai, sebuah
+pemberitahuan mengatakan apa saja yang menunggu sampai Anda memercayainya:
+jumlah berkas yang berubah, serta hover, pelengkapan kode, dan ke-definisi
+untuk bahasa-bahasa yang servernya menjalankan kode proyek. Klik
+pemberitahuan itu untuk memutuskan.
+
+Hover, pelengkapan kode, dan ke-definisi datang dari server bahasa, yang
+tidak disertakan NMOX Studio. Untuk TypeScript dan JavaScript itu berarti
+satu pemasangan: pertama kali Anda membuka berkas `.ts` atau `.js` tanpa
+server itu, sebuah pemberitahuan menyebut `typescript-language-server`, dan
+satu klik memasangnya dengan npm, bersama server ESLint bila proyek punya
+konfigurasi ESLint. (Tanpa npm di PATH Anda, klik itu menyalin perintahnya.)
+Berkas yang sedang terbuka mendapat kecerdasannya begitu pemasangan selesai;
+Anda tidak perlu membukanya lagi. Proyek yang sudah memasang TypeScript 7
+memakai kompilernya sendiri dan tidak perlu apa-apa lagi.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Jalankan (satu menit)
@@ -84,10 +101,12 @@ perkakasnya menjalankannya: skrip `dev`, `start`, atau `serve` dari
 `package.json`, `cargo run`, `go run`. Ia memakai pengelola paket proyek Anda
 sendiri: npm, pnpm, atau yarn, atau bun untuk proyek Bun.
 
-Pertama kali Anda menjalankan apa pun di sebuah proyek, NMOX Studio bertanya
-apakah Anda memercayai folder itu. Proyek yang belum Anda percayai tidak
-menjalankan kodenya sendiri sama sekali: tidak ada skrip, build, atau uji.
-Klik **Percayai Ruang Kerja** untuk kode Anda sendiri.
+NMOX Studio bertanya apakah Anda memercayai sebuah folder ketika Anda
+mengeklik pemberitahuan itu, atau pertama kali Anda menjalankan apa pun di
+dalamnya. Proyek yang belum Anda percayai tidak menjalankan kodenya sendiri
+sama sekali: tidak ada skrip, build, atau uji, dan juga tidak ada git maupun
+server bahasa, karena keduanya menjalankan apa yang disebut proyek itu. Klik
+**Percayai Ruang Kerja** untuk kode Anda sendiri.
 
 Jika proyek Anda adalah server pengembangan, alamatnya muncul di baris status
 di samping simbol **⇄**, dan halamannya terbuka di tab **Peramban**. Sunting

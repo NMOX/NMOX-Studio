@@ -10,67 +10,113 @@ Arbeitsbereichs und `{{ _.templates }}` werden übersetzt), einen
 HAR-Mitschnitt aus den DevTools, einen curl-Befehl, eine `.http`-Datei,
 eine OpenAPI-Spezifikation.
 Dieser Rundgang nimmt einen echten Postman-Export von Anfang bis Ende
-durch — und zeigt das eine, was NMOX Studio mit Absicht anders macht:
-**Geheimnisse landen im Schlüsselbund Ihres Systems, nie in einer Datei
-zum Einchecken.**
+durch und sagt offen, was herüberkommt und was nicht. Das eine, was NMOX
+Studio mit Absicht anders macht: **Zugangsdaten, die der Import erkennt,
+kommen in den Schlüsselbund Ihres Systems, nicht in eine Datei, die Sie
+einchecken** — und alles, was nicht vollständig herübergekommen ist, steht
+in einem Importbericht, der offen bleibt, bis Sie ihn schließen.
 
 ![Das API-Studio, wo Importe landen: der Sammlungsbaum, eine gesendete Anfrage und ihre Note für die Sicherheits-Header](../images/de/api-studio.png)
 
 ## Bevor Sie beginnen
 
+[Installieren Sie NMOX Studio](../quickstart.de.md#1-install-one-minute),
+falls noch nicht geschehen: eine Minute, unter macOS, Windows oder Linux.
+
 Exportieren Sie Ihre Sammlung aus Postman: Sammlung ▸ … ▸ Export ▸
 **Collection v2.1**. (Ein v1-Export wird abgelehnt, mit der Lösung
 ausgeschrieben — als v2.1 neu exportieren.) Umgebungen werden getrennt
 exportiert und über **Importieren… ▸ Postman-Umgebung…** eingelesen —
-einfache Werte kommen herein, Importe gleichen Namens werden
-zusammengeführt, ohne zu überschreiben, was Sie schon gesetzt haben, und
-Werte, die Postman als *secret* markiert, bleiben draußen, mit einem
-Hinweis auf das Auth-Feld mit Schlüsselbund-Anbindung, denn die Umgebungen
-des API-Studios liegen in der einzucheckenden `.nmoxapi.json`.
+einfache Werte kommen herein, die Umgebung ist ausgewählt, sobald sie
+angekommen ist, Importe gleichen Namens werden zusammengeführt, ohne zu
+überschreiben, was Sie schon gesetzt haben, und Werte, die Postman als
+*secret* markiert, bleiben draußen, mit einem Hinweis auf das Auth-Feld mit
+Schlüsselbund-Anbindung, denn die Umgebungen des API-Studios liegen in der
+einzucheckenden `.nmoxapi.json`.
 
 ## Schritte
 
-1. **Öffnen Sie das API-Studio** (⌥⌘8) und drücken Sie **Importieren… ▸
-   Postman-Sammlung…**. Wählen Sie Ihre exportierte `.json`.
+1. **Öffnen Sie zuerst Ihr Repository** ([so geht es](../quickstart.de.md#2-open-your-project-one-minute)).
+   Das API-Studio hält seinen Workspace in einer einzigen Datei,
+   `.nmoxapi.json`, auf der obersten Ebene des geöffneten Projekts; so
+   reist er mit dem Repository. Ist kein Projekt geöffnet, ist die Datei
+   `.nmoxapi.json` in Ihrem Benutzerordner — ein anderer Workspace als
+   der, den Sie sehen, sobald ein Projekt geöffnet ist. Importieren Sie
+   also, nachdem Sie das Repository geöffnet haben, nicht vorher.
 
-2. **Prüfen Sie, was angekommen ist.** Ordner behalten ihre Identität als
-   Namen der Form „Ordner / Anfrage“. Die `{{variables}}` aus Postman
-   werden *wörtlich* importiert — sie sind die Syntax des API-Studios
-   selbst —, und Sammlungsvariablen treten Ihrer aktiven Umgebung bei, ohne
-   etwas zu überschreiben, das Sie schon gesetzt haben. Pfadvariablen `:id`
-   werden zu `{{id}}`.
+2. **Öffnen Sie das API-Studio** (⌥⌘8 unter macOS, Strg+Alt+8 unter
+   Windows und Linux) und drücken Sie
+   **Importieren… ▸ Postman-Sammlung…**. Wählen Sie Ihre exportierte
+   `.json`.
 
-3. **Sehen Sie sich den Tab Auth einer Anfrage an, die ein Bearer-Token
+3. **Lesen Sie den Importbericht.** Ist etwas nicht vollständig
+   herübergekommen, führt ein Dialog es auf, je eine Zeile, und bleibt,
+   bis Sie ihn schließen; **Kopieren** legt die Liste in Ihre
+   Zwischenablage.
+
+4. **Prüfen Sie, was angekommen ist.** Ordner behalten ihre Identität als
+   Namen der Form „Ordner / Anfrage“, wie lang sie auch werden. Die
+   `{{variables}}` aus Postman werden *wörtlich* importiert — sie sind die
+   Syntax des API-Studios selbst. Sammlungsvariablen treten Ihrer aktiven
+   Umgebung bei. Gibt diese Umgebung einem dieser Namen schon einen anderen
+   Wert (ein neuer Workspace beginnt mit `base_url` auf
+   `http://localhost:3000`), wird nichts überschrieben: Die Variablen der
+   Sammlung kommen in eine eigene Umgebung, die nach der Sammlung benannt
+   und ausgewählt ist, und der Bericht sagt das. Pfadvariablen `:id`
+   werden zu `{{id}}`, mit dem Wert, den Postman für sie hatte.
+
+5. **Sehen Sie sich den Tab Auth einer Anfrage an, die ein Bearer-Token
    hatte.** Das Token ist *da* — aber es kam über das Auth-Feld mit
-   Schlüsselbund-Anbindung herein, nicht als Header-Zeile. Checken Sie
-   `.nmoxapi.json` bedenkenlos ein; das Geheimnis steht nicht darin. Was
-   der Import nicht abbilden konnte (Multipart-Bodies, Skripte), wird in
-   der Statuszeile benannt, nie stillschweigend verstümmelt.
+   Schlüsselbund-Anbindung herein, nicht als Header-Zeile, gleich ob
+   Postman es auf seinem Tab Authorization hielt oder als Header
+   `Authorization: Bearer …` oder `Basic …`. Dieses Token steht nicht in
+   `.nmoxapi.json`. Zwei Arten von Zugangsdaten stehen dennoch darin, und
+   der Bericht nennt jede: Ein API-Key oder ein `Authorization`-Header in
+   jedem anderen Schema bleibt eine einfache Zeile; und eine Variable ist
+   Klartext in der Datei, deshalb führt der Bericht jede Variable auf,
+   deren Name nach Zugangsdaten aussieht (`api_key`, `authToken`). Lesen
+   Sie diese Liste, bevor Sie die Datei einchecken.
 
-4. **Importieren Sie einen Browser-Mitschnitt.** Im Tab Network der
-   DevTools „Save all as HAR“ wählen, dann **Importieren… ▸
-   HAR-Mitschnitt…**. Importiert wird nur Ihr XHR/fetch-Verkehr (Assets der
-   Seite werden laut mitgezählt), Sitzungs-Cookies werden verworfen — ein
+6. **Sehen Sie sich den Tab Tests an.** Die vorgefertigten Prüfungen von
+   Postman — der Statuscode ist N, die Antwortzeit liegt unter N, ein
+   Header ist vorhanden, der Body enthält eine Zeichenfolge — werden dort
+   zu Zeilen und laufen bei jedem Senden. Kein anderes Skript wird
+   ausgeführt: Eine Postman-Sandbox gibt es hier nicht. Der Bericht sagt,
+   wie viele Prüfungen übersetzt wurden, und nennt jede Anfrage, deren
+   Skript nicht übersetzt wurde.
+
+7. **Importieren Sie einen Browser-Mitschnitt.** Im Tab Network der
+   DevTools „Save all as HAR“ wählen, dann
+   **Importieren… ▸ HAR-Mitschnitt…**. Importiert wird nur Ihr
+   XHR/fetch-Verkehr (Assets der Seite werden laut mitgezählt), Sitzungs-Cookies werden verworfen — ein
    mitgeschnittenes Cookie ist ein Zugangsdatum —, und ein aufgezeichneter
    `Authorization`-Header wandert entweder in den Schlüsselbund
    (Bearer/Basic) oder wird verworfen und gezählt (alles Undurchsichtige).
 
-5. **Senden Sie eine.** Wählen Sie eine importierte Anfrage, lösen Sie bei
-   Bedarf `{{baseUrl}}` in Ihrer Umgebung auf, drücken Sie **Senden** — und
-   lesen Sie bei der Gelegenheit die Note für die Sicherheits-Header im Tab
-   Standards.
+8. **Senden Sie eine.** Wählen Sie eine importierte Anfrage und drücken
+   Sie **Senden** — und lesen Sie bei der Gelegenheit die Note für die
+   Sicherheits-Header im Tab Standards. Um dieselben Anfragen auf einen
+   anderen Server zu richten, fügt **Umgebungen… ▸ Neue Umgebung…** eine
+   Umgebung hinzu, und die Auswahl daneben schaltet zwischen ihnen um.
 
-6. **Gehen Sie den umgekehrten Weg.** **Importieren… ▸ Sammlung nach .http
-   exportieren…** schreibt die ganze Sammlung im Dialekt von REST Client,
-   für jeden Editor und jeden CI-Runner. Die Authentifizierung steht mit
+9. **Gehen Sie den umgekehrten Weg.**
+   **Importieren… ▸ Sammlung nach .http exportieren…** schreibt die ganze
+   Sammlung im Dialekt von REST Client, für jeden Editor und jeden
+   CI-Runner. Die Authentifizierung steht mit
    Absicht nicht in der Datei; jede authentifizierte Anfrage trägt einen
    Kommentar, der nennt, was wieder hinzuzufügen ist.
 
 ## Was Sie gerade gelernt haben
 
 - Der Umstieg ist ein einziges Menü: curl / `.http` / OpenAPI / Postman /
-  HAR hinein, `.http` hinaus.
-- Das Gesetz der Geheimnisse gilt an jeder Grenze: Was in den Schlüsselbund
-  kommt, bleibt im Schlüsselbund.
-- Ablehnungen werden benannt, nie verschwiegen — ist etwas nicht
-  importiert worden, sagt die Statuszeile, was und warum.
+  Insomnia / HAR hinein, `.http` hinaus.
+- Bearer- oder Basic-Zugangsdaten kommen beim Import in den Schlüsselbund.
+  Eine API-Key-Zeile und der Wert einer Variablen stehen in
+  `.nmoxapi.json`, und der Importbericht nennt sie, sodass Sie entscheiden,
+  bevor Sie einchecken.
+- Abgelehnt, und gesagt: multipart/form-data- und Datei-Bodies; OAuth 2.0
+  und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits
+  der vorgefertigten Prüfungen. Gespeicherte Antwortbeispiele und
+  Beschreibungen werden nicht importiert, und der Bericht zählt sie.
+- Der Importbericht führt auf, was nicht
+  herübergekommen ist, und er bleibt, bis Sie ihn schließen.

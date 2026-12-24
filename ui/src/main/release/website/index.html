@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NMOX Studio — the web studio with a rack</title>
+  <meta name="description" content="A free, open-source desktop IDE for web developers: editor, debugger, browser, database and API clients, and a task rack you wire like studio hardware. No account, no telemetry. macOS, Windows and Linux.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NMOX Studio — the web studio with a rack">
+  <meta property="og:description" content="A free, open-source desktop IDE for web developers. Editor, debugger, browser, database and API clients, and a task rack you wire like studio hardware. No account, no telemetry.">
+  <meta property="og:image" content="https://nmox.github.io/NMOX-Studio/shots/rack.png">
+  <meta property="og:url" content="https://nmox.github.io/NMOX-Studio/">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="a11y.css">
   <script src="i18n.js" defer></script>
@@ -29,6 +36,19 @@ brew install nmox/nmox-studio/nmox-studio</code>
   </header>
 
   <main id="main">
+    <section aria-labelledby="see-h" class="see">
+      <h2 id="see-h" data-i18n="site.see.h">See it</h2>
+      <p data-i18n="site.see.p">Every picture is the shipped product. No mockups.</p>
+      <div class="gallery">
+        <figure><img src="shots/rack.png" alt="The Task Rack: a row of hardware-style devices with knobs, LEDs and LCDs, patch cables wiring their rear jacks together" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.rack">The Task Rack — every tool a device, every signal a cable</figcaption></figure>
+        <figure><img src="shots/editor.png" alt="The editor: a source file with a minimap beside the scrollbar, enclosing declarations pinned at the top, color swatches in the stylesheet, and gray ghost-text completion after the caret" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.editor">The editor — minimap, sticky scroll, color swatches, ghost-text completion on demand</figcaption></figure>
+        <figure><img src="shots/browser.png" alt="The in-app Browser with DevTools open: a picked element ringed in the page, its node selected in the DOM tree, Open Source and Edit Style beside it" loading="lazy" width="1200" height="787"><figcaption data-i18n="site.see.browser">The source-aware Browser — pick an element, open its source line, restyle it in place</figcaption></figure>
+        <figure><img src="shots/board.png" alt="The Task Board: kanban columns of cards, a sprint header with a burndown, a running clock, and the Standup button" loading="lazy" width="1200" height="787"><figcaption data-i18n="site.see.board">The Task Board — sprints, a clock, and a one-click standup</figcaption></figure>
+        <figure><img src="shots/learn.png" alt="A learning space: sample code in the editor, the walked tutorial beside it, a live REPL in the rack, and a Check My Work report" loading="lazy" width="1200" height="1078"><figcaption data-i18n="site.see.learn">A learning space — sample code, a walked tutorial, a live REPL, checkpoints that grade your work</figcaption></figure>
+        <figure><img src="shots/contract.png" alt="Contract Studio: the artifact tree, a decoded call result, decoded event logs streaming in the Watch pane, and gas and size verdicts in Oversight" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.contract">Contract Studio — decoded calls and events, gas verdicts, never a private key</figcaption></figure>
+      </div>
+    </section>
+
     <section aria-labelledby="loop-h">
       <h2 id="loop-h" data-i18n="site.loop.h">The loop that teaches is the loop that closes</h2>
       <p data-i18n="site.loop.p">Edit, save, look — and when the page breaks, the error lands in
@@ -70,25 +90,12 @@ brew install nmox/nmox-studio/nmox-studio</code>
          as a crisp 2x image; the project tree pastes as a README.</p>
     </section>
 
-    <section aria-labelledby="see-h" class="see">
-      <h2 id="see-h" data-i18n="site.see.h">See it</h2>
-      <p data-i18n="site.see.p">Every picture is the shipped product. No mockups.</p>
-      <div class="gallery">
-        <figure><img src="shots/rack.png" alt="The Task Rack: a row of hardware-style devices with knobs, LEDs and LCDs, patch cables wiring their rear jacks together" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.rack">The Task Rack — every tool a device, every signal a cable</figcaption></figure>
-        <figure><img src="shots/editor.png" alt="The editor: a source file with a minimap beside the scrollbar, enclosing declarations pinned at the top, color swatches in the stylesheet, and gray ghost-text completion after the caret" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.editor">The editor — minimap, sticky scroll, color swatches, ghost-text completion on demand</figcaption></figure>
-        <figure><img src="shots/browser.png" alt="The in-app Browser with DevTools open: a picked element ringed in the page, its node selected in the DOM tree, Open Source and Edit Style beside it" loading="lazy" width="1200" height="787"><figcaption data-i18n="site.see.browser">The source-aware Browser — pick an element, open its source line, restyle it in place</figcaption></figure>
-        <figure><img src="shots/board.png" alt="The Task Board: kanban columns of cards, a sprint header with a burndown, a running clock, and the Standup button" loading="lazy" width="1200" height="787"><figcaption data-i18n="site.see.board">The Task Board — sprints, a clock, and a one-click standup</figcaption></figure>
-        <figure><img src="shots/learn.png" alt="A learning space: sample code in the editor, the walked tutorial beside it, a live REPL in the rack, and a Check My Work report" loading="lazy" width="1200" height="1078"><figcaption data-i18n="site.see.learn">A learning space — sample code, a walked tutorial, a live REPL, checkpoints that grade your work</figcaption></figure>
-        <figure><img src="shots/contract.png" alt="Contract Studio: the artifact tree, a decoded call result, decoded event logs streaming in the Watch pane, and gas and size verdicts in Oversight" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.contract">Contract Studio — decoded calls and events, gas verdicts, never a private key</figcaption></figure>
-      </div>
-    </section>
-
     <section aria-labelledby="studios-h">
-      <h2 id="studios-h" data-i18n="site.studios.h">Seven studios, one address</h2>
+      <h2 id="studios-h" data-i18n="site.studios.h">Seven tools, one address</h2>
       <div class="studio-grid" role="list">
         <div role="listitem"><h3>API</h3><p>Requests, environments, curl both ways, TS types from JSON.</p></div>
-        <div role="listitem"><h3>DB</h3><p>Five engines, bundled drivers, grid edits previewed as SQL.</p></div>
-        <div role="listitem"><h3>Contract</h3><p>EVM artifacts, decoded calls, no private keys — ever.</p></div>
+        <div role="listitem"><h3>DB</h3><p>Six engines, bundled drivers, grid edits previewed as SQL.</p></div>
+        <div role="listitem"><h3>Contract</h3><p>Eleven chains, decoded calls, no private keys — ever.</p></div>
         <div role="listitem"><h3>Infra</h3><p>Multi-cloud flows with honest destroy confirmations.</p></div>
         <div role="listitem"><h3>Blocks</h3><p>Web Components composed from pieces, round-trippable.</p></div>
         <div role="listitem"><h3>Browser</h3><p>Source-aware DevTools: pick, open source, edit style.</p></div>
@@ -109,6 +116,7 @@ brew install nmox/nmox-studio/nmox-studio</code>
     <section aria-labelledby="readon-h" class="readon">
       <h2 id="readon-h" data-i18n="site.readon.h">Read on</h2>
       <ul class="readon-list">
+        <li><a href="https://github.com/NMOX/NMOX-Studio/blob/main/docs/faq.md">Questions people ask first — size, memory, what leaves your machine, the AI, the licence</a></li>
         <li><a href="https://github.com/NMOX/NMOX-Studio/blob/main/docs/user-guide.md">The user guide</a></li>
         <li><a href="https://github.com/NMOX/NMOX-Studio/blob/main/docs/tutorials/README.md">The tutorials</a></li>
         <li><a href="https://github.com/NMOX/NMOX-Studio/blob/main/docs/tour.md">The visual tour</a></li>

@@ -106,9 +106,8 @@ class KeymapProfilesTest {
     @Test
     @DisplayName("F5: a paused session continues; a running one is left alone; with none, the project starts under the debugger")
     void f5DecidesOneStep() {
-        assertThat(StartOrContinueDebuggingAction.decide(true, true, true)).isEqualTo(Step.CONTINUE);
-        assertThat(StartOrContinueDebuggingAction.decide(false, true, true)).isEqualTo(Step.RUNNING);
-        assertThat(StartOrContinueDebuggingAction.decide(false, false, true)).isEqualTo(Step.START);
-        assertThat(StartOrContinueDebuggingAction.decide(false, false, false)).isEqualTo(Step.NOTHING);
+        assertThat(StartOrContinueDebuggingAction.decide(true, true)).isEqualTo(Step.CONTINUE);
+        assertThat(StartOrContinueDebuggingAction.decide(false, true)).isEqualTo(Step.RUNNING);
+        assertThat(StartOrContinueDebuggingAction.decide(false, false)).isEqualTo(Step.START);
     }
 }

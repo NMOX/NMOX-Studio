@@ -159,7 +159,12 @@ class SpawnSiteTrustLedgerTest {
                 + "jar it just wrote, with this process's pid — nothing project-controlled; only when "
                 + "self-attach is refused, as on an install updated in-app without the conf flag (v2.171.0)"),
             Map.entry("CommandProbe.java",
-                "BLESSED: fixed tool-version argv from the device tables — never project-controlled"),
+                "GATED: a fixed tool-version argv is still a tool started IN the project folder, and "
+                + "the tool reads the folder first: measured on an untrusted clone, `mix hex.info` "
+                + "evaluated its mix.exs, `npm view` asked the registry its .npmrc named, and "
+                + "`git status` ran its core.fsmonitor. Every probe now asks Workspace Trust before "
+                + "the spawn (git through gitMayRun) and answers NOT_TRUSTED without one (3.14.0; "
+                + "this entry read BLESSED, never project-controlled, until then)"),
             Map.entry("OpsHub.java",
                 "BLESSED: `ssh-keygen -R <host> -f <the Hub's own known_hosts>` after a host is destroyed, "
                 + "so its reused address is not refused (3.11.0); fixed argv, the host validated by SshTarget, "

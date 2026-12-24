@@ -266,7 +266,14 @@ if [ -n "${NMOX_SHOTS_KEEP:-}" ]; then
     esac
   done
 fi
-for f in ${NMOX_SHOTS_KEEP:-workbench the-task-rack project-studio db-studio contract-studio \
+# A first launch has no database connection, so the plain tab shot of DB
+# Studio is an empty window, and the front page showed exactly that under
+# a caption about six engines (3.14.0). The documents use the staged scene
+# (docs/images/db-studio.png, real rows); the empty one is not kept.
+if [ -z "${NMOX_SHOTS_KEEP:-}" ]; then
+  rm -f "$OUT_ABS/db-studio.png"
+fi
+for f in ${NMOX_SHOTS_KEEP:-workbench the-task-rack project-studio contract-studio \
          infra-designer api-studio docker-panel block-studio \
          learning-spaces wizards-and-kits}; do
   if [ -s "$OUT_ABS/$f.png" ]; then

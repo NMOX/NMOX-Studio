@@ -450,22 +450,33 @@ class ReleaseSigningLanesGateTest {
     /**
      * The lane that cannot run without its secrets gets a way to run WITHOUT a
      * release: a dispatch builds, signs and notarizes the DMG alone. What makes
-     * it safe is structural - linux and windows are push-only, so the release
-     * and homebrew jobs, which need them, cannot run - and the Update gauntlet
+     * it safe is structural - windows is push-only, so the release and
+     * homebrew jobs, which need it, cannot run - and the Update gauntlet
      * must not treat a dispatched run as a release to update to.
+     *
+     * <p>Linux was push-only too until 3.14.0. It builds on a dispatch now,
+     * because a dry run's Linux installer is what Installed boot installs
+     * on a machine with no Java before the tag; one push-only lane is all
+     * the release job needs to stay unreachable, and windows is it.
      */
     @Test
-    @DisplayName("a dispatched Release run notarizes a DMG and publishes nothing")
+    @DisplayName("a dispatched Release run builds the macOS and Linux installers and publishes nothing")
     void aDispatchedRunPublishesNothing() throws IOException {
         String wf = read(WORKFLOW);
         assertThat(wf).as("the dry-run door exists").contains("\n  workflow_dispatch:\n");
-        for (String job : List.of("linux", "windows")) {
-            assertThat(wf).as("%s must be push-only, so release/homebrew (which need it) cannot run on a dispatch", job)
-                    .contains("\n  " + job + ":\n    needs: version\n    if: github.event_name == 'push'\n");
+        assertThat(wf).as("windows must be push-only, so release/homebrew (which need it) cannot run on a dispatch")
+                .contains("\n  windows:\n    needs: version\n    if: github.event_name == 'push'\n");
+        assertThat(wf).as("the release job needs the push-only lane").contains("needs: [version, linux, macos, windows]");
+        assertThat(wf).as("homebrew runs only after a release").contains("\n  homebrew:\n    needs: [version, release]\n");
+        for (String job : List.of("macos", "linux")) {
+            assertThat(wf).as("%s runs on a dispatch too - its installer is what a dry run is for", job)
+                    .doesNotContain("\n  " + job + ":\n    needs: version\n    if:");
         }
-        assertThat(wf).as("the release job needs a push-only lane").contains("needs: [version, linux, macos, windows]");
-        assertThat(wf).as("macOS runs on a dispatch too - that is the point")
-                .doesNotContain("\n  macos:\n    needs: version\n    if:");
+        int linux = wf.indexOf("\n  linux:\n");
+        String linuxJob = wf.substring(linux, wf.indexOf("\n  macos:\n", linux));
+        assertThat(linuxJob).as("the linux lane only uploads artifacts: a dispatch of it can publish nothing")
+                .doesNotContain("gh release").doesNotContain("softprops").doesNotContain("git push")
+                .contains("actions/upload-artifact");
         String gauntlet = read(Path.of("..", ".github", "workflows", "update-gauntlet.yml"));
         assertThat(gauntlet).as("the Update gauntlet ignores a dispatched Release run")
                 .contains("github.event.workflow_run.event == 'push'");

@@ -1,0 +1,29 @@
+# Questions. The fields are the three things an answer usually needs first;
+# only the question itself is required.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about using NMOX Studio. If something is broken, **Help ▸ Report a Problem…** inside the app is quicker: it fills in your version and the last errors for you.
+        A few answers are already written down in [Questions people ask first](https://github.com/NMOX/NMOX-Studio/blob/main/docs/faq.md).
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and where did it stop?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and operating system
+      description: Help ▸ About shows the version. For example, 3.14.0 on Windows 11.
+    validations:
+      required: false
+  - type: input
+    id: stack
+    attributes:
+      label: What you build with
+      description: For example, Angular with TypeScript, Laravel, Rust, plain HTML.
+    validations:
+      required: false

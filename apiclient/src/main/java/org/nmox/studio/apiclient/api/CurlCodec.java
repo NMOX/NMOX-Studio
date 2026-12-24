@@ -176,24 +176,9 @@ public final class CurlCodec {
         }
         String name = raw.substring(0, colon).trim();
         String value = raw.substring(colon + 1).trim();
-        if ("Authorization".equalsIgnoreCase(name)) {
-            if (value.regionMatches(true, 0, "Bearer ", 0, 7)) {
-                r.authType = AuthType.BEARER;
-                r.authToken = value.substring(7).trim();
+        if (AuthorizationHeader.is(name)) {
+            if (AuthorizationHeader.lift(r, value)) {
                 return;
-            }
-            if (value.regionMatches(true, 0, "Basic ", 0, 6)) {
-                try {
-                    String decoded = new String(Base64.getDecoder()
-                            .decode(value.substring(6).trim()), StandardCharsets.UTF_8);
-                    if (decoded.contains(":")) {
-                        r.authType = AuthType.BASIC;
-                        r.authToken = decoded;
-                        return;
-                    }
-                } catch (IllegalArgumentException notBase64) {
-                    // fall through to the plain-header path below
-                }
             }
             notes.add(Bundle.CurlCodec_authorizationKept());
         }

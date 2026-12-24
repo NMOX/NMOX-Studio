@@ -50,15 +50,19 @@ Itinuturing na proyekto ang isang folder kung mayroon itong `package.json`, `Car
 Tatlong bagay ang nangyayari kapag nagbukas ka ng proyekto:
 
 - Ipinapakita ng **Studio ng Proyekto**, sa kaliwa, ang iyong mga file.
-- Ipinapakita ng status line, sa ibaba, ang iyong git branch at ang bilang ng mga binagong file.
+- Ipinapakita ng status line, sa ibaba, ang iyong git branch. Sumasama rito ang bilang ng mga binagong file kapag pinagkakatiwalaan na ang folder, dahil pinapatakbo ng pagbibilang ang git.
 - Inihahanda ang **Rack ng Gawain** ayon sa uri ng proyekto. Vite console ang nakukuha ng proyektong Vite, mga lane para sa pagpapatakbo, pag-debug at pagsubok ang nakukuha ng proyektong Cargo, at iba pa.
+
+Kung ang folder ay isang git repository na hindi mo pa pinagkakatiwalaan, sinasabi ng isang abiso kung ano ang naghihintay hanggang gawin mo iyon: ang bilang ng mga binagong file, at ang hover, completion at go-to-definition para sa mga wikang ang mga server ay nagpapatakbo ng code ng proyekto. I-click ang abiso para magpasya.
+
+Galing sa mga language server ang hover, completion at go-to-definition, at hindi kasama ang mga iyon sa NMOX Studio. Para sa TypeScript at JavaScript, isang install lang iyon: sa unang beses na magbukas ka ng `.ts` o `.js` na file nang wala ito, pinapangalanan ng isang abiso ang `typescript-language-server`, at ini-install ito ng isang click gamit ang npm, kasama ang server ng ESLint kapag may ESLint configuration ang proyekto. (Kung walang npm sa iyong PATH, kinokopya na lang ng click ang command.) Nakukuha ng mga nakabukas na file ang kanilang intelligence pagkatapos ng install; hindi mo na kailangang buksan muli ang mga ito. Ang proyektong may naka-install na TypeScript 7 ay gumagamit ng sarili nitong compiler at wala nang ibang kailangan.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Patakbuhin ito (isang minuto)
 
 Pindutin ang **▶** sa toolbar, o ang F6. Pinapatakbo nito ang iyong proyekto gaya ng pagpapatakbo ng mga tool nito: ang script na `dev`, `start` o `serve` mula sa `package.json`, `cargo run`, `go run`. Ginagamit nito ang sariling package manager ng iyong proyekto: npm, pnpm o yarn, o bun para sa proyektong Bun.
 
-Sa unang beses na magpatakbo ka ng anuman sa isang proyekto, itatanong ng NMOX Studio kung pinagkakatiwalaan mo ang folder. Walang pinapatakbong sariling code ang proyektong hindi mo pa pinagkakatiwalaan: walang script, build o test. I-click ang **Pagkatiwalaan ang Workspace** para sa sarili mong code.
+Itinatanong ng NMOX Studio kung pinagkakatiwalaan mo ang isang folder kapag na-click mo ang abisong iyon, o sa unang beses na magpatakbo ka ng anuman doon. Walang pinapatakbong sariling code ang proyektong hindi mo pa pinagkakatiwalaan: walang script, build o test, at wala ring git o language server, dahil pareho nilang pinapatakbo ang tinutukoy ng proyekto. I-click ang **Pagkatiwalaan ang Workspace** para sa sarili mong code.
 
 Kung dev server ang iyong proyekto, lilitaw ang address nito sa status line sa tabi ng simbolong **⇄**, at bubukas ang pahina sa tab na **Browser**. Baguhin ang isang file at i-save, at muling maglo-load ang pahina.
 

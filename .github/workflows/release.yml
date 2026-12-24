@@ -6,10 +6,16 @@ on:
   # A signed-and-notarized macOS DMG WITHOUT a release: the signing lane
   # cannot run without its secrets, so before 3.1.0 the only way to test it
   # was to publish (v2.188.0-v2.188.3 are tags with no release). A dispatch
-  # runs `version` + `macos` alone - linux and windows are push-only, so the
-  # release and homebrew jobs, which need them, never run - and the DMG
-  # lands as a run artifact to be downloaded, quarantined and launched the
-  # way a user's copy is. The Update gauntlet ignores dispatched runs.
+  # runs `version`, `macos` and (since 3.14.0) `linux` - windows is
+  # push-only, so the release and homebrew jobs, which need it, never run -
+  # and the installers land as run artifacts: the DMG to be downloaded,
+  # quarantined and launched the way a user's copy is, and both to be
+  # installed on a machine with no Java BEFORE the tag (Installed boot,
+  # .github/installed-boot.from-run). Linux joined because the launcher
+  # defect 3.14.0 fixed was on Linux too, and a fix to what an installer
+  # does can only be proven on an installer. The linux lane publishes
+  # nothing: it uploads artifacts. The Update gauntlet ignores dispatched
+  # runs.
   workflow_dispatch:
     inputs:
       version:
@@ -52,7 +58,6 @@ jobs:
 
   linux:
     needs: version
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

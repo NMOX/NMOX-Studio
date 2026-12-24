@@ -137,14 +137,9 @@ else
 fi
 
 CONF="$CLUSTER/etc/nmoxstudio.conf"
-if ! grep -q '^jdkhome=' "$CONF"; then
-    {
-        echo ''
-        echo '# bundled runtime: the app runs on its own Java, whatever the host has'
-        echo 'jdkhome="jre"'
-    } >> "$CONF"
-    echo "==> jdkhome=\"jre\" written to etc/nmoxstudio.conf"
-fi
+# The lines live in a script of their own so a test can run the real appender
+# over the real conf (3.14.0: the two were right apart and wrong together).
+"$(dirname "$0")/conf-bundled-jre.sh" "$CONF"
 
 # JEP 472 native-access grant for the FX modules we just linked in.
 # The base conf grants ALL-UNNAMED (the platform's JNA bridge); the NAMED

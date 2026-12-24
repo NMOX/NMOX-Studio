@@ -8,61 +8,103 @@ API Studio reads the files you already have: a Postman collection or
 environment, an Insomnia v4 export (workspace structure and
 `{{ _.templates }}` translated), a devtools HAR capture, a curl
 command, a `.http` file, an OpenAPI spec.
-This walk takes a real Postman export end to end — and shows the one
-thing NMOX Studio does differently on purpose: **secrets land in your
-OS keychain, never in a committable file.**
+This walk takes a real Postman export end to end, and says plainly what
+crosses and what does not. The one thing NMOX Studio does differently on
+purpose: **a credential the import recognises goes to your OS keychain,
+not into a file you commit** — and whatever did not cross whole is listed
+in an import report that stays open until you close it.
 
 ![API Studio, where imports land: the collection tree, a sent request, and its security-headers grade](../images/api-studio.png)
 
 ## Before you start
 
+[Install NMOX Studio](../quickstart.md#1-install-one-minute) if you have
+not yet: one minute, on macOS, Windows or Linux.
+
 Export your collection from Postman: collection ▸ … ▸ Export ▸
 **Collection v2.1**. (A v1 export is refused with the fix spelled
 out — re-export as v2.1.) Environments export separately and import
-via **Import… ▸ Postman Environment…** — plain values come in,
-same-name imports merge without clobbering what you already set, and
-values Postman marks *secret* stay out with a note pointing at the
-keychain-backed Auth field, because API Studio environments live in
-the committable `.nmoxapi.json`.
+via **Import… ▸ Postman Environment…** — plain values come in, the
+environment is selected as soon as it lands, same-name imports merge
+without clobbering what you already set, and values Postman marks
+*secret* stay out with a note pointing at the keychain-backed Auth
+field, because API Studio environments live in the committable
+`.nmoxapi.json`.
 
 ## Steps
 
-1. **Open API Studio** (⌥⌘8) and press **Import… ▸ Postman
-   Collection…**. Pick your exported `.json`.
+1. **Open your repository first** ([how](../quickstart.md#2-open-your-project-one-minute)).
+   API Studio keeps its workspace in one file, `.nmoxapi.json`, at the
+   top of the project that is open, so it travels with the repository.
+   With no project open, the file is `.nmoxapi.json` in your home
+   folder — a different workspace from the one you see once a project
+   is open. So import after you open the repository, not before.
 
-2. **Check what arrived.** Folders keep their identity as
-   "Folder / Request" names. Postman's `{{variables}}` import
-   *verbatim* — they are API Studio's own syntax — and collection
-   variables join your active environment without clobbering anything
-   you already set. `:id` path variables become `{{id}}`.
+2. **Open API Studio** (⌥⌘8 on macOS, Ctrl+Alt+8 on Windows and Linux)
+   and press **Import… ▸ Postman Collection…**. Pick your exported
+   `.json`.
 
-3. **Look at the Auth tab of a request that had a bearer token.** The
+3. **Read the import report.** If anything did not cross whole, a
+   dialog lists it, one line each, and stays until you close it;
+   **Copy** puts the list on your clipboard.
+
+4. **Check what arrived.** Folders keep their identity as
+   "Folder / Request" names, however long. Postman's `{{variables}}`
+   import *verbatim* — they are API Studio's own syntax. Collection
+   variables join your active environment. If that environment already
+   gives one of those names a different value (a new workspace starts
+   with `base_url` set to `http://localhost:3000`), nothing is
+   overwritten: the collection's variables go into an environment of
+   their own, named after the collection and selected, and the report
+   says so. `:id` path variables become `{{id}}`, with the value
+   Postman held for them.
+
+5. **Look at the Auth tab of a request that had a bearer token.** The
    token is *there* — but it came in through the keychain-backed Auth
-   field, not a header row. Commit `.nmoxapi.json` freely; the secret
-   is not in it. Anything the import could not represent (multipart
-   bodies, scripts) is named in the status line, never silently
-   mangled.
+   field, not a header row, whether Postman kept it on its
+   Authorization tab or as an `Authorization: Bearer …` or `Basic …`
+   header. That token is not in `.nmoxapi.json`. Two kinds of
+   credential still are, and the report names each: an API key, or an
+   `Authorization` header in any other scheme, stays a plain row; and a
+   variable is plain text in the file, so the report lists every
+   variable whose name looks like a credential (`api_key`,
+   `authToken`). Read that list before you commit the file.
 
-4. **Import a browser capture.** In devtools' Network tab, "Save all
+6. **Look at the Tests tab.** Postman's stock checks — the status code
+   is N, the response time is below N, a header is present, the body
+   contains a string — become rows there, and run on every Send. No
+   other script is run: there is no Postman sandbox here. The report
+   says how many checks were translated and names each request whose
+   script was not.
+
+7. **Import a browser capture.** In devtools' Network tab, "Save all
    as HAR", then **Import… ▸ HAR capture…**. Only your XHR/fetch
    traffic imports (page assets are counted out loud), session
    cookies are dropped — a captured cookie is a credential — and a
    recorded `Authorization` either moves to the keychain
    (Bearer/Basic) or is dropped and counted (anything opaque).
 
-5. **Send one.** Pick an imported request, resolve `{{baseUrl}}` in
-   your environment if needed, press **Send** — and read the
-   security-header grade on the Standards tab while you're there.
+8. **Send one.** Pick an imported request and press **Send** — and
+   read the security-header grade on the Standards tab while you're
+   there. To aim the same requests at another server, **Environments…
+   ▸ New Environment…** adds an environment, and the selector beside
+   it switches between them.
 
-6. **Go the other way.** **Import… ▸ Export collection to .http…**
+9. **Go the other way.** **Import… ▸ Export collection to .http…**
    writes the whole collection in the REST Client dialect for any
    editor or CI runner. Auth is deliberately not in the file; each
    authed request carries a comment naming what to re-add.
 
 ## What you just learned
 
-- Migration is one menu: curl / `.http` / OpenAPI / Postman / HAR in,
-  `.http` out.
-- The secrets law holds at every border: keychain in, keychain stays.
-- Refusals are named, never silent — if something didn't import, the
-  status line says what and why.
+- Migration is one menu: curl / `.http` / OpenAPI / Postman / Insomnia /
+  HAR in, `.http` out.
+- A Bearer or Basic credential goes to the keychain at import. An API
+  key row and a variable's value are in `.nmoxapi.json`, and the import
+  report names them, so you decide before you commit.
+- Refused, and said: multipart form-data and file bodies; OAuth 2.0 and
+  every auth type except Bearer, Basic and API key; any script beyond
+  the stock checks. Saved response examples and descriptions do not
+  import, and the report counts them.
+- The import report lists what did not
+  cross, and it stays until you close it.

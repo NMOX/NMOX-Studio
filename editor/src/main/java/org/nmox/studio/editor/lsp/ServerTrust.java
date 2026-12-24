@@ -275,19 +275,22 @@ final class ServerTrust {
         Server server = LanguageServerCatalog.forBinary(
                 TsNative.BINARY.equals(binary) ? "typescript-language-server" : binary);
         String language = server != null ? server.language() : binary;
-        String title = NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", language);
         if (verdict == Verdict.NO_PROJECT) {
-            NotificationDisplayer.getDefault().notify(title, icon(),
+            NotificationDisplayer.getDefault().notify(
+                    NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", language), icon(),
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_noProject", binary), null);
             return;
         }
         if (!noticeFirst.test(projectDir)) {
             // the git chip already said this folder, or one above it, is waiting, and its
-            // click is the same question: one decision gets one notice (3.5.10)
+            // click is the same question: one decision gets one notice (3.5.10). That
+            // notice named the code intelligence waiting here too (WaitingIntelligence)
             return;
         }
         try {
-            NotificationDisplayer.getDefault().notify(title, icon(),
+            NotificationDisplayer.getDefault().notify(
+                    NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", waitingHere(language, projectDir)),
+                    icon(),
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_detail", binary,
                             org.nmox.studio.core.util.PlainText.oneLine(projectDir.getName(), 80)),
                     e -> ask(projectDir));
@@ -296,6 +299,24 @@ final class ServerTrust {
             // not become an error on the thread that opened the file
             LOG.log(java.util.logging.Level.INFO, "the trust notice for " + projectDir + " could not be shown", ex);
         }
+    }
+
+    /**
+     * What the project's one notice is titled with: the language of the
+     * server just refused, then every other language whose intelligence
+     * waits in the project ({@link WaitingIntelligence}). This notice is
+     * the only one the project gets, so a project with TypeScript and a
+     * linter is told about both by whichever file was opened first.
+     */
+    static String waitingHere(String refused, File projectDir) {
+        java.util.Set<String> languages = new java.util.LinkedHashSet<>();
+        languages.add(refused);
+        try {
+            languages.addAll(WaitingIntelligence.names(projectDir));
+        } catch (RuntimeException unreadable) {
+            LOG.log(java.util.logging.Level.INFO, "what else waits in " + projectDir + " could not be read", unreadable);
+        }
+        return org.nmox.studio.core.util.PlainText.oneLine(String.join(", ", languages), 160);
     }
 
     /** Whether a folder's notice is the first this session, across git and the servers. Swapped by tests. */

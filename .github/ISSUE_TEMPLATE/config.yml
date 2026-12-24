@@ -3,6 +3,12 @@
 # pre-filled form must stay reachable.
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question
+    url: https://github.com/NMOX/NMOX-Studio/discussions/new?category=q-a
+    about: How do I, why does it, is it meant to. Questions go to Discussions, where an answer stays findable.
+  - name: Questions people ask first
+    url: https://github.com/NMOX/NMOX-Studio/blob/main/docs/faq.md
+    about: Size, memory, what leaves your machine, the AI, which machines it runs on, how to remove it.
   - name: Contributing guide
     url: https://github.com/NMOX/NMOX-Studio/blob/main/CONTRIBUTING.md
     about: How to build, test and propose a change, and what each build gate means.

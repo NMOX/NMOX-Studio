@@ -76,9 +76,9 @@ public final class LanguageServers {
                 return null;
             }
             ProcessBuilder pb = new ProcessBuilder(resolved);
-            if (dir != null) {
-                pb.directory(dir);
-            }
+            // a file in no project: the server starts in the person's home, not
+            // in whatever folder the IDE was launched from (3.14.0)
+            pb.directory(dir != null ? dir : org.nmox.studio.core.process.ProcessSupport.neutralDir());
             pb.environment().put("PATH", ToolLocator.augmentedPath());
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status
@@ -248,12 +248,67 @@ public final class LanguageServers {
                 if (!haveServer) {
                     // nothing on this machine serves TypeScript or JavaScript:
                     // one package does, and it is not the older server
-                    LanguageServerHealth.reportMissing("typescript", LanguageServerHealth.OWN_TYPESCRIPT);
+                    LanguageServerHealth.reportMissing("typescript", LanguageServerHealth.OWN_TYPESCRIPT,
+                            eslintToInstall(dir));
                     return null;
                 }
             }
         }
-        return reported(launch(lookup, cmd), bin);
+        LanguageServerProvider.LanguageServerDescription server = launch(lookup, cmd);
+        // a server waiting for trust is installed: it is not reported as missing
+        if (server == null && !ServerTrust.tookRefusal()) {
+            // a project that uses TypeScript and ESLint and has neither server is
+            // offered both in one notice, whichever of the two is asked for first
+            LanguageServerCatalog.Server also = "typescript-language-server".equals(bin) ? eslintToInstall(dir)
+                    : ESLINT_BINARY.equals(bin) ? typeScriptToInstall(dir) : null;
+            LanguageServerHealth.reportMissing(bin, LanguageServerCatalog.forBinary(bin), also);
+        }
+        return server;
+    }
+
+    static final String ESLINT_BINARY = "vscode-eslint-language-server";
+
+    /** Whether a server binary is there to start: on the PATH, looked for afresh, or the project's own in a trusted project. */
+    static boolean serverIsThere(String bin, File dir) {
+        return CataloguedServers.onPath.test(bin)
+                || (dir != null && CataloguedServers.inProject(dir, bin) && ServerTrust.trusted.test(dir));
+    }
+
+    /**
+     * The ESLint server's install when this project lints with ESLint and
+     * no server for it is there; null otherwise. A project with no ESLint
+     * configuration starts no ESLint server ({@link EslintServer}), so it
+     * is missing nothing. Disk only.
+     */
+    static LanguageServerCatalog.Server eslintToInstall(File dir) {
+        if (dir == null || !hasEslintConfig(dir) || serverIsThere(ESLINT_BINARY, dir)) {
+            return null;
+        }
+        return LanguageServerCatalog.forBinary(ESLINT_BINARY);
+    }
+
+    /**
+     * What a TypeScript or JavaScript file's launch would report as
+     * missing in this project, or null when something serves it:
+     * {@link #launchNpm}'s decision without its launch. With no
+     * TypeScript anywhere it is the user's own TypeScript, which brings
+     * its server; with a TypeScript 5 or 6 in the project it is
+     * typescript-language-server; a TypeScript 7 in the project has its
+     * own server and its own notice. Disk only.
+     */
+    static LanguageServerCatalog.Server typeScriptToInstall(File dir) {
+        String bin = "typescript-language-server";
+        if (serverIsThere(bin, dir)) {
+            return null;
+        }
+        TsServerPrecheck.Verdict found = TsServerPrecheck.check(dir, null);
+        if (found.kind() == TsServerPrecheck.Kind.NO_TSSERVER) {
+            return null;
+        }
+        if (found.kind() == TsServerPrecheck.Kind.NOT_FOUND) {
+            return WaitingIntelligence.ownCompiler.test(dir) ? null : LanguageServerHealth.OWN_TYPESCRIPT;
+        }
+        return LanguageServerCatalog.forBinary(bin);
     }
 
     /**
@@ -294,7 +349,7 @@ public final class LanguageServers {
     }
 
     /** The {@code tsc} launcher on the PATH, looked for afresh: one the user just installed is seen. */
-    private static File tscOnPath() {
+    static File tscOnPath() {
         for (String pathDir : ToolLocator.augmentedPath().split(File.pathSeparator)) {
             File tsc = ToolLocator.foundIn(new File(pathDir), TsNative.BINARY);
             if (tsc != null) {

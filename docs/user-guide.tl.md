@@ -286,7 +286,7 @@ Bumuo ng tunay na Web Components mula sa mga piyesang may uri na nagkakabit-kabi
 
 ### Studio ng API (⌥⌘8)
 
-Mga koleksyon, kahilingan, kapaligirang may `{{variable}}`, at pagsusulit, na naka-imbak sa `.nmoxapi.json` — ang mga lihim ay nasa keychain lamang, hindi kailanman sa file na iyon. Bawat tugon ay binibigyan ng marka ng seguridad mula sa sarili nitong mga header. Mag-import mula sa curl, `.http`, OpenAPI, Postman, Insomnia at HAR; mag-export sa `.http`, at kopyahin bilang curl o bilang `fetch`, na nakalagay na ang mga variable.
+Mga koleksyon, kahilingan, kapaligirang may `{{variable}}`, at pagsusulit, na naka-imbak sa `.nmoxapi.json` — ang kredensyal na Bearer o Basic ng isang kahilingan ay itinatago sa keychain, hindi sa file na iyon; ang halaga ng isang variable ay nasa file. Bawat tugon ay binibigyan ng marka ng seguridad mula sa sarili nitong mga header. Mag-import mula sa curl, `.http`, OpenAPI, Postman, Insomnia at HAR; mag-export sa `.http`, at kopyahin bilang curl o bilang `fetch`, na nakalagay na ang mga variable.
 
 ### Studio ng Database (⌥⌘7)
 
@@ -437,7 +437,7 @@ Isang ikaapat na hanay ang naglilista ng anim na unang kilos — magbukas ng pro
 
 ### Ang tatlong sagot ng menu ng Tulong
 
-Ang **Ano ang Bago…** ay nagdadala ng mga tala ng bersiyong pinapatakbo ninyo, kasama sa mismong pagbuo; sa unang pagbukas matapos ang pagbabago, kusa itong bumubukas dala ang mga labas na hindi pa nakikita ng inyong instalasyon. Ang **Mag-ulat ng Problema…** ay bumubuo ng ulat mula sa inyong kapaligiran at sa huling apatnapung guhit ng talaan, sinala na — ang inyong sariling tahanan ay nagiging `~`, ang inyong pangalan sa pagpasok ay `<user>`, at anumang mukhang lihim ay `[redacted]` —; inaayos ninyo ito, at ang **Buksan sa GitHub** ang magpupuno ng isang isyung kayo mismo ang magpapadala, o kokopyahin ninyo. Hindi kailanman nagpapadala ng anuman ang produkto sa sarili nitong pasya. Ang **Mga Keyboard Shortcut…** ay naglilista ng bawat daglat ng NMOX sa inyong gamit na hanay, pati ang mga pangkalahatan (ang mga pinto ng pagsalubong na ⌥⌘K / ⇧⌘N / ⇧⌘L), binasa mula sa buhay na mapa ng teklado, kaya hindi ito maaaring lumihis sa ginagawa ng mga menu.
+Ang **Ano ang Bago…** ay nagdadala ng mga tala ng bersiyong pinapatakbo ninyo, kasama sa mismong pagbuo; sa unang pagbukas matapos ang pagbabago, kusa itong bumubukas dala ang mga labas na hindi pa nakikita ng inyong instalasyon. Ang **Mag-ulat ng Problema…** ay bumubuo ng ulat mula sa inyong kapaligiran at sa huling apatnapung guhit ng talaan, sinala na — ang inyong sariling tahanan ay nagiging `~`, ang inyong pangalan sa pagpasok ay `<user>`, at anumang mukhang lihim ay `[redacted]` —; inaayos ninyo ito, at ang **Buksan sa GitHub** ang magpupuno ng isang isyung kayo mismo ang magpapadala, o kokopyahin ninyo. Hindi kailanman nagpapadala ng anuman ang produkto sa sarili nitong pasya. Ang **Mga Keyboard Shortcut…** ay naglilista ng bawat daglat ng NMOX sa inyong gamit na hanay, pati ang mga pangkalahatan (ang mga pinto ng pagsalubong na ⌥⌘K / ⇧⌘N / ⇧⌘L), binasa mula sa buhay na mapa ng teklado, kaya hindi ito maaaring lumihis sa ginagawa ng mga menu. **Magtanong…** ay nagbubukas ng pahina ng mga tanong ng proyekto sa iyong browser; walang ipinapadala ang app mismo.
 
 <a id="12-when-somethings-wrong"></a>
 ## 12. Kapag may mali

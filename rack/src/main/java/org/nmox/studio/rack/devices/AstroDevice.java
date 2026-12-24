@@ -130,7 +130,7 @@ public class AstroDevice extends CommandDevice {
         onEdt(() -> {
             versionLcd.setTextColor(outdated ? RackStyle.LCD_AMBER : RackStyle.LCD_TEXT);
             versionLcd.setText("astro " + (installed == null ? "?" : installed)
-                    + " → " + (latest == null ? "checking…" : latest)
+                    + " → " + (latest == null ? CommandProbe.pending(projectDir()) : latest)
                     + (latest == null ? "" : outdated ? (majorBehind ? "  MAJOR!" : "") : "  ✓"));
             currentLed.setOn(latest != null && !outdated);
             outdatedLed.setOn(outdated);

@@ -184,25 +184,9 @@ public final class HarCodec {
                     || "Accept-Encoding".equalsIgnoreCase(name)) {
                 continue;
             }
-            if ("Authorization".equalsIgnoreCase(name)) {
-                if (value.regionMatches(true, 0, "Bearer ", 0, 7)) {
-                    r.authType = AuthType.BEARER;
-                    r.authToken = value.substring(7).trim();
+            if (AuthorizationHeader.is(name)) {
+                if (AuthorizationHeader.lift(r, value)) {
                     continue;
-                }
-                if (value.regionMatches(true, 0, "Basic ", 0, 6)) {
-                    try {
-                        String decoded = new String(
-                                java.util.Base64.getDecoder().decode(value.substring(6).trim()),
-                                java.nio.charset.StandardCharsets.UTF_8);
-                        if (decoded.contains(":")) {
-                            r.authType = AuthType.BASIC;
-                            r.authToken = decoded;
-                            continue;
-                        }
-                    } catch (IllegalArgumentException notBase64) {
-                        // fall through to the drop below
-                    }
                 }
                 // 2026-07-26 review find: a HAR is a RECORDING, so any
                 // Authorization value in it is a live credential. The

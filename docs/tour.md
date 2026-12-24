@@ -2,7 +2,7 @@
 
 **The IDE with a rack in it.**
 
-`53 RACK DEVICES` · `87 LANGUAGE GRAMMARS` · `93 LEARNING SPACES` · `5 STUDIOS` · `11 CONTRACT CHAINS`
+`53 RACK DEVICES` · `90 LANGUAGE GRAMMARS` · `93 LEARNING SPACES` · `5 STUDIOS` · `11 CONTRACT CHAINS`
 
 A NetBeans-platform IDE for the modern web where every build tool is a
 piece of hardware you patch with cables, every studio is a first-class
@@ -38,7 +38,7 @@ command the product started for you.
 ## The editor
 
 ### Polyglot editing
-`87 GRAMMARS · LSP · MINIMAP · STICKY SCROLL · GO TO SYMBOL`
+`90 GRAMMARS · LSP · MINIMAP · STICKY SCROLL · GO TO SYMBOL`
 
 From TypeScript to Fortran to COBOL to the contract languages the Web3
 kit writes (Clarity, Aiken, Tact) — highlighting, typing intelligence,

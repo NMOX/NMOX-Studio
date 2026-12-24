@@ -286,7 +286,7 @@ Componha Web Components de verdade com peças tipadas que se encaixam, ao jeito 
 
 ### Estúdio de API (⌥⌘8)
 
-Coleções, requisições, ambientes com `{{variáveis}}` e testes, salvos em `.nmoxapi.json` — com os segredos só no chaveiro, nunca nesse arquivo. Cada resposta ganha uma nota de segurança tirada dos seus cabeçalhos. Importe de curl, `.http`, OpenAPI, Postman, Insomnia e HAR; exporte para `.http` e copie como curl ou como `fetch`, com as variáveis já resolvidas.
+Coleções, requisições, ambientes com `{{variáveis}}` e testes, salvos em `.nmoxapi.json` — a credencial Bearer ou Basic de uma requisição fica guardada no chaveiro, não nesse arquivo; o valor de uma variável fica no arquivo. Cada resposta ganha uma nota de segurança tirada dos seus cabeçalhos. Importe de curl, `.http`, OpenAPI, Postman, Insomnia e HAR; exporte para `.http` e copie como curl ou como `fetch`, com as variáveis já resolvidas.
 
 ### Estúdio de banco de dados (⌥⌘7)
 
@@ -437,7 +437,7 @@ Uma quarta coluna lista os seis primeiros gestos — abrir um projeto, rodar alg
 
 ### As três respostas do menu Ajuda
 
-**Novidades…** traz as notas da versão que você roda, embutidas na própria compilação; no primeiro início depois de uma atualização elas se abrem sozinhas com o que a sua instalação ainda não viu. **Relatar um problema…** monta um relato com o seu ambiente e as últimas quarenta linhas do registro, já ocultadas — a sua pasta pessoal vira `~`, o seu usuário `<user>`, e tudo que pareça uma credencial vira `[redacted]` —; você edita, e **Abrir no GitHub** preenche uma questão que você mesmo envia, ou copia. O produto nunca envia nada por conta própria. **Atalhos de teclado…** lista cada atalho do NMOX no seu perfil ativo, lido do mapa em uso, de modo que não pode divergir do que os menus fazem.
+**Novidades…** traz as notas da versão que você roda, embutidas na própria compilação; no primeiro início depois de uma atualização elas se abrem sozinhas com o que a sua instalação ainda não viu. **Relatar um problema…** monta um relato com o seu ambiente e as últimas quarenta linhas do registro, já ocultadas — a sua pasta pessoal vira `~`, o seu usuário `<user>`, e tudo que pareça uma credencial vira `[redacted]` —; você edita, e **Abrir no GitHub** preenche uma questão que você mesmo envia, ou copia. O produto nunca envia nada por conta própria. **Atalhos de teclado…** lista cada atalho do NMOX no seu perfil ativo, lido do mapa em uso, de modo que não pode divergir do que os menus fazem. **Fazer uma pergunta…** abre a página de perguntas do projeto no seu navegador; a aplicação não envia nada.
 
 <a id="12-when-somethings-wrong"></a>
 ## 12. Quando algo dá errado

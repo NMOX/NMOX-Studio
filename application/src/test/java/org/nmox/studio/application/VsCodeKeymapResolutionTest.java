@@ -687,6 +687,102 @@ class VsCodeKeymapResolutionTest {
         }
     }
 
+    // ---- F5 in the default profile ----------------------------------------
+
+    private static final String START_OR_CONTINUE =
+            "Actions/Debug/org-nmox-studio-ui-keymap-StartOrContinueDebuggingAction.instance";
+
+    /** The F5 each other profile ships, which a Shortcuts entry must not take from it. */
+    private static final Map<String, String> THEIR_OWN_F5 = Map.of(
+            "Eclipse", "Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepIntoAction.instance",
+            "Emacs", "Actions/Debug/org-netbeans-modules-debugger-ui-actions-DebugMainProjectAction.instance",
+            "NetBeans55", "Actions/Debug/org-netbeans-modules-debugger-ui-actions-DebugMainProjectAction.instance",
+            "Idea", "Actions/Refactoring/org-netbeans-modules-refactoring-api-ui-CopyAction.instance");
+
+    @Test
+    @DisplayName("F5 is Start Debugging or Continue in the default and the VS Code profile, on every OS; the other four profiles keep their own F5")
+    void f5StartsOrContinuesInTheDefaultProfile() throws Exception {
+        load();
+        List<String> problems = new ArrayList<>();
+        for (Os os : Os.values()) {
+            String f5 = keystroke("F5", os);
+            for (String profile : List.of("NetBeans", VSCODE)) {
+                List<String> fire = bindingsFor(profile, f5, os);
+                if (!fire.equals(List.of(START_OR_CONTINUE))) {
+                    // the platform's own Keymaps/NetBeans/F5 is Continue alone, and a
+                    // profile's shadow replaces the Shortcuts entry of its name
+                    problems.add(profile + "/" + os + " F5 fires " + fire + ", want only " + START_OR_CONTINUE);
+                }
+                if (!prefixesFor(profile, f5, os).isEmpty()) {
+                    problems.add(profile + "/" + os + " F5 is the first stroke of " + prefixesFor(profile, f5, os));
+                }
+            }
+            THEIR_OWN_F5.forEach((profile, own) -> {
+                List<String> fire = bindingsFor(profile, f5, os);
+                if (!fire.equals(List.of(own))) {
+                    problems.add(profile + "/" + os + " F5 fires " + fire + ", and that profile's own is " + own);
+                }
+            });
+            for (String[] b : editorBindings) {
+                if (appliesOn(b[5], os) && f5.equals(keystroke(b[2], os))
+                        && (b[0].equals("NetBeans") || b[0].equals(VSCODE))) {
+                    problems.add(b[0] + "/" + os + " F5 is taken by the focused editor in " + b[1] + "/" + b[4]
+                            + " -> " + b[3]);
+                }
+            }
+        }
+        assertThat(problems).isEmpty();
+        assertThat(THEIR_OWN_F5.keySet()).as("every profile but the two that share the action is accounted for")
+                .containsExactlyInAnyOrderElementsOf(PROFILES.stream().filter(p -> !p.equals("NetBeans")).toList());
+    }
+
+    // ---- Run Focused Test --------------------------------------------------
+
+    private static final String RUN_FOCUSED_TEST = "nmox-run-focused-test";
+
+    @Test
+    @DisplayName("Run Focused Test is on Cmd+; C (Ctrl+; C) in all six profiles, and that first stroke is nothing else's, in an editor or outside one")
+    void runFocusedTestHasItsChord() throws Exception {
+        load();
+        List<String> problems = new ArrayList<>();
+        List<String> profiles = new ArrayList<>(PROFILES);
+        profiles.add(VSCODE);
+        for (String profile : profiles) {
+            for (Os os : Os.values()) {
+                // VS Code's testing.runAtCursor: CtrlCmd+Semicolon, then C
+                String first = os == Os.MAC ? "meta|SEMICOLON" : "ctrl|SEMICOLON";
+                int bound = 0;
+                for (String[] b : editorBindings) {
+                    if (!b[0].equals(profile) || !appliesOn(b[5], os) || !first.equals(keystroke(b[2], os))) {
+                        continue;
+                    }
+                    String[] strokes = b[2].split(" ");
+                    if (RUN_FOCUSED_TEST.equals(b[3]) && strokes.length == 2 && "C".equals(strokes[1])) {
+                        bound++;
+                    } else {
+                        // a single stroke on the prefix would swallow the chord; a second
+                        // sequence under it would be a second meaning this gate has not read
+                        problems.add(profile + "/" + os + " " + b[1] + "/" + b[4] + " also binds " + b[2] + " -> " + b[3]);
+                    }
+                }
+                if (bound == 0) {
+                    problems.add(profile + "/" + os + " has no editor binding of " + first + " C to " + RUN_FOCUSED_TEST);
+                }
+                List<String> global = new ArrayList<>(bindingsFor(profile, first, os));
+                global.addAll(prefixesFor(profile, first, os));
+                if (!global.isEmpty()) {
+                    problems.add(profile + "/" + os + " " + first + " is also a global chord: " + global);
+                }
+            }
+        }
+        assertThat(problems).isEmpty();
+        for (String mime : List.of("text/javascript", "text/typescript", "text/x-python", "text/x-go", "text/x-rust",
+                "text/x-elixir", "text/x-php5")) {
+            assertThat(visible("Editors/" + mime + "/Actions"))
+                    .as("the chord names an action the " + mime + " kit carries").containsKey(RUN_FOCUSED_TEST + ".instance");
+        }
+    }
+
     @Test
     @DisplayName("the notation law this gate replays: D and O are the OS-dependent modifiers, C is Ctrl everywhere")
     void notationLaw() {

@@ -28,4 +28,14 @@
          story and harmless where they already work. -->
     <bind actionName="nmox-expand-abbreviation" key="DA-E"/>
     <bind actionName="nmox-ng-goto-component" key="DA-B"/>
+    <!-- Run Focused Test: Cmd+; then C (Ctrl+; then C), which is VS
+         Code's own chord for "Test: Run Test at Cursor" (read from its
+         source, testing.runAtCursor: CtrlCmd+Semicolon, then C). The
+         action had only its row in the editor's right-click menu. Cmd+;
+         and Ctrl+; are the first stroke of nothing and bound to nothing,
+         globally or in an editor, in any of the five profiles this file
+         is registered in (VsCodeKeymapResolutionTest holds that against
+         the assembled cluster). The seven languages whose kits carry
+         the action answer; every other kit ignores the chord. -->
+    <bind actionName="nmox-run-focused-test" key="D-SEMICOLON C"/>
 </bindings>

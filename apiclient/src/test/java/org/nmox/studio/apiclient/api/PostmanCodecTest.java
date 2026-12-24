@@ -145,13 +145,15 @@ class PostmanCodecTest {
     }
 
     @Test
-    @DisplayName("Scripts are counted and named as not-runnable, never dropped silently")
+    @DisplayName("A script that is not a stock check is counted under its request's name, never dropped silently")
     void scriptsAreCounted() {
         var got = PostmanCodec.parse(collection("""
                 {"name":"S","event":[{"listen":"test","script":{"exec":
                   ["pm.test('ok', function () {});"]}}],
                  "request":{"method":"GET","url":"https://x/s"}}"""));
-        assertThat(got.notes()).anyMatch(n -> n.contains("1 Postman script"));
+        assertThat(got.notes()).anyMatch(n -> n.startsWith("0 of 1 Postman check translated"));
+        assertThat(got.notes()).anyMatch(n -> n.startsWith("S: 1 check in its test script not translated"));
+        assertThat(got.requests().get(0).tests).as("an empty test asserts nothing").isEmpty();
     }
 
     @Test

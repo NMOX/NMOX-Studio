@@ -72,25 +72,71 @@ public final class OpenFolderAction implements ActionListener {
                 ? workspace : new File(System.getProperty("user.home"));
     }
 
-    /**
-     * Aim the IDE at {@code folder} and bring the Workbench forward - the
-     * one home for "open this directory", shared by the menu item and the
-     * {@code --aim} command-line option ({@link AimOption}). EDT only.
-     */
-    static void openFolder(File folder) {
-        // aim the whole IDE - rack, studio, workbench - at the folder.
+    /** The window that holds the folder's file tree, and the home-base page beside it in the same strip. */
+    static final String FILE_TREE = "ProjectStudioTopComponent";
+    static final String WORKBENCH = "ProjectExplorerTopComponent";
+
+    /** A window as this action needs one: opened, and brought to the front. */
+    interface Window {
+
+        void open();
+
+        void front();
+    }
+
+    /** Finds a window by its id, or answers null. A seam: a test has no window system. */
+    static java.util.function.Function<String, Window> windows = id -> {
+        TopComponent tc = WindowManager.getDefault().findTopComponent(id);
+        return tc == null ? null : new Window() {
+            @Override
+            public void open() {
+                tc.open();
+            }
+
+            @Override
+            public void front() {
+                tc.requestActive();
+            }
+        };
+    };
+
+    /** Aims the IDE. A seam for the same reason. */
+    static java.util.function.Consumer<File> aimer = folder -> {
         // Soft aim lookup (ledger 30): no provider (plain tests, stripped
-        // platform) — still surface the workbench below.
+        // platform) — the windows are still surfaced.
         org.nmox.studio.core.spi.ProjectAim aim =
                 org.nmox.studio.core.spi.ProjectAim.find();
         if (aim != null) {
             aim.aim(folder);
         }
-        TopComponent workbench = WindowManager.getDefault()
-                .findTopComponent("ProjectExplorerTopComponent");
+    };
+
+    /**
+     * Aim the IDE at {@code folder} and bring its files forward - the
+     * one home for "open this directory", shared by the menu item and the
+     * {@code --aim} command-line option ({@link AimOption}). EDT only.
+     *
+     * <p>What comes forward is Project Studio, the window with the file
+     * tree. It used to be the Workbench, which shares the strip and shows
+     * the project's name, its tooling and recent files but no tree: a
+     * person who had just opened a folder looked at a page with none of
+     * the folder's files on it, and the tree was one tab behind. The
+     * Workbench is still opened, as before, and stays a tab away; it is
+     * what comes forward only where there is no Project Studio.
+     */
+    static void openFolder(File folder) {
+        // aim the whole IDE - rack, studio, workbench - at the folder
+        aimer.accept(folder);
+        Window workbench = windows.apply(WORKBENCH);
         if (workbench != null) {
             workbench.open();
-            workbench.requestActive();
+        }
+        Window tree = windows.apply(FILE_TREE);
+        if (tree != null) {
+            tree.open();
+            tree.front();
+        } else if (workbench != null) {
+            workbench.front();
         }
     }
 }

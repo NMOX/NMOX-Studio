@@ -85,6 +85,7 @@ global | F9          | F9          | = | Actions/Debug/org-netbeans-modules-debu
 global | F10         | F10         | = | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepOverAction.instance | Debug: Step Over
 global | F11         | F11         | = | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepIntoAction.instance | Debug: Step Into
 global | S-F11       | S-F11       | = | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepOutAction.instance | Debug: Step Out
+editor | M-SEMICOLON C | C-SEMICOLON C | = | nmox-run-focused-test | Test: Run Test at Cursor
 global | F8          | F8          | = | none | Go to Next Problem in Files
 global | S-F8        | S-F8        | = | none | Go to Previous Problem in Files
 global | F7          | F7          | = | none | Go to Next Symbol Highlight (outside an editor)

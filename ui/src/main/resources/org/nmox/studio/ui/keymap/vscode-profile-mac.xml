@@ -38,6 +38,7 @@
     <bind key="C-MULTIPLY" remove="true"/>
     <bind key="C-OPEN_BRACKET" remove="true"/>
     <bind key="C-PLUS" remove="true"/>
+    <bind key="C-SEMICOLON C" remove="true"/>
     <bind key="C-SLASH" remove="true"/>
     <bind key="C-SUBTRACT" remove="true"/>
     <bind key="C-V" remove="true"/>
@@ -148,6 +149,7 @@
     <bind actionName="nmox-expand-line-selection" key="M-L"/>
     <bind actionName="nmox-format-on-option-chord" key="SA-F"/>
     <bind actionName="nmox-ng-goto-component" key="AM-B"/>
+    <bind actionName="nmox-run-focused-test" key="M-SEMICOLON C"/>
     <bind actionName="page-down" key="A-PAGE_DOWN"/>
     <bind actionName="page-up" key="A-PAGE_UP"/>
     <bind actionName="paste-formated" key="SM-V"/>

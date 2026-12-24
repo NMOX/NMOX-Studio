@@ -286,7 +286,7 @@ Composez de vrais Web Components avec des pièces typées qui s’emboîtent, à
 
 ### Studio d’API (⌥⌘8)
 
-Collections, requêtes, environnements à `{{variables}}` et tests, enregistrés dans `.nmoxapi.json` — les secrets restant dans le trousseau, jamais dans ce fichier. Chaque réponse reçoit une note de sécurité tirée de ses en-têtes. Importez depuis curl, `.http`, OpenAPI, Postman, Insomnia et HAR ; exportez en `.http` et copiez en curl ou en `fetch`, variables déjà résolues.
+Collections, requêtes, environnements à `{{variables}}` et tests, enregistrés dans `.nmoxapi.json` — l’identifiant Bearer ou Basic d’une requête est gardé dans le trousseau, pas dans ce fichier ; la valeur d’une variable est dans le fichier. Chaque réponse reçoit une note de sécurité tirée de ses en-têtes. Importez depuis curl, `.http`, OpenAPI, Postman, Insomnia et HAR ; exportez en `.http` et copiez en curl ou en `fetch`, variables déjà résolues.
 
 ### Studio de bases de données (⌥⌘7)
 
@@ -437,7 +437,7 @@ Une quatrième colonne liste les six premiers gestes — ouvrir un projet, lance
 
 ### Les trois réponses du menu Aide
 
-**Nouveautés…** donne les notes de la version que vous exécutez, incluses dans la compilation ; au premier démarrage après une mise à jour, elles s’ouvrent seules sur ce que votre installation n’avait pas vu. **Signaler un problème…** compose un rapport avec votre environnement et les quarante dernières lignes du journal, déjà caviardées — votre dossier personnel devient `~`, votre identifiant `<user>`, tout ce qui ressemble à un secret `[redacted]` — ; vous l’éditez, puis **Ouvrir sur GitHub** préremplit un ticket que vous envoyez vous-même, ou vous le copiez. Le produit n’envoie jamais rien de lui-même. **Raccourcis clavier…** liste chaque raccourci NMOX de votre profil actif, lu sur le clavier en marche, de sorte qu’il ne peut pas dériver de ce que font les menus.
+**Nouveautés…** donne les notes de la version que vous exécutez, incluses dans la compilation ; au premier démarrage après une mise à jour, elles s’ouvrent seules sur ce que votre installation n’avait pas vu. **Signaler un problème…** compose un rapport avec votre environnement et les quarante dernières lignes du journal, déjà caviardées — votre dossier personnel devient `~`, votre identifiant `<user>`, tout ce qui ressemble à un secret `[redacted]` — ; vous l’éditez, puis **Ouvrir sur GitHub** préremplit un ticket que vous envoyez vous-même, ou vous le copiez. Le produit n’envoie jamais rien de lui-même. **Raccourcis clavier…** liste chaque raccourci NMOX de votre profil actif, lu sur le clavier en marche, de sorte qu’il ne peut pas dériver de ce que font les menus. **Poser une question…** ouvre la page des questions du projet dans votre navigateur ; l’application n’envoie rien.
 
 <a id="12-when-somethings-wrong"></a>
 ## 12. Quand quelque chose ne va pas

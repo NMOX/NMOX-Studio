@@ -84,7 +84,7 @@ public final class LanguageServerHealth {
                                 : NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsRun", install)),
                 e -> {
                     if (clickInstalls(s)) {
-                        runInstall(s);
+                        runInstall(s, java.util.List.of("typescript:no-compiler"));
                     } else {
                         Toolkit.getDefaultToolkit().getSystemClipboard()
                                 .setContents(new StringSelection(install), null);
@@ -126,16 +126,102 @@ public final class LanguageServerHealth {
                     language + " server " + binary + " is missing — " + install);
             return;
         }
-        NotificationDisplayer.getDefault().notify(title, ICON, detail(s, binary, install),
-                e -> {
+        notice.show(title, detail(s, binary, install),
+                () -> {
                     if (clickInstalls(s)) {
-                        runInstall(s);
+                        runInstall(s, java.util.List.of(binary));
                     } else {
                         Toolkit.getDefaultToolkit().getSystemClipboard()
                                 .setContents(new StringSelection(install), null);
                         StatusDisplayer.getDefault().setStatusText(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_copied", install));
                     }
                 });
+    }
+
+    /**
+     * As {@link #reportMissing(String, Server)}, for a server whose
+     * project also uses a second server that is missing too: one notice
+     * and one click for both.
+     *
+     * <p>A TypeScript project with an ESLint configuration starts two
+     * servers for one file, and a machine new to this product has
+     * neither. That was two notices, each with its own install, and a
+     * person who clicked one still had no lint or no types. When both
+     * installs are the same kind of command ({@link #together}) the notice
+     * names both languages and its click installs both; when they are
+     * not, or the second was reported already, this is the single report
+     * it always was, and the second server says so itself.
+     *
+     * @param also the other server's install, or null when the project
+     *             has no other server missing
+     */
+    static void reportMissing(String binary, Server s, Server also) {
+        Server both = also == null ? null : together(s, also);
+        String alsoKey = also == null ? null : reportKey(also);
+        if (both == null || binary == null || !clickInstalls(both)
+                || REPORTED.contains(binary) || REPORTED.contains(alsoKey)) {
+            reportMissing(binary, s);
+            return;
+        }
+        REPORTED.add(binary);
+        REPORTED.add(alsoKey);
+        String title = NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_title", both.language());
+        if (forgeRun()) {
+            java.util.logging.Logger.getLogger(LanguageServerHealth.class.getName()).info(
+                    both.language() + " servers " + both.binary() + " are missing — " + both.install());
+            return;
+        }
+        notice.show(title, detail(both, both.binary(), both.install()),
+                () -> runInstall(both, java.util.List.of(binary, alsoKey)));
+    }
+
+    /** Shows a notice whose click is an install. */
+    interface Notice {
+        void show(String title, String detail, Runnable click);
+    }
+
+    /** The notification. Swapped by tests, which have no notification area to read. */
+    static Notice notice = (title, detail, click) ->
+            NotificationDisplayer.getDefault().notify(title, ICON, detail, e -> click.run());
+
+    /** Whether a package manager is here to run an install with: a PATH look. Swapped by tests. */
+    static java.util.function.Predicate<String> toolchain = LanguageServerCatalog::isInstalled;
+
+    /** The name a server's missing report is remembered under: its binary, and for the user's own TypeScript the word the launch site uses. */
+    static String reportKey(Server s) {
+        return s == OWN_TYPESCRIPT ? "typescript" : s.binary();
+    }
+
+    /** What every install that can be joined begins with: the user's own npm, installing for the machine. */
+    private static final java.util.List<String> NPM_GLOBAL = java.util.List.of("npm", "install", "-g");
+
+    /**
+     * One install for two servers, or null when they cannot be one: both
+     * must be {@code npm install -g} of packages the catalog names, for the
+     * machine and not into a project. The joined command is the first one
+     * with the second's packages after it, so nothing runs that the two
+     * clicks would not have run.
+     */
+    static Server together(Server a, Server b) {
+        if (a == null || b == null || a.projectLocal() || b.projectLocal()
+                || !startsWithNpmGlobal(a.command()) || !startsWithNpmGlobal(b.command())) {
+            return null;
+        }
+        java.util.List<String> command = new java.util.ArrayList<>(a.command());
+        StringBuilder install = new StringBuilder(a.install());
+        for (String word : b.command().subList(NPM_GLOBAL.size(), b.command().size())) {
+            if (!command.contains(word)) {
+                command.add(word);
+                install.append(' ').append(word);
+            }
+        }
+        return new Server(a.language() + ", " + b.language(), a.binary() + ", " + b.binary(),
+                install.toString(), java.util.List.copyOf(command), false);
+    }
+
+    private static boolean startsWithNpmGlobal(java.util.List<String> command) {
+        return command != null && command.size() > NPM_GLOBAL.size()
+                && command.subList(0, NPM_GLOBAL.size()).equals(NPM_GLOBAL);
     }
 
     /**
@@ -148,7 +234,7 @@ public final class LanguageServerHealth {
      */
     static boolean clickInstalls(Server s) {
         return s != null && s.autoInstallable()
-                && LanguageServerCatalog.isInstalled(s.installer());
+                && toolchain.test(s.installer());
     }
 
     /** The notification body, matched to what the click will actually do. */
@@ -161,11 +247,47 @@ public final class LanguageServerHealth {
         return NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_clickCopy", binary, install);
     }
 
-    private static void runInstall(Server s) {
-        LanguageServerInstaller.install(s, new LanguageServerInstaller.Listener() {
+    /** Starts an install on the user's click. Swapped by tests, which run nothing. */
+    static java.util.function.BiConsumer<Server, LanguageServerInstaller.Listener> installer =
+            LanguageServerInstaller::install;
+
+    /** Sends the open editors to their servers again; false when it could not. Swapped by tests. */
+    static java.util.function.BooleanSupplier restart = ServerRestart::reopenEditorsInServers;
+
+    /** Where the restart runs: it starts processes, and the install's callback is the process's own thread. Swapped by tests. */
+    static java.util.function.Consumer<Runnable> lane =
+            new org.openide.util.RequestProcessor("Language server install", 1)::post;
+
+    /** What the status line is told. Swapped by tests. */
+    static java.util.function.Consumer<String> status = text -> java.awt.EventQueue.invokeLater(() ->
+            StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(text)));
+
+    /**
+     * The click: runs the install, and when it has succeeded starts the
+     * servers for the editors already open.
+     *
+     * <p>It used to say "reopen the file to start it". The platform's
+     * client asks for a file's servers when its editor appears and not
+     * again, so the server just installed knew no open file; and the
+     * first look for its binary, the one that found it missing, was
+     * remembered for the life of the session ({@code ToolLocator}), so a
+     * reopened TypeScript file was answered from memory that nothing
+     * serves it. Both are undone here: the binaries are looked for
+     * afresh ({@link LanguageServerInstaller}), and the client is asked
+     * to send every open editor to its servers again, the way a Workspace
+     * Trust grant asks ({@link ServerRestart}). When that way is not
+     * there, the old sentence is said, so nothing is promised that did
+     * not happen.
+     *
+     * @param reported the names this install's missing reports are
+     *                 remembered under: forgotten on success, so a server
+     *                 that still cannot start is reported again
+     */
+    static void runInstall(Server s, java.util.List<String> reported) {
+        installer.accept(s, new LanguageServerInstaller.Listener() {
             @Override
             public void onStarted(Server server) {
-                status(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installing", server.binary()));
+                status.accept(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installing", server.binary()));
             }
 
             @Override
@@ -173,20 +295,15 @@ public final class LanguageServerHealth {
                     int exitCode) {
                 switch (result) {
                     case INSTALLED -> {
-                        // the LSP client resolves servers per open file, so a
-                        // reopen is what actually starts the fresh install
-                        REPORTED.remove(server.binary());
-                        status(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installed", server.binary()));
+                        reported.forEach(REPORTED::remove);
+                        lane.accept(() -> status.accept(restart.getAsBoolean()
+                                ? NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installedStarted", server.binary())
+                                : NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installed", server.binary())));
                     }
-                    case NEEDS_PROJECT -> status(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_needsProject", server.binary()));
-                    case NEEDS_TOOLCHAIN -> status(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_needsToolchain", server.installer()));
-                    default -> status(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installFailed", server.binary(), String.valueOf(exitCode)));
+                    case NEEDS_PROJECT -> status.accept(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_needsProject", server.binary()));
+                    case NEEDS_TOOLCHAIN -> status.accept(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_needsToolchain", server.installer()));
+                    default -> status.accept(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installFailed", server.binary(), String.valueOf(exitCode)));
                 }
-            }
-
-            private void status(String text) {
-                java.awt.EventQueue.invokeLater(() ->
-                        StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(text)));
             }
         });
     }

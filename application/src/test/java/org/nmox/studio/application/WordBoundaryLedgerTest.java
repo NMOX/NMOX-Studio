@@ -87,7 +87,12 @@ class WordBoundaryLedgerTest {
             + "change it. Widening these would break the editor for everyone";
 
     private static final List<String> CODE_SYNTAX_FILES = List.of(
-            "ClassicApiMatcher.java", "CssClassCompletionItem.java", "CssClasses.java",
+            "ClassicApiMatcher.java",
+            // cuts a variable's NAME (api_key, authToken) into words to match
+            // against ASCII credential words; a mark or a letter of another script
+            // can only END such a word, never be part of one, so letters-only is exact
+            "CredentialNames.java",
+            "CssClassCompletionItem.java", "CssClasses.java",
             "CssColors.java", "CssCompletionProvider.java", "CssFutures.java", "CssTokens.java",
             "Emmet.java", "EnvKeys.java", "ExplainQueries.java", "Highlights.java",
             // v2.177.0: a translation key is an identifier the catalog dialect
@@ -96,7 +101,10 @@ class WordBoundaryLedgerTest {
             "IrcClient.java", "JavaScriptCompletionProvider.java", "JavaScriptLexer.java",
             "JsOccurrencesHighlighter.java", "Keyframes.java", "NgSelectorHyperlink.java",
             "NgTemplateCompletion.java", "NgTemplateHyperlinkEnabler.java", "PairLogic.java",
-            "PolyglotCompletionProvider.java", "Routes.java", "SimpleSelectParser.java",
+            "PolyglotCompletionProvider.java",
+            // reads a Postman test script, where JavaScript says what a name is
+            "PostmanChecks.java",
+            "Routes.java", "SimpleSelectParser.java",
             "TaskfileParser.java", "UpdateBuilder.java");
 
     @Test

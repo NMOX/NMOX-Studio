@@ -55,7 +55,8 @@ PC.
 | Menyalin jalur relatifnya | ⇧⌥⌘C | Edit ▸ Salin Jalur Relatif (tanpa pintasan) | Ctrl+K Ctrl+Shift+Alt+C | Edit ▸ Salin Jalur Relatif (tanpa pintasan) |
 | Panel Problems | ⇧⌘M | **⌘6** — Item tindakan (di sini ⇧⌘M adalah *Alihkan markah*) | Ctrl+Shift+M | **Ctrl+6** |
 | Menyalakan/mematikan titik henti | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| Mulai awakutu | F5 | **⇧⌘F5** — Awakutu berkas | F5 | **Ctrl+Shift+F5** |
+| Mulai awakutu | F5 | **F5** — memulai awakutu, atau melanjutkan yang sedang dijeda | F5 | **F5** |
+| Menjalankan pengujian di kursor | ⌘; C | **⌘; C** — Jalankan pengujian terfokus | Ctrl+; C | **Ctrl+; C** |
 | Menjalankan tanpa awakutu | ⌃F5 | **F6** — Jalankan Proyek | Ctrl+F5 | **F6** |
 | Pengaturan | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | Alat ▸ Opsi (tanpa pintasan) |
 
@@ -63,9 +64,14 @@ Setiap pintasan NMOX di tabel ini dibaca dari peta tombol yang dikirimkan, bukan
 dari ingatan (⌘, adalah milik menu aplikasi macOS sendiri). Ada beberapa hal
 yang tidak bisa dikatakan tabel di dalam sebuah sel:
 
-- **F5 sudah terpakai selama awakutu.** Di sini artinya *Lanjutkan*, seperti di
-  setiap IDE keluarga NetBeans, jadi sebuah jalannya awakutu dimulai dari
-  **⇧⌘F5** (Ctrl+Shift+F5) dan dilanjutkan dari F5.
+- **F5 memulai awakutu, atau melanjutkan yang sedang dijeda.** Saat tidak
+  ada yang sedang di-debug, tombol ini menampilkan daftar konfigurasi dari
+  `.vscode/launch.json` milik proyek bila ada, dan men-debug proyek bila
+  tidak ada. **⇧⌘F5** (Ctrl+Shift+F5) men-debug berkas di editor.
+- **⌘; C menjalankan pengujian di kursor** pada berkas JavaScript,
+  TypeScript, Python, Go, Rust, Elixir, dan PHP: tekan ⌘; (Ctrl+;),
+  lepaskan, lalu C. Baris yang sama ada di menu klik kanan editor, sebagai
+  *Jalankan pengujian terfokus*.
 - **⌃R di sini adalah Ganti Nama**, itulah sebabnya *Ganti Proyek* ada di ⌥⌘P,
   bukan di pintasan Open Recent milik VS Code. Ganti Nama bekerja di tempat
   bahasa di balik berkas itu mendukungnya.
@@ -164,6 +170,8 @@ the VS Code Keymap*), atau pilih **VS Code** di Alat ▸ Opsi ▸ Pintasan
 keyboard ▸ Profile (di macOS, NMOX Studio ▸ Settings… ▸ Pintasan keyboard ▸
 Profile). Baris status mengatakan profil mana yang sedang Anda pakai dan
 jalan kembalinya; tidak ada yang pernah menggantinya untuk Anda.
+Pergantian itu juga ada sebagai baris menu:
+**Alat ▸ Gunakan Peta Tombol VS Code**.
 
 Di profil itu, pintasan bawaan VS Code melakukan apa yang dilakukannya di
 VS Code, di macOS maupun di Windows dan Linux, di mana pun produk ini punya

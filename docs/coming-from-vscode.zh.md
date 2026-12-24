@@ -46,13 +46,15 @@ macOS 各列使用菜单栏上的符号（⌃ Control、⌥ Option、⇧ Shift�
 | 复制它的相对路径 | ⇧⌥⌘C | 编辑 ▸ 复制相对路径（无组合键） | Ctrl+K Ctrl+Shift+Alt+C | 编辑 ▸ 复制相对路径（无组合键） |
 | 问题面板 | ⇧⌘M | **⌘6** — 操作项（在这里 ⇧⌘M 切换书签） | Ctrl+Shift+M | **Ctrl+6** |
 | 切换断点 | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| 开始调试 | F5 | **⇧⌘F5** — 调试文件 | F5 | **Ctrl+Shift+F5** |
+| 开始调试 | F5 | **F5** — 开始调试，或让已暂停的程序继续 | F5 | **F5** |
+| 运行光标处的测试 | ⌘; C | **⌘; C** — 运行聚焦测试 | Ctrl+; C | **Ctrl+; C** |
 | 运行但不调试 | ⌃F5 | **F6** — 运行项目 | Ctrl+F5 | **F6** |
 | 设置 | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | 工具 ▸ 选项（无组合键） |
 
 表中 NMOX 的每个组合键都是从发布出来的键盘映射里读出来的，不是凭记忆写的（⌘, 是 macOS 应用菜单自己的）。有几件事表格的单元格里说不下：
 
-- **调试时 F5 已被占用。**在这里它表示*继续*（Continue），和每个 NetBeans 系的 IDE 一样，所以调试运行从 **⇧⌘F5**（Ctrl+Shift+F5）开始，用 F5 继续。
+- **F5 开始调试，或让已暂停的程序继续。**没有任何东西在调试时，如果项目的 `.vscode/launch.json` 里有配置，它会列出这些配置；没有配置时，它调试项目。**⇧⌘F5**（Ctrl+Shift+F5）调试编辑器里的文件。
+- **⌘; C 运行光标处的测试**，适用于 JavaScript、TypeScript、Python、Go、Rust、Elixir 和 PHP 文件：按下 ⌘;（Ctrl+;），松开，再按 C。编辑器的右键菜单里也有同一行，叫*运行聚焦测试*。
 - **⌃R 在这里是重命名**，所以*切换项目*放在 ⌥⌘P 上，而不是 VS Code 的“打开最近”组合键。只要文件背后的语言支持，重命名就能用。
 - **复制相对路径没有组合键。** VS Code 的 ⇧⌥⌘C 在 PC 上是 Ctrl+Alt+Shift+C，而它在每个键位配置里都是平台的 *Clear Split*；这一项在编辑菜单里，⇧⌘P 也能用 VS Code 自己的标题找到它：*File: Copy Relative Path of Active File*。
 - **Windows 和 Linux 上的 Ctrl+,** 在你的编辑历史里后退，NetBeans 一直是这样；设置在 工具 ▸ 选项 下面（macOS 上是应用菜单的 **Settings…**，⌘,）。
@@ -104,7 +106,7 @@ macOS 各列使用菜单栏上的符号（⌃ Control、⌥ Option、⇧ Shift�
 
 ### VS Code 键盘映射配置
 
-上面的表格说的是默认配置，NetBeans 用户依赖的组合键在那里保留原来的含义。如果你的手更想要一整套 VS Code 键盘映射，就切换配置：在快速搜索（⇧⌘P 或 ⌘I）里输入 *使用 VS Code 键盘映射*（输入英文的 *Use the VS Code Keymap* 也行，那一行是 *Preferences: Use the VS Code Keymap*），或者在 工具 ▸ 选项 ▸ 键盘映射 ▸ Profile 下选择 **VS Code**（macOS 上是 NMOX Studio ▸ Settings… ▸ 键盘映射 ▸ Profile）。状态栏会说出你现在用的是哪套配置，以及怎么换回去；任何东西都不会替你切换它。
+上面的表格说的是默认配置，NetBeans 用户依赖的组合键在那里保留原来的含义。如果你的手更想要一整套 VS Code 键盘映射，就切换配置：在快速搜索（⇧⌘P 或 ⌘I）里输入 *使用 VS Code 键盘映射*（输入英文的 *Use the VS Code Keymap* 也行，那一行是 *Preferences: Use the VS Code Keymap*），或者在 工具 ▸ 选项 ▸ 键盘映射 ▸ Profile 下选择 **VS Code**（macOS 上是 NMOX Studio ▸ Settings… ▸ 键盘映射 ▸ Profile）。状态栏会说出你现在用的是哪套配置，以及怎么换回去；任何东西都不会替你切换它。 这个切换也是一个菜单项：**工具 ▸ 使用 VS Code 键盘映射**。
 
 在这套配置里，只要本产品有对应的操作，VS Code 的默认组合键就做它们在 VS Code 里做的事，macOS 上如此，Windows 和 Linux 上也一样：⌥↑ / ⌥↓ 移动行，⇧⌘K 删除行，⌘L 扩展行选择，⇧⌘L 选中所有出现处，⌘[ / ⌘] 减少和增加缩进，⌘↩ 在下方插入一行，⇧⌘\\ 跳到对应的括号，⌥⌘[ / ⌥⌘] 折叠和展开，⌘K ⌘0 / ⌘K ⌘J 全部折叠和全部展开，⌘K ⌘X 删除行尾空白，⌘J 显示 Output 窗口，⌘\\ 拆分编辑器，⌘T 和 ⇧⌘O 分别转到项目中和文件中的符号，⇧⌘M 显示操作项，⇧⌘D 显示调试器的窗口，⌘K ⌘S 打开键盘快捷键一览，⌘K ⌘W 关闭所有编辑器，⌘K ⌘O 打开文件夹，⌃R 打开最近的项目，⇧⌘B 构建，F1 是命令面板，调试器的按键也是 VS Code 的：F5 开始调试项目，或者让已暂停的程序继续，⇧F5 停止，⌃F5 不调试直接运行，F9 切换断点，F10、F11 和 ⇧F11 分别是单步跳过、单步进入和单步跳出。VS Code 没有占用的产品组合键（⌥⌘ 系列窗口、Emmet 的 ⌥⌘E、⌥⌘G）都留在原处。
 

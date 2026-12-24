@@ -24,6 +24,11 @@ front to back or dipped into by section.
 patch, jack, lane, aim, the ⇄ chip, KVASIR, and the NetBeans terms that
 show through.
 
+**[❓ Questions people ask first](faq.md)** — how heavy it is, what leaves
+your machine, whether the AI sees your code, which machines it runs on,
+how to remove it, who makes it. Each answer measured or read from the
+source.
+
 **In your language** — the guide, the quickstart, the glossary and Coming
 from VS Code are translated into every language the IDE itself speaks.
 Each translation carries a language bar at the top, so switching is one

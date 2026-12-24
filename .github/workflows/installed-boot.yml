@@ -12,10 +12,31 @@ name: Installed boot
 # of the runner's in reach: the boot fails unless the app reports the bundled
 # runtime as its Java home.
 #
+# "No JDK in reach" was not true until 3.14.0. The boot only unset JAVA_HOME,
+# and a runner keeps its JDKs where every launcher looks for one
+# (/usr/lib/jvm, /Library/Java/JavaVirtualMachines, java on the PATH). So the
+# launcher found a host Java, the bundled line then overrode the choice, the
+# log named the bundled runtime, and the check was green on installs that
+# could not start at all on a machine with no Java: the conf gave up before
+# it reached its own runtime (3.13.4 and every release before it, macOS and
+# Linux). A check that the installer needs no Java has to run where there is
+# none, so the Linux and macOS lanes now take every Java off the runner
+# first and prove nothing answers. Windows is left as it was: its launcher
+# reads the conf's one literal line and never ran the shell block.
+#
 # Runs after every Release, on demand for any tag, and on a push to an
 # installed/** branch (a workflow_dispatch needs the file on the default
 # branch first). Informational, like the update gauntlet: a red run names a
 # broken installer within minutes of the tag and never blocks one.
+#
+# BEFORE THE TAG (3.14.0). A release's assets exist only after its tag, and a
+# published tag is never moved, so a launcher fix could only be proven on a
+# runner once it was too late to change. An installed/** branch may therefore
+# carry one file, .github/installed-boot.from-run, holding "<run id> <version>"
+# of a Release DRY RUN (a workflow_dispatch of release.yml on the branch to be
+# shipped): the Linux and macOS installers are then taken from that run's
+# artifacts instead of a release. A dry run builds no Windows installer, so
+# that lane says so and stops. The file never reaches main: a gate holds that.
 
 on:
   workflow_run:
@@ -32,6 +53,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # a dry run's artifacts, for the before-the-tag proof
 
 jobs:
   boot:
@@ -55,21 +77,37 @@ jobs:
         run: |
           set -eu
           TAG="${{ github.event.inputs.tag }}"
+          RUN=""
+          if [ -z "$TAG" ] && [ -f .github/installed-boot.from-run ]; then
+            read -r RUN VERSION < .github/installed-boot.from-run
+            # a Windows checkout ends the line with a carriage return
+            VERSION=${VERSION%$'\r'}
+            printf '%s' "$RUN" | grep -Eq '^[0-9]+$' || { echo "::error::installed-boot.from-run: '$RUN' is not a run id"; exit 1; }
+            printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::installed-boot.from-run: '$VERSION' is not a version"; exit 1; }
+            TAG="v$VERSION"
+            echo "installed boot: the installers of dry run $RUN, stamped $VERSION (no release yet)"
+          fi
           if [ -z "$TAG" ]; then
             TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName -q '.[0].tagName')
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
           echo "installed boot: $TAG"
 
+      - name: A dry run builds no Windows installer
+        if: runner.os == 'Windows' && steps.pick.outputs.run != ''
+        shell: bash
+        run: echo "::notice::nothing to install on Windows; the dry run's lanes are Linux and macOS"
+
       - name: Download the installer (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.pick.outputs.run == ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "${{ steps.pick.outputs.tag }}" --repo "$GITHUB_REPOSITORY" -p '*windows-setup.exe' -D dl
 
       - name: Install, silently, for this user (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.pick.outputs.run == ''
         shell: pwsh
         run: |
           $setup = Get-ChildItem dl\NMOX-Studio-*-windows-setup.exe
@@ -80,7 +118,7 @@ jobs:
           if (-not (Test-Path "$app\jre\bin\java.exe")) { throw "the installer left no bundled runtime in $app\jre" }
 
       - name: Boot what was installed (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.pick.outputs.run == ''
         shell: bash
         run: |
           APP="$(cygpath -u "$LOCALAPPDATA")/Programs/NMOX Studio"
@@ -91,7 +129,17 @@ jobs:
         if: runner.os == 'Linux'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "${{ steps.pick.outputs.tag }}" --repo "$GITHUB_REPOSITORY" -p '*_amd64.deb' -D dl
+        run: |
+          set -eu
+          RUN="${{ steps.pick.outputs.run }}"
+          if [ -n "$RUN" ]; then
+            gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n linux-artifacts -D art
+            mkdir -p dl
+            find art -name 'nmox-studio_*_amd64.deb' -exec mv {} dl/ \;
+          else
+            gh release download "${{ steps.pick.outputs.tag }}" --repo "$GITHUB_REPOSITORY" -p '*_amd64.deb' -D dl
+          fi
+          ls -l dl
 
       - name: Install the package (Linux)
         if: runner.os == 'Linux'
@@ -120,6 +168,19 @@ jobs:
           desktop-file-validate /usr/share/applications/nmox-studio.desktop
           test -f /usr/share/icons/hicolor/512x512/apps/nmox-studio.png
 
+      # A runner is somebody's machine WITH Java. The people an installer is
+      # for have none. Moved, not deleted, and asked afterwards: if any java
+      # still answers, this is not the machine the boot below claims it is.
+      - name: Take every Java off this machine (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          [ ! -d /usr/lib/jvm ] || sudo mv /usr/lib/jvm /usr/lib/jvm.away
+          if command -v java >/dev/null 2>&1 && java -version >/dev/null 2>&1; then
+            echo "a Java still answers on this runner: $(command -v java)"; exit 1
+          fi
+          echo "no Java answers on this machine"
+
       - name: Boot what was installed (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -130,7 +191,17 @@ jobs:
         if: runner.os == 'macOS'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "${{ steps.pick.outputs.tag }}" --repo "$GITHUB_REPOSITORY" -p '*-macos.dmg' -D dl
+        run: |
+          set -eu
+          RUN="${{ steps.pick.outputs.run }}"
+          if [ -n "$RUN" ]; then
+            gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n macos-artifacts -D art
+            mkdir -p dl
+            find art -name 'NMOX-Studio-*-macos.dmg' -exec mv {} dl/ \;
+          else
+            gh release download "${{ steps.pick.outputs.tag }}" --repo "$GITHUB_REPOSITORY" -p '*-macos.dmg' -D dl
+          fi
+          ls -l dl
 
       # dragged out of the mounted image, as a user drags it: the app must run
       # from a copy, on its own runtime, with its signature intact
@@ -145,6 +216,28 @@ jobs:
           codesign --verify --deep --strict "$RUNNER_TEMP/Applications/NMOX Studio.app"
           spctl --assess --type execute -v "$RUNNER_TEMP/Applications/NMOX Studio.app"
 
+      # /usr/bin/java is a stub on every Mac: it answers only when a JDK is
+      # installed where java_home looks.
+      - name: Take every Java off this machine (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -eu
+          for d in /Library/Java/JavaVirtualMachines "$HOME/Library/Java/JavaVirtualMachines"; do
+            [ ! -d "$d" ] || sudo mv "$d" "$d.away"
+          done
+          # The runner's own JAVA_HOME names a JDK outside those folders, and
+          # macOS's java stub obeys it. The installed app is started without
+          # it below, so the question is asked without it here.
+          echo "the runner's JAVA_HOME: ${JAVA_HOME:-none}"
+          unset JAVA_HOME
+          if HOME_SAYS="$(/usr/libexec/java_home 2>/dev/null)"; then
+            echo "a Java still answers on this runner: java_home names $HOME_SAYS"; exit 1
+          fi
+          if java -version >/dev/null 2>&1; then
+            echo "a Java still answers on this runner: $(command -v java)"; exit 1
+          fi
+          echo "no Java answers on this machine"
+
       - name: Boot what was installed (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -157,13 +250,13 @@ jobs:
       # so the bundled JavaFX is exercised on each system too. The pictures
       # are uploaded to be read.
       - name: Give the Windows desktop a real screen size
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.pick.outputs.run == ''
         shell: pwsh
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       - name: Walk what was installed (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.pick.outputs.run == ''
         shell: bash
         run: |
           APP="$(cygpath -u "$LOCALAPPDATA")/Programs/NMOX Studio"

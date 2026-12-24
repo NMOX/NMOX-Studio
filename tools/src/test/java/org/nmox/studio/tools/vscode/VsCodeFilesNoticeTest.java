@@ -53,10 +53,20 @@ class VsCodeFilesNoticeTest {
     private final List<File> clickOpens = new ArrayList<>();
     private final Memory memory = new Memory();
 
+    private final Supplier<Preferences> realKeymapStore = VsCodeFilesNotice.keymapStore;
+    private final java.util.function.BooleanSupplier realKeymapToOffer = VsCodeFilesNotice.keymapToOffer;
+    private final Memory keymapMemory = new Memory();
+    /** Whether there is a VS Code keymap to tell about; off, so the tests above read the sentences they always read. */
+    private boolean keymapThere;
+
+    private static final String KEYMAP_SENTENCE = "To use the keyboard shortcuts of VS Code here, choose Tools ▸ Use the VS Code Keymap.";
+
     @BeforeEach
     void seams() {
         VsCodeTasks.clearCache();
         VsCodeLaunch.clearCache();
+        VsCodeFilesNotice.keymapStore = () -> keymapMemory;
+        VsCodeFilesNotice.keymapToOffer = () -> keymapThere;
         VsCodeFilesNotice.shownStore = () -> memory;
         VsCodeFilesNotice.sink = (title, detail, extensionsOf) -> {
             told.add(new String[] {title, detail});
@@ -67,7 +77,86 @@ class VsCodeFilesNoticeTest {
     @AfterEach
     void restore() {
         VsCodeFilesNotice.shownStore = realStore;
+        VsCodeFilesNotice.keymapStore = realKeymapStore;
+        VsCodeFilesNotice.keymapToOffer = realKeymapToOffer;
         VsCodeFilesNotice.resetSink();
+    }
+
+    private File another(String name) throws Exception {
+        Path dir = Files.createDirectories(project.resolve(name).resolve(".vscode"));
+        Files.writeString(dir.resolve("settings.json"), "{\"editor.tabSize\": 2}");
+        return dir.getParent().toFile();
+    }
+
+    @Test
+    @DisplayName("the VS Code keymap is told about in the first balloon, after its own sentences, and in no balloon after it")
+    void theKeymapIsOfferedOnce() throws Exception {
+        keymapThere = true;
+        File first = another("first");
+        File second = another("second");
+        VsCodeFilesNotice.check(first, () -> first);
+        VsCodeFilesNotice.check(second, () -> second);
+        assertThat(told).hasSize(2);
+        assertThat(told.get(0)[1]).contains("settings.json").endsWith(" " + KEYMAP_SENTENCE);
+        assertThat(told.get(1)[1]).as("once for the person, not once per project")
+                .contains("settings.json").doesNotContain("Keymap");
+        assertThat(clickOpens).as("the click is what it was: the sentence names a menu row, it does not switch")
+                .containsExactly(null, null);
+    }
+
+    @Test
+    @DisplayName("with the VS Code profile already in use, or not installed, nothing is said about it, and it is not counted as said")
+    void noKeymapToOfferIsNotAnOfferMade() throws Exception {
+        File first = another("first");
+        File second = another("second");
+        VsCodeFilesNotice.check(first, () -> first);
+        assertThat(told.get(0)[1]).doesNotContain("Keymap");
+        keymapThere = true;
+        VsCodeFilesNotice.check(second, () -> second);
+        assertThat(told.get(1)[1]).as("said the first time there is a keymap to tell about").endsWith(KEYMAP_SENTENCE);
+    }
+
+    @Test
+    @DisplayName("a balloon that is not shown does not spend the one mention of the keymap")
+    void aBalloonNotShownDoesNotSpendTheOffer() throws Exception {
+        keymapThere = true;
+        File away = another("away");
+        File bare = Files.createDirectories(project.resolve("bare")).toFile();
+        VsCodeFilesNotice.check(away, () -> new File("/elsewhere"));
+        VsCodeFilesNotice.check(bare, () -> bare);
+        assertThat(told).isEmpty();
+        assertThat(keymapMemory.getBoolean(VsCodeFilesNotice.KEYMAP_OFFERED, false)).isFalse();
+        VsCodeFilesNotice.check(away, () -> away);
+        assertThat(told.get(0)[1]).endsWith(KEYMAP_SENTENCE);
+    }
+
+    @Test
+    @DisplayName("the sentence names a menu row that exists, by the row's own name in every language")
+    void theSentenceNamesTheRealRow() throws Exception {
+        Path ui = Path.of("..", "ui", "src", "main");
+        String action = Files.readString(ui.resolve("java/org/nmox/studio/ui/keymap/UseVsCodeKeymapAction.java"));
+        assertThat(action).contains("@ActionID(category = \"Tools\", id = \"org.nmox.studio.ui.keymap.UseVsCodeKeymapAction\")")
+                .contains("@ActionReference(path = \"Menu/Tools\", position = 88)")
+                .contains("\"CTL_UseVsCodeKeymapAction=Use the VS Code Keymap\"");
+        assertThat(Files.readString(Path.of("src/main/java/org/nmox/studio/tools/vscode/VsCodeFilesNotice.java")))
+                .as("the row the offer looks for is that action's shadow in that menu")
+                .contains("\"Menu/Tools/org-nmox-studio-ui-keymap-UseVsCodeKeymapAction.shadow\"");
+        Path here = Path.of("src/main/resources/org/nmox/studio/tools/vscode");
+        assertThat(value(here.resolve("Bundle.properties"), "VsCodeFilesNotice_keymap")).isEqualTo(KEYMAP_SENTENCE);
+        for (String lang : List.of("ar", "de", "es", "fr", "he", "hi", "id", "pl", "pt", "ru", "tl", "uk", "vi", "zh")) {
+            String row = value(ui.resolve("resources/org/nmox/studio/ui/keymap/Bundle_" + lang + ".properties"),
+                    "CTL_UseVsCodeKeymapAction");
+            assertThat(value(here.resolve("Bundle_" + lang + ".properties"), "VsCodeFilesNotice_keymap"))
+                    .as(lang + ": the sentence says the row's name as the menu shows it").contains(row);
+        }
+    }
+
+    private static String value(Path bundle, String key) throws Exception {
+        java.util.Properties p = new java.util.Properties();
+        try (java.io.Reader in = Files.newBufferedReader(bundle, java.nio.charset.StandardCharsets.UTF_8)) {
+            p.load(in);
+        }
+        return p.getProperty(key);
     }
 
     private void vscode(String file, String json) throws Exception {

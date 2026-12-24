@@ -54,7 +54,8 @@ keyboard.
 | Copy its relative path | ⇧⌥⌘C | Edit ▸ Copy Relative Path (no chord) | Ctrl+K Ctrl+Shift+Alt+C | Edit ▸ Copy Relative Path (no chord) |
 | The Problems panel | ⇧⌘M | **⌘6** — Action Items (⇧⌘M toggles a bookmark here) | Ctrl+Shift+M | **Ctrl+6** |
 | Toggle a breakpoint | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| Start debugging | F5 | **⇧⌘F5** — Debug File | F5 | **Ctrl+Shift+F5** |
+| Start debugging | F5 | **F5** — starts a debug run, or continues a paused one | F5 | **F5** |
+| Run the test at the cursor | ⌘; C | **⌘; C** — Run Focused Test | Ctrl+; C | **Ctrl+; C** |
 | Run without debugging | ⌃F5 | **F6** — Run Project | Ctrl+F5 | **F6** |
 | Settings | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | Tools ▸ Options (no chord) |
 
@@ -62,9 +63,13 @@ Every NMOX chord in the table was read out of the shipped keymap, not
 remembered (⌘, is the macOS app menu's own). A few things the table
 cannot say in a cell:
 
-- **F5 is taken while debugging.** Here it means *Continue*, the way it
-  does in every NetBeans-family IDE, so a debug run starts from
-  **⇧⌘F5** (Ctrl+Shift+F5) and resumes from F5.
+- **F5 starts a debug run, or continues a paused one.** With nothing
+  being debugged it lists the configurations of the project's
+  `.vscode/launch.json` when it has any, and debugs the project when it
+  has none. **⇧⌘F5** (Ctrl+Shift+F5) debugs the file in the editor.
+- **⌘; C runs the test at the cursor** in JavaScript, TypeScript, Python,
+  Go, Rust, Elixir and PHP files: press ⌘; (Ctrl+;), let go, then C. The
+  same row is in the editor's right-click menu, as *Run Focused Test*.
 - **⌃R is Rename here**, which is why *Switch Project* lives on ⌥⌘P
   instead of VS Code's Open Recent chord. Rename works where the
   language behind the file supports it.
@@ -158,6 +163,7 @@ Keymap*), or choose **VS Code** under Tools ▸ Options ▸ Keymap ▸ Profile
 (on macOS, NMOX Studio ▸ Settings… ▸ Keymap ▸ Profile). The status line
 says which profile you are in and the way back; nothing ever switches it
 for you.
+The switch is a menu row too: **Tools ▸ Use the VS Code Keymap**.
 
 In that profile VS Code's default chords do what they do in VS Code, on
 macOS and on Windows and Linux alike, wherever this product has the

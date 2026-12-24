@@ -36,6 +36,11 @@ Every one of these files includes its own Java runtime, so you have
 nothing else to install. Only the portable zip needs Java 21 or newer
 already on the machine.
 
+The macOS file is built for Apple silicon, the Windows file for x64 and
+the Linux files for x86-64. On any other processor, take the portable zip
+and a Java 21 or newer of your own. Sizes, memory and what the app sends
+over the network are in [Questions people ask first](faq.md).
+
 On macOS the app is notarized by Apple. The first time you open it, macOS
 asks whether to open an app downloaded from the internet: click **Open**.
 
@@ -65,14 +70,30 @@ project files. A folder of plain HTML files counts too.
 Three things happen when you open a project:
 
 - **Project Studio**, on the left, shows your files.
-- The status line, at the bottom, shows your git branch and the number of
-  changed files.
+- The status line, at the bottom, shows your git branch. The number of
+  changed files joins it once the folder is trusted, because counting
+  them runs git.
 - The **Task Rack** is set up for the kind of project it is. A Vite
   project gets a Vite console, a Cargo project gets run, debug and test
   lanes, and so on. A folder that is not a project yet but holds one
   script — a `hello.py`, an `app.js`, a `main.go` — gets a **SOLDER**
   device dialled to run that file: open the **Task Rack** tab and press
   **GO**.
+
+If the folder is a git repository you haven't trusted yet, a notice says
+what is waiting until you do: the changed-file count, and hover, completion
+and go-to-definition for the languages whose servers run the project's
+code. Click the notice to decide.
+
+Hover, completion and go-to-definition come from language servers, which
+NMOX Studio does not bundle. For TypeScript and JavaScript that is one
+install: the first time you open a `.ts` or `.js` file without it, a notice
+names `typescript-language-server`, and a click installs it with npm,
+together with ESLint's server when the project has an ESLint configuration.
+(Without npm on your PATH the click copies the command instead.) The files
+you have open get their intelligence when the install finishes; you don't
+reopen them. A project that has TypeScript 7 installed uses its own
+compiler and needs nothing more.
 
 ## 3. Run it (one minute)
 
@@ -81,9 +102,11 @@ run it: the `dev`, `start` or `serve` script from `package.json`, `cargo
 run`, `go run`. It uses your project's own package manager: npm, pnpm or yarn,
 or bun for a Bun project.
 
-The first time you run anything in a project, NMOX Studio asks whether you
-trust the folder. A project you haven't trusted runs none of its own code:
-no scripts, builds or tests. Click **Trust Workspace** for your own code.
+NMOX Studio asks whether you trust a folder when you click that notice, or
+the first time you run anything in it. A project you haven't trusted runs
+none of its own code: no scripts, builds or tests, and no git or language
+server either, since both run what the project names. Click **Trust
+Workspace** for your own code.
 
 If your project is a dev server, its address appears on the status line
 beside a **⇄** symbol, and the page opens in the **Browser** tab. Edit a

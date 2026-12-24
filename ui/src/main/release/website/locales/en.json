@@ -12,7 +12,7 @@
   "site.rack.p": "53 devices — servers, test runners, gates, watchers, an AI error-explainer that speaks Claude, ChatGPT or Gemini — mount on a rack and wire together with patch cables. A failing test can trigger its own explanation. A green build can gate a ship. Your own devices are one JSON file away.",
   "site.learn.h": "93 ways in",
   "site.learn.p": "Learning spaces for languages, frameworks, and libraries — each with sample code, a walked tutorial, a live REPL, and checkpoints that verify what you built. Teachers export their own spaces as one file; students drop it in and press Check.",
-  "site.studios.h": "Seven studios, one address",
+  "site.studios.h": "Seven tools, one address",
   "site.laws.h": "House laws",
   "site.laws.l1": "Refusals speak. Nothing fails silently, ever.",
   "site.laws.l2": "Secrets live in your keychain, never in a project file.",

@@ -100,6 +100,57 @@ class VsCodeMenuDoorTest {
     }
 
     @Test
+    @DisplayName("F5's press: a file that offers something shows the list and the key's other meaning does not run")
+    void aKeyWithASecondMeaningGetsTheListFirst() {
+        List<String> other = new ArrayList<>();
+        door.pressOr(() -> other.add("debug project")).waitFinished();
+        assertThat(shown.get()).containsExactly("build row", "test row", "deploy row");
+        assertThat(started).containsExactly("test in storefront with server.js");
+        assertThat(other).isEmpty();
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    @DisplayName("F5's press: with nothing to list, or no project, the key's other meaning runs in place of the menu row's sentence")
+    void nothingToListRunsTheOtherMeaning() {
+        List<String> other = new ArrayList<>();
+        offered = List.of();
+        door.pressOr(() -> other.add("no configurations")).waitFinished();
+        aimed = null;
+        door.pressOr(() -> other.add("no project")).waitFinished();
+        assertThat(other).containsExactly("no configurations", "no project");
+        assertThat(said).as("the caller says its own sentence").isEmpty();
+        assertThat(shown.get()).isNull();
+        assertThat(events).as("the empty answer was read on the lane, once: with no project nothing is read")
+                .containsExactly("editor read", "read on lane", "editor read");
+    }
+
+    @Test
+    @DisplayName("F5's press: an empty answer read for one project does not run the other meaning in another, and says so")
+    void theOtherMeaningBelongsToItsProjectToo() {
+        List<Runnable> queued = new ArrayList<>();
+        List<String> other = new ArrayList<>();
+        door.onEventThread = queued::add;
+        offered = List.of();
+        door.pressOr(() -> other.add("debug project")).waitFinished();
+        assertThat(other).as("not on the lane: it is handed to the event thread").isEmpty();
+        aimed = new File("another").getAbsoluteFile();
+        queued.forEach(Runnable::run);
+        assertThat(other).isEmpty();
+        assertThat(said).containsExactly("aim moved");
+    }
+
+    @Test
+    @DisplayName("F5 reaches the launch file through the Debug menu row's own door, published for the ui module by lookup")
+    void theSeamIsTheMenuRowsDoor() throws Exception {
+        assertThat(org.nmox.studio.core.spi.LaunchConfigurations.find())
+                .isInstanceOf(VsCodeLaunchConfigurations.class);
+        assertThat(Files.readString(
+                Path.of("src/main/java/org/nmox/studio/tools/vscode/VsCodeLaunchConfigurations.java"),
+                StandardCharsets.UTF_8)).contains("StartDebuggingAction.DOOR.pressOr(otherwise);");
+    }
+
+    @Test
     @DisplayName("a list read for one project is not shown once another is aimed")
     void aResultBelongsToItsProject() {
         List<Runnable> queued = new ArrayList<>();

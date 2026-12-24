@@ -67,9 +67,17 @@ class KeymapProfileParityTest {
      * <li>{@code S-F12.shadow} (3.2): VS Code's Go to References (Find
      *     Usages) everywhere but Emacs and NetBeans55, whose defaults ship
      *     their own S-F12.shadow (Jump Prev) under the same file name.</li>
+     * <li>{@code F5.shadow_hidden} (3.14.0): the defaults module binds
+     *     Keymaps/NetBeans/F5 to Continue alone, which is disabled until a
+     *     session has paused, so the key did nothing for a newcomer. It is
+     *     masked there for Shortcuts/F5 (start, or continue) to be heard.
+     *     Emacs, Idea and NetBeans55 ship an F5 of their own meaning and
+     *     keep it; Eclipse ships none, so there is nothing to mask and
+     *     Shortcuts/F5 answers.</li>
      * </ul>
      */
     private static final Map<String, Set<String>> PROFILE_SCOPED = Map.of(
+            "F5.shadow_hidden|", Set.of("NetBeans"),
             "D-O.shadow_hidden|", Set.of("NetBeans"),
             "D-BACK_QUOTE.shadow_hidden|", Set.of("NetBeans", "Emacs", "NetBeans55"),
             "DS-E.shadow|", Set.of("NetBeans", "Emacs", "Idea", "NetBeans55"),

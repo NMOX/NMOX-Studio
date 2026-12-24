@@ -48,6 +48,9 @@ class DocsCountGateTest {
         // the Kitchen Sink quotes counts too — its "85 grammars" rotted
         // for two releases because this census missed it (v2.34.2)
         docs.add(Path.of("..", "docs", "kitchen-sink.md"));
+        // the tour repeats the front page's badge line, and said "87 grammars"
+        // against 90 for three releases with no census reading it (3.14.0)
+        docs.add(Path.of("..", "docs", "tour.md"));
         docs.add(Path.of("..", "docs", "engineering", "codebase-guide.md"));
         // CONTRIBUTING.md opens by counting the product for a new
         // contributor, and v3.1.0 found two of its three counts stale

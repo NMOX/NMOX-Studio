@@ -603,6 +603,21 @@ public final class Rack {
      */
     private volatile String toolchainOverride;
 
+    /**
+     * Tells every device to read the project again, exactly like a project
+     * switch, though the folder is the same one: what a device may do IN the
+     * folder has changed (Workspace Trust was granted, 3.14.0), so a version
+     * probe that waited runs now.
+     */
+    public void reannounceProject() {
+        File dir = projectDir;
+        if (dir != null) {
+            for (RackDevice d : getDevices()) {
+                d.projectChanged(dir);
+            }
+        }
+    }
+
     public String getToolchainOverride() {
         return toolchainOverride;
     }

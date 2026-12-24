@@ -83,7 +83,6 @@ global Keymaps | LINUX | DS-O | Actions/Project/org-netbeans-modules-project-ui-
 global Keymaps | LINUX | DS-S | Actions/System/org-openide-actions-SaveAllAction.instance | File: Save As... | still bound
 global Keymaps | LINUX | DS-W | Actions/Window/org-netbeans-core-windows-actions-CloseAllDocumentsAction.instance | Close Window | still bound
 global Keymaps | LINUX | F11 | Actions/Project/org-netbeans-modules-project-ui-BuildMainProject.instance | Debug: Step Into | still bound
-global Keymaps | LINUX | F5 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-ContinueAction.instance | Debug: Start Debugging / Continue | NO CHORD LEFT
 global Keymaps | LINUX | F7 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepIntoAction.instance | Go to Next Symbol Highlight (outside an editor) | still bound
 global Keymaps | LINUX | F8 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepOverAction.instance | Go to Next Problem in Files | still bound
 global Keymaps | LINUX | F9 | Actions/Project/org-netbeans-modules-project-ui-CompileSingle.instance | Debug: Toggle Breakpoint | NO CHORD LEFT
@@ -98,7 +97,6 @@ global Keymaps | MAC | DS-O | Actions/Project/org-netbeans-modules-project-ui-Op
 global Keymaps | MAC | DS-S | Actions/System/org-openide-actions-SaveAllAction.instance | File: Save As... | still bound
 global Keymaps | MAC | DS-W | Actions/Window/org-netbeans-core-windows-actions-CloseAllDocumentsAction.instance | Close Window | still bound
 global Keymaps | MAC | F11 | Actions/Project/org-netbeans-modules-project-ui-BuildMainProject.instance | Debug: Step Into | still bound
-global Keymaps | MAC | F5 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-ContinueAction.instance | Debug: Start Debugging / Continue | NO CHORD LEFT
 global Keymaps | MAC | F7 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepIntoAction.instance | Go to Next Symbol Highlight (outside an editor) | still bound
 global Keymaps | MAC | F8 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepOverAction.instance | Go to Next Problem in Files | still bound
 global Keymaps | MAC | F9 | Actions/Project/org-netbeans-modules-project-ui-CompileSingle.instance | Debug: Toggle Breakpoint | NO CHORD LEFT
@@ -113,7 +111,6 @@ global Keymaps | WINDOWS | DS-O | Actions/Project/org-netbeans-modules-project-u
 global Keymaps | WINDOWS | DS-S | Actions/System/org-openide-actions-SaveAllAction.instance | File: Save As... | still bound
 global Keymaps | WINDOWS | DS-W | Actions/Window/org-netbeans-core-windows-actions-CloseAllDocumentsAction.instance | Close Window | still bound
 global Keymaps | WINDOWS | F11 | Actions/Project/org-netbeans-modules-project-ui-BuildMainProject.instance | Debug: Step Into | still bound
-global Keymaps | WINDOWS | F5 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-ContinueAction.instance | Debug: Start Debugging / Continue | NO CHORD LEFT
 global Keymaps | WINDOWS | F7 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepIntoAction.instance | Go to Next Symbol Highlight (outside an editor) | still bound
 global Keymaps | WINDOWS | F8 | Actions/Debug/org-netbeans-modules-debugger-ui-actions-StepOverAction.instance | Go to Next Problem in Files | still bound
 global Keymaps | WINDOWS | F9 | Actions/Project/org-netbeans-modules-project-ui-CompileSingle.instance | Debug: Toggle Breakpoint | NO CHORD LEFT
