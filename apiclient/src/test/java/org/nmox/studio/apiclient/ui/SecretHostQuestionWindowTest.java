@@ -382,25 +382,28 @@ class SecretHostQuestionWindowTest {
     void theSameNameInClearAsksAgain() throws Exception {
         ApiClientTopComponent window = window("/pets");
         Environment env = workspace(window).active();
-        // agreed, on another day, for the encrypted site
-        StoredSecrets.allow(dir, onDisk.id, "api_key", "https://api.example.com:443");
-        // a commit: the same name, the same port, and no TLS. Nothing listens there; the question comes first
-        fx.onEdt(window, () -> env.variables.put("base_url", "http://api.example.com:443"));
+        // agreed, on another day, for the encrypted site: under the key the ledger itself
+        // makes of that URL, so a key with no scheme in it fails here and not only in its own test.
+        // (.invalid never resolves: if the question is ever skipped, nothing is dialled.)
+        StoredSecrets.allow(dir, onDisk.id, "api_key",
+                org.nmox.studio.apiclient.api.SecretLedger.originOf("https://api.example.invalid/v1/pets"));
+        // a commit: the same name, the same port, and no TLS. The question comes first
+        fx.onEdt(window, () -> env.variables.put("base_url", "http://api.example.invalid:443"));
         fx.answer = false;
 
         fx.send(window);
 
-        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.asked).as("https was agreed to; this is http").hasSize(1);
         SecretHosts.Ask ask = fx.asked.get(0);
-        assertThat(ask.host()).isEqualTo("http://api.example.com:443");
-        assertThat(ask.secrets()).containsExactly(Map.entry("api_key", List.of("https://api.example.com:443")));
+        assertThat(ask.host()).isEqualTo("http://api.example.invalid:443");
+        assertThat(ask.secrets()).containsExactly(Map.entry("api_key", List.of("https://api.example.invalid:443")));
         assertThat(ask.cleartext()).isTrue();
         assertThat(SecretHosts.question(ask)).contains(
-                "{{api_key}} has only been sent to https://api.example.com:443.\n\n"
-                + "http://api.example.com:443 is plain http, so what is sent there travels unencrypted.\n\n"
+                "{{api_key}} has only been sent to https://api.example.invalid:443.\n\n"
+                + "http://api.example.invalid:443 is plain http, so what is sent there travels unencrypted.\n\n"
                 + "If this is a different project in the same folder, choose Don’t Send.\n\n");
         assertThat(strip(window)).isEqualTo(
-                "Not sent — you chose not to send {{api_key}} to http://api.example.com:443.");
+                "Not sent — you chose not to send {{api_key}} to http://api.example.invalid:443.");
     }
 
     @Test
