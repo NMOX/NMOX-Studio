@@ -61,7 +61,7 @@
   "site.see.browser.alt": "El Navegador web de la aplicación con DevTools abierto: un elemento elegido, rodeado por un anillo en la página, su nodo seleccionado en el árbol DOM, y al lado Abrir el código fuente y Editar estilo",
   "site.see.board.alt": "El Tablero de tareas: tres columnas con una tarjeta en cada una, un reloj en marcha en la tarjeta de la columna central y el botón Standup encima",
   "site.see.learn.alt": "El selector de espacios de aprendizaje: un campo de búsqueda sobre una lista de espacios, entre ellos Python, JavaScript, TypeScript, Ruby, Go y Rust, cada uno con su tipo y una línea que lo describe, y una nota de que se encontró la herramienta que necesita el espacio seleccionado",
-  "site.see.contract.alt": "Estudio de contratos en una cadena local: un árbol de 25 artefactos de contrato, cada uno con un porcentaje tras su nombre, junto a las pestañas Interactuar, Observar y Supervisión; no hay ningún contrato seleccionado y el registro está vacío",
+  "site.see.contract.alt": "Estudio de contratos en una cadena local: el contrato StorefrontEscrow seleccionado en el árbol y expandido hasta su constructor, seis funciones y tres eventos, con otros dos contratos debajo; al lado, la pestaña Interactuar con un formulario para desplegarlo, dos campos de dirección, la cuenta que envía y botones para desplegar o para vincular a una dirección, sobre un registro vacío",
   "site.readon.h": "Sigue leyendo",
   "site.readon.faq": "Las preguntas que todos hacen primero — tamaño, memoria, qué sale de tu máquina, la IA, la licencia",
   "site.readon.guide": "La guía del usuario",

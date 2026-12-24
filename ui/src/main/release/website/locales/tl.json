@@ -61,7 +61,7 @@
   "site.see.browser.alt": "Ang Browser sa loob ng app na bukas ang DevTools: isang piniling elementong nakabilog sa pahina, ang node nito na napili sa DOM tree, at katabi nito ang Buksan ang Source at I-edit ang Style",
   "site.see.board.alt": "Ang Task Board: tatlong hanay na may tig-iisang kard, isang tumatakbong orasan sa kard sa gitnang hanay, at ang button na Standup sa itaas ng mga ito",
   "site.see.learn.alt": "Ang pilian ng espasyo ng pagkatuto: isang field ng paghahanap sa itaas ng listahan ng mga espasyo, kabilang ang Python, JavaScript, TypeScript, Ruby, Go at Rust, bawat isa ay may uri at isang linya tungkol dito, at isang tala na natagpuan ang tool na kailangan ng napiling espasyo",
-  "site.see.contract.alt": "Studio ng Kontrata sa isang lokal na chain: isang puno ng 25 artifact ng kontrata, bawat isa ay may porsiyento pagkatapos ng pangalan nito, katabi ng mga tab na Interact, Watch at Oversight; walang napiling kontrata at walang laman ang log",
+  "site.see.contract.alt": "Studio ng Kontrata sa isang lokal na chain: ang kontratang StorefrontEscrow na napili sa puno at nakabukas hanggang sa constructor nito, anim na function at tatlong pangyayari, at may dalawa pang kontrata sa ibaba nito; katabi nito ang tab na Interact na may form para i-deploy ito, dalawang field ng address, ang account na magpapadala, at mga button para mag-deploy o ikabit sa isang address, sa itaas ng log na walang laman",
   "site.readon.h": "Magbasa pa",
   "site.readon.faq": "Mga tanong na unang itinatanong — laki, memorya, ano ang lumalabas sa iyong makina, ang AI, ang lisensya",
   "site.readon.guide": "Ang gabay ng gumagamit",

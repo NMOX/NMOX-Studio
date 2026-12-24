@@ -61,7 +61,7 @@
   "site.see.browser.alt": "Wbudowana Przeglądarka z otwartymi DevTools: wskazany element obwiedziony na stronie, jego węzeł zaznaczony w drzewie DOM, a obok Otwórz źródło i Edytuj styl",
   "site.see.board.alt": "Tablica zadań: trzy kolumny z jedną kartą w każdej, chodzący zegar na karcie w środkowej kolumnie i przycisk Standup nad nimi",
   "site.see.learn.alt": "Wybór przestrzeni nauki: pole wyszukiwania nad listą przestrzeni, wśród nich Python, JavaScript, TypeScript, Ruby, Go i Rust, każda z rodzajem i jednym wierszem opisu, oraz informacja, że znaleziono narzędzie, którego potrzebuje wybrana przestrzeń",
-  "site.see.contract.alt": "Studio kontraktów na lokalnym łańcuchu: drzewo 25 artefaktów kontraktów, każdy z wartością procentową po nazwie, obok kart Interakcja, Obserwacja i Nadzór; żaden kontrakt nie jest wybrany, a dziennik jest pusty",
+  "site.see.contract.alt": "Studio kontraktów na lokalnym łańcuchu: kontrakt StorefrontEscrow wybrany w drzewie i rozwinięty do konstruktora, sześciu funkcji i trzech zdarzeń, a pod nim dwa kolejne kontrakty; obok karta Interakcja z formularzem do jego wdrożenia, dwoma polami adresu, kontem nadawcy oraz przyciskami do wdrożenia lub podłączenia do adresu, nad pustym dziennikiem",
   "site.readon.h": "Czytaj dalej",
   "site.readon.faq": "Pytania, które padają najpierw — rozmiar, pamięć, co opuszcza twój komputer, AI, licencja",
   "site.readon.guide": "Podręcznik użytkownika",

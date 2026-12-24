@@ -61,7 +61,7 @@
   "site.see.browser.alt": "The in-app Browser with DevTools open: a picked element ringed in the page, its node selected in the DOM tree, Open Source and Edit Style beside it",
   "site.see.board.alt": "The Task Board: three columns with one card in each, a clock running on the card in the middle column, and the Standup button above them",
   "site.see.learn.alt": "The learning-space picker: a search field above a list of spaces, Python, JavaScript, TypeScript, Ruby, Go and Rust among them, each with its kind and one line about it, and a note that the tool the selected space needs was found",
-  "site.see.contract.alt": "Contract Studio on a local chain: a tree of 25 contract artifacts, each with a percentage after its name, beside the Interact, Watch and Oversight tabs; no contract is selected and the log is empty",
+  "site.see.contract.alt": "Contract Studio on a local chain: the StorefrontEscrow contract selected in the tree and unfolded to its constructor, six functions and three events, with two more contracts below it; beside it the Interact tab with a form to deploy it, two address fields, the sending account, and buttons to deploy or to attach to an address, above an empty log",
   "site.readon.h": "Read on",
   "site.readon.faq": "Questions people ask first — size, memory, what leaves your machine, the AI, the licence",
   "site.readon.guide": "The user guide",

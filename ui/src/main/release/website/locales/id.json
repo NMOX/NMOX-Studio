@@ -61,7 +61,7 @@
   "site.see.browser.alt": "Peramban di dalam aplikasi dengan DevTools terbuka: sebuah elemen terpilih yang dilingkari di halaman, simpulnya terpilih di pohon DOM, dengan Buka Sumber dan Ubah Gaya di sampingnya",
   "site.see.board.alt": "Papan Tugas: tiga kolom dengan satu kartu di tiap kolom, jam yang berjalan pada kartu di kolom tengah, dan tombol Standup di atasnya",
   "site.see.learn.alt": "Pemilih ruang belajar: kolom pencarian di atas daftar ruang, di antaranya Python, JavaScript, TypeScript, Ruby, Go, dan Rust, masing-masing dengan jenisnya dan satu baris penjelasan, serta catatan bahwa alat yang diperlukan ruang terpilih sudah ditemukan",
-  "site.see.contract.alt": "Studio Kontrak pada rantai lokal: pohon berisi 25 artefak kontrak, masing-masing dengan persentase setelah namanya, di samping tab Interaksi, Pantau, dan Pengawasan; tidak ada kontrak yang dipilih dan lognya kosong",
+  "site.see.contract.alt": "Studio Kontrak pada rantai lokal: kontrak StorefrontEscrow terpilih di pohon dan terbuka hingga konstruktornya, enam fungsi, dan tiga peristiwa, dengan dua kontrak lain di bawahnya; di sampingnya tab Interaksi dengan formulir untuk men-deploy kontrak itu, dua kolom alamat, akun pengirim, serta tombol untuk men-deploy atau menautkan ke sebuah alamat, di atas log yang kosong",
   "site.readon.h": "Baca lebih lanjut",
   "site.readon.faq": "Pertanyaan yang paling dulu diajukan — ukuran, memori, apa yang keluar dari mesin Anda, AI-nya, lisensinya",
   "site.readon.guide": "Panduan pengguna",
