@@ -55,6 +55,36 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      # What the release page will say above its twenty-one files: which
+      # file is for which machine, and the CHANGELOG's own entry for this
+      # version (scripts/release-notes.sh). Written HERE, before anything
+      # is built, so a tag whose version has no entry stops in seconds and
+      # not after four platforms have built it, and so a dry run shows the
+      # page in its summary. A dry run for a version with no entry (the
+      # default 0.0.1) goes on without notes: it publishes nothing.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            CHANGELOG.md
+            scripts/release-notes.sh
+          sparse-checkout-cone-mode: false
+      - name: Release notes
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if sh scripts/release-notes.sh "$VERSION" > release-notes.md; then
+            cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::warning::CHANGELOG.md has no entry for $VERSION; this dry run goes on without release notes."
+            echo "No CHANGELOG entry for $VERSION." > release-notes.md
+          else
+            echo "::error::CHANGELOG.md has no entry for $VERSION. A release page that says nothing is not published."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
 
   linux:
     needs: version
@@ -503,6 +533,9 @@ jobs:
         with:
           name: NMOX Studio ${{ needs.version.outputs.version }}
           draft: false
+          # The page's own words first (the version job wrote them); GitHub
+          # appends its generated list of pull requests underneath.
+          body_path: artifacts/release-notes.md
           generate_release_notes: true
           files: |
             artifacts/**/NMOX-Studio-*-portable.zip
