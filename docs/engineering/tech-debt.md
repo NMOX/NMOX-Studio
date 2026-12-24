@@ -74,6 +74,30 @@ as in every release since 1.97.0:
 - There are no secret variables: an environment's values are in the
   file.
 
+**DB Studio's in-grid Apply: reviewed three times, not shipped.** The
+unit puts Apply in one transaction with a one-row guard and survived
+about 48,500 two-thread rounds on three live servers with no false
+report; its third review still found three blockers, so 3.15.0 runs the
+3.14.0 Apply. In that Apply, by the reviewers' measurements and reading:
+- The statements run one at a time with no transaction. A failure at
+  the third leaves the first two written, and the report says how many
+  were applied.
+- A grid stays armed after the connection it was read on is replaced.
+  **Measured** on the unit branch, same shape in main: a grid read on
+  one SQLite file, the connection edited to name another, and Apply
+  wrote to the second.
+- A key the grid does not show exactly is still used as an address: a
+  binary key shown as a byte count, a long key cut short, a FLOAT key
+  (1 and 1.0000001 both show `1`), a MySQL TIMESTAMP key across a
+  session time-zone change.
+- A session whose character set is not UTF-8, or whose `sql_mode` is not
+  strict, can store a value other than the one typed and call it
+  applied.
+- A grid read through a Services connection shares that connection with
+  the SQL editor.
+- Live-test flags put the throwaway server password into Surefire's
+  report files under `target/`.
+
 **KVASIR's own model server: what is open.**
 - Never run against a real Ollama or LM Studio. The Options panel and
   the KEY… dialog were not seen in the assembled app (the screen grant

@@ -15,12 +15,12 @@ protocol), so the AI can be used with nothing leaving the machine. **The
 installers and the release page stopped getting in a stranger's way**: the
 Windows setup asked for an administrator by default, and the Debian
 package brought 401 other packages with it. **And the words were read
-again in fifteen languages**, the website included. Two more units, on
-Workspace Trust and on API Studio's secrets, were reviewed three times
-each, failed the third review, and are not in this release; what those
-reviews measured is written down in the ledger (item 148). *A review
-that finds nothing after two that found blockers is the only kind that
-counts as a pass.*
+again in fifteen languages**, the website included. Three more units, on
+Workspace Trust, API Studio's secrets and DB Studio's in-grid Apply,
+were reviewed three times each, failed the third review, and are not in
+this release; what those reviews measured is written down in the ledger
+(item 148). *Two rounds of fixes that pass their own tests are not a
+review that finds nothing.*
 
 ### Added
 

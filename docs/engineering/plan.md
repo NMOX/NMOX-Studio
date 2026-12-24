@@ -1,5 +1,27 @@
 # The Plan
 
+*Currency addendum 2026-12-24 (3.15.0). Six units were built in one
+night and three shipped. What it taught the method:*
+
+1. *Three reviews are not a ceiling. Trust, API Studio's secrets and the
+   in-grid Apply each failed a THIRD hostile review with a measured
+   blocker, after two rounds of fixes that each passed their own
+   mutants. The rule that held them back (a unit ships only on a review
+   with no blocker) cost three features and kept three false promises
+   out of a release strangers will run.*
+2. *A review of a fix measures the old code too. Most of what the
+   reviewers found is behaviour already in main. It is written in ledger
+   148 as measured, because the next person to touch those areas needs
+   the measurement more than the fix needs the credit.*
+3. *An agent's probe runs in the developer's shell. A reviewer exercised
+   a key store whose fallback is the environment, and a failing
+   assertion printed two real keys. Probes run under `env -i`, test
+   JVMs drop every credential variable, and a gate derives that list
+   from the sources.*
+4. *The fold is a cherry-pick. A squash-merge of a unit branch whose
+   base is two releases old conflicted in 28 files; picking its commits
+   conflicted in two.*
+
 *Currency addendum 2026-12-23 (3.14.0). The owner is about to show the
 product to developers, and asked for the product side of that. The read
 is in [product-plan-3.14.md](product-plan-3.14.md); what it taught the
