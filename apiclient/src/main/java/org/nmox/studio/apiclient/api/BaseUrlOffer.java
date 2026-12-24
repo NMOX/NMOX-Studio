@@ -90,6 +90,14 @@ public final class BaseUrlOffer {
      * clobbered.
      */
     public static boolean hasBaseUrl(Environment env) {
+        for (String secret : env.secrets) {
+            // a base URL kept as a secret is set as far as an offer goes:
+            // its value is not here to judge, and a plain variable written
+            // beside it would be shadowed by it at Send
+            if (isBaseUrlName(secret)) {
+                return true;
+            }
+        }
         for (Map.Entry<String, String> variable : env.variables.entrySet()) {
             if (isBaseUrlName(variable.getKey())
                     && variable.getValue() != null && !variable.getValue().isBlank()) {

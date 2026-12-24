@@ -201,6 +201,22 @@ public final class ApiClient {
     }
 
     /**
+     * The send with its secret variables resolved. A secret the request
+     * names that has no value on this machine is refused here as well as in
+     * the window (which says it in words; this is the floor): it would
+     * otherwise go out as the literal {@code {{name}}}. And a failure that
+     * quotes the resolved URL comes back with each secret's value put back
+     * to its {@code {{name}}}, because that text is shown and may be copied.
+     */
+    public ApiResponse send(Request request, SecretVariables.Resolved resolved) {
+        if (!resolved.missing().isEmpty()) {
+            return ApiResponse.failure(0, "not sent: secret variable with no value on this machine "
+                    + SecretVariables.braced(resolved.missing()));
+        }
+        return resolved.redact(send(request, resolved.vars()));
+    }
+
+    /**
      * Sends the request and captures timing, size, headers, and body. A
      * request without the credential its auth type needs is refused here
      * too, never sent (the UI refuses first, in words; this is the floor).

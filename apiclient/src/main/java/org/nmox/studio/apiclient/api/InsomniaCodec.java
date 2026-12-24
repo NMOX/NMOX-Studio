@@ -189,15 +189,11 @@ public final class InsomniaCodec {
             }
         }
 
-        String own = req.optString("name", "").trim();
-        if (own.isEmpty()) {
-            own = r.url.replaceFirst("^https?://", "");
-        }
+        // the name the user gave arrives whole, folders and all; it was cut
+        // at 48 characters, prefix included (ImportedNames)
+        String own = ImportedNames.of(req.optString("name", ""), r.url.replaceFirst("^https?://", ""));
         String prefix = folderPath(req.optString("parentId"), byId);
         r.name = prefix.isEmpty() ? own : prefix + " / " + own;
-        if (r.name.length() > 48) {
-            r.name = r.name.substring(0, 48) + "…";
-        }
         return r;
     }
 

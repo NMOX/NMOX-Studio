@@ -161,10 +161,8 @@ public final class CurlCodec {
         // no method prefix: the collections tree renderer already shows
         // the method, so a prefixed name displayed as "POST POST host/…"
         // (2026-07-26 gauntlet find)
-        r.name = r.url.replaceFirst("^https?://", "");
-        if (r.name.length() > 48) {
-            r.name = r.name.substring(0, 48) + "…";
-        }
+        // a command line names nothing: this name is made, so it is kept short
+        r.name = ImportedNames.made(r.url.replaceFirst("^https?://", ""));
         return new Imported(r, notes);
     }
 

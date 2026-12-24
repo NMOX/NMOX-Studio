@@ -97,7 +97,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_responseBodyA11y=Response body",
     "ApiClientTopComponent_findA11y=Find in response",
     "ApiClientTopComponent_responseHeadersA11y=Response headers",
-    "ApiClientTopComponent_variablesA11y=Import preview",
     "ApiClientTopComponent_messageA11y=Message",
     // numeric arguments are formatted {n,number,0}: MessageFormat would otherwise
     // group digits (1,234 ms) where the old concatenation printed 1234
@@ -235,7 +234,12 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_environmentNameTaken=An environment named \"{0}\" already exists — nothing was changed.",
     "ApiClientTopComponent_environmentAdded=Created environment \"{0}\", now selected.",
     "ApiClientTopComponent_environmentDeleted=Deleted environment \"{0}\".",
-    "ApiClientTopComponent_variablesTitle=Variables for \"{0}\"  (KEY=value per line)",
+    "ApiClientTopComponent_variablesTitle=Variables for \"{0}\"",
+    // {0} is the variables as typed in a request: '{{'api_key'}}', '{{'token'}}'
+    "ApiClientTopComponent_secretMissing=Not sent — no value on this machine for {0}. A secret variable’s value is kept in each person’s own keychain, never in the shared file: set yours in Variables…",
+    "ApiClientTopComponent_secretsLeftAsWritten=Secret variables are copied as written, not filled in: {0}.",
+    "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
+    "ApiClientTopComponent_plainCredentialsDetail=Click to open Variables… and tick Secret to move a value to this machine’s keychain: {0}.",
     "ApiClientTopComponent_couldNotRead=Couldn''t read {0} — starting empty",
     "ApiClientTopComponent_backupKept=The unreadable original was kept at {0}.",
     "ApiClientTopComponent_workspaceReadOnly={0} could not be read — the workspace is read-only so nothing overwrites it",
@@ -562,7 +566,10 @@ public final class ApiClientTopComponent extends TopComponent {
             return;
         }
         Environment env = workspace.active();
-        Map<String, String> vars = env != null ? env.variables : Map.of();
+        // the PLAIN variables only: a secret variable stays {{name}} in the
+        // copied text, and the strip says which (copyStatus)
+        Map<String, String> vars = copyVariables(env);
+        java.util.Set<String> secrets = secretNames(env);
         Request target = current;
         // the rendered command is what Send would run, auth included —
         // a lazily-unhydrated token loads NOW, for this request only
@@ -573,9 +580,7 @@ public final class ApiClientTopComponent extends TopComponent {
             SwingUtilities.invokeLater(() -> {
                 java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
                         new java.awt.datatransfer.StringSelection(curl), null);
-                status(target.authType != org.nmox.studio.apiclient.model.ApiModel.AuthType.NONE
-                                && target.authToken != null && !target.authToken.isBlank()
-                                ? Bundle.ApiClientTopComponent_curlCopiedWithSecret() : Bundle.ApiClientTopComponent_curlCopied());
+                status(copyStatus(true, target, secrets));
                 if (current == target) {
                     withLoading(() -> authField.setText(target.authToken));
                 }
@@ -590,7 +595,8 @@ public final class ApiClientTopComponent extends TopComponent {
             return;
         }
         Environment env = workspace.active();
-        Map<String, String> vars = env != null ? env.variables : Map.of();
+        Map<String, String> vars = copyVariables(env);
+        java.util.Set<String> secrets = secretNames(env);
         Request target = current;
         // same shape as copyAsCurl: hydrate the token off the EDT
         // (v1.201.0), render, clipboard + honest secret note on the EDT
@@ -600,14 +606,51 @@ public final class ApiClientTopComponent extends TopComponent {
             SwingUtilities.invokeLater(() -> {
                 java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
                         new java.awt.datatransfer.StringSelection(code), null);
-                status(target.authType != org.nmox.studio.apiclient.model.ApiModel.AuthType.NONE
-                                && target.authToken != null && !target.authToken.isBlank()
-                                ? Bundle.ApiClientTopComponent_fetchCopiedWithSecret() : Bundle.ApiClientTopComponent_fetchCopied());
+                status(copyStatus(false, target, secrets));
                 if (current == target) {
                     withLoading(() -> authField.setText(target.authToken));
                 }
             });
         });
+    }
+
+    /**
+     * EDT. What Copy curl and Copy fetch resolve {@code {{vars}}} against: a
+     * copy of the environment's PLAIN variables. A secret variable is not in
+     * it, and cannot be: the model holds a secret's name and never its value
+     * ({@code Environment.secrets}). So the copied text keeps
+     * {@code {{api_key}}} as written, and a clipboard, a chat window and a
+     * shell history get the placeholder. A user who wants the value in a
+     * command line types it there.
+     */
+    static Map<String, String> copyVariables(Environment env) {
+        return org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(null, env).plain();
+    }
+
+    private static java.util.Set<String> secretNames(Environment env) {
+        return env == null ? java.util.Set.of() : new java.util.LinkedHashSet<>(env.secrets);
+    }
+
+    /**
+     * The strip's line after a copy. "Includes the auth secret" is said only
+     * when the Auth field holds something that WAS written into the text; an
+     * Auth field that is nothing but a secret variable was not, and the line
+     * names every secret variable left as written.
+     */
+    static String copyStatus(boolean curl, Request target, java.util.Set<String> secrets) {
+        String token = target.authToken == null ? "" : target.authToken;
+        for (String name : org.nmox.studio.apiclient.api.Variables.referenced(token)) {
+            if (secrets.contains(name)) {
+                token = token.replaceAll("\\{\\{\\s*" + java.util.regex.Pattern.quote(name) + "\\s*}}", "");
+            }
+        }
+        boolean withSecret = target.authType != AuthType.NONE && !token.isBlank();
+        String base = curl
+                ? (withSecret ? Bundle.ApiClientTopComponent_curlCopiedWithSecret() : Bundle.ApiClientTopComponent_curlCopied())
+                : (withSecret ? Bundle.ApiClientTopComponent_fetchCopiedWithSecret() : Bundle.ApiClientTopComponent_fetchCopied());
+        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.named(target, secrets);
+        return left.isEmpty() ? base : base + " " + Bundle.ApiClientTopComponent_secretsLeftAsWritten(
+                org.nmox.studio.apiclient.api.SecretVariables.braced(left));
     }
 
     // the strip's verdict/notice model (v2.85.0): a copy notice shows for a
@@ -849,6 +892,9 @@ public final class ApiClientTopComponent extends TopComponent {
         workspace.collections.add(c);
         org.nmox.studio.apiclient.api.ImportMerge.Outcome merged =
                 org.nmox.studio.apiclient.api.ImportMerge.variables(workspace, name, variables);
+        // a variable that arrived as a secret: its value goes to the
+        // keychain now, ahead of the file write this import arms
+        keepSecrets(merged.target(), saves(merged.secretValues()));
         if (merged.environmentsChanged()) {
             rebuildEnvironments();
         }
@@ -882,6 +928,35 @@ public final class ApiClientTopComponent extends TopComponent {
             // still disposing can stack behind the main window
             SwingUtilities.invokeLater(() -> reportDialog.accept(summary, notes));
         }
+    }
+
+    private static java.util.List<org.nmox.studio.apiclient.api.SecretVariables.Op> saves(
+            Map<String, String> values) {
+        java.util.List<org.nmox.studio.apiclient.api.SecretVariables.Op> ops = new java.util.ArrayList<>();
+        values.forEach((name, value) -> ops.add(
+                org.nmox.studio.apiclient.api.SecretVariables.Op.save(name, value)));
+        return ops;
+    }
+
+    /**
+     * EDT. Hands an environment's keychain changes to the save lane, where
+     * they run off the EDT (a keychain call may block on an OS prompt) and
+     * IN ORDER with the file writes: the lane is one thread, and the write
+     * that drops a value from {@code .nmoxapi.json} is armed by the caller's
+     * {@code touch()} after this, so a value is in the keychain before it is
+     * out of the file. A send that follows waits for the lane too.
+     *
+     * <p>Nothing is kept while the workspace is read-only: its file will not
+     * be written, so the names these values belong to would exist nowhere.
+     */
+    private void keepSecrets(Environment env,
+            java.util.List<org.nmox.studio.apiclient.api.SecretVariables.Op> ops) {
+        if (env == null || ops.isEmpty() || workspaceReadOnly) {
+            return;
+        }
+        File dir = boundDir();
+        String environmentId = env.id;
+        SAVES.save(() -> org.nmox.studio.apiclient.api.SecretVariables.run(dir, environmentId, ops));
     }
 
     /** Shows the import report; a field so a headless test can stand in for the dialog. */
@@ -1061,7 +1136,9 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     void applyEnvironmentImport(org.nmox.studio.apiclient.api.PostmanCodec.ImportedEnvironment got) {
         org.nmox.studio.apiclient.api.ImportMerge.Outcome merged =
-                org.nmox.studio.apiclient.api.ImportMerge.environment(workspace, got.name(), got.values());
+                org.nmox.studio.apiclient.api.ImportMerge.environment(workspace, got.name(), got.values(),
+                        got.secrets());
+        keepSecrets(merged.target(), saves(merged.secretValues()));
         rebuildEnvironments();
         touch();
         String summary = (merged.created()
@@ -1595,17 +1672,32 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         sendButton.setText(Bundle.ApiClientTopComponent_cancel());
         verdict(Bundle.ApiClientTopComponent_sending(), Color.GRAY);
-        Environment env = workspace.active();
-        Map<String, String> vars = env != null ? env.variables : Map.of();
+        // The model is EDT-confined, so the worker gets a COPY of the plain
+        // variables and the secrets' names. The secrets' values are read
+        // there, from the keychain, for this one send (SecretVariables):
+        // they never enter the model, which is why the file, the history
+        // and the copies cannot hold them.
+        org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot =
+                org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(boundDir(), workspace.active());
         Request request = current;
         inFlight = SEND_RP.post(() -> {
             boolean delivered = false;
             String failure = Bundle.ApiClientTopComponent_unexpectedError();
+            org.nmox.studio.apiclient.api.SecretVariables.Resolved resolved =
+                    org.nmox.studio.apiclient.api.SecretVariables.Resolved.plain(snapshot.plain());
             try {
                 // already off the EDT — a first use of this request's
                 // auth loads its token here, right where it's needed
                 hydrateAuthNow(request);
-                String refusal = credentialRefusal(request, vars);
+                if (!snapshot.secrets().isEmpty()) {
+                    // a value typed or imported a moment ago is still on its
+                    // way to the keychain on the save lane: wait for it
+                    SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
+                    resolved = org.nmox.studio.apiclient.api.SecretVariables.resolve(snapshot, request);
+                }
+                Map<String, String> vars = resolved.vars();
+                String missing = secretRefusal(resolved);
+                String refusal = missing != null ? missing : credentialRefusal(request, vars);
                 if (refusal != null) {
                     // 3.4: a teammate's clone has none of this person's
                     // tokens; sending anyway went out with no Authorization
@@ -1618,7 +1710,10 @@ public final class ApiClientTopComponent extends TopComponent {
                     });
                     return;
                 }
-                ApiResponse response = client.send(request, vars);
+                // the resolved-aware send: it refuses a missing secret itself
+                // (the floor under the words above) and takes any secret's
+                // value back out of a failure message before it is shown
+                ApiResponse response = client.send(request, resolved);
                 List<TestRunner.Result> results = TestRunner.run(request, response);
                 // the pretty re-parse belongs HERE: on the EDT it froze
                 // the paint thread for megabyte bodies (ledger 52a)
@@ -1633,9 +1728,11 @@ public final class ApiClientTopComponent extends TopComponent {
                     showResponse(response, results, display);
                 });
             } catch (RuntimeException ex) {
-                failure = String.valueOf(ex.getMessage());
+                // neither the strip nor the log may carry a secret's value
+                // that an exception happened to quote
+                failure = resolved.redact(String.valueOf(ex.getMessage()));
                 java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName())
-                        .log(java.util.logging.Level.WARNING, "API send worker failed", ex);
+                        .log(java.util.logging.Level.WARNING, "API send worker failed", resolved.redact(ex));
             } finally {
                 if (!delivered) {
                     // a throwing worker must never leave Send dead and the
@@ -1649,6 +1746,19 @@ public final class ApiClientTopComponent extends TopComponent {
                 }
             }
         });
+    }
+
+    /**
+     * Why a send is refused for its secret variables, or null when it is
+     * not: the request names a secret that has no value on this machine (a
+     * teammate's clone, a second checkout, a value never set). It used to
+     * be impossible to say, because a variable was always in the file; now
+     * the alternative to refusing would be sending {@code {{api_key}}}
+     * itself, or nothing, to a server.
+     */
+    static String secretRefusal(org.nmox.studio.apiclient.api.SecretVariables.Resolved resolved) {
+        return resolved.missing().isEmpty() ? null : Bundle.ApiClientTopComponent_secretMissing(
+                org.nmox.studio.apiclient.api.SecretVariables.braced(resolved.missing()));
     }
 
     /**
@@ -2213,31 +2323,58 @@ public final class ApiClientTopComponent extends TopComponent {
                 || !org.nmox.studio.apiclient.api.EnvironmentEdits.delete(workspace, env)) {
             return;
         }
+        // its secret variables leave the keychain with it (the request
+        // delete's rule, v1.200.0): the id is gone from the file for good,
+        // so a value left behind is one nothing can ever read or remove.
+        // A RENAME needs no such step: a value is filed under the
+        // environment's id, not its name.
+        keepSecrets(env, org.nmox.studio.apiclient.api.SecretVariables.forgetAll(env));
         rebuildEnvironments();
         touch();
         status(Bundle.ApiClientTopComponent_environmentDeleted(env.name));
     }
 
+    /**
+     * The Variables dialog: a row per variable, a Secret checkbox on each.
+     * It was a text area of KEY=value lines, which could not say "this one
+     * is a secret" without printing it.
+     *
+     * <p>Opening it reads nothing from the keychain. The two things that do
+     * (Show secret values, and making a secret plain) come back through the
+     * reader below: off the EDT, behind any keychain write still on the save
+     * lane, and answered on the EDT.
+     */
     private void editVariables(Environment env) {
-        JTextArea area = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea(12, 40));
-        area.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_variablesA11y());
-        area.setFont(MONO);
-        StringBuilder sb = new StringBuilder();
-        env.variables.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
-        area.setText(sb.toString());
-        NotifyDescriptor d = new NotifyDescriptor(new JScrollPane(area),
+        File dir = boundDir();
+        String environmentId = env.id;
+        VariablesPanel panel = new VariablesPanel(
+                org.nmox.studio.apiclient.api.VariableEdits.rows(env),
+                (names, answer) -> RP.post(() -> {
+                    SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
+                    Map<String, String> values = org.nmox.studio.apiclient.api.SecretVariables.read(
+                            dir, environmentId, names);
+                    SwingUtilities.invokeLater(() -> answer.accept(values));
+                }),
+                VariablesPanel::askPlain);
+        NotifyDescriptor d = new NotifyDescriptor(panel,
                 Bundle.ApiClientTopComponent_variablesTitle(env.name),
                 NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.PLAIN_MESSAGE, null, null);
         if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION) {
-            env.variables.clear();
-            for (String line : area.getText().split("\n")) {
-                int eq = line.indexOf('=');
-                if (eq > 0) {
-                    env.variables.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
-                }
-            }
-            touch();
+            panel.commitEdit();
+            applyVariableEdits(env, panel.model().plan(env));
         }
+    }
+
+    /**
+     * EDT. What the dialog's OK does: the model takes the new plain map and
+     * secret names, the keychain changes go to the save lane, and only then
+     * is the file's save armed — so a variable just marked secret is in the
+     * keychain before the write that drops its value from the file.
+     */
+    void applyVariableEdits(Environment env, org.nmox.studio.apiclient.api.VariableEdits.Plan plan) {
+        org.nmox.studio.apiclient.api.VariableEdits.apply(env, plan);
+        keepSecrets(env, plan.ops());
+        touch();
     }
 
     // ---- persistence ----
@@ -2408,7 +2545,41 @@ public final class ApiClientTopComponent extends TopComponent {
             restoreSelection();
         }
         reconcileSecrets(workspace);
+        sayPlainCredentials();
     }
+
+    /**
+     * EDT, after a load. A workspace an older release wrote, or an import
+     * made, keeps its {@code api_key} as a plain variable: plain text in a
+     * file the guide says to commit. A load does not move it (a load must
+     * never write to a keychain on its own, and the value would vanish from
+     * a teammate's file without their doing anything); it SAYS so, names
+     * the variables, and the notice opens the Variables dialog, where one
+     * tick moves a value.
+     *
+     * <p>Said once per name per person ({@code Workspace.credentialsSaid},
+     * kept with the history outside the project), not once per launch: a
+     * variable left plain on purpose is not raised again.
+     */
+    private void sayPlainCredentials() {
+        if (workspaceReadOnly) {
+            return; // nothing here can be changed until the file can be written
+        }
+        java.util.List<String> fresh = new java.util.ArrayList<>(
+                org.nmox.studio.apiclient.api.SecretVariables.plainCredentials(workspace));
+        fresh.removeAll(workspace.credentialsSaid);
+        if (fresh.isEmpty()) {
+            return;
+        }
+        workspace.credentialsSaid.addAll(fresh);
+        savePersonal();
+        credentialsNotice.accept(Bundle.ApiClientTopComponent_plainCredentialsTitle(),
+                Bundle.ApiClientTopComponent_plainCredentialsDetail(String.join(", ", fresh)));
+    }
+
+    /** Shows the plain-credentials notice; a field so a headless test can read what was said. */
+    java.util.function.BiConsumer<String, String> credentialsNotice =
+            (title, detail) -> balloon(title, detail, false, e -> editEnvironment());
 
     /**
      * Off-EDT keychain reconciliation for a freshly loaded workspace

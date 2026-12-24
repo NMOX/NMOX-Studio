@@ -128,11 +128,61 @@ public final class ApiModel {
         public final List<Request> requests = new ArrayList<>();
     }
 
-    /** A named set of variables; {@code {{var}}} resolves against the active one. */
+    /**
+     * A named set of variables; {@code {{var}}} resolves against the active one.
+     *
+     * <p>A variable is either plain or secret, never both. A plain one is a
+     * name and a value in {@link #variables}, written whole to the committable
+     * {@code .nmoxapi.json}. A SECRET one is only a name here, in
+     * {@link #secrets}: its value lives in the OS keychain and is fetched for
+     * the length of one send. The model has nowhere to put a secret's value,
+     * so nothing that reads the model (the file, the history, Copy curl, the
+     * {@code .http} export) can write one.
+     */
     public static final class Environment {
 
+        /**
+         * Stable identity, and half of the keychain slot a secret variable's
+         * value is filed under (the other half is where the workspace is on
+         * this machine: see {@code SecretVariables.slot}). It is not the
+         * name, so renaming an environment, here or by a teammate, neither
+         * strands the values nor hands them to the next environment that
+         * takes the old name. Written to the file only once the environment
+         * has a secret: until then nothing is keyed by it.
+         */
+        public String id = java.util.UUID.randomUUID().toString();
         public String name = "New environment";
         public final Map<String, String> variables = new LinkedHashMap<>();
+        /** The names of the secret variables, in the order they were made. */
+        public final java.util.Set<String> secrets = new java.util.LinkedHashSet<>();
+
+        /** True when the name is one of this environment's variables, plain or secret. */
+        public boolean has(String name) {
+            return variables.containsKey(name) || secrets.contains(name);
+        }
+
+        /**
+         * Makes the name a secret: it leaves {@link #variables}, value and
+         * all, and the value it had there is handed back for the caller to
+         * put in the keychain (null when it was not a plain variable).
+         */
+        public String makeSecret(String name) {
+            String had = variables.remove(name);
+            secrets.add(name);
+            return had;
+        }
+
+        /** Makes the name a plain variable holding {@code value}, which the file will then carry. */
+        public void makePlain(String name, String value) {
+            secrets.remove(name);
+            variables.put(name, value == null ? "" : value);
+        }
+
+        /** Forgets the name altogether; true when it was a secret (the caller owes a keychain delete). */
+        public boolean forget(String name) {
+            variables.remove(name);
+            return secrets.remove(name);
+        }
     }
 
     /** The persisted root: collections, environments, and the active one. */
@@ -143,6 +193,14 @@ public final class ApiModel {
         /** Send history, newest first (v1.197.0) — see {@link SendHistory}. */
         public final List<SendHistory.Entry> history = new ArrayList<>();
         public String activeEnvironment = "";
+        /**
+         * One person's state, like the history: the names of the plain
+         * variables this person has already been told look like credentials.
+         * The notice is said once per name, not once per launch, so a
+         * variable left plain on purpose ({@code auth_url}) is not raised
+         * again every time the window opens.
+         */
+        public final java.util.Set<String> credentialsSaid = new java.util.LinkedHashSet<>();
 
         public Environment active() {
             for (Environment e : environments) {

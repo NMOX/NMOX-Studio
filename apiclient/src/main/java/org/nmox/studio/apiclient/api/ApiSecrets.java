@@ -9,7 +9,9 @@ import org.netbeans.api.keyring.Keyring;
 
 /**
  * Where API Studio auth tokens actually live: the OS keychain, via the
- * platform {@link Keyring}, under {@code "nmox.api." + requestId}. The
+ * platform {@link Keyring}, under {@code "nmox.api." + requestId} — and,
+ * since secret variables, where a secret variable's value lives, under
+ * {@code "nmox.api.var." + } its {@link SecretVariables#slot slot}. The
  * {@code .nmoxapi.json} workspace file — which the module's own Auth
  * tab warns is committable — never carries a bearer token or a
  * user:password pair again (v1.97.0). This class is the only door,
@@ -31,7 +33,7 @@ import org.netbeans.api.keyring.Keyring;
  */
 @org.openide.util.NbBundle.Messages({
     "ApiSecrets_keychainUnavailable=Keychain unavailable",
-    "ApiSecrets_tokensNotSaved=API Studio auth tokens will not be saved this session."
+    "ApiSecrets_tokensNotSaved=API Studio auth tokens and secret variables will not be saved this session."
 })
 public final class ApiSecrets {
 
@@ -48,8 +50,40 @@ public final class ApiSecrets {
     private ApiSecrets() {
     }
 
+    /**
+     * What every secret VARIABLE's slot starts with, after {@code nmox.api.}.
+     * A request's slot is its bare id, which the workspace file supplies; a
+     * request id that starts like this is re-minted at parse time
+     * ({@code WorkspaceIO}), so no request in any file can name its way into
+     * a variable's slot and have it sent as its Bearer token.
+     */
+    public static final String VARIABLE = "var.";
+
     /** Stores (or, for a blank/null token, deletes) the secret for a request. */
     public static void save(String requestId, String token) {
+        store(requestId, token, "NMOX Studio API Studio auth token");
+    }
+
+    /**
+     * Stores a secret variable's value under its slot
+     * ({@link SecretVariables#slot}); a blank or null value is a delete, so
+     * "no value on this machine" has exactly one spelling in the keychain.
+     */
+    public static void saveVariable(String slot, String value) {
+        store(slot, value, "NMOX Studio API Studio secret variable");
+    }
+
+    /** A secret variable's value on this machine, or {@code ""} when it has none. */
+    public static String readVariable(String slot) {
+        return read(slot);
+    }
+
+    /** Removes a secret variable's value from this machine. */
+    public static void deleteVariable(String slot) {
+        delete(slot);
+    }
+
+    private static void store(String requestId, String token, String description) {
         if (requestId == null) {
             return;
         }
@@ -60,7 +94,7 @@ public final class ApiSecrets {
         String key = PREFIX + requestId;
         if (keyringUsable) {
             try {
-                Keyring.save(key, token.toCharArray(), "NMOX Studio API Studio auth token");
+                Keyring.save(key, token.toCharArray(), description);
                 MEMORY.remove(key);
                 return;
             } catch (Throwable t) {

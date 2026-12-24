@@ -113,10 +113,8 @@ public final class HarCodec {
             r.method = method;
             int q = url.indexOf('?');
             r.url = q < 0 ? url : url.substring(0, q);
-            r.name = r.method + " " + r.url.replaceFirst("^https?://", "");
-            if (r.name.length() > 48) {
-                r.name = r.name.substring(0, 48) + "…";
-            }
+            // a capture names nothing: this name is made, so it is kept short
+            r.name = ImportedNames.made(r.method + " " + r.url.replaceFirst("^https?://", ""));
 
             JSONArray query = req.optJSONArray("queryString");
             if (query != null) {
