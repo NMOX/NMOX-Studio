@@ -346,7 +346,7 @@ Dostępność jako punkt wyjścia, a nie audyt po fakcie: `a11y.css` (widoczny p
 
 ### Zestaw internacjonalizacji
 
-Przetłumaczalny od pierwszego dnia, brat zestawu dostępności: `locales/en.json` i `locales/es.json` (po jednym katalogu na język, te same klucze), `i18n.js` bez zależności, który stosuje katalog do znaczników `data-i18n`, pilnuje, by `<html lang>` mówił prawdę, i pokazuje brakujący klucz jako jego samego, nigdy jako cichą pustkę; do tego `I18N-NOTES.md` — żadnych sklejanych fragmentów, `Intl` do dat i liczb, przejście od prawej do lewej i pseudolokalizacja.
+Przetłumaczalny od pierwszego dnia, brat zestawu dostępności: `locales/en.json` i `locales/es.json` (po jednym katalogu na język, te same klucze), `i18n.js` bez zależności, który stosuje katalog do znaczników `data-i18n` (tekst elementu, a przez `data-i18n-alt`, `data-i18n-aria-label`, `data-i18n-title` i `data-i18n-placeholder` także słowa, którymi czytnik ekranu odczytuje obraz lub kontrolkę), pilnuje, by `<html lang>` mówił prawdę, i pokazuje brakujący klucz jako jego samego, nigdy jako cichą pustkę; do tego `I18N-NOTES.md` — żadnych sklejanych fragmentów, `Intl` do dat i liczb, przejście od prawej do lewej i pseudolokalizacja.
 
 ### Zestaw kontraktów (Web3)
 

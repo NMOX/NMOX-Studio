@@ -1012,8 +1012,8 @@ rows in Action Items:
   from the source's. This one is an error.
 
 A fourth, **unused**, names source keys no source file references —
-`t('k')`, `$t`, `i18n.t`, `<Trans i18nKey>`, `data-i18n`,
-`<FormattedMessage id>`, `formatMessage({id})`, `keypath`, `$_`,
+`t('k')`, `$t`, `i18n.t`, `<Trans i18nKey>`, `data-i18n` and its
+attribute forms (`data-i18n-alt`), `<FormattedMessage id>`, `formatMessage({id})`, `keypath`, `$_`,
 `m.key(` — and it is honest about its limits: it runs only when the
 source walk read every file (the walk is bounded), and the moment
 any dynamic lookup exists (`` t(`errors.${code}`) ``, `t(prefix +
@@ -1031,7 +1031,7 @@ in `.yaml` gets one finding on its package.json line saying so, and
 nothing is guessed.
 
 The same catalogs feed the editor. Inside a lookup — `t('`, `$t('`,
-`i18n.t('`, `data-i18n="`, `i18nKey="`, `<FormattedMessage id="`,
+`i18n.t('`, `data-i18n="`, `data-i18n-alt="`, `i18nKey="`, `<FormattedMessage id="`,
 `formatMessage({id:'`, `keypath="`, `$_('`, or Paraglide's `m.` — ⌃Space
 offers the source catalog's keys, each row naming its file and the
 source value (truncated, the way an env value is shown); a namespaced
@@ -2038,7 +2038,10 @@ owns and leaves your edits alone; anything it won't overwrite lands as a
 - **I18n Kit** — translatable from day one, the A11y Kit's sibling:
   `locales/en.json` + `locales/es.json` (one catalog per language,
   same keys), a dependency-free `i18n.js` that applies the catalog to
-  `data-i18n` markup, keeps `<html lang>` truthful, and surfaces a
+  `data-i18n` markup (an element's text, and through `data-i18n-alt`,
+  `data-i18n-aria-label`, `data-i18n-title` and
+  `data-i18n-placeholder` the words a picture or a control is heard
+  by), keeps `<html lang>` truthful, and surfaces a
   missing key as itself (never a silent blank), `I18N-NOTES.md` (no
   concatenated fragments, `Intl` for dates and numbers, the RTL walk,
   pseudo-localization), and the idempotent script-tag wiring.

@@ -348,7 +348,7 @@ L’accessibilité comme point de départ, pas comme audit d’après-coup : `a
 
 ### Kit d’internationalisation
 
-Traduisible dès le premier jour, le frère du kit d’accessibilité : `locales/en.json` et `locales/es.json` (un catalogue par langue, les mêmes clés), un `i18n.js` sans dépendances qui applique le catalogue au balisage `data-i18n`, garde `<html lang>` honnête et affiche une clé manquante telle quelle plutôt qu’un blanc silencieux ; plus `I18N-NOTES.md` — pas de fragments concaténés, `Intl` pour les dates et les nombres, le parcours de droite à gauche et la pseudo-localisation.
+Traduisible dès le premier jour, le frère du kit d’accessibilité : `locales/en.json` et `locales/es.json` (un catalogue par langue, les mêmes clés), un `i18n.js` sans dépendances qui applique le catalogue au balisage `data-i18n` (le texte d’un élément et, avec `data-i18n-alt`, `data-i18n-aria-label`, `data-i18n-title` et `data-i18n-placeholder`, les mots par lesquels une image ou un contrôle se fait entendre), garde `<html lang>` honnête et affiche une clé manquante telle quelle plutôt qu’un blanc silencieux ; plus `I18N-NOTES.md` — pas de fragments concaténés, `Intl` pour les dates et les nombres, le parcours de droite à gauche et la pseudo-localisation.
 
 ### Kit de contrats (Web3)
 
