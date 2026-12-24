@@ -32,6 +32,7 @@ import org.openide.util.NbBundle.Messages;
     "ApplyReport_staleChip=Out of date: re-run the query",
     // {0} is the outcome's own sentences; the last of them says DB Studio closed the connection
     "ApplyReport_gridSessionEnded={0} This grid was read on that connection, and takes no more edits. Re-run the query.",
+    "ApplyReport_sessionGoneTitle=Apply was not run: the connection of this grid is gone",
     "ApplyReport_sessionGoneChip=Its connection was closed or changed: re-run the query to edit"
 })
 final class ApplyReport {
@@ -48,7 +49,8 @@ final class ApplyReport {
     static String title(ApplyOutcome outcome, int statements, String table) {
         return switch (outcome.state()) {
             case APPLIED -> Bundle.DbStudioTopComponent_appliedTo(statements, table);
-            case NOTHING_CHANGED, SESSION_GONE -> Bundle.DbStudioTopComponent_applyDidNotGoThrough();
+            case NOTHING_CHANGED -> Bundle.DbStudioTopComponent_applyDidNotGoThrough();
+            case SESSION_GONE -> Bundle.ApplyReport_sessionGoneTitle();
             case REWRITE_NEEDED -> Bundle.ApplyReport_rewriteTitle();
             case NOT_UNDONE -> Bundle.ApplyReport_notUndoneTitle();
             case CANNOT_TELL -> Bundle.ApplyReport_cannotTellTitle();

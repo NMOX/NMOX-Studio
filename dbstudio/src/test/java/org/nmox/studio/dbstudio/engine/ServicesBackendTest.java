@@ -119,9 +119,7 @@ class ServicesBackendTest {
     }
 
     /** The one sentence a Services grid gives for being read-only, and Apply gives for refusing. */
-    static final String SHARED = "Read-only \u2014 this connection is shared with the Services window and the SQL"
-            + " editor, so a change made here could not be promised whole; add the same database as a connection"
-            + " in DB Studio to edit it there";
+    static final String SHARED = EditGateTest.SHARED;
 
     @Test
     @DisplayName("a grid on a Services connection is read-only and says why and what to do; Apply itself refuses and runs nothing; reading is unchanged")
@@ -156,7 +154,8 @@ class ServicesBackendTest {
                     .isEqualTo("Read-only \u2014 not a single-table SELECT");
 
             ApplyOutcome outcome = backend.applyEdits(new TableInfo("", "", "books", "TABLE"),
-                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), true);
+                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), true,
+                    () -> false, backend.session());
 
             assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
             try (java.sql.Connection second = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);

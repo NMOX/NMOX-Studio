@@ -224,13 +224,20 @@ class EditSessionTest {
 
         @Override
         public ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes,
-                java.util.function.BooleanSupplier cancelled) {
+                java.util.function.BooleanSupplier cancelled, long readOn) {
+            appliedOn = readOn;
             log.add(table.name() + " | " + writtenForBackslashEscapes + " | " + String.join(" ", statements));
             cancelledWhenAsked = cancelled.getAsBoolean();
             return answer;
         }
 
         boolean cancelledWhenAsked;
+        long appliedOn;
+
+        @Override
+        public long session() {
+            return 1;
+        }
 
         @Override
         public org.nmox.studio.dbstudio.model.ConnectionSpec spec() {
@@ -366,14 +373,60 @@ class EditSessionTest {
     }
 
     @Test
+    @DisplayName("a grid is applied on the session that read it, and once that one is gone it takes no edits and runs nothing")
+    void aGridBelongsToTheSessionThatReadIt() {
+        QueryResult read = new QueryResult(List.of("id", "name"), List.of(List.of("1", "ada")), 1, -1, false, 1, null,
+                "x").onSession(42);
+        String gone = "This grid was read on a connection that has since been closed or changed, so nothing was run."
+                + " Re-run the query to edit.";
+        Recording backend = new Recording();
+
+        EditSession session = new EditSession(read, USERS, COLUMNS);
+        session.edit(0, 1, "grace");
+        List<String> shown = session.statements(DbEngine.SQLITE);
+        backend.answer = ApplyOutcome.nothingChanged("refused");
+        session.applyTo(backend, shown);
+        assertThat(backend.appliedOn).as("the backend is told which session").isEqualTo(42);
+        assertThat(session.stale()).isFalse();
+
+        backend.answer = ApplyOutcome.nothingChanged("refused.").andSessionEnded("Closed.");
+        assertThat(session.applyTo(backend, shown).message()).isEqualTo("refused. Closed.");
+        assertThat(session.stale()).as("the backend closed the connection afterwards").isTrue();
+        assertThat(session.tableUnknown()).as("which says nothing about the table").isFalse();
+        assertThat(session.editableColumn(1)).isFalse();
+        int asked = backend.log.size();
+        assertThat(session.applyTo(backend, shown)).isEqualTo(ApplyOutcome.sessionGone(gone));
+        assertThat(backend.log).as("and nothing more is sent anywhere").hasSize(asked);
+
+        EditSession told = new EditSession(read, USERS, COLUMNS);
+        told.connectionGone(); // the window's word
+        assertThat(told.applyTo(backend, shown)).isEqualTo(ApplyOutcome.sessionGone(gone));
+        assertThat(backend.log).hasSize(asked);
+
+        EditSession orphan = new EditSession(read, USERS, COLUMNS);
+        assertThat(orphan.applyTo(null, shown)).as("no backend is a session that is gone")
+                .isEqualTo(ApplyOutcome.sessionGone(gone));
+        assertThat(orphan.stale()).isTrue();
+
+        EditSession refused = new EditSession(read, USERS, COLUMNS);
+        backend.answer = ApplyOutcome.sessionGone(gone);
+        refused.applyTo(backend, shown);
+        assertThat(refused.stale()).as("the backend found another session in its place").isTrue();
+    }
+
+    @Test
     @DisplayName("the session carries what the backend said of the table's engine to the preview, and says nothing until told")
     void theEngineWithoutTransactionsReachesThePreview() {
         EditSession session = session();
-        assertThat(session.engineWithoutTransactions()).isNull();
+        assertThat(session.undo()).isEqualTo(Undo.WHOLE);
 
-        session.engineWithoutTransactions("MyISAM");
+        session.undo(new Undo(Undo.Promise.NONE, "MyISAM"));
 
-        assertThat(session.engineWithoutTransactions()).isEqualTo("MyISAM");
+        assertThat(session.undo()).isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
+        assertThat(Undo.of(new JdbcCore.TableEngine("InnoDB", Answer.YES))).isEqualTo(Undo.WHOLE);
+        assertThat(Undo.of(new JdbcCore.TableEngine("MEMORY", Answer.NO)))
+                .isEqualTo(new Undo(Undo.Promise.NONE, "MEMORY"));
+        assertThat(Undo.of(JdbcCore.TableEngine.UNREAD).promise()).isEqualTo(Undo.Promise.UNKNOWN);
         assertThat(new ApplyOutcome(ApplyOutcome.State.NOTHING_CHANGED, "").tableMayHaveChanged()).isFalse();
         assertThat(new ApplyOutcome(ApplyOutcome.State.REWRITE_NEEDED, "").tableMayHaveChanged()).isFalse();
         assertThat(new ApplyOutcome(ApplyOutcome.State.APPLIED, "").tableMayHaveChanged()).isFalse();

@@ -82,6 +82,7 @@ class DbStudioSafetyGateTest {
         assertThat(english.getProperty("JdbcApply_zeroRows", ""))
                 .as("and the message is honest about what happened")
                 .contains("changed no row, the server reported").contains("a trigger or a rule")
+                .contains("the key as the grid shows it does not find the row (row security")
                 .doesNotContain("matched 0 rows");
         assertThat(english.getProperty("JdbcApply_manyRows", ""))
                 .as("as is the one for more than one row")
@@ -108,8 +109,11 @@ class DbStudioSafetyGateTest {
                 .contains("runningSpec = spec;");
         String work = gesture.substring(posted);
         assertThat(count(work, "cancelButton.setEnabled(false);"))
-                .as("and disabled again on both ways out: stopped, and applied").isEqualTo(2);
-        assertThat(count(work, "runningSpec = null;")).isEqualTo(2);
+                .as("and disabled again on all three ways out: stopped, applied with its connection gone, and applied")
+                .isEqualTo(3);
+        assertThat(count(work, "runningSpec = null;")).isEqualTo(3);
+        assertThat(count(work, "running = false;")).isEqualTo(3);
+        assertThat(count(work, "SwingUtilities.invokeLater(")).as("and there is no fourth").isEqualTo(3);
 
         int c = src.indexOf("private void cancel()");
         String cancel = src.substring(c, src.indexOf("\n    }", c));
@@ -140,7 +144,7 @@ class DbStudioSafetyGateTest {
                 .isBetween(0, gesture.indexOf("cancelButton.setEnabled(true);"));
         assertThat(gesture).as("it is told when there is an outcome, whichever way the worker leaves")
                 .contains("} finally {\n                ticket.reported();");
-        assertThat(count(gesture, "clearTicket(ticket);")).as("and let go on both ways out").isEqualTo(2);
+        assertThat(count(gesture, "clearTicket(ticket);")).as("and let go on every way out").isEqualTo(3);
 
         int c = src.indexOf("private void cancel()");
         String cancel = src.substring(c, src.indexOf("\n    }", c));
@@ -194,7 +198,12 @@ class DbStudioSafetyGateTest {
                 .doesNotContain("Bundle.DbStudioTopComponent_applyDidNotGoThrough()")
                 .doesNotContain("Bundle.DbStudioTopComponent_editsKept(");
         assertThat(gesture).as("the preview is told what this table's engine can promise")
-                .contains("session.engineWithoutTransactions())");
+                .contains("session.undo())");
+        assertThat(gesture).as("Apply takes the connection the window holds: it makes none and opens none (3.14)")
+                .contains("DbBackend backend = backends.get(spec.id());")
+                .doesNotContain("backendFor(").doesNotContain(".open()");
+        assertThat(stopped).as("an Apply that ended its connection takes the other grids read on it along")
+                .contains("if (stopped.sessionEnded())").contains("connectionGone(spec.id());");
         assertThat(gesture.indexOf("if (session.stale())"))
                 .as("a stale grid is refused before a preview is even shown")
                 .isBetween(0, gesture.indexOf("ApplyPreviewDialog.confirm("));
@@ -202,13 +211,13 @@ class DbStudioSafetyGateTest {
         int g = src.indexOf("private List<TabContent> gateAll(");
         String gate = src.substring(g, src.indexOf("\n    private ", g + 10));
         assertThat(gate).as("and the engine is asked when the grid is armed, off the EDT, not when Apply is pressed")
-                .contains("armed.engineWithoutTransactions(backend.engineWithoutTransactions(armed.table()));");
+                .contains("armed.undo(backend.undo(armed.table()));");
 
         int strip = src.indexOf("new EditableResultsModel(session, () -> {");
         assertThat(strip).isPositive();
         String onChange = src.substring(strip, src.indexOf("int dirty = session.dirtyCount();", strip));
         assertThat(onChange).as("a stale grid says so on its chip and offers neither Apply nor Revert")
-                .contains("if (session.stale())").contains("Bundle.ApplyReport_staleChip()")
+                .contains("if (session.stale())").contains("ApplyReport.chip(session)")
                 .contains("applyButton.setEnabled(false);").contains("revertButton.setEnabled(false);")
                 .contains("return;");
     }

@@ -895,7 +895,8 @@ public final class DbStudioTopComponent extends TopComponent {
         if (backends.get(spec.id()) == backend) {
             return false;
         }
-        RP.post(backend::close);
+        // retire() has already cancelled whatever Apply was running on it
+        RP.post(() -> ApplyTicket.retire(null, List.of(backend), 0, java.util.concurrent.TimeUnit.SECONDS));
         return true;
     }
 
@@ -2401,9 +2402,15 @@ public final class DbStudioTopComponent extends TopComponent {
         if (updated == null) {
             return;
         }
-        specs.replaceAll(s -> s.id().equals(spec.id()) ? updated : s);
+        editConfirmed(spec, updated);
+    }
+
+    /** EDT: the edit the user confirmed, the dialog's other half, reachable by tests as {@link #removeConfirmed} is. */
+    private void editConfirmed(ConnectionSpec spec, ConnectionSpec updated) {
+        specs.replaceAll(s -> s.id().equals(spec.id()) ? updated : s); // first: see backendFor
         holdUntilSaved(updated);
-        // settings changed: the old backend and its container cache are stale
+        // settings changed: the old backend, its container cache and every
+        // grid read through it are stale
         DbBackend stale = backends.remove(spec.id());
         retire(stale == null ? List.of() : List.of(stale), spec.id());
         containerCache.remove(spec.id());

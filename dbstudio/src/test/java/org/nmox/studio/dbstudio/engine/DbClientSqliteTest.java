@@ -477,12 +477,12 @@ class DbClientSqliteTest {
                 List.of("UPDATE \"users\" SET \"name\" = 'x' WHERE \"id\" = 1;"), true);
         assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
         assertThat(outcome.message()).startsWith("Could not open connection:");
-        assertThat(broken.engineWithoutTransactions(new TableInfo("", "", "users", "TABLE")))
-                .as("SQLite is never asked MySQL's question").isNull();
+        assertThat(broken.undo(new TableInfo("", "", "users", "TABLE")))
+                .as("SQLite is never asked MySQL's question").isEqualTo(Undo.WHOLE);
 
         DbBackend mongo = DbBackend.create(new ConnectionSpec("m", "m", DbEngine.MONGODB,
                 "localhost", 27017, "db", "", ""), null);
-        assertThat(mongo.applyEdits(new TableInfo("", "", "c", "TABLE"), List.of("{}"), true))
+        assertThat(mongo.applyEdits(new TableInfo("", "", "c", "TABLE"), List.of("{}"), true, () -> false, 1L))
                 .as("no in-grid edit exists for a document engine, and the default refuses")
                 .isEqualTo(ApplyOutcome.nothingChanged("Read-only \u2014 document engine"));
         mongo.close();

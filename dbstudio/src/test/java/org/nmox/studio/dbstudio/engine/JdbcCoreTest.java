@@ -37,8 +37,10 @@ class JdbcCoreTest {
                             INSERT INTO books (title) VALUES ('dune');
                             INSERT INTO no_such_table VALUES (1);
                             SELECT id, title FROM books;
-                            """), 10, hook);
+                            """), 10, hook, 7L);
 
+            assertThat(results).extracting(QueryResult::session).as("each says which session read it")
+                    .containsOnly(7L);
             assertThat(results).hasSize(4);
             assertThat(results.get(0).error()).isNull();
             assertThat(results.get(1).updateCount()).isEqualTo(1);
@@ -63,45 +65,43 @@ class JdbcCoreTest {
     }
 
     @Test
-    @DisplayName("the table's storage engine is read from the line that closes the column list, not from a comment or a partition")
-    void theDdlNamesTheTablesEngine() {
-        // as MariaDB 11.8 and MySQL 8.4 print SHOW CREATE TABLE
-        assertThat(JdbcCore.ddlEngine("CREATE TABLE `m` (\n  `id` int(11) DEFAULT NULL,\n  `v` varchar(10) DEFAULT NULL\n"
-                + ") ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci")).isEqualTo("MyISAM");
-        assertThat(JdbcCore.ddlEngine("CREATE TEMPORARY TABLE `scratch` (\n  `id` int NOT NULL,\n  PRIMARY KEY (`id`)\n"
-                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci")).isEqualTo("InnoDB");
-        assertThat(JdbcCore.ddlEngine("CREATE TABLE `c` (\n"
-                + "  `note` text DEFAULT NULL COMMENT ') ENGINE=MyISAM'\n"
-                + ") ENGINE=Aria AUTO_INCREMENT=7 DEFAULT CHARSET=latin1 COMMENT='ENGINE=InnoDB'"))
-                .as("a comment that quotes an engine is not the table's").isEqualTo("Aria");
-        assertThat(JdbcCore.ddlEngine("CREATE TABLE `p` (\n  `id` int(11) NOT NULL\n"
-                + ") ENGINE=MEMORY DEFAULT CHARSET=latin1\n"
-                + " PARTITION BY RANGE (`id`)\n(PARTITION `p0` VALUES LESS THAN (10) ENGINE = InnoDB,\n"
-                + " PARTITION `p1` VALUES LESS THAN MAXVALUE ENGINE = InnoDB)"))
-                .as("the table's own line, not a partition's").isEqualTo("MEMORY");
-        assertThat(JdbcCore.ddlEngine("CREATE VIEW `v` AS select 1 AS `one`")).isNull();
-        assertThat(JdbcCore.ddlEngine(null)).isNull();
-    }
-
-    @Test
     @DisplayName("on a database that is not MySQL, the questions only MySQL answers come back as \"would not say\", never as a throw")
     void theMySqlQuestionsAreQuietElsewhere(@TempDir Path dir) throws SQLException {
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("quiet.db"))) {
-            assertThat(JdbcCore.engineWithoutTransactions(c, new TableInfo("", "", "t", "TABLE"))).isNull();
+            assertThat(JdbcCore.tableEngine(c, new TableInfo("", "", "t", "TABLE")))
+                    .isEqualTo(JdbcCore.TableEngine.UNREAD);
+            assertThat(JdbcCore.tableNamesAreExact(c)).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.stored(c)).as("warnings nobody could read are not 'no warnings'")
+                    .isEqualTo(JdbcCore.Stored.UNREAD);
             assertThat(JdbcCore.incompleteRollback(c)).isNull();
             assertThat(c.getAutoCommit()).isTrue();
         }
     }
 
+    /** The rows a MySQL or MariaDB catalog holds for {@code nmox_live}: name, type and engine of each table. */
+    static String catalog(String... nameTypeEngine) {
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < nameTypeEngine.length; i += 3) {
+            rows.append(i == 0 ? "" : " UNION ALL ").append("SELECT '").append(nameTypeEngine[i])
+                    .append("' AS n, '").append(nameTypeEngine[i + 1]).append("' AS t, ")
+                    .append(nameTypeEngine[i + 2] == null ? "NULL" : "'" + nameTypeEngine[i + 2] + "'").append(" AS e");
+        }
+        return rows.toString();
+    }
+
     /**
-     * A SQLite connection that answers MySQL's two questions about a
-     * table's engine the way both servers document them, and records the
-     * SQL it was asked. It holds the shape of the asking (which column of
-     * {@code SHOW CREATE TABLE}, how the name is quoted, what "NO" means);
-     * {@code MySqlFamilyLive.aTableWithoutTransactionsIsNotCalledUnchanged}
-     * asks real servers.
+     * A SQLite connection that answers MySQL's three questions about a
+     * table's engine the way both servers were seen to, and records the
+     * SQL it was asked. It holds the shape of the asking (how the name is
+     * quoted and bound, what "NO" means); {@code MySqlFamilyLive} asks
+     * real servers. The catalog here compares names without letter case,
+     * as a server with {@code lower_case_table_names=1} does.
+     *
+     * @param ddl what SHOW CREATE TABLE prints, or null for a refusal
+     *            with error 1142, which an account without SHOW is given
      */
-    static Connection answeringAsMySql(Connection sqlite, String ddl, String transactions, List<String> asked) {
+    static Connection answeringAsMySql(Connection sqlite, String ddl, String catalog, String transactions,
+            List<String> asked) {
         java.lang.reflect.InvocationHandler handler = (proxy, method, args) -> {
             if (method.getName().equals("createStatement")) {
                 java.sql.Statement real = sqlite.createStatement();
@@ -111,6 +111,9 @@ class JdbcCoreTest {
                             // (@@autocommit, sql_mode …) goes to SQLite, which has no answer
                             if (m.getName().equals("executeQuery") && ((String) a[0]).startsWith("SHOW CREATE TABLE")) {
                                 asked.add((String) a[0]);
+                                if (ddl == null) {
+                                    throw new SQLException("SHOW command denied to user", "42000", 1142);
+                                }
                                 java.sql.PreparedStatement shown = sqlite.prepareStatement("SELECT 'the table', ?");
                                 shown.setString(1, ddl);
                                 return shown.executeQuery();
@@ -120,6 +123,10 @@ class JdbcCoreTest {
             }
             if (method.getName().equals("prepareStatement")) {
                 asked.add((String) args[0]);
+                if (((String) args[0]).contains("information_schema.TABLES")) {
+                    return sqlite.prepareStatement("SELECT n, t, e FROM (" + catalog
+                            + ") WHERE COALESCE(?, 'nmox_live') = 'nmox_live' AND n = ? COLLATE NOCASE");
+                }
                 return sqlite.prepareStatement(
                         "SELECT CASE ? WHEN 'MyISAM' THEN '" + transactions + "' ELSE 'YES' END");
             }
@@ -137,21 +144,130 @@ class JdbcCoreTest {
         TableInfo flat = new TableInfo("nmox_live", "", "fl`at", "TABLE");
         try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("engines.db"))) {
             List<String> asked = new java.util.ArrayList<>();
+            String listsMyIsam = catalog("fl`at", "BASE TABLE", "MyISAM");
 
-            assertThat(JdbcCore.engineWithoutTransactions(answeringAsMySql(sqlite, myisam, "NO", asked), flat))
-                    .isEqualTo("MyISAM");
-            assertThat(asked).as("the table is named with its database, quoted, and the engine is a parameter")
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, myisam, listsMyIsam, "NO", asked), flat))
+                    .isEqualTo(new JdbcCore.TableEngine("MyISAM", Answer.NO));
+            assertThat(asked).as("the names and the engine are parameters; only the DDL takes a quoted name")
                     .containsExactly("SHOW CREATE TABLE `nmox_live`.`fl``at`",
+                            "SELECT TABLE_NAME, TABLE_TYPE, ENGINE FROM information_schema.TABLES"
+                            + " WHERE TABLE_SCHEMA = COALESCE(?, DATABASE()) AND TABLE_NAME = ?",
                             "SELECT TRANSACTIONS FROM information_schema.ENGINES WHERE ENGINE = ?");
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, myisam, listsMyIsam, " no ", asked), flat)
+                    .transactional()).isEqualTo(Answer.NO);
 
-            assertThat(JdbcCore.engineWithoutTransactions(answeringAsMySql(sqlite, innodb, "NO", asked), flat))
-                    .as("the engine the DDL names is the one asked about").isNull();
-            assertThat(JdbcCore.engineWithoutTransactions(answeringAsMySql(sqlite, myisam, "YES", asked), flat))
-                    .as("the server's word decides, not the engine's name").isNull();
-            assertThat(JdbcCore.engineWithoutTransactions(answeringAsMySql(sqlite, myisam, " no ", asked), flat))
-                    .isEqualTo("MyISAM");
-            assertThat(JdbcCore.engineWithoutTransactions(answeringAsMySql(sqlite, "CREATE VIEW `v` AS select 1", "NO",
-                    asked), flat)).isNull();
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, innodb,
+                    catalog("fl`at", "BASE TABLE", "InnoDB"), "NO", asked), flat))
+                    .isEqualTo(new JdbcCore.TableEngine("InnoDB", Answer.YES));
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, myisam, listsMyIsam, "YES", asked), flat))
+                    .as("an engine nobody here has seen roll back is not vouched for, whatever the list says")
+                    .isEqualTo(new JdbcCore.TableEngine("MyISAM", Answer.UNKNOWN));
+        }
+    }
+
+    @Test
+    @DisplayName("the engine comes from the catalog, not from the DDL's text, and a table it does not name exactly once is unread")
+    void theEngineIsTheCatalogsWord(@TempDir Path dir) throws SQLException {
+        TableInfo acct = new TableInfo("nmox_live", "", "acct", "TABLE");
+        // as both servers print a column of this name: its line break as it is (third review)
+        String forged = "CREATE TABLE `acct` (\n  `id` int NOT NULL,\n  `x\n) ENGINE=InnoDB` int DEFAULT NULL\n"
+                + ") ENGINE=MyISAM DEFAULT CHARSET=utf8mb4";
+        String temporary = "CREATE TEMPORARY TABLE `acct` (\n  `id` int NOT NULL\n) ENGINE=InnoDB";
+        String plain = "CREATE TABLE `acct` (\n  `id` int NOT NULL\n) ENGINE=InnoDB";
+        try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("catalog.db"))) {
+            List<String> asked = new java.util.ArrayList<>();
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, forged,
+                    catalog("acct", "BASE TABLE", "MyISAM"), "NO", asked), acct))
+                    .isEqualTo(new JdbcCore.TableEngine("MyISAM", Answer.NO));
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, null,
+                    catalog("acct", "BASE TABLE", "MyISAM"), "NO", asked), acct))
+                    .as("an account that may not see the DDL (1142) is answered by the catalog all the same")
+                    .isEqualTo(new JdbcCore.TableEngine("MyISAM", Answer.NO));
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, plain,
+                    catalog("ACCT", "BASE TABLE", "InnoDB"), "NO", asked), acct))
+                    .as("another table's engine, by a server that compares without case").isEqualTo(JdbcCore.TableEngine.UNREAD);
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, temporary,
+                    catalog("acct", "BASE TABLE", "InnoDB"), "NO", asked), acct))
+                    .as("MySQL lists only the table the temporary one hides").isEqualTo(JdbcCore.TableEngine.UNREAD);
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, temporary,
+                    catalog("acct", "BASE TABLE", "InnoDB", "acct", "TEMPORARY", "MyISAM"), "NO", asked), acct))
+                    .as("MariaDB lists both, and says which is which")
+                    .isEqualTo(new JdbcCore.TableEngine("MyISAM", Answer.NO));
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, plain,
+                    catalog("acct", "BASE TABLE", "InnoDB", "acct", "BASE TABLE", "MyISAM"), "NO", asked), acct))
+                    .as("two answers are no answer").isEqualTo(JdbcCore.TableEngine.UNREAD);
+            assertThat(JdbcCore.tableEngine(answeringAsMySql(sqlite, "CREATE VIEW `acct` AS select 1",
+                    catalog("acct", "VIEW", null), "NO", asked), acct))
+                    .as("a view has no engine").isEqualTo(JdbcCore.TableEngine.UNREAD);
+        }
+    }
+
+    /** A connection whose every {@code executeQuery} is answered by the SQLite query {@code answers} gives for it. */
+    static Connection answering(Connection sqlite, java.util.function.UnaryOperator<String> answers) {
+        return JdbcApplyTest.faulty(sqlite, new JdbcApplyTest.Fault() {
+            @Override
+            public Object statement(java.lang.reflect.Method method, Object[] args) throws SQLException {
+                if (!method.getName().equals("executeQuery")) {
+                    return PASS;
+                }
+                String answer = answers.apply((String) args[0]);
+                if (answer == null) {
+                    throw new SQLException("no answer to " + args[0]);
+                }
+                return sqlite.createStatement().executeQuery(answer);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("SQL NULL in answer to a yes-or-no question is \"would not say\", at every place one is asked")
+    void nullIsNotNo(@TempDir Path dir) throws SQLException {
+        try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("null.db"))) {
+            Connection says = answering(sqlite, sql -> "SELECT NULL");
+            assertThat(JdbcCore.mySqlAutocommit(says)).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.mySqlInTransaction(says)).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.tableNamesAreExact(says)).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.sqlMode(says)).as("an empty mode is an answer, NULL is not").isNull();
+            assertThat(JdbcCore.sqlMode(answering(sqlite, sql -> "SELECT ''"))).isEmpty();
+            assertThat(JdbcCore.stored(says)).isEqualTo(JdbcCore.Stored.UNREAD);
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(says))
+                    .as("Apply ran inside a person's transaction on this answer").isEqualTo(JdbcApply.Standing.UNKNOWN);
+
+            assertThat(JdbcCore.tableNamesAreExact(answering(sqlite, sql -> "SELECT 1"))).isEqualTo(Answer.YES);
+            assertThat(JdbcCore.tableNamesAreExact(answering(sqlite, sql -> "SELECT 0"))).isEqualTo(Answer.NO);
+        }
+    }
+
+    /** What {@link JdbcCore#stored} reads from a server that counts {@code counted} warnings and lists these. */
+    private static JdbcCore.Stored stored(Connection sqlite, String counted, Object... codeAndWords) {
+        StringBuilder listed = new StringBuilder("SELECT 'Warning', 0, '' WHERE 0");
+        for (int i = 0; i < codeAndWords.length; i += 2) {
+            listed.append(" UNION ALL SELECT 'Warning', ").append(codeAndWords[i]).append(", '")
+                    .append(codeAndWords[i + 1]).append("'");
+        }
+        return JdbcCore.stored(answering(sqlite, sql -> switch (sql) {
+            case "SHOW COUNT(*) WARNINGS" -> "SELECT " + counted;
+            case "SHOW WARNINGS" -> listed.toString();
+            default -> null;
+        }));
+    }
+
+    @Test
+    @DisplayName("a warning that a value was changed to fit is told from every other, and one that is counted and not listed is not \"none\"")
+    void theWarningsSayWhatWasStored(@TempDir Path dir) throws SQLException {
+        try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("warned.db"))) {
+            assertThat(stored(sqlite, "0")).isEqualTo(JdbcCore.Stored.AS_WRITTEN);
+            for (int code : new int[]{1048, 1264, 1265, 1292, 1366, 1406}) {
+                assertThat(stored(sqlite, "1", code, "Data truncated"))
+                        .as("code %s", code).isEqualTo(new JdbcCore.Stored(Answer.YES, "Data truncated"));
+            }
+            assertThat(stored(sqlite, "1", 1287, "deprecated")).as("a warning about something else")
+                    .isEqualTo(JdbcCore.Stored.AS_WRITTEN);
+            assertThat(stored(sqlite, "2", 1287, "deprecated", 1264, "Out of range"))
+                    .as("not only the first is read").isEqualTo(new JdbcCore.Stored(Answer.YES, "Out of range"));
+            assertThat(stored(sqlite, "1")).as("SET max_error_count = 0: counted, and not listed")
+                    .isEqualTo(JdbcCore.Stored.UNREAD);
+            assertThat(stored(sqlite, "2", 1287, "deprecated")).isEqualTo(JdbcCore.Stored.UNREAD);
         }
     }
 
@@ -442,14 +558,14 @@ class JdbcCoreTest {
             int huge = JdbcCore.MAX_CELL_CHARS * 3;
             JdbcCore.runStatements(c,
                     SqlSplitter.split("CREATE TABLE big (id INTEGER, blobtext TEXT);"),
-                    10, hook);
+                    10, hook, SessionIds.NONE);
             // one row whose text cell is 3x the ceiling
             try (var st = c.prepareStatement("INSERT INTO big VALUES (1, ?)")) {
                 st.setString(1, "z".repeat(huge));
                 st.executeUpdate();
             }
             QueryResult r = JdbcCore.runStatements(c,
-                    SqlSplitter.split("SELECT blobtext FROM big;"), 10, hook).get(0);
+                    SqlSplitter.split("SELECT blobtext FROM big;"), 10, hook, SessionIds.NONE).get(0);
             String cell = r.rows().get(0).get(0);
             assertThat(cell)
                     .hasSizeLessThan(huge)

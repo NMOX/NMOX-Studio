@@ -461,9 +461,8 @@ class EditGateTest {
         };
     }
 
-    static final String SHARED = "Read-only — this connection is shared with the Services window and the SQL editor,"
-            + " so a change made here could not be promised whole; add the same database as a connection in"
-            + " DB Studio to edit it there";
+    static final String SHARED = "Read-only — to edit, add this database as a connection in DB Studio: this one is"
+            + " shared with the Services window and the SQL editor, so a change made here could not be promised whole";
 
     @Test
     @DisplayName("A grid on a connection DB Studio does not own is read-only on every engine, with one sentence that says why and what to do; it is said only of a grid that would otherwise be editable")

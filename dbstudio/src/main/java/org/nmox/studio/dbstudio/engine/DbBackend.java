@@ -205,15 +205,6 @@ public interface DbBackend extends AutoCloseable {
     }
 
     /**
-     * The name of the table's storage engine when the server says it has
-     * no transactions, else null: {@link #undo} read for that one answer.
-     */
-    default String engineWithoutTransactions(TableInfo table) {
-        Undo undo = undo(table);
-        return undo.promise() == Undo.Promise.NONE ? undo.engine() : null;
-    }
-
-    /**
      * Executes console input — a SQL script, a MongoDB command
      * document, or a Mango query — and returns one {@link QueryResult}
      * per executed statement (document backends always execute exactly

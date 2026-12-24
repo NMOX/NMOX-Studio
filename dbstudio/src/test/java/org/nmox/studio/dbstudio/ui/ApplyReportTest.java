@@ -7,6 +7,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.nmox.studio.dbstudio.engine.ApplyOutcome;
+import org.nmox.studio.dbstudio.engine.Undo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,7 +24,7 @@ class ApplyReportTest {
     private static final String SAID = "Statement 2 of 2 changed 2 rows. An edit may change exactly one.";
 
     @Test
-    @DisplayName("each of the five outcomes has a title of its own")
+    @DisplayName("each of the six outcomes has a title of its own")
     void everyStateHasItsOwnTitle() {
         Map<ApplyOutcome.State, String> titles = new EnumMap<>(ApplyOutcome.State.class);
         for (ApplyOutcome.State state : ApplyOutcome.State.values()) {
@@ -36,7 +37,21 @@ class ApplyReportTest {
                 .containsEntry(ApplyOutcome.State.NOTHING_CHANGED, "Apply did not go through")
                 .containsEntry(ApplyOutcome.State.REWRITE_NEEDED, "Apply has to be previewed again")
                 .containsEntry(ApplyOutcome.State.NOT_UNDONE, "Apply stopped after rows were changed")
-                .containsEntry(ApplyOutcome.State.CANNOT_TELL, "Apply stopped, and what it changed is not known");
+                .containsEntry(ApplyOutcome.State.CANNOT_TELL, "Apply stopped, and what it changed is not known")
+                .containsEntry(ApplyOutcome.State.SESSION_GONE,
+                        "Apply was not run: the connection of this grid is gone");
+    }
+
+    @Test
+    @DisplayName("a grid whose connection is gone is not told its edits are kept: they would go to another session")
+    void aGridWhoseConnectionIsGoneIsNotToldToRetry() {
+        for (ApplyOutcome.State state : new ApplyOutcome.State[]{
+                ApplyOutcome.State.NOTHING_CHANGED, ApplyOutcome.State.REWRITE_NEEDED}) {
+            assertThat(ApplyReport.detail(new ApplyOutcome(state, SAID).andSessionEnded("Closed.")))
+                    .isEqualTo(SAID + " Closed. This grid was read on that connection, and takes no more edits."
+                            + " Re-run the query.");
+        }
+        assertThat(ApplyReport.detail(ApplyOutcome.sessionGone(SAID))).isEqualTo(SAID);
     }
 
     @Test
@@ -85,21 +100,26 @@ class ApplyReportTest {
     @Test
     @DisplayName("the preview promises 'none of them is kept' only for a table whose engine has transactions")
     void thePreviewSaysWhatThisTableCanPromise() {
-        String transactional = ApplyPreviewDialog.note(null);
+        String transactional = ApplyPreviewDialog.note(Undo.WHOLE, "acct");
         assertThat(transactional).contains("run as one transaction")
                 .contains("exactly one row of this table")
                 .contains("none of them is kept")
                 .as("a trigger or a rule can change rows this count never sees (measured: PostgreSQL DO ALSO)")
                 .contains("Rows that a trigger or a rule changes elsewhere are not counted.");
 
-        String myIsam = ApplyPreviewDialog.note("MyISAM");
+        String myIsam = ApplyPreviewDialog.note(new Undo(Undo.Promise.NONE, "MyISAM"), "acct");
         assertThat(myIsam).contains("stored by the MyISAM engine, which has no transactions")
                 .contains("each statement is kept as soon as it runs")
                 .contains("what ran before it stays changed")
                 .doesNotContain("none of them is kept")
                 .doesNotContain("one transaction");
 
-        assertThat(ApplyPreviewDialog.note("<b>My&ISAM</b>"))
+        String unread = ApplyPreviewDialog.note(new Undo(Undo.Promise.UNKNOWN, ""), "<i>acct</i>");
+        assertThat(unread).contains("could not confirm that &lt;i&gt;acct&lt;/i&gt; is stored by an engine that has"
+                + " transactions, so a failed Apply may not be undone").contains("what ran before it may stay changed")
+                .doesNotContain("none of them is kept").doesNotContain("<i>");
+
+        assertThat(ApplyPreviewDialog.note(new Undo(Undo.Promise.NONE, "<b>My&ISAM</b>"), "acct"))
                 .as("the engine's name comes from the server's DDL, and the note is markup")
                 .contains("&lt;b&gt;My&amp;ISAM&lt;/b&gt;").doesNotContain("<b>My");
     }

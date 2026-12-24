@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * (CI has none). Run it against a throwaway container:
  * {@code docker run --rm -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=…
  * postgres:16-alpine}, then {@code -Dnmox.pg.live=127.0.0.1:55432
- * -Dnmox.pg.live.password=…}. It signs in as {@code postgres}, and works
+ * -Dnmox.live.passwordFile=…} (see {@link LivePassword}). It signs in as {@code postgres}, and works
  * in a schema of its own, {@code nmox_live}, which it drops first.
  *
  * <p>First run: 3.13.3, pgJDBC 42.7.15 against PostgreSQL 16. Both tests
@@ -42,7 +42,7 @@ class PostgresLiveTest {
     }
 
     private static char[] password() {
-        return System.getProperty("nmox.pg.live.password", "").toCharArray();
+        return LivePassword.of("nmox.pg.live").toCharArray();
     }
 
     private static DbClient client() {
@@ -686,7 +686,7 @@ class PostgresLiveTest {
             System.out.println("[live] " + outcome);
             assertThat(outcome).as("before the review: NOT_UNDONE, 'the rollback failed (This connection has been closed.)'")
                     .isEqualTo(ApplyOutcome.nothingChanged("This connection stopped answering before anything was"
-                            + " run. Nothing was changed." + DROPPED));
+                            + " run. Nothing was changed.").andSessionEnded(DROPPED.strip()));
             assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
             assertThat(client.applyEdits(PLAIN, edit, true))
                     .as("pressing Apply again works: the dead connection was dropped, not kept")
@@ -882,7 +882,7 @@ class PostgresLiveTest {
                     .as("nothing else about this grid is in the way").isTrue();
             List<String> statements = List.of(
                     "UPDATE \"nmox_live\".\"plain\" SET \"body\" = E'C:\\\\services' WHERE \"id\" = 1;");
-            assertThat(backend.applyEdits(PLAIN, statements, true))
+            assertThat(backend.applyEdits(PLAIN, statements, true, () -> false, backend.session()))
                     .as("and the backend itself runs nothing, whoever asks")
                     .isEqualTo(ApplyOutcome.nothingChanged(SHARED));
             try (DbClient second = client()) {
@@ -897,7 +897,7 @@ class PostgresLiveTest {
             // a transaction the person typed in the console of this connection is theirs still
             assertThat(backend.runConsole("BEGIN; UPDATE nmox_live.plain SET body = 'typed' WHERE id = 2;", 10))
                     .allSatisfy(r -> assertThat(r.error()).isNull());
-            assertThat(backend.applyEdits(PLAIN, statements, true)).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
+            assertThat(backend.applyEdits(PLAIN, statements, true, () -> false, backend.session())).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
             assertThat(backend.runConsole("SELECT body FROM nmox_live.plain WHERE id = 2;", 10).get(0).rows())
                     .as("neither committed nor rolled back by the refusal").containsExactly(List.of("typed"));
             assertThat(backend.runConsole("ROLLBACK;", 10).get(0).error()).isNull();
@@ -1024,7 +1024,7 @@ class PostgresLiveTest {
                             assertThat(System.nanoTime()).as("elsewhere goes on (%s)", shape).isLessThan(deadline);
                             Thread.onSpinWait();
                         }
-                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, true).equals(ApplyOutcome.nothingChanged(SHARED))) {
+                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, true, () -> false, backend.session()).equals(ApplyOutcome.nothingChanged(SHARED))) {
                             refused++;
                         }
                     }
@@ -1156,7 +1156,10 @@ class PostgresLiveTest {
         try (Connection c = DriverManager.getConnection("jdbc:postgresql://" + host() + ":" + port()
                 + "/postgres?allowEncodingChanges=true", "postgres", new String(password()));
              DbClient other = client()) {
-            assertThat(JdbcCore.clientCharset(c, false)).isEqualTo("UTF8");
+            assertThat(SessionCharset.problem(c, false)).as("a server's own name for it is UTF8").isNull();
+            exec(c, "SET client_encoding = 'unicode'");
+            assertThat(SessionCharset.problem(c, false))
+                    .as("and it answers UTF8 when it was asked for by its alias").isNull();
             exec(c, "SET client_encoding = 'LATIN1'");
 
             JdbcApply.Ran ran = JdbcApply.run(c, DbEngine.POSTGRES, PLAIN, EDIT_ROW_1, true, new JdbcCore.CancelHook());
@@ -1350,8 +1353,7 @@ class PostgresLiveTest {
                     guardedGate.session().statements(DbEngine.POSTGRES));
             System.out.println("[live] " + declined);
             assertThat(declined).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 changed no row, the server"
-                    + " reported. Either the row has changed since the grid loaded, or a trigger or a rule on the"
-                    + " table left it as it was. Re-run the query and try again. " + ROLLED_BACK));
+                    + " reported. " + ZERO_ROWS + ROLLED_BACK));
 
             assertThat(rows(client, "SELECT (SELECT body FROM nmox_live.ruled), (SELECT body FROM nmox_live.shadow),"
                     + " (SELECT body FROM nmox_live.also), (SELECT body FROM nmox_live.guarded);"))
@@ -1387,6 +1389,121 @@ class PostgresLiveTest {
             assertThat(decision.reason()).isNull();
             assertThat(decision.session().editable(0, 1)).as("a byte count is not edited over").isFalse();
             assertThat(decision.session().editable(0, 2)).isTrue();
+        }
+    }
+
+    private static final String ZERO_ROWS = "The row has changed since the grid loaded, or a trigger or a rule on the"
+            + " table left it as it was, or the key as the grid shows it does not find the row (row security, or a"
+            + " key the grid cannot show exactly). Re-run the query and try again. ";
+
+    /** One table's grid, asked of the gate with the backend's own answers. */
+    private static EditGate.Decision armed(DbClient client, String select) {
+        QueryResult grid = client.runConsole(select, 10).get(0);
+        assertThat(grid.error()).as(select).isNull();
+        return EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid, client.listTables(),
+                EditGate.Source.of(client));
+    }
+
+    /**
+     * The third review's {@code Pg1 rls}: a policy that lets an account
+     * read a row and not change it. The row had not changed and nothing
+     * had left it as it was, and the sentence knew no third cause.
+     */
+    @Test
+    @DisplayName("live: a row that row security lets the account read and not change is refused, and the sentence names that cause")
+    void rowSecurityIsNamedWhenNoRowIsFound() throws SQLException {
+        String role = "rv4_reader";
+        try (Connection admin = raw()) {
+            exec(admin, "DROP ROLE IF EXISTS " + role);
+            try {
+                exec(admin, "CREATE ROLE " + role + " LOGIN PASSWORD '" + new String(password()).replace("'", "''") + "'",
+                        "CREATE TABLE nmox_live.ours (id int primary key, owner text, body text)",
+                        "INSERT INTO nmox_live.ours VALUES (1, 'them', 'one'), (2, '" + role + "', 'two')",
+                        "ALTER TABLE nmox_live.ours ENABLE ROW LEVEL SECURITY",
+                        "CREATE POLICY seen ON nmox_live.ours FOR SELECT USING (true)",
+                        "CREATE POLICY own ON nmox_live.ours FOR UPDATE USING (owner = current_user)",
+                        "GRANT USAGE ON SCHEMA nmox_live TO " + role,
+                        "GRANT SELECT, UPDATE ON nmox_live.ours TO " + role);
+                try (DbClient client = new DbClient(new ConnectionSpec("rls", "rls", DbEngine.POSTGRES,
+                        host(), port(), "postgres", role, "", false), password())) {
+                    EditGate.Decision decision = armed(client, "SELECT * FROM nmox_live.ours ORDER BY id;");
+                    assertThat(decision.reason()).isNull();
+                    decision.session().edit(0, 2, "EDITED");
+                    ApplyOutcome outcome = decision.session().applyTo(client,
+                            decision.session().statements(DbEngine.POSTGRES));
+                    System.out.println("[live] " + outcome);
+                    assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 changed no row, the"
+                            + " server reported. " + ZERO_ROWS + ROLLED_BACK));
+                    decision.session().revert();
+                    decision.session().edit(1, 2, "EDITED");
+                    assertThat(decision.session().applyTo(client, decision.session().statements(DbEngine.POSTGRES))
+                            .applied()).as("their own row is theirs to edit").isTrue();
+                }
+                try (DbClient other = client()) {
+                    assertThat(rows(other, "SELECT body FROM nmox_live.ours ORDER BY id;"))
+                            .containsExactly(List.of("one"), List.of("EDITED"));
+                }
+            } finally {
+                exec(admin, "DROP TABLE IF EXISTS nmox_live.ours", "DROP OWNED BY " + role, "DROP ROLE " + role);
+            }
+        }
+    }
+
+    /** {@code extra_float_digits} is the session's own setting: under it 1.0000001 is shown as 1. */
+    @Test
+    @DisplayName("live: real, float8 and a domain over float8 as keys, alone or in a composite key, make the grid read-only with the column named; numeric and timestamptz keys are edited")
+    void aKeyThatIsNotItsTextMakesTheGridReadOnly() throws SQLException {
+        try (Connection admin = raw(); DbClient client = client()) {
+            exec(admin, "CREATE DOMAIN nmox_live.price AS float8");
+            java.util.Map<String, String> refused = new java.util.LinkedHashMap<>();
+            refused.put("k real PRIMARY KEY", "float4");
+            refused.put("k float8 PRIMARY KEY", "float8");
+            refused.put("k nmox_live.price PRIMARY KEY", "price");
+            refused.put("id int DEFAULT 1, k float8, PRIMARY KEY (id, k)", "float8");
+            for (java.util.Map.Entry<String, String> key : refused.entrySet()) {
+                exec(admin, "DROP TABLE IF EXISTS nmox_live.keyed",
+                        "CREATE TABLE nmox_live.keyed (" + key.getKey() + ", v text)",
+                        "INSERT INTO nmox_live.keyed (k, v) VALUES (1, 'a')");
+                EditGate.Decision decision = armed(client, "SELECT * FROM nmox_live.keyed;");
+                assertThat(decision.session()).as(key.getKey()).isNull();
+                assertThat(decision.reason()).as(key.getKey())
+                        .startsWith("Read-only \u2014 the key column k is an approximate number (")
+                        .contains(key.getValue())
+                        .endsWith("), so two different keys can read the same here and an edit could change the wrong row");
+            }
+            for (String key : List.of("k numeric PRIMARY KEY", "k timestamptz PRIMARY KEY")) {
+                exec(admin, "DROP TABLE IF EXISTS nmox_live.keyed", "CREATE TABLE nmox_live.keyed (" + key + ", v text)",
+                        "INSERT INTO nmox_live.keyed VALUES (" + (key.contains("time")
+                                ? "'2026-10-25 01:30:00.123456+00'" : "1.00000001") + ", 'a')");
+                EditGate.Decision decision = armed(client, "SELECT * FROM nmox_live.keyed;");
+                assertThat(decision.reason()).as(key).isNull();
+                decision.session().edit(0, 1, "EDITED");
+                assertThat(decision.session().applyTo(client, decision.session().statements(DbEngine.POSTGRES)).applied())
+                        .as(key).isTrue();
+            }
+        }
+    }
+
+    /** The third review's {@code Redial}: the backend's next connection is another session. */
+    @Test
+    @DisplayName("live: a grid read on a connection the server ended is not applied on the one that replaced it")
+    void aGridDoesNotOutliveTheSessionThatReadIt() throws SQLException {
+        try (Connection admin = raw(); DbClient client = client()) {
+            run(client, "CREATE TEMPORARY TABLE plain (id int primary key, body text);"
+                    + " INSERT INTO plain VALUES (1, 'temporary');");
+            EditGate.Decision decision = armed(client, "SELECT * FROM plain;");
+            assertThat(decision.reason()).isNull();
+            decision.session().edit(0, 1, "typed");
+            List<String> statements = decision.session().statements(DbEngine.POSTGRES);
+            exec(admin, "SELECT pg_terminate_backend("
+                    + rows(client, "SELECT pg_backend_pid();").get(0).get(0) + ")");
+
+            ApplyOutcome first = decision.session().applyTo(client, statements);
+            ApplyOutcome second = decision.session().applyTo(client, statements);
+
+            assertThat(first.applied()).isFalse();
+            assertThat(second.state()).isEqualTo(ApplyOutcome.State.SESSION_GONE);
+            assertThat(rows(client, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
         }
     }
 

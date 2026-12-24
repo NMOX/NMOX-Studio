@@ -135,7 +135,7 @@ record SessionCharset(String setting, String value) {
             "\\bnames\\b|\\bcharset\\b|character_set|character\\s+set|collation_connection",
             Pattern.CASE_INSENSITIVE);
 
-    /** {@code SET} as the first word, past comments, and inside the {@code /*!40101 … }form a dump writes. */
+    /** {@code SET} as the first word, past comments, and inside the versioned comment a dump writes. */
     private static final Pattern BEGINS_WITH_SET = Pattern.compile(
             "(?:\\s++|--[^\\n]*+\\n|#[^\\n]*+\\n|/\\*!\\d*+|/\\*(?!!)(?:[^*]|\\*(?!/))*+\\*/)*+SET\\b",
             Pattern.CASE_INSENSITIVE);

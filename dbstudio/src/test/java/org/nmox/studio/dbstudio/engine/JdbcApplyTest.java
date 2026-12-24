@@ -368,30 +368,15 @@ class JdbcApplyTest {
     @Test
     @DisplayName("a session that does not read its statements as UTF-8 gets nothing run, and the sentence names the setting, its value and the remedy")
     void aSessionThatDoesNotReadUtf8GetsNothingRun(@TempDir Path dir) throws SQLException {
-        assertThat(JdbcCore.readsUtf8("utf8mb4", true)).isTrue();
-        assertThat(JdbcCore.readsUtf8("utf8mb3", true)).isTrue();
-        assertThat(JdbcCore.readsUtf8("UTF8", true)).isTrue();
-        assertThat(JdbcCore.readsUtf8("gbk", true)).isFalse();
-        assertThat(JdbcCore.readsUtf8("latin1", true)).isFalse();
-        assertThat(JdbcCore.readsUtf8(null, true)).as("unread is not UTF-8").isFalse();
-        assertThat(JdbcCore.readsUtf8("UTF8", false)).isTrue();
-        assertThat(JdbcCore.readsUtf8("SQL_ASCII", false)).isFalse();
-        assertThat(JdbcCore.readsUtf8("utf8mb4", false)).as("MySQL's name is not PostgreSQL's").isFalse();
         try (Connection c = seeded(dir)) {
-            Connection gbk = faulty(c, new Fault() {
-                @Override
-                public Object statement(Method method, Object[] args) throws SQLException {
-                    return method.getName().equals("executeQuery")
-                            && ((String) args[0]).contains("@@character_set_client")
-                            ? c.createStatement().executeQuery("SELECT 'gbk'") : PASS;
-                }
-            });
+            Connection gbk = JdbcCoreTest.answering(c, sql -> "SELECT 'gbk', 'utf8mb4', 'utf8mb4_bin', 'utf8mb4'");
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.clientCharsetRefusal(gbk)).isEqualTo(
                     "This session's character_set_client is gbk. DB Studio writes its statements as UTF-8, and a"
                     + " server reading them as anything else can read a different statement from the one shown."
                     + " Nothing was run. Run SET NAMES utf8mb4 in the console, then press Apply again.");
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.clientCharsetRefusal(c)).as("SQLite has no such variable")
-                    .isEqualTo("This session's character_set_client could not be read, so DB Studio cannot tell"
+                    .isEqualTo("This session's character_set_client, character_set_connection, collation_connection,"
+                    + " character_set_results could not be read, so DB Studio cannot tell"
                     + " whether the server reads these statements as they are shown. Nothing was run.");
             assertThat(JdbcApply.Probe.POSTGRES.clientCharsetRefusal(c))
                     .startsWith("This session's client_encoding could not be read");
@@ -486,10 +471,9 @@ class JdbcApplyTest {
             assertThat(committed(dir)).isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
 
-            // and its other two questions are quiet where there is nothing to answer
+            // SQLite cannot say the table's engine either, and that too is not taken for a yes
             assertThat(JdbcApply.run(c, tx, MYSQL_ON_SQLITE, ACCT, List.of(TWO_ROWS), true, HOOK)
-                    .outcome()).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
-                    + " An edit may change exactly one. Nothing was changed: the transaction was rolled back."));
+                    .outcome().state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
             assertThat(committed(dir)).isEqualTo(SEEDED);
         }
     }
@@ -497,10 +481,12 @@ class JdbcApplyTest {
     @Test
     @DisplayName("what a MySQL-family session answers about the table's engine, and about its rollback, reaches the refusal")
     void mySqlsAnswersReachTheRule(@TempDir Path dir) throws SQLException {
-        String myisam = "CREATE TABLE `acct` (\n  `id` int(11) DEFAULT NULL\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4";
+        String ddl = "CREATE TABLE `acct` (\n  `id` int(11) DEFAULT NULL\n)";
+        String innodb = JdbcCoreTest.catalog("acct", "BASE TABLE", "InnoDB");
         try (Connection sqlite = seeded(dir)) {
             // statements written for "no escapes", so the mode is not asked of a SQLite that has none
-            Connection saysMyIsam = JdbcCoreTest.answeringAsMySql(sqlite, myisam, "NO", new ArrayList<>());
+            Connection saysMyIsam = JdbcCoreTest.answeringAsMySql(sqlite, ddl,
+                    JdbcCoreTest.catalog("acct", "BASE TABLE", "MyISAM"), "NO", new ArrayList<>());
             ApplyOutcome onMyIsam = JdbcApply.run(saysMyIsam, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
             assertThat(onMyIsam).as("on such a table the rows WERE changed, and the sentence says so")
@@ -518,10 +504,12 @@ class JdbcApplyTest {
             });
             ApplyOutcome warned = JdbcApply.run(warns, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
-            assertThat(warned).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
-                    "Statement 1 of 1 would have changed 2 rows. An edit may change exactly one."
-                    + " The rollback failed (Some non-transactional changed tables couldn't be rolled back). "
-                    + CANNOT_TELL));
+            assertThat(warned).as("the engine is not read here, so the warning may be about this very table")
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "Statement 1 of 1 changed 2 rows. An edit may change exactly one."
+                    + " The rollback failed (Some non-transactional changed tables couldn't be rolled back)."
+                    + " DB Studio could not confirm that acct is stored by an engine that has transactions, so it"
+                    + " cannot tell whether what had already run was undone. Re-run the query to see the table as it is."));
 
             // MySQL 8.4's shape (measured): the table is known to be MyISAM AND the warning is raised.
             // What the server adds there is nothing new, and it is not said in front of the same fact.
@@ -538,8 +526,7 @@ class JdbcApplyTest {
             // The edited table is InnoDB and the warning is raised all the same: a trigger wrote to a
             // table without transactions. The rollback did not fail for the table the grid shows,
             // and it is not said to have; what may have been kept is said, and is somewhere else.
-            String innodb = "CREATE TABLE `acct` (\n  `id` int(11) DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-            Connection sideTable = faulty(JdbcCoreTest.answeringAsMySql(sqlite, innodb, "NO", new ArrayList<>()),
+            Connection sideTable = faulty(JdbcCoreTest.answeringAsMySql(sqlite, ddl, innodb, "NO", new ArrayList<>()),
                     new Fault() {
                         @Override
                         public Object connection(Method method, Object[] args) {
@@ -606,8 +593,9 @@ class JdbcApplyTest {
 
             assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
             assertThat(ran.outcome().message()).as("a count of 0 is all the server says: it is not called 'matched 0'")
-                    .isEqualTo("Statement 1 of 1 changed no row, the server reported. Either the row has changed"
-                    + " since the grid loaded, or a trigger or a rule on the table left it as it was."
+                    .isEqualTo("Statement 1 of 1 changed no row, the server reported. The row has changed"
+                    + " since the grid loaded, or a trigger or a rule on the table left it as it was, or the key as"
+                    + " the grid shows it does not find the row (row security, or a key the grid cannot show exactly)."
                     + " Re-run the query and try again. " + ROLLED_BACK);
             assertThat(committed(dir)).isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
@@ -995,8 +983,8 @@ class JdbcApplyTest {
     @Test
     @DisplayName("each engine says when its transaction has to be open: PostgreSQL from the first answer, MySQL once a transactional table was written")
     void eachEngineSaysWhenItsTransactionMustBeOpen() {
-        JdbcCore.TableEngine innodb = new JdbcCore.TableEngine("InnoDB", true);
-        JdbcCore.TableEngine myisam = new JdbcCore.TableEngine("MyISAM", false);
+        JdbcCore.TableEngine innodb = new JdbcCore.TableEngine("InnoDB", Answer.YES);
+        JdbcCore.TableEngine myisam = new JdbcCore.TableEngine("MyISAM", Answer.NO);
 
         assertThat(JdbcApply.Probe.POSTGRES.mustBeOpen(true, false, null)).isTrue();
         assertThat(JdbcApply.Probe.POSTGRES.mustBeOpen(false, false, null)).isFalse();
@@ -1006,8 +994,11 @@ class JdbcApplyTest {
                 .as("measured: autocommit off alone opens nothing").isFalse();
         assertThat(JdbcApply.Probe.MYSQL_FAMILY.mustBeOpen(true, true, myisam))
                 .as("measured on MariaDB: a MyISAM write opens none").isFalse();
-        assertThat(JdbcApply.Probe.MYSQL_FAMILY.mustBeOpen(true, true, null))
+        assertThat(JdbcApply.Probe.MYSQL_FAMILY.mustBeOpen(true, true, JdbcCore.TableEngine.UNREAD))
                 .as("an engine the server would not name (a view) is not held to it").isFalse();
+        assertThat(JdbcApply.Probe.MYSQL_FAMILY.engine(null, null))
+                .as("no table to ask about is an engine not read, never 'every table has transactions'")
+                .isEqualTo(JdbcCore.TableEngine.UNREAD);
 
         assertThat(JdbcApply.Probe.NONE.mustBeOpen(true, true, innodb)).isFalse();
     }
@@ -1410,13 +1401,13 @@ class JdbcApplyTest {
         JdbcApply.Probe myIsam = new JdbcApply.Probe() {
             @Override
             public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
-                return new JdbcCore.TableEngine("MyISAM", false);
+                return new JdbcCore.TableEngine("MyISAM", Answer.NO);
             }
         };
         JdbcApply.Probe innoDb = new JdbcApply.Probe() {
             @Override
             public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
-                return new JdbcCore.TableEngine("InnoDB", true);
+                return new JdbcCore.TableEngine("InnoDB", Answer.YES);
             }
         };
         try (Connection c = seeded(dir)) {
@@ -1440,6 +1431,76 @@ class JdbcApplyTest {
 
             assertThat(JdbcApply.run(c, tx, myIsam, ACCT, List.of(ONE_ROW), true, HOOK).outcome().applied())
                     .as("and such a table is still edited, as it always was").isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("on a table whose engine could not be read, a refusal after anything ran is 'cannot tell', never 'rolled back'")
+    void anUnreadableEngineIsNotTakenForOneWithTransactions(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        JdbcApply.Probe unread = new JdbcApply.Probe() {
+            @Override
+            public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+                return JdbcCore.TableEngine.UNREAD;
+            }
+        };
+        String cannotTell = " DB Studio could not confirm that acct is stored by an engine that has transactions, so"
+                + " it cannot tell whether what had already run was undone. Re-run the query to see the table as it is.";
+        try (Connection c = seeded(dir)) {
+            assertThat(JdbcApply.run(c, tx, unread, ACCT, List.of(TWO_ROWS), true, HOOK).outcome())
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "Statement 1 of 1 changed 2 rows. An edit may change exactly one." + cannotTell));
+            ApplyOutcome noRow = JdbcApply.run(c, tx, unread, ACCT, List.of(NO_ROW), true, HOOK).outcome();
+            assertThat(noRow.state()).as("one statement ran, and that is enough").isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(noRow.message()).endsWith(cannotTell);
+
+            assertThat(JdbcApply.run(c, tx, unread, ACCT, List.of("DELETE FROM acct WHERE id = 2;"), true, HOOK).outcome())
+                    .as("nothing ran, and that is known on any engine")
+                    .isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
+            assertThat(JdbcApply.run(c, tx, unread, ACCT, List.of(ONE_ROW), true, HOOK).outcome().applied()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a value the server changed to fit is refused like a wrong count, and so is a warning list nobody could read")
+    void aValueStoredDifferentlyIsNotApplied(@TempDir Path dir) throws SQLException {
+        JdbcCore.Stored[] says = {JdbcCore.Stored.AS_WRITTEN};
+        JdbcCore.TableEngine[] engine = {new JdbcCore.TableEngine("InnoDB", Answer.YES)};
+        JdbcApply.Probe warns = new JdbcApply.Probe() {
+            @Override
+            public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+                return engine[0];
+            }
+
+            @Override
+            public JdbcCore.Stored stored(Connection c) {
+                return says[0];
+            }
+        };
+        try (Connection c = seeded(dir)) {
+            says[0] = new JdbcCore.Stored(Answer.YES, "Data truncated for column 'body' at row 1");
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(ONE_ROW), true, HOOK).outcome())
+                    .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have stored a different value from"
+                    + " the one typed: the server would have changed it to fit the column (Data truncated for column"
+                    + " 'body' at row 1). " + ROLLED_BACK));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+
+            says[0] = JdbcCore.Stored.UNREAD;
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(ONE_ROW), true, HOOK).outcome())
+                    .isEqualTo(ApplyOutcome.nothingChanged("DB Studio could not read whether the server changed the"
+                    + " value of statement 1 of 1 to fit the column. " + ROLLED_BACK));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+
+            engine[0] = new JdbcCore.TableEngine("MyISAM", Answer.NO);
+            says[0] = new JdbcCore.Stored(Answer.YES, "Out of range");
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(ONE_ROW), true, HOOK).outcome().message())
+                    .as("where it cannot be undone it is not 'would have'")
+                    .startsWith("Statement 1 of 1 stored a different value from the one typed: the server changed it"
+                    + " to fit the column (Out of range). What had already run could not be undone");
+
+            says[0] = JdbcCore.Stored.AS_WRITTEN;
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(ONE_ROW), true, HOOK).outcome().applied())
+                    .isTrue();
         }
     }
 
@@ -1477,9 +1538,10 @@ class JdbcApplyTest {
         try (Connection c = seeded(dir)) {
             assertThat(JdbcApply.run(c, tx, affectedRows, ACCT, List.of(NO_ROW), true, HOOK).outcome())
                     .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 changed 0 rows. This connection counts"
-                            + " only the rows whose values change (useAffectedRows=true), so either the row has"
-                            + " changed since the grid loaded, or it already holds this value. Re-run the query"
-                            + " and try again. " + ROLLED_BACK));
+                            + " only the rows whose values change (useAffectedRows=true), so the row has"
+                            + " changed since the grid loaded, or it already holds this value, or the key as the"
+                            + " grid shows it does not find the row (a key the grid cannot show exactly). Re-run"
+                            + " the query and try again. " + ROLLED_BACK));
         }
     }
 

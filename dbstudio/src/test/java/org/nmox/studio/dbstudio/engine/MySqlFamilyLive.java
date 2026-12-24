@@ -40,7 +40,12 @@ abstract class MySqlFamilyLive {
         String[] hostPort = System.getProperty(property()).split(":");
         return new DbClient(new ConnectionSpec("live", "live", engine(),
                 hostPort[0], Integer.parseInt(hostPort[1]), "nmox_live", "root", "", false),
-                System.getProperty(property() + ".password", "").toCharArray());
+                LivePassword.of(property()).toCharArray());
+    }
+
+    /** What a MySQL-family server is asked about a table when its grid is armed. */
+    private static Undo undoOf(DbClient client, String table) {
+        return client.undo(new TableInfo("nmox_live", "", table, "TABLE"));
     }
 
     private static void run(DbClient client, String script) {
@@ -88,7 +93,9 @@ abstract class MySqlFamilyLive {
     private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
     private static final String IN_TRANSACTION = "This session is already inside a transaction."
             + " Apply commits its own change or rolls it back, and will do neither to work it did not start."
-            + " Nothing was run. Commit or roll back in the console, then press Apply again.";
+            + " Nothing was run. Commit or roll back in the console, then press Apply again."
+            + " A transaction begun with XA START is ended with XA END, and then XA ROLLBACK or"
+            + " XA COMMIT \u2026 ONE PHASE.";
     private static final String AUTOCOMMIT_OFF = "This session has autocommit off, so whatever Apply ran would join"
             + " a transaction it did not start. Nothing was run. Run SET autocommit=1 in the console (it commits"
             + " what is pending), then press Apply again.";
@@ -114,7 +121,7 @@ abstract class MySqlFamilyLive {
         String[] hostPort = System.getProperty(property()).split(":");
         java.util.Properties sign = new java.util.Properties();
         sign.setProperty("user", "root");
-        sign.setProperty("password", System.getProperty(property() + ".password", ""));
+        sign.setProperty("password", LivePassword.of(property()));
         return DriverManager.getConnection("jdbc:mariadb://" + hostPort[0] + ":" + hostPort[1]
                 + "/nmox_live?sslMode=disable&allowPublicKeyRetrieval=true" + extra, sign);
     }
@@ -497,7 +504,7 @@ abstract class MySqlFamilyLive {
 
             System.out.println("[live] " + outcome);
             assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("This connection stopped answering before"
-                    + " anything was run. Nothing was changed." + DROPPED));
+                    + " anything was run. Nothing was changed.").andSessionEnded(DROPPED.strip()));
             assertThat(rows(other, "SELECT id, body FROM plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
             assertThat(client.applyEdits(PLAIN, edit, true))
                     .as("pressing Apply again works: the dead connection was dropped, not kept")
@@ -530,8 +537,8 @@ abstract class MySqlFamilyLive {
                 }
                 String table = "e_" + engine.toLowerCase(java.util.Locale.ROOT);
                 run(client, "CREATE TABLE " + table + " (id int not null, body varchar(20) not null) ENGINE=" + engine + ";");
-                assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", table, "TABLE")))
-                        .as(engine).isEqualToIgnoringCase(engine);
+                assertThat(undoOf(client, table).promise()).as(engine).isEqualTo(Undo.Promise.NONE);
+                assertThat(undoOf(client, table).engine()).as(engine).isEqualToIgnoringCase(engine);
                 tried++;
             }
             assertThat(tried).isGreaterThanOrEqualTo(3);
@@ -543,13 +550,77 @@ abstract class MySqlFamilyLive {
                     + " CREATE TABLE says_innodb (id int primary key,"
                     + " body text COMMENT 'x\n) ENGINE=InnoDB') ENGINE=MyISAM COMMENT='y\n) ENGINE=InnoDB';");
             System.out.println("[live] " + rows(client, "SHOW CREATE TABLE says_innodb;").get(0).get(1));
-            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "says_myisam", "TABLE")))
-                    .as("InnoDB, whatever its comments say").isNull();
-            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "says_innodb", "TABLE")))
-                    .as("MyISAM, whatever its comments say").isEqualTo("MyISAM");
-            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "plain_view", "VIEW")))
-                    .as("a view has no engine").isNull();
-            assertThat(client.engineWithoutTransactions(PLAIN)).isNull();
+            assertThat(undoOf(client, "says_myisam")).as("InnoDB, whatever its comments say").isEqualTo(Undo.WHOLE);
+            assertThat(undoOf(client, "says_innodb")).as("MyISAM, whatever its comments say")
+                    .isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
+            // a COLUMN that is named like the options line: the DDL prints it as it is, before the real one
+            run(client, "CREATE TABLE named_innodb (id int primary key, `x\n) ENGINE=InnoDB` text) ENGINE=MyISAM;");
+            assertThat(undoOf(client, "named_innodb")).as("MyISAM, whatever its columns are called")
+                    .isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
+            assertThat(undoOf(client, "plain_view").promise()).as("a view has no engine to read")
+                    .isEqualTo(Undo.Promise.UNKNOWN);
+            assertThat(undoOf(client, "plain")).isEqualTo(Undo.WHOLE);
+            assertThat(undoOf(client, "PLAIN").promise()).as("the server's names are case-sensitive here: no such table")
+                    .isEqualTo(Undo.Promise.UNKNOWN);
+        }
+    }
+
+    /**
+     * The third review's third blocker. An account that may read and write
+     * columns and nothing else is refused {@code SHOW CREATE TABLE}, so
+     * the engine could not be read and was taken for one with
+     * transactions: statement 1 was kept by MyISAM, statement 2 refused,
+     * and Apply said "Nothing was changed". The catalog answers that
+     * account. Where even the catalog does not know the table (MySQL's
+     * temporary tables), the report says it cannot tell.
+     */
+    @Test
+    @DisplayName("live: an account with column privileges only is told the truth about a MyISAM table: what ran before the refusal stayed")
+    void anAccountThatMayNotReadTheDdlIsToldTheTruth() throws SQLException {
+        String user = "rv4_columns";
+        try (DbClient root = client(); Connection admin = raw("")) {
+            assertThat(root.open()).isNull();
+            seed(root);
+            exec(admin, "DROP USER IF EXISTS " + user);
+            exec(admin, "CREATE TABLE narrow (id int primary key, body varchar(20)) ENGINE=MyISAM",
+                    "INSERT INTO narrow VALUES (1, 'a'), (2, 'b')");
+            try (java.sql.PreparedStatement ps = admin.prepareStatement("CREATE USER " + user + " IDENTIFIED BY ?")) {
+                ps.setString(1, LivePassword.of(property()));
+                ps.execute();
+            }
+            exec(admin, "GRANT SELECT (id, body), UPDATE (body) ON nmox_live.narrow TO " + user,
+                    "GRANT CREATE TEMPORARY TABLES ON nmox_live.* TO " + user);
+            String[] hostPort = System.getProperty(property()).split(":");
+            try (DbClient client = new DbClient(new ConnectionSpec("narrow", "narrow", engine(), hostPort[0],
+                    Integer.parseInt(hostPort[1]), "nmox_live", user, "", false),
+                    LivePassword.of(property()).toCharArray())) {
+                assertThat(client.runConsole("SHOW CREATE TABLE narrow;", 10).get(0).error())
+                        .as("the server refuses the DDL").isNotNull();
+                assertThat(undoOf(client, "narrow")).isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
+
+                ApplyOutcome outcome = client.applyEdits(new TableInfo("nmox_live", "", "narrow", "TABLE"), List.of(
+                        "UPDATE `nmox_live`.`narrow` SET `body` = 'KEPT' WHERE `id` = 1;",
+                        "UPDATE `nmox_live`.`narrow` SET `body` = 'never' WHERE `id` = 99;"), true);
+
+                System.out.println("[live] " + engine() + ": " + outcome);
+                assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
+                assertThat(outcome.tableMayHaveChanged()).isTrue();
+                assertThat(rows(root, "SELECT id, body FROM narrow ORDER BY id;"))
+                        .containsExactly(List.of("1", "KEPT"), List.of("2", "b"));
+            } finally {
+                exec(admin, "DROP USER IF EXISTS " + user);
+            }
+            if (!listsTemporaryTables()) {
+                run(root, "CREATE TEMPORARY TABLE passing (id int primary key, body text) ENGINE=MyISAM;"
+                        + " INSERT INTO passing VALUES (1, 'a');");
+                assertThat(undoOf(root, "passing").promise()).isEqualTo(Undo.Promise.UNKNOWN);
+                ApplyOutcome outcome = root.applyEdits(new TableInfo("nmox_live", "", "passing", "TABLE"), List.of(
+                        "UPDATE `nmox_live`.`passing` SET `body` = 'KEPT' WHERE `id` = 1;",
+                        "UPDATE `nmox_live`.`passing` SET `body` = 'never' WHERE `id` = 99;"), true);
+                System.out.println("[live] " + engine() + ": " + outcome);
+                assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+                assertThat(rows(root, "SELECT body FROM passing;")).containsExactly(List.of("KEPT"));
+            }
         }
     }
 
@@ -571,7 +642,8 @@ abstract class MySqlFamilyLive {
                 System.out.println("[live] " + ran);
                 assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 changed 0 rows."
                         + " This connection counts only the rows whose values change (useAffectedRows=true), so"
-                        + " either the row has changed since the grid loaded, or it already holds this value."
+                        + " the row has changed since the grid loaded, or it already holds this value, or the key"
+                        + " as the grid shows it does not find the row (a key the grid cannot show exactly)."
                         + " Re-run the query and try again. " + ROLLED_BACK));
                 assertThat(JdbcApply.run(c, engine(), PLAIN, List.of(
                         "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;"), true,
@@ -688,6 +760,226 @@ abstract class MySqlFamilyLive {
                         .containsExactly(List.of("1", "one"), List.of("2", "two"));
             }
             assertThat(client.applyEdits(plain, edit, true).applied()).as("and afterwards Apply goes through").isTrue();
+            run(client, "UPDATE plain SET body = 'one' WHERE id = 1;");
+
+            // XA: neither COMMIT nor ROLLBACK ends it, which is why the sentence names what does
+            for (String end : List.of("XA ROLLBACK 'rv4x';", "XA COMMIT 'rv4x' ONE PHASE;")) {
+                run(client, "XA START 'rv4x'; UPDATE plain SET body = 'typed' WHERE id = 2;");
+                assertThat(client.applyEdits(plain, edit, true)).as("inside XA START")
+                        .isEqualTo(ApplyOutcome.nothingChanged(IN_TRANSACTION));
+                for (String refused : List.of("COMMIT;", "ROLLBACK;")) {
+                    assertThat(client.runConsole(refused, 10).get(0).error()).as(refused).isNotNull();
+                }
+                run(client, "XA END 'rv4x'; " + end);
+                assertThat(client.applyEdits(plain, edit, true).applied()).as("%s ended it", end).isTrue();
+                run(client, "UPDATE plain SET body = 'one' WHERE id = 1; UPDATE plain SET body = 'two' WHERE id = 2;");
+            }
+        }
+    }
+
+    /** What one session has {@code SET}, a grid read under it, and the one sentence that comes of it. */
+    private EditGate.Decision armedForReal(DbClient client, String select) {
+        QueryResult grid = client.runConsole(select, 10).get(0);
+        assertThat(grid.error()).as(select).isNull();
+        return EditGate.decide(engine(), DbEngine.Kind.SQL, grid, client.listTables(), EditGate.Source.of(client));
+    }
+
+    /**
+     * The third review's first blocker. Only {@code character_set_client}
+     * was read, and Connector/J closes the connection itself when that one
+     * changes, so the sentence was never reached. The other three can be
+     * moved while the session lives on, and each lost an emoji: a typed
+     * one was stored as {@code ?}, a shown key read as an unmarked
+     * {@code ?}, and an edit of the emoji row changed the row whose key
+     * really is {@code ?}.
+     */
+    @Test
+    @DisplayName("live: a session with any of its four character-set settings away from utf8mb4 is not edited, before or after the grid is armed, and SET NAMES utf8mb4 typed in the console cures it in the same session")
+    void everyCharacterSetSettingIsHeld() throws SQLException {
+        java.util.Map<String, String> moved = new java.util.LinkedHashMap<>();
+        moved.put("SET character_set_connection = latin1;", "character_set_connection is latin1");
+        moved.put("SET collation_connection = utf8mb3_unicode_ci;", "character_set_connection is utf8mb3");
+        moved.put("SET NAMES utf8mb3;", "character_set_client is utf8mb3");
+        moved.put("SET character_set_results = utf8mb3;", "character_set_results is utf8mb3");
+        moved.put("SET character_set_results = NULL;", "character_set_results is NULL");
+        try (DbClient client = client(); Connection admin = raw("")) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            exec(admin, "CREATE TABLE faces (k varchar(20) primary key, v varchar(40)) ENGINE=InnoDB"
+                    + " CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
+            try (java.sql.PreparedStatement ps = admin.prepareStatement(
+                    "INSERT INTO faces VALUES (?, 'grin row'), ('?', 'question row')")) {
+                ps.setString(1, "\ud83d\ude00");
+                ps.executeUpdate();
+            }
+            String select = "SELECT k, v FROM faces ORDER BY v;";
+            String truth = "SELECT v FROM faces ORDER BY v;";
+            for (java.util.Map.Entry<String, String> set : moved.entrySet()) {
+                EditGate.Decision before = armedForReal(client, select);
+                assertThat(before.reason()).as("before %s", set.getKey()).isNull();
+                before.session().edit(0, 1, "typed \ud83d\ude00");
+                List<String> statements = before.session().statements(engine());
+                String session = rows(client, "SELECT connection_id();").get(0).get(0);
+                run(client, set.getKey());
+
+                ApplyOutcome outcome = before.session().applyTo(client, statements);
+                System.out.println("[live] " + engine() + ", " + set.getKey() + " " + outcome);
+                assertThat(outcome).as(set.getKey()).isEqualTo(ApplyOutcome.nothingChanged("This session's "
+                        + set.getValue() + ". DB Studio writes its statements as UTF-8, and a server reading them as"
+                        + " anything else can read a different statement from the one shown. Nothing was run."
+                        + " Run SET NAMES utf8mb4 in the console, then press Apply again."));
+                assertThat(armedForReal(client, select).reason()).as("a grid read now is not armed at all").isEqualTo(
+                        "Read-only \u2014 this session's " + set.getValue() + ", so the text shown here may not be"
+                        + " the text the table stores; run SET NAMES utf8mb4 in the console, then run the query again");
+                assertThat(armedForReal(client, select).session()).isNull();
+
+                run(client, "SET NAMES utf8mb4;");
+                assertThat(rows(client, "SELECT connection_id();").get(0).get(0))
+                        .as("the remedy did not cost the session").isEqualTo(session);
+                assertThat(before.session().applyTo(client, statements).applied())
+                        .as("the remedy in the sentence works on the grid that was refused").isTrue();
+                try (Statement st = admin.createStatement(); java.sql.ResultSet rs = st.executeQuery(truth)) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).as("the row whose key is '?' is as it was").isEqualTo("question row");
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).as("and the emoji is stored").isEqualTo("typed \ud83d\ude00");
+                }
+                exec(admin, "UPDATE faces SET v = 'grin row' WHERE k <> '?'");
+            }
+        }
+    }
+
+    /**
+     * The third review's second blocker, on one backend: a connection the
+     * server killed is dropped and the next Apply dialed a new one, where
+     * the table the grid showed is another table of the same name.
+     */
+    @Test
+    @DisplayName("live: a grid of a temporary table is not applied to the real table of that name after the connection was replaced")
+    void aGridDoesNotOutliveTheSessionThatReadIt() throws SQLException {
+        try (DbClient client = client(); Connection admin = raw("")) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            for (boolean anotherDial : new boolean[]{false, true}) {
+                run(client, "CREATE TEMPORARY TABLE plain (id int primary key, body text);"
+                        + " INSERT INTO plain VALUES (1, 'temporary');");
+                EditGate.Decision decision = armedForReal(client, "SELECT * FROM plain;");
+                assertThat(decision.reason()).isNull();
+                decision.session().edit(0, 1, "typed into the temporary table");
+                List<String> statements = decision.session().statements(engine());
+                exec(admin, "KILL " + rows(client, "SELECT connection_id();").get(0).get(0));
+                if (anotherDial) {
+                    // the console dials again before Apply is pressed, as a person browsing would
+                    client.runConsole("SELECT 1;", 10);
+                    client.runConsole("SELECT 1;", 10);
+                    assertThat(rows(client, "SELECT body FROM plain WHERE id = 1;")).containsExactly(List.of("one"));
+                }
+
+                ApplyOutcome first = decision.session().applyTo(client, statements);
+                ApplyOutcome second = decision.session().applyTo(client, statements);
+
+                System.out.println("[live] " + engine() + ": " + first + " / " + second);
+                assertThat(first.applied()).isFalse();
+                assertThat(second).isEqualTo(ApplyOutcome.sessionGone("This grid was read on a connection that has"
+                        + " since been closed or changed, so nothing was run. Re-run the query to edit."));
+                assertThat(decision.session().stale()).isTrue();
+                try (Statement st = admin.createStatement();
+                     java.sql.ResultSet rs = st.executeQuery("SELECT body FROM nmox_live.plain ORDER BY id")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).as("the real table's row 1").isEqualTo("one");
+                }
+            }
+        }
+    }
+
+    /**
+     * A key whose text can be another key's. Measured in the third review:
+     * a FLOAT key of 1.0000001 is shown as 1 and its edit changed the row
+     * whose key is 1; in a zone with daylight saving two TIMESTAMP keys an
+     * hour apart are both shown as 02:30, and the edit of the second
+     * changed the first.
+     */
+    @Test
+    @DisplayName("live: FLOAT, DOUBLE, TIMESTAMP and BIT keys, alone or in a composite key, make the grid read-only with the column named; DATETIME and DECIMAL keys are edited")
+    void aKeyThatIsNotItsTextMakesTheGridReadOnly() throws SQLException {
+        String mayBeAnother = ", so two different keys can read the same here and an edit could change the wrong row";
+        java.util.Map<String, String> refused = new java.util.LinkedHashMap<>();
+        refused.put("k FLOAT PRIMARY KEY", "the key column k is an approximate number (FLOAT)" + mayBeAnother);
+        refused.put("k DOUBLE PRIMARY KEY", "the key column k is an approximate number (DOUBLE)" + mayBeAnother);
+        refused.put("k REAL PRIMARY KEY", "the key column k is an approximate number (DOUBLE)" + mayBeAnother);
+        refused.put("k TIMESTAMP PRIMARY KEY", "the key column k is a TIMESTAMP, shown in this session's time zone"
+                + mayBeAnother);
+        refused.put("k BIT(8) PRIMARY KEY",
+                "the key column k is a BIT, which the grid shows in a form that does not find the row again");
+        refused.put("id INT, k FLOAT, PRIMARY KEY (id, k)",
+                "the key column k is an approximate number (FLOAT)" + mayBeAnother);
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            for (java.util.Map.Entry<String, String> key : refused.entrySet()) {
+                run(client, "DROP TABLE IF EXISTS keyed; CREATE TABLE keyed (" + key.getKey() + ", v text);"
+                        + " INSERT INTO keyed SET k = " + (key.getKey().contains("TIMESTAMP") ? "'2026-10-25 02:30:00'"
+                        : "1") + ", v = 'a'" + (key.getKey().startsWith("id") ? ", id = 1;" : ";"));
+                EditGate.Decision decision = armedForReal(client, "SELECT * FROM keyed;");
+                assertThat(decision.reason()).as(key.getKey()).isEqualTo("Read-only \u2014 " + key.getValue());
+                assertThat(decision.session()).isNull();
+            }
+            for (String key : List.of("k DATETIME(3) PRIMARY KEY", "k DECIMAL(20,8) PRIMARY KEY", "k DATE PRIMARY KEY")) {
+                run(client, "DROP TABLE IF EXISTS keyed; CREATE TABLE keyed (" + key + ", v text);"
+                        + " INSERT INTO keyed VALUES (" + (key.contains("DATE") ? "'2026-10-25'" : "1.00000001")
+                        + ", 'a');");
+                EditGate.Decision decision = armedForReal(client, "SELECT * FROM keyed;");
+                assertThat(decision.reason()).as(key).isNull();
+                decision.session().edit(0, 1, "EDITED");
+                assertThat(decision.session().applyTo(client, decision.session().statements(engine())).applied())
+                        .as(key).isTrue();
+            }
+        }
+    }
+
+    /**
+     * Outside strict mode the server changes a value to fit its column,
+     * counts one row and says so only in a warning. Measured: ten letters
+     * into a {@code varchar(5)} were stored as five, and Apply called it
+     * done.
+     */
+    @Test
+    @DisplayName("live: with sql_mode='' a value the server would store differently is rolled back and named; one it stores as typed goes through")
+    void aValueTheServerWouldChangeIsRolledBack() throws SQLException {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            run(client, "CREATE TABLE tight (id int primary key, v varchar(5), n tinyint, d date, nn varchar(5) not null)"
+                    + " ENGINE=InnoDB; INSERT INTO tight VALUES (1, 'one', 1, '2026-01-01', 'x'); SET sql_mode='';");
+            List<String> seeded = List.of("1", "one", "1", "2026-01-01", "x");
+            java.util.Map<Integer, String> typed = new java.util.LinkedHashMap<>();
+            typed.put(1, "abcdefghij");      // 1265 Data truncated
+            typed.put(2, "999");             // 1264 Out of range value
+            typed.put(3, "not a date");      // 1265 on a date
+            for (java.util.Map.Entry<Integer, String> cell : typed.entrySet()) {
+                EditGate.Decision decision = armedForReal(client, "SELECT * FROM tight;");
+                assertThat(decision.reason()).isNull();
+                decision.session().edit(0, cell.getKey(), cell.getValue());
+                ApplyOutcome outcome = decision.session().applyTo(client, decision.session().statements(engine()));
+                System.out.println("[live] " + engine() + ": " + outcome);
+                assertThat(outcome.state()).as(cell.getValue()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+                assertThat(outcome.message()).startsWith("Statement 1 of 1 would have stored a different value from the"
+                        + " one typed: the server would have changed it to fit the column (").endsWith(ROLLED_BACK);
+                assertThat(rows(client, "SELECT * FROM tight;")).containsExactly(seeded);
+                assertThat(client.isOpen()).isTrue();
+            }
+            // a warning list the session keeps empty hides nothing: the count is asked first
+            run(client, "SET max_error_count = 0;");
+            ApplyOutcome hidden = client.applyEdits(new TableInfo("nmox_live", "", "tight", "TABLE"), List.of(
+                    "UPDATE `nmox_live`.`tight` SET `v` = 'abcdefghij' WHERE `id` = 1;"), true);
+            System.out.println("[live] " + engine() + ": " + hidden);
+            assertThat(hidden).isEqualTo(ApplyOutcome.nothingChanged("DB Studio could not read whether the server"
+                    + " changed the value of statement 1 of 1 to fit the column. " + ROLLED_BACK));
+            assertThat(rows(client, "SELECT * FROM tight;")).containsExactly(seeded);
+            run(client, "SET max_error_count = DEFAULT;");
+
+            assertThat(editFirstRow(client, "SELECT * FROM tight;", 1, "five5")).hasSize(1);
+            assertThat(rows(client, "SELECT v FROM tight;")).containsExactly(List.of("five5"));
         }
     }
 
@@ -727,8 +1019,8 @@ abstract class MySqlFamilyLive {
             assertThat(client.isOpen()).as("the connection itself is fine, and is kept").isTrue();
 
             // what the preview is told before Apply is pressed
-            assertThat(client.engineWithoutTransactions(flat)).isEqualTo("MyISAM");
-            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "plain", "TABLE"))).isNull();
+            assertThat(client.undo(flat)).isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
+            assertThat(undoOf(client, "plain")).isEqualTo(Undo.WHOLE);
 
             // a batch: statement 1 is kept the moment it runs, and statement 2's refusal says so
             // (the 3.14 review: the window then said "your edits are kept; fix and retry")
@@ -1053,7 +1345,7 @@ abstract class MySqlFamilyLive {
         org.netbeans.api.db.explorer.DatabaseConnection dbconn = org.netbeans.api.db.explorer.DatabaseConnection
                 .create(driver, "jdbc:mariadb://" + hostPort[0] + ":" + hostPort[1]
                         + "/nmox_live?sslMode=disable&allowPublicKeyRetrieval=true", "root", null,
-                        System.getProperty(property() + ".password", ""), false);
+                        LivePassword.of(property()), false);
         try (DbClient own = client(); Connection witness = raw("")) {
             assertThat(own.open()).isNull();
             seed(own);
@@ -1089,7 +1381,7 @@ abstract class MySqlFamilyLive {
                             assertThat(System.nanoTime()).as("elsewhere goes on").isLessThan(deadline);
                             Thread.onSpinWait();
                         }
-                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, true).equals(ApplyOutcome.nothingChanged(SHARED))) {
+                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, true, () -> false, backend.session()).equals(ApplyOutcome.nothingChanged(SHARED))) {
                             refused++;
                         }
                     }

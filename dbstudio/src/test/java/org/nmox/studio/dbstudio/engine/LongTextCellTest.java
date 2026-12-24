@@ -176,14 +176,14 @@ class LongTextCellTest {
                 "jdbc:sqlite:" + dir.resolve("clob.db"))) {
             JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
             JdbcCore.runStatements(c,
-                    SqlSplitter.split("CREATE TABLE notes (body CLOB);"), 10, hook);
+                    SqlSplitter.split("CREATE TABLE notes (body CLOB);"), 10, hook, 1L);
             int huge = JdbcCore.MAX_CELL_CHARS * 3;
             try (var st = c.prepareStatement("INSERT INTO notes VALUES (?)")) {
                 st.setString(1, "c".repeat(huge));
                 st.executeUpdate();
             }
             QueryResult r = JdbcCore.runStatements(c,
-                    SqlSplitter.split("SELECT body FROM notes;"), 10, hook).get(0);
+                    SqlSplitter.split("SELECT body FROM notes;"), 10, hook, 1L).get(0);
             assertThat(r.rows().get(0).get(0))
                     .startsWith("ccc").contains("truncated")
                     .hasSizeLessThanOrEqualTo(JdbcCore.MAX_CELL_CHARS + 40);

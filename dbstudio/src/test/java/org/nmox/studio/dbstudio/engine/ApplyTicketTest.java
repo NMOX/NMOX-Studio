@@ -42,7 +42,7 @@ class ApplyTicketTest {
 
         @Override
         public ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes,
-                BooleanSupplier cancelled) {
+                BooleanSupplier cancelled, long readOn) {
             log.add("apply begins, cancelled=" + cancelled.getAsBoolean());
             entered.countDown();
             try {
@@ -53,6 +53,11 @@ class ApplyTicketTest {
             log.add("apply ends, cancelled=" + cancelled.getAsBoolean());
             return cancelled.getAsBoolean() ? ApplyOutcome.nothingChanged("cancelled")
                     : new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+        }
+
+        @Override
+        public long session() {
+            return 1;
         }
 
         @Override
@@ -146,7 +151,7 @@ class ApplyTicketTest {
         Parked throwing = new Parked() {
             @Override
             public ApplyOutcome applyEdits(TableInfo table, List<String> statements,
-                    boolean writtenForBackslashEscapes, BooleanSupplier cancelled) {
+                    boolean writtenForBackslashEscapes, BooleanSupplier cancelled, long readOn) {
                 throw new IllegalStateException("boom");
             }
         };

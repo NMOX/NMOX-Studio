@@ -1,0 +1,305 @@
+package org.nmox.studio.dbstudio.ui;
+
+import java.awt.Component;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.util.PersonalState;
+import org.nmox.studio.dbstudio.engine.ApplyOutcome;
+import org.nmox.studio.dbstudio.engine.DbBackend;
+import org.nmox.studio.dbstudio.engine.EditSession;
+import org.nmox.studio.dbstudio.engine.Passwords;
+import org.nmox.studio.dbstudio.engine.QueryResult;
+import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
+import org.nmox.studio.dbstudio.model.ConnectionSpec;
+import org.nmox.studio.dbstudio.model.DbEngine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * A grid and the connection it was read on, in the real window: the
+ * grids, the map of live connections and the gestures that take one out
+ * of it.
+ *
+ * <p>Measured in the third review of 3.14, with this window's own
+ * methods: a grid read on {@code staging}, the connection then edited to
+ * name {@code prod}, and Apply on the tab that was still open changed the
+ * row in prod. And the other way about: an Apply before anyone had
+ * browsed the edited connection put a connection to staging back under
+ * its id, and the next console run went there while the tree said prod.
+ */
+class ReplacedConnectionTest {
+
+    @TempDir
+    Path dir;
+    @TempDir
+    Path personal;
+    private String home;
+    private DbStudioTopComponent window;
+    private ConnectionSpec staging;
+    private ConnectionSpec prod;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        PersonalState.setBaseForTest(personal);
+        home = System.getProperty("user.home");
+        System.setProperty("user.home", dir.toString());
+        keyring(false);
+        staging = new ConnectionSpec("c1", "my database", DbEngine.SQLITE, "", 0, "", "", seeded("staging"));
+        prod = staging.withFilePath(seeded("prod"));
+        SwingUtilities.invokeAndWait(() -> window = new DbStudioTopComponent());
+        Field bound = DbStudioTopComponent.class.getDeclaredField("boundDir");
+        bound.setAccessible(true);
+        bound.set(window, dir.toFile());
+        specs().add(staging);
+    }
+
+    @AfterEach
+    void restore() throws Exception {
+        backends().values().forEach(DbBackend::close);
+        PersonalState.setBaseForTest(null);
+        System.setProperty("user.home", home);
+        keyring(true);
+    }
+
+    private static void keyring(boolean usable) throws Exception {
+        Field f = Passwords.class.getDeclaredField("keyringUsable");
+        f.setAccessible(true);
+        f.set(null, usable);
+    }
+
+    private String seeded(String name) throws Exception {
+        File file = dir.resolve(name + ".sqlite").toFile();
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file); Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+            st.execute("INSERT INTO t VALUES (1, '" + name + "')");
+        }
+        return file.getPath();
+    }
+
+    private String stored(String name) throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve(name + ".sqlite"));
+             Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT v FROM t")) {
+            return rs.next() ? rs.getString(1) : null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T field(String name) throws Exception {
+        Field f = DbStudioTopComponent.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return (T) f.get(window);
+    }
+
+    private List<ConnectionSpec> specs() throws Exception {
+        return field("specs");
+    }
+
+    private Map<String, DbBackend> backends() throws Exception {
+        return field("backends");
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T call(String name, Class<?>[] types, Object... args) throws Exception {
+        Method m = DbStudioTopComponent.class.getDeclaredMethod(name, types);
+        m.setAccessible(true);
+        try {
+            return (T) m.invoke(window, args);
+        } catch (InvocationTargetException e) {
+            throw e.getCause() instanceof Exception cause ? cause : e;
+        }
+    }
+
+    private static void onEdt(Callable<?> gesture) throws Exception {
+        Exception[] thrown = new Exception[1];
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                gesture.call();
+            } catch (Exception e) {
+                thrown[0] = e;
+            }
+        });
+        if (thrown[0] != null) {
+            throw thrown[0];
+        }
+    }
+
+    private DbBackend backendFor(ConnectionSpec spec) throws Exception {
+        return call("backendFor", new Class<?>[]{ConnectionSpec.class}, spec);
+    }
+
+    /** RUN: the window's own worker lines, and its results tabs. */
+    private EditableResultsModel run(ConnectionSpec spec) throws Exception {
+        DbBackend backend = backendFor(spec);
+        List<QueryResult> results = backend.runConsole("SELECT * FROM t;", 100);
+        List<?> tabs = call("gateAll", new Class<?>[]{DbBackend.class, ConnectionSpec.class, List.class},
+                backend, spec, results);
+        onEdt(() -> call("showResults", new Class<?>[]{ConnectionSpec.class, List.class, long.class}, spec, tabs, 1L));
+        return shownModel();
+    }
+
+    /** The model of the first results tab's grid. */
+    private EditableResultsModel shownModel() throws Exception {
+        JTabbedPane tabs = field("resultsTabs");
+        return modelIn(tabs.getComponentAt(0));
+    }
+
+    private static EditableResultsModel modelIn(Component c) {
+        if (c instanceof javax.swing.JTable table && table.getModel() instanceof EditableResultsModel model) {
+            return model;
+        }
+        if (c instanceof java.awt.Container container) {
+            for (Component child : container.getComponents()) {
+                EditableResultsModel model = modelIn(child);
+                if (model != null) {
+                    return model;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean says(Component c, String text) {
+        if (c instanceof javax.swing.JLabel label && text.equals(label.getText())) {
+            return true;
+        }
+        if (c instanceof java.awt.Container container) {
+            for (Component child : container.getComponents()) {
+                if (says(child, text)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void edit() throws Exception {
+        onEdt(() -> call("editConfirmed", new Class<?>[]{ConnectionSpec.class, ConnectionSpec.class}, staging, prod));
+    }
+
+    @Test
+    @DisplayName("a grid read on one database is not applied to the one its connection was edited to name, browsed or not")
+    void aGridIsNotAppliedToTheDatabaseTheConnectionNamesNow() throws Exception {
+        for (boolean browsedAfterTheEdit : new boolean[]{true, false}) {
+            EditableResultsModel model = run(staging);
+            assertThat(model).as("the grid is editable when it is read").isNotNull();
+            EditSession session = model.session();
+            onEdt(() -> {
+                model.setValueAt("typed into the staging grid", 0, 1);
+                return null;
+            });
+            List<String> statements = session.statements(DbEngine.SQLITE);
+
+            edit();
+            if (browsedAfterTheEdit) {
+                backendFor(prod).listContainers();
+            }
+            // the Apply worker's own lines: the backend the window holds, or none
+            ApplyOutcome outcome = session.applyTo(backends().get(staging.id()), statements);
+
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.SESSION_GONE);
+            assertThat(outcome.message()).isEqualTo("This grid was read on a connection that has since been closed or"
+                    + " changed, so nothing was run. Re-run the query to edit.");
+            assertThat(stored("staging")).isEqualTo("staging");
+            assertThat(stored("prod")).as("browsed after the edit: %s", browsedAfterTheEdit).isEqualTo("prod");
+
+            backends().values().forEach(DbBackend::close);
+            backends().clear();
+            specs().clear();
+            specs().add(staging);
+        }
+    }
+
+    @Test
+    @DisplayName("even a grid nobody told is refused, by the session's own number")
+    void theSessionNumberAloneRefuses() throws Exception {
+        DbBackend first = backendFor(staging);
+        QueryResult read = first.runConsole("SELECT * FROM t;", 100).get(0);
+        EditSession session = org.nmox.studio.dbstudio.engine.EditGate.decide(DbEngine.SQLITE, first.kind(), read,
+                List.of(), org.nmox.studio.dbstudio.engine.EditGate.Source.of(first)).session();
+        session.edit(0, 1, "typed");
+        List<String> statements = session.statements(DbEngine.SQLITE);
+        first.close();
+        first.open(); // the same backend, dialed again: another session
+
+        assertThat(session.applyTo(first, statements).state()).isEqualTo(ApplyOutcome.State.SESSION_GONE);
+        assertThat(stored("staging")).isEqualTo("staging");
+        assertThat(session.stale()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a caller that carried the old settings across the edit gets no connection, and the id keeps the new one")
+    void theOldSettingsAreNotPutBackUnderTheId() throws Exception {
+        edit();
+
+        assertThat(backendFor(staging)).as("not browsed yet").isNull();
+        assertThat(backends()).doesNotContainKey(staging.id());
+        DbBackend now = backendFor(prod);
+        assertThat(now.spec().filePath()).isEqualTo(prod.filePath());
+        assertThat(backendFor(staging)).as("and not the new one's either: it was not asked for that").isNull();
+        assertThat(backends().get(staging.id())).isSameAs(now);
+    }
+
+    @Test
+    @DisplayName("editing, disconnecting and removing a connection each take its open grids out of editing, and say so on them")
+    void everyWayOutTakesTheGridsWithIt() throws Exception {
+        String chip = "Its connection was closed or changed: re-run the query to edit";
+        Map<String, Callable<?>> waysOut = new java.util.LinkedHashMap<>();
+        waysOut.put("edit", () -> call("editConfirmed", new Class<?>[]{ConnectionSpec.class, ConnectionSpec.class},
+                staging, prod));
+        waysOut.put("remove", () -> call("removeConfirmed", new Class<?>[]{ConnectionSpec.class}, staging));
+        waysOut.put("disconnect", () -> {
+            window.selectConnection(staging.id());
+            return call("toggleConnect", new Class<?>[0]);
+        });
+        for (Map.Entry<String, Callable<?>> way : waysOut.entrySet()) {
+            specs().clear();
+            specs().add(staging);
+            onEdt(() -> call("rebuildTree", new Class<?>[0]));
+            EditableResultsModel model = run(staging);
+            JTabbedPane tabs = field("resultsTabs");
+            Component tab = tabs.getComponentAt(0);
+            assertThat(model.isCellEditable(0, 1)).isTrue();
+            assertThat(says(tab, chip)).isFalse();
+
+            onEdt(way.getValue());
+
+            assertThat(model.session().stale()).as(way.getKey()).isTrue();
+            assertThat(model.isCellEditable(0, 1)).as(way.getKey()).isFalse();
+            assertThat(says(tab, chip)).as("%s: the strip says it", way.getKey()).isTrue();
+            assertThat(backends()).as(way.getKey()).doesNotContainKey(staging.id());
+        }
+    }
+
+    @Test
+    @DisplayName("a grid of another connection keeps its edits when this one leaves; a new project takes them all")
+    void onlyTheGridsReadThroughItAreTaken() throws Exception {
+        EditableResultsModel model = run(staging);
+        onEdt(() -> call("connectionGone", new Class<?>[]{String.class}, "another"));
+        assertThat(model.session().stale()).isFalse();
+
+        DbWorkspaceIO.LoadOutcome empty = DbWorkspaceIO.loadWorkspaceGuarded(dir.toFile());
+        onEdt(() -> call("applyReloadedWorkspace", new Class<?>[]{File.class, DbWorkspaceIO.LoadOutcome.class,
+                org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.class, List.class}, dir.toFile(), empty, null, null));
+
+        assertThat(model.session().stale()).as("an Apply already on its way is told too").isTrue();
+        assertThat(backends()).isEmpty();
+        assertThat(backendFor(staging)).as("the old project's settings make no connection in the new one").isNull();
+    }
+}
