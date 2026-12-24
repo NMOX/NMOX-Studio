@@ -1109,7 +1109,13 @@ defaults — install it globally or let the project pin it.
 
 ### Debugging with real breakpoints
 
-Click the gutter (or **⌘F8**) to set a breakpoint, then **⇧⌘F5** — or
+Click the gutter (or **⌘F8**) to set a breakpoint, then press **F5**.
+With nothing being debugged, F5 starts: it offers the project's
+`.vscode/launch.json` configurations when there are any, and otherwise
+debugs the project's own entry (Debug Main Project, below). While a
+program is paused, the same key continues it. A project with neither a
+configuration nor an entry says so on the status line and points at
+Debug File. To debug just the file in the editor, press **⇧⌘F5** — or
 **Debug ▸ Debug File**, or right-click → **Debug File (breakpoints)** —
 and the program stops there — with the call stack, the variables in
 scope, stepping, and watch expressions you can evaluate against the
