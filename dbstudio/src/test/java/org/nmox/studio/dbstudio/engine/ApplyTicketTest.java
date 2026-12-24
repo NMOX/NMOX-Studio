@@ -41,8 +41,8 @@ class ApplyTicketTest {
         volatile boolean ignoresCancel;
 
         @Override
-        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes,
-                BooleanSupplier cancelled, long readOn) {
+        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
+                boolean writtenForBackslashEscapes, BooleanSupplier cancelled, long readOn) {
             log.add("apply begins, cancelled=" + cancelled.getAsBoolean());
             entered.countDown();
             try {
@@ -150,7 +150,7 @@ class ApplyTicketTest {
         ApplyTicket ticket = new ApplyTicket("c1");
         Parked throwing = new Parked() {
             @Override
-            public ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+            public ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
                     boolean writtenForBackslashEscapes, BooleanSupplier cancelled, long readOn) {
                 throw new IllegalStateException("boom");
             }

@@ -292,7 +292,7 @@ public final class DbClient implements DbBackend {
      * {@link ApplyOutcome#sessionEnded}, and the grid is done with too.
      */
     @Override
-    public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+    public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
             boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
         if (movedOnFrom(readOn)) {
             return new ApplyOutcome(ApplyOutcome.State.LATER_STATEMENT, Bundle.EditSession_laterStatement());
@@ -300,7 +300,7 @@ public final class DbClient implements DbBackend {
         if (readOn == SessionIds.NONE || readOn != session || !isOpenLocked()) {
             return ApplyOutcome.sessionGone(Bundle.EditSession_sessionGone());
         }
-        JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements,
+        JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements, readBacks,
                 writtenForBackslashEscapes, cancelHook, cancelled);
         boolean cancelUnanswered = cancelHook.takeUnanswered(); // it may yet land in whatever runs next here
         if (!ran.connectionSuspect() && !cancelUnanswered) {
@@ -324,6 +324,12 @@ public final class DbClient implements DbBackend {
             return ApplyOutcome.nothingChanged(Bundle.DbClient_couldNotOpen(openError));
         }
         return applyEdits(table, statements, writtenForBackslashEscapes, cancelled, session);
+    }
+
+    /** The public one for a caller with no grid behind its statements, and so nothing typed to compare with. */
+    ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes,
+            java.util.function.BooleanSupplier cancelled, long readOn) {
+        return applyEdits(table, statements, List.of(), writtenForBackslashEscapes, cancelled, readOn);
     }
 
     /** The same, with no Cancel. */

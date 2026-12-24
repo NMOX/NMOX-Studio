@@ -990,6 +990,122 @@ abstract class MySqlFamilyLive {
         return EditGate.decide(engine(), DbEngine.Kind.SQL, grid, client.listTables(), EditGate.Source.of(client));
     }
 
+    /** The columns the next two tests type into: name and declaration. */
+    private static final List<List<String>> TYPED = List.of(
+            List.of("e", "ENUM('x','y','z','it''s')"), List.of("s", "SET('a','b','c')"), List.of("i", "INT"),
+            List.of("m", "MEDIUMINT"), List.of("d", "DECIMAL(10,2)"), List.of("f", "FLOAT"), List.of("f52", "FLOAT(5,2)"),
+            List.of("dd", "DOUBLE"), List.of("y", "YEAR"), List.of("t", "TIME"), List.of("dt", "DATETIME"),
+            List.of("da", "DATE"), List.of("ts", "TIMESTAMP NULL"), List.of("c5", "CHAR(5)"), List.of("v5", "VARCHAR(5)"),
+            List.of("tx", "TEXT"), List.of("b3", "BINARY(3)"), List.of("vb", "VARBINARY(9)"), List.of("b8", "BIT(8)"),
+            List.of("tf", "TINYINT(1)"));
+
+    private void typedTable(DbClient client) {
+        run(client, "DROP TABLE IF EXISTS typed; CREATE TABLE typed (id INT PRIMARY KEY, " + String.join(", ",
+                TYPED.stream().map(c -> c.get(0) + " " + c.get(1)).toList()) + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;"
+                + " INSERT INTO typed (id) VALUES (1);");
+    }
+
+    private ApplyOutcome type(DbClient client, String column, String text) {
+        EditSession session = armedForReal(client, "SELECT * FROM typed;").session();
+        session.edit(0, session.columnNames().indexOf(column), text);
+        return session.applyTo(client, session.statements(engine()));
+    }
+
+    /** The fourth review's {@code Warn}: fifty-odd edits said to be applied, one of them with a warning. */
+    @Test
+    @DisplayName("live: what the server would store differently and not say is read back and rolled back; a label that is none of the column's is refused before anything runs, naming them")
+    void whatIsStoredIsWhatWasTyped() throws SQLException {
+        String none = ", which takes one of these values only: x, y, z, it's. Nothing was run.";
+        String commas = ", which takes only these values, with commas between them: a, b, c. Nothing was run.";
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            typedTable(client);
+            for (String[] label : new String[][]{{"e", "2", none}, {"e", "X", none}, {"e", "", none},
+                {"s", "3", commas}, {"s", "a,q", commas}, {"s", "a, b", commas}}) {
+                assertThat(type(client, label[0], label[1])).as("%s %s", label[0], label[1])
+                        .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 puts \"" + label[1] + "\" into "
+                        + label[0] + label[2]));
+            }
+            String[][] silent = {{"i", "1.5", "2"}, {"m", "1.5", "2"}, {"y", "26", "2026"}, {"t", "10", "00:00:10"},
+                {"t", "10:11:12.9", engine() == DbEngine.MYSQL ? "10:11:13" : null}, {"da", "26-1-2", "2026-01-02"},
+                {"c5", "ab  ", "ab"}, {"f52", "1.239", "1.24"}, {"b8", "5", "53"}, {"b3", "ab", "0x616200"}};
+            for (String[] one : silent) {
+                ApplyOutcome outcome = type(client, one[0], one[1]);
+                if (one[2] == null) { // MariaDB cuts the fraction off, with a note
+                    assertThat(outcome.applied()).as("%s %s", one[0], one[1]).isFalse();
+                    continue;
+                }
+                assertThat(outcome).as("%s %s", one[0], one[1]).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1"
+                        + " would have stored a different value from the one typed: " + one[0] + " reads back as \""
+                        + one[2] + "\". " + ROLLED_BACK));
+            }
+            assertThat(rows(client, "SELECT * FROM typed").get(0).stream().skip(1)).as("not one of them was kept")
+                    .allMatch("NULL"::equals);
+        }
+    }
+
+    @Test
+    @DisplayName("live: a value that is stored as typed is applied, however it is written: labels, sets in any order, short times, trailing zeros, a FLOAT's nearest number")
+    void whatIsTheSameValueIsApplied() throws SQLException {
+        String[][] same = {{"e", "y"}, {"e", "it's"}, {"s", "c,a"}, {"s", ""}, {"i", "1.0"}, {"i", "1e3"}, {"d", "1.5"},
+            {"d", "1.50"}, {"f", "0.1"}, {"f", "1.23456789"}, {"f", "16777217"}, {"f52", "1.23"}, {"dd", "0.1"},
+            {"dd", "1.7976931348623157e308"}, {"y", "1999"}, {"t", "10:30"}, {"t", "-1:02:03"}, {"dt", "2026-1-2 3:04"},
+            {"dt", "2026-01-02T10:11:12"}, {"da", "2026-1-2"}, {"da", "20260102"}, {"ts", "2026-01-02"}, {"c5", "ab"},
+            {"c5", " ab"}, {"v5", "ab  "}, {"tx", "C:\\x\ty\nz \u00e9\u65e5\ud83d\ude00 'q'"}, {"tx", ""}, {"b3", "abc"},
+            {"vb", "\u00e9"}, {"tf", "2"}, {"tf", "TRUE"}, {"tf", "0"}, {"tf", "NULL"}};
+        try (DbClient client = client()) {
+            for (String mode : List.of("DEFAULT", "''", "'PAD_CHAR_TO_FULL_LENGTH,NO_BACKSLASH_ESCAPES'")) {
+                run(client, "SET sql_mode = " + mode + ";");
+                typedTable(client);
+                for (String[] one : same) {
+                    if (mode.contains("PAD") && one[0].equals("c5") && one[1].startsWith(" ")) {
+                        continue;
+                    }
+                    ApplyOutcome outcome = type(client, one[0], one[1]);
+                    assertThat(outcome).as("%s: %s typed into %s", mode, one[1], one[0])
+                            .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+                }
+            }
+        }
+    }
+
+    /** Review four, items 3 and 5: the warnings that were not known, and the ones that were about something else. */
+    @Test
+    @DisplayName("live: the servers' warnings 1299 and 1906 are known for a changed value; one about a generated column, or a trigger's own table, stops no edit of another column")
+    void theWarningsThatAreAboutTheEdit() throws SQLException {
+        TableInfo typed = new TableInfo("nmox_live", "", "typed", "TABLE");
+        try (DbClient client = client(); Connection admin = raw("")) {
+            // 02:30 on the night Berlin's clocks go forward is no hour there is
+            run(client, "SET sql_mode = ''; SET time_zone = 'Europe/Berlin';");
+            typedTable(client);
+            ApplyOutcome skipped = client.applyEdits(typed,
+                    List.of("UPDATE `nmox_live`.`typed` SET `ts` = '2026-03-29 02:30:00' WHERE `id` = 1;"), true);
+            System.out.println("[live] " + skipped);
+            assertThat(skipped.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(skipped.message()).startsWith("Statement 1 of 1 would have stored a different value from the one"
+                    + " typed: the server would have changed it to fit the column (").endsWith(ROLLED_BACK);
+            assertThat(type(client, "ts", "2026-03-29 02:30:00")).as("in the window's way").isEqualTo(skipped);
+
+            run(client, "DROP TABLE IF EXISTS made; CREATE TABLE made (id INT PRIMARY KEY, raw VARCHAR(20),"
+                    + " n INT AS (CAST(raw AS SIGNED)) STORED, v VARCHAR(20)) ENGINE=InnoDB;"
+                    + " INSERT INTO made (id, raw, v) VALUES (1, '12abc', 'a');"
+                    + " DROP TABLE IF EXISTS noted; CREATE TABLE noted (msg VARCHAR(3)) ENGINE=InnoDB;");
+            // a trigger runs in the sql_mode it was made in
+            exec(admin, "SET sql_mode = ''", "CREATE TRIGGER nmox_live.made_noted AFTER UPDATE ON nmox_live.made FOR EACH ROW"
+                    + " INSERT INTO nmox_live.noted VALUES (CONCAT('changed to ', NEW.v))");
+            if (engine() == DbEngine.MARIADB) {
+                assertThat(client.applyEdits(new TableInfo("nmox_live", "", "made", "TABLE"),
+                        List.of("UPDATE `nmox_live`.`made` SET `n` = 7 WHERE `id` = 1;"), true).message())
+                        .contains("(The value specified for generated column 'n' in table 'made' has been ignored)");
+            }
+            EditSession session = armedForReal(client, "SELECT * FROM made;").session();
+            session.edit(0, 3, "typed");
+            assertThat(session.applyTo(client, session.statements(engine())))
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            assertThat(rows(client, "SELECT v, n FROM made")).containsExactly(List.of("typed", "12"));
+        }
+    }
+
     /**
      * With {@code lower_case_table_names=0}, which both servers here have,
      * {@code casing}, {@code CASING} and {@code Casing} are three tables.
@@ -1625,7 +1741,7 @@ abstract class MySqlFamilyLive {
                             assertThat(System.nanoTime()).as("elsewhere goes on").isLessThan(deadline);
                             Thread.onSpinWait();
                         }
-                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, true, () -> false, backend.session()).equals(ApplyOutcome.nothingChanged(SHARED))) {
+                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, List.of(), true, () -> false, backend.session()).equals(ApplyOutcome.nothingChanged(SHARED))) {
                             refused++;
                         }
                     }

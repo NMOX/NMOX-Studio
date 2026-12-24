@@ -882,7 +882,7 @@ class PostgresLiveTest {
                     .as("nothing else about this grid is in the way").isTrue();
             List<String> statements = List.of(
                     "UPDATE \"nmox_live\".\"plain\" SET \"body\" = E'C:\\\\services' WHERE \"id\" = 1;");
-            assertThat(backend.applyEdits(PLAIN, statements, true, () -> false, backend.session()))
+            assertThat(backend.applyEdits(PLAIN, statements, List.of(), true, () -> false, backend.session()))
                     .as("and the backend itself runs nothing, whoever asks")
                     .isEqualTo(ApplyOutcome.nothingChanged(SHARED));
             try (DbClient second = client()) {
@@ -897,7 +897,7 @@ class PostgresLiveTest {
             // a transaction the person typed in the console of this connection is theirs still
             assertThat(backend.runConsole("BEGIN; UPDATE nmox_live.plain SET body = 'typed' WHERE id = 2;", 10))
                     .allSatisfy(r -> assertThat(r.error()).isNull());
-            assertThat(backend.applyEdits(PLAIN, statements, true, () -> false, backend.session())).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
+            assertThat(backend.applyEdits(PLAIN, statements, List.of(), true, () -> false, backend.session())).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
             assertThat(backend.runConsole("SELECT body FROM nmox_live.plain WHERE id = 2;", 10).get(0).rows())
                     .as("neither committed nor rolled back by the refusal").containsExactly(List.of("typed"));
             assertThat(backend.runConsole("ROLLBACK;", 10).get(0).error()).isNull();
@@ -1024,7 +1024,7 @@ class PostgresLiveTest {
                             assertThat(System.nanoTime()).as("elsewhere goes on (%s)", shape).isLessThan(deadline);
                             Thread.onSpinWait();
                         }
-                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, true, () -> false, backend.session()).equals(ApplyOutcome.nothingChanged(SHARED))) {
+                        if (backend.applyEdits(PLAIN, EDIT_ROW_1, List.of(), true, () -> false, backend.session()).equals(ApplyOutcome.nothingChanged(SHARED))) {
                             refused++;
                         }
                     }
@@ -1402,6 +1402,58 @@ class PostgresLiveTest {
         assertThat(grid.error()).as(select).isNull();
         return EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid, client.listTables(),
                 EditGate.Source.of(client));
+    }
+
+    private static ApplyOutcome type(DbClient client, String column, String text) {
+        EditSession session = armed(client, "SELECT * FROM nmox_live.typed;").session();
+        session.edit(0, session.columnNames().indexOf(column), text);
+        return session.applyTo(client, session.statements(DbEngine.POSTGRES));
+    }
+
+    /** PostgreSQL rounds and cuts as well, and gives no warning. */
+    @Test
+    @DisplayName("live: what PostgreSQL would round, cut or drop without a word is read back and rolled back; a value it stores as typed is applied, however it is written")
+    void whatIsStoredIsWhatWasTyped() throws SQLException {
+        String[][] silent = {{"i", "1.5", "2"}, {"n", "1.239", "1.24"}, {"ts0", "2026-01-02 10:11:12.9", "2026-01-02 10:11:13"},
+            {"ts", "2026-01-02 10:11:12+05:00", "2026-01-02 10:11:12"}, {"da", "2026-01-02 10:11", "2026-01-02"},
+            {"v5", "abcde  ", "abcde"}, {"o", "abc", "a"}, {"iv", "1.9 seconds", "00:00:02"}, {"low", "ABC", "abc"},
+            {"f4", "1.5e-60", null}};
+        String[][] same = {{"i", "1.0"}, {"i", "-7"}, {"n", "1.5"}, {"n", "1.50"}, {"f4", "0.1"}, {"f4", "1.23456789"},
+            {"f8", "0.1"}, {"f8", "1e300"}, {"b", "t"}, {"b", "f"}, {"b", "1"}, {"b", "TRUE"}, {"ts0", "2026-1-2 10:11"},
+            {"ts", "2026-01-02 10:11:12.123456"}, {"ts", "today"}, {"tz", "2026-01-02 10:11:12+05"}, {"da", "Jan 2, 2026"},
+            {"da", "today"}, {"t", "10:30"}, {"v5", "ab  "}, {"c5", "ab"}, {"c5", "ab  "}, {"o", "a"}, {"iv", "90 minutes"},
+            {"low", "abc"}, {"low", "C:\\x 'q' \u00e9\u65e5\n"}, {"low", ""}, {"low", "NULL"}, {"j", "{\"a\":1,\"a\":2}"},
+            {"u", "A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11"}, {"dom", "1.5"}, {"arr", "{1,2}"}, {"sr", "9"}};
+        try (DbClient client = client(); Connection admin = raw()) {
+            exec(admin, "CREATE DOMAIN nmox_live.cents AS numeric(5,2)",
+                    "CREATE TABLE nmox_live.typed (id int primary key, i int, n numeric(5,2), f4 float4, f8 float8, b bool,"
+                    + " ts0 timestamp(0), ts timestamp, tz timestamptz, da date, t time, iv interval(0), v5 varchar(5),"
+                    + " c5 char(5), o \"char\", low text, j jsonb, u uuid, dom nmox_live.cents, arr int[], sr serial)",
+                    "INSERT INTO nmox_live.typed (id) VALUES (1)",
+                    "CREATE FUNCTION nmox_live.lowered() RETURNS trigger LANGUAGE plpgsql AS"
+                    + " 'BEGIN IF NEW.low = ''ABC'' THEN NEW.low := lower(NEW.low); END IF; RETURN NEW; END'",
+                    "CREATE TRIGGER lowers BEFORE UPDATE ON nmox_live.typed FOR EACH ROW EXECUTE FUNCTION nmox_live.lowered()");
+            run(client, "SET TimeZone = 'Europe/Berlin';");
+            for (String[] one : silent) {
+                ApplyOutcome outcome = type(client, one[0], one[1]);
+                if (one[2] == null) {
+                    assertThat(outcome.message()).as("PostgreSQL's own refusal").contains("out of range");
+                    continue;
+                }
+                assertThat(outcome).as("%s typed into %s", one[1], one[0]).isEqualTo(ApplyOutcome.nothingChanged(
+                        "Statement 1 of 1 would have stored a different value from the one typed: " + one[0]
+                        + " reads back as \"" + one[2] + "\". " + ROLLED_BACK));
+            }
+            for (String style : List.of("ISO, MDY", "ISO, DMY")) { // pgJDBC takes no other kind
+                run(client, "SET datestyle = '" + style + "'; SET standard_conforming_strings = "
+                        + (style.endsWith("DMY") ? "off" : "on") + "; UPDATE nmox_live.typed SET b = NULL, low = 'x', da = NULL,"
+                        + " ts = NULL, sr = 1;");
+                for (String[] one : same) {
+                    assertThat(type(client, one[0], one[1])).as("%s: %s typed into %s", style, one[1], one[0])
+                            .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+                }
+            }
+        }
     }
 
     /**

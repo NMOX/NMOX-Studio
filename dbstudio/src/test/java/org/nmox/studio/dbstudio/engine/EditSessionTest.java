@@ -223,8 +223,8 @@ class EditSessionTest {
         ApplyOutcome answer;
 
         @Override
-        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes,
-                java.util.function.BooleanSupplier cancelled, long readOn) {
+        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
+                boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
             appliedOn = readOn;
             log.add(table.name() + " | " + writtenForBackslashEscapes + " | " + String.join(" ", statements));
             cancelledWhenAsked = cancelled.getAsBoolean();

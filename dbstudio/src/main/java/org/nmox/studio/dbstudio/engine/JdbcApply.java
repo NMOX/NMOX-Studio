@@ -110,7 +110,10 @@ import org.openide.util.NbBundle.Messages;
  *       the person typed. Outside the strict modes MySQL and MariaDB
  *       store it all the same and only warn, so each statement's
  *       warnings are read ({@link JdbcCore#stored}) and such a statement
- *       is refused like a wrong count.</li>
+ *       is refused like a wrong count. Most changes come with no warning,
+ *       in the strict modes too, so the edited cells are also read back by
+ *       their key before the commit, on every engine
+ *       ({@link ReadBack}).</li>
  *   <li>When the rollback itself fails, the message says DB Studio cannot
  *       tell whether anything was changed. Autocommit is NOT turned back
  *       on then: JDBC commits a pending transaction when it is, and that
@@ -195,6 +198,13 @@ import org.openide.util.NbBundle.Messages;
     // {2} is the server's own warning; the Kept one is for a table that may not have been rolled back
     "JdbcApply_valueChanged=Statement {0,number,0} of {1,number,0} would have stored a different value from the one typed: the server would have changed it to fit the column ({2}).",
     "JdbcApply_valueChangedKept=Statement {0,number,0} of {1,number,0} stored a different value from the one typed: the server changed it to fit the column ({2}).",
+    // fourth review: the row read back by its key before the commit. {2} the column, {3} what it holds
+    "JdbcApply_readsBack=Statement {0,number,0} of {1,number,0} would have stored a different value from the one typed: {2} reads back as \"{3}\".",
+    "JdbcApply_readsBackKept=Statement {0,number,0} of {1,number,0} stored a different value from the one typed: {2} reads back as \"{3}\".",
+    "JdbcApply_rowUnread=The row that statement {0,number,0} of {1,number,0} changed could not be read back, so DB Studio cannot tell whether it holds what was typed.",
+    // {2} the column, {3} what was typed, {4} the labels it was declared with
+    "JdbcApply_notALabel=Statement {0,number,0} of {1,number,0} puts \"{3}\" into {2}, which takes one of these values only: {4}. Nothing was run.",
+    "JdbcApply_notLabels=Statement {0,number,0} of {1,number,0} puts \"{3}\" into {2}, which takes only these values, with commas between them: {4}. Nothing was run.",
     "JdbcApply_warningsUnread=DB Studio could not read whether the server changed the value of statement {0,number,0} of {1,number,0} to fit the column.",
     // the four that carry the driver's own words close after them, so the
     // sentence joined on behind does not read as more of what the driver said
@@ -825,8 +835,21 @@ final class JdbcApply {
      */
     static Ran run(Connection c, DbEngine engine, TableInfo table, List<String> statements,
             boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook, BooleanSupplier cancelled) {
-        return run(c, Tx.of(engine), Probe.of(engine), table, statements, writtenForBackslashEscapes, hook,
-                cancelled);
+        return run(c, engine, table, statements, List.of(), writtenForBackslashEscapes, hook, cancelled);
+    }
+
+    /**
+     * The same run, with the question that goes with each statement
+     * ({@link ReadBack}): asked when the statement has changed its one
+     * row, and a row that does not hold what was typed is a refusal.
+     *
+     * @param readBacks in the order of the statements; shorter, or null
+     *                  in places, where there is none to ask
+     */
+    static Ran run(Connection c, DbEngine engine, TableInfo table, List<String> statements, List<ReadBack> readBacks,
+            boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook, BooleanSupplier cancelled) {
+        return run(c, Tx.of(engine), Probe.of(engine), table, statements, readBacks, writtenForBackslashEscapes,
+                hook, cancelled);
     }
 
     static Ran run(Connection c, Tx tx, Probe probe, TableInfo table, List<String> statements,
@@ -835,7 +858,13 @@ final class JdbcApply {
     }
 
     static Ran run(Connection c, Tx tx, Probe probe, TableInfo table, List<String> statements,
-            boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook, BooleanSupplier ticketCancelled) {
+            boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook, BooleanSupplier cancelled) {
+        return run(c, tx, probe, table, statements, List.of(), writtenForBackslashEscapes, hook, cancelled);
+    }
+
+    static Ran run(Connection c, Tx tx, Probe probe, TableInfo table, List<String> statements,
+            List<ReadBack> readBacks, boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook,
+            BooleanSupplier ticketCancelled) {
         // the hook's Cancel is the backend's, and one left over from an
         // earlier run is forgotten here; this Apply's own is not
         hook.arm();
@@ -906,13 +935,18 @@ final class JdbcApply {
                         head = Bundle.JdbcApply_notOneUpdate(i + 1, total);
                     }
                 }
+                for (int i = 0; head == null && i < total; i++) {
+                    head = notALabel(c, table, at(readBacks, i), i + 1, total);
+                    saysNothingRan = head != null;
+                }
             }
             // "would have changed" is said only where what ran is known to be undone
             boolean mayBeKept = engine != null && !engine.transactional().yes();
             for (int i = 0; head == null && i < total; i++) {
                 head = stopBefore(c, probe, cancelled, tally, engine, i + 1, total);
                 if (head == null) {
-                    head = runOne(c, probe, statements.get(i), i + 1, total, hook, cancelled, tally, mayBeKept);
+                    head = runOne(c, probe, statements.get(i), at(readBacks, i), i + 1, total, hook, cancelled, tally,
+                            mayBeKept);
                 }
             }
             if (head == null) {
@@ -1090,7 +1124,7 @@ final class JdbcApply {
     }
 
     /** One statement: null when it changed exactly one row, else the sentence that says what it did instead. */
-    private static String runOne(Connection c, Probe probe, String statement, int n, int total,
+    private static String runOne(Connection c, Probe probe, String statement, ReadBack readBack, int n, int total,
             JdbcCore.CancelHook hook, BooleanSupplier cancelled, Tally tally, boolean mayBeKept) {
         List<String> pieces = SqlSplitter.split(statement);
         if (pieces.size() != 1) {
@@ -1122,12 +1156,60 @@ final class JdbcApply {
             return mayBeKept ? Bundle.JdbcApply_manyRowsKept(n, total, ran.count())
                     : Bundle.JdbcApply_manyRows(n, total, ran.count());
         }
+        // the warnings first: the next query on this connection forgets them
         JdbcCore.Stored stored = probe.stored(c);
+        ReadBack.Answered row = readBack == null
+                ? new ReadBack.Answered(ReadBack.Verdict.SAME_AS_FAR_AS_JUDGED, "", "") : readBack.ask(c);
+        if (row.verdict() == ReadBack.Verdict.SAME) {
+            // Every edited cell holds what was typed. A warning is then about
+            // something else the statement did: a generated column of the row,
+            // or a table a trigger writes to (measured on both servers)
+            return null;
+        }
         if (stored.changed().yes()) {
             return mayBeKept ? Bundle.JdbcApply_valueChangedKept(n, total, stored.words())
                     : Bundle.JdbcApply_valueChanged(n, total, stored.words());
         }
+        if (row.verdict() == ReadBack.Verdict.DIFFERENT) {
+            return mayBeKept ? Bundle.JdbcApply_readsBackKept(n, total, row.column(), row.stored())
+                    : Bundle.JdbcApply_readsBack(n, total, row.column(), row.stored());
+        }
+        if (row.verdict() == ReadBack.Verdict.UNREAD) {
+            return Bundle.JdbcApply_rowUnread(n, total);
+        }
         return stored.changed().known() ? null : Bundle.JdbcApply_warningsUnread(n, total);
+    }
+
+    private static ReadBack at(List<ReadBack> readBacks, int i) {
+        return i < readBacks.size() ? readBacks.get(i) : null;
+    }
+
+    /**
+     * The refusal of a text typed into an ENUM or a SET that is none of
+     * the column's labels, or null. Asked before anything runs: MySQL and
+     * MariaDB read a number there as the label's position, so {@code 2}
+     * stores the second one without a word. Labels the server would not
+     * say, or that were not understood, refuse nothing here; the row is
+     * read back all the same.
+     */
+    private static String notALabel(Connection c, TableInfo table, ReadBack readBack, int n, int total) {
+        if (readBack == null) {
+            return null;
+        }
+        for (ReadBack.Cell cell : readBack.cells()) {
+            if (!ReadBack.takesLabels(cell)) {
+                continue;
+            }
+            List<String> labels = JdbcCore.labels(c, table, cell.column());
+            if (labels != null && !ReadBack.isOfLabels(cell, labels)) {
+                String all = ReadBack.listed(labels);
+                String typed = ReadBack.cut(cell.typed());
+                return cell.how() == ReadBack.How.LABEL
+                        ? Bundle.JdbcApply_notALabel(n, total, cell.column(), typed, all)
+                        : Bundle.JdbcApply_notLabels(n, total, cell.column(), typed, all);
+            }
+        }
+        return null;
     }
 
     /** Apply's sentence for what stands between a session and UTF-8; null for null. */

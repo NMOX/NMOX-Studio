@@ -233,6 +233,44 @@ class ReplacedConnectionTest {
         }
     }
 
+    /** Review four, R20: a walk over the map's keys does not see an entry that is still being made. */
+    @Test
+    @DisplayName("a connection that is being opened as the project changes leaves with the others, once it is there")
+    void aConnectionStillBeingMadeLeavesToo() throws Exception {
+        DbBackend made = DbBackend.create(staging, null);
+        java.util.concurrent.CountDownLatch making = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        Map<String, DbBackend> held = backends();
+        Thread worker = new Thread(() -> held.computeIfAbsent(staging.id(), id -> {
+            making.countDown();
+            try {
+                go.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return made;
+        }), "opening");
+        worker.start();
+        assertThat(making.await(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(held.keySet()).as("the map does not list it").isEmpty();
+        Thread closer = new Thread(() -> {
+            try {
+                onEdt(() -> call("closeAllBackends", new Class<?>[]{List.class}, List.of(staging)));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }, "closing");
+        closer.start();
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(300);
+        while (closer.isAlive() && System.nanoTime() < deadline) {
+            Thread.sleep(10); // until it waits for the maker, or (without the line) is through already
+        }
+        go.countDown();
+        worker.join(20_000);
+        closer.join(20_000);
+        assertThat(held).as("nothing of the project that was left stays behind").isEmpty();
+    }
+
     @Test
     @DisplayName("even a grid nobody told is refused, by the session's own number")
     void theSessionNumberAloneRefuses() throws Exception {

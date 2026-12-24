@@ -251,7 +251,7 @@ public final class ServicesBackend implements DbBackend {
      * unchanged.
      */
     @Override
-    public ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+    public ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
             boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
         return ApplyOutcome.nothingChanged(Bundle.EditGate_sharedConnection());
     }

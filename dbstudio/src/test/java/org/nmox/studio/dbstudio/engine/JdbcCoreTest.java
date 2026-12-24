@@ -219,6 +219,30 @@ class JdbcCoreTest {
         });
     }
 
+    /** Review four, R07: the catalog's row for the name may be the real table's, which a temporary one hides. */
+    @Test
+    @DisplayName("a table that will not say whether it is temporary has an engine nobody read, whatever the catalog says of its name")
+    void theEngineOfATableThatMayBeTemporaryIsUnread(@TempDir Path dir) throws SQLException {
+        TableInfo acct = new TableInfo("nmox_live", "", "acct", "TABLE");
+        String catalog = catalog("acct", "BASE TABLE", "InnoDB");
+        try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("temp.db"))) {
+            Connection says = answeringAsMySql(sqlite, "CREATE TABLE `acct` (\n  `id` int\n) ENGINE=InnoDB", catalog,
+                    "YES", new java.util.ArrayList<>());
+            assertThat(JdbcCore.tableEngine(says, acct).transactional()).as("asked and answered").isEqualTo(Answer.YES);
+
+            Connection silent = answeringAsMySql(sqlite, "", catalog, "YES", new java.util.ArrayList<>());
+            Connection mute = (Connection) java.lang.reflect.Proxy.newProxyInstance(JdbcCoreTest.class.getClassLoader(),
+                    new Class<?>[]{Connection.class}, (p, method, args) -> {
+                        if (method.getName().equals("createStatement")) {
+                            throw new SQLException("Lost connection during query", "HY000", 2013);
+                        }
+                        return JdbcApplyTest.invoke(silent, method, args);
+                    });
+            assertThat(JdbcCore.temporaryNow(mute, acct)).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.tableEngine(mute, acct)).isEqualTo(JdbcCore.TableEngine.UNREAD);
+        }
+    }
+
     @Test
     @DisplayName("SQL NULL in answer to a yes-or-no question is \"would not say\", at every place one is asked")
     void nullIsNotNo(@TempDir Path dir) throws SQLException {
@@ -265,7 +289,7 @@ class JdbcCoreTest {
     void theWarningsSayWhatWasStored(@TempDir Path dir) throws SQLException {
         try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("warned.db"))) {
             assertThat(stored(sqlite, "0")).isEqualTo(JdbcCore.Stored.AS_WRITTEN);
-            for (int code : new int[]{1048, 1264, 1265, 1292, 1366, 1406}) {
+            for (int code : new int[]{1048, 1263, 1264, 1265, 1292, 1299, 1366, 1406, 1906}) {
                 assertThat(stored(sqlite, "1", code, "Data truncated"))
                         .as("code %s", code).isEqualTo(new JdbcCore.Stored(Answer.YES, "Data truncated"));
             }

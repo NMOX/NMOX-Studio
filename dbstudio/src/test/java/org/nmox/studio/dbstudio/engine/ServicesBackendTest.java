@@ -154,7 +154,7 @@ class ServicesBackendTest {
                     .isEqualTo("Read-only \u2014 not a single-table SELECT");
 
             ApplyOutcome outcome = backend.applyEdits(new TableInfo("", "", "books", "TABLE"),
-                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), true,
+                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), List.of(), true,
                     () -> false, backend.session());
 
             assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(SHARED));

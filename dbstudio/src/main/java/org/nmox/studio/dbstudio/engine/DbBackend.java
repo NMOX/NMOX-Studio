@@ -106,6 +106,11 @@ public interface DbBackend extends AutoCloseable {
      *                                   ({@link EditSession#table})
      * @param statements                 exactly the statements the preview
      *                                   showed, in order
+     * @param readBacks                  for each of them, in the same order,
+     *                                   the question whether its row then
+     *                                   holds what was typed
+     *                                   ({@link ReadBack}), asked before the
+     *                                   commit; null where there is none
      * @param writtenForBackslashEscapes how the statements' string literals
      *                                   were written: the answer
      *                                   {@link #backslashEscapes()} gave
@@ -126,7 +131,7 @@ public interface DbBackend extends AutoCloseable {
      *                                   {@link ApplyOutcome.State#SESSION_GONE}
      *                                   and nothing dials
      */
-    default ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+    default ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
             boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
         return ApplyOutcome.nothingChanged(Bundle.EditGate_documentEngine());
     }

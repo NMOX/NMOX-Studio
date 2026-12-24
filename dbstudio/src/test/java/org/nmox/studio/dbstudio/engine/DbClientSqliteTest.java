@@ -482,7 +482,7 @@ class DbClientSqliteTest {
 
         DbBackend mongo = DbBackend.create(new ConnectionSpec("m", "m", DbEngine.MONGODB,
                 "localhost", 27017, "db", "", ""), null);
-        assertThat(mongo.applyEdits(new TableInfo("", "", "c", "TABLE"), List.of("{}"), true, () -> false, 1L))
+        assertThat(mongo.applyEdits(new TableInfo("", "", "c", "TABLE"), List.of("{}"), List.of(), true, () -> false, 1L))
                 .as("no in-grid edit exists for a document engine, and the default refuses")
                 .isEqualTo(ApplyOutcome.nothingChanged("Read-only \u2014 document engine"));
         mongo.close();

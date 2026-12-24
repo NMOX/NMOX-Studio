@@ -149,6 +149,47 @@ class CancelHookTest {
         hook.unpark();
     }
 
+    /** Review four, R01 and R02: either one held the other's place when it was taken out alone. */
+    @Test
+    @DisplayName("a grid read on a connection that has been closed, by DB Studio or under it, runs nothing and says so")
+    void aClosedConnectionRunsNothing(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        org.nmox.studio.dbstudio.model.TableInfo t = new org.nmox.studio.dbstudio.model.TableInfo("", "", "t", "TABLE");
+        List<String> edit = List.of("UPDATE t SET v = 'c' WHERE id = 1");
+        ApplyOutcome gone = ApplyOutcome.sessionGone("This grid was read on a connection that has since been closed or"
+                + " changed, so nothing was run. Re-run the query to edit.");
+        try (DbClient closed = client(dir); DbClient lost = client(dir)) {
+            closed.runConsole("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT); INSERT INTO t VALUES (1, 'a')", 10);
+            long readOn = closed.runConsole("SELECT * FROM t", 10).get(0).session();
+            assertThat(readOn).isNotEqualTo(SessionIds.NONE).isEqualTo(closed.session());
+            closed.close();
+            assertThat(closed.session()).as("a closed connection is nobody's session").isEqualTo(SessionIds.NONE);
+            assertThat(closed.applyEdits(t, edit, true, () -> false, readOn)).isEqualTo(gone);
+
+            long before = lost.runConsole("SELECT * FROM t", 10).get(0).session();
+            java.lang.reflect.Field held = DbClient.class.getDeclaredField("connection");
+            held.setAccessible(true);
+            ((java.sql.Connection) held.get(lost)).close();
+            assertThat(lost.session()).as("nobody has noticed yet").isEqualTo(before);
+            assertThat(lost.applyEdits(t, edit, true, () -> false, before)).isEqualTo(gone);
+        }
+    }
+
+    /** Review four, R18. */
+    @Test
+    @DisplayName("what a rollback can undo is unknown, not 'all of it', when the connection will not open to be asked")
+    void aConnectionThatWillNotOpenPromisesNothing() throws Exception {
+        int nobody;
+        try (java.net.ServerSocket s = new java.net.ServerSocket(0)) {
+            nobody = s.getLocalPort();
+        }
+        try (DbClient client = new DbClient(new org.nmox.studio.dbstudio.model.ConnectionSpec("c", "c",
+                org.nmox.studio.dbstudio.model.DbEngine.MARIADB, "127.0.0.1", nobody, "db", "u", "", false),
+                "x".toCharArray())) {
+            assertThat(client.undo(new org.nmox.studio.dbstudio.model.TableInfo("db", "", "t", "TABLE")))
+                    .isEqualTo(new Undo(Undo.Promise.UNKNOWN, ""));
+        }
+    }
+
     @Test
     @DisplayName("the script stops there and says so, the connection is closed, and a grid read on it is not edited any more")
     void theConnectionIsDropped(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {

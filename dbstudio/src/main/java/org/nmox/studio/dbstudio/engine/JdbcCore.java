@@ -990,15 +990,28 @@ final class JdbcCore {
      *   <li>1366, incorrect value for column (a word in an INT, letters
      *       the column's character set lacks);</li>
      *   <li>1048, column cannot be null (an empty value is stored);</li>
-     *   <li>1406, data too long: seen as the strict modes' error only,
-     *       and here in case a server words the warning by it.</li>
+     *   <li>1299, invalid TIMESTAMP value: an hour that a time zone's
+     *       change to summer time skips is stored as the next one there
+     *       is;</li>
+     *   <li>1906, MariaDB alone: a value for a generated column was
+     *       ignored;</li>
+     *   <li>1263, a NULL replaced by the column's default, and 1406, data
+     *       too long: not seen as an UPDATE's warning, and here in case a
+     *       server words one by it.</li>
      * </ul>
-     * Three things no server warned of, so nothing here can see them: a
-     * fraction typed into an INT is rounded, digits past a FLOAT's
-     * precision are dropped, and so are fractions of a second. The
-     * refreshed grid shows what was stored.
+     *
+     * <p>Both servers' lists of errors were read for others (MySQL's
+     * {@code events_errors_summary_global_by_error}, MariaDB's
+     * {@code mysqld_error.h}). Left out, because what they say was changed
+     * is not a column of the row: 1260, 1300, 1301, 1365, 1411, 1441,
+     * 1916, 1917 and 1977 are about the result of a function; 1261, 1262
+     * and MySQL's 6040s to 6130s about loading a file; 1364 about an
+     * INSERT; 3751 and 3752 about an index entry.
+     *
+     * <p>Most changes come with no warning at all, or with one about
+     * something else, so the row is read back as well ({@link ReadBack}).
      */
-    private static final Set<Integer> VALUE_CHANGED = Set.of(1048, 1264, 1265, 1292, 1366, 1406);
+    private static final Set<Integer> VALUE_CHANGED = Set.of(1048, 1263, 1264, 1265, 1292, 1299, 1366, 1406, 1906);
 
     /** MySQL's own ceiling on the warnings it keeps for one statement. */
     private static final int MAX_WARNINGS = 65_535;
@@ -1181,6 +1194,47 @@ final class JdbcCore {
                 hook.unpark();
             }
         }
+    }
+
+    /**
+     * The one row a query answers with, its first {@code width} columns
+     * as text; null when it answers with none or with more than one, or
+     * fails. For {@link ReadBack}, whose query is on the edited row's key.
+     */
+    static List<String> oneRow(Connection connection, String query, int width) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery(query)) {
+            if (!rs.next()) {
+                return null;
+            }
+            List<String> row = new ArrayList<>();
+            for (int i = 1; i <= width; i++) {
+                row.add(rs.getString(i));
+            }
+            return rs.next() ? null : row;
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the row could not be read back", e);
+            return null;
+        }
+    }
+
+    /**
+     * The labels of a MySQL or MariaDB table's ENUM or SET column; null
+     * when the server would not say, or said it in a form that is not
+     * understood whole.
+     */
+    static List<String> labels(Connection connection, TableInfo table, String column) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SHOW COLUMNS FROM " + mySqlName(table))) {
+            for (int i = 0; rs.next() && i < MAX_COLUMNS; i++) {
+                if (column.equalsIgnoreCase(rs.getString("Field"))) {
+                    return ReadBack.declaredLabels(rs.getString("Type"));
+                }
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the labels of " + column + " were not readable", e);
+        }
+        return null;
     }
 
     /** The columns a query on the name sees, from {@code SHOW COLUMNS}. */

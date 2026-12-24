@@ -44,7 +44,9 @@ import org.nmox.studio.dbstudio.model.TableInfo;
  * numeric types render bare when the text parses as a SQL numeric
  * literal (else refuse — quoting a non-number into an INT column helps
  * nobody); boolean types pass {@code TRUE}/{@code FALSE}/{@code 0}/
- * {@code 1} through as typed (else refuse); everything else is
+ * {@code 1} through (else refuse), and what the grid itself shows in
+ * such a column: PostgreSQL's {@code t} and {@code f}, and the small
+ * integers a MySQL or MariaDB TINYINT(1) holds; everything else is
  * single-quoted with the standard {@code ''} escape. A Java
  * {@code null} in the edits map is the UI's "the user typed NULL" and
  * renders the {@code NULL} keyword.
@@ -101,6 +103,20 @@ public final class UpdateBuilder {
     public static String update(DbEngine engine, TableInfo table, List<ColumnInfo> columns,
             List<String> columnNames, List<String> originalRow,
             Map<Integer, String> editedByColumnIndex, boolean backslashEscapes) {
+        return build(engine, table, columns, columnNames, originalRow, editedByColumnIndex, backslashEscapes).sql();
+    }
+
+    /**
+     * The statement for one row, and the question that tells whether the
+     * row then holds what was typed.
+     */
+    record Built(String sql, ReadBack readBack) {
+    }
+
+    /** The same as {@link #update}, with the {@link ReadBack} that goes with the statement. */
+    static Built build(DbEngine engine, TableInfo table, List<ColumnInfo> columns,
+            List<String> columnNames, List<String> originalRow,
+            Map<Integer, String> editedByColumnIndex, boolean backslashEscapes) {
         if (engine.kind() != DbEngine.Kind.SQL) {
             throw new IllegalArgumentException(engine.displayName()
                     + " is a document engine — in-grid SQL editing applies to SQL engines only.");
@@ -119,6 +135,7 @@ public final class UpdateBuilder {
 
         // SET — edited cells in grid order
         List<String> sets = new ArrayList<>();
+        List<ColumnInfo> edited = new ArrayList<>();
         for (Map.Entry<Integer, String> edit : edits.entrySet()) {
             int index = edit.getKey();
             if (index < 0 || index >= columnNames.size()) {
@@ -141,6 +158,7 @@ public final class UpdateBuilder {
             }
             sets.add(SqlDialect.quote(quote, column.name()) + " = "
                     + render(engine, column, edit.getValue(), backslashEscapes));
+            edited.add(column);
         }
 
         // WHERE — every PK column, original values, grid order
@@ -166,9 +184,10 @@ public final class UpdateBuilder {
             }
         }
 
-        return "UPDATE " + SqlDialect.editTarget(engine, table)
-                + " SET " + String.join(", ", sets)
-                + " WHERE " + String.join(" AND ", wheres) + ";";
+        String target = SqlDialect.editTarget(engine, table);
+        String where = String.join(" AND ", wheres);
+        return new Built("UPDATE " + target + " SET " + String.join(", ", sets) + " WHERE " + where + ";",
+                ReadBack.of(engine, target, where, edited, new ArrayList<>(edits.values())));
     }
 
     /**
@@ -195,6 +214,23 @@ public final class UpdateBuilder {
         if (BOOLEAN_TYPES.contains(type)) {
             String trimmed = value.trim();
             String upper = trimmed.toUpperCase(Locale.ROOT);
+            if (engine == DbEngine.POSTGRES) {
+                // the driver shows t and f; and a bare 1 is an integer to
+                // PostgreSQL, which does not turn one into a boolean
+                switch (upper) {
+                    case "T", "1" -> {
+                        return "TRUE";
+                    }
+                    case "F", "0" -> {
+                        return "FALSE";
+                    }
+                    default -> {
+                        // the words, or refused below
+                    }
+                }
+            } else if (engine != DbEngine.SQLITE && isSmallInteger(trimmed)) {
+                return trimmed; // MySQL's and MariaDB's BOOLEAN is a TINYINT(1), and holds a 2 as well
+            }
             if (!upper.equals("TRUE") && !upper.equals("FALSE")
                     && !trimmed.equals("0") && !trimmed.equals("1")) {
                 throw new IllegalArgumentException("\"" + value + "\" is not a boolean — column "
@@ -211,6 +247,12 @@ public final class UpdateBuilder {
             return withoutBackslashLiterals(value);
         }
         return "'" + escapeStringLiteral(engine, value) + "'";
+    }
+
+    /** A whole number of up to three digits: what a TINYINT holds, and what its server refuses by itself. */
+    private static boolean isSmallInteger(String s) {
+        String digits = s.startsWith("-") ? s.substring(1) : s;
+        return !digits.isEmpty() && digits.length() <= 3 && digits.chars().allMatch(c -> isAsciiDigit((char) c));
     }
 
     /** One backslash, written so that no literal holds one. */

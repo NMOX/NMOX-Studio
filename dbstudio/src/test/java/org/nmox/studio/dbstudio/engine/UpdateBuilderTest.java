@@ -248,6 +248,36 @@ class UpdateBuilderTest {
                 .contains("SET `active` = 1 ");
     }
 
+    private static String booleanLiteral(DbEngine engine, String type, String value) {
+        return UpdateBuilder.render(engine, new ColumnInfo("b", type, 1, true, false), value);
+    }
+
+    @Test
+    @DisplayName("What the grid shows in a boolean column is taken back: PostgreSQL's t and f, and the 2 a TINYINT(1) can hold")
+    void booleansAsTheDriversShowThem() {
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "t")).isEqualTo("TRUE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "f")).isEqualTo("FALSE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "1")).as("PostgreSQL makes no boolean of an integer")
+                .isEqualTo("TRUE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "0")).isEqualTo("FALSE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "false")).isEqualTo("false");
+        for (DbEngine engine : new DbEngine[]{DbEngine.MYSQL, DbEngine.MARIADB}) {
+            for (String held : new String[]{"2", "-128", "127", "TRUE"}) {
+                assertThat(booleanLiteral(engine, "BOOLEAN", held)).isEqualTo(held);
+            }
+            for (String no : new String[]{"t", "1000", "-", "", "2.5", "1 OR 1"}) {
+                assertThatThrownBy(() -> booleanLiteral(engine, "BOOLEAN", no)).as(no)
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
+        }
+        for (String no : new String[]{"2", "y"}) {
+            assertThatThrownBy(() -> booleanLiteral(DbEngine.POSTGRES, "bool", no)).as(no)
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThatThrownBy(() -> booleanLiteral(DbEngine.SQLITE, "BOOLEAN", "2"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     @DisplayName("A non-boolean into a boolean column refuses and names the accepted forms")
     void booleanRefusesGarbage() {

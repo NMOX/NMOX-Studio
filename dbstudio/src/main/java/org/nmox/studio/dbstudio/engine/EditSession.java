@@ -83,6 +83,8 @@ public final class EditSession {
     /** What a rollback can undo on this table; see {@link #undo()}. */
     private volatile Undo undo = Undo.WHOLE;
     private final Map<Cell, String> edits = new HashMap<>();
+    /** The question that goes with each statement built here, by its text; see {@link #readBacksOf}. */
+    private final Map<String, ReadBack> readBacks = new java.util.concurrent.ConcurrentHashMap<>();
     /** Whose rule says when two column names are the same; null compares without case. */
     private final DbEngine engine;
     /** Which cells are not the value the table stores. */
@@ -300,10 +302,23 @@ public final class EditSession {
                     .put(edit.getKey().column(),
                             "NULL".equals(edit.getValue()) ? null : edit.getValue());
         }
-        return byRow.entrySet().stream()
-                .map(rowEdits -> UpdateBuilder.update(engine, table, columns, columnNames,
+        List<UpdateBuilder.Built> built = byRow.entrySet().stream()
+                .map(rowEdits -> UpdateBuilder.build(engine, table, columns, columnNames,
                         originalRows.get(rowEdits.getKey()), rowEdits.getValue(), backslashEscapes))
                 .toList();
+        built.forEach(one -> readBacks.put(one.sql(), one.readBack()));
+        return built.stream().map(UpdateBuilder.Built::sql).toList();
+    }
+
+    /**
+     * For each statement shown, the question whether its row then holds
+     * what was typed; null for a text this session did not build. Found by
+     * the statement's own text, which says the row, the columns and the
+     * values: what the user edited between the preview and its Apply cannot
+     * put another question beside it.
+     */
+    private List<ReadBack> readBacksOf(List<String> shown) {
+        return shown.stream().map(readBacks::get).toList();
     }
 
     /**
@@ -371,7 +386,8 @@ public final class EditSession {
         if (laterStatement) {
             return new ApplyOutcome(ApplyOutcome.State.LATER_STATEMENT, Bundle.EditSession_laterStatement());
         }
-        ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes, ticket::cancelled, readOn);
+        ApplyOutcome outcome = backend.applyEdits(table, shown, readBacksOf(shown), backslashEscapes,
+                ticket::cancelled, readOn);
         if (outcome.state() == ApplyOutcome.State.REWRITE_NEEDED) {
             backslashEscapes = false;
         }
