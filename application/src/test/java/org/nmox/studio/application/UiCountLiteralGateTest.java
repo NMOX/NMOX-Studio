@@ -84,6 +84,13 @@ class UiCountLiteralGateTest {
                             if (website && c.group().endsWith(" devices")) {
                                 continue;
                             }
+                            // the page's head states the space count for a crawler, and
+                            // countsAreTrue binds every "N learning spaces" the page writes,
+                            // so the page alone may write it; a catalog still may not
+                            if (website && p.getFileName().toString().equals("index.html")
+                                    && c.group().endsWith(" learning spaces")) {
+                                continue;
+                            }
                             int line = 1 + (int) body.chars().limit(c.start()).filter(ch -> ch == '\n').count();
                             offenders.add(module + "/" + p.getFileName() + ":" + line + " " + c.group());
                         }

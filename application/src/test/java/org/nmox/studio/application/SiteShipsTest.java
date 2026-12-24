@@ -864,5 +864,17 @@ class SiteShipsTest {
                     .as("the numbers in the head's " + name)
                     .containsExactlyInAnyOrder(Long.toString(devices), Long.toString(spaces));
         }
+        // UiCountLiteralGateTest lets the page, and only the page, write
+        // "N learning spaces" because every one it writes is held here
+        java.util.regex.Matcher claimed = java.util.regex.Pattern
+                .compile("(\\d+) (?:[a-z][a-z-]* ){0,2}learning spaces").matcher(html);
+        int claims = 0;
+        while (claimed.find()) {
+            claims++;
+            org.assertj.core.api.Assertions.assertThat(Long.parseLong(claimed.group(1)))
+                    .as("the page's \"" + claimed.group() + "\"").isEqualTo(spaces);
+        }
+        org.assertj.core.api.Assertions.assertThat(claims).as("times the page states the space count in words")
+                .isEqualTo(2);
     }
 }
