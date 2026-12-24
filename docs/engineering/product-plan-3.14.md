@@ -68,7 +68,7 @@ window, never with the count of things in it.
 | See | Counts contradicted each other across the README and the website. Two pictures did not match their captions. No size, memory or network facts anywhere. A shared link previewed blank. The tour recording was four months stale | Simulated sceptical reader, then each claim checked by hand | One number per fact, a facts block, [the questions page](../faq.md), description and preview tags on the site, the recording removed | Visitors and referrers, archived daily because GitHub forgets them after fourteen days |
 | Download | No page said which processor an installer was for | Install audit, checked against the release workflow | Processor and size on every download table | Downloads per installer per release |
 | Install and start | **On macOS and Linux the installed app refused to start on a machine with no Java 21**, in every release through 3.13.4. An Intel Mac was told to right-click an app that could never start | Read from the launcher, then measured on a runner with every Java removed | Bundled runtime asked first. The installed boot now runs where there is no Java. An Intel Mac is told the truth and started on its own Java when it has one | The installed-boot run after every release |
-| First ten minutes | The first hover on a TypeScript file returned nothing, and the only notice on screen was about git. F5 did nothing. One test could not be run from the keyboard | Simulated VS Code switcher, read from source | See the changelog's first-ten-minutes entries | Not countable without telemetry. Questions and reports are the signal |
+| First ten minutes | The first hover on a TypeScript file returned nothing, and the only notice on screen was about git. F5 did nothing. One test could not be run from the keyboard | Simulated VS Code switcher, read from source | The one notice names code intelligence, by language, beside git. F5 starts or continues and offers the project's `launch.json` first. One click installs the TypeScript and ESLint servers and starts them for the files already open. Open Folder leaves the file tree in front. Run Focused Test has VS Code's chord | Not countable without telemetry. Questions and reports are the signal |
 | Trust | **A cloned folder's own saved rack ran its code before anyone trusted it** | Measured in the assembled app with hostile fixtures | An untrusted folder's rack mounts at rest and probes wait for trust | A gate per rule |
 | Migrate | A Postman import put a typed Bearer token in a committable file and dropped scripts, examples and variables without a word | Simulated Postman refugee, confirmed in the importer | The import lifts credentials, keeps variables, and reports every loss in a dialog that stays | Not countable |
 | Come back, say something | The only door was a bug report | Read of the Help menu | Help ▸ Ask a Question…, discussion forms, the issue chooser points at both | Discussions and issues opened; update-catalog fetches as the nearest thing to copies in use |
@@ -97,7 +97,7 @@ it and the thing that would cancel it.
 
 | Bet | Evidence | Cancel it if |
 |---|---|---|
-| TypeScript and JavaScript intelligence with nothing to install | The switcher's session ended at the first hover. A language server must be installed globally before the editor's main promise holds | The first cohort arrives with servers installed and never mentions it |
+| TypeScript and JavaScript intelligence with nothing to install | The switcher's session ended at the first hover. 3.14.0 made the install one click that needs no reopen; it is still a global `npm install` the product does not ship, and it still needs Node | The first cohort arrives with servers installed and never mentions it |
 | API Studio: a collection runner, secret variables in the keychain, multipart bodies, OAuth 2, a cookie jar | Each is a measured gap against what a Postman collection can hold. One-step import was praised in three of fourteen threads | Nobody imports a collection in the first month |
 | Where developers already install from: winget and Scoop after signing, Flathub or the AUR, an Intel Mac and a Linux arm64 build | Asked in six of fourteen threads. Two processors are turned away today with a portable-zip workaround | Downloads stay overwhelmingly on the three built targets |
 | KVASIR against a local or OpenAI-compatible endpoint | Own-model support was a positive trigger in two threads and a first-page question from the sceptical reader | Nobody adds a key at all |
@@ -132,7 +132,7 @@ invent one. What exists:
 
 ## 7. The release train
 
-Seven hundred and fifty-four releases reads as noise to a stranger, and an
+More than seven hundred and fifty releases reads as noise to a stranger, and an
 update prompt every day teaches people to ignore it. From the day the link
 is posted:
 
@@ -157,3 +157,7 @@ is posted:
 5. A welcome discussion, and whether to pin it.
 6. An Intel Mac build: a new lane and a second notarized disk image.
 7. The date, so the train can stop two days before it.
+8. Private vulnerability reporting, which `SECURITY.md` names and the
+   repository has switched off. One switch in the repository's settings.
+9. The wiki, which is switched on and empty. A stranger who opens it
+   finds nothing; switching it off removes the tab.
