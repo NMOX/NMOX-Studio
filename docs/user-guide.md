@@ -1658,18 +1658,38 @@ captures** from the browser's Network tab (only XHR/fetch traffic
 imports, session cookies and opaque captured Authorization values are
 dropped and counted — recorded credentials never land in a file).
 **Copy curl** puts the exact command Send would run on your
-clipboard, and **Export collection to .http…** writes the whole
+clipboard (a secret variable stays `{{name}}`, and the status line says
+so), and **Export collection to .http…** writes the whole
 collection for any editor or CI runner — with auth deliberately left
 in the keychain and a per-request comment saying what to re-add.
 Imports refuse what they can't represent (multipart forms, `@file`
 bodies, Swagger 2, Postman v1, OAuth 2.0, any Postman script beyond
 the stock checks) instead of importing it wrong, and whatever did not
 cross whole is listed in an import report that stays open until you
-close it. A variable has no keychain slot: the report names every
-imported variable whose name looks like a credential, because its value
-is in `.nmoxapi.json`. **Environments…**, beside the environment
+close it. **Environments…**, beside the environment
 selector, adds, renames and deletes environments. See the [migration
 tutorial](tutorials/migrating-from-postman.md) for the full walk.
+
+**A variable can be a secret.** **Variables…** is a table, a row per
+variable: tick **Secret** on a row and its value moves to your OS
+keychain. `.nmoxapi.json` records the name only, so a teammate who
+pulls the file gets the name and sets their own value. The value is
+shown masked until you tick **Show secret values**. `{{name}}` is filled
+in from the keychain when you press **Send**; a secret with no value on
+this machine stops the send and names what is missing, rather than
+sending an empty string. Copy curl, Copy fetch, the `.http` export and
+History keep `{{name}}` as written. An imported variable whose name
+looks like a credential (`api_key`, `authToken`), or that Postman marks
+*secret*, is stored as a secret and the import report lists it; a secret
+you already have is never overwritten by an import. Unticking **Secret**
+asks first, because the value goes back into a file you may commit. A
+workspace from an earlier version is not changed when it opens: API
+Studio says once which plain variables look like credentials, and you
+decide. The keychain entry belongs to this project folder on this
+machine, so a second checkout of the same repository asks for the value
+again; and a workspace that has a secret variable opens read-only in
+releases before this one. A server that echoes a secret back shows it
+in the response, as any client would.
 
 And when a `.http` file from your repo is already open in the editor,
 right-click it → **Open in API Studio** — it lands as a collection
