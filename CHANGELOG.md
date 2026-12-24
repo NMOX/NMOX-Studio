@@ -213,9 +213,10 @@ to run on a machine that has none. Ours ran on a build server.*
 
 ### Proof
 
-- Mutants by name, each caught by the test that exists for it: 57 in the
-  launcher, funnel, trust, launch-folder, telemetry and Help work, and 33
-  in the import work, nine of those run a second time by a second hand.
+- Mutants by name, each caught by the test that exists for it: 60 in the
+  launcher, release-lane, funnel, trust, launch-folder, telemetry and
+  Help work, 64 in the first-ten-minutes work, and 33 in the import
+  work, nine of those run a second time by a second hand.
 - Walked in the assembled app, in two folders nobody had trusted: the
   status line said the rack was not started and how many switches were
   left off, the clock stood at HALT, the git device and the version
