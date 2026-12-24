@@ -186,6 +186,8 @@ class PluralCopyGateTest {
                 + "and {1} is that cap");
         m.put("GitStatusLine_diffConsentDetail",
                 "CONSTANT: {1} is KvasirCommitMessage.MAX_DIFF_CHARS");
+        m.put("KvasirLocal_thinkingOnly",
+                "CONSTANT: {0} is KvasirProvider.OUTPUT_TOKENS (4,096), the max_tokens every request carries");
         m.put("GitStatusLine_showingFirstComments",
                 "CONSTANT: {0} is GitReviews.LIMIT, and the line is said only when the list "
                 + "was truncated to it");
