@@ -179,6 +179,26 @@ class CancelHookTest {
 
     @Test
     @Timeout(30)
+    @DisplayName("the thread that ran the statement goes on when the connection is aborted and not before, so what it asks next never runs beside the Cancel")
+    void theAbortIsWaitedFor() throws Exception {
+        CountDownLatch began = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook(200);
+        hook.owns(DriverTransactionStateTest.mariaClient(null, () -> {
+            began.countDown();
+            Thread.sleep(400);
+            done.set(true);
+            return null;
+        }));
+        hook.park(statement(() -> null));
+        hook.cancel();
+        assertThat(began.await(15, TimeUnit.SECONDS)).isTrue(); // which is what brings the statement back
+        hook.unpark();
+        assertThat(done).isTrue();
+    }
+
+    @Test
+    @Timeout(30)
     @DisplayName("pressed while an Apply asks something between two statements, the answer has the same limit; pressed with nothing running, there is nothing to hold to it")
     void aPressBetweenTwoStatements() throws Exception {
         CountDownLatch aborted = new CountDownLatch(1);

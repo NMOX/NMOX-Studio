@@ -277,6 +277,49 @@ class ReadBackTest {
     }
 
     @Test
+    @DisplayName("a Cancel pressed during the last look stops the commit, and is what the sentence speaks of when the look fails with it")
+    void aCancelDuringTheLastLook(@TempDir Path dir) throws SQLException {
+        List<ColumnInfo> columns = List.of(new ColumnInfo("id", "INTEGER", 0, false, true),
+                new ColumnInfo("v", "TEXT", 0, true, false));
+        UpdateBuilder.Built one = UpdateBuilder.build(DbEngine.SQLITE, T, columns, List.of("id", "v"),
+                List.of("1", "a"), Map.of(1, "b"), true);
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("k.db"));
+             Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+            st.execute("INSERT INTO t VALUES (1, 'a')");
+            for (String how : List.of("cancelled", "cancelled and failed", "failed", "neither")) {
+                JdbcApply.Probe probe = new JdbcApply.Probe() {
+                    @Override
+                    public JdbcCore.TableEngine engine(Connection asked, TableInfo table) {
+                        return new JdbcCore.TableEngine("InnoDB", Answer.YES);
+                    }
+
+                    @Override
+                    public boolean runDeferred(Connection asked, JdbcCore.CancelHook hook) throws SQLException {
+                        if (how.contains("cancelled")) {
+                            hook.cancel();
+                        }
+                        if (how.contains("failed")) {
+                            throw new SQLException("said no");
+                        }
+                        return false;
+                    }
+                };
+                ApplyOutcome outcome = run(c, probe, one, one.readBack());
+                assertThat(outcome).as(how).isEqualTo(switch (how) {
+                    case "neither" -> new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+                    case "failed" -> ApplyOutcome.nothingChanged("The database refused the change when it checked what it"
+                            + " checks last, before the commit (said no)." + ROLLED_BACK);
+                    default -> ApplyOutcome.nothingChanged("Apply was cancelled at statement 1 of 1." + ROLLED_BACK);
+                });
+                try (java.sql.ResultSet rs = st.executeQuery("SELECT v FROM t")) {
+                    assertThat(rs.getString(1)).as(how).isEqualTo(how.equals("neither") ? "b" : "a");
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a text for a PostgreSQL time says a time of day and no more; a zone only where the type keeps one, a day nowhere")
     void whatATimeSays() {
         for (String time : List.of("10:30", "10:30:00", "10:30:00.123456", "1030", "103000", "4:05 PM", "4:05am", " 24:00 ")) {
