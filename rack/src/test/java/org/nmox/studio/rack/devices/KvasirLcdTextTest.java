@@ -193,7 +193,13 @@ class KvasirLcdTextTest {
 
         @Override
         public char charAt(int index) {
-            reads++;
+            // over the budget is a failure NOW: a scan that went quadratic
+            // again would otherwise be found by a test that never ends
+            // (mutant Q01 ran for five minutes before it was stopped)
+            if (++reads > 20L * text.length()) {
+                throw new AssertionError("the scan has read " + reads + " characters of a line of "
+                        + text.length() + ": more than 20 reads a character");
+            }
             return text.charAt(index);
         }
 
