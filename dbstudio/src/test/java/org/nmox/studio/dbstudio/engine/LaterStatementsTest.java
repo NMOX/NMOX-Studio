@@ -312,6 +312,27 @@ class LaterStatementsTest {
         }
     }
 
+    /** The sixth review's W08 and W09. */
+    @Test
+    @DisplayName("a transaction that may have ended has ended its grids, known or not, once; and after a statement that failed nothing is known")
+    void whatIsNotKnownOfATransaction() throws SQLException {
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+            JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+            Numbers numbers = new Numbers();
+            numbers.open = Answer.YES;
+            // not PostgreSQL's driver, so nobody can say what the statement left open
+            JdbcCore.runStatements(real, DbEngine.POSTGRES, List.of("SELECT 1"), 10, hook, () -> false, numbers);
+            assertThat(numbers.moved).isEqualTo(1);
+            assertThat(numbers.open).isEqualTo(Answer.UNKNOWN);
+            JdbcCore.runStatements(real, DbEngine.POSTGRES, List.of("SELECT 1"), 10, hook, () -> false, numbers);
+            assertThat(numbers.moved).as("there was nothing left to end").isEqualTo(1);
+
+            numbers.open = Answer.YES;
+            JdbcCore.runStatements(real, DbEngine.SQLITE, List.of("SELECT * FROM nowhere"), 10, hook, () -> false, numbers);
+            assertThat(numbers.open).isEqualTo(Answer.UNKNOWN);
+        }
+    }
+
     @Test
     @DisplayName("a name or a text written with U& escapes may be any other, and ends the grids")
     void escapedNames() {
