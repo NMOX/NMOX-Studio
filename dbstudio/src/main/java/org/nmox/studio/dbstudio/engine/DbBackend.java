@@ -253,8 +253,8 @@ public interface DbBackend extends AutoCloseable {
      * while runConsole is blocked. On DB Studio's own JDBC connections it
      * ends a connect, a listing and a question of the edit gate as well,
      * at the latest ten seconds after the press. A Services connection is
-     * not DB Studio's to abort, and a document engine's reads end by their
-     * driver's limits: the window offers no Cancel for those.
+     * not DB Studio's to abort, and a document engine's Cancel knows its
+     * console command only: the window offers none for their listings.
      */
     void cancel();
 

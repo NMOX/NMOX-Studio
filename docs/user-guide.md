@@ -1776,15 +1776,32 @@ in an object), MariaDB's `uuid` and `inet6`, and PostgreSQL's `uuid`,
 `inet`, `money`, `bit`, `bytea`, `oid`, `xml`, `tsvector`, ranges, arrays,
 geometry, domains, and types an extension adds. For those Apply goes by the server's own errors
 and by the warnings MySQL and MariaDB give when they change a value.
-**Cancel** works from the moment the button lights until Apply reports,
-a statement waiting on another session's lock included: the transaction
-is rolled back and nothing is changed. The limit is ten seconds from the
-moment you press it, in the console and in an Apply. If the server has
-not answered the Cancel by then, or the statement has not stopped, DB
-Studio ends the connection (this takes up to a second more), runs nothing
-more and says so. An Apply that ends this way says it cannot tell whether
-anything was changed, because nobody was left to ask: run the query
-again. Pointing DB Studio at another
+**Cancel** is lit for as long as there is something it can end: a Run or
+an Apply, and on DB Studio's own SQL connections also a connect, a Test,
+and the reading of a tree's tables or a table's columns. It is for the Run
+or the Apply first; with neither under way it is for everything being
+read. Pressed during an Apply, a statement waiting on another session's
+lock included, it rolls the transaction back and nothing is changed.
+Pressed during the commit itself it can be too late, and the Apply then
+ends in Applied, which is what happened. Pressed during a Run, it stops
+the statement that is running and the rest of the script is not run;
+pressed while Run is still connecting, nothing is run at all. A connect is
+let go of at once. For everything else the limit is ten seconds from the
+moment you press it. If the server has not answered the Cancel by then, or
+what it was asked has not ended, DB Studio gives the connection up (this
+takes up to a second more), runs nothing more on it and says so. A
+statement given up that way in the console can still take effect on the
+server: look before you run it again. An Apply that ends this way says it
+cannot tell whether anything was changed, because nobody was left to ask:
+run the query again. **Disconnect** cancels what is running first, with
+the same limit, and a connection that is stuck holds up no other one.
+Three things are outside that limit. A SQLite statement waiting for another program's
+lock gives up at SQLite's own `busy_timeout` (three seconds unless you set
+it). A connection of the Services window is shared with the rest of the
+IDE, so DB Studio cancels a statement on it and never ends the connection:
+if its server has gone silent, close it there. On MongoDB and CouchDB
+Cancel stops a command and not the reading of a list.
+Pointing DB Studio at another
 project, or closing the window, while an Apply runs cancels it first and
 waits a few seconds for its report before the connection is closed.
 **A grid belongs to the connection it was read on.** Edit that
@@ -1807,7 +1824,9 @@ failed or was cancelled ends the grids before it whatever it was, because
 some take the whole transaction back with them (`INSERT OR ROLLBACK` on
 SQLite), and so does any statement that ends an open transaction, `COMMIT`
 and `ROLLBACK` first of all. So does a name or a text written
-with PostgreSQL's `U&"…"` or `U&'…'` escapes. DB Studio cannot see what a function
+with PostgreSQL's `U&"…"` or `U&'…'` escapes, and so does a `SELECT` that
+holds both a semicolon inside quotes and a comment, which DB Studio does
+not try to tell from two statements. DB Studio cannot see what a function
 called inside a `SELECT`, or a trigger, does: if yours changes tables or
 settings, run the query again before you edit.
 A grid knows its rows by their key and its table by its name. If a later

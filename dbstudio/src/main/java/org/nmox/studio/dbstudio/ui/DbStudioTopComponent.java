@@ -892,7 +892,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * what Cancel speaks to, and lights the button, when Cancel can end
      * it: on DB Studio's own SQL connections, and not on a Services
      * connection, which is not DB Studio's to abort, nor on a document
-     * engine, whose reads end by their driver's limits.
+     * engine, whose Cancel knows its console command only.
      */
     private ApplyTicket beginReading(ConnectionSpec spec) {
         ApplyTicket ticket = new ApplyTicket(spec.id());
