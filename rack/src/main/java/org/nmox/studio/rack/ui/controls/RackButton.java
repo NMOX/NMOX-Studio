@@ -129,7 +129,9 @@ public class RackButton extends JComponent implements javax.accessibility.Access
             try {
                 String preview = commandPreview.get();
                 if (preview != null && !preview.isBlank()) {
-                    return preview;
+                    // a preview is the command a project's files name (a
+                    // script, a custom command line, a folder): never markup
+                    return PlainText.plain(preview);
                 }
             } catch (RuntimeException ignored) {
                 // preview must never break hovering
