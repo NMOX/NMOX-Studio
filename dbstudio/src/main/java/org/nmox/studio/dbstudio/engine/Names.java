@@ -68,7 +68,10 @@ final class Names {
                 continue;
             }
             String earlier = seen.putIfAbsent(name.toLowerCase(java.util.Locale.ROOT), name);
-            if (earlier != null) {
+            // the same spelling twice is one column described twice (SQLite's
+            // driver lists a temporary table's columns once for each schema
+            // that has a table of its name): no case to mistake
+            if (earlier != null && !earlier.equals(name)) {
                 return List.of(earlier, name);
             }
         }

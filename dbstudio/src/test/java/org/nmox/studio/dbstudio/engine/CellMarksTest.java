@@ -213,5 +213,11 @@ class CellMarksTest {
         assertThat(Names.indexOf(DbEngine.POSTGRES, List.of("ID"), "id")).isEqualTo(-1);
         assertThat(Names.collision(twins)).containsExactly("ID", "id");
         assertThat(Names.collision(COLUMNS)).isEmpty();
+        ColumnInfo code = new ColumnInfo("code", "TEXT", 0, true, false);
+        assertThat(Names.collision(List.of(code, code)))
+                .as("one spelling described twice is one column: a driver's doubled list is not a case to mistake")
+                .isEmpty();
+        assertThat(Names.collision(List.of(code, code, new ColumnInfo("Code", "TEXT", 0, true, false))))
+                .containsExactly("code", "Code");
     }
 }

@@ -125,13 +125,22 @@ class UpdateBuilderTest {
     }
 
     @Test
-    @DisplayName("Grid labels match table columns case-insensitively (Postgres lowercases)")
+    @DisplayName("Grid labels match table columns without case where the engine does (MySQL labels a column as the query spelled it), and exactly on PostgreSQL, whose labels are the stored names")
     void caseInsensitiveColumnMatching() {
-        String sql = UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(),
+        String sql = UpdateBuilder.update(DbEngine.MYSQL, USERS, usersColumns(),
                 List.of("ID", "NAME"), row("7", "Ann"), Map.of(1, "Bob"));
 
         // the statement uses the METADATA's spelling, not the grid label's
-        assertThat(sql).isEqualTo("UPDATE \"users\" SET \"name\" = 'Bob' WHERE \"id\" = 7;");
+        assertThat(sql).isEqualTo("UPDATE `users` SET `name` = 'Bob' WHERE `id` = 7;");
+
+        // PostgreSQL folds an unquoted name before it labels the column, so a
+        // label that differs by case is another column ("ID" beside "id")
+        assertThat(UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(),
+                List.of("id", "name"), row("7", "Ann"), Map.of(1, "Bob")))
+                .isEqualTo("UPDATE \"users\" SET \"name\" = 'Bob' WHERE \"id\" = 7;");
+        assertThatThrownBy(() -> UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(),
+                List.of("ID", "NAME"), row("7", "Ann"), Map.of(1, "Bob")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     // ---- value rendering by type -------------------------------------
