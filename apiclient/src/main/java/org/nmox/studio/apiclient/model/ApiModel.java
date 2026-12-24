@@ -161,28 +161,6 @@ public final class ApiModel {
             return variables.containsKey(name) || secrets.contains(name);
         }
 
-        /**
-         * Makes the name a secret: it leaves {@link #variables}, value and
-         * all, and the value it had there is handed back for the caller to
-         * put in the keychain (null when it was not a plain variable).
-         */
-        public String makeSecret(String name) {
-            String had = variables.remove(name);
-            secrets.add(name);
-            return had;
-        }
-
-        /** Makes the name a plain variable holding {@code value}, which the file will then carry. */
-        public void makePlain(String name, String value) {
-            secrets.remove(name);
-            variables.put(name, value == null ? "" : value);
-        }
-
-        /** Forgets the name altogether; true when it was a secret (the caller owes a keychain delete). */
-        public boolean forget(String name) {
-            variables.remove(name);
-            return secrets.remove(name);
-        }
     }
 
     /** The persisted root: collections, environments, and the active one. */

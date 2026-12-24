@@ -85,14 +85,23 @@ class SecretVariablesInTheFileTest {
         w.environments.add(e);
         assertThat(WorkspaceIO.toJson(w)).contains(MARKER);
 
-        assertThat(e.makeSecret("api_key")).as("the value, for the keychain").isEqualTo(MARKER);
+        // the dialog's own path: tick Secret on the row, OK
+        java.util.List<VariableEdits.Row> rows = VariableEdits.rows(e);
+        rows.get(0).secret = true;
+        VariableEdits.Plan marked = VariableEdits.plan(e, rows);
+        VariableEdits.apply(e, marked);
 
+        assertThat(marked.ops()).as("the value, for the keychain").hasSize(1);
+        assertThat(marked.ops().get(0).value()).isEqualTo(MARKER);
+        assertThat(e.variables).as("the model holds the value no more").isEmpty();
         assertThat(WorkspaceIO.toJson(w)).doesNotContain(MARKER).contains("\"secrets\"");
-        e.makePlain("api_key", MARKER);
+
+        // and back: untick, with the value the dialog fetched after the yes
+        rows = VariableEdits.rows(e);
+        rows.get(0).secret = false;
+        rows.get(0).value = MARKER;
+        VariableEdits.apply(e, VariableEdits.plan(e, rows));
         assertThat(WorkspaceIO.toJson(w)).as("unmarking writes it back").contains(MARKER).doesNotContain("\"secrets\"");
-        assertThat(e.forget("api_key")).isFalse();
-        e.secrets.add("t");
-        assertThat(e.forget("t")).as("true: the keychain owes a delete").isTrue();
     }
 
     // ---- the format version ----
