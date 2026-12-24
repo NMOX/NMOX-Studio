@@ -152,6 +152,19 @@ class DbStudioSafetyGateTest {
         assertThat(gesture.indexOf("if (session.stale())"))
                 .as("a stale grid is refused before a preview is even shown")
                 .isBetween(0, gesture.indexOf("ApplyPreviewDialog.confirm("));
+
+        int g = src.indexOf("private List<TabContent> gateAll(");
+        String gate = src.substring(g, src.indexOf("\n    private ", g + 10));
+        assertThat(gate).as("and the engine is asked when the grid is armed, off the EDT, not when Apply is pressed")
+                .contains("armed.engineWithoutTransactions(backend.engineWithoutTransactions(armed.table()));");
+
+        int strip = src.indexOf("new EditableResultsModel(session, () -> {");
+        assertThat(strip).isPositive();
+        String onChange = src.substring(strip, src.indexOf("int dirty = session.dirtyCount();", strip));
+        assertThat(onChange).as("a stale grid says so on its chip and offers neither Apply nor Revert")
+                .contains("if (session.stale())").contains("Bundle.ApplyReport_staleChip()")
+                .contains("applyButton.setEnabled(false);").contains("revertButton.setEnabled(false);")
+                .contains("return;");
     }
 
     private static int count(String text, String part) {
