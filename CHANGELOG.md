@@ -226,16 +226,16 @@ to run on a machine that has none. Ours ran on a build server.*
 - The released 3.13.4 installer was run on a Linux runner with every Java
   removed and refused to start, as reported.
 - This release's own installers were built by a dry run of the release
-  workflow before the tag and installed by the Installed boot workflow.
-  On a Linux runner with every Java removed, the `.deb` started on
-  `/opt/nmox-studio/jre` and quit cleanly. On a macOS runner the disk
-  image's app was accepted by Gatekeeper as a notarized Developer ID
-  app. The macOS boot with no Java had not been seen when this was
-  written: the lane's own check failed first (the runner's `JAVA_HOME`
-  names a JDK outside the folders the lane moves away, and macOS's
-  `java` obeys it; the lane now asks without it and names what answers),
-  and GitHub had no macOS runner to give the rerun. The result is on
-  the pull request.
+  workflow before the tag and installed by the Installed boot workflow
+  on runners with every Java removed. The Linux `.deb` started on
+  `/opt/nmox-studio/jre` and quit cleanly. The macOS disk image's app
+  was accepted by Gatekeeper as a notarized Developer ID app, started
+  on the runtime inside the app and quit cleanly. The first macOS run
+  failed in the lane's own check, not in the product: the runner's
+  `JAVA_HOME` names a JDK outside the folders the lane moves away, and
+  macOS's `java` obeys it. The lane now asks without it, as the app is
+  started, and names whatever answers. A dry run builds no Windows
+  installer, so the Windows install is proven after the tag.
 - Not seen, not run and not fixed are in ledger 147.
 
 ## [3.13.4] - 2026-12-20
