@@ -1,0 +1,130 @@
+package org.nmox.studio.rack.service;
+
+import java.io.File;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.logging.Logger;
+import org.nmox.studio.core.util.GitFacts;
+import org.nmox.studio.core.util.PlainText;
+import org.openide.util.NbBundle;
+
+/**
+ * A folder's own rack arrived at rest because nobody has trusted the
+ * folder: say so once, where it can be answered (3.15.0).
+ *
+ * <p>3.14.0 mounted an untrusted folder's saved rack with every
+ * self-starting switch off and said so in a status-line sentence. A
+ * sentence cannot be clicked, and it is gone in fifteen seconds. In a
+ * repository the git chip's notice asks the trust question at the same
+ * moment; in a folder that is not a repository (an unpacked archive, a
+ * shared drive, a download) nothing on screen asked at all, and the person
+ * was left with a rack that would not start and a Run button to discover.
+ * This is that folder's notice: it does not interrupt, it stays in the
+ * notifications list, and its click is the question the Run button asks.
+ *
+ * <p>One notice per folder per session ({@link TrustNotices}), so it
+ * names everything it can establish is waiting: the switches, the
+ * devices' version checks, and the code intelligence the editor reports
+ * for the folder ({@link TrustWaiters}), whose own notice is not shown
+ * once this one has been. It is never shown where git's notice covers the
+ * folder (a repository that waits for trust: that notice is the folder's
+ * one notice, and its grant covers the rack), and never in a
+ * documentation run, whose pictures show the product and not this
+ * machine's trust store.
+ *
+ * <p>Nothing is started to find any of this out. The decision reads the
+ * disk (a walk up for {@code .git}, the editor's bounded look), so it is
+ * made off the event thread.
+ */
+@NbBundle.Messages({
+    "# the notice when a folder that is not a waiting git repository carries a rack of its own (3.15.0); its click is the trust question",
+    "RackTrustNotice_title=This folder\u2019s rack is waiting for a trusted workspace",
+    "# {0} = the folder's name, {1} = how many switches were saved on and are off now",
+    "RackTrustNotice_detail=Nothing is started in {0} until it is trusted: switches in its rack are left off ({1}) and its devices do not check versions. Click to decide.",
+    "# {0} = the folder's name, {1} = how many switches are off, {2} = the languages whose servers wait, as the Language Servers window names them, comma-separated",
+    "RackTrustNotice_detailBoth=Nothing is started in {0} until it is trusted: switches in its rack are left off ({1}), its devices do not check versions, and there is no hover, completion or go-to-definition for {2}, whose language servers run the project\u2019s code. Click to decide."
+})
+final class RackTrustNotice {
+
+    private RackTrustNotice() {
+    }
+
+    /** Shows the folder's one notice. */
+    interface Notice {
+
+        /**
+         * @param folder the folder whose rack arrived at rest
+         * @param switchesOff how many switches were saved on and are off
+         * @param intelligence the languages whose code intelligence waits too, possibly none
+         * @param click the notice's click
+         */
+        void show(File folder, int switchesOff, List<String> intelligence, Runnable click);
+    }
+
+    /**
+     * Whether git's notice is the one for this folder: it lies in a
+     * repository, and git may not run there yet. The same two reads the
+     * git chip makes ({@code GitChip.waitsForTrust}). Tests replace it.
+     */
+    static volatile Predicate<File> gitNoticeCovers =
+            folder -> GitFacts.repoRoot(folder) != null && !WorkspaceTrust.gitMayRun(folder);
+
+    /** What else waits in the folder: the editor's answer, through {@link TrustWaiters}. Tests replace it. */
+    static volatile Function<File, List<String>> alsoWaiting = folder -> TrustWaiters.all(folder);
+
+    /**
+     * Shows the notice for {@code folder} if it is owed one.
+     *
+     * @param switchesOff how many switches the mount left off; none, and nothing arrived at rest
+     * @param trusted the trust store's answer, asked again here because a grant may have landed since the mount
+     * @param out shows the notice
+     * @param ask the trust question for a folder
+     * @return whether a notice was shown
+     */
+    static boolean announce(File folder, int switchesOff, Predicate<File> trusted, Notice out, Consumer<File> ask) {
+        if (folder == null || switchesOff <= 0 || System.getProperty("nmox.shots.dir") != null) {
+            return false;
+        }
+        if (trusted.test(folder) || gitNoticeCovers.test(folder)) {
+            return false;
+        }
+        if (!TrustNotices.firstFor(folder)) {
+            return false;
+        }
+        // asked only once the notice is certain: it reads the folder
+        List<String> intelligence = alsoWaiting.apply(folder);
+        Logger.getLogger(RackTrustNotice.class.getName()).info(
+                "the rack of " + folder + " is waiting for Workspace Trust; switches left off: " + switchesOff
+                + (intelligence.isEmpty() ? "" : ", and code intelligence for " + String.join(", ", intelligence)));
+        out.show(folder, switchesOff, intelligence, () -> ask.accept(folder));
+        return true;
+    }
+
+    /** The notice's two strings; the folder's name and the languages reach them as one line of ordinary characters. */
+    static String[] noticeText(File folder, int switchesOff, List<String> intelligence) {
+        String name = PlainText.oneLine(folder.getName(), 80);
+        String off = String.valueOf(switchesOff);
+        return new String[] {Bundle.RackTrustNotice_title(),
+            intelligence.isEmpty()
+                    ? Bundle.RackTrustNotice_detail(name, off)
+                    : Bundle.RackTrustNotice_detailBoth(name, off,
+                            PlainText.oneLine(String.join(", ", intelligence), 160))};
+    }
+
+    /** The notification itself; the folder's name is not at the head of either string, so it paints as text. */
+    static final Notice NOTICE = (folder, switchesOff, intelligence, click) ->
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                try {
+                    String[] text = noticeText(folder, switchesOff, intelligence);
+                    org.openide.awt.NotificationDisplayer.getDefault().notify(
+                            text[0],
+                            javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
+                            text[1],
+                            e -> click.run());
+                } catch (RuntimeException | LinkageError ignored) {
+                    // notifications unavailable (tests, stripped platform): the status line has spoken
+                }
+            });
+}

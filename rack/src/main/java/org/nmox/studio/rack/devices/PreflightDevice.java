@@ -95,12 +95,36 @@ public class PreflightDevice extends RackDevice {
         // a verdict is a measurement, not a service: nothing to resurrect
     }
 
+    /** The built-in devices share one trust seam, so one test switch covers every one of them. */
+    @Override
+    protected boolean askTrust(java.io.File folder) {
+        return CommandDevice.trustCheck.test(folder);
+    }
+
     private void primaryAction() {
         if (!running.compareAndSet(false, true)) {
             return; // one preflight at a time
         }
         stopRequested = false;
         List<Check> checks = PreflightPlan.forProject(projectDir());
+        // The checklist IS the project's own code: `npm test`, `cargo test`,
+        // `forge test`. Until 3.15.0 it ran with nobody asked, because this
+        // device reaches the engine's exec without CommandDevice.launch,
+        // where the question used to live. Asked once, before the first
+        // check, so a refusal reads as a refusal and not as six failed checks.
+        if (!checks.isEmpty() && !mayStartIn(projectDir())) {
+            running.set(false);
+            onEdt(() -> {
+                checklistLcd.clear();
+                checklistLcd.appendLine(UNTRUSTED, SOFT);
+                verdictLcd.setTextColor(RackStyle.LCD_AMBER);
+                verdictLcd.setText("UNVERIFIED \u2014 NEEDS TRUST");
+            });
+            // a pipeline waiting on this verdict hears that there is none
+            emit("fail", Signal.trigger(false));
+            emit("done", Signal.trigger(false));
+            return;
+        }
         onEdt(() -> {
             runningLed.setBlinking(true);
             checklistLcd.clear();

@@ -107,6 +107,9 @@ public class AnchorDevice extends CommandDevice {
         refreshVersions();
     }
 
+    /** The registry was not asked for the latest release: the folder is not trusted yet. */
+    private volatile boolean latestWaits;
+
     private void refreshVersions() {
         installedVersion = ProjectInspector.cargoLockVersion(commandDir(), "anchor-lang");
         showVersions();
@@ -114,6 +117,7 @@ public class AnchorDevice extends CommandDevice {
             return; // native-solana or non-anchor repos: version cluster stays dark
         }
         StringBuilder out = new StringBuilder();
+        latestWaits = false;
         CommandProbe.run(commandDir(),
                 List.of(org.nmox.studio.core.process.ToolLocator.resolve("cargo"),
                         "search", "anchor-lang", "--limit", "1"),
@@ -122,6 +126,12 @@ public class AnchorDevice extends CommandDevice {
                     if (code == 0 && m.find()) {
                         latestVersion = m.group(1);
                         showVersions();
+                    } else if (code == CommandProbe.NOT_TRUSTED) {
+                        // cargo was not asked: it reads the folder's own
+                        // .cargo/config.toml first. Said, where a bare "?"
+                        // read as "could not find out" (3.15.0)
+                        latestWaits = true;
+                        showVersions();
                     }
                 });
     }
@@ -129,10 +139,16 @@ public class AnchorDevice extends CommandDevice {
     private void showVersions() {
         String installed = installedVersion == null ? "?" : installedVersion;
         String latest = latestVersion == null ? "?" : latestVersion;
+        // The wait is said FIRST: this read-out holds about 25 characters and
+        // the crate's name and version already take 18 of them, so "needs
+        // trust" after the arrow would be the part the glass cuts off
+        String text = latestVersion == null && latestWaits
+                ? CommandProbe.WAITS_FOR_TRUST + " \u00b7 anchor-lang " + installed
+                : "anchor-lang " + installed + " \u2192 " + latest;
         boolean known = installedVersion != null && latestVersion != null;
         boolean current = known && installedVersion.equals(latestVersion);
         onEdt(() -> {
-            versionLcd.setText("anchor-lang " + installed + " → " + latest);
+            versionLcd.setText(text);
             currentLed.setOn(known && current);
             outdatedLed.setOn(known && !current);
         });

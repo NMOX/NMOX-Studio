@@ -1000,8 +1000,22 @@ public final class DockerPanelTopComponent extends TopComponent {
         }
     }
 
-    /** Long docker runs stream into the HARBOR output tab like any rack tool. */
+    /**
+     * Long docker runs stream into the HARBOR output tab like any rack tool.
+     *
+     * <p>Build Image and Run Container ask Workspace Trust first (3.15.0).
+     * The spawn ledger blessed them for a fixed argv, and the argv was never
+     * the question: {@code docker build .} is started IN the project folder
+     * and builds whatever {@code Dockerfile} is there, the clone's own as
+     * readily as the one Dockerize wrote, and Run Container then starts that
+     * image with a port published on this machine. The steps run in the
+     * builder and the container, not on the host, and that is a boundary
+     * the person should choose to rely on, not one chosen for them.
+     */
     private void dockerizeCommand(String... args) {
+        if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(projectDir())) {
+            return; // Keep Safe is the person's own answer; nothing was started
+        }
         List<String> cmd = new ArrayList<>();
         cmd.add("docker");
         java.util.Collections.addAll(cmd, args);

@@ -294,6 +294,17 @@ public final class WorkspaceTrust {
         return holdsHome(root, home) || trusted.test(root);
     }
 
+    /**
+     * Whether {@code folder} is the person's own home folder, or one above
+     * it: the one folder a device press does not ask about (3.15.0). It is
+     * where every blessed probe already runs, nobody else can write there,
+     * and the question itself is the hazard: a yes to "trust your home
+     * folder" trusts every clone beneath it.
+     */
+    public static boolean isHomeOrAbove(File folder) {
+        return folder != null && holdsHome(folder, System.getProperty("user.home"));
+    }
+
     /** Whether {@code root} is the home folder or one above it, on a path boundary. */
     static boolean holdsHome(File root, String home) {
         if (home == null || home.isBlank()) {

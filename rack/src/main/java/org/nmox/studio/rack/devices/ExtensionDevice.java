@@ -171,7 +171,7 @@ public final class ExtensionDevice extends RackDevice {
                 // VERITAS says the truth) — the host owns this message
                 // for every extension, Java or JSON
                 if (onLine != null) {
-                    onLine.accept("UNTRUSTED WORKSPACE — EXECUTION REFUSED");
+                    onLine.accept(UNTRUSTED);
                 }
                 if (onExit != null) {
                     onExit.accept(-1);

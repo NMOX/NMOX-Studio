@@ -960,13 +960,34 @@ public class RackService {
         return rested.patch();
     }
 
-    /** Refusals speak: switches that were saved on and are off are counted on the status line. */
+    /**
+     * Refusals speak: switches that were saved on and are off are counted on
+     * the status line, and the folder gets its notice, whose click is the
+     * trust question ({@link RackTrustNotice}: once per folder, and not
+     * where git's notice already asks). The notice is decided on the patch
+     * lane, because deciding it reads the disk.
+     */
     private static void sayArrivedAtRest(File patch, int off) {
         if (off > 0) {
             java.util.logging.Logger.getLogger(RackService.class.getName()).info(
                     "Rack patch " + patch + " mounted at rest: the folder is not trusted; switches left off: " + off);
             statusThatLingers(Bundle.RackService_arrivedAtRest(patch.getName(), String.valueOf(off)));
+            File folder = patch.getAbsoluteFile().getParentFile();
+            PATCH_RP.post(() -> RackTrustNotice.announce(folder, off, trusted, atRestNotice, RackService::askTrust));
         }
+    }
+
+    /** Shows the at-rest notice. Tests replace it. */
+    static volatile RackTrustNotice.Notice atRestNotice = RackTrustNotice.NOTICE;
+
+    /**
+     * The notice's click: the question about the folder the notice NAMED,
+     * which need not be the one aimed by the time it is clicked. A yes
+     * reaches the rack through {@link #onTrustGranted}, as a yes through
+     * any other door does.
+     */
+    private static void askTrust(File folder) {
+        WorkspaceTrust.requestTrust(folder);
     }
 
     /**

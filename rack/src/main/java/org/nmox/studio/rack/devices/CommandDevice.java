@@ -333,6 +333,39 @@ public abstract class CommandDevice extends RackDevice {
     }
 
     /**
+     * The engine's last question before a spawn, answered by this family's
+     * one seam: a command device that reaches {@code exec} without passing
+     * {@link #launch} (the git device's {@code git add -A} before a commit)
+     * is asked the same thing, about the same folder.
+     */
+    @Override
+    protected boolean mayStartIn(java.io.File workingDir) {
+        java.io.File asked = folderToTrust(workingDir);
+        return asked != null && asked.equals(projectDir()) ? trustedToLaunch() : isOwnHome(asked) || askTrust(asked);
+    }
+
+    @Override
+    protected boolean askTrust(java.io.File folder) {
+        return trustCheck.test(folder);
+    }
+
+    /**
+     * Whether this device's tool may be started in the aimed project now.
+     * It asks the person when the folder is not trusted yet, so it is called
+     * only where a launch is about to happen. The git device asks about the
+     * repository's root instead, where the configuration git honours lives.
+     *
+     * <p>A device that needs no manifest is not asked about the person's own
+     * home folder, where it ran unasked before 3.15.0 and where the question
+     * would be "trust everything beneath your home folder?". A device that
+     * needs one still asks there, as it always has.
+     */
+    protected boolean trustedToLaunch() {
+        java.io.File dir = projectDir();
+        return (!requiresProjectManifest() && isOwnHome(dir)) || trustCheck.test(dir);
+    }
+
+    /**
      * {@link #launch} with extra environment for this run only (e.g.
      * MAVEN_OPTS). Returns whether the command was actually handed to
      * the executor — false on every refusal (no command, no manifest,
@@ -366,8 +399,12 @@ public abstract class CommandDevice extends RackDevice {
             refuseLaunch(NO_MANIFEST);
             return false;
         }
-        if (requiresProjectManifest() && !trustCheck.test(projectDir())) {
-            refuseLaunch("UNTRUSTED WORKSPACE — EXECUTION REFUSED");
+        // every launch, manifest or not (3.15.0): this question was written
+        // beside the manifest check and skipped with it, so GIT, TUNNEL,
+        // VITALS, BENCH, SSH, ANVIL and a static DEVSERVER started their
+        // tool in a folder nobody trusted without asking
+        if (!trustedToLaunch()) {
+            refuseLaunch(UNTRUSTED);
             return false;
         }
         // captured per launch: a relaunch must not skew a still-running
@@ -449,8 +486,8 @@ public abstract class CommandDevice extends RackDevice {
             refuseLaunch(NO_MANIFEST);
             return;
         }
-        if (requiresProjectManifest() && !trustCheck.test(projectDir())) {
-            refuseLaunch("UNTRUSTED WORKSPACE — EXECUTION REFUSED");
+        if (!trustedToLaunch()) {
+            refuseLaunch(UNTRUSTED);
             return;
         }
         final long launchedAt = System.currentTimeMillis();

@@ -2619,13 +2619,23 @@ keeps a chord in that profile too.
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in
   device's own toggle) is left off, and the status line says how many
-  were. The
+  were. A notice says it as well, and clicking the notice asks the trust
+  question; in a repository that is the git notice, and a folder that is
+  not a repository gets one of its own. The
   file is not changed, and pressing a switch asks the trust question
-  like any other run. Devices that show "installed → latest" wait as
+  like any other run. So does every button on a device that starts a
+  program, whether or not the device needs a project file: the git
+  buttons, PREFLIGHT, a REPL's START and INSTALL, TUNNEL, BENCH, VITALS,
+  a static server, and Build Image and Run Container in the Docker
+  window. Answer **Keep Safe** and the device says
+  `UNTRUSTED WORKSPACE — EXECUTION REFUSED` and starts nothing.
+  Devices that show "installed → latest" wait as
   well, and say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the
   folder's own configuration first. Trust the folder once and all of it
-  wakes up.
+  wakes up. The NPM Explorer shows the project you opened and never the
+  folder the IDE was started from; with no project it lists your global
+  packages.
 - **Session resurrection.** The rack snapshots what's running every few
   seconds. Force-quit, crash, `kill -9` — on relaunch a toast offers to
   restart exactly the session you lost, one click.

@@ -149,6 +149,24 @@ public class ReplDevice extends RackDevice {
         refreshInstall();
     }
 
+    /**
+     * What START and INSTALL say in a folder nobody trusted (3.15.0). Both
+     * ran there unasked until then, and both are the folder's to steer: the
+     * COMMAND and the install line are saved in the folder's own
+     * {@code .nmoxrack.json}, and an interpreter reads the folder it starts
+     * in before it prints a prompt. Measured: {@code irb} ran the folder's
+     * {@code .irbrc}, {@code iex} its {@code .iex.exs}, and {@code python3
+     * -i} imported its {@code readline.py}.
+     */
+    static final String NEEDS_TRUST = UNTRUSTED + ". This folder is not trusted, so nothing was started in it:"
+            + " the command above is saved with the folder, and an interpreter reads the folder it starts in.";
+
+    /** The built-in devices share one trust seam, so one test switch covers every one of them. */
+    @Override
+    protected boolean askTrust(java.io.File folder) {
+        return CommandDevice.trustCheck.test(folder);
+    }
+
     void startRepl() {
         if (session != null && session.isAlive()) {
             return;
@@ -156,6 +174,10 @@ public class ReplDevice extends RackDevice {
         List<String> command = splitArgs(commandLcd.getText());
         if (command.isEmpty()) {
             append("Set an interpreter command first (e.g. python3).", ERR_TEXT);
+            return;
+        }
+        if (!mayStartIn(projectDir())) {
+            append(NEEDS_TRUST, ERR_TEXT);
             return;
         }
         append("$ " + String.join(" ", command), INPUT_ECHO);
@@ -261,12 +283,16 @@ public class ReplDevice extends RackDevice {
      * explicit press — not silent, not remote-sourced. See
      * {@code docs/learning-spaces.md}.
      */
-    private void runInstall() {
+    void runInstall() {
         if (!installActionAvailable()) {
             return;
         }
         List<String> command = installArgv(installLcd.getText());
         if (command.isEmpty()) {
+            return;
+        }
+        if (!mayStartIn(projectDir())) {
+            append(NEEDS_TRUST, ERR_TEXT);
             return;
         }
         installing = true;

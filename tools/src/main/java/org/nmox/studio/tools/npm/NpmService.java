@@ -67,8 +67,7 @@ public class NpmService {
             try {
                 org.nmox.studio.core.process.ProcessSupport.BoundedResult result =
                         org.nmox.studio.core.process.ProcessSupport.runBounded(
-                                List.of(NPM_COMMAND, "ls", "-g", "--depth=0", "--json"),
-                                new File(System.getProperty("user.home")),
+                                GLOBAL_LIST, globalListDir(),
                                 java.time.Duration.ofSeconds(30));
                 // timeout leaves partial (or no) stdout; the tolerant parser
                 // turns that into the empty list, matching failure behavior
@@ -77,6 +76,29 @@ public class NpmService {
                 throw new java.io.UncheckedIOException(e);
             }
         }, RP);
+    }
+
+    /**
+     * The listing's argv. {@code --no-update-notifier} is part of the
+     * question (3.15.0): without it npm follows the listing with a request
+     * to the registry for its own newest version. Measured with npm 10.9.4
+     * and 11.21.3 against a listener: {@code GET <registry>/npm}, sent
+     * because a window was opened, and with the flag nothing is sent.
+     */
+    static final List<String> GLOBAL_LIST =
+            List.of(NPM_COMMAND, "ls", "-g", "--depth=0", "--json", "--no-update-notifier");
+
+    /**
+     * Where the listing runs: the person's own home folder, never a
+     * project's and never the folder the IDE was started from. Measured in
+     * a hostile folder, {@code npm ls -g} reads none of the folder's files
+     * (global mode loads no project {@code .npmrc}); the same command
+     * WITHOUT {@code -g} read the folder's {@code .npmrc} and asked the
+     * registry it named, with a value of the environment in the address.
+     * The home folder keeps that one flag from being the whole defence.
+     */
+    static File globalListDir() {
+        return org.nmox.studio.core.process.ProcessSupport.neutralDir();
     }
 
     /**

@@ -502,6 +502,84 @@ public abstract class RackDevice extends JPanel {
     protected void markStoppedByUser() {
     }
 
+    /** What a launch that was refused for want of trust says, on the faceplate and down the line. */
+    public static final String UNTRUSTED = "UNTRUSTED WORKSPACE \u2014 EXECUTION REFUSED";
+
+    /**
+     * The Workspace Trust question every device process waits behind.
+     * Production asks the person ({@code WorkspaceTrust.requestTrust}: a
+     * folder already trusted answers without a dialog). Tests replace it.
+     */
+    static java.util.function.Predicate<File> trustQuestion =
+            org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+
+    /** Puts the trust question back to production. */
+    static void resetTrustQuestion() {
+        trustQuestion = org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+    }
+
+    /**
+     * Whether a process may be started in {@code workingDir} now (3.15.0):
+     * the last question before every device spawn, asked HERE so that no
+     * device can forget it.
+     *
+     * <p>Until 3.15.0 the question lived in {@code CommandDevice.launch},
+     * and the spawn ledger said this method was reachable only through it.
+     * It was not. PREFLIGHT ran {@code npm test} from here directly, the
+     * REPL's INSTALL ran the command its saved patch carried, the git
+     * device staged with {@code git add -A}, and a command device that
+     * needs no manifest (GIT, TUNNEL, VITALS, BENCH, a static DEVSERVER,
+     * SSH, ANVIL) skipped the question with the manifest check it was
+     * written beside. Measured at the tool level in a hostile folder:
+     * {@code npx serve} ran the folder's own {@code node_modules/.bin/serve},
+     * {@code git status} ran its {@code core.fsmonitor}, and {@code git
+     * commit} its pre-commit hook.
+     *
+     * <p>The folder asked about is the aimed project when the process starts
+     * inside it (a grant covers subfolders, and it is the folder the person
+     * was shown), and the working folder itself otherwise. The person's own
+     * home folder is not asked about ({@link #isOwnHome}).
+     */
+    protected boolean mayStartIn(File workingDir) {
+        File asked = folderToTrust(workingDir);
+        return isOwnHome(asked) || askTrust(asked);
+    }
+
+    /** Asks the person about {@code folder}. A device family with a seam of its own asks through it. */
+    protected boolean askTrust(File folder) {
+        return trustQuestion.test(folder);
+    }
+
+    /**
+     * A rack aimed at the person's home folder, with no project open, starts
+     * a REPL or a tunnel there as it always did: the question this method
+     * spares them is "trust your whole home folder?", and a yes to that
+     * trusts every clone beneath it.
+     */
+    protected static boolean isOwnHome(File folder) {
+        return org.nmox.studio.rack.service.WorkspaceTrust.isHomeOrAbove(folder);
+    }
+
+    /**
+     * The folder a launch in {@code workingDir} asks about: the aimed
+     * project, or the folder itself outside it. A rack aimed at the home
+     * folder is the exception: everything is inside home, so a launch in a
+     * folder beneath it asks about THAT folder, and home's own pass does not
+     * reach the clone a mixed-repository device found there.
+     */
+    protected final File folderToTrust(File workingDir) {
+        File aimed = projectDir();
+        if (workingDir == null || aimed == null) {
+            return workingDir == null ? aimed : workingDir;
+        }
+        String inside = aimed.getAbsolutePath();
+        String dir = workingDir.getAbsolutePath();
+        if (dir.equals(inside)) {
+            return aimed;
+        }
+        return dir.startsWith(inside + File.separator) && !isOwnHome(aimed) ? aimed : workingDir;
+    }
+
     /** Full control: extra env and an explicit working directory. */
     protected void exec(List<String> command, Map<String, String> extraEnv, File workingDir,
             Consumer<String> onLine, IntConsumer onExit) {
@@ -519,6 +597,21 @@ public abstract class RackDevice extends JPanel {
             // a queued trigger must not launch into a deleted device — and
             // a caller awaiting completion must still hear about it. No
             // launch was opened, so nothing can have superseded it.
+            onExit.finished(-1, false);
+            return;
+        }
+        if (!mayStartIn(workingDir)) {
+            // Refused BEFORE a launch is opened: the run in flight, if any,
+            // keeps the device, and nothing is read from the folder (the
+            // dotenv load below reads it). The refusal is said where this
+            // run's lines go, and the caller still hears an exit.
+            if (onLine != null) {
+                try {
+                    onLine.accept(UNTRUSTED);
+                } catch (RuntimeException ignored) {
+                    // a consumer that throws must not swallow the exit
+                }
+            }
             onExit.finished(-1, false);
             return;
         }
