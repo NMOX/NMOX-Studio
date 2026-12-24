@@ -2994,8 +2994,8 @@ public final class DbStudioTopComponent extends TopComponent {
             }
             // a cell that takes no edit where its neighbours do says why,
             // where the pointer is; null leaves the grid's own tooltip
-            String why = model.readOnlyReason(modelRow, modelColumn);
-            setToolTipText(why == null ? null : PlainText.plain(why));
+            // (PlainText.plain passes a null through)
+            setToolTipText(PlainText.plain(model.readOnlyReason(modelRow, modelColumn)));
             return this;
         }
 
