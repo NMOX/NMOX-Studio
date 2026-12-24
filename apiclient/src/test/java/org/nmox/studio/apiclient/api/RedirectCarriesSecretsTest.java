@@ -335,6 +335,12 @@ class RedirectCarriesSecretsTest {
             assertThat(got.stop()).as(type.name()).isEqualTo(Stop.CREDENTIAL);
             assertThat(otherHeard).as(type.name()).isEmpty();
         }
+        // An auth type this release does not know is never sent at all (credential() refuses it
+        // first), so no send can show this row: the decision is asked directly, to keep it true
+        // on the day such a request can be sent.
+        Request foreign = plain("GET", "/x");
+        foreign.foreignAuthType = "oauth2";
+        assertThat(ApiClient.carriesCredential(foreign, NONE, here() + "/x")).isTrue();
     }
 
     @Test
