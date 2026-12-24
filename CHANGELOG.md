@@ -39,7 +39,10 @@ to run on a machine that has none. Ours ran on a build server.*
     before it starts the installed app, proves none answers, and fails
     unless the app reports the bundled runtime as its Java home. It can
     now also install a release DRY RUN's installers from an `installed/**`
-    branch, so a launcher change is proven before its tag exists.
+    branch, so a launcher change is proven before its tag exists. A
+    dispatched Release run builds the Linux installer as well as the
+    macOS one for that purpose; Windows stays tag-only, which is what
+    keeps a dispatch from publishing (`ReleaseSigningLanesGateTest`).
   - `LauncherJavaSelectionTest` (17), `InstalledBootHasNoJavaGateTest` (4).
 - **An Intel Mac was told to right-click an app that could never start.**
   The bundled runtime is built for Apple silicon. On an Intel Mac it
