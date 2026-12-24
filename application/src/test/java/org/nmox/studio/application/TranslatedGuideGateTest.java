@@ -313,6 +313,46 @@ class TranslatedGuideGateTest {
                 .isEmpty();
     }
 
+    /**
+     * Three guides named the right-click item with a word the menu does not
+     * use (3.15.0, found when the F5 sentence was translated: Arabic said
+     * تنقيح where the menu says تصحيح, Portuguese "pontos de parada" for
+     * "pontos de interrupção", Tagalog "(mga breakpoint)" for "(breakpoints)").
+     * A reader looks for the words in bold. So the two debug doors are read
+     * from the bundle that paints the menu, for every language.
+     */
+    @Test
+    @DisplayName("the guide names Debug File and Debug in Chrome with the words the right-click menu shows")
+    void theDebugDoorsAreNamedAsTheMenuNamesThem() throws IOException {
+        Path bundles = Path.of("..", "editor", "src", "main", "resources", "org", "nmox", "studio",
+                "editor", "debug");
+        List<String> strangers = new ArrayList<>();
+        int checked = 0;
+        List<String> languages = new ArrayList<>(translatedLanguages());
+        languages.add("en");
+        for (String lang : languages) {
+            boolean english = "en".equals(lang);
+            java.util.Properties menu = new java.util.Properties();
+            try (java.io.Reader in = Files.newBufferedReader(
+                    bundles.resolve(english ? "Bundle.properties" : "Bundle_" + lang + ".properties"),
+                    StandardCharsets.UTF_8)) {
+                menu.load(in);
+            }
+            String body = read(docs().resolve(english ? "user-guide.md" : "user-guide." + lang + ".md"));
+            for (String key : List.of("nmox-debug-file", "nmox-debug-browser")) {
+                String shown = menu.getProperty(key);
+                assertThat(shown).as("%s in the %s menu bundle", key, lang).isNotBlank();
+                checked++;
+                // the guides set a typographic apostrophe where a bundle may carry a plain one
+                if (!body.contains("**" + shown + "**") && !body.contains("**" + shown.replace('\'', '’') + "**")) {
+                    strangers.add(lang + ": the menu says “" + shown + "”, the guide has no such bold name");
+                }
+            }
+        }
+        assertThat(checked).as("two doors in each of fifteen languages").isEqualTo(30);
+        assertThat(strangers).as("a bold name the reader will not find in the menu").isEmpty();
+    }
+
     @Test
     @DisplayName("no translated guide introduces a bare ASCII apostrophe")
     void apostropheLawHolds() throws IOException {
