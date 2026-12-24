@@ -1757,9 +1757,14 @@ does not read as a single UPDATE stops them all.
 something else and say nothing: `1.5` typed into an `INT` column is
 stored as 2, `26` into a `YEAR` as 2026, `10` into a `TIME` as ten
 seconds, and a trigger can change any value on its way in. Apply reads
-each edited cell back before it commits and compares it with what you
-typed; if they differ, everything is rolled back and the message says
-what the column would have held. The same value written another way is
+each edited cell back after its statement, and all of them again when the
+last statement has run, just before it commits, and compares them with
+what you typed; if one differs, everything is rolled back and the message
+says what the column would have held. The second reading is for a cell
+that a later statement of the same Apply changed, through a trigger or an
+`ON UPDATE CASCADE`. On PostgreSQL, constraints and triggers that are put
+off to the commit are run before it, and one that refuses the change is
+reported in the server's own words. The same value written another way is
 not a difference (`1.50` for 1.5, `2026-1-2` for 2026-01-02), and a
 `FLOAT` counts as right when it holds the nearest number it can. Text
 typed into a MySQL or MariaDB `ENUM` or `SET` must be the column's own
@@ -1767,14 +1772,19 @@ labels, letter case included (for a `SET`, with commas between them);
 anything else is refused before a statement runs, and the message lists
 the labels. Some kinds of column are not compared, because one value has
 many spellings there: JSON (MySQL keeps only the last of two equal keys
-in an object), and PostgreSQL's `uuid`, `inet`, `money`, `bit`, arrays,
-geometry and domains. For those Apply goes by the server's own errors
+in an object), MariaDB's `uuid` and `inet6`, and PostgreSQL's `uuid`,
+`inet`, `money`, `bit`, `bytea`, `oid`, `xml`, `tsvector`, ranges, arrays,
+geometry, domains, and types an extension adds. For those Apply goes by the server's own errors
 and by the warnings MySQL and MariaDB give when they change a value.
 **Cancel** works from the moment the button lights until Apply reports,
 a statement waiting on another session's lock included: the transaction
-is rolled back and nothing is changed. If the server does not answer the
-Cancel within about ten seconds, DB Studio stops waiting, runs nothing
-more, closes the connection and says so. Pointing DB Studio at another
+is rolled back and nothing is changed. The limit is ten seconds from the
+moment you press it, in the console and in an Apply. If the server has
+not answered the Cancel by then, or the statement has not stopped, DB
+Studio ends the connection (this takes up to a second more), runs nothing
+more and says so. An Apply that ends this way says it cannot tell whether
+anything was changed, because nobody was left to ask: run the query
+again. Pointing DB Studio at another
 project, or closing the window, while an Apply runs cancels it first and
 waits a few seconds for its report before the connection is closed.
 **A grid belongs to the connection it was read on.** Edit that
@@ -1792,10 +1802,19 @@ how a key reads, so once one has run on the connection, later in the
 same script or on its own, the grids read before it are read-only and
 ask you to run the query again. These leave a grid editable: `SELECT`
 (without `INTO`), `SHOW`, `DESCRIBE`, `EXPLAIN`, `INSERT`, `UPDATE`,
-`DELETE`, `REPLACE` and `BEGIN`, with `COMMIT` too except on PostgreSQL,
-and `ROLLBACK` on MySQL and MariaDB. DB Studio cannot see what a function
+`DELETE`, `REPLACE` and `BEGIN`, when they succeed. A statement that
+failed or was cancelled ends the grids before it whatever it was, because
+some take the whole transaction back with them (`INSERT OR ROLLBACK` on
+SQLite), and so does any statement that ends an open transaction, `COMMIT`
+and `ROLLBACK` first of all. So does a name or a text written
+with PostgreSQL's `U&"…"` or `U&'…'` escapes. DB Studio cannot see what a function
 called inside a `SELECT`, or a trigger, does: if yours changes tables or
 settings, run the query again before you edit.
+A grid knows its rows by their key and its table by its name. If a later
+`UPDATE` in the same script gives a row's key to another row, an edit goes
+to the row that has the key now; and if another connection renames the
+table and puts a different one in its place, the edit goes to the one that
+has the name now. Run the query again after either.
 Apply runs only on a connection DB Studio opened itself. A connection
 from the Services window is shared with that window and with the SQL
 editor, and either of them can end or join a transaction between two of
