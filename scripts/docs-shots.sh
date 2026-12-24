@@ -233,12 +233,18 @@ set --
 with_docs_docker() {
   env DOCKER_HOST="$DOCKER_VIEW" "$@"
 }
+# The Task Board's clock and the Standup name whoever is logged in
+# (user.name). A picture is of the product, not of the person who ran the
+# forge: fourteen languages' sprint-overview.png said "(david)" until 3.15.0.
+FORGE_USER=sam
+
 # NMOX_SHOTS_DRY=1 stops here: instead of the app, a child that prints the
 # DOCKER_HOST it was handed. DocsForgeDockerViewGateTest runs it, so the
 # rule above is executed rather than read.
 if [ "${NMOX_SHOTS_DRY:-0}" = "1" ]; then
   with_docs_docker sh -c 'echo "DOCKER_HOST=$DOCKER_HOST"'
   echo "USER_HOME=$HOME_DIR"
+  echo "USER_NAME=$FORGE_USER"
   rm -rf "$WORK" 2>/dev/null || true
   [ -n "${HOME_DIR:-}" ] && [ -f "$HOME_DIR/.nmox-docs-home" ] && rm -rf "$HOME_DIR"
   exit 0
@@ -248,6 +254,7 @@ timeout --kill-after=30 "$FORGE_TIMEOUT" \
 zsh -ilc 'exec "$@"' nmox-forge \
   "$APP" --nosplash "$@" --userdir "$UD" --cachedir "$CD" $LOCALE_OPT $STAGED_OPTS \
   -J-Duser.home="$HOME_DIR" \
+  -J-Duser.name="$FORGE_USER" \
   -J-Dnmox.shots.dir="$OUT_ABS" \
   -J-Dnmox.shots.fakerun="Run — meridian|http://localhost:3000/" \
   -J-Dplugin.manager.check.updates=false \
