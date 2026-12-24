@@ -77,6 +77,9 @@ class KvasirLcdTextTest {
                 "the file my__double__name.py",
                 "2**10 is 1024 and a**b**c is odd",
                 "x ** y ** z",
+                // marks that START inside a word open nothing, even where a closer would fit
+                "2**3** is not bold",
+                "a snake__case__ name ends there",
                 GLOB,
                 "src/" + GLOB + " and lib/**" + "/*.ts",
                 GLOB + " and **" + "/*.ts",
