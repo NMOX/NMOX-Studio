@@ -622,8 +622,8 @@ class SiteShipsTest {
      * needs no entry: its shape says it is a name.
      */
     private static final java.util.Set<String> KEPT = java.util.Set.of(
-            "Agent", "Apache", "Claude", "Components", "Gemini", "Homebrew", "Kitchen", "Linux", "Mac",
-            "Meridian", "Port", "Sink", "Windows", "curl", "tap");
+            "Agent", "Angular", "Apache", "Claude", "Components", "Gemini", "Go", "Homebrew", "Kitchen", "Linux",
+            "Mac", "Meridian", "Port", "Python", "Ruby", "Rust", "Sink", "Windows", "curl", "tap");
 
     /**
      * Capitalised words inside an English sentence that are a word of a
@@ -635,7 +635,7 @@ class SiteShipsTest {
      * A word in neither set fails the build until someone decides.
      */
     private static final java.util.Set<String> TRANSLATED = java.util.Set.of(
-            "Board", "Browser", "Check", "Day", "Edit", "My", "Open", "Output", "Oversight", "Rack", "Source",
+            "Board", "Browser", "Check", "Day", "Edit", "Interact", "My", "Open", "Output", "Oversight", "Rack", "Source",
             "Standup", "Studio", "Style", "Task", "Terminal", "Watch", "Website", "Work");
 
     /** One name one language says in its own words: which, what it says instead, and why. */
@@ -863,6 +863,30 @@ class SiteShipsTest {
             org.assertj.core.api.Assertions.assertThat(NUMERAL.matcher(meta.get(name)).results().map(r -> r.group()))
                     .as("the numbers in the head's " + name)
                     .containsExactlyInAnyOrder(Long.toString(devices), Long.toString(spaces));
+        }
+        // Three more counts were English words ("Seven tools", "Six engines",
+        // "Eleven chains") and translated words, where no numeral gate could
+        // see them. Each is a numeral now, and each is held to the thing it
+        // counts: the grid's own cells, the engines DB Studio connects to,
+        // the chains the Contract Kit scaffolds.
+        long cells = count(inside(html, "class=\"studio-grid\"", "</section>"), " role=\"listitem\"");
+        java.util.Map<String, Long> counted = new java.util.LinkedHashMap<>();
+        counted.put("site.studios.h", cells);
+        counted.put("site.studios.db", (long) org.nmox.studio.dbstudio.model.DbEngine.values().length);
+        counted.put("site.studios.contract",
+                (long) org.nmox.studio.rack.projectstudio.ContractKit.Chain.values().length);
+        org.assertj.core.api.Assertions.assertThat(cells).as("cells in the tools grid").isGreaterThan(1);
+        String[] nouns = {" tools,", " engines,", " chains,"};
+        int noun = 0;
+        for (java.util.Map.Entry<String, Long> c : counted.entrySet()) {
+            org.assertj.core.api.Assertions.assertThat(new JSONObject(source("locales/en.json")).getString(c.getKey()))
+                    .as("en " + c.getKey()).startsWith(c.getValue() + nouns[noun++]);
+            for (String locale : locales()) {
+                String said = new JSONObject(source("locales/" + locale + ".json")).getString(c.getKey());
+                org.assertj.core.api.Assertions.assertThat(NUMERAL.matcher(said).results().map(r -> r.group()))
+                        .as(locale + " " + c.getKey() + " states its count, and no other number: " + said)
+                        .containsExactly(Long.toString(c.getValue()));
+            }
         }
         // UiCountLiteralGateTest lets the page, and only the page, write
         // "N learning spaces" because every one it writes is held here
