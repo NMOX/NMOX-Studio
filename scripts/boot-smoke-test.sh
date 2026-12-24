@@ -151,6 +151,14 @@ wait "$APP_PID" 2>/dev/null && APP_EXIT=0 || APP_EXIT=$?
 [ -f "$LOG" ] || fail_with_log "no messages.log written; app did not boot far enough"
 grep -qiE "$FAILURE_RE" "$LOG" && fail_with_log "the module system reported install/enable failures"
 grep -q "Turning on modules" "$LOG" || fail_with_log "module system never started (no 'Turning on modules')"
+# NO TELEMETRY IS A PROMISE (3.14.0). The NetBeans Platform ships a module
+# that gathers usage statistics and offers to report exceptions (uihandler).
+# Its jar is in the cluster, nothing of ours depends on it, and so it stays
+# off. docs/faq.md says nothing reports usage, and this is where that is
+# held: the list of modules this boot turned on must not contain it.
+if grep -qE '^[[:space:]]+org\.netbeans\.(modules|lib)\.uihandler ' "$LOG"; then
+    fail_with_log "the platform's usage-statistics module (uihandler) was turned on; the product promises no telemetry"
+fi
 [ "$APP_EXIT" -eq 0 ] || fail_with_log "launcher exited $APP_EXIT (expected a clean shutdown)"
 
 BOOT_SECONDS=$(( $(date +%s) - BOOT_START ))

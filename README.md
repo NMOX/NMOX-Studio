@@ -18,8 +18,22 @@ brew install nmox/nmox-studio/nmox-studio
 ```
 
 Not using Homebrew? [Download the latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)
-for macOS, Windows or Linux. Every installer includes its own Java runtime,
-so there's nothing else to install ([details](#download)).
+for macOS (Apple silicon), Windows (x64) or Linux (x86-64). Every installer
+includes its own Java runtime, so there's nothing else to install
+([details](#download)).
+
+| The facts | |
+|---|---|
+| Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that |
+| Download | 197 to 278 MB by platform; 600 MB installed on macOS |
+| Memory, idle | 480 to 590 MB |
+| Network without being asked | Two GitHub requests for updates, each with an off switch |
+| AI | Off until you add your own key for Claude, ChatGPT or Gemini |
+| A folder you cloned | None of its code runs until you trust it |
+| Licence | Apache-2.0, no paid tier |
+
+Measured on release 3.13.4; how, and everything else people ask first, is
+in **[the questions page](docs/faq.md)**.
 
 **Then:** [the five-minute quickstart](docs/quickstart.md) ·
 [coming from VS Code](docs/coming-from-vscode.md) ·
@@ -50,20 +64,21 @@ processes. Destructive dialogs default to the safe button. Each law was
 paid for by a shipped bug and is enforced by a build-failing gate — and
 every refusal speaks, so nothing fails silently.
 
-**Five studios, one window.** Block Studio composes real Web Components
-from typed pieces; API Studio is Postman-shaped with security-header
-grades; DB Studio speaks six engines with bundled drivers; Contract
-Studio drives eleven smart-contract chains with no key fields anywhere;
-the Infra Designer draws DigitalOcean, Hetzner and Cloudflare on a
-Node-RED-style canvas; the **Ops Hub** is a DevOps HUD where a server
-you create materialises on a living topology, a click opens mosh or ssh
-in the IDE's Terminal, a deploy builds your Dockerfile on it (and can be
-rolled back to the image before), a container's logs and shell are a
-button each, the picture zooms and pans, and every
-link says whether it was observed, inferred or declared. Beside them: a per-project **Task Board** with
-sprints, a **source-aware Browser** whose DevTools open the element's
-source line, and a **Tests window** that lists every test before
-anything runs.
+**Five studios, one window.** Project Studio starts a project from a
+template and edits its manifest; Block Studio composes real Web
+Components from typed pieces; API Studio is Postman-shaped with
+security-header grades; DB Studio speaks six engines with bundled
+drivers; Contract Studio drives eleven smart-contract chains with no key
+fields anywhere. Beside them: the **Infra Designer** draws DigitalOcean,
+Hetzner and Cloudflare on a Node-RED-style canvas; the **Ops Hub** is a
+DevOps HUD where a server you create materialises on a living topology, a
+click opens mosh or ssh in the IDE's Terminal, a deploy builds your
+Dockerfile on it (and can be rolled back to the image before), a
+container's logs and shell are a button each, the picture zooms and pans,
+and every link says whether it was observed, inferred or declared; a
+per-project **Task Board** with sprints; a **source-aware Browser** whose
+DevTools open the element's source line; and a **Tests window** that
+lists every test before anything runs.
 
 **AI with a consent gate, not a keylogger.** **Ask KVASIR** holds a
 conversation about any selection in any language; **Edit with KVASIR**
@@ -117,7 +132,7 @@ itself across every release since v1.51.
 |---|---|
 | ![Ask KVASIR](docs/images/kvasir-explain.png) | ![Contract Studio](docs/images/contract-studio.png) |
 | ***Ask KVASIR*** *— right-click any selection, or press EXPLAIN on a failed run, and keep asking follow-ups* | ***Contract Studio + Kit*** *(⌥⌘6) — eleven chains, ABI-driven Interact, live watch, no keys ever* |
-| ![Block Studio](docs/images/tabs/block-studio.png) | ![DB Studio](docs/images/tabs/db-studio.png) |
+| ![Block Studio](docs/images/tabs/block-studio.png) | ![DB Studio](docs/images/db-studio.png) |
 | ***Block Studio*** *(⌥⌘5) — compose real Web Components from typed blocks; generate(parse(code)) is byte-exact* | ***DB Studio*** *(⌥⌘7) — six engines, bundled drivers, in-grid editing with previewed UPDATEs · **Task Board** (⌥⌘1) — per-project kanban: columns, drag/keyboard moves, WIP limits, `.nmoxtasks.json` beside the project* |
 
 | | |
@@ -125,7 +140,7 @@ itself across every release since v1.51.
 | ![Welcome screen](docs/images/tabs/workbench.png) | ![Rack rear — patch cables](docs/images/rack-rear.png) |
 | *The Welcome launchpad — start actions, recent projects, First Steps* | *Flip the rack (Tab) and patch task pipelines by cable* |
 | ![Editor](docs/images/editor.png) | ![API Studio](docs/images/api-studio.png) |
-| *An Angular template in the editor — oklch() swatches inside the style block, minimap, outline, the run in the Output* | *API Studio — a live response, graded on its security headers* |
+| *A script in the editor — its outline in the Navigator, the project tree beside it, and the page it belongs to being served (the ⇄ chip)* | *API Studio — a live response, graded on its security headers* |
 
 **The go-to studio, by audience.** *Web developers*: Emmet expansion
 (⌥⌘E) in HTML, Angular templates, and stylesheets; `class="…"`
@@ -157,10 +172,12 @@ own phosphor styling is the website, <https://nmox.github.io/NMOX-Studio/>.
 ## Download
 
 Grab **[the latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)** —
-DMG (macOS), installer (Windows), tar.gz/deb (Linux), or portable zip.
-The DMG, installer, tar.gz and deb ship with their own Java runtime —
-nothing to install. (The portable zip alone expects a Java 21+ on the
-machine.)
+DMG (macOS, Apple silicon), installer (Windows, x64), tar.gz/deb (Linux,
+x86-64), or portable zip. The DMG, installer, tar.gz and deb ship with
+their own Java runtime — nothing to install. The portable zip alone
+expects a Java 21+ on the machine, and it is the one to use on an Intel
+Mac or an arm64 Linux machine (not tested on every release; the built-in
+Browser needs JavaFX in that Java).
 
 > **Windows note:** the installer is not yet signed, so SmartScreen will
 > say *Windows protected your PC* the first time: click **More info**, then
@@ -199,7 +216,8 @@ the quarantine attribute. Update later with
 The IDE updates itself in-app: **Tools ▸ Plugins ▸ Updates** offers the
 product modules of any newer release, fed from the latest GitHub
 release's update catalog — it has done so across every release since
-v1.51.0. Once a day the studio quietly checks GitHub for a newer release
+v1.51.0. The bundled Java runtime and the platform underneath change only
+when a newer release is installed over the old one (or `brew upgrade`). Once a day the studio quietly checks GitHub for a newer release
 and mentions it exactly once; dev builds never check, offline never
 nags, one preference turns it off. **Help ▸ What's New…** shows the
 release notes bundled in the build — and, once, on the first boot after
