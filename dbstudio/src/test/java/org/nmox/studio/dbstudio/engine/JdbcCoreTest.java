@@ -235,6 +235,14 @@ class JdbcCoreTest {
 
             assertThat(JdbcCore.tableNamesAreExact(answering(sqlite, sql -> "SELECT 1"))).isEqualTo(Answer.YES);
             assertThat(JdbcCore.tableNamesAreExact(answering(sqlite, sql -> "SELECT 0"))).isEqualTo(Answer.NO);
+
+            // half a composite key described as the whole one would address more rows than one
+            String shown = "SELECT 'a' AS Field, 'int' AS Type, 'NO' AS \"Null\", 'PRI' AS \"Key\""
+                    + " UNION ALL SELECT 'b', 'int', 'NO', ";
+            TableInfo acct = new TableInfo("db", "", "acct", "TABLE");
+            assertThat(JdbcCore.showColumns(answering(sqlite, sql -> shown + "NULL"), acct)).isEmpty();
+            assertThat(JdbcCore.showColumns(answering(sqlite, sql -> shown + "''"), acct))
+                    .extracting(org.nmox.studio.dbstudio.model.ColumnInfo::primaryKey).containsExactly(true, false);
         }
     }
 

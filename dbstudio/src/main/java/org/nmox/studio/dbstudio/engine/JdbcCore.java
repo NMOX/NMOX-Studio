@@ -1079,13 +1079,20 @@ final class JdbcCore {
     }
 
     /** The columns a query on the name sees, from {@code SHOW COLUMNS}. */
-    private static List<ColumnInfo> showColumns(Connection connection, TableInfo table) {
+    static List<ColumnInfo> showColumns(Connection connection, TableInfo table) {
         List<ColumnInfo> columns = new ArrayList<>();
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SHOW COLUMNS FROM " + mySqlName(table))) {
             while (rs.next() && columns.size() < MAX_COLUMNS) {
+                String key = rs.getString("Key");
+                if (key == null) {
+                    // the server writes '' for a column in no key; NULL is no
+                    // answer, and half a key read as the whole one addresses
+                    // more rows than one: no description instead
+                    return new ArrayList<>();
+                }
                 columns.add(shownColumn(rs.getString("Field"), rs.getString("Type"),
-                        rs.getString("Null"), rs.getString("Key")));
+                        rs.getString("Null"), key));
             }
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.WARNING, "SHOW COLUMNS failed for " + table.name(), e);
