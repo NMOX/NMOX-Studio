@@ -90,6 +90,137 @@ public interface DbBackend extends AutoCloseable {
     }
 
     /**
+     * Runs the statements of one in-grid Apply so that every one of them
+     * changes exactly one row, or nothing is changed: one transaction for
+     * all of them, committed only when each came back with a count of 1,
+     * otherwise rolled back and refused in words (see {@link JdbcApply},
+     * which holds the rule and its limits). The connection is left as it
+     * was found. Like every method here it throws nothing; never call it
+     * from the EDT.
+     *
+     * <p>Only the JDBC backends have in-grid edits. The edit gate arms no
+     * grid for a document engine, so the default refuses; MongoDB and
+     * CouchDB have no cell edit to hold to this rule.
+     *
+     * @param table                      the table the statements write to
+     *                                   ({@link EditSession#table})
+     * @param statements                 exactly the statements the preview
+     *                                   showed, in order
+     * @param readBacks                  for each of them, in the same order,
+     *                                   the question whether its row then
+     *                                   holds what was typed
+     *                                   ({@link ReadBack}), asked before the
+     *                                   commit; null where there is none
+     * @param writtenForBackslashEscapes how the statements' string literals
+     *                                   were written: the answer
+     *                                   {@link #backslashEscapes()} gave
+     *                                   when the grid was armed
+     * @param cancelled                  true once Cancel has been asked for
+     *                                   THIS Apply, at any moment since its
+     *                                   button was enabled
+     *                                   ({@link ApplyTicket#cancelled}). It
+     *                                   is asked before every statement and
+     *                                   before the commit; {@link #cancel()}
+     *                                   still interrupts the statement in
+     *                                   flight
+     * @param readOn                     the session the grid was read on
+     *                                   ({@link QueryResult#session}). The
+     *                                   statements run on that session or
+     *                                   not at all: when it is no longer
+     *                                   this backend's, the answer is
+     *                                   {@link ApplyOutcome.State#SESSION_GONE}
+     *                                   and nothing dials
+     */
+    default ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
+        return ApplyOutcome.nothingChanged(Bundle.EditGate_documentEngine());
+    }
+
+    /**
+     * The identity of the connection this backend speaks through right
+     * now ({@link SessionIds}): a new one each time it connects,
+     * {@link SessionIds#NONE} while it has none. Every result carries the
+     * one it was read on, and a grid is armed, and applied, only on that
+     * one. Like {@link #isOpen()} it answers at once and never waits on
+     * the monitor a running command holds.
+     */
+    long session();
+
+    /**
+     * Whether the connection {@code readOn} was read on is still this one,
+     * and the number has moved on because a console statement ran that may
+     * have changed what a table name or a value means
+     * ({@link LaterStatements}). It decides the sentence, not the refusal:
+     * a number that is not {@link #session()} is not edited either way.
+     */
+    default boolean movedOnFrom(long readOn) {
+        return false;
+    }
+
+    /**
+     * True when the connection is not DB Studio's own: a Services
+     * connection is the platform's one {@code java.sql.Connection}, and
+     * the SQL editor and the platform's data grid run statements on it
+     * without this backend's monitor. A grid on such a connection is
+     * read-only for in-grid edits, and the edit gate says why.
+     */
+    default boolean sharesConnection() {
+        return false;
+    }
+
+    /**
+     * PostgreSQL only: the name of a rule that runs INSTEAD of an UPDATE
+     * on the table, {@code ""} when it has none (and on every other
+     * engine), null when the catalog would not say. Asked by the edit
+     * gate when it arms a grid; one bounded read, off the EDT.
+     */
+    default String insteadOfUpdateRule(TableInfo table) {
+        return "";
+    }
+
+    /**
+     * Why the text this session shows and sends may not be the text the
+     * tables store ({@link SessionCharset}), as the edit gate's sentence;
+     * null when it is. Only MySQL and MariaDB have the question at the
+     * time a grid is armed; Apply asks it again before it runs. One round
+     * trip; never call from the EDT.
+     */
+    default String charsetReason() {
+        return null;
+    }
+
+    /**
+     * Whether this server tells two tables apart by letter case alone
+     * (MySQL and MariaDB with {@code lower_case_table_names=0}). True
+     * when it would not say: two names that differ are then two names.
+     * Asked of those two only, once per session.
+     */
+    default boolean tableNamesAreExact() {
+        return true;
+    }
+
+    /**
+     * SQLite only: the kinds of value a column holds when it holds more
+     * than one ("integer, text"), {@code ""} when it holds one, null when
+     * that could not be read. See {@code JdbcCore.storedKinds}.
+     */
+    default String storedKinds(TableInfo table, String column) {
+        return "";
+    }
+
+    /**
+     * What Apply can promise about undoing a refused edit of this table
+     * ({@link Undo}): everything, nothing (MySQL's and MariaDB's MyISAM,
+     * MEMORY, Aria …), or that it cannot say, because the table's storage
+     * engine could not be read. The preview has to say which BEFORE the
+     * user presses Apply, so the window asks when it arms the grid. Off
+     * the EDT, like every backend call.
+     */
+    default Undo undo(TableInfo table) {
+        return Undo.WHOLE;
+    }
+
+    /**
      * Executes console input — a SQL script, a MongoDB command
      * document, or a Mango query — and returns one {@link QueryResult}
      * per executed statement (document backends always execute exactly
@@ -103,12 +234,54 @@ public interface DbBackend extends AutoCloseable {
     List<QueryResult> runConsole(String text, int rowLimit);
 
     /**
+     * The same for a caller that remembers its Cancel
+     * ({@link ApplyTicket#cancelled}): pressed while the connection was
+     * still being opened, {@link #cancel()} finds no statement, and the
+     * statement then ran all the same (sixth review of 3.14: an UPDATE).
+     * Once {@code cancelled} answers true nothing more is sent, and the
+     * last result says so.
+     */
+    default List<QueryResult> runConsole(String text, int rowLimit, java.util.function.BooleanSupplier cancelled) {
+        return cancelled.getAsBoolean()
+                ? List.of(JdbcCore.errorResult(text, 0, Bundle.JdbcCore_cancelledBefore())) : runConsole(text, rowLimit);
+    }
+
+    /**
      * Best-effort cancellation of the statement currently executing in
      * {@link #runConsole}; a no-op when idle (and on backends that
      * cannot cancel — see their javadoc). Safe to call from any thread
-     * while runConsole is blocked.
+     * while runConsole is blocked. On DB Studio's own JDBC connections it
+     * ends a connect, a listing and a question of the edit gate as well,
+     * at the latest ten seconds after the press. A Services connection is
+     * not DB Studio's to abort, and a document engine's Cancel knows its
+     * console command only: the window offers none for their listings.
      */
     void cancel();
+
+    /** Several calls that are one piece of work to whoever presses Cancel; see {@link #working()}. */
+    interface Work extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    /**
+     * Begins such a piece: a Run and the edit gate's questions after it,
+     * a connect and the listing after it. A {@link #cancel()} pressed at
+     * any moment until it is closed holds for all of it.
+     */
+    default Work working() {
+        return () -> { };
+    }
+
+    /**
+     * Why this backend gave up its connection when it was no statement of
+     * the user's that could say so: a listing or a question that was not
+     * answered within the limit of a Cancel. Null when it did not; asked
+     * once.
+     */
+    default String gaveUp() {
+        return null;
+    }
 
     /**
      * The one place engine dispatch happens: SQL engines get the JDBC

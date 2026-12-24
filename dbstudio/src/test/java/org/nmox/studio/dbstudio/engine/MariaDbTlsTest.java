@@ -66,6 +66,8 @@ class MariaDbTlsTest {
                     .isEqualTo(org.mariadb.jdbc.export.SslMode.VERIFY_FULL);
             // the connect timeout the URL always carried is still there
             assertThat(org.mariadb.jdbc.Configuration.parse(plain).connectTimeout()).isEqualTo(5000);
+            // and the one the connection of a Cancel lives by; open() lifts it for the user's statements
+            assertThat(org.mariadb.jdbc.Configuration.parse(plain).socketTimeout()).isEqualTo(10_000);
         }
         // the other JDBC engines are untouched by a MariaDB-driver option
         assertThat(DbClient.connectionUrl(spec(DbEngine.POSTGRES, 5432, true))).doesNotContain("sslMode");

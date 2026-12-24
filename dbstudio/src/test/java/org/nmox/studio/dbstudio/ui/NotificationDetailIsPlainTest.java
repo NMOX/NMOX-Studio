@@ -25,8 +25,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code XMLUtil.toElementContent}, which throws for a control character.
  * The notification that is handed a caller's text ({@code balloon}, whose
  * detail is a variable and not a bundle sentence) therefore gives its
- * detail to {@code PlainText.plain} and its title to
- * {@code PlainText.oneLine}; the others begin with the product's own words.
+ * detail to {@code PlainText.plain}, or shows it in a {@link BalloonText},
+ * which is a text area and reads no markup; its title goes to
+ * {@code PlainText.oneLine}. The others begin with the product's own words.
  */
 class NotificationDetailIsPlainTest {
 
@@ -49,7 +50,7 @@ class NotificationDetailIsPlainTest {
                     if (args.matches("(?s).*\\b(detail|error|openError|message)\\b.*")) {
                         seen++;
                         assertThat(args).as("the detail of the notification in %s is a driver's or a file's text", file)
-                                .contains("PlainText.plain(detail)");
+                                .containsAnyOf("PlainText.plain(detail)", "balloonText(detail), balloonText(detail)");
                     }
                     if (args.matches("(?s).*\\btitle\\b.*")) {
                         assertThat(args).as("the title of the notification in %s may carry a name from disk", file)
@@ -59,6 +60,19 @@ class NotificationDetailIsPlainTest {
             }
         }
         assertThat(seen).as("the population is not empty: the balloon is still there to be held").isPositive();
+    }
+
+    @Test
+    @DisplayName("the wrapped detail is a text area, so a text that begins <html> has no markup view")
+    void theWrappedDetailReadsNoMarkup() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JTextArea shown = new BalloonText("<html><b>FATAL</b>");
+            assertThat(shown.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey)).isNull();
+            assertThat(shown.getText()).isEqualTo("<html><b>FATAL</b>");
+        });
+        String source = Files.readString(Path.of("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
+                StandardCharsets.UTF_8);
+        assertThat(source).as("what balloonText makes").contains("new BalloonText(detail == null ? \"\" : detail)");
     }
 
     @Test

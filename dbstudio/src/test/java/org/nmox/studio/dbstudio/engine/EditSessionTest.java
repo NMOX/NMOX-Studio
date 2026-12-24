@@ -217,6 +217,221 @@ class EditSessionTest {
                 .isFalse(); // not a real table column
     }
 
+    /** A backend that records what Apply handed it and answers as told. */
+    private static final class Recording implements DbBackend {
+        final java.util.List<String> log = new java.util.ArrayList<>();
+        ApplyOutcome answer;
+
+        @Override
+        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
+                boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
+            appliedOn = readOn;
+            log.add(table.name() + " | " + writtenForBackslashEscapes + " | " + String.join(" ", statements));
+            cancelledWhenAsked = cancelled.getAsBoolean();
+            return answer;
+        }
+
+        boolean cancelledWhenAsked;
+        long appliedOn;
+
+        @Override
+        public long session() {
+            return 1;
+        }
+
+        @Override
+        public org.nmox.studio.dbstudio.model.ConnectionSpec spec() {
+            return null;
+        }
+
+        @Override
+        public String test() {
+            return null;
+        }
+
+        @Override
+        public String open() {
+            return null;
+        }
+
+        @Override
+        public boolean isOpen() {
+            return true;
+        }
+
+        @Override
+        public void close() {
+        }
+
+        @Override
+        public List<TableInfo> listContainers() {
+            return List.of();
+        }
+
+        @Override
+        public List<ColumnInfo> columns(TableInfo container) {
+            return List.of();
+        }
+
+        @Override
+        public List<QueryResult> runConsole(String text, int rowLimit) {
+            throw new AssertionError("Apply never goes through the console path");
+        }
+
+        @Override
+        public void cancel() {
+        }
+    }
+
+    @Test
+    @DisplayName("Apply hands the backend exactly the statements that were shown, with the table and the mode they were written for")
+    void applyRunsWhatWasShown() {
+        EditSession session = session();
+        session.edit(0, 1, "C:\\ada");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        Recording backend = new Recording();
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+
+        assertThat(session.applyTo(backend, shown).applied()).isTrue();
+
+        assertThat(backend.log).containsExactly(
+                "users | true | UPDATE `users` SET `name` = 'C:\\\\ada' WHERE `id` = 1;");
+        assertThat(session.statements(DbEngine.MARIADB)).as("an Apply that went through rewrites nothing")
+                .isEqualTo(shown);
+    }
+
+    @Test
+    @DisplayName("after a backslash mode that crossed, the edits are kept and the next preview shows the statement rewritten with no backslash in a literal")
+    void aModeCrossingRewritesTheNextPreview() {
+        EditSession session = session();
+        session.edit(0, 1, "C:\\ada");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        assertThat(shown).containsExactly("UPDATE `users` SET `name` = 'C:\\\\ada' WHERE `id` = 1;");
+        Recording backend = new Recording();
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.REWRITE_NEEDED, "the mode changed");
+
+        ApplyOutcome refused = session.applyTo(backend, shown);
+
+        assertThat(refused.applied()).isFalse();
+        assertThat(session.dirtyCount()).as("the edit is kept").isEqualTo(1);
+        List<String> rewritten = session.statements(DbEngine.MARIADB);
+        assertThat(rewritten).as("what the next preview shows, and what the next Apply runs").containsExactly(
+                "UPDATE `users` SET `name` = CONCAT('C:', CHAR(92 USING utf8mb4), 'ada') WHERE `id` = 1;");
+
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+        session.applyTo(backend, rewritten);
+        assertThat(backend.log.get(1)).as("and it is handed over as written for no escapes")
+                .isEqualTo("users | false | " + rewritten.get(0));
+    }
+
+    @Test
+    @DisplayName("a refusal that is not about the mode leaves the statements as they were")
+    void anOrdinaryRefusalRewritesNothing() {
+        EditSession session = session();
+        session.edit(0, 1, "C:\\ada");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        Recording backend = new Recording();
+        backend.answer = ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows.");
+
+        session.applyTo(backend, shown);
+
+        assertThat(session.statements(DbEngine.MARIADB)).isEqualTo(shown);
+        assertThat(session.dirtyCount()).isEqualTo(1);
+        assertThat(session.stale()).as("nothing was changed: the grid still shows the table").isFalse();
+        assertThat(session.editableColumn(1)).isTrue();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = ApplyOutcome.State.class,
+            names = {"NOT_UNDONE", "CANNOT_TELL"})
+    @DisplayName("after an Apply that may have changed the table without applying the edits, the grid is stale: no more edits, and no second Apply")
+    void anApplyThatMayHaveChangedTheTableLeavesTheGridStale(ApplyOutcome.State state) {
+        EditSession session = session();
+        session.edit(0, 1, "ada lovelace");
+        session.edit(1, 1, "grace hopper");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        Recording backend = new Recording();
+        backend.answer = new ApplyOutcome(state, "statement 1 was kept, statement 2 was refused");
+        assertThat(session.stale()).isFalse();
+
+        assertThat(session.applyTo(backend, shown).state()).isEqualTo(state);
+
+        // measured on MyISAM (3.14 review): row 1 was changed, and "fix and retry" would have
+        // re-run its UPDATE against original values that are no longer the table's
+        assertThat(session.stale()).isTrue();
+        assertThat(session.editableColumn(1)).as("a grid that no longer shows the table takes no more edits")
+                .isFalse();
+        assertThat(session.dirtyCount()).as("what was typed is still shown").isEqualTo(2);
+
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+        ApplyOutcome again = session.applyTo(backend, shown);
+        assertThat(again.state()).as("a second Apply from the stale grid runs nothing")
+                .isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+        assertThat(again.message()).isEqualTo("DB Studio cannot tell whether anything was changed."
+                + " Re-run the query to see the table as it is.");
+        assertThat(backend.log).as("the backend was asked once, the first time").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a grid is applied on the session that read it, and once that one is gone it takes no edits and runs nothing")
+    void aGridBelongsToTheSessionThatReadIt() {
+        QueryResult read = new QueryResult(List.of("id", "name"), List.of(List.of("1", "ada")), 1, -1, false, 1, null,
+                "x").onSession(42);
+        String gone = "This grid was read on a connection that has since been closed or changed, so nothing was run."
+                + " Re-run the query to edit.";
+        Recording backend = new Recording();
+
+        EditSession session = new EditSession(read, USERS, COLUMNS);
+        session.edit(0, 1, "grace");
+        List<String> shown = session.statements(DbEngine.SQLITE);
+        backend.answer = ApplyOutcome.nothingChanged("refused");
+        session.applyTo(backend, shown);
+        assertThat(backend.appliedOn).as("the backend is told which session").isEqualTo(42);
+        assertThat(session.stale()).isFalse();
+
+        backend.answer = ApplyOutcome.nothingChanged("refused.").andSessionEnded("Closed.");
+        assertThat(session.applyTo(backend, shown).message()).isEqualTo("refused. Closed.");
+        assertThat(session.stale()).as("the backend closed the connection afterwards").isTrue();
+        assertThat(session.tableUnknown()).as("which says nothing about the table").isFalse();
+        assertThat(session.editableColumn(1)).isFalse();
+        int asked = backend.log.size();
+        assertThat(session.applyTo(backend, shown)).isEqualTo(ApplyOutcome.sessionGone(gone));
+        assertThat(backend.log).as("and nothing more is sent anywhere").hasSize(asked);
+
+        EditSession told = new EditSession(read, USERS, COLUMNS);
+        told.connectionGone(); // the window's word
+        assertThat(told.applyTo(backend, shown)).isEqualTo(ApplyOutcome.sessionGone(gone));
+        assertThat(backend.log).hasSize(asked);
+
+        EditSession orphan = new EditSession(read, USERS, COLUMNS);
+        assertThat(orphan.applyTo(null, shown)).as("no backend is a session that is gone")
+                .isEqualTo(ApplyOutcome.sessionGone(gone));
+        assertThat(orphan.stale()).isTrue();
+
+        EditSession refused = new EditSession(read, USERS, COLUMNS);
+        backend.answer = ApplyOutcome.sessionGone(gone);
+        refused.applyTo(backend, shown);
+        assertThat(refused.stale()).as("the backend found another session in its place").isTrue();
+    }
+
+    @Test
+    @DisplayName("the session carries what the backend said of the table's engine to the preview, and says nothing until told")
+    void theEngineWithoutTransactionsReachesThePreview() {
+        EditSession session = session();
+        assertThat(session.undo()).isEqualTo(Undo.WHOLE);
+
+        session.undo(new Undo(Undo.Promise.NONE, "MyISAM"));
+
+        assertThat(session.undo()).isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
+        assertThat(Undo.of(new JdbcCore.TableEngine("InnoDB", Answer.YES))).isEqualTo(Undo.WHOLE);
+        assertThat(Undo.of(new JdbcCore.TableEngine("MEMORY", Answer.NO)))
+                .isEqualTo(new Undo(Undo.Promise.NONE, "MEMORY"));
+        assertThat(Undo.of(JdbcCore.TableEngine.UNREAD).promise()).isEqualTo(Undo.Promise.UNKNOWN);
+        assertThat(new ApplyOutcome(ApplyOutcome.State.NOTHING_CHANGED, "").tableMayHaveChanged()).isFalse();
+        assertThat(new ApplyOutcome(ApplyOutcome.State.REWRITE_NEEDED, "").tableMayHaveChanged()).isFalse();
+        assertThat(new ApplyOutcome(ApplyOutcome.State.APPLIED, "").tableMayHaveChanged()).isFalse();
+    }
+
     @Test
     @DisplayName("Grid accessors mirror the result")
     void accessors() {

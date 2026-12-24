@@ -139,8 +139,24 @@ public final class CouchBackend implements DbBackend {
     @Override
     public String open() {
         String error = test();
+        if (error == null && !open) {
+            session = SessionIds.next();
+        }
         open = error == null;
         return error;
+    }
+
+    /** The last {@link #open()} that found the backend closed ({@link SessionIds}). */
+    private volatile long session = SessionIds.NONE;
+
+    /**
+     * See {@link DbBackend#session()}. HTTP holds nothing open, so this
+     * is the stretch between one {@link #open()} and the next
+     * {@link #close()} (or an open that failed).
+     */
+    @Override
+    public long session() {
+        return open ? session : SessionIds.NONE;
     }
 
     /** True when the last {@link #open()} succeeded and {@link #close()} hasn't run since. */
@@ -217,10 +233,20 @@ public final class CouchBackend implements DbBackend {
      */
     @Override
     public List<QueryResult> runConsole(String text, int rowLimit) {
+        return runConsole(text, rowLimit, () -> false);
+    }
+
+    /** See {@link DbBackend#runConsole(String, int, java.util.function.BooleanSupplier)}. */
+    @Override
+    public List<QueryResult> runConsole(String text, int rowLimit, java.util.function.BooleanSupplier cancelled) {
         cancelRequested = false; // a Cancel belongs to the run it was pressed during
         consoleRunning = true;
+        if (cancelled.getAsBoolean()) {
+            cancelRequested = true; // pressed for this run before cancel() could see it running
+        }
         try {
-            return runConsoleNow(text, rowLimit);
+            long readOn = session();
+            return runConsoleNow(text, rowLimit).stream().map(r -> r.onSession(readOn)).toList();
         } finally {
             consoleRunning = false;
             cancelRequested = false;

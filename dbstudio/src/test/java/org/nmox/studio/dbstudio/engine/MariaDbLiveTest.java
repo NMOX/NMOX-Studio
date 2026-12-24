@@ -9,7 +9,8 @@ import org.nmox.studio.dbstudio.model.DbEngine;
  * throwaway container:
  * {@code docker run --rm -p 127.0.0.1:53306:3306 -e MARIADB_ROOT_PASSWORD=…
  * -e MARIADB_DATABASE=nmox_live mariadb:11}, then
- * {@code -Dnmox.maria.live=127.0.0.1:53306 -Dnmox.maria.live.password=…}.
+ * {@code -Dnmox.maria.live=127.0.0.1:53306 -Dnmox.live.passwordFile=…}
+ * (see {@link LivePassword}).
  *
  * <p>First run: 3.13.3, against MariaDB 11.8.
  */

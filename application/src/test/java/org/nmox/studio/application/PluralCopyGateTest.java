@@ -116,6 +116,10 @@ class PluralCopyGateTest {
                 "VERB: {1} is the catalog KEY — that key formats with different arguments");
         m.put("CheckMarkdownLinksAction_findingOutside",
                 "VERB: {0} is the link as written — that link points outside the project");
+        m.put("JdbcApply_readsBack",
+                "VERB: {2} is a column's name — that column reads back as the value");
+        m.put("JdbcApply_readsBackKept",
+                "VERB: {2} is a column's name — that column reads back as the value");
         m.put("LanguageServerHealth_needsProject",
                 "VERB: {0} is the server's package name — it installs into the project");
         m.put("LanguageServersPanel_needsProject",
@@ -160,16 +164,6 @@ class PluralCopyGateTest {
 
         m.put("TerminalDoor_logsTitle",
                 "NOT A COUNT: {0} is the container's NAME — a Terminal tab titled \"shop-web logs\"");
-        // the three KVASIR consent dialogs end "<what happens to the key> This
-        // choice is remembered": the argument is a whole SENTENCE about the
-        // key (KvasirConsent.keyLine: it authenticates the request, or none
-        // is sent to a model server that has none), and "This" opens the next one
-        m.put("KvasirConsent_failureMessage",
-                "NOT A COUNT: {5} is the sentence about the API key, and \"This choice\" starts the next");
-        m.put("KvasirConsent_kindMessage",
-                "NOT A COUNT: {2} is the sentence about the API key, and \"This choice\" starts the next");
-        m.put("KvasirConsent_codeMessage",
-                "NOT A COUNT: {4} is the sentence about the API key, and \"This choice\" starts the next");
 
         // CONSTANT / OVER A CAP — the number is a fixed ceiling or is past
         // one by construction, so it can never read "1".
@@ -261,7 +255,8 @@ class PluralCopyGateTest {
         for (Message m : messages) {
             for (int[] hit : countedPlurals(m.value())) {
                 String word = m.value().substring(hit[1], hit[2]);
-                if (NEVER_PLURAL.contains(word)) {
+                // "{0} This grid…" begins a sentence with the same word
+                if (NEVER_PLURAL.contains(word.toLowerCase(java.util.Locale.ROOT))) {
                     continue;
                 }
                 if (m.key().endsWith("Many")

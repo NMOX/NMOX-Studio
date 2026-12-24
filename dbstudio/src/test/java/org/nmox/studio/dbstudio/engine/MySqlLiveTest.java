@@ -10,7 +10,8 @@ import org.nmox.studio.dbstudio.model.DbEngine;
  * throwaway container:
  * {@code docker run --rm -p 127.0.0.1:53307:3306 -e MYSQL_ROOT_PASSWORD=…
  * -e MYSQL_DATABASE=nmox_live mysql:8.4}, then
- * {@code -Dnmox.mysql.live=127.0.0.1:53307 -Dnmox.mysql.live.password=…}.
+ * {@code -Dnmox.mysql.live=127.0.0.1:53307 -Dnmox.live.passwordFile=…}
+ * (see {@link LivePassword}).
  *
  * <p>First run: 3.13.4, against MySQL 8.4.
  */

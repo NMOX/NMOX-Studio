@@ -152,6 +152,32 @@ class UpdateBuilderTargetTest {
     }
 
     @Test
+    @DisplayName("PostgreSQL: the UPDATE addresses the row by the key column of exactly that name, and writes the column of exactly that name; a label that matches only without case is refused")
+    void postgresNamesAreExact() {
+        // the second review's PgCase: "ID" is the key, "id" is an ordinary column beside it
+        List<ColumnInfo> twins = List.of(
+                new ColumnInfo("ID", "int4", 10, false, true),
+                new ColumnInfo("id", "int4", 10, true, false),
+                new ColumnInfo("Note", "text", 0, true, false),
+                new ColumnInfo("note", "text", 0, true, false));
+        List<String> grid = List.of("ID", "id", "Note", "note");
+        List<String> row = Arrays.asList("1", "2", "upper", "lower");
+
+        assertThat(UpdateBuilder.update(DbEngine.POSTGRES, USERS, twins, grid, row, Map.of(3, "edited"), true))
+                .as("the key is the cell under \"ID\", which holds 1; never the 2 under \"id\"")
+                .isEqualTo("UPDATE \"users\" SET \"note\" = 'edited' WHERE \"ID\" = 1;");
+        assertThat(UpdateBuilder.update(DbEngine.POSTGRES, USERS, twins, grid, row, Map.of(2, "edited"), true))
+                .isEqualTo("UPDATE \"users\" SET \"Note\" = 'edited' WHERE \"ID\" = 1;");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> UpdateBuilder.update(DbEngine.POSTGRES, USERS,
+                columns(), List.of("ID", "name", "bio"), ROW, Map.of(2, "x"), true))
+                .as("the key column id is not in a grid that shows \"ID\"")
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(UpdateBuilder.update(DbEngine.MARIADB, USERS, columns(), List.of("ID", "name", "bio"), ROW,
+                Map.of(2, "x"), true)).as("MariaDB's column names have no case")
+                .isEqualTo("UPDATE `users` SET `bio` = 'x' WHERE `id` = 7;");
+    }
+
+    @Test
     @DisplayName("An edit session carries the mode it was armed with into its statements")
     void theSessionCarriesTheMode() {
         QueryResult grid = new QueryResult(GRID, List.of(ROW), 1, -1, false, 1, null, "SELECT * FROM users");

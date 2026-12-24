@@ -35,6 +35,13 @@ import java.util.List;
  *                    driver reported it for this result, or null when
  *                    it named none, named more than one, or this is not
  *                    a JDBC result (see {@link TableOrigin})
+ * @param marks       which cells are not the value the table stores (SQL
+ *                    NULL, binary, text cut short), said by the code that
+ *                    made them; never null
+ * @param session     the connection the statement ran on
+ *                    ({@link DbBackend#session()}); {@link SessionIds#NONE}
+ *                    for a result nobody has said that of. A grid is
+ *                    edited only through the connection it was read on
  */
 public record QueryResult(
         List<String> columnNames,
@@ -45,11 +52,36 @@ public record QueryResult(
         long elapsedMs,
         String error,
         String statement,
-        TableOrigin origin) {
+        TableOrigin origin,
+        CellMarks marks,
+        long session) {
 
     public QueryResult {
         columnNames = List.copyOf(columnNames);
         rows = List.copyOf(rows);
+        marks = marks == null ? CellMarks.NONE : marks;
+    }
+
+    /** A result nobody has said the session of. */
+    public QueryResult(List<String> columnNames, List<List<String>> rows, int rowCount,
+            int updateCount, boolean truncated, long elapsedMs, String error, String statement,
+            TableOrigin origin, CellMarks marks) {
+        this(columnNames, rows, rowCount, updateCount, truncated, elapsedMs, error, statement, origin,
+                marks, SessionIds.NONE);
+    }
+
+    /** A result every cell of which is its value. */
+    public QueryResult(List<String> columnNames, List<List<String>> rows, int rowCount,
+            int updateCount, boolean truncated, long elapsedMs, String error, String statement,
+            TableOrigin origin) {
+        this(columnNames, rows, rowCount, updateCount, truncated, elapsedMs, error, statement, origin,
+                CellMarks.NONE);
+    }
+
+    /** The same result, as read on the given session. */
+    public QueryResult onSession(long readOn) {
+        return readOn == session ? this : new QueryResult(columnNames, rows, rowCount, updateCount,
+                truncated, elapsedMs, error, statement, origin, marks, readOn);
     }
 
     /** A result whose driver said nothing about where its rows came from. */

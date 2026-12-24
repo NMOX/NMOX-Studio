@@ -30,8 +30,20 @@ class ResultOriginTest {
         String getBaseSchemaName(int column) throws SQLException;
     }
 
-    /** One column as a driver describes it: catalog, standard schema, base schema, table. */
-    private record Col(String catalog, String schema, String baseSchema, String table) {
+    /** One column as a driver describes it: catalog, standard schema, base schema, table, type name. */
+    private record Col(String catalog, String schema, String baseSchema, String table, String type) {
+        Col(String catalog, String schema, String baseSchema, String table) {
+            this(catalog, schema, baseSchema, table, "int4");
+        }
+    }
+
+    @Test
+    @DisplayName("the columns the driver calls approximate numbers are kept by position, which is how a domain over float8 is known")
+    void approximateColumnsAreKept() throws SQLException {
+        assertThat(JdbcCore.origin(metadata(PgLike.class, new Col("", "", "public", "t", "numeric"),
+                new Col("", "", "public", "t", "float8"), new Col("", "", "", "", "float8"),
+                new Col("", "", "public", "t", null))))
+                .isEqualTo(new TableOrigin("", "public", "t", List.of(2), List.of(1, 2)));
     }
 
     private static ResultSetMetaData metadata(Class<? extends ResultSetMetaData> face, Col... columns) {
@@ -42,6 +54,7 @@ class ResultOriginTest {
                     case "getSchemaName" -> columns[(Integer) args[0] - 1].schema();
                     case "getBaseSchemaName" -> columns[(Integer) args[0] - 1].baseSchema();
                     case "getTableName" -> columns[(Integer) args[0] - 1].table();
+                    case "getColumnTypeName" -> columns[(Integer) args[0] - 1].type();
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }

@@ -1736,11 +1736,190 @@ AS id …`, or PostgreSQL's `length(body)` beside a column called
 longer tell which value belongs to the table. A backslash you type is
 stored as one backslash,
 whichever way a MySQL or MariaDB session is set to read them.
+**Apply changes exactly one row for each edited row, or it changes
+nothing.** The statements you were shown run as one transaction. If one
+of them fails, changes no row, or would change more than one row, all of
+them are rolled back, the status line says which statement and how many
+rows, and your edits stay in the grid. A statement changes no row when
+the row was deleted or given another key since the grid loaded, when a
+trigger or a rule on the table left it as it was, or when the key as the
+grid shows it does not find the row (PostgreSQL row security that lets
+you read a row and not change it, for one). The count
+is of this table's rows: rows that a trigger or a rule changes elsewhere
+are not counted. **Apply does not notice another person's edit to the
+same cell.** The row is found by its key alone, so if someone stored a
+new value there after the grid loaded, yours replaces it and nothing says
+so. On a table other people are writing to, run the query again before
+you edit. Before anything runs, every statement is read the way
+the session reads it (backslashes and quotes included), and one that
+does not read as a single UPDATE stops them all.
+**What is stored is what you typed, or nothing is.** A database can store
+something else and say nothing: `1.5` typed into an `INT` column is
+stored as 2, `26` into a `YEAR` as 2026, `10` into a `TIME` as ten
+seconds, and a trigger can change any value on its way in. Apply reads
+each edited cell back after its statement, and all of them again when the
+last statement has run, just before it commits, and compares them with
+what you typed; if one differs, everything is rolled back and the message
+says what the column would have held. The second reading is for a cell
+that a later statement of the same Apply changed, through a trigger or an
+`ON UPDATE CASCADE`. On PostgreSQL, constraints and triggers that are put
+off to the commit are run before it, and one that refuses the change is
+reported in the server's own words. The same value written another way is
+not a difference (`1.50` for 1.5, `2026-1-2` for 2026-01-02), and a
+`FLOAT` counts as right when it holds the nearest number it can. Text
+typed into a MySQL or MariaDB `ENUM` or `SET` must be the column's own
+labels, letter case included (for a `SET`, with commas between them);
+anything else is refused before a statement runs, and the message lists
+the labels. Some kinds of column are not compared, because one value has
+many spellings there: JSON (MySQL keeps only the last of two equal keys
+in an object), MariaDB's `uuid` and `inet6`, and PostgreSQL's `uuid`,
+`inet`, `money`, `bit`, `bytea`, `oid`, `xml`, `tsvector`, ranges, arrays,
+geometry, domains, and types an extension adds. For those Apply goes by the server's own errors
+and by the warnings MySQL and MariaDB give when they change a value.
+**Cancel** is lit for as long as there is something it can end: a Run or
+an Apply, and on DB Studio's own SQL connections also a connect, a Test,
+and the reading of a tree's tables or a table's columns. It is for the Run
+or the Apply first; with neither under way it is for everything being
+read. Pressed during an Apply, a statement waiting on another session's
+lock included, it rolls the transaction back and nothing is changed.
+Pressed during the commit itself it can be too late, and the Apply then
+ends in Applied, which is what happened. Pressed during a Run, it stops
+the statement that is running and the rest of the script is not run;
+pressed while Run is still connecting, nothing is run at all. A connect is
+let go of at once. For everything else the limit is ten seconds from the
+moment you press it. If the server has not answered the Cancel by then, or
+what it was asked has not ended, DB Studio gives the connection up (this
+takes up to a second more), runs nothing more on it and says so. A
+statement given up that way in the console can still take effect on the
+server: look before you run it again. An Apply that ends this way says it
+cannot tell whether anything was changed, because nobody was left to ask:
+run the query again. Grids that DB Studio had not checked yet when you
+pressed Cancel are read-only and say so; the rows are all there, and
+running the query again makes them editable. **Disconnect** cancels what is
+running first, with the same limit. Reading the tables of a connection that
+is stuck holds up no other connection, but there is one Run or Apply at a
+time: while one is stuck, **Run** waits until you cancel it.
+A PostgreSQL server that takes longer than thirty seconds to let you in is
+given up without a press.
+Three things are outside that limit. A SQLite statement waiting for another program's
+lock gives up at SQLite's own `busy_timeout` (three seconds unless you set
+it). A connection of the Services window is shared with the rest of the
+IDE, so DB Studio cancels a statement on it and never ends the connection:
+if its server has gone silent, close it there. On MongoDB and CouchDB
+Cancel stops a command and not the reading of a list.
+Pointing DB Studio at another
+project, or closing the window, while an Apply runs cancels it first and
+waits a few seconds for its report before the connection is closed.
+**A grid belongs to the connection it was read on.** Edit that
+connection, disconnect it, remove it, point DB Studio at another project,
+or lose the session to the server, and every grid read through it stops
+taking edits and says that its connection was closed or changed. Run the
+query again and the new grid can be edited. Nothing typed into a grid
+from staging can reach the database the connection points at now, and a
+temporary table that ended with its session is not mistaken for the real
+table of the same name.
+**A grid also ends with the next statement that could change what it
+means.** `DROP`, `CREATE`, `ALTER`, `RENAME`, `USE`, `ATTACH`, `SET`,
+`CALL` and the like can give a table's name to another table, or change
+how a key reads, so once one has run on the connection, later in the
+same script or on its own, the grids read before it are read-only and
+ask you to run the query again. These leave a grid editable: `SELECT`
+(without `INTO`), `SHOW`, `DESCRIBE`, `EXPLAIN`, `INSERT`, `UPDATE`,
+`DELETE`, `REPLACE` and `BEGIN`, when they succeed. A statement that
+failed or was cancelled ends the grids before it whatever it was, because
+some take the whole transaction back with them (`INSERT OR ROLLBACK` on
+SQLite), and so does any statement that ends an open transaction, `COMMIT`
+and `ROLLBACK` first of all. So does a name or a text written
+with PostgreSQL's `U&"…"` or `U&'…'` escapes, and so does a `SELECT` that
+holds both a semicolon inside quotes and a comment, which DB Studio does
+not try to tell from two statements. DB Studio cannot see what a function
+called inside a `SELECT`, or a trigger, does: if yours changes tables or
+settings, run the query again before you edit.
+A grid knows its rows by their key and its table by its name. If a later
+`UPDATE` in the same script gives a row's key to another row, an edit goes
+to the row that has the key now; and if another connection renames the
+table and puts a different one in its place, the edit goes to the one that
+has the name now. Run the query again after either.
+Apply runs only on a connection DB Studio opened itself. A connection
+from the Services window is shared with that window and with the SQL
+editor, and either of them can end or join a transaction between two of
+Apply's statements, so a grid read through one is read-only and says so.
+Add the same database as a connection in DB Studio to edit it there;
+running queries and browsing the tree on the Services connection work as
+before.
+Apply does not join a transaction it did not start: if you typed `BEGIN`
+in the console it runs nothing and asks you to commit or roll back
+first, and if the session has autocommit off it asks for
+`SET autocommit=1`. A transaction begun with `XA START` is ended with
+`XA END`, and then `XA ROLLBACK` or `XA COMMIT … ONE PHASE`; after
+`XA PREPARE`, with `XA ROLLBACK` or `XA COMMIT` alone. The message
+says that on MySQL and MariaDB. Run the query again afterwards.
+PostgreSQL reports the state with every reply, and
+MySQL and MariaDB are asked themselves, with the driver as a second
+opinion. When nobody can say whether a transaction is open, Apply runs
+nothing and says that it could not tell: it will not commit or roll back
+work it may not have started.
+DB Studio writes its statements as UTF-8, and reads text the same way. A
+MySQL or MariaDB session has four settings that decide this
+(`character_set_client`, `character_set_connection`,
+`collation_connection`, `character_set_results`), and all four must be
+`utf8mb4`: under the older `utf8` an emoji is shown, and sent, as a plain
+`?`, which could be another row's key. When one of them is something
+else the grid is read-only, names the setting, and gives the statement
+that puts it back (`SET NAMES utf8mb4`, then run the query again); Apply
+asks once more before it runs anything. On PostgreSQL Apply holds
+`client_encoding` to UTF8 the same way.
+If a MySQL or
+MariaDB session's `sql_mode` changed after the grid loaded without a
+`SET` of yours (which ends the grid, as above), Apply runs
+nothing and the next Apply shows the statements rewritten for the mode
+the session is in now, so what you approve is always what runs.
+A row is addressed by its key as the table stores it. A key the grid
+shows as a byte count, or cut short because it is very long, is not that
+value, so the row is read-only and its tooltip says why; when no row of
+a result could be addressed the whole grid says so. A cell that shows a
+byte count or a shortened text cannot be edited either.
+Some keys are not their text, and two of them can read the same in a
+grid. A table is read-only, with the column named, when any column of its
+key is an approximate number (`FLOAT`, `REAL`, `DOUBLE`, PostgreSQL's
+`real` and `double precision`), a MySQL or MariaDB `TIMESTAMP` (shown in
+the session's time zone; `DATETIME` is fine), a MySQL or MariaDB `BIT`,
+or a SQLite column declared with no type or as `BOOLEAN`, or one that
+holds values of more than one kind, such as the number 1 and the text
+`1`. On PostgreSQL
+names are matched exactly, capitals included; on any engine a table with
+two columns whose names differ only by letter case is read-only, because
+an edit could be written to the wrong one. A PostgreSQL table with a
+rule that runs in place of an UPDATE is read-only too, and the grid
+names the rule.
+The window says which of seven things happened. Applied. Nothing changed,
+with your edits kept. Preview again (the `sql_mode` case). Not run,
+because the connection this grid was read on is gone. Not run, because
+another statement ran after the grid was read. Stopped after
+rows were changed: a MySQL or MariaDB table on an engine without
+transactions (MyISAM, for one) keeps what each statement wrote, and for
+such a table the preview says so before you press Apply. Or stopped
+without knowing what changed: the database ran more than the one UPDATE,
+the transaction was ended by something other than Apply, the database
+stopped saying whether it was still open, a rollback failed, or the
+table's engine is not one DB Studio knows to have transactions. That is
+InnoDB; when the server does not say which engine a table has, or names
+another one DB Studio has not proved, the preview warns that a failed
+Apply may not be undone, and no message afterwards claims that it was.
+After any of the last four the grid takes no more edits until you
+re-run the query. When the edited table was rolled back
+and a trigger had also written a table without transactions, the message
+says exactly that: your table is as it was, and the other table may have
+kept what was written. When Apply cannot vouch for the state the
+connection was left in, DB Studio closes it (the next query opens a new
+one, without anything you had `SET` in the old session). In-grid editing
+is for the SQL engines; a MongoDB or CouchDB grid is read-only.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
 the connection is ready for the next one.
 NetBeans Database Explorer connections (Oracle, Derby, anything with a
-JDBC driver) appear in the tree too and run in the same console. The
+JDBC driver) appear in the tree too and run in the same console; their
+grids are read-only, for the reason above. The
 PostgreSQL driver that explorer offers (**Window ▸ Services ▸ Databases ▸
 Drivers**) is the one DB Studio bundles and keeps current, so a connection
 made in either place uses the same driver.

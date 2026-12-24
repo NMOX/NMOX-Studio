@@ -161,6 +161,7 @@ public final class MongoBackend implements DbBackend {
             fresh.getDatabase(spec.database()).runCommand(new Document("ping", 1));
             client = fresh;
             liveClient = fresh;
+            session = SessionIds.next();
             return null;
         } catch (RuntimeException e) {
             if (fresh != null) {
@@ -183,11 +184,21 @@ public final class MongoBackend implements DbBackend {
         return liveClient != null;
     }
 
+    /** Which client {@link #liveClient} is ({@link SessionIds}); written under the monitor, read without it. */
+    private volatile long session = SessionIds.NONE;
+
+    /** See {@link DbBackend#session()}. Not synchronized, like {@link #isOpen()}. */
+    @Override
+    public long session() {
+        return session;
+    }
+
     /** Closes the held client; safe to call when already closed. */
     @Override
     public synchronized void close() {
         if (client != null) {
             liveClient = null;
+            session = SessionIds.NONE;
             client.close();
             client = null;
         }
@@ -250,7 +261,13 @@ public final class MongoBackend implements DbBackend {
      * cancel all land in {@link QueryResult#error()}.
      */
     @Override
-    public synchronized List<QueryResult> runConsole(String text, int rowLimit) {
+    public List<QueryResult> runConsole(String text, int rowLimit) {
+        return runConsole(text, rowLimit, () -> false);
+    }
+
+    /** See {@link DbBackend#runConsole(String, int, BooleanSupplier)}. */
+    @Override
+    public synchronized List<QueryResult> runConsole(String text, int rowLimit, BooleanSupplier cancelled) {
         List<QueryResult> results = new ArrayList<>();
         if (text == null || text.isBlank()) {
             return results;
@@ -264,10 +281,10 @@ public final class MongoBackend implements DbBackend {
                     Bundle.MongoBackend_notACommand(humanize(e))));
             return results;
         }
-        cancel.begin();
+        cancel.begin(); // from here on a press is recorded; one made before it is asked for below
         try {
-            String openError = open();
-            if (cancel.requested()) {
+            String openError = cancelled.getAsBoolean() ? null : open();
+            if (cancel.requested() || cancelled.getAsBoolean()) {
                 results.add(cancelledResult(text, elapsedMs(start)));
             } else if (openError != null) {
                 results.add(errorResult(text, elapsedMs(start),
@@ -275,7 +292,7 @@ public final class MongoBackend implements DbBackend {
             } else {
                 results.add(execute(command, text, rowLimit,
                         transport(client.getDatabase(spec.database()), cancel),
-                        cancel::requested, start));
+                        cancel::requested, start).onSession(session));
             }
         } finally {
             cancel.end();

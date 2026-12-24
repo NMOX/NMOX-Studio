@@ -125,13 +125,22 @@ class UpdateBuilderTest {
     }
 
     @Test
-    @DisplayName("Grid labels match table columns case-insensitively (Postgres lowercases)")
+    @DisplayName("Grid labels match table columns without case where the engine does (MySQL labels a column as the query spelled it), and exactly on PostgreSQL, whose labels are the stored names")
     void caseInsensitiveColumnMatching() {
-        String sql = UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(),
+        String sql = UpdateBuilder.update(DbEngine.MYSQL, USERS, usersColumns(),
                 List.of("ID", "NAME"), row("7", "Ann"), Map.of(1, "Bob"));
 
         // the statement uses the METADATA's spelling, not the grid label's
-        assertThat(sql).isEqualTo("UPDATE \"users\" SET \"name\" = 'Bob' WHERE \"id\" = 7;");
+        assertThat(sql).isEqualTo("UPDATE `users` SET `name` = 'Bob' WHERE `id` = 7;");
+
+        // PostgreSQL folds an unquoted name before it labels the column, so a
+        // label that differs by case is another column ("ID" beside "id")
+        assertThat(UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(),
+                List.of("id", "name"), row("7", "Ann"), Map.of(1, "Bob")))
+                .isEqualTo("UPDATE \"users\" SET \"name\" = 'Bob' WHERE \"id\" = 7;");
+        assertThatThrownBy(() -> UpdateBuilder.update(DbEngine.POSTGRES, USERS, usersColumns(),
+                List.of("ID", "NAME"), row("7", "Ann"), Map.of(1, "Bob")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     // ---- value rendering by type -------------------------------------
@@ -237,6 +246,36 @@ class UpdateBuilderTest {
         assertThat(UpdateBuilder.update(DbEngine.MYSQL, USERS, usersColumns(), GRID,
                 row("7", "Ann", "30", "1", "hi"), Map.of(3, "1")))
                 .contains("SET `active` = 1 ");
+    }
+
+    private static String booleanLiteral(DbEngine engine, String type, String value) {
+        return UpdateBuilder.render(engine, new ColumnInfo("b", type, 1, true, false), value);
+    }
+
+    @Test
+    @DisplayName("What the grid shows in a boolean column is taken back: PostgreSQL's t and f, and the 2 a TINYINT(1) can hold")
+    void booleansAsTheDriversShowThem() {
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "t")).isEqualTo("TRUE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "f")).isEqualTo("FALSE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "1")).as("PostgreSQL makes no boolean of an integer")
+                .isEqualTo("TRUE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "0")).isEqualTo("FALSE");
+        assertThat(booleanLiteral(DbEngine.POSTGRES, "bool", "false")).isEqualTo("false");
+        for (DbEngine engine : new DbEngine[]{DbEngine.MYSQL, DbEngine.MARIADB}) {
+            for (String held : new String[]{"2", "-128", "127", "TRUE"}) {
+                assertThat(booleanLiteral(engine, "BOOLEAN", held)).isEqualTo(held);
+            }
+            for (String no : new String[]{"t", "1000", "-", "", "2.5", "1 OR 1"}) {
+                assertThatThrownBy(() -> booleanLiteral(engine, "BOOLEAN", no)).as(no)
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
+        }
+        for (String no : new String[]{"2", "y"}) {
+            assertThatThrownBy(() -> booleanLiteral(DbEngine.POSTGRES, "bool", no)).as(no)
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThatThrownBy(() -> booleanLiteral(DbEngine.SQLITE, "BOOLEAN", "2"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

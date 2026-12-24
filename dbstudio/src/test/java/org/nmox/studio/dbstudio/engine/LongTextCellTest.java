@@ -151,20 +151,39 @@ class LongTextCellTest {
     }
 
     @Test
+    @DisplayName("a cell cut short says so as a fact, by either road it is made; a whole one and a NULL say what they are")
+    void aCutShortCellIsMarkedByEitherRoad() throws Exception {
+        String huge = "m".repeat(JdbcCore.MAX_CELL_CHARS * 2);
+
+        assertThat(JdbcCore.read(new FakeRow(Types.LONGVARCHAR, huge, true).resultSet(), 1).shown())
+                .as("through the Clob, which MariaDB's LONGTEXT takes").isEqualTo(CellMarks.Shown.TRUNCATED);
+        assertThat(JdbcCore.read(new FakeRow(Types.LONGVARCHAR, huge, false).resultSet(), 1).shown())
+                .as("through getString, when the driver refuses the Clob").isEqualTo(CellMarks.Shown.TRUNCATED);
+        assertThat(JdbcCore.read(new FakeRow(Types.LONGVARCHAR, "a short note", true).resultSet(), 1).shown())
+                .isEqualTo(CellMarks.Shown.VALUE);
+        assertThat(JdbcCore.read(new FakeRow(Types.LONGVARCHAR, "a short note", false).resultSet(), 1).shown())
+                .isEqualTo(CellMarks.Shown.VALUE);
+        assertThat(JdbcCore.read(new FakeRow(Types.LONGVARCHAR, null, true).resultSet(), 1).shown())
+                .isEqualTo(CellMarks.Shown.NULL);
+        assertThat(JdbcCore.read(new FakeRow(Types.LONGVARCHAR, "NULL", true).resultSet(), 1).shown())
+                .as("the four letters are a value").isEqualTo(CellMarks.Shown.VALUE);
+    }
+
+    @Test
     @DisplayName("on a real driver: an oversize CLOB column is capped end to end")
     void realClobColumnIsCapped(@TempDir Path dir) throws SQLException {
         try (Connection c = DriverManager.getConnection(
                 "jdbc:sqlite:" + dir.resolve("clob.db"))) {
             JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
             JdbcCore.runStatements(c,
-                    SqlSplitter.split("CREATE TABLE notes (body CLOB);"), 10, hook);
+                    SqlSplitter.split("CREATE TABLE notes (body CLOB);"), 10, hook, () -> false, 1L);
             int huge = JdbcCore.MAX_CELL_CHARS * 3;
             try (var st = c.prepareStatement("INSERT INTO notes VALUES (?)")) {
                 st.setString(1, "c".repeat(huge));
                 st.executeUpdate();
             }
             QueryResult r = JdbcCore.runStatements(c,
-                    SqlSplitter.split("SELECT body FROM notes;"), 10, hook).get(0);
+                    SqlSplitter.split("SELECT body FROM notes;"), 10, hook, () -> false, 1L).get(0);
             assertThat(r.rows().get(0).get(0))
                     .startsWith("ccc").contains("truncated")
                     .hasSizeLessThanOrEqualTo(JdbcCore.MAX_CELL_CHARS + 40);

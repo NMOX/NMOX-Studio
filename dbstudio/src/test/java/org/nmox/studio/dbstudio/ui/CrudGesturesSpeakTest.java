@@ -35,7 +35,8 @@ class CrudGesturesSpeakTest {
         }
         for (String[] handler : new String[][]{
             {"private void addConnection()", "DbStudioTopComponent_addedConnection", "Added"},
-            {"private void editSelected()", "DbStudioTopComponent_updatedConnection", "Updated"},
+            // 3.14: so is the confirmed half of Edit
+            {"private void editConfirmed(", "DbStudioTopComponent_updatedConnection", "Updated"},
             // 3.4: the confirmed half of Remove is its own method (the
             // password waits for the save that drops the connection)
             {"private void removeConfirmed(", "DbStudioTopComponent_removedConnection", "Removed"}}) {

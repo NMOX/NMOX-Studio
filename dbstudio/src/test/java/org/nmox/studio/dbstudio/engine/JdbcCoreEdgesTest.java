@@ -41,10 +41,10 @@ class JdbcCoreEdgesTest {
             JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
             JdbcCore.runStatements(connection, List.of(
                     "CREATE TABLE t (n INTEGER)",
-                    "INSERT INTO t VALUES (1), (2), (3)"), 50, hook);
+                    "INSERT INTO t VALUES (1), (2), (3)"), 50, hook, () -> false, SessionIds.NONE);
 
             List<QueryResult> results = JdbcCore.runStatements(connection,
-                    List.of("SELECT n FROM t"), 0, hook);
+                    List.of("SELECT n FROM t"), 0, hook, () -> false, SessionIds.NONE);
 
             assertThat(results).hasSize(1);
             assertThat(results.get(0).rows()).hasSize(3);
@@ -62,7 +62,7 @@ class JdbcCoreEdgesTest {
         try {
             // the hook keeps pointing at the (now closed) last statement after
             // a run finishes; a late cancel must swallow the driver's refusal
-            JdbcCore.runStatements(connection, List.of("SELECT 1"), 10, hook);
+            JdbcCore.runStatements(connection, List.of("SELECT 1"), 10, hook, () -> false, SessionIds.NONE);
             hook.cancel();
         } finally {
             connection.close();

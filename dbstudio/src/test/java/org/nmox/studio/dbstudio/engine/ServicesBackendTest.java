@@ -118,6 +118,59 @@ class ServicesBackendTest {
         backend.cancel(); // idle cancel stays a no-op
     }
 
+    /** The one sentence a Services grid gives for being read-only, and Apply gives for refusing. */
+    static final String SHARED = EditGateTest.SHARED;
+
+    @Test
+    @DisplayName("a grid on a Services connection is read-only and says why and what to do; Apply itself refuses and runs nothing; reading is unchanged")
+    void aServicesGridIsReadOnlyAndApplyRefuses(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("apply.db");
+        DatabaseConnection dbconn = sqliteServicesConnection(file);
+        ConnectionManager.getDefault().addConnection(dbconn);
+        try {
+            ServicesBackend backend = new ServicesBackend(dbconn);
+            backend.runConsole("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT);"
+                    + " INSERT INTO books VALUES (1, 'dune'), (2, 'emma');", 10);
+            QueryResult grid = backend.runConsole("SELECT id, title FROM books ORDER BY id;", 10).get(0);
+            assertThat(grid.rows()).as("reading is what it was").containsExactly(
+                    List.of("1", "dune"), List.of("2", "emma"));
+
+            EditGate.Decision decision = EditGate.decide(backend.spec().engine(), backend.kind(), grid,
+                    backend.listContainers(), EditGate.Source.of(backend));
+
+            assertThat(backend.sharesConnection()).isTrue();
+            assertThat(decision.editable()).isFalse();
+            assertThat(decision.reason()).isEqualTo(SHARED);
+            // the connection is the ONLY reason: the same grid, asked of a
+            // source that owns its connection, is armed
+            assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), grid,
+                    backend.listContainers(), backend::columns, () -> true).editable())
+                    .as("nothing else about this grid is in the way").isTrue();
+            // and a grid no connection could edit keeps its own reason: the
+            // sentence that says "add it in DB Studio" is not said of a join
+            QueryResult joined = backend.runConsole("SELECT a.id FROM books a JOIN books b ON a.id = b.id;", 10).get(0);
+            assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), joined,
+                    backend.listContainers(), EditGate.Source.of(backend)).reason())
+                    .isEqualTo("Read-only \u2014 not a single-table SELECT");
+
+            ApplyOutcome outcome = backend.applyEdits(new TableInfo("", "", "books", "TABLE"),
+                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), List.of(), true,
+                    () -> false, backend.session());
+
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(SHARED));
+            try (java.sql.Connection second = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);
+                 java.sql.Statement st = second.createStatement();
+                 java.sql.ResultSet rs = st.executeQuery("SELECT title FROM books WHERE id = 1")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString(1)).as("seen from a second connection: nothing was run").isEqualTo("dune");
+            }
+            assertThat(backend.isOpen()).as("the IDE's connection is as it was").isTrue();
+        } finally {
+            ConnectionManager.getDefault().disconnect(dbconn);
+            ConnectionManager.getDefault().removeConnection(dbconn);
+        }
+    }
+
     @Test
     @DisplayName("spec() is a display identity: nb:-prefixed id, inferred engine, no secrets")
     void specSynthesis(@TempDir Path dir) {

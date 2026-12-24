@@ -20,6 +20,99 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.16.0 (2026-12-24)
+
+### 149. What the rebuilt Apply does not promise
+
+**In 3.15.0 and every earlier release with in-grid editing**, a script
+that reads a table and then creates, drops or renames one of the same
+name made Apply write the wrong table. **Measured** by the fourth review,
+six of six. Fixed in 3.16.0; written here because the older releases are
+still installed.
+
+The fifth review found two more, both in main by its reading and both
+fixed in 3.16.0: a statement that makes SQLite roll its transaction back
+(`INSERT OR ROLLBACK`, `ON CONFLICT ROLLBACK`, a trigger's
+`RAISE(ROLLBACK)`, a cancelled INSERT) took a temporary table away and
+Apply wrote the real one, nine of nine; and a trigger or a cascade fired
+by a later statement of the same Apply changed a row that had already
+been checked, on PostgreSQL and SQLite.
+
+The sixth review found the writing of edits sound (about 9,600 cancelled
+rounds, 43 trigger and cascade cases, 206 tables) and Cancel not: with a
+server gone silent during a connect, a listing or the questions after a
+Run, Cancel did nothing and the window stayed unusable, for every
+connection. **Measured** on three servers in the code under review, and
+in main by its reading. Fixed in 3.16.0, with a Cancel forgotten while
+Run connects, a PostgreSQL login without a limit, and an abort that could
+hang over TLS.
+
+The seventh review found two blockers in the new code, never released:
+an ordinary Cancel on a healthy MySQL or MariaDB could close the
+connection and lose the open transaction (15 of 60 in the window), and
+every Apply was refused on a MySQL without `@@transaction_isolation`
+(before 5.7.20, simulated). Both were fixed, each with a test. **No
+eighth review read those fixes:** the owner chose to publish. Whoever
+touches `CancelHook` or `driverTransactionOpen` next starts there.
+
+Open, by what is known:
+- **A key that moves is followed.** When the same script gives a row's key
+  to another row after the SELECT, or another connection renames tables,
+  Apply writes the row and the table that answer to the name now. Measured
+  on four engines. The guide says so.
+- **False refusals, each safe:** MySQL and MariaDB `TIME` as `101112`,
+  `1 10:00:00` or `-0:00`, a `DATETIME` with two spaces, `YEAR` as
+  `2026.0`, `DATE` as `26-01-02`; MySQL `DATETIME` ending `+00:00`; SQLite
+  ` 5` and `1e5` in numeric columns; `1` or `TRUE` into `BIT(1)`.
+  PostgreSQL rounds a seventh fraction digit and Apply accepts it.
+- **Another person's edit is replaced silently.** A row is found by its
+  key alone. **Measured** in the assembled app on SQLite: a cell changed
+  by another program after the grid loaded was overwritten and reported
+  as applied. The guide says so. To close it: read the edited cells
+  inside the transaction before the UPDATE and compare them with what the
+  grid loaded, and offer the choice. The hard part is the same as the
+  read-back's: one value has many spellings.
+- `JdbcApply_zeroRows` says "the row has changed since the grid loaded".
+  It appears only when no row was found, so the truth is narrower: the
+  row was deleted or given another key.
+- The read-back does not compare JSON, nor PostgreSQL's `uuid`, `inet`,
+  `money`, `bit`, arrays, geometry and domains.
+- A `FLOAT` that keeps fewer digits than were typed, and a session with
+  `sql_notes=0`, change a value without a warning. The read-back is the
+  only guard there.
+- A function called inside a `SELECT`, or a trigger, can change tables or
+  settings unseen; the grid stays editable.
+- InnoDB is the only MySQL or MariaDB engine proved to roll back. Any
+  other gets the "may not be undone" preview.
+- A `COMMIT` or `ROLLBACK` that ends an open transaction ends the grid on
+  all four engines; a stray `COMMIT` does on PostgreSQL and SQLite only.
+- A connection from the Services window is shared, so an unanswered
+  Cancel does not close it, and a server gone silent still holds a Run
+  there.
+- On SQLite a statement waiting for another program's lock comes back at
+  its own `busy_timeout` and not at Cancel's limit.
+- MongoDB and CouchDB listings cannot be cancelled from the button, and a
+  MongoDB server that goes silent during one can hold up Disconnect.
+  **Read, not measured.** As in every release.
+- A PostgreSQL route that is reset, not silent, is still reported as "did
+  not answer the Cancel, or did not stop in time".
+- PostgreSQL `timetz` refuses some zone abbreviations (`MSK`, for one).
+  Nothing is written.
+- MariaDB's driver dials a second connection inside `abort`; it is given
+  one second, then its socket is closed through a private field. A test
+  checks the field against the shipped jar, and fails when a driver bump
+  renames it.
+- The fourteen translated guides describe the older Apply.
+- **Not run:** Apply in the assembled app against MySQL or MariaDB (the
+  walks used SQLite and PostgreSQL, the second with a route that went
+  silent; the other two were driven by the tests).
+
+**The debug proxy.** The macOS lane (Node 24.24) once left the client
+with no reply to `disconnect` and no end. It did not repeat in 100 local
+runs on Node 22.9 and 24.24. The proxy now says the end itself when a
+link drops; that this was the cause on the runner is **read, not
+measured**.
+
 ## Open — added by 3.15.0 (2026-12-24)
 
 ### 148. What the night after 3.14.0 reviewed, measured and left
@@ -74,29 +167,10 @@ as in every release since 1.97.0:
 - There are no secret variables: an environment's values are in the
   file.
 
-**DB Studio's in-grid Apply: reviewed three times, not shipped.** The
-unit puts Apply in one transaction with a one-row guard and survived
-about 48,500 two-thread rounds on three live servers with no false
-report; its third review still found three blockers, so 3.15.0 runs the
-3.14.0 Apply. In that Apply, by the reviewers' measurements and reading:
-- The statements run one at a time with no transaction. A failure at
-  the third leaves the first two written, and the report says how many
-  were applied.
-- A grid stays armed after the connection it was read on is replaced.
-  **Measured** on the unit branch, same shape in main: a grid read on
-  one SQLite file, the connection edited to name another, and Apply
-  wrote to the second.
-- A key the grid does not show exactly is still used as an address: a
-  binary key shown as a byte count, a long key cut short, a FLOAT key
-  (1 and 1.0000001 both show `1`), a MySQL TIMESTAMP key across a
-  session time-zone change.
-- A session whose character set is not UTF-8, or whose `sql_mode` is not
-  strict, can store a value other than the one typed and call it
-  applied.
-- A grid read through a Services connection shares that connection with
-  the SQL editor.
-- Live-test flags put the throwaway server password into Surefire's
-  report files under `target/`.
+**DB Studio's in-grid Apply: CLOSED in 3.16.0.** Every item that stood
+here is fixed and tested on live servers, the live-test password in
+Surefire's reports included (it is read from a file now). What the
+rebuilt Apply leaves open is item 149.
 
 **KVASIR's own model server: what is open.**
 - Never run against a real Ollama or LM Studio. The Options panel and

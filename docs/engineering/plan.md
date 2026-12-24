@@ -1,5 +1,28 @@
 # The Plan
 
+*Currency addendum 2026-12-24 (3.16.0). DB Studio's Apply, held out of
+3.15.0, shipped alone. What it taught the method:*
+
+1. *The fourth review found the worst defect, and it was the old code's.
+   The first three asked whether the new transaction was right. The
+   fourth asked whether the statement still named the table the person
+   had read, and it did not. Ask what a name means at the time it is
+   used, before asking how safely it is used.*
+2. *A list of dangerous statements is never complete; a list of harmless
+   ones can be proved. The rule that ends a grid is an allowlist.*
+3. *The walk needs no screen. An agent loaded into a throwaway copy of
+   the assembled app types into the grid and presses Apply through the
+   real controls. It found a false sentence in the guide that five
+   reviews of the code had passed over.*
+4. *A test that fails once on one machine is read before it is run
+   again. The macOS lane's debugger failure did not repeat in 100 local
+   runs; the missing frame it named was a real gap in the proxy.*
+5. *Say what blocks before the review is asked. The sixth review's
+   blocker was the old code's as well, and a rule made after the finding
+   bends to the date. From the seventh on, the brief says it first: an
+   untrue report, a wrong row, anything worse than main, or a named fix
+   that does not hold.*
+
 *Currency addendum 2026-12-24 (3.15.0). Six units were built in one
 night and three shipped. What it taught the method:*
 

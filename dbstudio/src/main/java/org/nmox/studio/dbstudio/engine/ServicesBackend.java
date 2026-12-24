@@ -208,11 +208,84 @@ public final class ServicesBackend implements DbBackend {
         return JdbcCore.columns(connection.getJDBCConnection(), container);
     }
 
-    /** See {@link DbBackend#backslashEscapes()}; "no" when the connection will not open. */
+    /**
+     * Always true: the connection is the platform's one
+     * {@code java.sql.Connection}, which the Services tree, the SQL
+     * editor and the platform's data grid use without this monitor.
+     */
     @Override
-    public synchronized boolean backslashEscapes() {
-        return open() == null && JdbcCore.backslashEscapes(connection.getJDBCConnection());
+    public boolean sharesConnection() {
+        return true;
     }
+
+    /**
+     * Refuses, always, and runs nothing: Apply never runs on a connection
+     * DB Studio does not own.
+     *
+     * <p>3.14.0's first cut ran Apply here in a transaction, with nets
+     * around it. The second review ran it against live servers through
+     * this class, with a second thread using the same connection as the
+     * SQL editor and the platform's data grid do, and no net held
+     * (2026-12-23, PostgreSQL 16, MariaDB 11.8, MySQL 8.4):
+     * <ul>
+     *   <li>PostgreSQL: a statement from elsewhere that FAILED aborted
+     *       Apply's transaction; the server answered Apply's
+     *       {@code COMMIT} with a silent {@code ROLLBACK}, and Apply said
+     *       "Applied" with nothing changed: 147 of 150 rounds.</li>
+     *   <li>A write from elsewhere that had answered "1 row" was rolled
+     *       back along with a refused Apply: 1185 of 1704 rounds on
+     *       PostgreSQL, 1785 of 2969 on MariaDB, 1142 of 2091 on
+     *       MySQL.</li>
+     *   <li>A commit, rollback or begin from elsewhere between Apply's
+     *       statements: "Nothing was changed" with rows committed (249 of
+     *       1500 on PostgreSQL), "Applied" with rows missing (104 of
+     *       1500).</li>
+     * </ul>
+     * Nothing this class can do changes that: whoever else holds the
+     * connection can end or join the transaction at any instant, and
+     * there is no lock both sides take. So the edit gate arms no grid on
+     * a connection that {@link #sharesConnection() is shared}, and says
+     * so with the remedy (add the same database as a DB Studio
+     * connection, which DB Studio then owns); this refusal is the second
+     * lock on the same door. Reading, the console and the tree are
+     * unchanged.
+     */
+    @Override
+    public ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
+        return ApplyOutcome.nothingChanged(Bundle.EditGate_sharedConnection());
+    }
+
+    /**
+     * See {@link DbBackend#session()}. The Services window connects and
+     * disconnects this connection without telling DB Studio, so the
+     * identity follows the {@code java.sql.Connection} it hands out: a
+     * new one when that is another object than the last time anyone
+     * asked. No grid is armed on it either way
+     * ({@link #sharesConnection()}).
+     */
+    @Override
+    public long session() {
+        synchronized (seen) {
+            Connection now = isOpenNow() ? connection.getJDBCConnection() : null;
+            if (now == null) {
+                seen.connection = new java.lang.ref.WeakReference<>(null);
+                seen.id = SessionIds.NONE;
+            } else if (seen.connection.get() != now) {
+                seen.connection = new java.lang.ref.WeakReference<>(now);
+                seen.id = SessionIds.next();
+            }
+            return seen.id;
+        }
+    }
+
+    /** The connection {@link #session()} last saw, and the number it gave it; its own lock, held for an instant. */
+    private static final class Seen {
+        private java.lang.ref.WeakReference<Connection> connection = new java.lang.ref.WeakReference<>(null);
+        private long id = SessionIds.NONE;
+    }
+
+    private final Seen seen = new Seen();
 
     /**
      * Runs the console SQL through the shared connection — statement
@@ -221,20 +294,33 @@ public final class ServicesBackend implements DbBackend {
      * {@link JdbcCore}).
      */
     @Override
-    public synchronized List<QueryResult> runConsole(String text, int rowLimit) {
+    public List<QueryResult> runConsole(String text, int rowLimit) {
+        return runConsole(text, rowLimit, () -> false);
+    }
+
+    /** See {@link DbBackend#runConsole(String, int, java.util.function.BooleanSupplier)}. */
+    @Override
+    public synchronized List<QueryResult> runConsole(String text, int rowLimit,
+            java.util.function.BooleanSupplier cancelled) {
         List<QueryResult> results = new ArrayList<>();
         List<String> statements = SqlSplitter.split(text);
         if (statements.isEmpty()) {
             return results;
         }
-        String openError = open();
+        String openError = cancelled.getAsBoolean() ? null : open();
+        if (cancelled.getAsBoolean()) {
+            results.add(JdbcCore.errorResult(statements.get(0), 0, Bundle.JdbcCore_cancelledBefore()));
+            return results;
+        }
         if (openError != null) {
             results.add(JdbcCore.errorResult(statements.get(0), 0,
                     Bundle.ServicesBackend_couldNotOpen(openError)));
             return results;
         }
-        return JdbcCore.runStatements(connection.getJDBCConnection(),
-                statements, rowLimit, cancelHook);
+        results = JdbcCore.runStatements(connection.getJDBCConnection(),
+                statements, rowLimit, cancelHook, cancelled, session());
+        cancelHook.takeUnanswered(); // the script has said it; the connection is not DB Studio's to close
+        return results;
     }
 
     /**
