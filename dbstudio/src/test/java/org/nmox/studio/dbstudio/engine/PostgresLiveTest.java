@@ -424,7 +424,7 @@ class PostgresLiveTest {
                 }
 
                 @Override
-                public Boolean transactionOpen(Connection connection) {
+                public Answer transactionOpen(Connection connection) {
                     if (++asked[0] == 2) { // before statement 2: statement 1 has run
                         try {
                             connection.commit();

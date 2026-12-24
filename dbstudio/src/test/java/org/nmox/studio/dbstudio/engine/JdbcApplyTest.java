@@ -461,7 +461,7 @@ class JdbcApplyTest {
                 }
 
                 @Override
-                public Boolean transactionOpen(Connection connection) {
+                public Answer transactionOpen(Connection connection) {
                     if (asked++ == 0) {
                         try {
                             real.commit(); // the foreign commit: statement 1 is now kept
@@ -469,7 +469,7 @@ class JdbcApplyTest {
                             throw new IllegalStateException(e);
                         }
                     }
-                    return false;
+                    return Answer.NO;
                 }
             };
 
@@ -510,8 +510,8 @@ class JdbcApplyTest {
                 }
 
                 @Override
-                public Boolean transactionOpen(Connection connection) {
-                    return !ended[0];
+                public Answer transactionOpen(Connection connection) {
+                    return Answer.of(!ended[0]);
                 }
             };
 
@@ -548,8 +548,8 @@ class JdbcApplyTest {
                 }
 
                 @Override
-                public Boolean transactionOpen(Connection connection) {
-                    return false;
+                public Answer transactionOpen(Connection connection) {
+                    return Answer.NO;
                 }
             };
 
@@ -572,14 +572,14 @@ class JdbcApplyTest {
             }
 
             @Override
-            public Boolean transactionOpen(Connection connection) {
-                return null; // neither server nor driver says
+            public Answer transactionOpen(Connection connection) {
+                return Answer.UNKNOWN; // neither server nor driver says
             }
         };
         JdbcApply.Probe notYet = new JdbcApply.Probe() {
             @Override
-            public Boolean transactionOpen(Connection connection) {
-                return false; // but mustBeOpen is the default: never
+            public Answer transactionOpen(Connection connection) {
+                return Answer.NO; // but mustBeOpen is the default: never
             }
         };
         try (Connection c = seeded(dir)) {

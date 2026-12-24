@@ -157,7 +157,7 @@ abstract class MySqlFamilyLive {
         }
 
         @Override
-        public Boolean transactionOpen(Connection c) {
+        public Answer transactionOpen(Connection c) {
             return REAL.transactionOpen(c);
         }
 
@@ -203,7 +203,7 @@ abstract class MySqlFamilyLive {
         }
 
         @Override
-        public Boolean transactionOpen(Connection c) {
+        public Answer transactionOpen(Connection c) {
             if (++asked == 1) {
                 try {
                     c.commit();
@@ -329,26 +329,26 @@ abstract class MySqlFamilyLive {
             assertThat(client.open()).isNull();
             seed(client);
             try (Connection c = raw("")) {
-                assertThat(JdbcCore.mySqlAutocommit(c)).isTrue();
-                assertThat(JdbcCore.mySqlInTransaction(c)).as("idle").isEqualTo(Boolean.FALSE);
+                assertThat(JdbcCore.mySqlAutocommit(c)).isEqualTo(Answer.YES);
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("idle").isEqualTo(Answer.NO);
                 String isolation = rows(client, "SELECT @@transaction_isolation;").get(0).get(0);
 
                 exec(c, "START TRANSACTION");
-                assertThat(JdbcCore.mySqlInTransaction(c)).as("after a typed START TRANSACTION").isEqualTo(Boolean.TRUE);
-                assertThat(JdbcCore.driverTransactionOpen(c)).as("the driver's bit agrees").isEqualTo(Boolean.TRUE);
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("after a typed START TRANSACTION").isEqualTo(Answer.YES);
+                assertThat(JdbcCore.driverTransactionOpen(c)).as("the driver's bit agrees").isEqualTo(Answer.YES);
                 exec(c, "COMMIT");
-                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Boolean.FALSE);
+                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Answer.NO);
 
                 exec(c, "SET autocommit=0");
-                assertThat(JdbcCore.mySqlAutocommit(c)).isFalse();
-                assertThat(JdbcCore.mySqlInTransaction(c)).as("autocommit off alone opens nothing").isEqualTo(Boolean.FALSE);
+                assertThat(JdbcCore.mySqlAutocommit(c)).isEqualTo(Answer.NO);
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("autocommit off alone opens nothing").isEqualTo(Answer.NO);
                 exec(c, "UPDATE plain SET body = 'pending' WHERE id = 2");
-                assertThat(JdbcCore.mySqlInTransaction(c)).as("a write to InnoDB does").isEqualTo(Boolean.TRUE);
-                assertThat(JdbcCore.driverTransactionOpen(c)).isEqualTo(Boolean.TRUE);
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("a write to InnoDB does").isEqualTo(Answer.YES);
+                assertThat(JdbcCore.driverTransactionOpen(c)).isEqualTo(Answer.YES);
                 exec(c, "ROLLBACK", "SET autocommit=1");
-                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Boolean.FALSE);
+                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Answer.NO);
                 exec(c, "START TRANSACTION");
-                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Boolean.TRUE);
+                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Answer.YES);
                 exec(c, "ROLLBACK");
                 try (Statement st = c.createStatement();
                      java.sql.ResultSet rs = st.executeQuery("SELECT @@transaction_isolation")) {
@@ -359,13 +359,13 @@ abstract class MySqlFamilyLive {
                 // the driver that says nothing
                 Connection silent = silentDriver(c);
                 List<String> edit = List.of("UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;");
-                assertThat(JdbcCore.driverTransactionOpen(silent)).as("this driver has no answer").isNull();
+                assertThat(JdbcCore.driverTransactionOpen(silent)).as("this driver has no answer").isEqualTo(Answer.UNKNOWN);
 
                 exec(c, "START TRANSACTION", "UPDATE plain SET body = 'typed' WHERE id = 2");
                 assertThat(silent.getAutoCommit()).as("and its flag still says autocommit").isTrue();
                 assertThat(JdbcApply.run(silent, engine(), PLAIN, edit, true, new JdbcCore.CancelHook()).outcome())
                         .isEqualTo(ApplyOutcome.nothingChanged(IN_TRANSACTION));
-                assertThat(JdbcCore.mySqlInTransaction(c)).as("the typed transaction is still open").isEqualTo(Boolean.TRUE);
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("the typed transaction is still open").isEqualTo(Answer.YES);
                 assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
                         .as("neither committed nor joined").isEqualTo(PLAIN_SEEDED);
                 exec(c, "ROLLBACK");
@@ -417,7 +417,7 @@ abstract class MySqlFamilyLive {
 
                 exec(c, "UPDATE plain SET body = 'one' WHERE id = 1");
                 Connection silent = silentDriver(c);
-                assertThat(JdbcCore.driverTransactionOpen(silent)).as("this driver has no answer").isNull();
+                assertThat(JdbcCore.driverTransactionOpen(silent)).as("this driver has no answer").isEqualTo(Answer.UNKNOWN);
                 ran = JdbcApply.run(silent, JdbcApply.Tx.JDBC, new Interrupted(), PLAIN, edits, true,
                         new JdbcCore.CancelHook());
                 System.out.println("[live] " + engine() + " foreign commit, server alone: " + ran);
@@ -425,7 +425,8 @@ abstract class MySqlFamilyLive {
                 assertThat(ran.connectionSuspect()).isTrue();
                 assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
                         .containsExactly(List.of("1", "KEPT"), List.of("2", "two"));
-                assertThat(JdbcCore.mySqlAutocommit(c)).as("and the session is back in autocommit").isTrue();
+                assertThat(JdbcCore.mySqlAutocommit(c)).as("and the session is back in autocommit")
+                        .isEqualTo(Answer.YES);
             }
         }
     }

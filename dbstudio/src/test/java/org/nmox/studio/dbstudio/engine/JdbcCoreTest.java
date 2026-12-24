@@ -213,8 +213,10 @@ class JdbcCoreTest {
             List<String> asked = new java.util.ArrayList<>();
 
             // MariaDB's shape
-            assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", "1", null, 0, asked))).isTrue();
-            assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", "0", null, 0, asked))).isFalse();
+            assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", "1", null, 0, asked)))
+                    .isEqualTo(Answer.YES);
+            assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", "0", null, 0, asked)))
+                    .isEqualTo(Answer.NO);
             assertThat(asked).as("and nothing else is sent to a server that answers")
                     .containsExactly("SELECT @@in_transaction", "SELECT @@in_transaction");
 
@@ -222,13 +224,13 @@ class JdbcCoreTest {
             asked.clear();
             assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", null, "REPEATABLE-READ", 1568, asked)))
                     .as("1568: transaction characteristics can't be changed while a transaction is in progress")
-                    .isTrue();
+                    .isEqualTo(Answer.YES);
             assertThat(asked).containsExactly("SELECT @@in_transaction", "SELECT @@transaction_isolation",
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
             assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", null, "REPEATABLE-READ", 0, asked)))
-                    .as("accepted: outside a transaction").isFalse();
+                    .as("accepted: outside a transaction").isEqualTo(Answer.NO);
             assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", null, "REPEATABLE-READ", 1227, asked)))
-                    .as("refused for another reason is no answer, not a yes").isNull();
+                    .as("refused for another reason is no answer, not a yes").isEqualTo(Answer.UNKNOWN);
 
             // the level asked for is always the one the session has, so an accepted one changes nothing
             for (String[] level : new String[][]{
@@ -236,17 +238,19 @@ class JdbcCoreTest {
                     {"repeatable-read ", "REPEATABLE READ"}, {"SERIALIZABLE", "SERIALIZABLE"}}) {
                 asked.clear();
                 assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", null, level[0], 0, asked)))
-                        .isFalse();
+                        .isEqualTo(Answer.NO);
                 assertThat(asked.get(2)).isEqualTo("SET TRANSACTION ISOLATION LEVEL " + level[1]);
             }
             asked.clear();
             assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", null, "SNAPSHOT", 0, asked)))
-                    .as("a level this build does not know is never guessed at: nothing is SET").isNull();
+                    .as("a level this build does not know is never guessed at: nothing is SET")
+                    .isEqualTo(Answer.UNKNOWN);
             assertThat(asked).containsExactly("SELECT @@in_transaction", "SELECT @@transaction_isolation");
 
             // a server that has neither answer (SQLite here: error 1, not 1193)
-            assertThat(JdbcCore.mySqlInTransaction(sqlite)).isNull();
-            assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", null, null, 0, asked))).isNull();
+            assertThat(JdbcCore.mySqlInTransaction(sqlite)).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.mySqlInTransaction(answeringItsStanding(sqlite, "1", null, null, 0, asked)))
+                    .isEqualTo(Answer.UNKNOWN);
         }
     }
 
@@ -258,9 +262,10 @@ class JdbcCoreTest {
             Connection off = answeringItsStanding(sqlite, "0", "0", null, 0, asked);
 
             assertThat(off.getAutoCommit()).as("the driver's flag still says on: nobody told it").isTrue();
-            assertThat(JdbcCore.mySqlAutocommit(off)).isFalse();
-            assertThat(JdbcCore.mySqlAutocommit(answeringItsStanding(sqlite, "1", "0", null, 0, asked))).isTrue();
-            assertThat(JdbcCore.mySqlAutocommit(sqlite)).isNull();
+            assertThat(JdbcCore.mySqlAutocommit(off)).isEqualTo(Answer.NO);
+            assertThat(JdbcCore.mySqlAutocommit(answeringItsStanding(sqlite, "1", "0", null, 0, asked)))
+                    .isEqualTo(Answer.YES);
+            assertThat(JdbcCore.mySqlAutocommit(sqlite)).isEqualTo(Answer.UNKNOWN);
 
             // and that is what Apply's refusal is decided by
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.standing(off)).isEqualTo(JdbcApply.Standing.AUTOCOMMIT_OFF);
@@ -291,7 +296,7 @@ class JdbcCoreTest {
 
         try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("mode.db"))) {
             assertThat(JdbcCore.sqlMode(sqlite)).as("a session that has no sql_mode").isNull();
-            assertThat(JdbcCore.standardConformingStrings(sqlite)).isNull();
+            assertThat(JdbcCore.standardConformingStrings(sqlite)).isEqualTo(Answer.UNKNOWN);
             assertThat(JdbcCore.alive(sqlite)).isTrue();
             assertThat(JdbcCore.countsChangedRowsOnly(sqlite)).isFalse();
 
@@ -307,9 +312,9 @@ class JdbcCoreTest {
                             return ps.executeQuery();
                         }
                     });
-            assertThat(JdbcCore.standardConformingStrings(says.apply("on"))).isTrue();
-            assertThat(JdbcCore.standardConformingStrings(says.apply("off"))).isFalse();
-            assertThat(JdbcCore.standardConformingStrings(says.apply("maybe"))).isNull();
+            assertThat(JdbcCore.standardConformingStrings(says.apply("on"))).isEqualTo(Answer.YES);
+            assertThat(JdbcCore.standardConformingStrings(says.apply("off"))).isEqualTo(Answer.NO);
+            assertThat(JdbcCore.standardConformingStrings(says.apply("maybe"))).isEqualTo(Answer.UNKNOWN);
             assertThat(JdbcCore.sqlMode(says.apply("ANSI_QUOTES"))).isEqualTo("ANSI_QUOTES");
 
             // what the two probes make of those answers

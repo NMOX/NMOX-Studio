@@ -209,8 +209,8 @@ final class JdbcApply {
             }
 
             @Override
-            Boolean openAfterFailedRollback(Connection c) {
-                return null; // a server whose rollback failed is not asked anything more
+            Answer openAfterFailedRollback(Connection c) {
+                return Answer.UNKNOWN; // a server whose rollback failed is not asked anything more
             }
         },
 
@@ -266,15 +266,15 @@ final class JdbcApply {
              * transaction" proves one still is, and changes nothing.
              */
             @Override
-            Boolean openAfterFailedRollback(Connection c) {
+            Answer openAfterFailedRollback(Connection c) {
                 try (Statement st = c.createStatement()) {
                     st.execute("BEGIN");
                     st.execute("ROLLBACK");
-                    return false;
+                    return Answer.NO;
                 } catch (SQLException e) {
-                    return saysAlreadyOpen(e) ? Boolean.TRUE : null;
+                    return saysAlreadyOpen(e) ? Answer.YES : Answer.UNKNOWN;
                 } catch (RuntimeException e) {
-                    return null;
+                    return Answer.UNKNOWN;
                 }
             }
         };
@@ -298,11 +298,11 @@ final class JdbcApply {
         abstract void end(Connection c) throws SQLException;
 
         /**
-         * After a rollback that threw: FALSE when no transaction is open
-         * any more, TRUE when one still is, null when this kind of
+         * After a rollback that threw: NO when no transaction is open any
+         * more, YES when one still is, UNKNOWN when this kind of
          * connection is not asked.
          */
-        abstract Boolean openAfterFailedRollback(Connection c);
+        abstract Answer openAfterFailedRollback(Connection c);
 
         static Tx of(DbEngine engine) {
             return engine == DbEngine.SQLITE ? SQLITE : JDBC;
@@ -359,12 +359,12 @@ final class JdbcApply {
         Probe POSTGRES = new Probe() {
             @Override
             public Literals literals(Connection c) {
-                Boolean conforming = JdbcCore.standardConformingStrings(c);
-                if (conforming == null) {
+                Answer conforming = JdbcCore.standardConformingStrings(c);
+                if (!conforming.known()) {
                     return new Literals(false, Boolean.TRUE,
                             List.of(OneUpdate.Reading.postgres(true), OneUpdate.Reading.postgres(false)));
                 }
-                return new Literals(true, Boolean.TRUE, List.of(OneUpdate.Reading.postgres(conforming)));
+                return new Literals(true, Boolean.TRUE, List.of(OneUpdate.Reading.postgres(conforming.yes())));
             }
 
             @Override
@@ -384,10 +384,10 @@ final class JdbcApply {
              */
             @Override
             public Standing standing(Connection c) {
-                if (Boolean.FALSE.equals(JdbcCore.mySqlAutocommit(c))) {
+                if (JdbcCore.mySqlAutocommit(c).no()) {
                     return Standing.AUTOCOMMIT_OFF;
                 }
-                boolean server = Boolean.TRUE.equals(JdbcCore.mySqlInTransaction(c));
+                boolean server = JdbcCore.mySqlInTransaction(c).yes();
                 return server || JdbcCore.driverSaysInTransaction(c) ? Standing.IN_TRANSACTION : Standing.CLEAR;
             }
 
@@ -431,9 +431,9 @@ final class JdbcApply {
              * server is asked.
              */
             @Override
-            public Boolean transactionOpen(Connection c) {
-                Boolean driver = JdbcCore.driverTransactionOpen(c);
-                return driver != null ? driver : JdbcCore.mySqlInTransaction(c);
+            public Answer transactionOpen(Connection c) {
+                Answer driver = JdbcCore.driverTransactionOpen(c);
+                return driver.known() ? driver : JdbcCore.mySqlInTransaction(c);
             }
 
             @Override
@@ -479,8 +479,8 @@ final class JdbcApply {
             return false;
         }
 
-        /** TRUE inside a transaction, FALSE outside one, null when nobody says. */
-        default Boolean transactionOpen(Connection c) {
+        /** YES inside a transaction, NO outside one, UNKNOWN when nobody says. */
+        default Answer transactionOpen(Connection c) {
             return JdbcCore.driverTransactionOpen(c);
         }
 
@@ -652,7 +652,7 @@ final class JdbcApply {
                 } catch (SQLException | RuntimeException e) {
                     // a statement that failed may have taken the transaction with it
                     if (tally.lastFailed && !tally.ranMore
-                            && Boolean.FALSE.equals(tx.openAfterFailedRollback(c))) {
+                            && tx.openAfterFailedRollback(c).no()) {
                         rolledBackItself = true;
                     } else {
                         rollbackError = JdbcCore.message(e);
@@ -715,7 +715,7 @@ final class JdbcApply {
     /** True when Apply's transaction has to be open by now and the server or the driver says none is. */
     private static boolean lost(Connection c, Probe probe, Tally tally, JdbcCore.TableEngine engine) {
         return probe.mustBeOpen(tally.answered, tally.changedRow, engine)
-                && Boolean.FALSE.equals(probe.transactionOpen(c));
+                && probe.transactionOpen(c).no();
     }
 
     /**

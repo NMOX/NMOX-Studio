@@ -475,23 +475,24 @@ final class JdbcCore {
      * names against the shipped jars.
      */
     static boolean driverSaysInTransaction(Connection connection) {
-        return Boolean.TRUE.equals(driverTransactionOpen(connection));
+        return driverTransactionOpen(connection).yes();
     }
 
     /**
-     * The same answer in three values: TRUE inside a transaction, FALSE
-     * outside one, null when the driver is neither of the two that say.
-     * FALSE matters as much as TRUE: it is how Apply learns that the
+     * The same answer in three values: YES inside a transaction, NO
+     * outside one, UNKNOWN when the driver is neither of the two that
+     * say. NO matters as much as YES: it is how Apply learns that the
      * transaction it began has been ended by someone else.
      */
-    static Boolean driverTransactionOpen(Connection connection) {
+    static Answer driverTransactionOpen(Connection connection) {
         Object state = call(connection, "getTransactionState");
         if (state != null) {
-            return !"IDLE".equals(state.toString());
+            return Answer.of(!"IDLE".equals(state.toString()));
         }
         Object context = call(connection, "getContext");
         Object status = context == null ? null : call(context, "getServerStatus");
-        return status instanceof Number n ? (n.intValue() & SERVER_STATUS_IN_TRANSACTION) != 0 : null;
+        return status instanceof Number n ? Answer.of((n.intValue() & SERVER_STATUS_IN_TRANSACTION) != 0)
+                : Answer.UNKNOWN;
     }
 
     /** The MySQL protocol's SERVER_STATUS_IN_TRANS. */
@@ -505,24 +506,24 @@ final class JdbcCore {
 
     /**
      * Whether a MySQL or MariaDB SERVER has autocommit on for this
-     * session; null when it would not say. Asked of the server because a
-     * driver's {@code getAutoCommit()} can be a flag the driver keeps for
-     * itself, which a {@code SET autocommit=0} typed into a console never
-     * reaches.
+     * session; UNKNOWN when it would not say. Asked of the server because
+     * a driver's {@code getAutoCommit()} can be a flag the driver keeps
+     * for itself, which a {@code SET autocommit=0} typed into a console
+     * never reaches.
      */
-    static Boolean mySqlAutocommit(Connection connection) {
+    static Answer mySqlAutocommit(Connection connection) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SELECT @@autocommit")) {
-            return rs.next() ? rs.getInt(1) != 0 : null;
+            return rs.next() ? Answer.of(rs.getInt(1) != 0) : Answer.UNKNOWN;
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "@@autocommit was not readable", e);
-            return null;
+            return Answer.UNKNOWN;
         }
     }
 
     /**
      * Whether a MySQL or MariaDB SERVER says this session is inside a
-     * transaction; null when it would not say.
+     * transaction; UNKNOWN when it would not say.
      *
      * <p>Measured on 2026-12-23 (MariaDB 11.8, MySQL 8.4, as root and as
      * an account holding SELECT and UPDATE on one database). MariaDB has
@@ -541,35 +542,35 @@ final class JdbcCore {
      * under {@code autocommit=0} included (in a transaction on MySQL, not
      * on MariaDB).
      */
-    static Boolean mySqlInTransaction(Connection connection) {
+    static Answer mySqlInTransaction(Connection connection) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SELECT @@in_transaction")) {
-            return rs.next() ? rs.getInt(1) != 0 : null;
+            return rs.next() ? Answer.of(rs.getInt(1) != 0) : Answer.UNKNOWN;
         } catch (SQLException e) {
             if (e.getErrorCode() != UNKNOWN_SYSTEM_VARIABLE) {
                 LOG.log(Level.FINE, "@@in_transaction was not readable", e);
-                return null;
+                return Answer.UNKNOWN;
             }
         } catch (RuntimeException e) {
             LOG.log(Level.FINE, "@@in_transaction was not readable", e);
-            return null;
+            return Answer.UNKNOWN;
         }
         String sameLevel = sameIsolationLevel(connection);
         if (sameLevel == null) {
-            return null;
+            return Answer.UNKNOWN;
         }
         try (Statement st = connection.createStatement()) {
             st.execute(sameLevel);
-            return false;
+            return Answer.NO;
         } catch (SQLException e) {
             if (e.getErrorCode() == TRANSACTION_IN_PROGRESS) {
-                return true;
+                return Answer.YES;
             }
             LOG.log(Level.FINE, "SET TRANSACTION was refused for another reason", e);
-            return null;
+            return Answer.UNKNOWN;
         } catch (RuntimeException e) {
             LOG.log(Level.FINE, "SET TRANSACTION would not answer", e);
-            return null;
+            return Answer.UNKNOWN;
         }
     }
 
@@ -617,22 +618,22 @@ final class JdbcCore {
     }
 
     /**
-     * A PostgreSQL session's {@code standard_conforming_strings}: TRUE
-     * when a backslash in an ordinary literal is itself, FALSE when it
-     * escapes, null when the server would not say.
+     * A PostgreSQL session's {@code standard_conforming_strings}: YES
+     * when a backslash in an ordinary literal is itself, NO when it
+     * escapes, UNKNOWN when the server would not say.
      */
-    static Boolean standardConformingStrings(Connection connection) {
+    static Answer standardConformingStrings(Connection connection) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SHOW standard_conforming_strings")) {
             if (!rs.next()) {
-                return null;
+                return Answer.UNKNOWN;
             }
             String says = nz(rs.getString(1)).trim();
-            return "on".equalsIgnoreCase(says) ? Boolean.TRUE
-                    : "off".equalsIgnoreCase(says) ? Boolean.FALSE : null;
+            return "on".equalsIgnoreCase(says) ? Answer.YES
+                    : "off".equalsIgnoreCase(says) ? Answer.NO : Answer.UNKNOWN;
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "standard_conforming_strings was not readable", e);
-            return null;
+            return Answer.UNKNOWN;
         }
     }
 
