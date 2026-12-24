@@ -41,6 +41,7 @@ class KvasirLcdTextTest {
         assertThat(KvasirLcdText.plain("**Run `npm test` again**")).isEqualTo("Run npm test again");
         assertThat(KvasirLcdText.plain("**`build.sh`** fails")).isEqualTo("build.sh fails");
         assertThat(KvasirLcdText.plain("**one** and **two**")).isEqualTo("one and two");
+        assertThat(KvasirLcdText.plain("**/health** answers 503")).as("a bold path").isEqualTo("/health answers 503");
     }
 
     @Test

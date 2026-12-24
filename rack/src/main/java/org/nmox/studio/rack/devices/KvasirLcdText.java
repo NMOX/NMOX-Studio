@@ -273,8 +273,9 @@ final class KvasirLcdText {
         if (i + 2 >= n) {
             return false;
         }
-        char next = line.charAt(i + 2);
-        return !Character.isWhitespace(next) && next != '/' && next != '\\';
+        // a path may be bold ("**/health** fails"); a glob that opens the same
+        // way ("**" + "/build/**") is told apart where it would have to close
+        return !Character.isWhitespace(line.charAt(i + 2));
     }
 
     private static boolean closes(String line, int j, char mark, boolean[] code) {
