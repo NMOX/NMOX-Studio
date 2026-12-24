@@ -437,7 +437,7 @@ Uma quarta coluna lista os seis primeiros gestos — abrir um projeto, rodar alg
 
 ### As três respostas do menu Ajuda
 
-**Novidades…** traz as notas da versão que você roda, embutidas na própria compilação; no primeiro início depois de uma atualização elas se abrem sozinhas com o que a sua instalação ainda não viu. **Relatar um problema…** monta um relato com o seu ambiente e as últimas quarenta linhas do registro, já ocultadas — a sua pasta pessoal vira `~`, o seu usuário `<user>`, e tudo que pareça uma credencial vira `[redacted]` —; você edita, e **Abrir no GitHub** preenche uma questão que você mesmo envia, ou copia. O produto nunca envia nada por conta própria. **Atalhos de teclado…** lista cada atalho do NMOX no seu perfil ativo, lido do mapa em uso, de modo que não pode divergir do que os menus fazem.
+**Novidades…** traz as notas da versão que você roda, embutidas na própria compilação; no primeiro início depois de uma atualização elas se abrem sozinhas com o que a sua instalação ainda não viu. **Relatar um problema…** monta um relato com o seu ambiente e as últimas quarenta linhas do registro, já ocultadas — a sua pasta pessoal vira `~`, o seu usuário `<user>`, e tudo que pareça uma credencial vira `[redacted]` —; você edita, e **Abrir no GitHub** preenche uma questão que você mesmo envia, ou copia. O produto nunca envia nada por conta própria. **Atalhos de teclado…** lista cada atalho do NMOX no seu perfil ativo, lido do mapa em uso, de modo que não pode divergir do que os menus fazem. **Fazer uma pergunta…** abre a página de perguntas do projeto no seu navegador; a aplicação não envia nada.
 
 <a id="12-when-somethings-wrong"></a>
 ## 12. Quando algo dá errado

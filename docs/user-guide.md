@@ -2320,6 +2320,12 @@ six are done, or when you press **Hide this list**.
   login `<user>`, anything shaped like a credential `[redacted]`). Edit
   it, then **Open on GitHub** pre-fills a new issue that you submit, or
   **Copy** it. The product never sends anything itself.
+- **Ask a Question…** — for everything that is not a defect: how do I,
+  is it meant to, can it. It opens the project's question form on GitHub
+  in your browser, with nothing about your machine in the address; the
+  product sends nothing. An answer there stays findable by the next
+  person, which a private message never is. The short answers people
+  want first are in [Questions people ask first](faq.md).
 - **Keyboard Shortcuts…** — every NMOX chord in your active keymap
   profile plus the global ones (the Welcome's ⌥⌘K / ⇧⌘N / ⇧⌘L doors),
   read from the running keymap through the platform, so it cannot drift
