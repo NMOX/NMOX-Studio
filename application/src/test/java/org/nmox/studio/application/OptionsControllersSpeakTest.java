@@ -127,15 +127,58 @@ class OptionsControllersSpeakTest {
             spinner.setValue(next != null ? next : spinner.getModel().getPreviousValue());
             return true;
         }
+        if (c instanceof javax.swing.JButton) {
+            // a push button is a command, not a setting: it holds no state a
+            // user can change (nobody can "select" one), and pressing an
+            // arbitrary command from a gate would RUN it. The first one in an
+            // Options panel is the rack's Test Connection, which posts to a
+            // model server. A command that changes a setting changes it
+            // through a control below, and that control is driven
+            return false;
+        }
         if (c instanceof javax.swing.AbstractButton button) {
             button.setSelected(!button.isSelected());
             return true;
         }
         if (c instanceof javax.swing.text.JTextComponent text) {
+            if (!text.isEditable()) {
+                // a line the panel writes and the user only reads (the rack's
+                // model server check): there is nothing here to change
+                return false;
+            }
             text.setText(text.getText() + "x");
             return true;
         }
         return false;
+    }
+
+    @Test
+    @DisplayName("the driver moves what holds a setting and leaves alone what cannot: a command button, a read-only line")
+    void theDriverKnowsASettingFromACommand() throws Exception {
+        boolean[] moved = new boolean[5];
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox("on");
+        javax.swing.JTextField field = new javax.swing.JTextField("a");
+        javax.swing.JTextArea readOnly = new javax.swing.JTextArea("said");
+        javax.swing.JButton command = new javax.swing.JButton("Run");
+        int[] pressed = new int[1];
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            readOnly.setEditable(false);
+            command.addActionListener(e -> pressed[0]++);
+            moved[0] = drive(box);
+            moved[1] = drive(field);
+            moved[2] = drive(readOnly);
+            moved[3] = drive(command);
+            moved[4] = drive(new javax.swing.JToggleButton("t"));
+        });
+        assertThat(moved[0]).as("a checkbox holds a setting").isTrue();
+        assertThat(box.isSelected()).isTrue();
+        assertThat(moved[1]).as("an editable field holds a setting").isTrue();
+        assertThat(field.getText()).isEqualTo("ax");
+        assertThat(moved[2]).as("a read-only line is not the user's to change").isFalse();
+        assertThat(readOnly.getText()).isEqualTo("said");
+        assertThat(moved[3]).as("a command is not a setting").isFalse();
+        assertThat(pressed[0]).as("and the gate never runs one").isZero();
+        assertThat(moved[4]).as("a toggle button holds a setting").isTrue();
     }
 
     /** Every control a user can move, without descending into a control's own parts. */
