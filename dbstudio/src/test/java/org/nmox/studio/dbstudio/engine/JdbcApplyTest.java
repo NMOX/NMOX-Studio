@@ -122,6 +122,37 @@ class JdbcApplyTest {
         }
     }
 
+    @Test
+    @DisplayName("PostgreSQL answers a BEGIN inside a transaction with a warning, not an error: Apply reads the warning as 'somebody else's', and ends nothing")
+    void aBeginThatOnlyWarnsIsARefusal(@TempDir Path dir) throws SQLException {
+        try (Connection c = seeded(dir)) {
+            List<String> sent = new ArrayList<>();
+            Connection warns = faulty(c, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) {
+                    if (method.getName().equals("execute")) {
+                        sent.add(String.valueOf(args[0]));
+                        return false; // PostgreSQL's BEGIN inside a transaction: accepted
+                    }
+                    return method.getName().equals("getWarnings")
+                            ? new java.sql.SQLWarning("there is already a transaction in progress", "25001") : PASS;
+                }
+            });
+
+            assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> JdbcApply.Tx.POSTGRES.begin(warns)))
+                    .isInstanceOf(JdbcApply.AlreadyOpen.class);
+            JdbcApply.Ran ran = JdbcApply.run(warns, JdbcApply.Tx.POSTGRES, JdbcApply.Probe.NONE, ACCT,
+                    List.of(ONE_ROW), true, HOOK);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "This session is already inside a transaction. Apply commits its own change or rolls it back,"
+                    + " and will do neither to work it did not start. Nothing was run."
+                    + " Commit or roll back in the console, then press Apply again."));
+            assertThat(ran.connectionSuspect()).isFalse();
+            assertThat(sent).as("no statement, no COMMIT and no ROLLBACK went after it").containsExactly("BEGIN", "BEGIN");
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(JdbcApply.Tx.class)
     @DisplayName("MySQL's questions really go to the session: one that will not say its sql_mode gets nothing run, and is NOT told the mode changed")
