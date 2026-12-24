@@ -493,4 +493,76 @@ class KvasirLocalWireTest {
         assertThat(KvasirClient.testLocal("http://127.0.0.1:" + closed, "m", null).sentence())
                 .isEqualTo("Nothing is listening at 127.0.0.1:" + closed + ". Is your model server running?");
     }
+
+    // ---- the answer cap ------------------------------------------------------
+
+    private static final String TOO_LONG =
+            "The answer was longer than 8 MB, the most this app reads, so none of it is shown.";
+
+    @Test
+    @DisplayName("KVASIR'S OWN ANSWER CAP IS 8 MB, TO THE BYTE: an answer of exactly that is read whole; one byte more, or 9 MB, is reported as TOO LONG, not as 'did not answer with JSON'")
+    void anAnswerPastTheCapIsTooLong() throws IOException {
+        configure("llama3.2");
+        assertThat(KvasirClient.ANSWER_CAP_BYTES).isEqualTo(8 * 1024 * 1024);
+        int envelope = chat("").getBytes(StandardCharsets.UTF_8).length;
+
+        // measured by the third review: 8,388,608 characters of a 9 MB answer
+        // were kept, did not parse, and the person was told the server had
+        // not answered with JSON
+        answer = chat("a".repeat(9 * 1024 * 1024));
+        assertThatThrownBy(() -> client.converse(question(), "llama3.2", null))
+                .isInstanceOf(IOException.class).hasMessage(TOO_LONG);
+
+        answer = chat("a".repeat(KvasirClient.ANSWER_CAP_BYTES - envelope + 1));
+        assertThat(answer.getBytes(StandardCharsets.UTF_8).length).isEqualTo(KvasirClient.ANSWER_CAP_BYTES + 1);
+        assertThatThrownBy(() -> client.converse(question(), "llama3.2", null))
+                .as("one byte past the bound").isInstanceOf(IOException.class).hasMessage(TOO_LONG);
+
+        answer = chat("a".repeat(KvasirClient.ANSWER_CAP_BYTES - envelope));
+        assertThat(answer.getBytes(StandardCharsets.UTF_8).length).isEqualTo(KvasirClient.ANSWER_CAP_BYTES);
+        assertThat(client.converse(question(), "llama3.2", null).length())
+                .as("an answer of exactly the bound is the whole answer")
+                .isEqualTo(KvasirClient.ANSWER_CAP_BYTES - envelope);
+    }
+
+    @Test
+    @DisplayName("the hosted post has the same cap and the same sentence (aimed at this test's own server, never a vendor's)")
+    void theHostedPostHasTheSameCap() {
+        answer = chat("a".repeat(9 * 1024 * 1024));
+        assertThatThrownBy(() -> KvasirClient.httpTransport().post(KvasirProvider.OPENAI,
+                base() + "/chat/completions", "{}", "test-key".toCharArray()))
+                .isInstanceOf(IOException.class).hasMessage(TOO_LONG);
+    }
+
+    // ---- stopped before anything -------------------------------------------
+
+    @Test
+    @DisplayName("STOPPED BEFORE THE SEND MEANS NO CONNECTION AT ALL: not the request, and not the probe that finds which loopback address listens for 'localhost'")
+    void aStopBeforeTheSendOpensNoConnection() throws Exception {
+        try (ServerSocket listening = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))) {
+            KvasirClient.Exchange stopped = new KvasirClient.Exchange();
+            stopped.end(KvasirClient.Ended.Why.STOPPED);
+
+            // http://localhost is the one form whose wire URL is found by
+            // connecting (LoopbackUrls.literal): the form that would probe
+            assertThatThrownBy(() -> KvasirClient.localPost(
+                    "http://localhost:" + listening.getLocalPort() + "/v1/chat/completions", "{\"model\":\"m\"}",
+                    null, 5, stopped))
+                    .isInstanceOf(IOException.class).hasMessage("Stopped. Nothing was sent.");
+
+            // a connection made before localPost returned is in the backlog
+            // already: accept() hands it over at once, or times out on none
+            listening.setSoTimeout(300);
+            int connections = 0;
+            try {
+                while (true) {
+                    listening.accept().close();
+                    connections++;
+                }
+            } catch (java.net.SocketTimeoutException none) {
+                // nobody connected
+            }
+            assertThat(connections).as("connections made for an ask that was already stopped").isZero();
+        }
+    }
 }

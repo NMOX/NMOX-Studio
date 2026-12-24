@@ -249,7 +249,17 @@ public final class KvasirLocalPanel extends JPanel {
         return saved;
     }
 
-    /** {@code host:port} of the address as typed; empty while the law refuses it. */
+    /**
+     * Scheme, host and port of the address as typed: the server a key
+     * typed beside it is saved for and read for. Empty while the law
+     * refuses the address.
+     */
+    public String typedScope() {
+        KvasirEndpoint.Verdict v = KvasirEndpoint.parse(url.getText());
+        return v.ok() ? v.endpoint().scope() : "";
+    }
+
+    /** {@code host:port} of the address as typed, as the sentences name it; empty while the law refuses it. */
     public String typedAuthority() {
         KvasirEndpoint.Verdict v = KvasirEndpoint.parse(url.getText());
         return v.ok() ? v.endpoint().authority() : "";
@@ -339,11 +349,12 @@ public final class KvasirLocalPanel extends JPanel {
         String typedUrl = url.getText();
         String typedModel = fast.getText();
         String server = typedAuthority();
+        String keyedFor = typedScope();
         char[] typed = typedKey.get();
         Prober probe = prober;
         status.setText(Bundle.KvasirLocalPanel_testing(server));
         running = TEST_LANE.post(() -> {
-            char[] key = typed != null && typed.length > 0 ? typed : KvasirKeys.readLocalFor(server);
+            char[] key = typed != null && typed.length > 0 ? typed : KvasirKeys.readLocalFor(keyedFor);
             KvasirClient.LocalProbe answer;
             try {
                 answer = probe.probe(typedUrl, typedModel, key);

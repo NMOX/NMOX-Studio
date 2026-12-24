@@ -493,10 +493,10 @@ public enum KvasirProvider {
         // StringIndexOutOfBounds. It also copied the whole remainder once per
         // block, which is quadratic in an answer of many blocks.
         int at = afterSpace(text, 0);
-        while (text.regionMatches(true, at, THINK_OPEN, 0, THINK_OPEN.length())) {
+        while (isTag(text, at, THINK_OPEN)) {
             int close = -1;
             for (int i = at + THINK_OPEN.length(); i <= text.length() - THINK_CLOSE.length(); i++) {
-                if (text.charAt(i) == '<' && text.regionMatches(true, i, THINK_CLOSE, 0, THINK_CLOSE.length())) {
+                if (text.charAt(i) == '<' && isTag(text, i, THINK_CLOSE)) {
                     close = i;
                     break;
                 }
@@ -511,6 +511,29 @@ public enum KvasirProvider {
 
     private static final String THINK_OPEN = "<think>";
     private static final String THINK_CLOSE = "</think>";
+
+    /**
+     * Whether {@code tag} (lower-case ASCII) stands at {@code at}, in
+     * either case of the ASCII letters and of nothing else.
+     * {@code regionMatches(true, …)} folds case the Unicode way, under
+     * which a dotless {@code ı} equals {@code i} and the Kelvin sign
+     * equals {@code k}: {@code <thınk>} was read as a think tag.
+     */
+    private static boolean isTag(String text, int at, String tag) {
+        if (at < 0 || at > text.length() - tag.length()) {
+            return false;
+        }
+        for (int i = 0; i < tag.length(); i++) {
+            char c = text.charAt(at + i);
+            if (c >= 'A' && c <= 'Z') {
+                c = (char) (c + ('a' - 'A'));
+            }
+            if (c != tag.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     private static int afterSpace(String text, int from) {
         int i = from;

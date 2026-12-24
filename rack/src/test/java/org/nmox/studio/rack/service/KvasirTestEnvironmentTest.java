@@ -1,12 +1,7 @@
 package org.nmox.studio.rack.service;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
@@ -22,8 +17,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * fallback hands a real key to a spy transport, and a failing assertion on
  * that spy prints what it was given. So surefire is told to drop those
  * variables (root {@code pom.xml}, {@code excludedEnvironmentVariables}),
- * and this test holds both halves: none of them is visible here, and the
- * pom's list is the providers' list.
+ * and this test holds the half that can only be seen from inside a test
+ * JVM of this module: none of them is visible here. The other half, that
+ * the pom's list is every credential variable the product reads, used to
+ * be an equality written by hand in this class; it missed the three cloud
+ * tokens, and is now derived from the sources of every module by
+ * {@code TestJvmSecretsLedgerTest} (application).
  *
  * <p>It NEVER puts a variable's value into an assertion: only whether one
  * is present, and its name.
@@ -39,7 +38,7 @@ class KvasirTestEnvironmentTest {
     }
 
     @Test
-    @DisabledIfSystemProperty(named = "nmox.kvasir.env", matches = ".+",
+    @DisabledIfSystemProperty(named = "nmox.kvasir.env", matches = "true",
             disabledReason = "a by-hand live run asked for the developer's environment")
     @DisplayName("NO PROVIDER KEY IS VISIBLE TO A TEST: every variable KVASIR's key store would fall back to is absent from this JVM's environment")
     void noProviderKeyIsVisibleToATest() {
@@ -56,23 +55,4 @@ class KvasirTestEnvironmentTest {
                 .isEmpty();
     }
 
-    @Test
-    @DisplayName("the pom drops exactly the variables the providers read: a provider that learns a new variable fails here until the pom drops it too")
-    void thePomDropsWhatTheProvidersRead() throws Exception {
-        Path pom = Path.of("..", "pom.xml");
-        assertThat(pom).as("the root pom, from the rack module's directory").exists();
-        String xml = Files.readString(pom, StandardCharsets.UTF_8).replace("\r\n", "\n");
-        // the surefire block in pluginManagement: the first list in the file
-        int from = xml.indexOf("<excludedEnvironmentVariables>");
-        int to = xml.indexOf("</excludedEnvironmentVariables>", from);
-        assertThat(from).as("the root pom configures excludedEnvironmentVariables").isPositive();
-        assertThat(to).isGreaterThan(from);
-        List<String> dropped = new ArrayList<>();
-        Matcher m = Pattern.compile("<excludedEnvironmentVariable>([^<]+)</excludedEnvironmentVariable>")
-                .matcher(xml.substring(from, to));
-        while (m.find()) {
-            dropped.add(m.group(1).strip());
-        }
-        assertThat(dropped).containsExactlyInAnyOrderElementsOf(providerVariables());
-    }
 }

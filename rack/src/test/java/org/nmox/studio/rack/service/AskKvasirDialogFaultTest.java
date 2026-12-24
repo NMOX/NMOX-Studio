@@ -26,6 +26,8 @@ class AskKvasirDialogFaultTest {
 
     private static final String FAULT = "KVASIR could not answer: the answer could not be read. "
             + "That is a fault in this app, not in your question; asking again may work.";
+    private static final String UNSENT = "KVASIR did not ask: something failed in this app before anything "
+            + "was sent. That is a fault in this app, not in your question; asking again may work.";
 
     @BeforeEach
     @AfterEach
@@ -81,6 +83,42 @@ class AskKvasirDialogFaultTest {
             };
         });
 
-        assertThat(askAndWait(dialog[0])).contains(FAULT).doesNotContain("an engine fault");
+        assertThat(askAndWait(dialog[0])).as("this engine sent nothing, and the window says so")
+                .contains(UNSENT).doesNotContain(FAULT).doesNotContain("an engine fault");
+    }
+
+    @Test
+    @DisplayName("AN ERROR IS NOT THE END OF THE WINDOW: a StackOverflowError out of the engine is shown as a sentence and the input comes back")
+    void aStackOverflowIsShownAndTheInputComesBack() throws Exception {
+        AskKvasirEngine unused = new AskKvasirEngine(
+                new KvasirClient((url, body, key) -> "", () -> KvasirProvider.ANTHROPIC), () -> null, convo -> true);
+        AskKvasirDialog[] dialog = new AskKvasirDialog[1];
+        SwingUtilities.invokeAndWait(() -> {
+            dialog[0] = new AskKvasirDialog(aQuestion(), unused, "");
+            dialog[0].answerTo = question -> {
+                throw new StackOverflowError();
+            };
+        });
+
+        assertThat(askAndWait(dialog[0])).contains(UNSENT);
+    }
+
+    @Test
+    @DisplayName("EVEN AN ERROR THAT IS THROWN ON GIVES THE INPUT BACK: an InternalError is not swallowed and not shown as an answer, and the person can still type")
+    void anErrorThatIsThrownOnStillGivesTheInputBack() throws Exception {
+        AskKvasirEngine unused = new AskKvasirEngine(
+                new KvasirClient((url, body, key) -> "", () -> KvasirProvider.ANTHROPIC), () -> null, convo -> true);
+        AskKvasirDialog[] dialog = new AskKvasirDialog[1];
+        SwingUtilities.invokeAndWait(() -> {
+            dialog[0] = new AskKvasirDialog(aQuestion(), unused, "");
+            dialog[0].answerTo = question -> {
+                throw new InternalError("a virtual machine error, thrown by a test");
+            };
+        });
+
+        String shown = askAndWait(dialog[0]);
+
+        assertThat(shown).as("the question is there, and no answer was made up for it")
+                .contains("what is x?").doesNotContain("KVASIR:");
     }
 }

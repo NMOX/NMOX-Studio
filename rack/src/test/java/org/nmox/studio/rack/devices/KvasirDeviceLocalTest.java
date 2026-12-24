@@ -426,13 +426,15 @@ class KvasirDeviceLocalTest {
 
             // typed for the gateway and OK pressed; the stored address is another server by now
             var saving = device.storeKey(KvasirProvider.LOCAL, "sk-typed-now".toCharArray(), false,
-                    "gateway.example.com:443");
+                    "https://gateway.example.com:443");
             assertThat(saving.waitFinished(10_000)).as("stored while the ask is still running").isTrue();
             assertThat(transport.stops.get()).as("the ask is still waiting").isZero();
-            assertThat(org.nmox.studio.rack.service.KvasirKeys.readLocalFor("gateway.example.com:443"))
-                    .isEqualTo("sk-typed-now".toCharArray());
-            assertThat(org.nmox.studio.rack.service.KvasirKeys.readLocalFor("localhost:11434"))
-                    .as("the server stored when the save ran is not the one the key was typed for").isNull();
+            // booleans, never the key itself: a failing comparison prints its actual value
+            assertThat(org.nmox.studio.rack.service.KvasirKeysFixture.holds(
+                    org.nmox.studio.rack.service.KvasirKeys.readLocalFor("https://gateway.example.com:443"),
+                    "sk-typed-now")).isTrue();
+            assertThat(org.nmox.studio.rack.service.KvasirKeys.readLocalFor("http://localhost:11434") == null)
+                    .as("the server stored when the save ran is not the one the key was typed for").isTrue();
         } finally {
             device.stopNow();
             org.nmox.studio.rack.service.KvasirKeys.delete(KvasirProvider.LOCAL);
@@ -469,7 +471,7 @@ class KvasirDeviceLocalTest {
 
             // the own-model provider with no model named: OK waits for that too
             form.provider.setSelectedIndex(KvasirProvider.LOCAL.ordinal());
-            assertThat(form.field.getPassword()).isEmpty();
+            assertThat(form.field.getPassword().length).as("the key field is never filled in for the person").isZero();
             assertThat(form.valid()).isFalse();
         });
     }

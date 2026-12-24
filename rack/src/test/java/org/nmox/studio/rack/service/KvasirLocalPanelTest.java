@@ -72,6 +72,8 @@ class KvasirLocalPanelTest {
     void freshPanel() throws Exception {
         KvasirLocalPanel panel = onEdt(KvasirLocalPanel::new);
         assertThat(onEdt(panel::typedAuthority)).isEqualTo("localhost:11434");
+        assertThat(onEdt(panel::typedScope)).as("what a key typed here is saved for carries the scheme")
+                .isEqualTo("http://localhost:11434");
         assertThat(onEdt(panel::refusal))
                 .contains("Name the model your server should use, exactly as the server lists it.");
         assertThat(onEdt(panel::statusText))
@@ -105,6 +107,7 @@ class KvasirLocalPanelTest {
         assertThat(onEdt(panel::statusText)).isEqualTo(refusal).contains("models.example.com");
         assertThat(onEdt(() -> panel.testButton().isEnabled())).isFalse();
         assertThat(onEdt(panel::typedAuthority)).isEmpty();
+        assertThat(onEdt(panel::typedScope)).as("a refused address is nowhere a key could be saved for").isEmpty();
         assertThat(onEdt(panel::save)).isFalse();
         assertThat(KvasirLocal.url()).as("the refused address was not stored").isEqualTo("http://localhost:11434/v1");
         assertThat(KvasirLocal.model(Depth.FAST)).isEqualTo("llama3.2");
@@ -225,6 +228,7 @@ class KvasirLocalPanelTest {
         edt(() -> panel.setOnChange(() -> told.add("changed")));
         assertThat(onEdt(panel::isEdited)).as("a panel just built shows the store").isFalse();
         assertThat(onEdt(panel::typedAuthority)).isEqualTo("gateway.example.com:443");
+        assertThat(onEdt(panel::typedScope)).isEqualTo("https://gateway.example.com:443");
 
         // the address is changed somewhere else while this panel exists
         assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();

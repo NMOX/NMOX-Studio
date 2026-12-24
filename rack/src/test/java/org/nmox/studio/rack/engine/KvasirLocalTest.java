@@ -256,7 +256,39 @@ class KvasirLocalTest {
     }
 
     private static final String THINKING_ONLY = "The model spent its whole answer thinking and never answered. "
-            + "Raise its token limit on the server, or name a model that answers directly.";
+            + "This app asks for at most 4,096 tokens for an answer, thinking included. "
+            + "Name a model that answers directly, or turn its thinking off on the server.";
+
+    @Test
+    @DisplayName("THE THINKING-ONLY SENTENCE IS TRUE OF THIS APP: it names the cap the app itself sends, read from the constant the request is built with, and does not send the person to raise a limit on the server")
+    void theThinkingOnlySentenceNamesTheAppsOwnCap() {
+        // it used to say "Raise its token limit on the server": the limit in
+        // force is the max_tokens this app puts in every request
+        assertThat(KvasirLocal.thinkingOnly()).isEqualTo(THINKING_ONLY).doesNotContain("Raise");
+        assertThat(KvasirProvider.OUTPUT_TOKENS).isEqualTo(4096);
+        assertThat(KvasirLocal.thinkingOnly())
+                .as("the number is the constant's, formatted for the reader")
+                .contains(java.text.NumberFormat.getIntegerInstance().format(KvasirProvider.OUTPUT_TOKENS));
+        String body = LOCAL.requestBody("m", List.of(new KvasirClient.Turn("user", "q")));
+        assertThat(new org.json.JSONObject(body).getInt("max_tokens"))
+                .as("and it is the cap the request carries").isEqualTo(KvasirProvider.OUTPUT_TOKENS);
+    }
+
+    @Test
+    @DisplayName("A THINK TAG IS ASCII: <thınk> with a dotless i and <thin\u212A> with a Kelvin sign are the answer's own text, not thought blocks (Unicode case folding made both tags)")
+    void aThinkTagIsAsciiOnly() throws IOException {
+        String dotless = "<th\u0131nk>not a tag</th\u0131nk> and the answer";
+        String kelvin = "<thin\u212A>not a tag</thin\u212A> and the answer";
+        assertThat(KvasirProvider.withoutThinking(dotless)).isEqualTo(dotless);
+        assertThat(KvasirProvider.withoutThinking(kelvin)).isEqualTo(kelvin);
+        assertThat(LOCAL.parse(chat(dotless))).as("it is shown, not dropped as thinking").isEqualTo(dotless);
+        assertThat(LOCAL.parse(chat(kelvin))).isEqualTo(kelvin);
+        // a real opener is closed only by a real closer
+        assertThat(KvasirProvider.withoutThinking("<think>a</th\u0131nk>b</think>c")).isEqualTo("c");
+        assertThat(KvasirProvider.withoutThinking("<think>a</thin\u212A>b</THINK>c")).isEqualTo("c");
+        // and ASCII case still does not matter
+        assertThat(KvasirProvider.withoutThinking("<ThInK>x</tHiNk>answer")).isEqualTo("answer");
+    }
 
     @Test
     @DisplayName("ALL THINKING SAYS SO: a block never closed, a block with nothing after it, or reasoning in its own field, says why there is no answer and what to change")

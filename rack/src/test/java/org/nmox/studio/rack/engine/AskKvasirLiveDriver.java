@@ -14,10 +14,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the property; the key is read through {@link KvasirKeys}' normal env
  * fallback and never logged.
  *
- * <p>Since 3.14 the test JVM does not see those variables at all (the
+ * <p>Since 3.15 the test JVM does not see those variables at all (the
  * root pom's surefire {@code excludedEnvironmentVariables}; held by
- * {@code KvasirTestEnvironmentTest}), so a live run also needs
- * {@code -Dnmox.kvasir.env=1}, which lets them through, and should name
+ * {@code TestJvmSecretsLedgerTest} and {@code KvasirTestEnvironmentTest}),
+ * so a live run also needs {@code -Dnmox.kvasir.env=true} (that value
+ * exactly: {@code =1} opens nothing), which lets them through, and should name
  * this class alone: {@code -Dtest=AskKvasirLiveDriver}.
  */
 class AskKvasirLiveDriver {

@@ -52,7 +52,7 @@ import org.openide.util.NbPreferences;
     "# {0} - host:port of the address the user typed",
     "KvasirConsent_recipientLocalHere=your own model server at {0}, an address on this machine",
     "# {0} - host:port of the address the user typed",
-    "KvasirConsent_recipientLocalAway=your own model server at {0}, which is another machine",
+    "KvasirConsent_recipientLocalAway=your own model server at {0}, which this app cannot tell is this machine",
     "KvasirConsent_keyAuthenticates=Your API key is used to authenticate the request.",
     "KvasirConsent_noKeySent=No API key is sent: none is stored for this server.",
     "KvasirConsent_unknown=(unknown)"
@@ -171,7 +171,7 @@ public final class KvasirConsent {
      * be raised from any thread.
      */
     static String keyLine(KvasirProvider p) {
-        boolean keyed = p.needsKey() || KvasirLocal.keyIsFor(KvasirLocal.authority());
+        boolean keyed = p.needsKey() || KvasirLocal.keyIsFor(KvasirLocal.scope());
         return keyed ? Bundle.KvasirConsent_keyAuthenticates() : Bundle.KvasirConsent_noKeySent();
     }
 
@@ -192,17 +192,32 @@ public final class KvasirConsent {
     /**
      * Whether a grant is held, for the configured provider. A hosted
      * provider's grant is a boolean: its recipient is fixed. The user's own
-     * model server's grant is the {@code host:port} it was GIVEN FOR, and
-     * it holds only while the address still names that one: a yes to send
-     * a failure to {@code localhost:11434} is not a yes to send it to the
-     * gateway the address was changed to, and changing back asks again,
-     * because only one server's yes is remembered at a time. With no valid
-     * address there is nobody to have said yes about.
+     * model server's grant is the server it was GIVEN FOR, as scheme, host
+     * and port, and it holds only while the address still names that one:
+     * a yes to send a failure to {@code http://localhost:11434} is not a
+     * yes to send it to the gateway the address was changed to, nor to
+     * {@code https://localhost:11434} (the scheme is part of who is asked;
+     * until the fourth review it was not, and a yes for one was honoured
+     * for the other). Changing back asks again, because only one server's
+     * yes is remembered at a time. With no valid address there is nobody
+     * to have said yes about. A grant stored as {@code host:port} is read
+     * once as the scheme of the address in force
+     * ({@link KvasirLocal#withScheme}).
      */
     private static boolean granted(String baseKey) {
         if (KvasirProvider.configured() == KvasirProvider.LOCAL) {
-            String server = KvasirLocal.authority();
-            return !server.isEmpty() && server.equals(PREFS.get(scoped(baseKey), ""));
+            String server = KvasirLocal.scope();
+            String kept = PREFS.get(scoped(baseKey), "");
+            if (!kept.isEmpty() && !kept.contains("://")) {
+                // from before the scheme was part of the scope
+                kept = KvasirLocal.withScheme(kept, KvasirLocal.endpoint());
+                if (kept.isEmpty()) {
+                    PREFS.remove(scoped(baseKey));
+                } else {
+                    PREFS.put(scoped(baseKey), kept);
+                }
+            }
+            return !server.isEmpty() && server.equals(kept);
         }
         return PREFS.getBoolean(scoped(baseKey), false);
     }
@@ -210,13 +225,23 @@ public final class KvasirConsent {
     /** Records a grant for the configured provider, and for the server it names. */
     private static void record(String baseKey) {
         if (KvasirProvider.configured() == KvasirProvider.LOCAL) {
-            String server = KvasirLocal.authority();
+            String server = KvasirLocal.scope();
             if (!server.isEmpty()) {
                 PREFS.put(scoped(baseKey), server);
             }
             return;
         }
         PREFS.putBoolean(scoped(baseKey), true);
+    }
+
+    /** Test hook: the failure grant as a build from before the scheme was part of it stored it. */
+    static void storeRawGrantForTest(String value) {
+        PREFS.put(scoped(GRANTED_KEY), value);
+    }
+
+    /** Test hook: the failure grant exactly as stored. */
+    static String rawGrantForTest() {
+        return PREFS.get(scoped(GRANTED_KEY), "");
     }
 
     /** Test hook: forget the configured provider's grant. */

@@ -47,14 +47,35 @@ public final class AskKvasirEngine {
         synchronized (convo) {
             // one reading of the provider and the address for the key, the
             // consent and the send alike (KvasirPin)
+            long sentBefore = client.sends();
             try (KvasirPin pin = KvasirPin.open()) {
                 return converseLocked(convo, userText, model);
-            } catch (RuntimeException broke) {
+            } catch (Throwable broke) {
                 // never out of here: the window that asked is waiting to be
-                // told something, and to let the person type again
-                return new Result(Status.FAILED, KvasirClient.fault(broke));
+                // told something, and to let the person type again. Not
+                // only a RuntimeException: a StackOverflowError left the
+                // input off for good just the same (fault() throws on what
+                // must not be swallowed)
+                return new Result(Status.FAILED, KvasirClient.fault(broke, client.sends() != sentBefore));
+            } finally {
+                client.forgetStop(); // the ask is over: a stop it did not use ends nothing later
             }
         }
+    }
+
+    /**
+     * Ends the send this engine has out, if any: the connection is closed
+     * and the waiting {@link #converse} comes back with a sentence saying
+     * so. For the window that asked, when it is closed before the answer:
+     * a model on a laptop may take minutes, and nobody is waiting for it.
+     */
+    public void stop() {
+        client.stop();
+    }
+
+    /** {@link KvasirClient#sends()} of this engine's client. */
+    public long sends() {
+        return client.sends();
     }
 
     private Result converseLocked(KvasirConversation convo, String userText, String model) {

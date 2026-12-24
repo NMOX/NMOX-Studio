@@ -271,4 +271,33 @@ class KvasirEndpointTest {
         KvasirEndpoint again = accepted(accepted("HTTP://LocalHost:11434/v1//").normalised());
         assertThat(again.normalised()).as("normalising twice changes nothing").isEqualTo("http://localhost:11434/v1");
     }
+
+    @Test
+    @DisplayName("THE SCOPE IS SCHEME, HOST AND PORT, ALWAYS ALL THREE: what a consent and a key are bound to tells http from https on the same host and port, and ignores the path and the case typed")
+    void theScopeCarriesTheScheme() {
+        assertThat(accepted("https://localhost:8443/v1").scope()).isEqualTo("https://localhost:8443");
+        assertThat(accepted("http://localhost:8443/v1").scope()).isEqualTo("http://localhost:8443");
+        assertThat(accepted("https://localhost:8443/v1").authority())
+                .as("the name a sentence uses is the same for both").isEqualTo(accepted("http://localhost:8443").authority());
+        assertThat(accepted("https://models.example.com/openai").scope())
+                .as("the scheme's own port is written out").isEqualTo("https://models.example.com:443");
+        assertThat(accepted("http://localhost").scope()).isEqualTo("http://localhost:80");
+        assertThat(accepted("HTTPS://LocalHost:8443/a/b/").scope()).isEqualTo("https://localhost:8443");
+    }
+
+    @Test
+    @DisplayName("an old host:port value is given the scheme of the address in force when it names that address, and nothing when it names another")
+    void anOldScopeIsReadAsTheSchemeInForce() {
+        KvasirEndpoint.Verdict https = KvasirEndpoint.parse("https://localhost:8443/v1");
+        assertThat(KvasirLocal.withScheme("localhost:8443", https)).isEqualTo("https://localhost:8443");
+        assertThat(KvasirLocal.withScheme("localhost:8443", KvasirEndpoint.parse("http://localhost:8443")))
+                .isEqualTo("http://localhost:8443");
+        assertThat(KvasirLocal.withScheme("localhost:9999", https)).as("another server: not guessed").isEmpty();
+        assertThat(KvasirLocal.withScheme("localhost:8443", KvasirEndpoint.parse("not an address"))).isEmpty();
+        assertThat(KvasirLocal.withScheme("localhost:8443", null)).isEmpty();
+        assertThat(KvasirLocal.withScheme("http://localhost:8443", https))
+                .as("a value that has its scheme is left as it is").isEqualTo("http://localhost:8443");
+        assertThat(KvasirLocal.withScheme("", https)).isEmpty();
+        assertThat(KvasirLocal.withScheme(null, https)).isEmpty();
+    }
 }

@@ -75,7 +75,10 @@ import org.openide.util.NbPreferences;
     "# {0} - host:port",
     "KvasirLocal_testNotChat=The server at {0} answered, but not the way an OpenAI-compatible chat endpoint does. Check the path of the address.",
     "KvasirLocal_keyUnsendable=The key holds a character an HTTP header cannot carry: a space in the middle, or one that is not plain ASCII (often invisible, pasted from a web page). Type or paste the key again.",
-    "KvasirLocal_thinkingOnly=The model spent its whole answer thinking and never answered. Raise its token limit on the server, or name a model that answers directly.",
+    "# {0} - the most tokens this app asks for, as a number already formatted for the reader",
+    "KvasirLocal_thinkingOnly=The model spent its whole answer thinking and never answered. This app asks for at most {0} tokens for an answer, thinking included. Name a model that answers directly, or turn its thinking off on the server.",
+    "# {0} - the size limit in megabytes, a whole number",
+    "KvasirLocal_answerTooLong=The answer was longer than {0} MB, the most this app reads, so none of it is shown.",
     "# {0} - host:port",
     "KvasirLocal_stopped=Stopped. The connection to {0} was closed.",
     "KvasirLocal_stoppedUnsent=Stopped. Nothing was sent.",
@@ -93,7 +96,7 @@ public final class KvasirLocal {
 
     /** The preference holding the address, normalised by {@link KvasirEndpoint}. */
     static final String URL_PREF = "kvasir.local.url";
-    /** The {@code host:port} the stored key was saved for. */
+    /** The server the stored key was saved for: scheme, host and port (the name predates the scheme). */
     static final String KEY_HOST_PREF = "kvasir.local.key.host";
     /** A model name's length cap: far past any real id, far short of a pasted file. */
     public static final int MAX_MODEL_CHARS = 200;
@@ -143,10 +146,10 @@ public final class KvasirLocal {
         return node().get(URL_PREF, "").strip();
     }
 
-    /** {@code host:port} of the address as stored this instant; empty when it is not valid. */
-    static String storedAuthority() {
+    /** Scheme, host and port of the address as stored this instant; empty when it is not valid. */
+    static String storedScope() {
         KvasirEndpoint.Verdict v = KvasirEndpoint.parse(storedUrl());
-        return v.ok() ? v.endpoint().authority() : "";
+        return v.ok() ? v.endpoint().scope() : "";
     }
 
     /** The stored address read through the URL law, now. */
@@ -158,6 +161,34 @@ public final class KvasirLocal {
     public static String authority() {
         KvasirEndpoint.Verdict v = endpoint();
         return v.ok() ? v.endpoint().authority() : "";
+    }
+
+    /**
+     * Scheme, host and port of the stored address
+     * ({@link KvasirEndpoint#scope()}): what a consent and a stored key
+     * are bound to. Empty when there is no valid address.
+     */
+    public static String scope() {
+        KvasirEndpoint.Verdict v = endpoint();
+        return v.ok() ? v.endpoint().scope() : "";
+    }
+
+    /**
+     * A scope as it was stored before the scheme was part of it
+     * ({@code host:port}), read ONCE as the scheme of the address in force:
+     * the scope of {@code now} when that address is the {@code host:port}
+     * the old value names, and nothing otherwise. A value that cannot be
+     * given a scheme is not guessed at; the caller forgets it, which costs
+     * one more yes or one more press of KEY…, and sends nothing anywhere it
+     * was not agreed to. A value that already carries a scheme comes back
+     * as it is.
+     */
+    public static String withScheme(String kept, KvasirEndpoint.Verdict now) {
+        if (kept == null || kept.isEmpty() || kept.contains("://")) {
+            return kept == null ? "" : kept;
+        }
+        return now != null && now.ok() && now.endpoint().authority().equals(kept)
+                ? now.endpoint().scope() : "";
     }
 
     /** True when the stored address is valid and is an address on this machine. */
@@ -281,9 +312,21 @@ public final class KvasirLocal {
         return Bundle.KvasirLocal_keyUnsendable();
     }
 
-    /** The sentence for an answer that was all thinking. */
+    /**
+     * The sentence for an answer that was all thinking. It used to advise
+     * raising the token limit on the server, when the limit in force is the
+     * one this app sends with every question ({@code max_tokens}); the
+     * number is read from that constant, so the sentence cannot go stale.
+     */
     static String thinkingOnly() {
-        return Bundle.KvasirLocal_thinkingOnly();
+        return Bundle.KvasirLocal_thinkingOnly(
+                java.text.NumberFormat.getIntegerInstance().format(KvasirProvider.OUTPUT_TOKENS));
+    }
+
+    /** The sentence for an answer longer than the client reads; nothing of a cut answer is shown. */
+    static String answerTooLong() {
+        return Bundle.KvasirLocal_answerTooLong(
+                org.nmox.studio.core.http.HttpBodies.DEFAULT_CAP_BYTES / (1024 * 1024));
     }
 
     /** The sentence for an ask its user stopped. */
@@ -388,26 +431,38 @@ public final class KvasirLocal {
 
     // ---- the key's binding ------------------------------------------------
 
-    /** The {@code host:port} the stored key was saved for; empty when no key was saved. */
+    /**
+     * The server the stored key was saved for, as scheme, host and port
+     * ({@link KvasirEndpoint#scope()}); empty when no key was saved. A
+     * value stored before the scheme was part of it is migrated here, once
+     * ({@link #withScheme}), against the address as stored this instant:
+     * that is the address the key was saved beside.
+     */
     public static String keyHost() {
-        return node().get(KEY_HOST_PREF, "");
+        String kept = node().get(KEY_HOST_PREF, "");
+        if (kept.isEmpty() || kept.contains("://")) {
+            return kept;
+        }
+        String read = withScheme(kept, KvasirEndpoint.parse(storedUrl()));
+        bindKeyTo(read);
+        return read;
     }
 
     /**
-     * True when a key was saved for exactly this {@code host:port}. Asked
-     * of a preference, never of the keychain, so it is safe on the paint
-     * thread and cannot raise an unlock prompt.
+     * True when a key was saved for exactly this server: scheme, host and
+     * port. Asked of a preference, never of the keychain, so it is safe on
+     * the paint thread and cannot raise an unlock prompt.
      */
-    public static boolean keyIsFor(String authority) {
-        return authority != null && !authority.isEmpty() && authority.equals(keyHost());
+    public static boolean keyIsFor(String scope) {
+        return scope != null && !scope.isEmpty() && scope.equals(keyHost());
     }
 
-    /** Records which server the key being saved belongs to. */
-    public static void bindKeyTo(String authority) {
-        if (authority == null || authority.isEmpty()) {
+    /** Records which server ({@link KvasirEndpoint#scope()}) the key being saved belongs to. */
+    public static void bindKeyTo(String scope) {
+        if (scope == null || scope.isEmpty()) {
             node().remove(KEY_HOST_PREF);
         } else {
-            node().put(KEY_HOST_PREF, authority);
+            node().put(KEY_HOST_PREF, scope);
         }
     }
 

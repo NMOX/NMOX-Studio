@@ -38,10 +38,12 @@ public final class KvasirCommitEngine {
             String model) {
         // one reading of the provider and the address for the key, the
         // consent and the send alike (KvasirPin)
+        long sentBefore = client.sends();
         try (KvasirPin pin = KvasirPin.open()) {
             return draftPinned(projectName, stat, rawDiff, model);
-        } catch (RuntimeException broke) {
-            return new Draft(Status.FAILED, KvasirClient.fault(broke));
+        } catch (Throwable broke) {
+            // every fault but the ones fault() throws on: the face is waiting
+            return new Draft(Status.FAILED, KvasirClient.fault(broke, client.sends() != sentBefore));
         }
     }
 

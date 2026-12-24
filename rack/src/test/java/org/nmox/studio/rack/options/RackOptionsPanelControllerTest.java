@@ -191,7 +191,7 @@ class RackOptionsPanelControllerTest {
             token.setText("cancelled-token");
             options.cancel();
             assertThat(spinner.getValue()).isEqualTo(stored);
-            assertThat(token.getPassword()).isEmpty();
+            assertThat(token.getPassword().length).isZero();
             assertThat(options.isChanged()).isFalse();
         });
     }
@@ -406,6 +406,25 @@ class RackOptionsPanelControllerTest {
         } finally {
             org.nmox.studio.rack.engine.KvasirLocalFixture.forgetEverything();
         }
+    }
+
+    @Test
+    @DisplayName("A REFUSED ADDRESS LEFT BEHIND DOES NOT HOLD THE SWITCH BACK: own model in force, a refused address typed, then Claude picked and OK saves the provider and leaves the stored address alone")
+    void aRefusedAddressDoesNotBlockSwitchingAway() throws Exception {
+        withOptionsOpenOn(ON_THIS_MACHINE, "llama3.2", (c, panel) -> {
+            var fields = ownModelFields(panel);
+            fields.get(0).setText("http://models.example.com/v1"); // plain http to another machine: refused
+            assertThat(c.isValid()).as("refused while the own-model provider is the one picked").isFalse();
+
+            providerCombo(panel).setSelectedIndex(0);
+            assertThat(c.isValid()).as("the person is leaving that provider: its address blocks nothing").isTrue();
+            c.applyChanges();
+
+            assertThat(org.nmox.studio.rack.engine.KvasirProvider.configured())
+                    .as("the switch was saved: the own-model fields are not written, so their refusal is not asked")
+                    .isEqualTo(org.nmox.studio.rack.engine.KvasirProvider.ANTHROPIC);
+            assertThat(storedUrl()).as("and the refused address was not stored").isEqualTo(ON_THIS_MACHINE);
+        });
     }
 
     @Test

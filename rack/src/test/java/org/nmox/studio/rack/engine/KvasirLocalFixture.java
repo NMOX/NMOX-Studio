@@ -22,6 +22,11 @@ public final class KvasirLocalFixture {
         KvasirLocal.storeRawForTest(KvasirProvider.LOCAL.modelPref(KvasirProvider.Depth.FAST), "");
     }
 
+    /** Stores the key's binding as a build from before the scheme was part of it left it: a bare host:port. */
+    public static void storeRawKeyBinding(String value) {
+        KvasirLocal.storeRawForTest(KvasirLocal.KEY_HOST_PREF, value);
+    }
+
     /** Stores a raw address the way a hand-edited preferences file would: no law is asked. */
     public static void storeRawAddress(String value) {
         KvasirLocal.storeRawForTest(KvasirLocal.URL_PREF, value);

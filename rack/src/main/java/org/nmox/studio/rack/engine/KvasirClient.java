@@ -191,6 +191,7 @@ public final class KvasirClient {
     private final Transport transport;
     /** Read at SEND time, so a provider switch needs no new client. */
     private final Supplier<KvasirProvider> provider;
+    private final java.util.concurrent.atomic.AtomicLong sends = new java.util.concurrent.atomic.AtomicLong();
 
     /** Production client over the IDE's shared HTTP pool, following the configured provider. */
     public KvasirClient() {
@@ -327,10 +328,66 @@ public final class KvasirClient {
                 throw new IOException(notReady.get());
             }
             String resolved = p.resolve(model);
-            String response = transport.post(p, p.endpoint(resolved),
-                    p.requestBody(resolved, turns), apiKey);
+            String url = p.endpoint(resolved);
+            String body = p.requestBody(resolved, turns);
+            // counted BEFORE the transport is called: from here on nobody
+            // may say "nothing was sent" (see fault)
+            sends.incrementAndGet();
+            String response = transport.post(p, url, body, apiKey);
             return p.parse(response);
         }
+    }
+
+    /**
+     * How many times this client has handed a request to its transport. A
+     * face reads it before an ask and again when the ask breaks: unchanged
+     * means this client sent nothing in between, and only then may the
+     * person be told so.
+     */
+    public long sends() {
+        return sends.get();
+    }
+
+    /** What a fault says when the request had already been handed to the transport. */
+    public static final String FAULT_AFTER_SEND = "KVASIR could not answer: the answer could not be read. "
+            + "That is a fault in this app, not in your question; asking again may work.";
+    /** What a fault says when this client had sent nothing. */
+    public static final String FAULT_BEFORE_SEND = "KVASIR did not ask: something failed in this app before "
+            + "anything was sent. That is a fault in this app, not in your question; asking again may work.";
+
+    /**
+     * What a face says when something BROKE inside this app during an ask:
+     * a fault in the key store, in the consent prompt, in reading the
+     * answer, anywhere that throws something other than the refusals an ask
+     * is built to give. Every engine entry point ends in it, so a face
+     * waiting for an answer always gets one and can let the person type
+     * again. (A parser that threw on one odd letter used to leave the Ask
+     * window on "Thinking…" with its input off, for good.)
+     *
+     * <p>{@code sent} is whether the request had been handed to the
+     * transport ({@link #sends()} moved during the ask). It used to say
+     * "the answer could not be read" for a fault in the consent prompt,
+     * when nothing had been sent and there was no answer.
+     *
+     * <p>Neither the sentence nor the log line repeats the fault's own
+     * message: that can hold a piece of the answer, or a header's value,
+     * which is where the key is. The log names the type and the place.
+     *
+     * <p>Almost everything is turned into the sentence, a
+     * {@code StackOverflowError} included: the stack has unwound by the
+     * time it is caught, and the window is still waiting. The exception is
+     * the rest of {@code VirtualMachineError} (out of memory, an internal
+     * error), which no ask may swallow and which is thrown on from here.
+     */
+    public static String fault(Throwable broke, boolean sent) {
+        if (broke instanceof VirtualMachineError fatal && !(broke instanceof StackOverflowError)) {
+            throw fatal;
+        }
+        StackTraceElement[] where = broke.getStackTrace();
+        java.util.logging.Logger.getLogger(KvasirClient.class.getName()).log(java.util.logging.Level.INFO,
+                "KVASIR: an ask ended in {0} at {1}, sent={2}", new Object[] {broke.getClass().getName(),
+                    where.length > 0 ? where[0].getClassName() + ":" + where[0].getLineNumber() : "?", sent});
+        return sent ? FAULT_AFTER_SEND : FAULT_BEFORE_SEND;
     }
 
     /**
@@ -343,32 +400,15 @@ public final class KvasirClient {
      * (The edit, completion and commit-message flows hand back text that is
      * inserted, not read, so they do not append it.)
      */
-    /**
-     * What an engine says when something BROKE inside this app during an
-     * ask: a fault in reading the answer, in a seam, anywhere that throws
-     * something other than the refusals an ask is built to give. Every
-     * engine entry point ends in it, so a face waiting for an answer always
-     * gets one and can let the person type again. (A parser that threw on
-     * one odd letter used to leave the Ask window on "Thinking…" with its
-     * input off, for good.) It never repeats the fault's own message: that
-     * can hold a piece of the answer, or of a header.
-     */
-    public static String fault(RuntimeException broke) {
-        StackTraceElement[] where = broke.getStackTrace();
-        java.util.logging.Logger.getLogger(KvasirClient.class.getName()).log(java.util.logging.Level.INFO,
-                "KVASIR: an ask ended in {0} at {1}", new Object[] {broke.getClass().getName(),
-                    where.length > 0 ? where[0].getClassName() + ":" + where[0].getLineNumber() : "?"});
-        return "KVASIR could not answer: the answer could not be read. That is a fault in this app, "
-                + "not in your question; asking again may work.";
-    }
-
     public java.util.Optional<String> answeredElsewhere() {
         if (provider.get() != KvasirProvider.LOCAL) {
             return java.util.Optional.empty();
         }
-        String asked = KvasirLocal.authority();
-        return asked.isEmpty() || asked.equals(KvasirLocal.storedAuthority())
-                ? java.util.Optional.empty() : java.util.Optional.of(KvasirLocal.answeredBy(asked));
+        // compared with the scheme (who was asked), named without it
+        String asked = KvasirLocal.scope();
+        return asked.isEmpty() || asked.equals(KvasirLocal.storedScope())
+                ? java.util.Optional.empty()
+                : java.util.Optional.of(KvasirLocal.answeredBy(KvasirLocal.authority()));
     }
 
     // ---- pure, unit-testable core -----------------------------------------
@@ -676,6 +716,19 @@ public final class KvasirClient {
     private record Answer(int status, String body) {
     }
 
+    /** The most of one answer that is read: {@link org.nmox.studio.core.http.HttpBodies#DEFAULT_CAP_BYTES}, 8 MB. */
+    static final int ANSWER_CAP_BYTES = org.nmox.studio.core.http.HttpBodies.DEFAULT_CAP_BYTES;
+
+    /** The answer went on past {@link #ANSWER_CAP_BYTES}; what was read of it is dropped. */
+    private static final class TooLong extends IOException {
+
+        private static final long serialVersionUID = 1L;
+
+        TooLong() {
+            super("TooLong");
+        }
+    }
+
     /**
      * Sends, and reads the whole answer, inside ONE deadline that covers
      * both. It used to be two: the request's timeout ended at the response
@@ -741,14 +794,19 @@ public final class KvasirClient {
             }
             // bounded read: a misbehaving or hostile endpoint cannot OOM the
             // IDE. A real answer is tiny; 8 MB is orders of magnitude past it
-            String body = org.nmox.studio.core.http.HttpBodies.readUtf8(in,
-                    org.nmox.studio.core.http.HttpBodies.DEFAULT_CAP_BYTES,
-                    Duration.ofNanos(Math.max(1, left))).text();
+            org.nmox.studio.core.http.HttpBodies.Capped read = org.nmox.studio.core.http.HttpBodies.readUtf8(in,
+                    ANSWER_CAP_BYTES, Duration.ofNanos(Math.max(1, left)));
             if (exchange.ended() != null) {
                 // a closed stream can read as a short body; it is not an answer
                 throw new Ended(exchange.ended());
             }
-            return new Answer(response.statusCode(), body);
+            if (read.truncated()) {
+                // the first 8 MB of a longer answer is not the answer: cut
+                // in the middle it does not parse, and it used to be
+                // reported as "did not answer with JSON"
+                throw new TooLong();
+            }
+            return new Answer(response.statusCode(), read.text());
         } catch (org.nmox.studio.core.http.HttpBodies.StalledException stalled) {
             throw new Ended(exchange.ended() == null ? Ended.Why.TOO_SLOW : exchange.ended());
         } catch (IOException broken) {
@@ -910,6 +968,8 @@ public final class KvasirClient {
                 case TOO_SLOW -> KvasirLocal.tooSlow(at);
                 case INTERRUPTED -> "Interrupted while reaching KVASIR.";
             });
+        } catch (TooLong tooLong) {
+            throw new IOException(KvasirLocal.answerTooLong());
         } catch (IOException e) {
             // no cause chained; the transport's own words are used only for
             // a failed HTTPS handshake, bounded and with the key taken out
@@ -985,6 +1045,8 @@ public final class KvasirClient {
                 case TOO_SLOW -> "Cannot reach KVASIR — HttpTimeoutException";
                 case INTERRUPTED -> "Interrupted while reaching KVASIR.";
             });
+        } catch (TooLong tooLong) {
+            throw new IOException(KvasirLocal.answerTooLong());
         } catch (IOException e) {
             // no cause chained: a transport message could echo the key
             throw new IOException("Cannot reach KVASIR — " + e.getClass().getSimpleName());

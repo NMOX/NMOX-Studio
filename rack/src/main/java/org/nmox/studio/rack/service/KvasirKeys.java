@@ -22,7 +22,7 @@ import org.nmox.studio.rack.engine.KvasirProvider;
  *
  * <p>The user's own model server ({@link KvasirProvider#LOCAL},
  * {@code "nmox.kvasir.local.apikey"}) has an OPTIONAL key and no
- * environment variable. Its key is bound to the {@code host:port} it was
+ * environment variable. Its key is bound to the scheme, host and port it was
  * saved for ({@link KvasirLocal#keyHost()}): {@link #read} answers null for
  * any other address, so a key typed for one server never follows a changed
  * address to another.
@@ -113,7 +113,7 @@ public final class KvasirKeys {
     /** Stores one provider's key. A null or empty value deletes it. */
     public static void save(KvasirProvider provider, char[] apiKey) {
         if (provider == KvasirProvider.LOCAL) {
-            saveLocalFor(KvasirLocal.authority(), apiKey);
+            saveLocalFor(KvasirLocal.scope(), apiKey);
             return;
         }
         synchronized (LOCK) {
@@ -130,7 +130,8 @@ public final class KvasirKeys {
     }
 
     /**
-     * Stores the user's own model server's key FOR ONE {@code host:port},
+     * Stores the user's own model server's key FOR ONE server (scheme,
+     * host and port, {@link org.nmox.studio.rack.engine.KvasirEndpoint#scope()}),
      * the one the person was looking at when they pressed OK: the caller
      * captures it then and hands it over, because this runs later, off the
      * paint thread, and the stored address may have moved on by then.
@@ -143,19 +144,21 @@ public final class KvasirKeys {
      * belongs to nowhere could only ever be sent somewhere it was not typed
      * for.
      */
-    public static void saveLocalFor(String authority, char[] apiKey) {
+    public static void saveLocalFor(String scope, char[] apiKey) {
         synchronized (LOCK) {
             if (apiKey == null || apiKey.length == 0) {
                 delete(KvasirProvider.LOCAL);
                 return;
             }
             char[] sendable = sendable(apiKey);
-            if (authority == null || authority.isEmpty() || sendable == null) {
+            // a server is named WITH its scheme: a bare host:port binds
+            // nothing, or the key would go to either scheme of it
+            if (scope == null || !scope.contains("://") || sendable == null) {
                 return;
             }
             KvasirLocal.bindKeyTo("");
             store(KvasirProvider.LOCAL, sendable);
-            KvasirLocal.bindKeyTo(authority);
+            KvasirLocal.bindKeyTo(scope);
         }
     }
 
@@ -199,7 +202,7 @@ public final class KvasirKeys {
      */
     public static char[] read(KvasirProvider provider) {
         if (provider == KvasirProvider.LOCAL) {
-            return readLocalFor(KvasirLocal.authority());
+            return readLocalFor(KvasirLocal.scope());
         }
         synchronized (LOCK) {
             return readStored(provider);
@@ -207,16 +210,18 @@ public final class KvasirKeys {
     }
 
     /**
-     * The user's own model server's key, but only for the {@code host:port}
-     * it was saved for: null for any other, WITHOUT asking the keychain
+     * The user's own model server's key, but only for the server it was
+     * saved for, named as scheme, host and port
+     * ({@code https://localhost:8443}): null for any other, the same host
+     * and port under the other scheme included, WITHOUT asking the keychain
      * (so a changed address neither sends the old server's key to the new
      * one nor raises an unlock prompt for a key that will not be used).
      * Test Connection asks with the address as typed; a send asks with the
      * address as stored.
      */
-    public static char[] readLocalFor(String authority) {
+    public static char[] readLocalFor(String scope) {
         synchronized (LOCK) {
-            if (!KvasirLocal.keyIsFor(authority)) {
+            if (!KvasirLocal.keyIsFor(scope)) {
                 return null;
             }
             return readStored(KvasirProvider.LOCAL);

@@ -290,12 +290,27 @@ public final class KvasirEndpoint {
     }
 
     /**
-     * {@code host:port}, always with the port. It is what a consent and a
-     * stored key are bound to, and what an error sentence names: two
-     * servers on one host are two recipients.
+     * {@code host:port}, always with the port. It is what an error
+     * sentence and the consent prompt name: two servers on one host are
+     * two recipients. What a consent and a stored key are BOUND to is
+     * {@link #scope()}, which adds the scheme.
      */
     public String authority() {
         return host + ":" + port;
+    }
+
+    /**
+     * Who is asked, as a consent and a stored key are bound to it: the
+     * scheme, the host and the port, always all three
+     * ({@code https://localhost:8443}). The scheme is part of who is
+     * asked: until 3.15's fourth review the scope was {@link #authority()},
+     * and a key saved for {@code https://localhost:8443} was sent in the
+     * clear to {@code http://localhost:8443} (measured on real sockets,
+     * 2026-12-23; plain http is allowed on this machine only, so only
+     * there). Error sentences still name {@code host:port}.
+     */
+    public String scope() {
+        return (https ? "https://" : "http://") + authority();
     }
 
     /** The address as stored: scheme, host, the port unless it is the scheme's own, the path without a trailing slash. */
