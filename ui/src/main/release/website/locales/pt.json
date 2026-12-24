@@ -55,7 +55,7 @@
   "site.see.browser": "O Navegador web ciente do código-fonte — escolha um elemento, abra a linha que o gerou, mude seu estilo ali mesmo",
   "site.see.board": "O Quadro de tarefas — sprints, um relógio e um standup em um clique",
   "site.see.learn": "Um espaço de aprendizado — código de exemplo, tutorial guiado, um REPL vivo, checkpoints que avaliam seu trabalho",
-  "site.see.contract": "Estúdio de contratos — chamadas e eventos decodificados, veredictos de gás, nunca uma chave privada",
+  "site.see.contract": "Estúdio de contratos — as funções e os eventos de um contrato compilado, a um clique de uma rede local, nunca uma chave privada",
   "site.see.rack.alt": "O Rack de tarefas: uma prateleira de dispositivos à esquerda e cinco deles montados ao lado, cada um um painel com cara de hardware, com botões, botões giratórios, LEDs e visores LCD",
   "site.see.editor.alt": "O editor: um template Angular em que cada valor de cor aparece sobre uma amostra da própria cor, um minimapa ao lado da barra de rolagem, a árvore do projeto e a estrutura do arquivo à esquerda, e a saída do servidor de desenvolvimento embaixo",
   "site.see.browser.alt": "O Navegador web do aplicativo com o DevTools aberto: um elemento escolhido, contornado na página, seu nó selecionado na árvore DOM, e ao lado Abrir origem e Editar estilo",

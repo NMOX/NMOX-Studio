@@ -55,7 +55,7 @@
   "site.see.browser": "Ang Browser na may malay sa pinagmulan — pumili ng elemento, buksan ang linya nito sa kodigo, baguhin ang estilo nito sa mismong kinaroroonan",
   "site.see.board": "Ang Task Board — mga sprint, isang orasan, at isang standup sa isang pindot",
   "site.see.learn": "Isang espasyo ng pagkatuto — halimbawang kodigo, gabay na sinusundan, buhay na REPL, mga tsekpoint na nagmamarka ng iyong gawa",
-  "site.see.contract": "Studio ng Kontrata — nabasang mga tawag at pangyayari, hatol sa gas, at kailanma’y walang pribadong susi",
+  "site.see.contract": "Studio ng Kontrata — mga function at pangyayari ng isang nabuong kontrata, isang click mula sa isang lokal na chain, at kailanma’y walang pribadong susi",
   "site.see.rack.alt": "Ang Rack ng Gawain: isang estante ng mga kagamitan sa kaliwa at lima sa mga ito ang nakakabit sa tabi nito, bawat isa ay panel na mukhang hardware na may mga button, knob, LED at LCD na display",
   "site.see.editor.alt": "Ang editor: isang Angular na template na ang bawat halaga ng kulay ay nakapatong sa swatch ng sarili nitong kulay, isang minimap sa tabi ng scrollbar, ang puno ng proyekto at ang balangkas ng file sa kaliwa, at ang output ng dev server sa ibaba",
   "site.see.browser.alt": "Ang Browser sa loob ng app na bukas ang DevTools: isang piniling elementong nakabilog sa pahina, ang node nito na napili sa DOM tree, at katabi nito ang Buksan ang Source at I-edit ang Style",

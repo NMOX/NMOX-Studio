@@ -55,7 +55,7 @@
   "site.see.browser": "Przeglądarka świadoma źródeł — wskaż element, otwórz jego linię w kodzie, zmień jego styl na miejscu",
   "site.see.board": "Tablica zadań — sprinty, zegar i codzienna odprawa jednym kliknięciem",
   "site.see.learn": "Przestrzeń nauki — przykładowy kod, prowadzony samouczek, żywy REPL, punkty kontrolne oceniające twoją pracę",
-  "site.see.contract": "Studio kontraktów — rozszyfrowane wywołania i zdarzenia, werdykty o gazie, i ani jednego klucza prywatnego",
+  "site.see.contract": "Studio kontraktów — funkcje i zdarzenia zbudowanego kontraktu, o jedno kliknięcie od lokalnego łańcucha, i ani jednego klucza prywatnego",
   "site.see.rack.alt": "Stojak zadań: po lewej półka z urządzeniami, a obok pięć zamontowanych, każde jako panel o wyglądzie sprzętu, z przyciskami, pokrętłami, diodami LED i wyświetlaczami LCD",
   "site.see.editor.alt": "Edytor: szablon Angular, w którym każda wartość koloru stoi na próbce własnego koloru, minimapa obok paska przewijania, po lewej drzewo projektu i konspekt pliku, a na dole wyjście serwera deweloperskiego",
   "site.see.browser.alt": "Wbudowana Przeglądarka z otwartymi DevTools: wskazany element obwiedziony na stronie, jego węzeł zaznaczony w drzewie DOM, a obok Otwórz źródło i Edytuj styl",

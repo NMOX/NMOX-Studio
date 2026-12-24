@@ -55,7 +55,7 @@
   "site.see.browser": "Der quelltextbewusste Browser — ein Element auswählen, seine Quellzeile öffnen, es an Ort und Stelle umgestalten",
   "site.see.board": "Das Aufgaben-Board — Sprints, eine Uhr und ein Standup auf einen Klick",
   "site.see.learn": "Ein Lernraum — Beispielcode, eine begleitete Anleitung, eine lebendige REPL, Prüfpunkte, die Ihre Arbeit bewerten",
-  "site.see.contract": "Smart-Contract-Studio — dekodierte Aufrufe und Ereignisse, Gas-Urteile, nie ein privater Schlüssel",
+  "site.see.contract": "Smart-Contract-Studio — die Funktionen und Ereignisse eines gebauten Contracts, einen Klick von einer lokalen Chain entfernt, nie ein privater Schlüssel",
   "site.see.rack.alt": "Das Task-Rack: links ein Regal mit Geräten und daneben fünf eingebaute, jedes eine Frontplatte im Hardware-Stil mit Tasten, Drehreglern, LEDs und LCD-Anzeigen",
   "site.see.editor.alt": "Der Editor: eine Angular-Vorlage, in der jeder Farbwert auf einem Feld in seiner eigenen Farbe steht, eine Übersichtskarte neben der Bildlaufleiste, links der Projektbaum und die Gliederung der Datei, unten die Ausgabe des Entwicklungsservers",
   "site.see.browser.alt": "Der eingebaute Browser mit geöffneten DevTools: ein ausgewähltes Element, auf der Seite umrandet, sein Knoten im DOM-Baum markiert, daneben Quelle öffnen und Stil bearbeiten",

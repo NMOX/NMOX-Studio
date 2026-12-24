@@ -55,7 +55,7 @@
   "site.see.browser": "Le Navigateur web conscient des sources — désignez un élément, ouvrez sa ligne d’origine, restylez-le sur place",
   "site.see.board": "Le Tableau des tâches — sprints, horloge et point quotidien en un clic",
   "site.see.learn": "Un espace d’apprentissage — code d’exemple, tutoriel guidé, REPL vivant, points de contrôle qui évaluent votre travail",
-  "site.see.contract": "Studio de contrats — appels et événements décodés, verdicts de gaz, jamais une clé privée",
+  "site.see.contract": "Studio de contrats — les fonctions et les événements d’un contrat compilé, à un clic d’une chaîne locale, jamais une clé privée",
   "site.see.rack.alt": "Le Rack de tâches : une étagère d’appareils à gauche et cinq d’entre eux montés à côté, chacun une façade à l’allure de matériel, avec boutons, potentiomètres, LED et afficheurs LCD",
   "site.see.editor.alt": "L’éditeur : un gabarit Angular où chaque valeur de couleur s’affiche sur une pastille de sa propre couleur, une minicarte près de la barre de défilement, l’arborescence du projet et le plan du fichier à gauche, et la sortie du serveur de développement en bas",
   "site.see.browser.alt": "Le Navigateur web intégré, DevTools ouverts : un élément désigné, cerclé dans la page, son nœud sélectionné dans l’arbre DOM, avec Ouvrir la source et Modifier le style à côté",

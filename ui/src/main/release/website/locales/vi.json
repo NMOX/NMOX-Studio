@@ -55,7 +55,7 @@
   "site.see.browser": "Trình duyệt biết mã nguồn — chọn một phần tử, mở dòng đã sinh ra nó, đổi kiểu ngay tại chỗ",
   "site.see.board": "Bảng công việc — các đợt chạy nước rút, một chiếc đồng hồ, và một báo cáo nhanh chỉ với một cú nhấp",
   "site.see.learn": "Một không gian học — mã ví dụ, hướng dẫn có dẫn dắt, một REPL sống, các chốt kiểm chấm bài của bạn",
-  "site.see.contract": "Studio hợp đồng — lời gọi và sự kiện đã giải mã, phán quyết về phí, và không bao giờ có khóa riêng",
+  "site.see.contract": "Studio hợp đồng — các hàm và sự kiện của một hợp đồng đã biên dịch, cách một chuỗi cục bộ một cú nhấp, và không bao giờ có khóa riêng",
   "site.see.rack.alt": "Giá tác vụ: một kệ thiết bị ở bên trái và năm thiết bị đã gắn ở bên cạnh, mỗi cái là một bảng kiểu phần cứng với nút bấm, núm vặn, đèn LED và màn hình LCD",
   "site.see.editor.alt": "Trình soạn thảo: một mẫu Angular trong đó mỗi giá trị màu nằm trên một ô có chính màu đó, bản đồ thu nhỏ cạnh thanh cuộn, cây dự án và dàn ý của tệp ở bên trái, và đầu ra của máy chủ phát triển ở bên dưới",
   "site.see.browser.alt": "Trình duyệt trong ứng dụng với DevTools đang mở: một phần tử được chọn và khoanh viền trên trang, nút của nó được chọn trong cây DOM, bên cạnh là Mở mã nguồn và Chỉnh sửa kiểu",

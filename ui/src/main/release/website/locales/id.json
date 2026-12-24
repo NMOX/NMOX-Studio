@@ -55,7 +55,7 @@
   "site.see.browser": "Peramban yang sadar sumber — pilih sebuah elemen, buka baris sumbernya, ubah gayanya di tempat",
   "site.see.board": "Papan Tugas — sprint, jam, dan standup satu klik",
   "site.see.learn": "Sebuah ruang belajar — kode contoh, tutorial berpandu, REPL hidup, titik periksa yang menilai pekerjaan Anda",
-  "site.see.contract": "Studio Kontrak — panggilan dan peristiwa terbaca, putusan gas, dan tidak pernah sebuah kunci privat",
+  "site.see.contract": "Studio Kontrak — fungsi dan peristiwa dari kontrak yang sudah dibangun, satu klik dari rantai lokal, dan tidak pernah sebuah kunci privat",
   "site.see.rack.alt": "Rak Tugas: rak perangkat di sebelah kiri dan lima di antaranya terpasang di sampingnya, masing-masing berupa panel bergaya perangkat keras dengan tombol, kenop, LED, dan layar LCD",
   "site.see.editor.alt": "Penyunting: sebuah templat Angular dengan setiap nilai warna tampil di atas contoh warnanya sendiri, peta mini di samping bilah gulir, pohon proyek dan kerangka berkas di sebelah kiri, serta keluaran server pengembangan di bawah",
   "site.see.browser.alt": "Peramban di dalam aplikasi dengan DevTools terbuka: sebuah elemen terpilih yang dilingkari di halaman, simpulnya terpilih di pohon DOM, dengan Buka Sumber dan Ubah Gaya di sampingnya",
