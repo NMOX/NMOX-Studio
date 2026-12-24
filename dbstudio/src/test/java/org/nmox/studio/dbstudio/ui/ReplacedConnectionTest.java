@@ -238,6 +238,11 @@ class ReplacedConnectionTest {
         first.close();
         first.open(); // the same backend, dialed again: another session
 
+        assertThat(org.nmox.studio.dbstudio.engine.EditGate.decide(DbEngine.SQLITE, first.kind(), read,
+                List.of(), org.nmox.studio.dbstudio.engine.EditGate.Source.of(first)).reason())
+                .as("rows read before the second dial are not armed after it").isEqualTo(
+                "Read-only \u2014 this grid was read on a connection that has since been closed or changed;"
+                + " run the query again to edit it");
         assertThat(session.applyTo(first, statements).state()).isEqualTo(ApplyOutcome.State.SESSION_GONE);
         assertThat(stored("staging")).isEqualTo("staging");
         assertThat(session.stale()).isTrue();

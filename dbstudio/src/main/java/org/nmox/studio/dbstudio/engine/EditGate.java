@@ -90,7 +90,7 @@ import org.openide.util.NbBundle.Messages;
     "EditGate_keyTimeZone=Read-only \u2014 the key column {0} is a TIMESTAMP, shown in this session''s time zone, so two different keys can read the same here and an edit could change the wrong row",
     "EditGate_keyBits=Read-only \u2014 the key column {0} is a BIT, which the grid shows in a form that does not find the row again",
     "EditGate_keyAnyKind=Read-only \u2014 the key column {0} can hold different values that read the same here (it is declared with no type or as BOOLEAN, or holds values of more than one kind), so an edit could change the wrong row",
-    "EditGate_keyKindsUnread=Read-only \u2014 DB Studio could not read which kinds of value the key column {0} holds",
+    "EditGate_keyKindsUnread=Read-only \u2014 DB Studio could not read which kinds of value are stored in the key column {0}",
     // {0} the setting's name, {1} its value, {2} the statement that puts it right
     "EditGate_sessionCharset=Read-only \u2014 this session''s {0} is {1}, so the text shown here may not be the text the table stores; run {2} in the console, then run the query again",
     "EditGate_sessionCharsetUnread=Read-only \u2014 this session''s {0} could not be read, so DB Studio cannot tell whether the text shown here is the text the table stores",

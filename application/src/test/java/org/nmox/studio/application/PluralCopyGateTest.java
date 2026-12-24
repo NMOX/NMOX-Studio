@@ -261,7 +261,8 @@ class PluralCopyGateTest {
         for (Message m : messages) {
             for (int[] hit : countedPlurals(m.value())) {
                 String word = m.value().substring(hit[1], hit[2]);
-                if (NEVER_PLURAL.contains(word)) {
+                // "{0} This grid…" begins a sentence with the same word
+                if (NEVER_PLURAL.contains(word.toLowerCase(java.util.Locale.ROOT))) {
                     continue;
                 }
                 if (m.key().endsWith("Many")
