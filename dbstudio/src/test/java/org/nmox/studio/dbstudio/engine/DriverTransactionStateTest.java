@@ -14,7 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@link JdbcCore#driverSaysInTransaction}: how Apply learns that someone
+ * {@link JdbcCore#driverTransactionOpen}: how Apply learns that someone
  * typed {@code BEGIN} into a console, which JDBC's own
  * {@code getAutoCommit()} does not show.
  *
@@ -85,9 +85,23 @@ public class DriverTransactionStateTest {
     @DisplayName("a pgJDBC-shaped connection is inside a transaction whenever its state is not IDLE, a failed one included")
     void postgresStateIsRead(@TempDir Path dir) throws SQLException {
         try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
-            assertThat(JdbcCore.driverSaysInTransaction(pgShaped(real, "IDLE"))).isFalse();
-            assertThat(JdbcCore.driverSaysInTransaction(pgShaped(real, "OPEN"))).isTrue();
-            assertThat(JdbcCore.driverSaysInTransaction(pgShaped(real, "FAILED"))).isTrue();
+            assertThat(JdbcCore.driverTransactionOpen(pgShaped(real, "IDLE"))).isEqualTo(Answer.NO);
+            assertThat(JdbcCore.driverTransactionOpen(pgShaped(real, "OPEN"))).isEqualTo(Answer.YES);
+            assertThat(JdbcCore.driverTransactionOpen(pgShaped(real, "FAILED"))).isEqualTo(Answer.YES);
+        }
+    }
+
+    @Test
+    @DisplayName("FAILED is a state of its own: inside a transaction, and one the server will answer a COMMIT for by rolling it back")
+    void aFailedTransactionIsToldFromAnOpenOne(@TempDir Path dir) throws SQLException {
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
+            assertThat(JdbcCore.driverTransactionFailed(pgShaped(real, "FAILED"))).isEqualTo(Answer.YES);
+            assertThat(JdbcCore.driverTransactionFailed(pgShaped(real, "OPEN"))).isEqualTo(Answer.NO);
+            assertThat(JdbcCore.driverTransactionFailed(pgShaped(real, "IDLE"))).isEqualTo(Answer.NO);
+            assertThat(JdbcCore.driverTransactionFailed(real)).as("a driver with no such state does not say NO")
+                    .isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcApply.Probe.POSTGRES.transactionFailed(pgShaped(real, "FAILED"))).isEqualTo(Answer.YES);
+            assertThat(JdbcApply.Probe.POSTGRES.transactionFailed(pgShaped(real, "OPEN"))).isEqualTo(Answer.NO);
         }
     }
 
@@ -95,20 +109,29 @@ public class DriverTransactionStateTest {
     @DisplayName("a MariaDB-shaped connection is inside a transaction when the status carries bit 1, whatever else it carries")
     void mariaDbStatusBitIsRead(@TempDir Path dir) throws SQLException {
         try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
-            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 2))).as("autocommit, idle").isFalse();
-            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 3))).as("autocommit, in a transaction").isTrue();
-            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 1))).isTrue();
-            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 512 | 2))).as("NO_BACKSLASH_ESCAPES is not it")
-                    .isFalse();
+            assertThat(JdbcCore.driverTransactionOpen(mariaShaped(real, 2))).as("autocommit, idle").isEqualTo(Answer.NO);
+            assertThat(JdbcCore.driverTransactionOpen(mariaShaped(real, 3))).as("autocommit, in a transaction")
+                    .isEqualTo(Answer.YES);
+            assertThat(JdbcCore.driverTransactionOpen(mariaShaped(real, 1))).isEqualTo(Answer.YES);
+            assertThat(JdbcCore.driverTransactionOpen(mariaShaped(real, 512 | 2))).as("NO_BACKSLASH_ESCAPES is not it")
+                    .isEqualTo(Answer.NO);
         }
     }
 
     @Test
-    @DisplayName("a driver that says neither is not known to be inside a transaction")
-    void aSilentDriverIsNotKnown(@TempDir Path dir) throws SQLException {
+    @DisplayName("a driver that says neither is not known to be inside a transaction, and is not known to be outside one: the question has no two-valued form")
+    void aSilentDriverIsNotKnown(@TempDir Path dir) throws Exception {
         try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
-            assertThat(JdbcCore.driverSaysInTransaction(real)).isFalse();
+            assertThat(JdbcCore.driverTransactionOpen(real)).isEqualTo(Answer.UNKNOWN);
+            assertThat(JdbcCore.driverTransactionOpen(real).no()).as("UNKNOWN is not NO").isFalse();
         }
+        // a boolean form read a silent driver as "not in a transaction", and
+        // Apply committed a person's open work: there is none to call
+        assertThat(Arrays.stream(JdbcCore.class.getDeclaredMethods())
+                .filter(m -> !m.isSynthetic())
+                .filter(m -> m.getReturnType() == boolean.class || m.getReturnType() == Boolean.class)
+                .map(Method::getName))
+                .noneMatch(name -> name.toLowerCase(java.util.Locale.ROOT).contains("transaction"));
     }
 
     @Test

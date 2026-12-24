@@ -473,16 +473,14 @@ final class JdbcCore {
      * ask a server, and pgJDBC's state is the server's own word, sent
      * with every answer. {@code DriverTransactionStateTest} holds both
      * names against the shipped jars.
-     */
-    static boolean driverSaysInTransaction(Connection connection) {
-        return driverTransactionOpen(connection).yes();
-    }
-
-    /**
-     * The same answer in three values: YES inside a transaction, NO
-     * outside one, UNKNOWN when the driver is neither of the two that
-     * say. NO matters as much as YES: it is how Apply learns that the
-     * transaction it began has been ended by someone else.
+     *
+     * <p>The answer has three values and is never folded into two here:
+     * YES inside a transaction, NO outside one, UNKNOWN when the driver is
+     * neither of the two that say. NO matters as much as YES: it is how
+     * Apply learns that the transaction it began has been ended by someone
+     * else. And UNKNOWN is not NO: a boolean form of this question once
+     * read a silent driver as "not in a transaction", and Apply committed
+     * a person's open work with its own.
      */
     static Answer driverTransactionOpen(Connection connection) {
         Object state = call(connection, "getTransactionState");
