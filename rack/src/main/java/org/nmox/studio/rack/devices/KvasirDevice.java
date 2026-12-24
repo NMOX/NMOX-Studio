@@ -495,7 +495,7 @@ public class KvasirDevice extends RackDevice {
             emit("out", org.nmox.studio.rack.model.Signal.data(text));
             return elsewhere.isPresent()
                     ? setVerdict(wrapForLcd(elsewhere.get()), RackStyle.LCD_AMBER)
-                    : setVerdict(firstLines(text), RackStyle.LCD_TEXT);
+                    : setVerdict(KvasirLcdText.glance(text), RackStyle.LCD_TEXT);
         } catch (java.io.IOException e) {
             // honest, never a throw: the message is already key-free.
             // A model server of the user's own fails in ways they can fix
@@ -595,19 +595,6 @@ public class KvasirDevice extends RackDevice {
             lineLength += word.length();
         }
         return out.toString();
-    }
-
-    /** The first few lines of the explanation — the glanceable verdict. */
-    private static String firstLines(String text) {
-        String[] lines = text.split("\n", -1);
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < Math.min(3, lines.length); i++) {
-            if (i > 0) {
-                sb.append('\n');
-            }
-            sb.append(lines[i]);
-        }
-        return sb.toString();
     }
 
     // ---- the key dialog (password field, never InputLine) ------------------

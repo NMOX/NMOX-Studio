@@ -1,0 +1,172 @@
+package org.nmox.studio.rack.devices;
+
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * What KVASIR's LCD shows of a model's markdown answer.
+ *
+ * <p>MEASURED 2026-12-23 on a photographed answer from a real provider:
+ * the faceplate read {@code **Diagnosis:** The `/health` endpoint and the
+ * test disagre…}, and under it {@code **Fix:**} with nothing after it,
+ * because the fix was on the next line of the answer. The LCD is plain
+ * text; the marks were noise and the one line a person looks for was
+ * missing.
+ */
+class KvasirLcdTextTest {
+
+    private static final String GLOB = "**" + "/*.js";
+
+    @Test
+    @DisplayName("THE PHOTOGRAPHED ANSWER: the LCD reads 'Diagnosis: …' and 'Fix: …', the first sentence of each, with no marks")
+    void thePhotographedAnswer() {
+        String answer = "**Diagnosis:** The `/health` endpoint and the test disagree on the status. It returns 503 "
+                + "while the pool warms up.\n\n**Fix:**\n- Change `expect(200)` in `health_check.test.js`. "
+                + "Or wait for the pool.\n\nRun `npm test` again.";
+        assertThat(KvasirLcdText.glance(answer)).isEqualTo(
+                "Diagnosis: The /health endpoint and the test disagree on the status.\n"
+                + "Fix: Change expect(200) in health_check.test.js.");
+    }
+
+    @Test
+    @DisplayName("bold: **x** and __x__ become x, also around a code span, in brackets, and before a colon")
+    void boldMarksAreRemoved() {
+        assertThat(KvasirLcdText.plain("**Diagnosis:** the port is taken")).isEqualTo("Diagnosis: the port is taken");
+        assertThat(KvasirLcdText.plain("__Fix:__ stop the other server")).isEqualTo("Fix: stop the other server");
+        assertThat(KvasirLcdText.plain("It is **not** a bug (**really**).")).isEqualTo("It is not a bug (really).");
+        assertThat(KvasirLcdText.plain("**Note**: __read this__, then go")).isEqualTo("Note: read this, then go");
+        assertThat(KvasirLcdText.plain("**Run `npm test` again**")).isEqualTo("Run npm test again");
+        assertThat(KvasirLcdText.plain("**`build.sh`** fails")).isEqualTo("build.sh fails");
+        assertThat(KvasirLcdText.plain("**one** and **two**")).isEqualTo("one and two");
+    }
+
+    @Test
+    @DisplayName("heading marks: a leading # to ###### and its space are dropped; #include, #1 and a bare # are not headings")
+    void headingMarksAreDropped() {
+        assertThat(KvasirLcdText.plain("# Diagnosis")).isEqualTo("Diagnosis");
+        assertThat(KvasirLcdText.plain("###  The fix")).isEqualTo("The fix");
+        assertThat(KvasirLcdText.plain("###### Deep")).isEqualTo("Deep");
+        assertThat(KvasirLcdText.plain("## **Fix**")).isEqualTo("Fix");
+        for (String asWritten : List.of("#include <stdio.h>", "#1 on the list", "#", "####### seven is not a heading",
+                "issue #12 is open", "a # b")) {
+            assertThat(KvasirLcdText.plain(asWritten)).isEqualTo(asWritten);
+        }
+    }
+
+    @Test
+    @DisplayName("inline code: the ticks go, and what was between them is never touched")
+    void codeTicksAreDroppedAndCodeIsKept() {
+        assertThat(KvasirLcdText.plain("Call `get_user_name()` first")).isEqualTo("Call get_user_name() first");
+        assertThat(KvasirLcdText.plain("Use `a**b` or `__init__`")).isEqualTo("Use a**b or __init__");
+        assertThat(KvasirLcdText.plain("Match `" + GLOB + "` and `**bold**`")).isEqualTo("Match " + GLOB + " and **bold**");
+        assertThat(KvasirLcdText.plain("``a`b`` is odd")).as("a span opened by two ticks holds a single one").isEqualTo("a`b is odd");
+        assertThat(KvasirLcdText.plain("`# not a heading`")).isEqualTo("# not a heading");
+        assertThat(KvasirLcdText.plain("a lone ` tick stays")).isEqualTo("a lone ` tick stays");
+        assertThat(KvasirLcdText.plain("an empty `` pair stays")).isEqualTo("an empty `` pair stays");
+    }
+
+    @Test
+    @DisplayName("SURVIVORS: a * or _ in a word, a path, a glob or arithmetic is not emphasis and is not touched")
+    void whatIsNotEmphasisSurvives() {
+        for (String asWritten : List.of(
+                "rename snake_case_name to camelCase",
+                "the file my__double__name.py",
+                "2**10 is 1024 and a**b**c is odd",
+                "x ** y ** z",
+                GLOB,
+                "src/" + GLOB + " and lib/**" + "/*.ts",
+                GLOB + " and **" + "/*.ts",
+                "**" + "/build/** is ignored",
+                "*.js and *.ts",
+                "*emphasis with one star* is left alone",
+                "_one underscore_ is left alone",
+                "**unclosed bold",
+                "** spaced ** stars",
+                "****",
+                "***three***",
+                "C:\\dir\\**\\file")) {
+            assertThat(KvasirLcdText.plain(asWritten)).as(asWritten).isEqualTo(asWritten);
+        }
+    }
+
+    @Test
+    @DisplayName("PYTHON'S NAMES: __init__ around one identifier is a name, not bold, and stays whole; __two words__ is bold")
+    void dunderNamesAreNotBold() {
+        assertThat(KvasirLcdText.plain("__init__ is missing")).isEqualTo("__init__ is missing");
+        assertThat(KvasirLcdText.plain("add __init__.py and __main__.py")).isEqualTo("add __init__.py and __main__.py");
+        assertThat(KvasirLcdText.plain("if __name__ == \"__main__\":")).isEqualTo("if __name__ == \"__main__\":");
+        assertThat(KvasirLcdText.plain("__very important__ and __init__")).isEqualTo("very important and __init__");
+    }
+
+    @Test
+    @DisplayName("list bullets and numbers stay; so does everything else on the line")
+    void bulletsStay() {
+        assertThat(KvasirLcdText.plain("- **Stop** the server")).isEqualTo("- Stop the server");
+        assertThat(KvasirLcdText.plain("* **Stop** the server")).isEqualTo("* Stop the server");
+        assertThat(KvasirLcdText.plain("1. Run `npm ci`")).isEqualTo("1. Run npm ci");
+        assertThat(KvasirLcdText.plain("  + nested  spacing   kept")).isEqualTo("  + nested  spacing   kept");
+        assertThat(KvasirLcdText.plain("> quoted [link](http://x) ~~struck~~")).isEqualTo("> quoted [link](http://x) ~~struck~~");
+        assertThat(KvasirLcdText.plain("")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("ROWS: blank lines and fence marks take no row, and an answer with no labels shows its first three lines")
+    void rowsOfAnUnlabelledAnswer() {
+        assertThat(KvasirLcdText.glance("The port is taken. Stop the other server."))
+                .as("a one-line answer is shown whole: nothing is cut to a sentence").isEqualTo("The port is taken. Stop the other server.");
+        assertThat(KvasirLcdText.glance("One.\n\nTwo.\r\n\r\n   \nThree.\nFour.")).isEqualTo("One.\nTwo.\nThree.");
+        assertThat(KvasirLcdText.glance("Run this command.\n```sh\nnpm run **build**\n```\nthen **retry**"))
+                .as("fenced code is shown as written, and its marks take no row")
+                .isEqualTo("Run this command.\nnpm run **build**\nthen retry");
+        assertThat(KvasirLcdText.glance("~~~\n# a shell comment\n~~~")).isEqualTo("# a shell comment");
+        assertThat(KvasirLcdText.glance("Error: the port is taken.\nStop the other server."))
+                .as("ONE label is prose, not a labelled answer").isEqualTo("Error: the port is taken.\nStop the other server.");
+        assertThat(KvasirLcdText.glance("")).isEmpty();
+        assertThat(KvasirLcdText.glance(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A LABEL ALONE ON ITS LINE is joined to the line under it, so 'Fix:' is never a row by itself")
+    void aLabelOnItsOwnLineTakesTheNextLine() {
+        assertThat(KvasirLcdText.glance("## Diagnosis:\nThe port is taken.\n\n## Fix:\n\n- Stop the other server."))
+                .isEqualTo("Diagnosis: The port is taken.\nFix: Stop the other server.");
+        assertThat(KvasirLcdText.glance("Fix:\n1. Stop the other server\n2. Run again"))
+                .as("one label: the rows come as written, the label joined to its first line")
+                .isEqualTo("Fix: 1. Stop the other server\n2. Run again");
+        assertThat(KvasirLcdText.glance("Fix:")).isEqualTo("Fix:");
+    }
+
+    @Test
+    @DisplayName("TWO OR MORE LABELLED SECTIONS: one row each, label and first sentence; the lines between them are skipped")
+    void labelledSectionsShowTheirFirstSentence() {
+        assertThat(KvasirLcdText.glance("Diagnosis: A is wrong. It has been since B.\nMore about A.\nStill more.\n"
+                + "Fix: Change A! Then C.\nWhy: Because D? Yes.\nNote: a fourth section"))
+                .isEqualTo("Diagnosis: A is wrong.\nFix: Change A!\nWhy: Because D?");
+        assertThat(KvasirLcdText.glance("1. **Diagnosis:** The cache is stale. It was built last week.\n"
+                + "2. **Fix:** Run `npm ci`. Then test."))
+                .as("a list number's full stop is not the end of the sentence")
+                .isEqualTo("1. Diagnosis: The cache is stale.\n2. Fix: Run npm ci.");
+        assertThat(KvasirLcdText.glance("Root cause: v1.2 of e.g. the driver is too old\nFix: upgrade it"))
+                .as("a full stop inside a version, or before a lower-case word, ends nothing")
+                .isEqualTo("Root cause: v1.2 of e.g. the driver is too old\nFix: upgrade it");
+    }
+
+    @Test
+    @DisplayName("what a label is: one to three words, short, then a colon and a space or the end; a URL, a drive and a time are not")
+    void whatALabelIs() {
+        for (String yes : List.of("Fix: x", "Root cause: x", "Step 2: x", "- Fix: x", "3) Fix: x", "Fix:")) {
+            assertThat(KvasirLcdText.labelled(yes)).as(yes).isTrue();
+        }
+        for (String no : List.of("http://localhost:3000 answered", "C:\\dir is missing", "At 12:30 it failed",
+                "12: twelve", "one two three four: too many words", "Fix:x", "no label here",
+                "Averyveryverylonglabelword: x")) {
+            assertThat(KvasirLcdText.labelled(no)).as(no).isFalse();
+        }
+        assertThat(KvasirLcdText.labelOnly("Fix:")).isTrue();
+        assertThat(KvasirLcdText.labelOnly("- Fix:")).isTrue();
+        assertThat(KvasirLcdText.labelOnly("Fix: x")).isFalse();
+    }
+}

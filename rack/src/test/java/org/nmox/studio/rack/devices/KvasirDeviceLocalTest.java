@@ -35,6 +35,7 @@ class KvasirDeviceLocalTest {
         final List<String> keys = new ArrayList<>();
         IOException toThrow;
         Runnable whileAnswering = () -> { };
+        String answer = "The port is taken. Stop the other server.";
 
         @Override
         public String post(String url, String jsonBody, char[] apiKey) throws IOException {
@@ -46,7 +47,7 @@ class KvasirDeviceLocalTest {
                 throw toThrow;
             }
             return new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("message",
-                    new JSONObject().put("role", "assistant").put("content", "The port is taken. Stop the other server.")))).toString();
+                    new JSONObject().put("role", "assistant").put("content", answer)))).toString();
         }
     }
 
@@ -175,6 +176,23 @@ class KvasirDeviceLocalTest {
         assertThat(history.get(history.size() - 1).text())
                 .as("VIEW opens the conversation, so the note is there too")
                 .startsWith("The port is taken. Stop the other server.").endsWith(note);
+    }
+
+    @Test
+    @DisplayName("THE LCD IS PLAIN, NOTHING ELSE IS: a markdown answer shows on the faceplate without its marks, and the conversation VIEW opens keeps it as the model wrote it")
+    void onlyTheLcdLosesTheMarkdown() {
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Spy spy = new Spy();
+        spy.answer = "**Diagnosis:** The `/health` endpoint and the test disagree. It returns 503.\n\n"
+                + "**Fix:**\n- Change `expect(200)` in `health_check.test.js`.";
+        KvasirDevice device = wired(spy, null);
+        String lcd = device.consult(true);
+
+        assertThat(lcd).isEqualTo("Diagnosis: The /health endpoint and the test disagree.\n"
+                + "Fix: Change expect(200) in health_check.test.js.");
+        var history = device.lastConversationForTest().history();
+        assertThat(history.get(history.size() - 1).text())
+                .as("the conversation VIEW opens, which History and Copy read too").isEqualTo(spy.answer);
     }
 
     // ---- stop, and the key lane ---------------------------------------------

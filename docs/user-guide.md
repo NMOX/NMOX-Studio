@@ -622,6 +622,13 @@ suggests raising the model's token limit, rather than showing an empty
 answer. If you change the address while a model is still answering, the
 answer is shown with a line saying which server it came from.
 
+The display is a glance, for every provider: it shows the answer as plain
+text, without the model's markdown marks (the `**` around a label, a
+heading's `#`, the ticks around code), and when the answer is written as
+labelled parts it shows the first sentence of each, so that `Diagnosis:`
+and `Fix:` are both on the glass. **VIEW**, the conversation, History and
+Copy keep the answer exactly as the model wrote it.
+
 **What KVASIR sends, and the whole of it.** The first time you press
 EXPLAIN, KVASIR asks for a one-time consent, because sending your build
 output to an external service is a choice only you can make. The dialog
