@@ -85,13 +85,13 @@ class CancelHookTest {
             return never.await(25, TimeUnit.SECONDS);
         }));
         Thread cancel = new Thread(hook::cancel, "Cancel");
+        long began = System.nanoTime(); // the limit runs from the press, which a loaded machine can leave well behind
         cancel.start();
         assertThat(sent.await(20, TimeUnit.SECONDS)).isTrue();
         hook.cancel(); // pressed again: nothing to add, and this thread is not held up
         assertThat(second).hasSize(1);
         assertThat(hook.unanswered()).as("not yet").isFalse();
 
-        long began = System.nanoTime();
         Thread.currentThread().interrupt(); // an interrupt is not an answer either
         hook.unpark();
         long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began);

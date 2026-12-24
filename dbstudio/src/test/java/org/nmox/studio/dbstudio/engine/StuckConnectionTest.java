@@ -120,6 +120,29 @@ class StuckConnectionTest {
         }
     }
 
+    @Test
+    @Timeout(60)
+    @DisplayName("nothing dials for work that has been cancelled, nor for work a close is waiting for")
+    void nothingDialsAfterThat() throws Exception {
+        try (Silent server = new Silent(); DbClient client = server.client(DbEngine.POSTGRES)) {
+            try (DbBackend.Work whole = client.working()) {
+                client.cancel();
+                assertThat(client.open()).isEqualTo("Cancelled while connecting.");
+            }
+            Thread close = new Thread(client::close, "Disconnect");
+            synchronized (client) { // as the work under way holds it; what comes next is queued with the close
+                close.start();
+                while (close.getState() != Thread.State.BLOCKED) {
+                    Thread.sleep(5);
+                }
+                assertThat(client.open()).isEqualTo("Cancelled while connecting.");
+            }
+            close.join();
+            Thread.sleep(200); // a connect let go of would be at the door by now
+            assertThat(server.callers).isEmpty();
+        }
+    }
+
     private static DbClient client(Path file) {
         return new DbClient(new ConnectionSpec("c", "c", DbEngine.SQLITE, "", 0, "", "", file.toString()), null);
     }
