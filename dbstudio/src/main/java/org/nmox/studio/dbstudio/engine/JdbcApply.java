@@ -175,8 +175,8 @@ final class JdbcApply {
         SQLITE {
             @Override
             void begin(Connection c) throws SQLException {
-                try {
-                    say(c, "BEGIN");
+                try (Statement st = c.createStatement()) {
+                    st.execute("BEGIN");
                 } catch (SQLException e) {
                     String said = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
                     if (said.contains("within a transaction")) {
@@ -188,12 +188,16 @@ final class JdbcApply {
 
             @Override
             void commit(Connection c) throws SQLException {
-                say(c, "COMMIT");
+                try (Statement st = c.createStatement()) {
+                    st.execute("COMMIT");
+                }
             }
 
             @Override
             void rollback(Connection c) throws SQLException {
-                say(c, "ROLLBACK");
+                try (Statement st = c.createStatement()) {
+                    st.execute("ROLLBACK");
+                }
             }
 
             @Override
@@ -220,12 +224,6 @@ final class JdbcApply {
 
         static Tx of(DbEngine engine) {
             return engine == DbEngine.SQLITE ? SQLITE : JDBC;
-        }
-
-        private static void say(Connection c, String keyword) throws SQLException {
-            try (Statement st = c.createStatement()) {
-                st.execute(keyword);
-            }
         }
     }
 
