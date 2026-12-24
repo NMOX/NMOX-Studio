@@ -113,7 +113,8 @@ import org.openide.util.NbBundle.Messages;
  *       is refused like a wrong count. Most changes come with no warning,
  *       in the strict modes too, so the edited cells are also read back by
  *       their key before the commit, on every engine
- *       ({@link ReadBack}).</li>
+ *       ({@link ReadBack}): each after its own statement, and all of them
+ *       again after the last ({@link #lastLook}).</li>
  *   <li>When the rollback itself fails, the message says DB Studio cannot
  *       tell whether anything was changed. Autocommit is NOT turned back
  *       on then: JDBC commits a pending transaction when it is, and that
@@ -202,6 +203,11 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_readsBack=Statement {0,number,0} of {1,number,0} would have stored a different value from the one typed: {2} reads back as \"{3}\".",
     "JdbcApply_readsBackKept=Statement {0,number,0} of {1,number,0} stored a different value from the one typed: {2} reads back as \"{3}\".",
     "JdbcApply_rowUnread=The row that statement {0,number,0} of {1,number,0} changed could not be read back, so DB Studio cannot tell whether it holds what was typed.",
+    // fifth review: the same row, read again when every statement had run. True of a table that
+    // was rolled back and of one that was not; {2} the column, {3} what it held
+    "JdbcApply_changedAgain=The value that statement {0,number,0} of {1,number,0} stored was changed again before the commit, by another statement or by a trigger: {2} read back as \"{3}\".",
+    // PostgreSQL: a constraint put off to the commit. {0} the server's own words
+    "JdbcApply_deferredRefused=The database refused the change when it checked what it checks last, before the commit ({0}).",
     // {2} the column, {3} what was typed, {4} the labels it was declared with
     "JdbcApply_notALabel=Statement {0,number,0} of {1,number,0} puts \"{3}\" into {2}, which takes one of these values only: {4}. Nothing was run.",
     "JdbcApply_notLabels=Statement {0,number,0} of {1,number,0} puts \"{3}\" into {2}, which takes only these values, with commas between them: {4}. Nothing was run.",
@@ -583,6 +589,13 @@ final class JdbcApply {
                 return JdbcCore.driverTransactionFailed(c);
             }
 
+            /** For this transaction only, and an error now is the one the commit would have had. */
+            @Override
+            public boolean runDeferred(Connection c, JdbcCore.CancelHook hook) throws SQLException {
+                JdbcCore.executeEdit(c, "SET CONSTRAINTS ALL IMMEDIATE", hook);
+                return true;
+            }
+
             @Override
             public String clientCharsetRefusal(Connection c) {
                 return charsetRefusal(SessionCharset.problem(c, false), SessionCharset.POSTGRES_REMEDY);
@@ -774,6 +787,18 @@ final class JdbcApply {
             return JdbcCore.driverTransactionOpen(c);
         }
 
+        /**
+         * Makes what the engine keeps for the commit run now; false on an
+         * engine that keeps nothing that could write a row. (SQLite puts
+         * a foreign key off to the commit, and MySQL and MariaDB nothing;
+         * a check that fails there fails the commit, and is reported so.)
+         *
+         * @throws SQLException when a constraint put off to the commit does not hold
+         */
+        default boolean runDeferred(Connection c, JdbcCore.CancelHook hook) throws SQLException {
+            return false;
+        }
+
         /** The server's words when the rollback just run left changes behind, else null. */
         default String incompleteRollback(Connection c) {
             return null;
@@ -868,7 +893,17 @@ final class JdbcApply {
         // the hook's Cancel is the backend's, and one left over from an
         // earlier run is forgotten here; this Apply's own is not
         hook.arm();
-        BooleanSupplier cancelled = () -> ticketCancelled.getAsBoolean() || hook.cancelRequested();
+        try {
+            return runArmed(c, tx, probe, table, statements, readBacks, writtenForBackslashEscapes, hook,
+                    () -> ticketCancelled.getAsBoolean() || hook.cancelRequested());
+        } finally {
+            hook.disarm();
+        }
+    }
+
+    private static Ran runArmed(Connection c, Tx tx, Probe probe, TableInfo table, List<String> statements,
+            List<ReadBack> readBacks, boolean writtenForBackslashEscapes, JdbcCore.CancelHook hook,
+            BooleanSupplier cancelled) {
         // a transaction of Apply's own, or nothing at all
         try {
             if (!c.getAutoCommit()) {
@@ -950,6 +985,13 @@ final class JdbcApply {
                 }
             }
             if (head == null) {
+                head = stopBefore(c, probe, cancelled, tally, engine, total, total);
+            }
+            if (head == null) {
+                head = lastLook(c, probe, readBacks, total, hook, cancelled, tally);
+            }
+            if (head == null) {
+                // what the last look set off may have ended the transaction, and Cancel works until the commit
                 head = stopBefore(c, probe, cancelled, tally, engine, total, total);
             }
             if (head == null) {
@@ -1175,9 +1217,58 @@ final class JdbcApply {
                     : Bundle.JdbcApply_readsBack(n, total, row.column(), row.stored());
         }
         if (row.verdict() == ReadBack.Verdict.UNREAD) {
-            return Bundle.JdbcApply_rowUnread(n, total);
+            // a Cancel that missed its limit took the connection away under the question
+            return cancelled.getAsBoolean() ? Bundle.JdbcApply_cancelled(n, total) : Bundle.JdbcApply_rowUnread(n, total);
         }
         return stored.changed().known() ? null : Bundle.JdbcApply_warningsUnread(n, total);
+    }
+
+    /**
+     * Every row once more, when nothing but the commit is left: null when
+     * each still holds what was typed, else the sentence that says which
+     * does not.
+     *
+     * <p>A row read back after its own statement is not yet the row that
+     * is committed. Measured in the fifth review: with a trigger that
+     * allows one default address, two rows set to true were each true
+     * when read, and the first was false at the commit; an
+     * {@code ON UPDATE CASCADE} rewrote a cell typed one statement
+     * earlier; and a PostgreSQL constraint trigger that is
+     * {@code DEFERRABLE INITIALLY DEFERRED} runs at the commit itself.
+     * "Applied" was said of all of them. So what waits for the commit is
+     * made to run now ({@link Probe#runDeferred}), and then every row is
+     * read again. A row whose key a cascade changed is not found by it,
+     * and that is a refusal too.
+     *
+     * <p>With one statement and nothing deferred, nothing has run since
+     * its row was read.
+     */
+    private static String lastLook(Connection c, Probe probe, List<ReadBack> readBacks, int total,
+            JdbcCore.CancelHook hook, BooleanSupplier cancelled, Tally tally) {
+        boolean ran;
+        try {
+            tally.lastFailed = false;
+            ran = probe.runDeferred(c, hook);
+        } catch (SQLException | RuntimeException e) {
+            tally.lastFailed = true;
+            return cancelled.getAsBoolean() ? Bundle.JdbcApply_cancelled(total, total)
+                    : Bundle.JdbcApply_deferredRefused(JdbcCore.message(e));
+        }
+        for (int i = 0; (ran || total > 1) && i < total; i++) {
+            ReadBack readBack = at(readBacks, i);
+            if (readBack == null) {
+                continue;
+            }
+            ReadBack.Answered row = readBack.ask(c);
+            if (row.verdict() == ReadBack.Verdict.DIFFERENT) {
+                return Bundle.JdbcApply_changedAgain(i + 1, total, row.column(), row.stored());
+            }
+            if (row.verdict() == ReadBack.Verdict.UNREAD) {
+                return cancelled.getAsBoolean() ? Bundle.JdbcApply_cancelled(total, total)
+                        : Bundle.JdbcApply_rowUnread(i + 1, total);
+            }
+        }
+        return null;
     }
 
     private static ReadBack at(List<ReadBack> readBacks, int i) {

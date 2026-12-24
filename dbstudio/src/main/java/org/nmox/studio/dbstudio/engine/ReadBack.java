@@ -38,8 +38,11 @@ import org.nmox.studio.dbstudio.model.DbEngine;
  * <p><b>What is not judged</b> ({@link How#UNJUDGED}): JSON on MySQL and
  * jsonb on PostgreSQL, which are stored as documents and read back
  * written another way, and the types with a form of their own (uuid,
- * inet, money, arrays, geometry, domains). There only NULL against not
- * NULL is compared, and the guide says so.
+ * inet, money, bit, bytea, oid, xml, tsvector, ranges, arrays, geometry,
+ * domains; MariaDB's uuid and inet6). There only NULL against not NULL
+ * is compared, and the guide lists them. A PostgreSQL ENUM is judged,
+ * and is known by its type's kind in the catalog ({@link How#IF_ENUM}):
+ * its name is anything its owner chose.
  *
  * @param query the SELECT that reads the cells: two columns for each, the
  *              stored value as text and what {@link #differs} judges by
@@ -77,6 +80,8 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
         BYTES,
         /** The database compared them itself. */
         ASKED,
+        /** PostgreSQL: the same characters when the column's type is an ENUM, else not told apart. */
+        IF_ENUM,
         /** SQLite: the same characters, or the same plain number. */
         AFFINITY,
         /** Not told apart; see the class comment. */
@@ -135,9 +140,13 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
             String type = UpdateBuilder.baseType(column.typeName());
             if (engine == DbEngine.POSTGRES) {
                 String same = text == null ? null : postgresSame(name, type, text, column.typeName());
-                cells.add(new Cell(column.name(), text, same == null ? How.UNJUDGED : How.ASKED));
+                cells.add(new Cell(column.name(), text, same == null ? How.IF_ENUM : How.ASKED));
                 reads.add("pg_catalog.left(" + name + "::pg_catalog.text, " + (MAX_SHOWN + 1) + ")");
-                reads.add(same == null ? "NULL" : "(" + same + ")::pg_catalog.text");
+                reads.add(same != null ? "(" + same + ")::pg_catalog.text"
+                        : text == null ? "NULL"
+                        : "CASE WHEN (SELECT t.typtype FROM pg_catalog.pg_type t WHERE t.oid OPERATOR(pg_catalog.=)"
+                                + " pg_catalog.pg_typeof(" + name + ")::pg_catalog.oid) OPERATOR(pg_catalog.=) 'e'"
+                                + " THEN (" + postgresSame(name, "TEXT", text, "text") + ")::pg_catalog.text END");
             } else if (engine == DbEngine.SQLITE) {
                 cells.add(new Cell(column.name(), text, sqliteHow(type)));
                 reads.add(name);
@@ -152,8 +161,9 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
                     default -> "CAST(" + name + " AS CHAR)";
                 };
                 reads.add(shown);
-                // a FLOAT prints six digits; as a double it prints what it holds
-                reads.add(how == How.SINGLE || how == How.DOUBLE ? "CAST(" + name + " * 1e0 AS CHAR)" : "NULL");
+                // A FLOAT prints six digits; as a double it prints what it holds. Not so a DOUBLE,
+                // which prints that itself: multiplied, MySQL 8.4 gives 15 digits of a very small one
+                reads.add(how == How.SINGLE ? "CAST(" + name + " * 1e0 AS CHAR)" : "NULL");
             }
         }
         return new ReadBack(engine, "SELECT " + String.join(", ", reads) + " FROM " + target + " WHERE " + where, cells);
@@ -177,7 +187,8 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
             if (differs(cell, stored, second)) {
                 return new Answered(Verdict.DIFFERENT, cell.column(), shown(cell, stored));
             }
-            judged &= cell.typed() == null || cell.how() != How.UNJUDGED;
+            judged &= cell.typed() == null || cell.how() != How.UNJUDGED
+                    && (cell.how() != How.IF_ENUM || second != null);
         }
         return new Answered(judged ? Verdict.SAME : Verdict.SAME_AS_FAR_AS_JUDGED, "", "");
     }
@@ -229,6 +240,7 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
             case BYTES -> stored.equalsIgnoreCase(
                     HexFormat.of().formatHex(typed.getBytes(StandardCharsets.UTF_8)));
             case ASKED -> "true".equals(second);
+            case IF_ENUM -> second == null || "true".equals(second);
             case AFFINITY -> stored.equals(typed) || plainNumber(typed) && sameNumber(typed, full);
             case UNJUDGED -> true;
         };
@@ -291,11 +303,48 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
             case "TIMESTAMP" -> name + is + cast + "timestamp AND " + name + "::pg_catalog.timestamptz" + is
                     + cast + "timestamptz";
             case "TIMESTAMPTZ" -> name + is + cast + "timestamptz";
-            case "TIME" -> name + is + cast + "time";
-            case "TIMETZ" -> name + is + cast + "timetz";
+            // a time drops a zone and a date, and a timetz a date, and neither can be asked for them:
+            // the text is read here, and one that says more than the type holds is not what is stored
+            case "TIME" -> saysOnlyATime(typed, false) ? name + is + cast + "time" : "false";
+            case "TIMETZ" -> saysOnlyATime(typed, true) ? name + is + cast + "timetz" : "false";
             case "INTERVAL" -> name + is + cast + "interval";
             default -> null;
         };
+    }
+
+    /**
+     * Whether a text for a PostgreSQL {@code time} says a time of day and
+     * nothing more: {@code 10:30}, {@code 10:30:00.5}, {@code 103000},
+     * {@code 4:05 PM}, and with a zone when the type keeps one,
+     * {@code 10:30+05}, {@code 10:30 UTC}. Everything else the server
+     * may take ({@code 2026-01-02 10:30}, {@code 10:30 today},
+     * {@code now}) says a day as well. A list of what is known, so a
+     * spelling nobody thought of is refused and not stored in part.
+     */
+    static boolean saysOnlyATime(String typed, boolean zoned) {
+        String s = typed.trim().toUpperCase(Locale.ROOT);
+        int end = 0;
+        while (end < s.length() && ("0123456789:.".indexOf(s.charAt(end)) >= 0)) {
+            end++;
+        }
+        String clock = s.substring(0, end);
+        String rest = s.substring(end).trim();
+        if (rest.startsWith("AM") || rest.startsWith("PM")) {
+            rest = rest.substring(2).trim();
+        }
+        boolean time = digits(clock, 4, 4) || digits(clock, 6, 6) || clock.indexOf(':') > 0 && clock(clock, 2) != null;
+        return time && (rest.isEmpty() || zoned && isZone(rest));
+    }
+
+    /** {@code Z}, {@code UTC}, {@code +05:30}, or an abbreviation such as {@code CEST}; never a day's name. */
+    private static boolean isZone(String text) {
+        if (text.startsWith("+") || text.startsWith("-")) {
+            String[] parts = text.substring(1).split(":", -1);
+            return parts.length <= 3 && Arrays.stream(parts).allMatch(p -> digits(p, 1, 4));
+        }
+        return text.equals("Z") || text.equals("UTC")
+                || text.length() >= 3 && text.length() <= 4 && text.endsWith("T") && !text.equals("SAT")
+                && text.chars().allMatch(c -> c >= 'A' && c <= 'Z');
     }
 
     // ---- the comparisons ----

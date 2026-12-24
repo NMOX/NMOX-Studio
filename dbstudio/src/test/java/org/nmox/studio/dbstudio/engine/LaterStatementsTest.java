@@ -142,7 +142,7 @@ class LaterStatementsTest {
                         .orElseThrow();
                 assertThat(gate(client, grid).reason()).as(script).isEqualTo(LATER);
 
-                QueryResult after = client.runConsole("SELECT * FROM t; UPDATE t SET v = v; SELECT 1; COMMIT", 10).get(0);
+                QueryResult after = client.runConsole("SELECT * FROM t; UPDATE t SET v = v; SELECT 1", 10).get(0);
                 EditSession session = gate(client, after).session();
                 assertThat(session).as("read after it: %s", script).isNotNull();
                 session.edit(0, 1, "typed");
@@ -153,6 +153,172 @@ class LaterStatementsTest {
                             .isEqualTo(script.startsWith("SELECT * FROM t;CREATE") ? "real" : "typed");
                 }
             }
+        }
+    }
+
+    /**
+     * The fifth review's first blocker ({@code N5}): each of these takes
+     * the whole transaction back, and with it the table the grid read.
+     */
+    @Test
+    @DisplayName("a statement that takes the transaction back with it ends the grids before it: OR ROLLBACK, ON CONFLICT ROLLBACK, RAISE(ROLLBACK), and a cancelled one")
+    void aFailedStatementMayTakeTheTransactionBack(@TempDir Path dir) throws Exception {
+        String make = "CREATE TEMP TABLE t (id INTEGER PRIMARY KEY, v TEXT); INSERT INTO t VALUES (1, 'temp');";
+        String endless = "INSERT INTO log SELECT n FROM (WITH RECURSIVE c(n) AS (SELECT 10 UNION ALL SELECT n + 1 FROM c)"
+                + " SELECT n FROM c)";
+        Path file = dir.resolve("r.db");
+        try (Connection admin = DriverManager.getConnection("jdbc:sqlite:" + file); Statement st = admin.createStatement()) {
+            st.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+            st.execute("INSERT INTO t VALUES (1, 'real')");
+            st.execute("CREATE TABLE log (n INTEGER PRIMARY KEY)");
+            st.execute("INSERT INTO log VALUES (1), (2)");
+            st.execute("CREATE TABLE strict_log (n INTEGER PRIMARY KEY ON CONFLICT ROLLBACK)");
+            st.execute("INSERT INTO strict_log VALUES (1)");
+            st.execute("CREATE TRIGGER kept BEFORE DELETE ON log BEGIN SELECT RAISE(ROLLBACK, 'kept'); END");
+            for (String failing : new String[]{"INSERT OR ROLLBACK INTO log VALUES (1)",
+                "UPDATE OR ROLLBACK log SET n = 1 WHERE n = 2", "INSERT INTO strict_log VALUES (1)", "DELETE FROM log",
+                endless}) {
+                try (DbClient client = client(file)) {
+                    String before = "BEGIN; " + make + "SELECT * FROM t;";
+                    List<QueryResult> ran;
+                    if (failing.equals(endless)) {
+                        ran = client.runConsole(before, 10);
+                        java.util.concurrent.CompletableFuture<List<QueryResult>> running =
+                                java.util.concurrent.CompletableFuture.supplyAsync(() -> client.runConsole(endless, 10));
+                        while (!running.isDone()) {
+                            Thread.sleep(200);
+                            client.cancel();
+                        }
+                        assertThat(running.get().get(0).isError()).isTrue();
+                    } else {
+                        ran = client.runConsole(before + failing, 10);
+                        assertThat(ran.get(ran.size() - 1).error()).as(failing).isNotNull();
+                    }
+                    QueryResult grid = ran.stream().filter(QueryResult::isResultSet).findFirst().orElseThrow();
+                    assertThat(gate(client, grid).reason()).as(failing).isEqualTo(LATER);
+                    assertThat(client.runConsole("SELECT v FROM t", 10).get(0).rows()).as("t is the real one now")
+                            .containsExactly(List.of("real"));
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("what a statement left the transaction in is remembered from run to run: a COMMIT ends grids when it ended a transaction, and a failed statement always does")
+    void theTransactionIsAskedAfterEachStatement(@TempDir Path dir) {
+        try (DbClient client = client(dir.resolve("s.db"))) {
+            client.runConsole("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT); INSERT INTO t VALUES (1, 'a')", 10);
+            String[][] runs = {{"BEGIN", "keeps"}, {"SELECT 1", "keeps"}, {"UPDATE t SET v = 'b'", "keeps"},
+                {"COMMIT", "ends"}, {"SELECT * FROM nowhere", "ends"}, {"COMMIT", "ends"}, // none is open: an error here
+                {"INSERT INTO t VALUES (1, 'again')", "ends"}, {"INSERT INTO t VALUES (2, 'b')", "keeps"}};
+            for (String[] run : runs) {
+                long readOn = client.runConsole("SELECT * FROM t", 10).get(0).session();
+                client.runConsole(run[0], 10);
+                assertThat(client.movedOnFrom(readOn)).as(run[0]).isEqualTo(run[1].equals("ends"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("asking SQLite whether a transaction is open leaves changes(), total_changes() and last_insert_rowid() to the person who counts with them")
+    void askingDisturbsNoCounter(@TempDir Path dir) {
+        try (DbClient client = client(dir.resolve("n.db"))) {
+            List<QueryResult> ran = client.runConsole("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT);"
+                    + " INSERT INTO t VALUES (7, 'a'), (8, 'b'), (9, 'c'); SELECT 1;"
+                    + " SELECT changes(), total_changes(), last_insert_rowid(); BEGIN; UPDATE t SET v = 'z' WHERE id > 7;"
+                    + " SELECT 1; SELECT changes(), total_changes(), last_insert_rowid(); ROLLBACK", 10);
+            assertThat(ran).extracting(QueryResult::error).containsOnlyNulls();
+            assertThat(ran.get(3).rows()).containsExactly(List.of("3", "3", "9"));
+            assertThat(ran.get(7).rows()).containsExactly(List.of("2", "5", "9"));
+        }
+    }
+
+    /** What a script did to the number its grids are held against. */
+    private static final class Numbers implements JdbcCore.SessionNumber {
+        private int moved;
+        private Answer open = Answer.NO;
+
+        @Override
+        public long now() {
+            return moved;
+        }
+
+        @Override
+        public void moveOn() {
+            moved++;
+        }
+
+        @Override
+        public Answer transaction() {
+            return open;
+        }
+
+        @Override
+        public void transaction(Answer now) {
+            open = now;
+        }
+    }
+
+    /** A connection whose statements do what the given one does, and then {@code after}. */
+    private static Connection thenDoing(Connection real, Runnable after) {
+        ClassLoader loader = LaterStatementsTest.class.getClassLoader();
+        return (Connection) java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[]{Connection.class},
+                (p, method, args) -> {
+                    Object made = JdbcApplyTest.invoke(real, method, args);
+                    if (!method.getName().equals("createStatement")) {
+                        return made;
+                    }
+                    return java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[]{Statement.class},
+                            (q, asked, given) -> {
+                                if (asked.getName().equals("cancel")) {
+                                    return null;
+                                }
+                                Object answer = JdbcApplyTest.invoke(made, asked, given);
+                                if (asked.getName().equals("execute")) {
+                                    after.run();
+                                }
+                                return answer;
+                            });
+                });
+    }
+
+    /** The fifth review's V02. */
+    @Test
+    @DisplayName("a statement that took effect and then threw what nobody expects still ends the grids before it; so does one that was cancelled and answered all the same")
+    void aStatementThatThrowsAfterItRan(@TempDir Path dir) throws SQLException {
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("v.db"));
+             Statement st = real.createStatement()) {
+            st.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+            st.execute("INSERT INTO t VALUES (1, 'a')");
+            Numbers numbers = new Numbers();
+            Connection throwing = thenDoing(real, () -> {
+                throw new LinkageError("the driver, after the server");
+            });
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> JdbcCore.runStatements(throwing, DbEngine.SQLITE,
+                    List.of("UPDATE t SET v = 'b'"), 10, new JdbcCore.CancelHook(), numbers))
+                    .isInstanceOf(LinkageError.class);
+            try (ResultSet rs = st.executeQuery("SELECT v FROM t")) {
+                assertThat(rs.getString(1)).as("it took effect").isEqualTo("b");
+            }
+            assertThat(numbers.moved).isEqualTo(1);
+
+            JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+            Connection cancelled = thenDoing(real, hook::cancel);
+            assertThat(JdbcCore.runStatements(cancelled, DbEngine.SQLITE, List.of("SELECT 1"), 10, hook, numbers))
+                    .extracting(QueryResult::error).containsOnlyNulls();
+            assertThat(numbers.moved).as("cancelled, and it answered: SLEEP does that on MySQL").isEqualTo(2);
+            JdbcCore.runStatements(real, DbEngine.SQLITE, List.of("SELECT 1"), 10, hook, numbers);
+            assertThat(numbers.moved).as("the next one was not").isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("a name or a text written with U& escapes may be any other, and ends the grids")
+    void escapedNames() {
+        for (DbEngine engine : SQL) {
+            end(engine, "SELECT U&\"set\\005fconfig\"('intervalstyle', 'x', false)", "SELECT u&'\\0061'",
+                    "UPDATE t SET v = U&'\\0061'");
+            keep(engine, "SELECT u & 'a' FROM t", "SELECT menu FROM t WHERE u = '&'");
         }
     }
 

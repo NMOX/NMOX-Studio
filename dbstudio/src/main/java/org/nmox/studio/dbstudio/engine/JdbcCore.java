@@ -49,8 +49,8 @@ import org.openide.util.NbBundle.Messages;
     // {n,number,0} keeps the digits ungrouped, as the concatenation printed them.
     "JdbcCore_cellTruncated={0} \u2026[{1,number,0} chars, truncated]",
     "JdbcCore_binaryCell=[{0,number,0} bytes]",
-    // 3.14, fourth review: a script stops where a Cancel was sent and never answered
-    "JdbcCore_cancelUnanswered=The server did not answer the Cancel, so nothing after this statement was run."
+    // 3.14, fourth and fifth reviews: a script stops where a Cancel missed its limit
+    "JdbcCore_cancelTooLate=The server did not answer the Cancel in time, or the statement did not stop, so nothing after this statement was run."
 })
 final class JdbcCore {
 
@@ -100,26 +100,65 @@ final class JdbcCore {
          * while a Cancel for it is still being delivered: the kill has
          * been answered by the server before anything else is sent.
          *
-         * <p><b>For at most {@link #waitMillis}.</b> The second connection
-         * can open and then never answer (a dropped route, a proxy that
-         * holds on), and the wait was then as long as that: measured in
-         * the fourth review, still waiting after 45 seconds with the
-         * statement long over. When the time is up nobody knows whether
-         * the kill has arrived, or will, so the connection is no longer
-         * one to send anything of worth on: {@link #takeUnanswered}.
+         * <p><b>For at most {@link #waitMillis}, from the press.</b> The
+         * second connection can open and then never answer (a dropped
+         * route, a proxy that holds on), and the wait was then as long as
+         * that: measured in the fourth review, still waiting after 45
+         * seconds with the statement long over. The limit it was given
+         * began when the statement came back, and on a route that has
+         * gone silent the statement does not (fifth review: still running
+         * after 35 seconds, and closing the connection hung behind it). So
+         * a {@link Press} has its limit from the moment it is made, and a
+         * thread of its own that holds it ({@link #watch}): a Cancel not
+         * answered by then, or a statement not back, and the connection is
+         * aborted under it, which is what brings the statement back.
+         * Nothing is sent on that connection again:
+         * {@link #takeUnanswered}.
          */
         private final Object boundary = new Object();
 
-        /** How long the end of a statement waits for a Cancel to be answered. */
+        /** How long after Cancel is pressed it has to be answered and the statement to be back. */
         static final int WAIT_MILLIS = 10_000;
 
         private final long waitMillis;
 
-        /** The Cancel on its way to the server, or null; guarded by {@link #boundary}. */
-        private Object delivering;
+        /** One press of Cancel. */
+        private static final class Press {
+            /** Which statement or question it found running; see {@link CancelHook#step}. */
+            private final long step;
+            private final long until;
 
-        /** True once a Cancel was sent and no answer to it came; guarded by {@link #boundary}. */
+            Press(long step, long waitMillis) {
+                this.step = step;
+                this.until = System.nanoTime() + waitMillis * 1_000_000L;
+            }
+
+            /** Milliseconds left of the limit, rounded up; 0 or less when it is over. */
+            long left() {
+                return (until - System.nanoTime() + 999_999L) / 1_000_000L;
+            }
+        }
+
+        /** The Cancel on its way to the server, or null; guarded by {@link #boundary}. */
+        private Press delivering;
+
+        /** True once a Cancel missed its limit, or failed in silence; guarded by {@link #boundary}. */
         private boolean unanswered;
+
+        /** True from a missed limit until the connection is aborted; guarded by {@link #boundary}. */
+        private boolean aborting;
+
+        /** Counts what the executing thread begins and ends; guarded by {@link #boundary}. */
+        private long step;
+
+        /** True while an Apply runs, whose questions between two statements are waited for too; guarded likewise. */
+        private boolean applying;
+
+        /** True when a Cancel was sent for the statement last parked; guarded by {@link #boundary}. */
+        private boolean struck;
+
+        /** The connection to abort at the limit, or null when it is not this backend's own; guarded likewise. */
+        private Connection own;
 
         CancelHook() {
             this(WAIT_MILLIS);
@@ -131,10 +170,22 @@ final class JdbcCore {
         }
 
         /**
-         * Whether a Cancel was sent and never answered since this was last
-         * asked. It may still reach the server and interrupt whatever this
+         * The connection the statements run on, when the backend dialled it
+         * itself: only such a one is aborted. Null when there is none, and
+         * never set for one shared with the rest of the IDE.
+         */
+        void owns(Connection connection) {
+            synchronized (boundary) {
+                own = connection;
+            }
+        }
+
+        /**
+         * Whether a Cancel missed its limit since this was last asked: it
+         * was not answered, or the statement was not back. A Cancel not
+         * answered may still reach the server and interrupt whatever this
          * connection runs then, so the backend that owns the connection
-         * closes it.
+         * is done with it.
          */
         boolean takeUnanswered() {
             synchronized (boundary) {
@@ -159,9 +210,22 @@ final class JdbcCore {
          */
         private volatile boolean cancelRequested;
 
-        /** Forgets an earlier Cancel: called by {@link JdbcApply} as an Apply starts. */
+        /** Forgets an earlier Cancel: called by {@link JdbcApply} as an Apply starts, with {@link #disarm} after it. */
         void arm() {
             cancelRequested = false;
+            synchronized (boundary) {
+                applying = true;
+                step++;
+            }
+        }
+
+        /** The Apply is over: a Cancel pressed now has nothing to stop. */
+        void disarm() {
+            synchronized (boundary) {
+                applying = false;
+                step++;
+                boundary.notifyAll();
+            }
         }
 
         /** Whether Cancel was pressed since {@link #arm()}. */
@@ -173,6 +237,20 @@ final class JdbcCore {
         void park(Statement statement) {
             synchronized (boundary) {
                 inFlight = statement;
+                struck = false;
+                step++;
+                boundary.notifyAll();
+            }
+        }
+
+        /**
+         * Whether a Cancel was sent for the statement last parked. It may
+         * have come back all the same with no error: a cancelled
+         * {@code SELECT SLEEP(9)} answers 1 on MySQL and MariaDB.
+         */
+        boolean struck() {
+            synchronized (boundary) {
+                return struck;
             }
         }
 
@@ -184,14 +262,16 @@ final class JdbcCore {
          */
         void unpark() {
             boolean interrupted = false;
+            boolean missed = false;
             synchronized (boundary) {
                 inFlight = null;
-                long until = System.nanoTime() + waitMillis * 1_000_000L;
-                while (delivering != null) {
-                    long left = (until - System.nanoTime()) / 1_000_000L;
+                step++;
+                boundary.notifyAll();
+                while (delivering != null || aborting) {
+                    long left = aborting ? ABORT_MILLIS : delivering.left();
                     if (left <= 0) {
-                        delivering = null;
-                        unanswered = true;
+                        miss();
+                        missed = true;
                         break;
                     }
                     try {
@@ -201,8 +281,47 @@ final class JdbcCore {
                     }
                 }
             }
+            if (missed) {
+                abortOwn();
+            }
             if (interrupted) {
                 Thread.currentThread().interrupt();
+            }
+        }
+
+        /**
+         * A press has missed its limit; called under {@link #boundary}, by
+         * whichever thread sees it first, and {@link #abortOwn} after it
+         * without the lock.
+         */
+        private void miss() {
+            delivering = null;
+            unanswered = true;
+            aborting = true;
+            boundary.notifyAll();
+        }
+
+        /**
+         * Aborts the connection, and lets the executing thread go on when
+         * that is done: what it asks next then fails at once, and never
+         * runs beside a Cancel that may still arrive. (Without that wait
+         * an Apply cancelled at its limit was rolled back or could not be,
+         * by turns.)
+         */
+        private void abortOwn() {
+            Connection late;
+            synchronized (boundary) {
+                late = own;
+            }
+            try {
+                if (late != null) {
+                    abort(late);
+                }
+            } finally {
+                synchronized (boundary) {
+                    aborting = false;
+                    boundary.notifyAll();
+                }
             }
         }
 
@@ -212,18 +331,28 @@ final class JdbcCore {
          * while the running script holds that; the lock it does take is
          * its own, and neither thread holds it while it waits. One Cancel
          * is under way at a time: a second press while the first is not
-         * answered has nothing to add to it.
+         * answered has nothing to add to it. Pressed while an Apply asks
+         * something between two statements, it interrupts nothing, and
+         * the answer has the same limit.
          */
         void cancel() {
             cancelRequested = true;
             Statement running;
-            Object mine = new Object();
+            Press mine;
             synchronized (boundary) {
                 running = inFlight;
-                if (running == null || delivering != null) {
+                if (delivering != null || running == null && !applying) {
                     return;
                 }
-                delivering = mine;
+                mine = new Press(step, waitMillis);
+                if (running != null) {
+                    delivering = mine;
+                    struck = true;
+                }
+            }
+            watch(mine);
+            if (running == null) {
+                return;
             }
             boolean answered = false;
             try {
@@ -244,6 +373,36 @@ final class JdbcCore {
         }
 
         /**
+         * Holds a press to its limit, on a thread that waits on nothing
+         * else: the one that pressed is in the driver, and the one that
+         * runs the statement may be in a read that never ends.
+         */
+        private void watch(Press press) {
+            Thread watcher = new Thread(() -> {
+                synchronized (boundary) {
+                    while (step == press.step || delivering == press) {
+                        long left = press.left();
+                        if (left <= 0) {
+                            break;
+                        }
+                        try {
+                            boundary.wait(left);
+                        } catch (InterruptedException e) {
+                            return; // nobody interrupts it but a JVM on its way out
+                        }
+                    }
+                    if (step != press.step && delivering != press) {
+                        return; // answered, and the statement is back; or it has given up by itself
+                    }
+                    miss();
+                }
+                abortOwn();
+            }, "DB Studio Cancel limit");
+            watcher.setDaemon(true);
+            watcher.start();
+        }
+
+        /**
          * Whether a Cancel that failed leaves nothing on its way: the
          * second connection was refused, or the server answered with an
          * error of its own (too many connections). Anything else, a
@@ -260,6 +419,74 @@ final class JdbcCore {
             }
             return false;
         }
+    }
+
+    /** How long a driver has for its own way of aborting before the socket is closed under it. */
+    private static final int ABORT_MILLIS = 1_000;
+
+    /**
+     * Ends a connection that has stopped answering, at once, whatever is
+     * running on it: {@link Connection#abort}, not {@code close}, which
+     * waits its turn behind the statement that will not come back.
+     *
+     * <p>pgJDBC closes its socket and is done. MariaDB Connector/J 4.0.0
+     * first opens another connection to send a {@code KILL}, and closes
+     * its own socket when that has been answered, refused, or timed out
+     * (read from its bytecode; measured on 2026-12-24 on a route that had
+     * gone silent: 5.0 seconds on both servers). The kill is worth
+     * having where the route is alive, so it is given
+     * {@link #ABORT_MILLIS}; after that the socket is closed here.
+     * sqlite-jdbc has no socket and does nothing: a Cancel there is a
+     * call in this process, and needs nobody's answer.
+     */
+    static void abort(Connection connection) {
+        Thread aborting = new Thread(() -> {
+            try {
+                connection.abort(Runnable::run);
+            } catch (SQLException | RuntimeException e) {
+                LOG.log(Level.FINE, "abort failed", e);
+            }
+        }, "DB Studio abort");
+        aborting.setDaemon(true);
+        aborting.start();
+        try {
+            aborting.join(ABORT_MILLIS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (aborting.isAlive()) {
+            java.net.Socket socket = mariaDbSocket(connection);
+            if (socket != null) {
+                try {
+                    socket.close();
+                } catch (java.io.IOException e) {
+                    LOG.log(Level.FINE, "the socket would not close", e);
+                }
+            }
+        }
+    }
+
+    /**
+     * The socket of a MariaDB Connector/J connection, or null. It has no
+     * public name; {@code DriverTransactionStateTest} holds this one
+     * against the shipped jar. Without it an abort takes as long as the
+     * driver's own.
+     */
+    static java.net.Socket mariaDbSocket(Connection connection) {
+        Object client = call(connection, "getClient");
+        for (Class<?> type = client == null ? null : client.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField("socket");
+                field.setAccessible(true);
+                return field.get(client) instanceof java.net.Socket socket ? socket : null;
+            } catch (NoSuchFieldException e) {
+                // a wider type may have it
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                LOG.log(Level.FINE, "the driver's socket could not be read", e);
+                return null;
+            }
+        }
+        return null;
     }
 
     /**
@@ -1200,6 +1427,8 @@ final class JdbcCore {
      * The one row a query answers with, its first {@code width} columns
      * as text; null when it answers with none or with more than one, or
      * fails. For {@link ReadBack}, whose query is on the edited row's key.
+     * The query holds that key and what was typed, and a server quotes
+     * both in its complaint, so of a failure only its code is logged.
      */
     static List<String> oneRow(Connection connection, String query, int width) {
         try (Statement st = connection.createStatement();
@@ -1213,9 +1442,15 @@ final class JdbcCore {
             }
             return rs.next() ? null : row;
         } catch (SQLException | RuntimeException e) {
-            LOG.log(Level.FINE, "the row could not be read back", e);
+            LOG.log(Level.FINE, "the row could not be read back: {0}", codeOf(e));
             return null;
         }
+    }
+
+    /** A failure without the server's words: its class and, from a server, the SQLSTATE and the number. */
+    static String codeOf(Exception e) {
+        return e.getClass().getSimpleName()
+                + (e instanceof SQLException sql ? " " + sql.getSQLState() + " " + sql.getErrorCode() : "");
     }
 
     /**
@@ -1413,6 +1648,17 @@ final class JdbcCore {
      * {@code SHOW WARNINGS} away from the person's next statement. A text
      * the server may have run as more than one statement ends its own
      * grid too: what stood behind the SELECT ran after it.
+     *
+     * <p>What a statement is, is known before it runs; what it did, only
+     * afterwards. So the number is taken again after a statement that
+     * failed or was cancelled, on every engine, and after one that left
+     * no transaction where there was one. Measured in the fifth review:
+     * on SQLite {@code INSERT OR ROLLBACK}, {@code UPDATE OR ROLLBACK}, a
+     * table's {@code ON CONFLICT ROLLBACK}, a trigger's
+     * {@code RAISE(ROLLBACK)} and a cancelled INSERT each took the whole
+     * transaction back, and with it the temporary or renamed table the
+     * grid had shown; Apply then wrote the real one. Which failures do
+     * that is not reasoned about here.
      */
     static List<QueryResult> runStatements(Connection connection, DbEngine engine, List<String> statements,
             int rowLimit, CancelHook hook, SessionNumber session) {
@@ -1421,17 +1667,49 @@ final class JdbcCore {
             if (!LaterStatements.keepNames(engine, statement)) {
                 session.moveOn();
             }
-            results.add(executeOne(connection, statement, rowLimit, hook).onSession(session.now()));
-            if (!LaterStatements.isOne(statement)) {
-                session.moveOn();
+            Answer open = Answer.UNKNOWN; // after one that failed: see SessionNumber.transaction
+            boolean ends = true; // and when it threw what executeOne does not catch
+            try {
+                QueryResult result = executeOne(connection, statement, rowLimit, hook).onSession(session.now());
+                results.add(result);
+                if (!result.isError() && !hook.unanswered()) {
+                    open = transactionOpen(engine, connection);
+                    ends = hook.struck() || !LaterStatements.isOne(statement)
+                            || session.transaction().yes() && !open.yes();
+                }
+            } finally {
+                session.transaction(open);
+                if (ends) {
+                    session.moveOn();
+                }
             }
             if (hook.unanswered()) {
                 // the kill may yet arrive, and would end the next statement instead
-                results.add(errorResult(statement, 0, Bundle.JdbcCore_cancelUnanswered()));
+                results.add(errorResult(statement, 0, Bundle.JdbcCore_cancelTooLate()));
                 break;
             }
         }
         return results;
+    }
+
+    /**
+     * Whether a transaction is open after the statement that just ran,
+     * asked without disturbing what the person's next one may ask for
+     * ({@code FOUND_ROWS()}, {@code SHOW WARNINGS}, {@code changes()}).
+     *
+     * <p>PostgreSQL, MySQL and MariaDB have said it already, with their
+     * answer to that statement, and the driver kept it. SQLite's driver
+     * does not say, so it is asked the way it answers: by a
+     * {@code BEGIN} that is refused inside a transaction and taken back
+     * outside one; that touches no file and no counter
+     * ({@code LaterStatementsTest}).
+     */
+    private static Answer transactionOpen(DbEngine engine, Connection connection) {
+        if (engine == null) {
+            return Answer.UNKNOWN; // nobody's grids: see the other runStatements
+        }
+        return engine == DbEngine.SQLITE ? JdbcApply.Tx.SQLITE.openAfterFailedRollback(connection)
+                : driverTransactionOpen(connection);
     }
 
     /**
@@ -1450,6 +1728,16 @@ final class JdbcCore {
             public void moveOn() {
                 // nothing is armed on it
             }
+
+            @Override
+            public Answer transaction() {
+                return Answer.UNKNOWN;
+            }
+
+            @Override
+            public void transaction(Answer open) {
+                // not asked
+            }
         });
     }
 
@@ -1459,6 +1747,16 @@ final class JdbcCore {
         long now();
 
         void moveOn();
+
+        /**
+         * Whether the last statement left a transaction open. UNKNOWN
+         * after one that failed: MySQL and MariaDB send no state with an
+         * error, so the driver still holds the one before it, and every
+         * grid that could have been lost with it is ended already.
+         */
+        Answer transaction();
+
+        void transaction(Answer open);
     }
 
     /**

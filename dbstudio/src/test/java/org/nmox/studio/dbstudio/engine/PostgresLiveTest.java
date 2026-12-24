@@ -648,7 +648,7 @@ class PostgresLiveTest {
     }
 
     @Test
-    @DisplayName("live: a commit the server refuses (a deferred constraint) changed nothing, and is not mistaken for a transaction somebody else ended")
+    @DisplayName("live: a deferred constraint the edit breaks is checked before the commit: the sentence says so in the server's words, nothing is changed, and the connection is as good as it was")
     void aCommitTheServerRefusesChangedNothing() {
         try (DbClient client = client(); DbClient other = client()) {
             assertThat(client.open()).isNull();
@@ -662,7 +662,8 @@ class PostgresLiveTest {
 
             System.out.println("[live] " + outcome);
             assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(outcome.message()).startsWith("The commit failed (").endsWith("). " + ROLLED_BACK);
+            assertThat(outcome.message()).startsWith("The database refused the change when it checked what it checks"
+                    + " last, before the commit (").contains("late_code_key").endsWith("). " + ROLLED_BACK);
             assertThat(client.isOpen()).isTrue();
             assertThat(rows(other, "SELECT id, code FROM nmox_live.late ORDER BY id;"))
                     .containsExactly(List.of("1", "a"), List.of("2", "b"));
@@ -1416,22 +1417,29 @@ class PostgresLiveTest {
     void whatIsStoredIsWhatWasTyped() throws SQLException {
         String[][] silent = {{"i", "1.5", "2"}, {"n", "1.239", "1.24"}, {"ts0", "2026-01-02 10:11:12.9", "2026-01-02 10:11:13"},
             {"ts", "2026-01-02 10:11:12+05:00", "2026-01-02 10:11:12"}, {"da", "2026-01-02 10:11", "2026-01-02"},
+            {"t", "10:30+05", "10:30:00"}, {"t", "10:30 PST", "10:30:00"}, {"t", "2026-01-02 10:30", "10:30:00"},
+            {"ttz", "2026-01-02 10:30+05", "10:30:00+05"}, {"mood", "held", "open"},
             {"v5", "abcde  ", "abcde"}, {"o", "abc", "a"}, {"iv", "1.9 seconds", "00:00:02"}, {"low", "ABC", "abc"},
             {"f4", "1.5e-60", null}};
         String[][] same = {{"i", "1.0"}, {"i", "-7"}, {"n", "1.5"}, {"n", "1.50"}, {"f4", "0.1"}, {"f4", "1.23456789"},
             {"f8", "0.1"}, {"f8", "1e300"}, {"b", "t"}, {"b", "f"}, {"b", "1"}, {"b", "TRUE"}, {"ts0", "2026-1-2 10:11"},
             {"ts", "2026-01-02 10:11:12.123456"}, {"ts", "today"}, {"tz", "2026-01-02 10:11:12+05"}, {"da", "Jan 2, 2026"},
-            {"da", "today"}, {"t", "10:30"}, {"v5", "ab  "}, {"c5", "ab"}, {"c5", "ab  "}, {"o", "a"}, {"iv", "90 minutes"},
+            {"da", "today"}, {"t", "10:30"}, {"t", "103000"}, {"t", "4:05 pm"}, {"t", "10:30:00.5"}, {"t", "24:00"},
+            {"ttz", "10:30+05"}, {"ttz", "10:30:00.5 UTC"}, {"ttz", "10:30-03:30"}, {"mood", "open"}, {"mood", "closed"},
+            {"v5", "ab  "}, {"c5", "ab"}, {"c5", "ab  "}, {"o", "a"}, {"iv", "90 minutes"},
             {"low", "abc"}, {"low", "C:\\x 'q' \u00e9\u65e5\n"}, {"low", ""}, {"low", "NULL"}, {"j", "{\"a\":1,\"a\":2}"},
             {"u", "A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11"}, {"dom", "1.5"}, {"arr", "{1,2}"}, {"sr", "9"}};
         try (DbClient client = client(); Connection admin = raw()) {
             exec(admin, "CREATE DOMAIN nmox_live.cents AS numeric(5,2)",
+                    "CREATE TYPE nmox_live.\"Mood\" AS ENUM ('open', 'closed', 'held')",
                     "CREATE TABLE nmox_live.typed (id int primary key, i int, n numeric(5,2), f4 float4, f8 float8, b bool,"
-                    + " ts0 timestamp(0), ts timestamp, tz timestamptz, da date, t time, iv interval(0), v5 varchar(5),"
+                    + " ts0 timestamp(0), ts timestamp, tz timestamptz, da date, t time, ttz timetz, mood nmox_live.\"Mood\","
+                    + " iv interval(0), v5 varchar(5),"
                     + " c5 char(5), o \"char\", low text, j jsonb, u uuid, dom nmox_live.cents, arr int[], sr serial)",
                     "INSERT INTO nmox_live.typed (id) VALUES (1)",
                     "CREATE FUNCTION nmox_live.lowered() RETURNS trigger LANGUAGE plpgsql AS"
-                    + " 'BEGIN IF NEW.low = ''ABC'' THEN NEW.low := lower(NEW.low); END IF; RETURN NEW; END'",
+                    + " 'BEGIN IF NEW.low = ''ABC'' THEN NEW.low := lower(NEW.low); END IF;"
+                    + " IF NEW.mood = ''held'' THEN NEW.mood := ''open''; END IF; RETURN NEW; END'",
                     "CREATE TRIGGER lowers BEFORE UPDATE ON nmox_live.typed FOR EACH ROW EXECUTE FUNCTION nmox_live.lowered()");
             run(client, "SET TimeZone = 'Europe/Berlin';");
             for (String[] one : silent) {
@@ -1453,6 +1461,130 @@ class PostgresLiveTest {
                             .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
                 }
             }
+        }
+    }
+
+    /** The fifth review's V20: compared by the column's own collation, the two texts below are the same one. */
+    @Test
+    @DisplayName("live: in a column that does not tell case apart, a trigger that changed the case of what was typed is noticed")
+    void theComparisonIsNotTheColumnsOwn() throws SQLException {
+        try (DbClient client = client(); Connection admin = raw()) {
+            exec(admin, "CREATE COLLATION nmox_live.nocase (provider = icu, locale = 'und-u-ks-level2', deterministic = false)",
+                    "CREATE TABLE nmox_live.typed (id int primary key, v text COLLATE nmox_live.nocase)",
+                    "INSERT INTO nmox_live.typed VALUES (1, 'one')",
+                    "CREATE FUNCTION nmox_live.up() RETURNS trigger LANGUAGE plpgsql AS"
+                    + " 'BEGIN NEW.v := upper(NEW.v); RETURN NEW; END'",
+                    "CREATE TRIGGER ups BEFORE UPDATE ON nmox_live.typed FOR EACH ROW EXECUTE FUNCTION nmox_live.up()");
+            assertThat(rows(client, "SELECT v = 'ONE' FROM nmox_live.typed;")).as("the column's own answer")
+                    .containsExactly(List.of("t"));
+
+            assertThat(type(client, "v", "two").message()).contains("v reads back as \"TWO\"");
+            assertThat(type(client, "v", "TWO").applied()).isTrue();
+        }
+    }
+
+    /** The fifth review's second blocker: read back, and changed after that. */
+    @Test
+    @DisplayName("live: a cell changed again after it was read back, by a later statement's trigger, a cascade or a trigger put off to the commit, is refused, and a key a cascade changed is not found")
+    void aCellChangedAfterItWasReadBack() throws SQLException {
+        try (DbClient client = client(); Connection admin = raw()) {
+            exec(admin, "CREATE TABLE nmox_live.adr (id int primary key, dflt bool, v text)",
+                    "INSERT INTO nmox_live.adr VALUES (1, false, 'a'), (2, false, 'b')",
+                    "CREATE FUNCTION nmox_live.one() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN IF NEW.dflt THEN"
+                    + " UPDATE nmox_live.adr SET dflt = false WHERE id <> NEW.id AND dflt; END IF; RETURN NULL; END'",
+                    "CREATE TRIGGER ones AFTER UPDATE ON nmox_live.adr FOR EACH ROW EXECUTE FUNCTION nmox_live.one()",
+                    "CREATE TABLE nmox_live.cat (code text primary key, alias text UNIQUE, v text)",
+                    "ALTER TABLE nmox_live.cat ADD FOREIGN KEY (code) REFERENCES nmox_live.cat (alias) ON UPDATE CASCADE",
+                    "INSERT INTO nmox_live.cat VALUES ('a', 'b', 'one'), ('b', 'a', 'two')",
+                    "CREATE TABLE nmox_live.late (id int primary key, v text)",
+                    "INSERT INTO nmox_live.late VALUES (1, 'a')",
+                    "CREATE FUNCTION nmox_live.up() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN UPDATE nmox_live.late"
+                    + " SET v = upper(v) WHERE id = NEW.id AND v <> upper(v); RETURN NULL; END'",
+                    "CREATE CONSTRAINT TRIGGER ups AFTER UPDATE ON nmox_live.late DEFERRABLE INITIALLY DEFERRED"
+                    + " FOR EACH ROW EXECUTE FUNCTION nmox_live.up()");
+            String again = " stored was changed again before the commit, by another statement or by a trigger: ";
+
+            EditSession two = armed(client, "SELECT * FROM nmox_live.adr ORDER BY id;").session();
+            two.edit(0, 1, "true");
+            two.edit(1, 1, "true");
+            assertThat(two.applyTo(client, two.statements(DbEngine.POSTGRES))).isEqualTo(ApplyOutcome.nothingChanged(
+                    "The value that statement 1 of 2" + again + "dflt read back as \"false\". " + ROLLED_BACK));
+            assertThat(rows(client, "SELECT id FROM nmox_live.adr WHERE dflt;")).isEmpty();
+            two.revert();
+            two.edit(0, 1, "true");
+            two.edit(1, 2, "other");
+            assertThat(two.applyTo(client, two.statements(DbEngine.POSTGRES)).applied()).as("nothing in each other's way").isTrue();
+
+            EditSession late = armed(client, "SELECT * FROM nmox_live.late;").session();
+            late.edit(0, 1, "typed");
+            assertThat(late.applyTo(client, late.statements(DbEngine.POSTGRES))).as("one statement, and still")
+                    .isEqualTo(ApplyOutcome.nothingChanged("The value that statement 1 of 1" + again
+                            + "v read back as \"TYPED\". " + ROLLED_BACK));
+            late.revert();
+            late.edit(0, 1, "TYPED");
+            assertThat(late.applyTo(client, late.statements(DbEngine.POSTGRES)).applied()).isTrue();
+
+            // the second statement renames the first row's key under it
+            EditSession cat = armed(client, "SELECT * FROM nmox_live.cat ORDER BY code;").session();
+            cat.edit(0, 2, "typed");
+            cat.edit(1, 1, "z");
+            assertThat(cat.applyTo(client, cat.statements(DbEngine.POSTGRES))).isEqualTo(ApplyOutcome.nothingChanged(
+                    "The row that statement 1 of 2 changed could not be read back, so DB Studio cannot tell whether it"
+                    + " holds what was typed. " + ROLLED_BACK));
+            assertThat(rows(client, "SELECT * FROM nmox_live.cat ORDER BY code;"))
+                    .containsExactly(List.of("a", "b", "one"), List.of("b", "a", "two"));
+        }
+    }
+
+    private static CancelRoute route(CancelRoute.Does does) throws java.io.IOException {
+        return new CancelRoute(port(), does);
+    }
+
+    private static DbClient over(CancelRoute route) {
+        return new DbClient(new ConnectionSpec("live", "live", DbEngine.POSTGRES, "127.0.0.1", route.port(),
+                "postgres", "postgres", "", false), password());
+    }
+
+    /** pgJDBC says nothing of a Cancel nobody answered: the fifth review's third finding on the limit. */
+    @Test
+    @DisplayName("live: ten seconds from the press on a route that goes silent under the statement, on one that swallows the Cancel; a Cancel answered after four seconds costs nothing")
+    void tenSecondsFromThePress() throws Exception {
+        TenSeconds.check(PostgresLiveTest::route, PostgresLiveTest::over, "SELECT pg_sleep(30)",
+                "INSERT INTO nmox_live.plain VALUES (3, 'after')", "SELECT count(*) FROM nmox_live.plain",
+                PostgresLiveTest::client);
+    }
+
+    /** The fifth review's first blocker, here: what became of a statement, not what it says. */
+    @Test
+    @DisplayName("live: a statement that failed or was cancelled ends the grids before it, and so does a name written with escapes")
+    void whatBecameOfAStatementEndsGrids() throws Exception {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            java.util.Map<String, Boolean> after = new java.util.LinkedHashMap<>();
+            after.put("SELECT * FROM nmox_live.nowhere", true);
+            after.put("INSERT INTO nmox_live.plain VALUES (1, 'again')", true);
+            after.put("INSERT INTO nmox_live.plain VALUES (3, 'three')", false);
+            after.put("SELECT U&\"set\\005fconfig\"('intervalstyle', 'sql_standard', false)", true);
+            after.put("SELECT u&'\\0061'", true);
+            after.put("BEGIN", false);
+            after.put("SELECT 1", false);
+            after.put("SELECT 1/0", true);
+            for (java.util.Map.Entry<String, Boolean> one : after.entrySet()) {
+                QueryResult grid = client.runConsole("SELECT * FROM nmox_live.plain", 10).get(0);
+                assertThat(grid.error()).isNull();
+                client.runConsole(one.getKey(), 10);
+                assertThat(client.movedOnFrom(grid.session())).as(one.getKey()).isEqualTo(one.getValue());
+            }
+            client.runConsole("ROLLBACK", 10);
+
+            QueryResult grid = client.runConsole("SELECT * FROM nmox_live.plain", 10).get(0);
+            java.util.concurrent.CompletableFuture<List<QueryResult>> sleeping =
+                    java.util.concurrent.CompletableFuture.supplyAsync(() -> client.runConsole("SELECT pg_sleep(20)", 10));
+            Thread.sleep(700);
+            client.cancel();
+            assertThat(sleeping.get(15, java.util.concurrent.TimeUnit.SECONDS).get(0).error()).contains("cancel");
+            assertThat(client.movedOnFrom(grid.session())).isTrue();
+            assertThat(client.isOpen()).isTrue();
         }
     }
 

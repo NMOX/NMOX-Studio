@@ -112,6 +112,120 @@ class CancelHookTest {
         assertThat(hook.unanswered()).isFalse();
     }
 
+    /** A connection that answers nothing but {@code abort}, which it counts down. */
+    private static java.sql.Connection owned(CountDownLatch aborted) {
+        return (java.sql.Connection) Proxy.newProxyInstance(CancelHookTest.class.getClassLoader(),
+                new Class<?>[]{java.sql.Connection.class}, (p, method, args) -> {
+                    if (method.getName().equals("abort")) {
+                        aborted.countDown();
+                    }
+                    return null;
+                });
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("the limit starts when Cancel is pressed: a statement that is not back by then has its connection aborted under it, answered Cancel or not; one that is back is left alone")
+    void theLimitStartsWithThePress() throws Exception {
+        CountDownLatch aborted = new CountDownLatch(1);
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook(400);
+        hook.owns(owned(aborted));
+        hook.park(statement(() -> null)); // the server answers the Cancel at once, and the statement stays away
+        assertThat(aborted.await(700, TimeUnit.MILLISECONDS)).as("a long statement nobody cancelled").isFalse();
+        long pressed = System.nanoTime();
+        hook.cancel();
+        assertThat(hook.unanswered()).isFalse();
+        assertThat(aborted.await(15, TimeUnit.SECONDS)).as("aborted").isTrue();
+        assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - pressed)).isGreaterThanOrEqualTo(395);
+        hook.unpark();
+        assertThat(hook.takeUnanswered()).as("and the script is told").isTrue();
+
+        CountDownLatch spared = new CountDownLatch(1);
+        JdbcCore.CancelHook slow = new JdbcCore.CancelHook(1_500);
+        slow.owns(owned(spared));
+        slow.park(statement(() -> {
+            Thread.sleep(600);
+            return null;
+        }));
+        slow.cancel();
+        slow.unpark();
+        slow.park(statement(() -> null)); // the next statement, which nobody cancels
+        assertThat(spared.await(1_600, TimeUnit.MILLISECONDS)).as("slow, answered, back").isFalse();
+        assertThat(slow.unanswered()).isFalse();
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("a statement that is back does not end the wait for its Cancel: that one missing its limit has the connection aborted too")
+    void anUndeliveredCancelIsHeldToTheLimit() throws Exception {
+        CountDownLatch aborted = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        CountDownLatch sent = new CountDownLatch(1);
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook(400);
+        hook.owns(owned(aborted));
+        hook.park(statement(() -> {
+            sent.countDown();
+            return never.await(25, TimeUnit.SECONDS);
+        }));
+        Thread cancel = new Thread(hook::cancel, "Cancel");
+        cancel.start();
+        assertThat(sent.await(15, TimeUnit.SECONDS)).isTrue();
+        hook.unpark();
+        assertThat(hook.unanswered()).isTrue();
+        assertThat(aborted.await(15, TimeUnit.SECONDS)).isTrue();
+        never.countDown();
+        cancel.join();
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("pressed while an Apply asks something between two statements, the answer has the same limit; pressed with nothing running, there is nothing to hold to it")
+    void aPressBetweenTwoStatements() throws Exception {
+        CountDownLatch aborted = new CountDownLatch(1);
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook(300);
+        hook.owns(owned(aborted));
+        hook.cancel();
+        assertThat(aborted.await(700, TimeUnit.MILLISECONDS)).as("no Apply, no statement").isFalse();
+
+        hook.arm();
+        hook.cancel();
+        hook.disarm();
+        assertThat(aborted.await(700, TimeUnit.MILLISECONDS)).as("the Apply ended in time").isFalse();
+        assertThat(hook.unanswered()).isFalse();
+
+        hook.arm();
+        hook.cancel();
+        assertThat(hook.cancelRequested()).isTrue();
+        assertThat(aborted.await(15, TimeUnit.SECONDS)).as("its question was never answered").isTrue();
+        assertThat(hook.unanswered()).isTrue();
+    }
+
+    @Test
+    @DisplayName("pgJDBC gives up on a Cancel without a word after a limit of its own, so that one ends after ours")
+    void theDriversOwnLimitEndsLater() {
+        String url = DbClient.connectionUrl(new org.nmox.studio.dbstudio.model.ConnectionSpec("c", "c",
+                org.nmox.studio.dbstudio.model.DbEngine.POSTGRES, "h", 5432, "d", "u", "", false));
+        String seconds = org.postgresql.Driver.parseURL(url, null).getProperty("cancelSignalTimeout");
+        assertThat(Integer.parseInt(seconds) * 1000).isGreaterThan(JdbcCore.CancelHook.WAIT_MILLIS);
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("an abort the driver takes its time over is not waited for: the MariaDB driver's socket is closed under it")
+    void anAbortThatHangs() throws Exception {
+        CountDownLatch never = new CountDownLatch(1);
+        try (java.net.ServerSocket door = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
+             java.net.Socket line = new java.net.Socket(door.getInetAddress(), door.getLocalPort())) {
+            java.sql.Connection stuck = DriverTransactionStateTest.mariaClient(line, () -> never.await(25, TimeUnit.SECONDS));
+            long began = System.nanoTime();
+            JdbcCore.abort(stuck);
+            assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began)).isBetween(900L, 10_000L);
+            assertThat(line.isClosed()).isTrue();
+        } finally {
+            never.countDown();
+        }
+    }
+
     @Test
     @DisplayName("a Cancel that failed is still on its way only if it may have been sent: a silence, not a refused connection or the server's own error")
     void whichFailuresLeaveAKillOnItsWay() {
@@ -203,7 +317,8 @@ class CancelHookTest {
             assertThat(results).hasSize(2);
             assertThat(results.get(0).rows()).as("what was read is shown").containsExactly(List.of("1", "a"));
             assertThat(results.get(1).error()).isEqualTo(
-                    "The server did not answer the Cancel, so nothing after this statement was run." + closed);
+                    "The server did not answer the Cancel in time, or the statement did not stop, so nothing after this"
+                    + " statement was run." + closed);
             assertThat(client.isOpen()).isFalse();
             assertThat(EditGate.Source.of(client).stillOn(results.get(0).session())).isFalse();
 
@@ -214,7 +329,8 @@ class CancelHookTest {
             ApplyOutcome outcome = client.applyEdits(t, List.of("UPDATE t SET v = 'c' WHERE id = 1"), true,
                     () -> true, grid.session());
             assertThat(outcome).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOTHING_CHANGED, "Apply was cancelled at"
-                    + " statement 1 of 1. Nothing was changed: the transaction was rolled back." + closed, true));
+                    + " statement 1 of 1. Nothing was changed: the transaction was rolled back. The server did not answer"
+                    + " the Cancel in time, or the statement did not stop." + closed, true));
             assertThat(client.isOpen()).isFalse();
         }
     }

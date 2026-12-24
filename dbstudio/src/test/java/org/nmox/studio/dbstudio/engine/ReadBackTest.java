@@ -228,6 +228,120 @@ class ReadBackTest {
         }
     }
 
+    /** The fifth review's second blocker ({@code N5}): each of these was said to be applied. */
+    @Test
+    @DisplayName("every row is read again after the last statement: a cell a later statement's trigger or cascade changed is refused, and so is a row whose key it changed")
+    void theRowsAreReadAgainBeforeTheCommit(@TempDir Path dir) throws SQLException {
+        String file = dir.resolve("a.db").toString();
+        String again = "The value that statement 1 of 2 stored was changed again before the commit, by another statement"
+                + " or by a trigger: ";
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file); Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, dflt INTEGER, v TEXT)");
+            st.execute("INSERT INTO t VALUES (1, 0, 'a'), (2, 0, 'b')");
+            st.execute("CREATE TRIGGER one AFTER UPDATE OF dflt ON t WHEN new.dflt = 1"
+                    + " BEGIN UPDATE t SET dflt = 0 WHERE id <> new.id AND dflt = 1; END");
+        }
+        ConnectionSpec spec = new ConnectionSpec("c", "c", DbEngine.SQLITE, "", 0, "", "", file);
+        try (DbClient client = new DbClient(spec, null)) {
+            EditSession both = session(client);
+            both.edit(0, 1, "1");
+            both.edit(1, 1, "1");
+            assertThat(both.applyTo(client, both.statements(DbEngine.SQLITE))).isEqualTo(
+                    ApplyOutcome.nothingChanged(again + "dflt read back as \"0\"." + ROLLED_BACK));
+            assertThat(client.runConsole("SELECT sum(dflt) FROM t", 10).get(0).rows()).containsExactly(List.of("0"));
+            both.revert();
+            both.edit(0, 1, "1");
+            both.edit(1, 2, "typed");
+            assertThat(both.applyTo(client, both.statements(DbEngine.SQLITE)).applied()).isTrue();
+
+            client.runConsole("DROP TABLE t; PRAGMA foreign_keys = ON; CREATE TABLE t (id TEXT PRIMARY KEY REFERENCES"
+                    + " t (alias) ON UPDATE CASCADE, alias TEXT UNIQUE, parent TEXT REFERENCES t (alias) ON UPDATE CASCADE);"
+                    + " BEGIN; PRAGMA defer_foreign_keys = ON; INSERT INTO t VALUES ('a', 'b', NULL), ('b', 'a', NULL),"
+                    + " ('c', 'd', NULL), ('d', 'c', NULL); COMMIT", 10);
+            EditSession cascade = session(client);
+            cascade.edit(0, 2, "d");
+            cascade.edit(2, 1, "e"); // the alias the first row was just given as its parent
+            assertThat(cascade.applyTo(client, cascade.statements(DbEngine.SQLITE))).isEqualTo(
+                    ApplyOutcome.nothingChanged(again + "parent read back as \"e\"." + ROLLED_BACK));
+
+            cascade.revert();
+            cascade.edit(0, 2, "c");
+            cascade.edit(1, 1, "z"); // the first row's key was 'a', by way of this alias
+            assertThat(cascade.applyTo(client, cascade.statements(DbEngine.SQLITE))).isEqualTo(ApplyOutcome.nothingChanged(
+                    "The row that statement 1 of 2 changed could not be read back, so DB Studio cannot tell whether it"
+                    + " holds what was typed." + ROLLED_BACK));
+            assertThat(client.runConsole("SELECT * FROM t ORDER BY id", 10).get(0).rows()).containsExactly(
+                    List.of("a", "b", "NULL"), List.of("b", "a", "NULL"), List.of("c", "d", "NULL"),
+                    List.of("d", "c", "NULL"));
+        }
+    }
+
+    @Test
+    @DisplayName("a text for a PostgreSQL time says a time of day and no more; a zone only where the type keeps one, a day nowhere")
+    void whatATimeSays() {
+        for (String time : List.of("10:30", "10:30:00", "10:30:00.123456", "1030", "103000", "4:05 PM", "4:05am", " 24:00 ")) {
+            assertThat(ReadBack.saysOnlyATime(time, false)).as(time).isTrue();
+            assertThat(ReadBack.saysOnlyATime(time, true)).as(time).isTrue();
+        }
+        for (String zone : List.of("10:30+05", "10:30 -03:30", "10:30Z", "10:30 utc", "4:05 PM PST", "10:30 CEST", "103000+0530")) {
+            assertThat(ReadBack.saysOnlyATime(zone, false)).as(zone).isFalse();
+            assertThat(ReadBack.saysOnlyATime(zone, true)).as(zone).isTrue();
+        }
+        for (String day : List.of("2026-01-02 10:30", "10:30 2026-01-02", "10:30 today", "10:30 SAT", "10:30 Jan 2", "now",
+                "today", "allballs", "20260102", "2026-01-02T10:30", "10:30 -01-02-03-04", "10:30+", "", "10", "+05")) {
+            assertThat(ReadBack.saysOnlyATime(day, true)).as(day).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("a PostgreSQL column whose type is not judged is judged when the catalog says it is an ENUM")
+    void anEnumIsKnownByItsKind() {
+        assertThat(ReadBack.differs(new Cell("v", "open", How.IF_ENUM), "held", null)).as("no ENUM").isFalse();
+        assertThat(ReadBack.differs(new Cell("v", "open", How.IF_ENUM), "held", "false")).isTrue();
+        assertThat(ReadBack.differs(new Cell("v", "open", How.IF_ENUM), "open", "true")).isFalse();
+    }
+
+    @Test
+    @DisplayName("a row that cannot be read back is logged by its code alone: the server's words quote the key and what was typed")
+    void noValueReachesTheLog(@TempDir Path dir) throws SQLException {
+        java.util.List<java.util.logging.LogRecord> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.logging.Handler ear = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord line) {
+                heard.add(line);
+            }
+
+            @Override
+            public void flush() {
+                // nothing is held back
+            }
+
+            @Override
+            public void close() {
+                // nothing to close
+            }
+        };
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(JdbcCore.class.getName());
+        java.util.logging.Level was = log.getLevel();
+        log.setLevel(java.util.logging.Level.ALL);
+        log.addHandler(ear);
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("g.db"))) {
+            assertThat(new ReadBack(DbEngine.SQLITE, "SELECT hunter2, NULL FROM t", List.of(new Cell("v", "x", How.TEXT)))
+                    .ask(c).verdict()).isEqualTo(ReadBack.Verdict.UNREAD);
+        } finally {
+            log.removeHandler(ear);
+            log.setLevel(was);
+        }
+        assertThat(heard).isNotEmpty();
+        assertThat(heard).allSatisfy(line -> {
+            assertThat(new java.util.logging.SimpleFormatter().format(line)).doesNotContain("hunter2");
+            assertThat(line.getThrown()).isNull();
+        });
+        assertThat(JdbcCore.codeOf(new SQLException("Duplicate entry 'hunter2'", "23000", 1062)))
+                .isEqualTo("SQLException 23000 1062");
+        assertThat(JdbcCore.codeOf(new IllegalStateException("hunter2"))).isEqualTo("IllegalStateException");
+    }
+
     private static ApplyOutcome run(Connection c, JdbcApply.Probe probe, UpdateBuilder.Built one, ReadBack readBack) {
         return JdbcApply.run(c, JdbcApply.Tx.JDBC, probe, T, List.of(one.sql()),
                 java.util.Collections.singletonList(readBack), true, new JdbcCore.CancelHook(), () -> false).outcome();

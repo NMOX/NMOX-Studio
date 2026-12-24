@@ -49,6 +49,8 @@ import org.openide.util.NbBundle.Messages;
     "DbClient_couldNotOpen=Could not open connection: {0}",
     // 3.14: joined on behind an Apply outcome, when the connection it ran on was closed
     "DbClient_connectionDropped=DB Studio closed this connection, because it could not vouch for the state it was left in. The next query opens a new one, without anything that was SET in the old session.",
+    // 3.14, fifth review: behind an Apply outcome and before the sentence above, when a Cancel missed its limit
+    "DbClient_cancelTooLate=The server did not answer the Cancel in time, or the statement did not stop.",
     // the refusal for a host or database name that is really a piece of a
     // driver URL (review of 3.9.0); no argument, the text it is about is a
     // stranger’s and stays out of the sentence
@@ -87,7 +89,19 @@ public final class DbClient implements DbBackend {
             movedOnFrom.add(session);
             session = SessionIds.next();
         }
+
+        @Override
+        public Answer transaction() {
+            return transaction;
+        }
+
+        @Override
+        public void transaction(Answer open) {
+            transaction = open;
+        }
     };
+    /** Whether the last console statement left a transaction open; Apply leaves none, and runs in none. Guarded by this. */
+    private Answer transaction = Answer.UNKNOWN;
     /** Cancellation seam shared with {@link JdbcCore}; fired by {@link #cancel()}. */
     private final JdbcCore.CancelHook cancelHook = new JdbcCore.CancelHook();
 
@@ -163,11 +177,13 @@ public final class DbClient implements DbBackend {
                 connection.setNetworkTimeout(Runnable::run, 0);
             }
             liveConnection = connection;
+            cancelHook.owns(connection);
+            transaction = Answer.NO;
             movedOnFrom.clear();
             session = SessionIds.next(); // another dial is another session, whatever it is called
             return null;
         } catch (Exception e) {
-            dropConnection();
+            dropConnection(false);
             return MissingPassword.explain(spec, password, humanize(e));
         }
     }
@@ -207,6 +223,7 @@ public final class DbClient implements DbBackend {
     public synchronized void close() {
         if (connection != null) {
             liveConnection = null;
+            cancelHook.owns(null);
             session = SessionIds.NONE;
             try {
                 connection.close();
@@ -302,12 +319,13 @@ public final class DbClient implements DbBackend {
         }
         JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements, readBacks,
                 writtenForBackslashEscapes, cancelHook, cancelled);
-        boolean cancelUnanswered = cancelHook.takeUnanswered(); // it may yet land in whatever runs next here
-        if (!ran.connectionSuspect() && !cancelUnanswered) {
+        boolean cancelTooLate = cancelHook.takeUnanswered(); // it may yet land in whatever runs next here
+        if (!ran.connectionSuspect() && !cancelTooLate) {
             return ran.outcome();
         }
-        dropConnection();
-        return ran.outcome().andSessionEnded(Bundle.DbClient_connectionDropped());
+        dropConnection(cancelTooLate);
+        return ran.outcome().andSessionEnded((cancelTooLate ? Bundle.DbClient_cancelTooLate() + " " : "")
+                + Bundle.DbClient_connectionDropped());
     }
 
     /**
@@ -400,13 +418,22 @@ public final class DbClient implements DbBackend {
                 : new Undo(Undo.Promise.UNKNOWN, "");
     }
 
-    /** Closes the held connection and keeps the password, so the next {@link #open()} dials again. */
-    private void dropConnection() {
+    /**
+     * Lets go of the held connection and keeps the password, so the next
+     * {@link #open()} dials again.
+     *
+     * @param silent the server did not answer in time: aborted, since a
+     *               close is one more thing to wait for
+     */
+    private void dropConnection(boolean silent) {
         Connection dropped = connection;
         connection = null;
         liveConnection = null;
+        cancelHook.owns(null);
         session = SessionIds.NONE;
-        if (dropped != null) {
+        if (dropped != null && silent) {
+            JdbcCore.abort(dropped); // it may have been already; a second one does nothing
+        } else if (dropped != null) {
             try {
                 dropped.close();
             } catch (SQLException | RuntimeException e) {
@@ -441,7 +468,7 @@ public final class DbClient implements DbBackend {
         // mean what they meant (LaterStatements)
         results = JdbcCore.runStatements(connection, spec.engine(), statements, rowLimit, cancelHook, sessionNumber);
         if (cancelHook.takeUnanswered()) {
-            dropConnection();
+            dropConnection(true);
             QueryResult last = results.remove(results.size() - 1); // the sentence that says the script stopped here
             results.add(JdbcCore.errorResult(last.statement(), 0,
                     last.error() + " " + Bundle.DbClient_connectionDropped()));
@@ -522,7 +549,14 @@ public final class DbClient implements DbBackend {
                     // a remote plain connection keeps the refusal, and humanize names
                     // the box that fixes it.
                     + (!spec.secure() && isLoopbackHost(spec.host()) ? "&allowPublicKeyRetrieval=true" : "");
-            case POSTGRES -> url + "?connectTimeout=" + CONNECT_TIMEOUT_SECONDS;
+            // pgJDBC sends a Cancel on a connection of its own as well, and says nothing when
+            // that is never answered: after cancelSignalTimeout it returns as if it had been
+            // (42.7.15, read from its bytecode). Its limit, 10 seconds unless stated, has to
+            // end after ours, or that silence is taken for an answer; and not long after, since
+            // the driver holds the statement back for as long as its Cancel is under way
+            // (measured: a connection aborted at 10 seconds, the statement back at 12, with it).
+            case POSTGRES -> url + "?connectTimeout=" + CONNECT_TIMEOUT_SECONDS
+                    + "&cancelSignalTimeout=" + (JdbcCore.CancelHook.WAIT_MILLIS / 1000 + 1);
             case SQLITE -> url;
             // unreachable: the constructor rejects non-SQL engines
             case MONGODB, COUCHDB -> throw new IllegalStateException("not a JDBC engine");

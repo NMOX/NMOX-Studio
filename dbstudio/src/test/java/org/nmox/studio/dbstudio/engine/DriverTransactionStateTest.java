@@ -60,6 +60,46 @@ public class DriverTransactionStateTest {
                         method.getName().equals(extra) ? answer : JdbcApplyTest.invoke(real, method, args));
     }
 
+    /** MariaDB Connector/J's shape where an abort needs it: a client that keeps its socket in a private field. */
+    public interface MariaClient extends Connection {
+        Object getClient();
+    }
+
+    private static class Client {
+        @SuppressWarnings("unused") // read by reflection, as in the driver
+        private final java.net.Socket socket;
+
+        Client(java.net.Socket socket) {
+            this.socket = socket;
+        }
+    }
+
+    /** One whose {@code abort} does what it is told, over that socket. */
+    static Connection mariaClient(java.net.Socket socket, java.util.concurrent.Callable<?> abort) {
+        Client replica = new Client(socket) {
+            // a subclass: the field is looked for in its superclass too
+        };
+        return (Connection) Proxy.newProxyInstance(DriverTransactionStateTest.class.getClassLoader(),
+                new Class<?>[]{MariaClient.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "getClient" -> replica;
+                    case "abort" -> {
+                        abort.call();
+                        yield null;
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    @Test
+    @DisplayName("the shipped MariaDB Connector/J still keeps its socket where an abort looks for it")
+    void theShippedMariaDbDriverHasTheSocket() throws Exception {
+        Method client = Class.forName("org.mariadb.jdbc.Connection").getMethod("getClient");
+        Class<?> standard = Class.forName("org.mariadb.jdbc.client.impl.StandardClient");
+
+        assertThat(client.getReturnType()).isAssignableFrom(standard);
+        assertThat(standard.getDeclaredField("socket").getType()).isEqualTo(java.net.Socket.class);
+    }
+
     @Test
     @DisplayName("the shipped pgJDBC still answers getTransactionState() with an IDLE that means outside a transaction")
     void theShippedPostgresDriverHasTheName() throws Exception {

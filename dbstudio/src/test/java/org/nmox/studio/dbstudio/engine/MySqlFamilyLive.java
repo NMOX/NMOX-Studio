@@ -113,9 +113,9 @@ abstract class MySqlFamilyLive {
             assertThat(before.applyTo(client, shown)).as("a later run").isEqualTo(LATER_STATEMENT);
             assertThat(before.stale()).isTrue();
 
-            // a temporary table outlives both, made inside the transaction or before it
+            // nothing open: COMMIT and ROLLBACK end nothing, and a temporary table outlives both
             for (String end : List.of("COMMIT", "ROLLBACK")) {
-                run(client, "DROP TEMPORARY TABLE plain; START TRANSACTION; " + make);
+                run(client, "REPLACE INTO plain VALUES (1, 'temp one');");
                 EditSession held = armedForReal(client, "SELECT * FROM plain;").session();
                 held.edit(0, 1, "typed");
                 run(client, end + "; REPLACE INTO plain VALUES (1, 'temp one');");
@@ -128,6 +128,54 @@ abstract class MySqlFamilyLive {
                 assertThat(rs.next()).isTrue();
                 assertThat(rs.getString(1)).as("the real table, from a second connection").isEqualTo("one,two");
             }
+        }
+    }
+
+    /**
+     * The fifth review's first blocker, on this family: what a statement
+     * did, not what it says. The state of the transaction is read from the
+     * driver's own copy of the server's last answer, so a person's
+     * {@code FOUND_ROWS()} and {@code SHOW WARNINGS} still answer them.
+     */
+    @Test
+    @DisplayName("live: a statement that failed or was cancelled, and one after which the open transaction is over, end the grids before them; asking disturbs no counter")
+    void whatBecameOfAStatementEndsGrids() throws Exception {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            java.util.Map<String, Boolean> after = new java.util.LinkedHashMap<>();
+            after.put("SELECT * FROM nowhere", true);
+            after.put("INSERT INTO plain VALUES (1, 'again')", true);
+            after.put("SELECT 1; INSERT INTO plain VALUES (3, 'three')", false);
+            after.put("START TRANSACTION", false);
+            after.put("SELECT 1", false); // the transaction is still open, and this grid was read in it
+            after.put("COMMIT", true);
+            after.put("COMMIT WORK", false); // nothing open
+            after.put("BEGIN", false);
+            after.put("ROLLBACK", true);
+            for (java.util.Map.Entry<String, Boolean> one : after.entrySet()) {
+                QueryResult grid = client.runConsole("SELECT * FROM plain ORDER BY id", 10).get(0);
+                client.runConsole(one.getKey(), 10);
+                assertThat(client.movedOnFrom(grid.session())).as(one.getKey()).isEqualTo(one.getValue());
+            }
+
+            QueryResult grid = client.runConsole("SELECT * FROM plain", 10).get(0);
+            java.util.concurrent.CompletableFuture<List<QueryResult>> sleeping =
+                    java.util.concurrent.CompletableFuture.supplyAsync(() -> client.runConsole("SELECT SLEEP(20)", 10));
+            Thread.sleep(700);
+            client.cancel();
+            QueryResult slept = sleeping.get(15, java.util.concurrent.TimeUnit.SECONDS).get(0);
+            System.out.println("[live] a cancelled SLEEP: " + slept.error() + " " + slept.rows());
+            assertThat(client.movedOnFrom(grid.session())).as("cancelled, with an error or without one").isTrue();
+            assertThat(client.isOpen()).isTrue();
+
+            List<QueryResult> counted = client.runConsole("SELECT SQL_CALC_FOUND_ROWS id FROM plain LIMIT 1;"
+                    + " SELECT FOUND_ROWS(); UPDATE plain SET body = concat(body, '!'); SELECT ROW_COUNT();"
+                    + " SELECT CAST('x' AS SIGNED); SHOW WARNINGS", 10);
+            assertThat(counted).extracting(QueryResult::error).containsOnlyNulls();
+            assertThat(counted.get(1).rows()).containsExactly(List.of("3"));
+            assertThat(counted.get(3).rows()).containsExactly(List.of("3"));
+            assertThat(counted.get(5).rows()).hasSize(1).first().asString().contains("1292");
         }
     }
 
@@ -562,65 +610,24 @@ abstract class MySqlFamilyLive {
         }
     }
 
-    /**
-     * In front of the server: everything passes until a client says KILL,
-     * and nothing that client says after that arrives. The connection the
-     * driver opens for a Cancel is then open, and never answered.
-     */
-    private static final class SwallowsKill implements AutoCloseable {
-        private final java.net.ServerSocket door;
-        private final List<java.net.Socket> open = new java.util.concurrent.CopyOnWriteArrayList<>();
-        private volatile boolean swallowed;
+    private CancelRoute route(CancelRoute.Does does) throws java.io.IOException {
+        return new CancelRoute(Integer.parseInt(System.getProperty(property()).split(":")[1]), does);
+    }
 
-        SwallowsKill(int server) throws java.io.IOException {
-            door = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
-            daemon(() -> {
-                while (true) {
-                    java.net.Socket in = door.accept();
-                    java.net.Socket out = new java.net.Socket("127.0.0.1", server);
-                    open.add(in);
-                    open.add(out);
-                    daemon(() -> pump(in, out));
-                    daemon(() -> pump(out, in));
-                }
-            });
-        }
+    private DbClient over(CancelRoute route) {
+        return new DbClient(new ConnectionSpec("live", "live", engine(), "127.0.0.1", route.port(), "nmox_live",
+                "root", "", false), LivePassword.of(property()).toCharArray());
+    }
 
-        private static void daemon(java.util.concurrent.Callable<?> work) {
-            Thread t = new Thread(() -> {
-                try {
-                    work.call();
-                } catch (Exception closed) {
-                    // the test is over
-                }
-            }, "proxy");
-            t.setDaemon(true);
-            t.start();
+    @Test
+    @DisplayName("live: ten seconds from the press on a route that goes silent under the statement, on one that swallows the Cancel; a Cancel answered after four seconds costs nothing")
+    void tenSecondsFromThePress() throws Exception {
+        try (DbClient admin = client()) {
+            assertThat(admin.open()).isNull();
+            seed(admin);
         }
-
-        private Void pump(java.net.Socket from, java.net.Socket to) throws java.io.IOException {
-            byte[] buffer = new byte[8192];
-            boolean cut = false;
-            int n;
-            while ((n = from.getInputStream().read(buffer)) >= 0) {
-                if (new String(buffer, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1).contains("KILL QUERY")) {
-                    cut = true;
-                    swallowed = true;
-                }
-                if (!cut) {
-                    to.getOutputStream().write(buffer, 0, n);
-                }
-            }
-            return null;
-        }
-
-        @Override
-        public void close() throws java.io.IOException {
-            door.close();
-            for (java.net.Socket socket : open) {
-                socket.close();
-            }
-        }
+        TenSeconds.check(this::route, this::over, "SELECT SLEEP(30)", "INSERT INTO plain VALUES (3, 'after')",
+                "SELECT count(*) FROM plain", this::client);
     }
 
     /** The fourth review's {@code Kill killcut}: 45 seconds, and still waiting. */
@@ -628,12 +635,9 @@ abstract class MySqlFamilyLive {
     @DisplayName("live: a Cancel whose connection opens and never answers is waited for ten seconds; the edit is rolled back, the connection closed, and its grids are done with")
     void aCancelThatIsNeverAnsweredIsNotWaitedForForever() throws Exception {
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool();
-        String[] hostPort = System.getProperty(property()).split(":");
-        try (SwallowsKill proxy = new SwallowsKill(Integer.parseInt(hostPort[1]));
+        try (CancelRoute proxy = route(CancelRoute.Does.SWALLOW);
              DbClient holder = client(); DbClient watcher = client();
-             DbClient client = new DbClient(new ConnectionSpec("live", "live", engine(), "127.0.0.1",
-                     proxy.door.getLocalPort(), "nmox_live", "root", "", false),
-                     LivePassword.of(property()).toCharArray())) {
+             DbClient client = over(proxy)) {
             assertThat(watcher.open()).isNull();
             seed(watcher);
             assertThat(holder.open()).isNull();
@@ -657,7 +661,7 @@ abstract class MySqlFamilyLive {
 
             long pressed = System.nanoTime();
             java.util.concurrent.Future<?> cancel = pool.submit(client::cancel);
-            while (!proxy.swallowed) {
+            while (!proxy.cancelSeen) {
                 assertThat(System.nanoTime()).as("the KILL is sent").isLessThan(deadline);
                 Thread.sleep(20);
             }
@@ -666,9 +670,13 @@ abstract class MySqlFamilyLive {
             ApplyOutcome outcome = applying.get(40, java.util.concurrent.TimeUnit.SECONDS);
             long waited = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - pressed);
             System.out.println("[live] after " + waited + " ms: " + outcome);
-            assertThat(outcome).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOTHING_CHANGED,
-                    "Apply was cancelled at statement 2 of 2. " + ROLLED_BACK + DROPPED, true));
-            assertThat(waited).isBetween(9_000L, 25_000L);
+            // aborted at the limit, so the rollback could not be asked for: the server does it, and cannot say so
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(outcome.message()).startsWith("Apply was cancelled at statement 2 of 2. The rollback failed (")
+                    .endsWith(CANNOT_TELL + " The server did not answer the Cancel in time, or the statement did not"
+                            + " stop." + DROPPED);
+            assertThat(outcome.sessionEnded()).isTrue();
+            assertThat(waited).isBetween(9_000L, 15_000L);
             assertThat(client.isOpen()).isFalse();
             assertThat(session.stale()).isTrue();
             cancel.get(20, java.util.concurrent.TimeUnit.SECONDS); // and the thread that pressed it is let go
@@ -1049,7 +1057,8 @@ abstract class MySqlFamilyLive {
     void whatIsTheSameValueIsApplied() throws SQLException {
         String[][] same = {{"e", "y"}, {"e", "it's"}, {"s", "c,a"}, {"s", ""}, {"i", "1.0"}, {"i", "1e3"}, {"d", "1.5"},
             {"d", "1.50"}, {"f", "0.1"}, {"f", "1.23456789"}, {"f", "16777217"}, {"f52", "1.23"}, {"dd", "0.1"},
-            {"dd", "1.7976931348623157e308"}, {"y", "1999"}, {"t", "10:30"}, {"t", "-1:02:03"}, {"dt", "2026-1-2 3:04"},
+            {"dd", "1.7976931348623157e308"}, {"dd", "1.2345678901234567e-300"}, {"dd", "-7.426816395469157E-268"},
+            {"y", "1999"}, {"t", "10:30"}, {"t", "-1:02:03"}, {"dt", "2026-1-2 3:04"},
             {"dt", "2026-01-02T10:11:12"}, {"da", "2026-1-2"}, {"da", "20260102"}, {"ts", "2026-01-02"}, {"c5", "ab"},
             {"c5", " ab"}, {"v5", "ab  "}, {"tx", "C:\\x\ty\nz \u00e9\u65e5\ud83d\ude00 'q'"}, {"tx", ""}, {"b3", "abc"},
             {"vb", "\u00e9"}, {"tf", "2"}, {"tf", "TRUE"}, {"tf", "0"}, {"tf", "NULL"}};

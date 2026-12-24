@@ -35,6 +35,14 @@ import org.nmox.studio.dbstudio.model.DbEngine;
  * by itself, and a temporary table outlives both words (held live by
  * {@code MySqlFamilyLive}).
  *
+ * <p><b>By its text alone.</b> This class reads what a statement is,
+ * before it runs. What became of it is asked afterwards, in
+ * {@link JdbcCore#runStatements}: a statement that failed or was
+ * cancelled, and one after which a transaction that was open is not open
+ * any more, end the grids before them whatever this class said. So a
+ * {@code COMMIT} leaves a grid editable only where it had nothing to
+ * commit.
+ *
  * <p><b>What it cannot see.</b> What a function called by a SELECT does,
  * or a trigger set off by an INSERT. The user guide says so.
  */
@@ -101,6 +109,14 @@ final class LaterStatements {
     /** The one function everybody knows to do what {@code SET} does. */
     private static final Pattern SET_CONFIG = word("SET_CONFIG");
 
+    /**
+     * PostgreSQL's names and texts written with escapes: {@code
+     * U&"set\005fconfig"} is {@code set_config}, and none of the words
+     * looked for here can be found in one (measured in the fifth review:
+     * it changed {@code intervalstyle} under a grid).
+     */
+    private static final Pattern ESCAPED_NAME = Pattern.compile("U&[\"']", Pattern.CASE_INSENSITIVE);
+
     /** Tables whose rows are the schema or the settings ({@code UPDATE pg_settings} is a {@code SET}). */
     private static final Pattern CATALOG = Pattern.compile("\\bPG_\\w|\\bSQLITE_(?:TEMP_)?(?:MASTER|SCHEMA)\\b",
             Pattern.CASE_INSENSITIVE);
@@ -140,7 +156,8 @@ final class LaterStatements {
      */
     static boolean keepNames(DbEngine engine, String statement) {
         if (engine == null || statement == null || RUN_COMMENT.matcher(statement).find()
-                || SET_CONFIG.matcher(statement).find() || !isOne(statement)) {
+                || SET_CONFIG.matcher(statement).find() || ESCAPED_NAME.matcher(statement).find()
+                || !isOne(statement)) {
             return false;
         }
         int first = firstWord(statement);
