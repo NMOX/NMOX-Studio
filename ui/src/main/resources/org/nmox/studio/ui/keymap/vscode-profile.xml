@@ -102,6 +102,7 @@
     <bind actionName="nmox-expand-abbreviation" key="CA-E"/>
     <bind actionName="nmox-expand-line-selection" key="C-L"/>
     <bind actionName="nmox-ng-goto-component" key="CA-B"/>
+    <bind actionName="nmox-run-focused-test" key="C-SEMICOLON C"/>
     <bind actionName="nmox-toggle-block-comment" key="SA-A"/>
     <bind actionName="nmox-toggle-word-wrap" key="A-Z"/>
     <bind actionName="page-down" key="PAGE_DOWN"/>

@@ -59,6 +59,22 @@ class GoToFileKeyUnbindTest {
     }
 
     @Test
+    @DisplayName("Run Focused Test has a chord, VS Code's: Cmd+; then C, bound to the name the action registers")
+    void runFocusedTestIsBound() throws Exception {
+        String xml = Files.readString(BINDINGS, StandardCharsets.UTF_8);
+        assertThat(xml).contains("<bind actionName=\"nmox-run-focused-test\" key=\"D-SEMICOLON C\"/>");
+        String action = Files.readString(
+                Path.of("src/main/java/org/nmox/studio/editor/testing/RunFocusedTestAction.java"),
+                StandardCharsets.UTF_8);
+        assertThat(action).as("the name the chord asks the kit for is the one the action is registered under")
+                .contains("super(\"nmox-run-focused-test\");")
+                .contains("@EditorActionRegistration(name = \"nmox-run-focused-test\", mimeType = \"text/typescript\"");
+        assertThat(Files.readString(Path.of("..", "scripts", "vscode-keymap", "chords.txt"), StandardCharsets.UTF_8))
+                .as("and the VS Code profile, which inherits nothing, is given the same chord")
+                .contains("editor | M-SEMICOLON C | C-SEMICOLON C | = | nmox-run-focused-test | Test: Run Test at Cursor");
+    }
+
+    @Test
     @DisplayName("registered in the tree the editor actually reads, after the platform file")
     void registeredInTheEditorsTree() throws Exception {
         String layer = Files.readString(LAYER, StandardCharsets.UTF_8);

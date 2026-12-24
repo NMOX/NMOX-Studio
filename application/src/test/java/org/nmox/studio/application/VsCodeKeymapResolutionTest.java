@@ -736,6 +736,53 @@ class VsCodeKeymapResolutionTest {
                 .containsExactlyInAnyOrderElementsOf(PROFILES.stream().filter(p -> !p.equals("NetBeans")).toList());
     }
 
+    // ---- Run Focused Test --------------------------------------------------
+
+    private static final String RUN_FOCUSED_TEST = "nmox-run-focused-test";
+
+    @Test
+    @DisplayName("Run Focused Test is on Cmd+; C (Ctrl+; C) in all six profiles, and that first stroke is nothing else's, in an editor or outside one")
+    void runFocusedTestHasItsChord() throws Exception {
+        load();
+        List<String> problems = new ArrayList<>();
+        List<String> profiles = new ArrayList<>(PROFILES);
+        profiles.add(VSCODE);
+        for (String profile : profiles) {
+            for (Os os : Os.values()) {
+                // VS Code's testing.runAtCursor: CtrlCmd+Semicolon, then C
+                String first = os == Os.MAC ? "meta|SEMICOLON" : "ctrl|SEMICOLON";
+                int bound = 0;
+                for (String[] b : editorBindings) {
+                    if (!b[0].equals(profile) || !appliesOn(b[5], os) || !first.equals(keystroke(b[2], os))) {
+                        continue;
+                    }
+                    String[] strokes = b[2].split(" ");
+                    if (RUN_FOCUSED_TEST.equals(b[3]) && strokes.length == 2 && "C".equals(strokes[1])) {
+                        bound++;
+                    } else {
+                        // a single stroke on the prefix would swallow the chord; a second
+                        // sequence under it would be a second meaning this gate has not read
+                        problems.add(profile + "/" + os + " " + b[1] + "/" + b[4] + " also binds " + b[2] + " -> " + b[3]);
+                    }
+                }
+                if (bound == 0) {
+                    problems.add(profile + "/" + os + " has no editor binding of " + first + " C to " + RUN_FOCUSED_TEST);
+                }
+                List<String> global = new ArrayList<>(bindingsFor(profile, first, os));
+                global.addAll(prefixesFor(profile, first, os));
+                if (!global.isEmpty()) {
+                    problems.add(profile + "/" + os + " " + first + " is also a global chord: " + global);
+                }
+            }
+        }
+        assertThat(problems).isEmpty();
+        for (String mime : List.of("text/javascript", "text/typescript", "text/x-python", "text/x-go", "text/x-rust",
+                "text/x-elixir", "text/x-php5")) {
+            assertThat(visible("Editors/" + mime + "/Actions"))
+                    .as("the chord names an action the " + mime + " kit carries").containsKey(RUN_FOCUSED_TEST + ".instance");
+        }
+    }
+
     @Test
     @DisplayName("the notation law this gate replays: D and O are the OS-dependent modifiers, C is Ctrl everywhere")
     void notationLaw() {
