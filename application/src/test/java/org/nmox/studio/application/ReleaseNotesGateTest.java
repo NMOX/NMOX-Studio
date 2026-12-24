@@ -171,7 +171,7 @@ class ReleaseNotesGateTest {
 
     /** The asset patterns of the release job's {@code files:} list, without the {@code artifacts/} prefix. */
     private static List<String> publishedPatterns() throws IOException {
-        String wf = Files.readString(WORKFLOW, StandardCharsets.UTF_8);
+        String wf = Files.readString(WORKFLOW, StandardCharsets.UTF_8).replace("\r\n", "\n");
         int at = wf.indexOf("          files: |\n");
         assertThat(at).as("the release job's files: list").isNotNegative();
         List<String> patterns = new ArrayList<>();
@@ -189,7 +189,7 @@ class ReleaseNotesGateTest {
     @Test
     @DisplayName("every file the release publishes is on the page: an installer as a row, the rest by name")
     void everyPublishedFileIsAccountedFor() throws IOException {
-        String script = Files.readString(SCRIPT, StandardCharsets.UTF_8);
+        String script = Files.readString(SCRIPT, StandardCharsets.UTF_8).replace("\r\n", "\n");
         int table = script.indexOf("| Your machine | Download |");
         int rest = script.indexOf("You do not need the other files.");
         assertThat(table).as("the table").isNotNegative();

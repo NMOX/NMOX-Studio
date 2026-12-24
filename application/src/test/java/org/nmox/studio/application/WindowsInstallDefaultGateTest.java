@@ -101,7 +101,7 @@ class WindowsInstallDefaultGateTest {
         try (Stream<Path> files = Files.list(ROOT.resolve(".github/workflows"))) {
             for (Path wf : files.filter(p -> p.toString().endsWith(".yml")).sorted().toList()) {
                 String step = "";
-                for (String line : Files.readString(wf, StandardCharsets.UTF_8).split("\n")) {
+                for (String line : Files.readString(wf, StandardCharsets.UTF_8).replace("\r\n", "\n").split("\n")) {
                     if (line.startsWith("      - name: ")) {
                         step = line.substring("      - name: ".length()).strip();
                     }
@@ -127,7 +127,7 @@ class WindowsInstallDefaultGateTest {
     @DisplayName("the default is measured on a runner: no mode named, and it must land in the user's own folder")
     void theDefaultIsMeasuredOnARunner() throws IOException {
         String wf = Files.readString(ROOT.resolve(".github/workflows/windows-installer-check.yml"),
-                StandardCharsets.UTF_8);
+                StandardCharsets.UTF_8).replace("\r\n", "\n");
         int at = wf.indexOf("      - name: " + DEFAULT_STEP + "\n");
         assertThat(at).as("the step named \"%s\"", DEFAULT_STEP).isNotNegative();
         int end = wf.indexOf("\n      - name: ", at + 1);
