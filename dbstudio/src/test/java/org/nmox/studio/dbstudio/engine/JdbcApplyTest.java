@@ -486,6 +486,48 @@ class JdbcApplyTest {
     }
 
     @Test
+    @DisplayName("a refusal that ends an Apply is not 'rolled back' when the transaction was ended under the refused statement")
+    void aRefusalInsideATransactionThatWasEndedIsNotCalledRolledBack(@TempDir Path dir) throws SQLException {
+        try (Connection real = seeded(dir)) {
+            // the foreign commit lands after Apply last asked and before statement 2 runs: nothing
+            // stands between them to ask again, so it is found only when Apply comes to roll back
+            AtomicInteger updates = new AtomicInteger();
+            boolean[] ended = {false};
+            Connection c = faulty(real, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) throws SQLException {
+                    if (method.getName().equals("execute") && updates.incrementAndGet() == 2) {
+                        real.commit(); // statement 1 is now kept
+                        ended[0] = true;
+                    }
+                    return PASS;
+                }
+            });
+            JdbcApply.Probe shared = new JdbcApply.Probe() {
+                @Override
+                public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+                    return changedRow;
+                }
+
+                @Override
+                public Boolean transactionOpen(Connection connection) {
+                    return !ended[0];
+                }
+            };
+
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, shared, ACCT, List.of(ONE_ROW, TWO_ROWS), true, HOOK);
+
+            assertThat(ran.outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "Statement 2 of 2 would have changed 2 rows. An edit may change exactly one."
+                    + " The transaction Apply began was ended before Apply ended it: by a statement that commits,"
+                    + " or by something else using this connection. " + CANNOT_TELL));
+            assertThat(ran.connectionSuspect()).isTrue();
+            assertThat(committed(dir)).as("statement 1 WAS kept; statement 2's two rows were rolled back")
+                    .containsExactly(List.of("1", "first"), List.of("1", "second"), List.of("2", "edited"));
+        }
+    }
+
+    @Test
     @DisplayName("a transaction found ended when Apply comes to commit is the same answer, and no commit is sent")
     void aTransactionFoundEndedBeforeTheCommitIsNotCommitted(@TempDir Path dir) throws SQLException {
         try (Connection real = seeded(dir)) {
