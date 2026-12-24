@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -87,26 +89,59 @@ class WindowsInstallDefaultGateTest {
         assertThat(machineWide).as("HKLM entries in [Registry] (the census must not go blind)").isEqualTo(1);
     }
 
+    /** The one step allowed to install without naming a mode: it is the proof of the default. */
+    private static final String DEFAULT_STEP = "The default install is for this user";
+
     @Test
-    @DisplayName("every silent install on a runner names its mode, and the mode is the default one")
+    @DisplayName("every silent install on a runner names its mode, except the one step that proves the default")
     void theTestedModeIsTheDefaultMode() throws IOException {
-        Pattern silent = Pattern.compile("'/VERYSILENT'[^\\n]*");
+        Pattern silent = Pattern.compile("'/VERYSILENT'");
         int installs = 0;
+        List<String> unnamed = new ArrayList<>();
         try (Stream<Path> files = Files.list(ROOT.resolve(".github/workflows"))) {
             for (Path wf : files.filter(p -> p.toString().endsWith(".yml")).sorted().toList()) {
-                String text = Files.readString(wf, StandardCharsets.UTF_8);
-                for (String line : text.split("\n")) {
+                String step = "";
+                for (String line : Files.readString(wf, StandardCharsets.UTF_8).split("\n")) {
+                    if (line.startsWith("      - name: ")) {
+                        step = line.substring("      - name: ".length()).strip();
+                    }
                     // the uninstaller takes the same flags and has no mode to name
                     if (!silent.matcher(line).find() || line.contains("unins000.exe")) {
                         continue;
                     }
                     installs++;
-                    assertThat(line).as("%s installs silently; it must say for whom, and the checks are per-user: %s",
-                            wf.getFileName(), line.strip()).contains("'/CURRENTUSER'").doesNotContain("/ALLUSERS");
+                    assertThat(line).as("%s: no check installs for all users", wf.getFileName()).doesNotContain("/ALLUSERS");
+                    if (!line.contains("'/CURRENTUSER'")) {
+                        unnamed.add(wf.getFileName() + " / " + step);
+                    }
                 }
             }
         }
         assertThat(installs).as("silent installs found in the workflows (the census must not go blind)")
-                .isGreaterThanOrEqualTo(6);
+                .isGreaterThanOrEqualTo(7);
+        assertThat(unnamed).as("installs that name no mode: only the step that proves the default may")
+                .containsExactly("windows-installer-check.yml / " + DEFAULT_STEP);
+    }
+
+    @Test
+    @DisplayName("the default is measured on a runner: no mode named, and it must land in the user's own folder")
+    void theDefaultIsMeasuredOnARunner() throws IOException {
+        String wf = Files.readString(ROOT.resolve(".github/workflows/windows-installer-check.yml"),
+                StandardCharsets.UTF_8);
+        int at = wf.indexOf("      - name: " + DEFAULT_STEP + "\n");
+        assertThat(at).as("the step named \"%s\"", DEFAULT_STEP).isNotNegative();
+        int end = wf.indexOf("\n      - name: ", at + 1);
+        String step = wf.substring(at, end < 0 ? wf.length() : end);
+        assertThat(wf.substring(0, at))
+                .as("no install precedes the default's own, or UsePreviousPrivileges answers for it")
+                .doesNotContain("'/VERYSILENT'");
+        assertThat(step).as("the launcher is looked for under this user's Programs folder")
+                .contains("$app = \"$env:LOCALAPPDATA\\Programs\\NMOX Studio\"")
+                .contains("if (-not (Test-Path \"$app\\bin\\nmoxstudio64.exe\")) { throw");
+        assertThat(step).as("and refused in the machine-wide ones")
+                .contains("\"$env:ProgramFiles\\NMOX Studio\"")
+                .contains("if (Test-Path $wide) { throw");
+        assertThat(step).as("it cleans up, so the steps after it start from nothing")
+                .contains("unins000.exe");
     }
 }
