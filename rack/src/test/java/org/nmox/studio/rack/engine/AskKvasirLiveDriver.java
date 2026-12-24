@@ -13,6 +13,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ANTHROPIC_API_KEY/CLAUDE_API_KEY in the environment). CI never sets
  * the property; the key is read through {@link KvasirKeys}' normal env
  * fallback and never logged.
+ *
+ * <p>Since 3.14 the test JVM does not see those variables at all (the
+ * root pom's surefire {@code excludedEnvironmentVariables}; held by
+ * {@code KvasirTestEnvironmentTest}), so a live run also needs
+ * {@code -Dnmox.kvasir.env=1}, which lets them through, and should name
+ * this class alone: {@code -Dtest=AskKvasirLiveDriver}.
  */
 class AskKvasirLiveDriver {
 

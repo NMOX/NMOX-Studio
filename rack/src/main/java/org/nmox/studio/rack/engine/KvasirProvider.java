@@ -455,7 +455,15 @@ public enum KvasirProvider {
         JSONArray choices = root.optJSONArray("choices");
         JSONObject first = choices == null ? null : choices.optJSONObject(0);
         JSONObject message = first == null ? null : first.optJSONObject("message");
-        if (message == null || !(message.opt("content") instanceof String content) || !content.isBlank()) {
+        if (message == null) {
+            return false;
+        }
+        // no answer text: an empty string, a JSON null, or no content at all
+        // (servers write all three when the limit ran out mid-thought)
+        Object content = message.opt("content");
+        boolean noAnswer = content == null || content == JSONObject.NULL
+                || (content instanceof String written && written.isBlank());
+        if (!noAnswer) {
             return false;
         }
         return !message.optString("reasoning_content", "").isBlank()
@@ -477,15 +485,39 @@ public enum KvasirProvider {
      * block nested inside another.
      */
     static String withoutThinking(String text) {
-        String t = text.strip();
-        while (t.regionMatches(true, 0, "<think>", 0, "<think>".length())) {
-            int end = t.toLowerCase(Locale.ROOT).indexOf("</think>");
-            if (end < 0) {
+        // ONE forward pass over the text as it is. It used to look for the
+        // closing tag in a lower-cased COPY and cut the original at that
+        // index: lower-casing can change a text's length (U+0130, a dotted
+        // capital I, becomes two characters), so one such letter in the
+        // thinking cut the answer short and fifty threw
+        // StringIndexOutOfBounds. It also copied the whole remainder once per
+        // block, which is quadratic in an answer of many blocks.
+        int at = afterSpace(text, 0);
+        while (text.regionMatches(true, at, THINK_OPEN, 0, THINK_OPEN.length())) {
+            int close = -1;
+            for (int i = at + THINK_OPEN.length(); i <= text.length() - THINK_CLOSE.length(); i++) {
+                if (text.charAt(i) == '<' && text.regionMatches(true, i, THINK_CLOSE, 0, THINK_CLOSE.length())) {
+                    close = i;
+                    break;
+                }
+            }
+            if (close < 0) {
                 return "";
             }
-            t = t.substring(end + "</think>".length()).strip();
+            at = afterSpace(text, close + THINK_CLOSE.length());
         }
-        return t;
+        return text.substring(at).strip();
+    }
+
+    private static final String THINK_OPEN = "<think>";
+    private static final String THINK_CLOSE = "</think>";
+
+    private static int afterSpace(String text, int from) {
+        int i = from;
+        while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+            i++;
+        }
+        return i;
     }
 
     // ---- OpenAI Chat Completions ------------------------------------------

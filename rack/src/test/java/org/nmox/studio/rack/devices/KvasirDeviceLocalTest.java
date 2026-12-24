@@ -195,6 +195,102 @@ class KvasirDeviceLocalTest {
                 .as("the conversation VIEW opens, which History and Copy read too").isEqualTo(spy.answer);
     }
 
+    // ---- the cable path: one reading, checked and then sent -----------------
+
+    /** A device on the cable path whose failure tape runs {@code inTheWindow} the first time it is read (the grace wait's place). */
+    private static KvasirDevice cabled(Spy spy, char[] key, Runnable inTheWindow) {
+        KvasirDevice device = wired(spy, key);
+        device.autoRetryDelayMs = 0;
+        java.util.concurrent.atomic.AtomicBoolean first = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var tape = device.failureSource;
+        device.failureSource = () -> {
+            if (first.getAndSet(false)) {
+                inTheWindow.run();
+            }
+            return tape.get();
+        };
+        return device;
+    }
+
+    /** What the verdict LCD shows once the paint thread has caught up. */
+    private static String lcd(KvasirDevice device) {
+        String[] shown = new String[1];
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(() -> shown[0] = device.verdictText());
+        } catch (InterruptedException | java.lang.reflect.InvocationTargetException e) {
+            throw new AssertionError(e);
+        }
+        return shown[0];
+    }
+
+    @Test
+    @DisplayName("THE CABLE PATH, the control: consent checked, nothing changed, the auto-explain posts to the server it was checked against")
+    void anAutoExplainPostsToTheServerItWasCheckedFor() {
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Spy spy = new Spy();
+        KvasirDevice device = cabled(spy, null, () -> { });
+        device.consentCheck = () -> KvasirLocal.url().contains("localhost"); // a yes about this machine only
+
+        assertThat(device.autoConsultNow()).isEqualTo("The port is taken. Stop the other server.");
+        assertThat(spy.urls).containsExactly("http://localhost:11434/v1/chat/completions");
+    }
+
+    @Test
+    @DisplayName("AN AUTO-EXPLAIN NEVER FOLLOWS A MOVED ADDRESS: changed between the consent check and the send, nothing is posted anywhere and the LCD says why")
+    void anAutoExplainNeverFollowsAMovedAddress() {
+        // measured 2026-12-23: consent held for this machine; the address was
+        // changed to a gateway during the cable path's grace wait; the failure
+        // was posted to the gateway, whose consent had never been checked
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Spy spy = new Spy();
+        KvasirDevice device = cabled(spy, null,
+                () -> assertThat(KvasirLocal.save("https://gateway.example.com/v1", "corp-model", "")).isEmpty());
+        device.consentCheck = () -> KvasirLocal.url().contains("localhost");
+
+        assertThat(device.autoConsultNow()).as("no explanation").isNull();
+        assertThat(spy.urls).as("posted nowhere: not to the new server, not to the old one").isEmpty();
+        assertThat(lcd(device)).isEqualTo(KvasirDevice.AUTO_SETTINGS_MOVED);
+    }
+
+    @Test
+    @DisplayName("AN AUTO-EXPLAIN NEVER FOLLOWS A SWITCHED PROVIDER: switched between the consent check and the send, no key goes anywhere")
+    void anAutoExplainNeverFollowsASwitchedProvider() {
+        // the second measured variant: the provider switched to a hosted
+        // vendor in the window, and the failure went there with that vendor's key
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Spy spy = new Spy();
+        KvasirDevice device = cabled(spy, "sk-for-the-vendor".toCharArray(),
+                () -> KvasirProvider.remember(KvasirProvider.OPENAI));
+        // the device asks whichever provider is in force, as the shipped one does
+        device.client = new KvasirClient(spy, KvasirProvider::configured);
+        device.consentCheck = () -> KvasirProvider.configured() == KvasirProvider.LOCAL;
+
+        assertThat(device.autoConsultNow()).isNull();
+        assertThat(spy.urls).isEmpty();
+        assertThat(spy.keys).isEmpty();
+        assertThat(lcd(device)).isEqualTo(KvasirDevice.AUTO_SETTINGS_MOVED);
+    }
+
+    @Test
+    @DisplayName("THE CONSENT IS CHECKED AGAINST THE SAME READING THAT IS SENT: a change that lands during the check itself cannot split the two")
+    void theConsentCheckReadsThePin() {
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Spy spy = new Spy();
+        KvasirDevice device = cabled(spy, null, () -> { });
+        device.consentCheck = () -> {
+            // the address moves while the consent is being looked up...
+            assertThat(KvasirLocal.save("https://gateway.example.com/v1", "corp-model", "")).isEmpty();
+            // ...and the lookup still answers about the server this ask was opened for
+            return KvasirLocal.url().contains("localhost");
+        };
+
+        assertThat(device.autoConsultNow()).isNull();
+        assertThat(spy.urls).isEmpty();
+        assertThat(lcd(device))
+                .as("checked for this machine (so not 'needs consent'), then dropped because the address moved")
+                .isEqualTo(KvasirDevice.AUTO_SETTINGS_MOVED);
+    }
+
     // ---- stop, and the key lane ---------------------------------------------
 
     /** A transport that waits, as a model that is still loading does, until it is stopped. */

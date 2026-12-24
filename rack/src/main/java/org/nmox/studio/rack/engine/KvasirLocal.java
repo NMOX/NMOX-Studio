@@ -161,8 +161,12 @@ public final class KvasirLocal {
     /** The model name as stored for a depth; empty when none (no DEEP fallback). */
     public static String storedModel(Depth depth) {
         KvasirPin pin = KvasirPin.held();
-        return cleanModel(pin != null ? pin.localModel(depth)
-                : node().get(KvasirProvider.LOCAL.modelPref(depth), "")).orElse("");
+        return pin != null ? cleanModel(pin.localModel(depth)).orElse("") : storedModelNow(depth);
+    }
+
+    /** The model name as stored this instant, pin or no pin. */
+    static String storedModelNow(Depth depth) {
+        return cleanModel(node().get(KvasirProvider.LOCAL.modelPref(depth), "")).orElse("");
     }
 
     /** The model name a depth asks for: DEEP's own, else FAST's; empty when none is named. */
@@ -330,6 +334,41 @@ public final class KvasirLocal {
             node.put(KvasirProvider.LOCAL.modelPref(Depth.DEEP), deep.get());
         } else {
             node.remove(KvasirProvider.LOCAL.modelPref(Depth.DEEP));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Saves only the settings that are handed over; {@code null} means
+     * "leave what is stored". All or none: what would be stored afterwards
+     * (each typed value, or the stored one where none was handed over) is
+     * read through the same law as {@link #save}, and a refusal writes
+     * nothing. A dialog uses it to write what the person changed THERE and
+     * nothing else: a field it merely showed may have been changed
+     * elsewhere since, and writing the shown value back would undo that.
+     */
+    public static Optional<String> saveChanged(String typedUrl, String typedFast, String typedDeep) {
+        Preferences node = node();
+        String url = typedUrl != null ? typedUrl : storedUrl();
+        String fast = typedFast != null ? typedFast : node.get(KvasirProvider.LOCAL.modelPref(Depth.FAST), "");
+        String deep = typedDeep != null ? typedDeep : node.get(KvasirProvider.LOCAL.modelPref(Depth.DEEP), "");
+        Optional<String> why = refusal(url, fast, deep);
+        if (why.isPresent()) {
+            return why;
+        }
+        if (typedUrl != null) {
+            node.put(URL_PREF, KvasirEndpoint.parse(typedUrl).endpoint().normalised());
+        }
+        if (typedFast != null) {
+            node.put(KvasirProvider.LOCAL.modelPref(Depth.FAST), cleanModel(typedFast).orElseThrow());
+        }
+        if (typedDeep != null) {
+            Optional<String> cleanDeep = cleanModel(typedDeep);
+            if (cleanDeep.isPresent()) {
+                node.put(KvasirProvider.LOCAL.modelPref(Depth.DEEP), cleanDeep.get());
+            } else {
+                node.remove(KvasirProvider.LOCAL.modelPref(Depth.DEEP));
+            }
         }
         return Optional.empty();
     }

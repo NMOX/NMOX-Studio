@@ -161,6 +161,26 @@
                     <systemPropertyVariables>
                         <java.awt.headless>true</java.awt.headless>
                     </systemPropertyVariables>
+                    <!-- The test JVM never sees a model provider's API key.
+                         KVASIR's key store falls back to these variables
+                         (KvasirKeys.read), a developer's shell usually holds
+                         real ones, and a test that reaches the fallback
+                         would hand a real key to a spy whose failing
+                         assertion prints what it was given. The names are
+                         KvasirProvider.envVars() for the three hosted
+                         providers; KvasirTestEnvironmentTest (rack) fails if
+                         that list and this one ever differ, or if any of
+                         them is visible. The live drivers that need a real
+                         key are run by hand with -Dnmox.kvasir.env=1, which
+                         the kvasir-live-environment profile below reads. -->
+                    <excludedEnvironmentVariables>
+                        <excludedEnvironmentVariable>ANTHROPIC_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>CLAUDE_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>OPENAI_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>CHATGPT_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>GEMINI_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>GOOGLE_API_KEY</excludedEnvironmentVariable>
+                    </excludedEnvironmentVariables>
                 </configuration>
             </plugin>
             </plugins>
@@ -573,6 +593,36 @@
                         </configuration>
                     </plugin>
                 </plugins>
+            </build>
+        </profile>
+        <!--
+          The by-hand live drivers (AskKvasirLiveDriver) ask a real provider
+          with the key in the developer's environment. Every other run hides
+          those variables from the test JVM (see the surefire configuration
+          above); -Dnmox.kvasir.env=1 lets them through for the one run that
+          means to use them. Run it with -Dtest naming the driver alone.
+        -->
+        <profile>
+            <id>kvasir-live-environment</id>
+            <activation>
+                <property>
+                    <name>nmox.kvasir.env</name>
+                </property>
+            </activation>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-surefire-plugin</artifactId>
+                            <configuration>
+                                <excludedEnvironmentVariables combine.self="override">
+                                    <excludedEnvironmentVariable>NMOX_NO_SUCH_VARIABLE</excludedEnvironmentVariable>
+                                </excludedEnvironmentVariables>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
             </build>
         </profile>
     </profiles>

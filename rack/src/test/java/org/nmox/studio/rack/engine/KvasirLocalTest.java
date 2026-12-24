@@ -278,6 +278,52 @@ class KvasirLocalTest {
     }
 
     @Test
+    @DisplayName("A LETTER THAT GROWS WHEN LOWER-CASED CUTS NOTHING: one dotted capital I (U+0130) in the thinking leaves the answer whole, and fifty do not throw")
+    void aLetterThatGrowsInLowerCaseCutsNothing() throws IOException {
+        // measured 2026-12-23: the closing tag was found in a lower-cased copy
+        // and the original cut at that index. U+0130 lower-cases to TWO
+        // characters, so one of them ate the answer's first letter and fifty
+        // threw StringIndexOutOfBounds out of every engine
+        assertThat(LOCAL.parse(chat("<think>\u0130stanbul</think>Fix the import.")))
+                .isEqualTo("Fix the import.");
+        assertThat(LOCAL.parse(chat("<think>" + "\u0130".repeat(50) + "</think>ok"))).isEqualTo("ok");
+        assertThat(LOCAL.parse(chat("<think>a</think>\u0130zmir is the answer")))
+                .as("and one in the answer is the answer's").isEqualTo("\u0130zmir is the answer");
+        assertThat(KvasirProvider.withoutThinking("<THINK>\u0130</THINK> \u0130 <think> stays"))
+                .isEqualTo("\u0130 <think> stays");
+    }
+
+    @Test
+    @DisplayName("the thinking is dropped in ONE pass: four hundred thousand leading blocks, and one block of four megabytes, are read in the time a linear scan takes")
+    void thinkingIsDroppedInOnePass() {
+        // measured 2026-12-23: 400,000 leading <think></think> blocks (6 MB,
+        // under the answer cap) did not finish in 25 s: every block copied and
+        // lower-cased everything after it. That is about 10^12 character
+        // copies; a single pass is 6 * 10^6. The budget below is a thousand
+        // times what the single pass takes and a thousandth of the old cost.
+        String manyBlocks = "<think></think>".repeat(400_000) + "answer";
+        String oneLongBlock = "<think>" + "<".repeat(4_000_000) + "</think>answer";
+        String neverClosed = "<think></think>".repeat(200_000) + "<think>" + "</thin".repeat(300_000);
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(20), () -> {
+            assertThat(KvasirProvider.withoutThinking(manyBlocks)).isEqualTo("answer");
+            assertThat(KvasirProvider.withoutThinking(oneLongBlock)).isEqualTo("answer");
+            assertThat(KvasirProvider.withoutThinking(neverClosed)).isEmpty();
+        });
+    }
+
+    @Test
+    @DisplayName("no answer text with the thinking in its own field says 'spent its whole answer thinking' whether the content is empty, null or absent")
+    void thinkingInItsOwnFieldWithNoContent() {
+        for (String thought : List.of(
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"reasoning_content\":\"thinking\"}}]}",
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"reasoning_content\":\"thinking\"}}]}",
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"reasoning\":\"thinking\"}}]}")) {
+            assertThatThrownBy(() -> LOCAL.parse(thought)).as(thought)
+                    .isInstanceOf(IOException.class).hasMessage(THINKING_ONLY);
+        }
+    }
+
+    @Test
     @DisplayName("every LEADING think block is dropped, in any letter case; one in the middle of an answer, or nested, is left as written")
     void thinkBlocks() throws IOException {
         assertThat(LOCAL.parse(chat("<THINK>x</THINK>answer"))).isEqualTo("answer");

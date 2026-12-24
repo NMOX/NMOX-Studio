@@ -73,6 +73,8 @@ public class KvasirDevice extends RackDevice {
     private static final String OFFLINE = "OFFLINE — COULD NOT REACH KVASIR";
     static final String COOLING = "AUTO-EXPLAIN COOLING DOWN — 30s BETWEEN CONSULTS";
     static final String AUTO_NO_CONSENT = "AUTO-EXPLAIN NEEDS CONSENT — PRESS EXPLAIN ONCE";
+    /** The provider or the address was changed between the consent check and the send. */
+    static final String AUTO_SETTINGS_MOVED = "KVASIR'S SETTINGS JUST CHANGED — AUTO-EXPLAIN SKIPPED\nPRESS EXPLAIN TO ASK";
 
     /** Cable-triggered consults are rate-limited: a REFLEX save loop or a
      *  flapping suite must never hammer a paid API. */
@@ -234,36 +236,54 @@ public class KvasirDevice extends RackDevice {
      * tests drive via {@link #autoConsultNow}.
      */
     private void onAutoExplain() {
-        if (!autoPreflight()) {
+        org.nmox.studio.rack.engine.KvasirPin checked = autoPreflight();
+        if (checked == null) {
             return;
         }
         thinking(true);
         onConsultLane(() -> {
             try {
-                autoConsultBody();
+                autoConsultBody(checked);
             } finally {
                 onEdt(() -> thinking(false));
             }
         });
     }
 
-    /** Cooldown + in-flight + consent checks; true = go consult. */
-    private boolean autoPreflight() {
+    /**
+     * Cooldown + in-flight + consent checks. Null = do not consult;
+     * otherwise the ONE reading of the provider and the address that the
+     * consent was checked against, which the send then uses.
+     *
+     * <p>The reading is taken BEFORE the consent check and handed to the
+     * consult lane. It used to be taken after the grace wait, on the other
+     * thread: the consent was checked against whatever was stored on this
+     * one, and an address or a provider changed in between was posted to
+     * with no consent ever checked for it (measured 2026-12-23: posted to
+     * a gateway, and to another vendor with that vendor's key, consent
+     * false for both).
+     */
+    private org.nmox.studio.rack.engine.KvasirPin autoPreflight() {
         if (consulting) {
-            return false; // a consult is already in flight
+            return null; // a consult is already in flight
         }
         if (clock.getAsLong() - lastAutoConsultAt < AUTO_COOLDOWN_MS) {
             setVerdict(COOLING, RackStyle.LCD_AMBER);
-            return false;
+            return null;
         }
-        if (!consentCheck.getAsBoolean()) {
+        org.nmox.studio.rack.engine.KvasirPin checked = org.nmox.studio.rack.engine.KvasirPin.take();
+        boolean consent;
+        try (org.nmox.studio.rack.engine.KvasirPin held = checked.hold()) {
+            consent = consentCheck.getAsBoolean();
+        }
+        if (!consent) {
             // consent is granted by a human on the button path only
             setVerdict(AUTO_NO_CONSENT, RackStyle.LCD_AMBER);
-            return false;
+            return null;
         }
         lastAutoConsultAt = clock.getAsLong();
         stopAsked = false; // a stop belongs to the ask it stopped, not to this one
-        return true;
+        return checked;
     }
 
     /**
@@ -271,8 +291,14 @@ public class KvasirDevice extends RackDevice {
      * FlightRecorder tap both ride the same exit event through different
      * listeners, so the tape may be a beat behind the cable — one bounded
      * grace wait before giving up on "nothing to explain".
+     *
+     * <p>It sends under the reading its consent was checked against, and
+     * only if that is still what is stored: an automatic ask never follows
+     * a setting it was not checked against, and never goes to a server the
+     * person has just moved away from either. It says so and stops; the
+     * button asks with what is in force.
      */
-    private void autoConsultBody() {
+    private void autoConsultBody(org.nmox.studio.rack.engine.KvasirPin checked) {
         if (failureSource.get().isEmpty() && autoRetryDelayMs > 0) {
             try {
                 Thread.sleep(autoRetryDelayMs);
@@ -280,15 +306,23 @@ public class KvasirDevice extends RackDevice {
                 Thread.currentThread().interrupt();
             }
         }
-        consult(true);
+        try (org.nmox.studio.rack.engine.KvasirPin held = checked.hold()) {
+            if (!checked.stillInForce()) {
+                lastRefusal = null;
+                setVerdict(AUTO_SETTINGS_MOVED, RackStyle.LCD_AMBER);
+                return;
+            }
+            consult(true);
+        }
     }
 
     /** Test seam: the cable path's synchronous core (no threads). */
     String autoConsultNow() {
-        if (!autoPreflight()) {
+        org.nmox.studio.rack.engine.KvasirPin checked = autoPreflight();
+        if (checked == null) {
             return null;
         }
-        autoConsultBody();
+        autoConsultBody(checked);
         return lastExplanation;
     }
 

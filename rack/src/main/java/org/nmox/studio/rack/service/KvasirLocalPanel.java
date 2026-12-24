@@ -220,12 +220,28 @@ public final class KvasirLocalPanel extends JPanel {
     }
 
     /**
-     * Saves the three fields; false (and nothing written) when the law
-     * refuses them, with the reason already showing in the line under the
-     * fields. Preferences only.
+     * Saves the fields the person CHANGED HERE since {@link #load()}, each
+     * compared with what the load showed, and no other. A field merely
+     * shown is not written back: the address may have been changed
+     * elsewhere since (the device's KEY… dialog saves the same settings
+     * while Options is open), and writing the shown address over it would
+     * put the old server back in force, with the consent and the key given
+     * for it (measured 2026-12-23: Options showed A, KEY… stored B, only
+     * the Deep model was typed in Options, and OK stored A again).
+     *
+     * <p>One exception, which is not a write-back: when NO address is
+     * stored, the field shows a starting address the person can see, and
+     * pressing OK on it stores it.
+     *
+     * <p>False (and nothing written) when the law refuses what would be
+     * stored. Preferences only.
      */
     public boolean save() {
-        boolean saved = KvasirLocal.save(url.getText(), fast.getText(), deep.getText()).isEmpty();
+        boolean nothingStored = KvasirLocal.url().isEmpty();
+        String typedUrl = !url.getText().strip().equals(loadedUrl) || nothingStored ? url.getText() : null;
+        String typedFast = !fast.getText().strip().equals(loadedFast) ? fast.getText() : null;
+        String typedDeep = !deep.getText().strip().equals(loadedDeep) ? deep.getText() : null;
+        boolean saved = KvasirLocal.saveChanged(typedUrl, typedFast, typedDeep).isEmpty();
         if (saved) {
             // what is stored is now what is shown (normalised): nothing is edited
             load();

@@ -49,6 +49,10 @@ public final class AskKvasirEngine {
             // consent and the send alike (KvasirPin)
             try (KvasirPin pin = KvasirPin.open()) {
                 return converseLocked(convo, userText, model);
+            } catch (RuntimeException broke) {
+                // never out of here: the window that asked is waiting to be
+                // told something, and to let the person type again
+                return new Result(Status.FAILED, KvasirClient.fault(broke));
             }
         }
     }

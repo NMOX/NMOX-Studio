@@ -40,6 +40,8 @@ public final class KvasirCommitEngine {
         // consent and the send alike (KvasirPin)
         try (KvasirPin pin = KvasirPin.open()) {
             return draftPinned(projectName, stat, rawDiff, model);
+        } catch (RuntimeException broke) {
+            return new Draft(Status.FAILED, KvasirClient.fault(broke));
         }
     }
 

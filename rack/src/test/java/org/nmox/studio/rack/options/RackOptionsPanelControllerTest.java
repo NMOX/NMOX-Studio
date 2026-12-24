@@ -271,6 +271,60 @@ class RackOptionsPanelControllerTest {
         });
     }
 
+    private static String storedDeep() {
+        return org.nmox.studio.rack.engine.KvasirLocal.storedModel(
+                org.nmox.studio.rack.engine.KvasirProvider.Depth.DEEP);
+    }
+
+    @Test
+    @DisplayName("ONLY THE FIELD THAT WAS TYPED IS WRITTEN: Options showed A, the address moved to B elsewhere, only Deep is typed here; OK stores Deep and leaves B and its model in force")
+    void onlyTheEditedOwnModelFieldIsWritten() throws Exception {
+        // measured 2026-12-23 (the reviewer's step 2): the OK wrote all three
+        // fields, so the address went back to A and A's consent and key applied
+        withOptionsOpenOn(GATEWAY, "corp-model", (options, panel) -> {
+            assertThat(org.nmox.studio.rack.engine.KvasirLocal.save(ON_THIS_MACHINE, "llama3.2", "")).isEmpty();
+            var fields = ownModelFields(panel);
+            assertThat(fields.get(0).getText()).as("the dialog still shows what it loaded").isEqualTo(GATEWAY);
+            fields.get(2).setText("big-model");
+            assertThat(options.isChanged()).isTrue();
+
+            options.applyChanges();
+
+            assertThat(storedUrl()).as("the address this dialog only SHOWED is not written back")
+                    .isEqualTo(ON_THIS_MACHINE);
+            assertThat(storedFast()).as("nor the Fast model it only showed").isEqualTo("llama3.2");
+            assertThat(storedDeep()).as("the one field typed here is stored").isEqualTo("big-model");
+            assertThat(fields.get(0).getText()).as("and the dialog now shows what is in force").isEqualTo(ON_THIS_MACHINE);
+        });
+    }
+
+    @Test
+    @DisplayName("each own-model field is written alone: the address alone, the Fast model alone, and a Deep model cleared alone")
+    void eachOwnModelFieldIsWrittenAlone() throws Exception {
+        withOptionsOpenOn(GATEWAY, "corp-model", (options, panel) -> {
+            var fields = ownModelFields(panel);
+            // elsewhere: a Deep model is stored while this dialog is open
+            assertThat(org.nmox.studio.rack.engine.KvasirLocal.save(GATEWAY, "corp-model", "corp-deep")).isEmpty();
+            fields.get(0).setText(ON_THIS_MACHINE);
+            options.applyChanges();
+            assertThat(storedUrl()).isEqualTo(ON_THIS_MACHINE);
+            assertThat(storedFast()).isEqualTo("corp-model");
+            assertThat(storedDeep()).as("an untouched Deep field does not erase a Deep model stored elsewhere")
+                    .isEqualTo("corp-deep");
+
+            fields.get(1).setText("llama3.2");
+            options.applyChanges();
+            assertThat(storedUrl()).isEqualTo(ON_THIS_MACHINE);
+            assertThat(storedFast()).isEqualTo("llama3.2");
+            assertThat(storedDeep()).isEqualTo("corp-deep");
+
+            fields.get(2).setText("");
+            options.applyChanges();
+            assertThat(storedDeep()).as("cleared here, so cleared").isEmpty();
+            assertThat(storedFast()).isEqualTo("llama3.2");
+        });
+    }
+
     // ---- KVASIR's own-model provider in this panel --------------------------
 
     private static <T extends java.awt.Component> java.util.List<T> all(java.awt.Container root, Class<T> type) {

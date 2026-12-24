@@ -303,6 +303,25 @@ public final class KvasirClient {
      * (The edit, completion and commit-message flows hand back text that is
      * inserted, not read, so they do not append it.)
      */
+    /**
+     * What an engine says when something BROKE inside this app during an
+     * ask: a fault in reading the answer, in a seam, anywhere that throws
+     * something other than the refusals an ask is built to give. Every
+     * engine entry point ends in it, so a face waiting for an answer always
+     * gets one and can let the person type again. (A parser that threw on
+     * one odd letter used to leave the Ask window on "Thinking…" with its
+     * input off, for good.) It never repeats the fault's own message: that
+     * can hold a piece of the answer, or of a header.
+     */
+    public static String fault(RuntimeException broke) {
+        StackTraceElement[] where = broke.getStackTrace();
+        java.util.logging.Logger.getLogger(KvasirClient.class.getName()).log(java.util.logging.Level.INFO,
+                "KVASIR: an ask ended in {0} at {1}", new Object[] {broke.getClass().getName(),
+                    where.length > 0 ? where[0].getClassName() + ":" + where[0].getLineNumber() : "?"});
+        return "KVASIR could not answer: the answer could not be read. That is a fault in this app, "
+                + "not in your question; asking again may work.";
+    }
+
     public java.util.Optional<String> answeredElsewhere() {
         if (provider.get() != KvasirProvider.LOCAL) {
             return java.util.Optional.empty();

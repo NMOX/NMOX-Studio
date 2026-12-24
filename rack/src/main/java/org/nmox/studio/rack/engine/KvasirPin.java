@@ -61,6 +61,53 @@ public final class KvasirPin implements AutoCloseable {
         return pin;
     }
 
+    /**
+     * Reads the settings now WITHOUT holding them on any thread: for an ask
+     * that is checked on one thread and sent on another (the rack's cable
+     * path checks consent on the signal router's thread and sends from the
+     * consult lane). Each thread that works on the ask then holds this same
+     * reading with {@link #hold()}.
+     */
+    public static KvasirPin take() {
+        return new KvasirPin(KvasirProvider.stored(), KvasirLocal.storedUrl(),
+                KvasirLocal.storedModelNow(Depth.FAST), KvasirLocal.storedModelNow(Depth.DEEP));
+    }
+
+    /**
+     * Holds this reading on the calling thread until the returned scope is
+     * closed: every read of the settings there answers from it, and a
+     * {@link #open()} inside joins it. One thread at a time; a thread that
+     * already holds another reading may not take a second.
+     */
+    public KvasirPin hold() {
+        KvasirPin held = HELD.get();
+        if (held == this) {
+            opens++;
+            return this;
+        }
+        if (held != null) {
+            throw new IllegalStateException("this thread already holds another reading of KVASIR's settings");
+        }
+        opens = 1;
+        HELD.set(this);
+        return this;
+    }
+
+    /**
+     * Whether what is stored NOW is still what this reading holds: the
+     * same provider and, for the user's own model server, the same address
+     * and model names. Read from the store, never from a held pin.
+     */
+    public boolean stillInForce() {
+        if (KvasirProvider.stored() != provider) {
+            return false;
+        }
+        return provider != KvasirProvider.LOCAL
+                || (KvasirLocal.storedUrl().equals(localUrl)
+                && KvasirLocal.storedModelNow(Depth.FAST).equals(localFast)
+                && KvasirLocal.storedModelNow(Depth.DEEP).equals(localDeep));
+    }
+
     /** The pin this thread holds, or null. */
     static KvasirPin held() {
         return HELD.get();

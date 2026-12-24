@@ -48,6 +48,8 @@ public final class KvasirEditEngine {
         // consent and the send alike (KvasirPin)
         try (KvasirPin pin = KvasirPin.open()) {
             return proposePinned(r, model);
+        } catch (RuntimeException broke) {
+            return new Proposal(Status.FAILED, KvasirClient.fault(broke), null);
         }
     }
 

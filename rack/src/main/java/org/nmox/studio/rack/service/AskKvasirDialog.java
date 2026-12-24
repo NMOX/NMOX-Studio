@@ -110,13 +110,13 @@ public final class AskKvasirDialog {
     }
 
     /** One exchange: append the question, disable input, answer off-EDT. */
-    private void send(String question) {
+    void send(String question) {
         String shown = question == null || question.isBlank()
                 ? Bundle.AskKvasirDialog_defaultQuestion() : question;
         append(Bundle.AskKvasirDialog_youPrefix() + shown + "\n");
         busy(true);
         RP.post(() -> {
-            AskKvasirEngine.Result r = engine.converse(convo, question, model);
+            AskKvasirEngine.Result r = neverSilent(answerTo).apply(question);
             SwingUtilities.invokeLater(() -> {
                 append(Bundle.AskKvasirDialog_kvasirPrefix() + r.text() + "\n\n");
                 busy(false);
@@ -127,6 +127,42 @@ public final class AskKvasirDialog {
                 }
             });
         });
+    }
+
+    /**
+     * The one exchange, off the paint thread. Whatever happens in it, it
+     * hands back something to show: this window has switched its input off
+     * and only the answer switches it on again. The engine already turns
+     * every fault into a sentence; this is the same promise kept one level
+     * up, for a fault in the engine itself. Package-private for the test
+     * that stands a throwing engine in.
+     */
+    java.util.function.Function<String, AskKvasirEngine.Result> answerTo = this::converse;
+
+    private AskKvasirEngine.Result converse(String question) {
+        return engine.converse(convo, question, model);
+    }
+
+    /** The exchange with the promise above kept around {@code ask}. */
+    static java.util.function.Function<String, AskKvasirEngine.Result> neverSilent(
+            java.util.function.Function<String, AskKvasirEngine.Result> ask) {
+        return question -> {
+            try {
+                return ask.apply(question);
+            } catch (RuntimeException broke) {
+                return new AskKvasirEngine.Result(AskKvasirEngine.Status.FAILED, KvasirClient.fault(broke));
+            }
+        };
+    }
+
+    /** Test reader: whether the person can type the next question. */
+    boolean acceptsInput() {
+        return input.isEnabled() && ask.isEnabled();
+    }
+
+    /** Test reader: everything the window has shown. */
+    String transcriptText() {
+        return transcript.getText();
     }
 
     private void append(String text) {
