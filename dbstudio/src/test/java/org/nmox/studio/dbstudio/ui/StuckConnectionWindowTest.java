@@ -65,6 +65,8 @@ class StuckConnectionWindowTest {
         /** Neither a cancel nor a close ends its wait. */
         private volatile boolean deaf;
         private volatile String gaveUp;
+        /** What a run comes back with, or null for one update that went well. */
+        private volatile List<QueryResult> answers;
 
         Stuck(ConnectionSpec spec, String waitsIn) {
             this.spec = spec;
@@ -151,7 +153,7 @@ class StuckConnectionWindowTest {
         @Override
         public List<QueryResult> runConsole(String text, int rowLimit) {
             at("run " + text);
-            return List.of(new QueryResult(List.of(), List.of(), 0, 1, false, 1, null, text));
+            return answers != null ? answers : List.of(new QueryResult(List.of(), List.of(), 0, 1, false, 1, null, text));
         }
 
         @Override
@@ -406,6 +408,31 @@ class StuckConnectionWindowTest {
 
         assertThat(one.log).as("never sent").doesNotContain("run UPDATE t SET v = 1");
         assertThat(firstTab()).contains("Cancelled: this statement and any after it were not run.");
+    }
+
+    /**
+     * Seen in the 3.16 walk, on PostgreSQL gone silent: the tab in front
+     * said "An I/O error occurred while sending to the backend", the one
+     * behind it that the UPDATE may still take effect, and it had.
+     */
+    @Test
+    @DisplayName("a cancelled run opens on its last tab, which says what became of the script; any other opens on its first")
+    void aCancelledRunOpensOnItsLastWord() throws Exception {
+        Stuck one = stuck("one", "run UPDATE t SET v = 1");
+        QueryResult driver = new QueryResult(List.of(), List.of(), 0, -1, false, 1, "the driver's word", "UPDATE t SET v = 1");
+        QueryResult ours = new QueryResult(List.of(), List.of(), 0, -1, false, 0, "it may still take effect", "UPDATE t SET v = 1");
+        one.answers = List.of(driver, ours);
+        JTabbedPane tabs = field("resultsTabs");
+        showTree();
+        run(one.spec(), "UPDATE t SET v = 1");
+        one.awaitWaiting();
+        press();
+        until("the cancelled run", () -> !running());
+        assertThat(words(onEdt(tabs::getSelectedComponent))).contains("it may still take effect");
+
+        run(one.spec(), "UPDATE t SET v = 2");
+        until("the next run", () -> !running());
+        assertThat(words(onEdt(tabs::getSelectedComponent))).contains("the driver's word");
     }
 
     /** The sixth review: Cancel pressed while Run was still connecting was forgotten, and the UPDATE ran. */

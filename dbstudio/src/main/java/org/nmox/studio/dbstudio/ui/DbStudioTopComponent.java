@@ -809,6 +809,11 @@ public final class DbStudioTopComponent extends TopComponent {
                 recordRun(text, engineLabel(spec));
                 refreshHistory();
                 showResults(spec, tabs, totalMs);
+                if (ticket.cancelled() && !tabs.isEmpty()) {
+                    // what became of a cancelled script is on its last tab; the first one
+                    // holds the driver's word for a closed socket (seen in the 3.16 walk)
+                    resultsTabs.setSelectedIndex(tabs.size() - 1);
+                }
                 if (backend != null && leftTheWindow(spec, backend)) {
                     // edited, disconnected or removed while it ran: what it
                     // read is shown, and is edited on no other connection

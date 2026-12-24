@@ -80,7 +80,8 @@ anything but a statement.
   stopped by then, the connection is closed and the window says so.
 - **DB Studio: Cancel stops the script, not only the statement.** What
   comes after the cancelled statement is not run. Until now the next
-  statement ran.
+  statement ran. The results open on the tab that says what became of the
+  script.
 - **DB Studio: Apply does not join a transaction you started.** It runs
   nothing and says how to finish yours first.
 - The guide says what Apply does not do: it finds a row by its key alone,

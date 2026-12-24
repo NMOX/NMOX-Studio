@@ -95,8 +95,9 @@ Open, by what is known:
   checks the field against the shipped jar, and fails when a driver bump
   renames it.
 - The fourteen translated guides describe the older Apply.
-- **Not run:** Apply in the assembled app against PostgreSQL, MySQL or
-  MariaDB (the walk used SQLite; the servers were driven by the tests).
+- **Not run:** Apply in the assembled app against MySQL or MariaDB (the
+  walks used SQLite and PostgreSQL, the second with a route that went
+  silent; the other two were driven by the tests).
 
 **The debug proxy.** The macOS lane (Node 24.24) once left the client
 with no reply to `disconnect` and no end. It did not repeat in 100 local
