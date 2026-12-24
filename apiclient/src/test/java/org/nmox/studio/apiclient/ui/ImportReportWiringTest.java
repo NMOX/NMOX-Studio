@@ -111,11 +111,19 @@ class ImportReportWiringTest {
     void theSelectorIsRebuilt() throws Exception {
         String s = source();
         for (String method : new String[]{"void applyEnvironmentImport(", "private Environment newEnvironment()",
-            "private void renameEnvironment()", "private void deleteEnvironment()"}) {
+            // the delete's confirm and its work are two methods since secret
+            // variables: the work is the one a test can call without a dialog
+            "private void renameEnvironment()", "void removeEnvironment(Environment env)"}) {
             int at = s.indexOf(method);
             assertThat(at).as(method).isGreaterThan(-1);
             assertThat(body(s, at)).as(method).contains("rebuildEnvironments();");
         }
+        assertThat(body(s, s.indexOf("private void deleteEnvironment()")))
+                .as("the confirmed delete goes through the one method that also empties the keychain")
+                .contains("removeEnvironment(env);");
+        assertThat(body(s, s.indexOf("void removeEnvironment(Environment env)")))
+                .as("a deleted environment's secrets leave the keychain with it")
+                .contains("keepSecrets(env, org.nmox.studio.apiclient.api.SecretVariables.forgetAll(env));");
         String collection = body(s, s.indexOf("void applyCollectionImport("));
         assertThat(collection).contains("if (merged.environmentsChanged()) {\n            rebuildEnvironments();");
     }

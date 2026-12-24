@@ -147,6 +147,38 @@ public final class SecretVariables {
             return clean.equals(r.error()) ? r : new ApiResponse(r.status(), r.millis(), r.bytes(),
                     r.headers(), r.body(), clean, r.truncated(), r.headStatus());
         }
+
+        /**
+         * The response as it may be DISCLOSED to someone other than the
+         * user. A server can send a request back (an echo or debug endpoint
+         * does exactly that), and then a secret's value is in the body or a
+         * header. On screen that is the server's answer and the user's to
+         * read; Explain, though, sends a prefix of the body to an AI
+         * service, so what it is given has every value put back to
+         * {@code {{name}}}. The same instance when nothing was echoed, so
+         * the common case copies nothing.
+         */
+        public ApiResponse redactEcho(ApiResponse r) {
+            if (r == null || secretValues.isEmpty()) {
+                return r;
+            }
+            String body = redact(r.body());
+            String error = redact(r.error());
+            boolean changed = !java.util.Objects.equals(body, r.body())
+                    || !java.util.Objects.equals(error, r.error());
+            Map<String, List<String>> headers = new LinkedHashMap<>();
+            for (Map.Entry<String, List<String>> h : r.headers().entrySet()) {
+                List<String> values = new ArrayList<>();
+                for (String v : h.getValue()) {
+                    String clean = redact(v);
+                    changed |= !java.util.Objects.equals(clean, v);
+                    values.add(clean);
+                }
+                headers.put(h.getKey(), values);
+            }
+            return changed ? new ApiResponse(r.status(), r.millis(), r.bytes(), headers, body, error,
+                    r.truncated(), r.headStatus()) : r;
+        }
     }
 
     /**

@@ -38,13 +38,10 @@ import org.openide.util.NbBundle.Messages;
 @Messages({
     "VariablesPanel_note=The value of a secret variable is kept in this machine’s keychain, never in .nmoxapi.json: the file records its name only, and each teammate sets their own.",
     "VariablesPanel_tableA11y=Environment variables",
-    "# {0} is the variable's name",
     "VariablesPanel_secretA11y=Secret: {0}",
     "VariablesPanel_add=Add Variable",
-    "VariablesPanel_remove=Remove",
-    "VariablesPanel_removeA11y=Remove the selected variable",
+    "VariablesPanel_remove=Remove Variable",
     "VariablesPanel_reveal=Show secret values",
-    "# {0} is the variable's name",
     "VariablesPanel_unmarkConfirm=Make \"{0}\" a plain variable? Its value will be written to .nmoxapi.json, a file that may be committed.",
     "VariablesPanel_unmarkTitle=Stop keeping a secret"
 })
@@ -78,20 +75,23 @@ final class VariablesPanel extends JPanel {
                 }
                 return super.getCellEditor(row, column);
             }
-
-            @Override
-            public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
-                Component c = super.prepareRenderer(renderer, row, column);
-                if (column == VariablesTableModel.SECRET) {
-                    // every control carries a name: a bare checkbox in a grid
-                    // reads as "checkbox, ticked" and nothing else
-                    c.getAccessibleContext().setAccessibleName(
-                            Bundle.VariablesPanel_secretA11y(model.row(row).name));
-                }
-                return c;
-            }
         });
         table.getAccessibleContext().setAccessibleName(Bundle.VariablesPanel_tableA11y());
+        // every control carries a name: a bare checkbox in a grid reads as
+        // "checkbox, ticked" and nothing else. The name is set by the
+        // RENDERER, because that is what an accessible table cell asks (it
+        // never goes through prepareRenderer), and on the editor's checkbox.
+        TableCellRenderer booleans = table.getDefaultRenderer(Boolean.class);
+        table.getColumnModel().getColumn(VariablesTableModel.SECRET).setCellRenderer(
+                (t, value, selected, focus, row, column) -> {
+                    Component c = booleans.getTableCellRendererComponent(t, value, selected, focus, row, column);
+                    c.getAccessibleContext().setAccessibleName(
+                            Bundle.VariablesPanel_secretA11y(model.row(t.convertRowIndexToModel(row)).name));
+                    return c;
+                });
+        if (table.getDefaultEditor(Boolean.class) instanceof DefaultCellEditor ticks) {
+            ticks.getComponent().getAccessibleContext().setAccessibleName(Bundle.VariablesTableModel_secret());
+        }
         table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         table.setFillsViewportHeight(true);
         table.getColumnModel().getColumn(VariablesTableModel.SECRET).setMaxWidth(90);
@@ -110,8 +110,7 @@ final class VariablesPanel extends JPanel {
         add.getAccessibleContext().setAccessibleName(Bundle.VariablesPanel_add());
         add.addActionListener(e -> addRow());
         JButton remove = new JButton(Bundle.VariablesPanel_remove());
-        remove.setToolTipText(Bundle.VariablesPanel_removeA11y());
-        remove.getAccessibleContext().setAccessibleName(Bundle.VariablesPanel_removeA11y());
+        remove.getAccessibleContext().setAccessibleName(Bundle.VariablesPanel_remove());
         remove.addActionListener(e -> removeSelected());
         reveal.getAccessibleContext().setAccessibleName(Bundle.VariablesPanel_reveal());
         reveal.addActionListener(e -> setRevealed(reveal.isSelected()));
@@ -210,7 +209,7 @@ final class VariablesPanel extends JPanel {
     /** A masked cell's editor: a password field that starts EMPTY, never holding the mask or the value. */
     private TableCellEditor maskedEditor() {
         JPasswordField field = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JPasswordField());
-        field.getAccessibleContext().setAccessibleName(Bundle.VariablesTableModel_value());
+        field.getAccessibleContext().setAccessibleName(Bundle.PairTableModel_value());
         return new DefaultCellEditor(field) {
             @Override
             public Component getTableCellEditorComponent(JTable t, Object value, boolean selected,

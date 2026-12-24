@@ -387,6 +387,8 @@ public final class ApiClientTopComponent extends TopComponent {
     private final javax.swing.JButton explainButton = new javax.swing.JButton(Bundle.ApiClientTopComponent_explain());
     /** The last delivered response — what Explain would disclose. */
     private ApiResponse lastResponse;
+    /** {@link #lastResponse} with echoed secret variables redacted; what Explain is given. */
+    private ApiResponse lastExplainable;
     private String lastMethod;
     private String lastUrl;
     private final JTextArea responseBody = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
@@ -554,8 +556,7 @@ public final class ApiClientTopComponent extends TopComponent {
             status(Bundle.ApiClientTopComponent_typesNotJson());
             return;
         }
-        java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
-                new java.awt.datatransfer.StringSelection(types), null);
+        clipboard.accept(types);
         status(Bundle.ApiClientTopComponent_typesCopied());
     }
 
@@ -578,8 +579,7 @@ public final class ApiClientTopComponent extends TopComponent {
             hydrateAuthNow(target);
             String curl = org.nmox.studio.apiclient.api.CurlCodec.render(target, vars);
             SwingUtilities.invokeLater(() -> {
-                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
-                        new java.awt.datatransfer.StringSelection(curl), null);
+                clipboard.accept(curl);
                 status(copyStatus(true, target, secrets));
                 if (current == target) {
                     withLoading(() -> authField.setText(target.authToken));
@@ -604,8 +604,7 @@ public final class ApiClientTopComponent extends TopComponent {
             hydrateAuthNow(target);
             String code = org.nmox.studio.apiclient.api.FetchCodec.render(target, vars);
             SwingUtilities.invokeLater(() -> {
-                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
-                        new java.awt.datatransfer.StringSelection(code), null);
+                clipboard.accept(code);
                 status(copyStatus(false, target, secrets));
                 if (current == target) {
                     withLoading(() -> authField.setText(target.authToken));
@@ -613,6 +612,15 @@ public final class ApiClientTopComponent extends TopComponent {
             });
         });
     }
+
+    /**
+     * Where Copy curl and Copy fetch put their text; a field because a
+     * headless test has no system clipboard and this text is exactly what
+     * must be read to know a secret variable is not in it.
+     */
+    java.util.function.Consumer<String> clipboard = text ->
+            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                    new java.awt.datatransfer.StringSelection(text), null);
 
     /**
      * EDT. What Copy curl and Copy fetch resolve {@code {{vars}}} against: a
@@ -684,6 +692,7 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     void clearResponse() {
         lastResponse = null;
+        lastExplainable = null;
         lastMethod = null;
         lastUrl = null;
         explainButton.setEnabled(false);
@@ -705,6 +714,16 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /**
+     * The shown response as Explain may disclose it: with any secret
+     * variable's value the server echoed put back to {@code {{name}}}
+     * ({@code Resolved.redactEcho}, computed by the send that knew the
+     * values; nothing here keeps them).
+     */
+    ApiResponse explainable() {
+        return lastExplainable != null ? lastExplainable : lastResponse;
+    }
+
+    /**
      * Hands KVASIR a REDACTED summary of the response on screen. The
      * disclosure is assembled here, in the studio that owns the data —
      * the seam carries text only, so the rack can never widen it — and
@@ -722,8 +741,10 @@ public final class ApiClientTopComponent extends TopComponent {
         boolean started = kvasir.explain(new org.nmox.studio.core.spi.KvasirAsk.Disclosure(
                 "api.response", title,
                 org.nmox.studio.apiclient.api.ResponseDisclosure.what(lastResponse),
+                // not lastResponse: a server that echoed a secret variable
+                // back has it in the body, and this text leaves the machine
                 org.nmox.studio.apiclient.api.ResponseDisclosure.body(
-                        lastMethod, lastUrl, lastResponse),
+                        lastMethod, lastUrl, explainable()),
                 "What does this response mean, and what should I check first?"));
         if (!started) {
             status(Bundle.ApiClientTopComponent_kvasirDidNotRun());
@@ -1042,10 +1063,11 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /**
-     * Import a Postman environment's plain values into an API Studio
-     * environment. Secret-typed values never cross (the codec drops and
-     * counts them — .nmoxapi.json is committable); same-name merges
-     * never clobber values you already set.
+     * Import a Postman environment into an API Studio environment. A value
+     * Postman marks secret, or whose name says credential, becomes a secret
+     * variable: the name in .nmoxapi.json, the value in the keychain
+     * (it used to be left out, or imported as plain text and named).
+     * Same-name merges never clobber what is already set, secret or plain.
      */
     private void importPostmanEnv() {
         java.io.File file = new org.openide.filesystems.FileChooserBuilder(
@@ -1719,6 +1741,8 @@ public final class ApiClientTopComponent extends TopComponent {
                 // the paint thread for megabyte bodies (ledger 52a)
                 String display = response.reached()
                         ? WorkspaceIO.prettyForDisplay(response.body()) : null;
+                // what Explain may send on: here, where the values are known
+                ApiResponse explainable = resolved.redactEcho(response);
                 delivered = true;
                 SwingUtilities.invokeLater(() -> {
                     // the SENT request, not whatever is selected by now
@@ -1726,6 +1750,7 @@ public final class ApiClientTopComponent extends TopComponent {
                             response.reached() ? response.status() : 0,
                             response.millis());
                     showResponse(response, results, display);
+                    lastExplainable = explainable;
                 });
             } catch (RuntimeException ex) {
                 // neither the strip nor the log may carry a secret's value
@@ -2315,12 +2340,20 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         // no undo here: the collection delete's safe-default confirm (Enter lands on No)
         Object answer = DialogDisplayer.getDefault().notify(new NotifyDescriptor(
-                Bundle.ApiClientTopComponent_deleteEnvironmentConfirm(env.name, env.variables.size()),
+                // a secret is a variable of the environment too
+                Bundle.ApiClientTopComponent_deleteEnvironmentConfirm(env.name,
+                        env.variables.size() + env.secrets.size()),
                 Bundle.ApiClientTopComponent_deleteEnvironmentTitle(),
                 NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.QUESTION_MESSAGE,
                 null, NotifyDescriptor.NO_OPTION));
-        if (answer != NotifyDescriptor.YES_OPTION
-                || !org.nmox.studio.apiclient.api.EnvironmentEdits.delete(workspace, env)) {
+        if (answer == NotifyDescriptor.YES_OPTION) {
+            removeEnvironment(env);
+        }
+    }
+
+    /** EDT, after the yes: the environment leaves the model, and its secrets leave the keychain. */
+    void removeEnvironment(Environment env) {
+        if (!org.nmox.studio.apiclient.api.EnvironmentEdits.delete(workspace, env)) {
             return;
         }
         // its secret variables leave the keychain with it (the request

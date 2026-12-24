@@ -24,8 +24,6 @@ import org.openide.util.NbBundle.Messages;
  * hidden value, a keychain read off the EDT.
  */
 @Messages({
-    "VariablesTableModel_name=Name",
-    "VariablesTableModel_value=Value",
     "VariablesTableModel_secret=Secret",
     "VariablesTableModel_duplicate=A variable named \"{0}\" already exists — the name was not changed."
 })
@@ -145,8 +143,9 @@ final class VariablesTableModel extends AbstractTableModel {
     @Override
     public String getColumnName(int column) {
         return switch (column) {
-            case NAME -> Bundle.VariablesTableModel_name();
-            case VALUE -> Bundle.VariablesTableModel_value();
+            // the Params and Headers grids' own words (PairTableModel)
+            case NAME -> Bundle.PairTableModel_name();
+            case VALUE -> Bundle.PairTableModel_value();
             default -> Bundle.VariablesTableModel_secret();
         };
     }
