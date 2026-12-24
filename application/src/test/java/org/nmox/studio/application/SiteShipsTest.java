@@ -97,8 +97,8 @@ class SiteShipsTest {
     @Test
     @DisplayName("every sentence in the studio grid and every Read on link carries a key, and English is the markup's own text")
     void gridAndReadOnAreKeyed() throws Exception {
-        String html = Files.readString(SITE.resolve("index.html"));
-        JSONObject english = new JSONObject(Files.readString(SITE.resolve("locales/en.json")));
+        String html = source("index.html");
+        JSONObject english = new JSONObject(source("locales/en.json"));
 
         String grid = inside(html, "class=\"studio-grid\"", "</section>");
         List<String> names = new java.util.ArrayList<>();
@@ -136,8 +136,8 @@ class SiteShipsTest {
     @Test
     @DisplayName("a key sits on an element that holds only text, so applying a catalog erases no link and no markup")
     void aKeyedElementHoldsOnlyText() throws Exception {
-        String html = Files.readString(SITE.resolve("index.html"));
-        JSONObject english = new JSONObject(Files.readString(SITE.resolve("locales/en.json")));
+        String html = source("index.html");
+        JSONObject english = new JSONObject(source("locales/en.json"));
         Matcher open = Pattern.compile("<(\\w+)\\b[^>]*\\bdata-i18n=\"([^\"]+)\"[^>]*>").matcher(html);
         List<String> erased = new java.util.ArrayList<>();
         int keyed = 0;
@@ -154,6 +154,11 @@ class SiteShipsTest {
         assertThat(erased).as("a keyed element whose children the catalog's text would replace").isEmpty();
         assertThat(html).as("a Read on link keeps its address beside its key")
                 .containsPattern("<a href=\"https://[^\"]+\" data-i18n=\"site\\.readon\\.[a-z]+\">");
+    }
+
+    /** A site file as text, line ends normalised: the Windows lane checks the tree out with CRLF. */
+    private static String source(String file) throws java.io.IOException {
+        return Files.readString(SITE.resolve(file)).replace("\r\n", "\n");
     }
 
     /** What lies inside the element whose opening tag carries {@code marker}, up to {@code close}. */
