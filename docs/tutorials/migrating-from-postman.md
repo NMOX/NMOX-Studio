@@ -46,8 +46,7 @@ field, because API Studio environments live in the committable
 
 3. **Read the import report.** If anything did not cross whole, a
    dialog lists it, one line each, and stays until you close it;
-   **Copy** puts the list on your clipboard. Nothing is dropped without
-   a line there.
+   **Copy** puts the list on your clipboard.
 
 4. **Check what arrived.** Folders keep their identity as
    "Folder / Request" names, however long. Postman's `{{variables}}`
@@ -107,5 +106,5 @@ field, because API Studio environments live in the committable
   every auth type except Bearer, Basic and API key; any script beyond
   the stock checks. Saved response examples and descriptions do not
   import, and the report counts them.
-- Nothing is dropped in silence: the import report lists what did not
+- The import report lists what did not
   cross, and it stays until you close it.

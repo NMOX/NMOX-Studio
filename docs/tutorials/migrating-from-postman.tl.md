@@ -51,7 +51,7 @@ Studio ng API sa `.nmoxapi.json` na maaaring i-commit.
 3. **Basahin ang ulat ng import.** Kung may anumang hindi nakatawid nang
    buo, inililista ito ng isang dialog, tig-isang linya, at nananatili ito
    hanggang isara mo; inilalagay ng **Kopyahin** ang listahan sa iyong
-   clipboard. Walang inaalis nang walang linya roon.
+   clipboard.
 
 4. **Suriin ang dumating.** Iniingatan ng mga folder ang kanilang
    pagkakakilanlan bilang mga pangalang “Folder / Request”, gaano man
@@ -119,5 +119,5 @@ Studio ng API sa `.nmoxapi.json` na maaaring i-commit.
   anumang script na lampas sa mga nakahandang check. Hindi ini-import ang
   mga naka-save na halimbawa ng tugon at ang mga paglalarawan, at
   binibilang ang mga ito ng ulat.
-- Walang inaalis nang tahimik: inililista ng ulat ng import ang hindi
+- Inililista ng ulat ng import ang hindi
   nakatawid, at nananatili ito hanggang isara mo.

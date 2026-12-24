@@ -123,6 +123,10 @@ class PostmanChecksTest {
         refused("pm.response.to.not.have.status(200);");
         refused("pm.response.to.have.header(\"Content-Type\", \"application/json\");");
         refused("pm.response.to.have.header(name);");
+        // the Tests tab trims a header name before looking it up; Postman
+        // does not, so a padded name fails there and would pass here
+        refused("pm.response.to.have.header(\" Content-Type \");");
+        refused("pm.response.to.have.header(\"\");");
         refused("pm.expect(pm.response.code).to.be.oneOf([200, 201]);");
         refused("pm.expect(pm.response.code).to.not.eql(500);");
         refused("pm.expect(pm.response.code).to.eql(\"200\");");

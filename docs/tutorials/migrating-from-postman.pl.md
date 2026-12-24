@@ -48,8 +48,7 @@ API mieszkają w wersjonowanym `.nmoxapi.json`.
 
 3. **Przeczytaj raport z importu.** Jeśli coś nie przeszło w całości, okno
    dialogowe to wypisuje, po jednym wierszu na każdą rzecz, i zostaje,
-   dopóki go nie zamkniesz; **Kopiuj** umieszcza listę w schowku. Nic nie
-   znika bez wiersza w tym raporcie.
+   dopóki go nie zamkniesz; **Kopiuj** umieszcza listę w schowku.
 
 4. **Sprawdź, co przyszło.** Foldery zachowują tożsamość jako nazwy
    „Folder / Żądanie”, bez względu na długość. `{{variables}}` z Postmana
@@ -114,5 +113,5 @@ API mieszkają w wersjonowanym `.nmoxapi.json`.
   OAuth 2.0 i każdy typ uwierzytelniania poza Bearer, Basic i kluczem API;
   każdy skrypt wykraczający poza gotowe sprawdzenia. Zapisane przykłady
   odpowiedzi i opisy się nie importują, a raport je liczy.
-- Nic nie znika po cichu: raport z importu wypisuje, co nie przeszło,
+- Raport z importu wypisuje, co nie przeszło,
   i zostaje, dopóki go nie zamkniesz.

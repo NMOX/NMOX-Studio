@@ -44,8 +44,7 @@ vào kho.
 
 3. **Đọc báo cáo nhập.** Nếu có thứ gì không sang được trọn vẹn, một hộp
    thoại sẽ liệt kê, mỗi thứ một dòng, và ở đó cho tới khi bạn đóng;
-   **Sao chép** đưa danh sách vào bộ nhớ tạm. Không có gì bị bỏ mà thiếu một
-   dòng ở đó.
+   **Sao chép** đưa danh sách vào bộ nhớ tạm.
 
 4. **Kiểm tra những gì đã tới.** Thư mục giữ nguyên danh tính dưới dạng tên
    “Thư mục / Yêu cầu”, dài bao nhiêu cũng vậy. `{{variables}}` của Postman
@@ -103,5 +102,5 @@ vào kho.
   tệp; OAuth 2.0 và mọi loại xác thực trừ Bearer, Basic và API key; mọi script
   ngoài các phép kiểm tra có sẵn. Ví dụ phản hồi đã lưu và mô tả không được
   nhập, và báo cáo đếm chúng.
-- Không có gì bị bỏ trong im lặng: báo cáo nhập liệt kê những gì không sang
+- Báo cáo nhập liệt kê những gì không sang
   được, và nó ở đó cho tới khi bạn đóng.

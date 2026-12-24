@@ -50,8 +50,7 @@ API moram no `.nmoxapi.json` versionável.
 
 3. **Leia o relatório de importação.** Se algo não atravessou inteiro, um
    diálogo lista tudo, uma linha para cada item, e fica ali até você
-   fechá-lo; **Copiar** põe a lista na área de transferência. Nada é
-   descartado sem uma linha ali.
+   fechá-lo; **Copiar** põe a lista na área de transferência.
 
 4. **Confira o que chegou.** As pastas mantêm a identidade como nomes
    “Pasta / Requisição”, por mais longos que sejam. As `{{variables}}` do
@@ -114,5 +113,5 @@ API moram no `.nmoxapi.json` versionável.
   todo tipo de autenticação exceto Bearer, Basic e chave de API; qualquer
   script além das verificações prontas. Exemplos de resposta salvos e
   descrições não são importados, e o relatório os conta.
-- Nada é descartado em silêncio: o relatório de importação lista o que não
+- O relatório de importação lista o que não
   atravessou, e fica aberto até você fechá-lo.

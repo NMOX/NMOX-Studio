@@ -51,7 +51,7 @@ versionnable.
 3. **Lisez le rapport d’import.** Si quelque chose n’est pas passé en
    entier, une boîte de dialogue le liste, une ligne par élément, et reste
    là jusqu’à ce que vous la fermiez ; **Copier** place la liste dans le
-   presse-papiers. Rien n’est écarté sans une ligne à cet endroit.
+   presse-papiers.
 
 4. **Vérifiez ce qui est arrivé.** Les dossiers gardent leur identité sous
    forme de noms « Dossier / Requête », quelle qu’en soit la longueur. Les
@@ -118,5 +118,5 @@ versionnable.
   d’API ; tout script au-delà des vérifications prédéfinies. Les exemples
   de réponse enregistrés et les descriptions ne sont pas importés, et le
   rapport les compte.
-- Rien n’est écarté en silence : le rapport d’import liste ce qui n’est
+- Le rapport d’import liste ce qui n’est
   pas passé, et il reste jusqu’à ce que vous le fermiez.

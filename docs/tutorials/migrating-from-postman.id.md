@@ -45,8 +45,7 @@ karena lingkungan Studio API tinggal di `.nmoxapi.json` yang bisa dikomit.
 
 3. **Baca laporan impor.** Bila ada yang tidak menyeberang utuh, sebuah dialog
    mendaftarnya, satu baris untuk tiap hal, dan tetap ada sampai Anda
-   menutupnya; **Salin** menaruh daftar itu di papan klip Anda. Tidak ada yang
-   dibuang tanpa sebaris keterangan di sana.
+   menutupnya; **Salin** menaruh daftar itu di papan klip Anda.
 
 4. **Periksa apa yang masuk.** Folder mempertahankan identitasnya sebagai nama
    “Folder / Permintaan”, sepanjang apa pun. `{{variables}}` Postman diimpor
@@ -104,5 +103,5 @@ karena lingkungan Studio API tinggal di `.nmoxapi.json` yang bisa dikomit.
   dan setiap tipe auth selain Bearer, Basic, dan kunci API; skrip apa pun di luar
   pemeriksaan bawaan. Contoh tanggapan tersimpan dan deskripsi tidak diimpor, dan
   laporan menghitungnya.
-- Tidak ada yang dibuang diam-diam: laporan impor mendaftar apa yang tidak
+- Laporan impor mendaftar apa yang tidak
   menyeberang, dan tetap ada sampai Anda menutupnya.

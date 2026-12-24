@@ -50,8 +50,7 @@ versionable.
 
 3. **Lee el informe de importación.** Si algo no cruzó entero, un diálogo
    lo enumera, una línea por cosa, y se queda hasta que lo cierras;
-   **Copiar** pone la lista en el portapapeles. Nada se descarta sin una
-   línea ahí.
+   **Copiar** pone la lista en el portapapeles.
 
 4. **Revisa lo que ha llegado.** Las carpetas conservan su identidad como
    nombres «Carpeta / Petición», por largos que sean. Las `{{variables}}`
@@ -115,5 +114,5 @@ versionable.
   cualquier script más allá de las comprobaciones predefinidas. Los
   ejemplos de respuesta guardados y las descripciones no se importan, y
   el informe los cuenta.
-- Nada se descarta en silencio: el informe de importación enumera lo que
+- El informe de importación enumera lo que
   no cruzó, y se queda hasta que lo cierras.

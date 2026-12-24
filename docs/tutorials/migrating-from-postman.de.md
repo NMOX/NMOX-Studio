@@ -52,7 +52,7 @@ einzucheckenden `.nmoxapi.json`.
 3. **Lesen Sie den Importbericht.** Ist etwas nicht vollständig
    herübergekommen, führt ein Dialog es auf, je eine Zeile, und bleibt,
    bis Sie ihn schließen; **Kopieren** legt die Liste in Ihre
-   Zwischenablage. Nichts fällt weg, ohne dass dort eine Zeile dazu steht.
+   Zwischenablage.
 
 4. **Prüfen Sie, was angekommen ist.** Ordner behalten ihre Identität als
    Namen der Form „Ordner / Anfrage“, wie lang sie auch werden. Die
@@ -118,5 +118,5 @@ einzucheckenden `.nmoxapi.json`.
   und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits
   der vorgefertigten Prüfungen. Gespeicherte Antwortbeispiele und
   Beschreibungen werden nicht importiert, und der Bericht zählt sie.
-- Nichts fällt stillschweigend weg: Der Importbericht führt auf, was nicht
+- Der Importbericht führt auf, was nicht
   herübergekommen ist, und er bleibt, bis Sie ihn schließen.
