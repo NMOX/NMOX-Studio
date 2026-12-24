@@ -1770,10 +1770,11 @@ such a table the preview says so before you press Apply. Or stopped
 without knowing what changed: the database ran more than the one UPDATE,
 the transaction was ended by something else on the connection, or a
 rollback failed. After either of the last two the grid is marked out of
-date and takes no more edits until you re-run the query, and DB Studio
-closes its own connection (the next query opens a new one); a Services
-connection is yours, so the message asks you to disconnect and reconnect
-it there. In-grid editing
+date and takes no more edits until you re-run the query. When Apply
+cannot vouch for the state the connection was left in, DB Studio closes
+its own (the next query opens a new one, without anything you had `SET`
+in the old session); a Services connection is yours, so the message asks
+you to disconnect and reconnect it there. In-grid editing
 is for the SQL engines; a MongoDB or CouchDB grid is read-only.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
