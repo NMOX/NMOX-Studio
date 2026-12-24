@@ -99,7 +99,9 @@ class WordBoundaryLedgerTest {
             // defines (letters, digits, _ . - :), never a person's prose
             "I18nKeys.java",
             "IrcClient.java", "JavaScriptCompletionProvider.java", "JavaScriptLexer.java",
-            "JsOccurrencesHighlighter.java", "Keyframes.java", "NgSelectorHyperlink.java",
+            "JsOccurrencesHighlighter.java", "Keyframes.java",
+            // reads the first keyword of a SQL statement (SELECT, DROP), ASCII by the grammar
+            "LaterStatements.java", "NgSelectorHyperlink.java",
             "NgTemplateCompletion.java", "NgTemplateHyperlinkEnabler.java", "PairLogic.java",
             "PolyglotCompletionProvider.java",
             // reads a Postman test script, where JavaScript says what a name is
