@@ -67,11 +67,27 @@ dự án khác. Một thư mục toàn tệp HTML thuần cũng được tính.
 Khi bạn mở một dự án, ba việc xảy ra:
 
 - **Studio dự án**, ở bên trái, hiện các tệp của bạn.
-- Thanh trạng thái, ở phía dưới, hiện nhánh git của bạn và số tệp đã thay
-  đổi.
+- Thanh trạng thái, ở phía dưới, hiện nhánh git của bạn. Số tệp đã thay đổi
+  hiện thêm bên cạnh khi thư mục đã được tin cậy, vì đếm chúng phải chạy
+  git.
 - **Giá tác vụ** được dựng sẵn theo loại dự án. Một dự án Vite nhận một
   bảng điều khiển Vite, một dự án Cargo nhận các làn chạy, gỡ lỗi và kiểm
   thử, và cứ thế.
+
+Nếu thư mục là một kho git mà bạn chưa tin cậy, một thông báo cho biết những
+gì đang chờ điều đó: số tệp đã thay đổi, cùng chú giải khi rê chuột, gợi ý
+hoàn thành mã và đi tới định nghĩa cho những ngôn ngữ có máy chủ chạy mã của
+dự án. Bấm vào thông báo để quyết định.
+
+Chú giải khi rê chuột, gợi ý hoàn thành mã và đi tới định nghĩa đến từ các
+máy chủ ngôn ngữ, thứ NMOX Studio không đóng gói kèm. Với TypeScript và
+JavaScript, đó là một lần cài: lần đầu bạn mở một tệp `.ts` hoặc `.js` khi
+chưa có nó, một thông báo nêu tên `typescript-language-server`, và một cú
+bấm sẽ cài nó bằng npm, cùng với máy chủ của ESLint khi dự án có cấu hình
+ESLint. (Nếu PATH của bạn không có npm, cú bấm sẽ sao chép câu lệnh.) Các
+tệp đang mở có được trí tuệ của chúng khi cài xong; bạn không phải mở lại.
+Một dự án đã cài TypeScript 7 dùng trình biên dịch của chính nó và không cần
+gì thêm.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Chạy nó (một phút)
@@ -81,10 +97,11 @@ các công cụ của dự án chạy nó: kịch bản `dev`, `start` hoặc `s
 `package.json`, `cargo run`, `go run`. Nó dùng chính trình quản lý gói của
 dự án: npm, pnpm hoặc yarn, hoặc bun với một dự án Bun.
 
-Lần đầu bạn chạy bất cứ thứ gì trong một dự án, NMOX Studio hỏi bạn có tin
-cậy thư mục đó không. Một dự án bạn chưa tin cậy không chạy chút mã nào của
-chính nó: không kịch bản, không lần dựng, không kiểm thử. Bấm **Tin cậy
-không gian làm việc** cho mã của chính bạn.
+NMOX Studio hỏi bạn có tin cậy một thư mục không khi bạn bấm vào thông báo
+đó, hoặc lần đầu bạn chạy bất cứ thứ gì trong đó. Một dự án bạn chưa tin cậy
+không chạy chút mã nào của chính nó: không kịch bản, không lần dựng, không
+kiểm thử, và cũng không git hay máy chủ ngôn ngữ, vì cả hai đều chạy những
+gì dự án chỉ ra. Bấm **Tin cậy không gian làm việc** cho mã của chính bạn.
 
 Nếu dự án của bạn là một máy chủ phát triển, địa chỉ của nó hiện trên thanh
 trạng thái cạnh ký hiệu **⇄**, và trang mở ra trong thẻ **Trình duyệt**. Sửa

@@ -67,10 +67,27 @@ projektu. Katalog ze zwykłymi plikami HTML też się liczy.
 Po otwarciu projektu dzieją się trzy rzeczy:
 
 - **Studio projektu** po lewej pokazuje twoje pliki.
-- Pasek stanu na dole pokazuje gałąź git i liczbę zmienionych plików.
+- Pasek stanu na dole pokazuje gałąź git. Liczba zmienionych plików dołącza
+  do niej, gdy katalog jest zaufany, bo policzenie ich uruchamia git.
 - **Stojak zadań** jest przygotowany pod rodzaj projektu. Projekt Vite
   dostaje konsolę Vite, projekt Cargo dostaje tory uruchamiania,
   debugowania i testów, i tak dalej.
+
+Jeśli katalog jest repozytorium git, któremu jeszcze nie ufasz,
+powiadomienie mówi, co na to czeka: liczba zmienionych plików oraz
+podpowiedzi po najechaniu, uzupełnianie i przejście do definicji dla
+języków, których serwery uruchamiają kod projektu. Kliknij powiadomienie,
+żeby zdecydować.
+
+Podpowiedzi po najechaniu, uzupełnianie i przejście do definicji pochodzą z
+serwerów językowych, których NMOX Studio nie ma w zestawie. Dla TypeScriptu
+i JavaScriptu to jedna instalacja: gdy pierwszy raz otwierasz plik `.ts`
+albo `.js` bez niego, powiadomienie wymienia `typescript-language-server`, a
+kliknięcie instaluje go przez npm, razem z serwerem ESLint, jeśli projekt ma
+konfigurację ESLint. (Bez npm w twoim PATH kliknięcie kopiuje polecenie.)
+Otwarte pliki dostają swoją inteligencję, gdy instalacja się skończy; nie
+trzeba ich otwierać ponownie. Projekt, w którym zainstalowano TypeScript 7,
+używa własnego kompilatora i niczego więcej nie potrzebuje.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Uruchom go (minuta)
@@ -80,10 +97,11 @@ uruchamiają go jego narzędzia: skrypt `dev`, `start` albo `serve`
 z `package.json`, `cargo run`, `go run`. Używany jest własny menedżer
 pakietów projektu: npm, pnpm albo yarn, a dla projektu Bun — bun.
 
-Za pierwszym razem, gdy uruchamiasz cokolwiek w projekcie, NMOX Studio pyta,
-czy ufasz temu katalogowi. Projekt, któremu nie zaufano, nie uruchamia
-żadnego własnego kodu: ani skryptów, ani budowania, ani testów. Dla
-własnego kodu kliknij **Zaufaj obszarowi roboczemu**.
+NMOX Studio pyta, czy ufasz katalogowi, gdy klikasz to powiadomienie albo
+gdy pierwszy raz coś w nim uruchamiasz. Projekt, któremu nie zaufano, nie
+uruchamia żadnego własnego kodu: ani skryptów, ani budowania, ani testów, a
+także ani gita, ani serwera językowego, bo oba uruchamiają to, co wskaże
+projekt. Dla własnego kodu kliknij **Zaufaj obszarowi roboczemu**.
 
 Jeśli twój projekt jest serwerem deweloperskim, jego adres pojawia się na
 pasku stanu obok symbolu **⇄**, a strona otwiera się na karcie

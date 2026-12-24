@@ -50,15 +50,19 @@ Ein Ordner gilt als Projekt, wenn er eine `package.json`, `Cargo.toml`, `go.mod`
 Beim Öffnen eines Projekts geschehen drei Dinge:
 
 - Das **Projekt-Studio** links zeigt Ihre Dateien.
-- Die Statuszeile unten zeigt Ihren Git-Zweig und die Zahl der geänderten Dateien.
+- Die Statuszeile unten zeigt Ihren Git-Zweig. Die Zahl der geänderten Dateien kommt hinzu, sobald dem Ordner vertraut wird, denn sie zu zählen führt git aus.
 - Das **Task-Rack** wird für die Art des Projekts eingerichtet. Ein Vite-Projekt bekommt eine Vite-Konsole, ein Cargo-Projekt Spuren zum Ausführen, Debuggen und Testen, und so weiter.
+
+Ist der Ordner ein Git-Repository, dem Sie noch nicht vertraut haben, sagt eine Benachrichtigung, was so lange wartet: die Zahl der geänderten Dateien sowie Hover, Vervollständigung und Gehe-zu-Definition für die Sprachen, deren Server den Code des Projekts ausführen. Klicken Sie auf die Benachrichtigung, um zu entscheiden.
+
+Hover, Vervollständigung und Gehe-zu-Definition kommen von Sprachservern, die NMOX Studio nicht mitliefert. Für TypeScript und JavaScript ist das eine einzige Installation: Wenn Sie zum ersten Mal eine `.ts`- oder `.js`-Datei ohne ihn öffnen, nennt eine Benachrichtigung `typescript-language-server`, und ein Klick installiert ihn mit npm, zusammen mit dem Server von ESLint, wenn das Projekt eine ESLint-Konfiguration hat. (Ohne npm in Ihrem PATH kopiert der Klick stattdessen den Befehl.) Die geöffneten Dateien bekommen ihre Intelligenz, sobald die Installation fertig ist; Sie müssen sie nicht neu öffnen. Ein Projekt, in dem TypeScript 7 installiert ist, nutzt seinen eigenen Compiler und braucht nichts weiter.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Ausführen (eine Minute)
 
 Drücken Sie **▶** in der Werkzeugleiste oder F6. Das führt Ihr Projekt so aus, wie seine Werkzeuge es ausführen: das Skript `dev`, `start` oder `serve` aus der `package.json`, `cargo run`, `go run`. Dabei wird der Paketmanager Ihres Projekts benutzt: npm, pnpm oder yarn, oder bun für ein Bun-Projekt.
 
-Wenn Sie in einem Projekt zum ersten Mal etwas ausführen, fragt NMOX Studio, ob Sie dem Ordner vertrauen. Ein Projekt, dem Sie nicht vertraut haben, führt nichts von seinem eigenen Code aus: keine Skripte, keine Builds, keine Tests. Klicken Sie bei Ihrem eigenen Code auf **Arbeitsbereich vertrauen**.
+NMOX Studio fragt, ob Sie einem Ordner vertrauen, wenn Sie auf diese Benachrichtigung klicken oder wenn Sie darin zum ersten Mal etwas ausführen. Ein Projekt, dem Sie nicht vertraut haben, führt nichts von seinem eigenen Code aus: keine Skripte, keine Builds, keine Tests, und auch weder git noch einen Sprachserver, denn beide führen aus, was das Projekt benennt. Klicken Sie bei Ihrem eigenen Code auf **Arbeitsbereich vertrauen**.
 
 Ist Ihr Projekt ein Entwicklungsserver, erscheint seine Adresse in der Statuszeile neben einem **⇄**, und die Seite öffnet sich im Tab **Browser**. Ändern Sie eine Datei und speichern Sie, und die Seite lädt neu.
 

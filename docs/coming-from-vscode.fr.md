@@ -46,13 +46,15 @@ Les colonnes macOS utilisent les symboles de la barre des menus (⌃ Contrôle, 
 | Copier son chemin relatif | ⇧⌥⌘C | Édition ▸ Copier le chemin relatif (pas d’accord) | Ctrl+K Ctrl+Shift+Alt+C | Édition ▸ Copier le chemin relatif (pas d’accord) |
 | Le panneau Problèmes | ⇧⌘M | **⌘6** — Éléments à traiter (⇧⌘M y bascule un signet) | Ctrl+Shift+M | **Ctrl+6** |
 | Poser ou retirer un point d’arrêt | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| Lancer le débogage | F5 | **⇧⌘F5** — Déboguer le fichier | F5 | **Ctrl+Shift+F5** |
+| Lancer le débogage | F5 | **F5** — lance un débogage, ou fait continuer un programme en pause | F5 | **F5** |
+| Exécuter le test sous le curseur | ⌘; C | **⌘; C** — Exécuter le test ciblé | Ctrl+; C | **Ctrl+; C** |
 | Exécuter sans débogage | ⌃F5 | **F6** — Exécuter Projet | Ctrl+F5 | **F6** |
 | Réglages | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | Outils ▸ Options (pas d’accord) |
 
 Sous macOS, ⌘, est l’accord du menu de l’application lui-même ; chaque autre accord NMOX du tableau a été lu dans les raccourcis livrés, pas de mémoire. Quelques points qu’une cellule ne peut pas dire :
 
-- **F5 est pris pendant le débogage.** Ici il veut dire *Continuer*, comme dans tout IDE de la famille NetBeans : une session de débogage démarre donc par **⇧⌘F5** (Ctrl+Shift+F5) et reprend par F5.
+- **F5 lance un débogage, ou fait continuer un programme en pause.** Quand rien n’est en cours de débogage, il liste les configurations du `.vscode/launch.json` du projet s’il en a, et débogue le projet s’il n’en a pas. **⇧⌘F5** (Ctrl+Shift+F5) débogue le fichier de l’éditeur.
+- **⌘; C exécute le test sous le curseur** dans les fichiers JavaScript, TypeScript, Python, Go, Rust, Elixir et PHP : appuyez sur ⌘; (Ctrl+;), relâchez, puis C. La même ligne est dans le menu contextuel de l’éditeur, sous le nom *Exécuter le test ciblé*.
 - **⌃R, c’est Renommer ici**, et c’est pourquoi *Changer de projet* vit sur ⌥⌘P au lieu de l’accord Open Recent de VS Code. Renommer fonctionne là où le langage du fichier le permet.
 - **Copier le chemin relatif n’a pas d’accord.** Le ⇧⌥⌘C de VS Code est Ctrl+Alt+Shift+C sur un PC, c’est-à-dire le *Clear Split* de la plateforme dans tous les profils de raccourcis ; la ligne est dans le menu Édition, et ⇧⌘P la trouve par le titre même que lui donne VS Code, *File: Copy Relative Path of Active File*.
 - **Ctrl+, sous Windows et Linux** recule dans l’historique de vos modifications, comme depuis toujours dans NetBeans ; les réglages sont sous Outils ▸ Options (sous macOS, **Settings…** dans le menu de l’application, ⌘,).
@@ -104,7 +106,7 @@ Dans la Recherche rapide, les symboles du fichier forment la catégorie **Symbol
 
 ### Le profil de raccourcis VS Code
 
-Les tableaux ci-dessus décrivent le profil par défaut, où un accord sur lequel comptent les utilisateurs de NetBeans garde son sens. Si vos mains préfèrent les raccourcis de VS Code au complet, changez de profil : tapez *Utiliser le profil de raccourcis VS Code* dans la Recherche rapide (⇧⌘P ou ⌘I ; la ligne est *Preferences: Use the VS Code Keymap*), ou choisissez **VS Code** sous Outils ▸ Options ▸ Raccourcis clavier ▸ Profile (sous macOS, NMOX Studio ▸ Settings… ▸ Raccourcis clavier ▸ Profile). La barre d’état dit dans quel profil vous êtes et comment revenir en arrière ; rien ne le change jamais à votre place.
+Les tableaux ci-dessus décrivent le profil par défaut, où un accord sur lequel comptent les utilisateurs de NetBeans garde son sens. Si vos mains préfèrent les raccourcis de VS Code au complet, changez de profil : tapez *Utiliser le profil de raccourcis VS Code* dans la Recherche rapide (⇧⌘P ou ⌘I ; la ligne est *Preferences: Use the VS Code Keymap*), ou choisissez **VS Code** sous Outils ▸ Options ▸ Raccourcis clavier ▸ Profile (sous macOS, NMOX Studio ▸ Settings… ▸ Raccourcis clavier ▸ Profile). La barre d’état dit dans quel profil vous êtes et comment revenir en arrière ; rien ne le change jamais à votre place. Le changement est aussi une ligne de menu : **Outils ▸ Utiliser le profil de raccourcis VS Code**.
 
 Dans ce profil, les accords par défaut de VS Code font ce qu’ils font dans VS Code, sous macOS comme sous Windows et Linux, partout où ce produit a l’action : ⌥↑ / ⌥↓ déplacent la ligne, ⇧⌘K la supprime, ⌘L étend la sélection de ligne, ⇧⌘L sélectionne toutes les occurrences, ⌘[ / ⌘] désindentent et indentent, ⌘↩ insère une ligne en dessous, ⇧⌘\\ saute à l’accolade correspondante, ⌥⌘[ / ⌥⌘] replient et déplient, ⌘K ⌘0 / ⌘K ⌘J replient et déplient tout, ⌘K ⌘X supprime les espaces en fin de ligne, ⌘J affiche la fenêtre Output, ⌘\\ scinde l’éditeur, ⌘T et ⇧⌘O vont à un symbole du projet et du fichier, ⇧⌘M affiche Éléments à traiter, ⇧⌘D la fenêtre du débogueur, ⌘K ⌘S la liste des raccourcis clavier, ⌘K ⌘W ferme tous les éditeurs, ⌘K ⌘O ouvre un dossier, ⌃R ouvre un projet récent, ⇧⌘B compile, F1 est la palette de commandes, et les touches du débogueur sont celles de VS Code : F5 démarre le débogage du projet ou fait continuer un programme en pause, ⇧F5 arrête, ⌃F5 exécute sans débogage, F9 pose ou retire un point d’arrêt, F10, F11 et ⇧F11 passent par-dessus, entrent et sortent. Chaque accord du produit que VS Code ne revendique pas (les fenêtres ⌥⌘, le ⌥⌘E d’Emmet, ⌥⌘G) reste où il est.
 

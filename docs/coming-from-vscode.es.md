@@ -55,7 +55,8 @@ atajo en un teclado de PC.
 | Copiar su ruta relativa | ⇧⌥⌘C | Edición ▸ Copiar ruta relativa (sin atajo) | Ctrl+K Ctrl+Shift+Alt+C | Edición ▸ Copiar ruta relativa (sin atajo) |
 | El panel de problemas | ⇧⌘M | **⌘6** — Elementos de acción (aquí ⇧⌘M pone o quita un marcador) | Ctrl+Shift+M | **Ctrl+6** |
 | Poner o quitar un punto de interrupción | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| Empezar a depurar | F5 | **⇧⌘F5** — Depurar el archivo | F5 | **Ctrl+Shift+F5** |
+| Empezar a depurar | F5 | **F5** — inicia una depuración, o continúa una en pausa | F5 | **F5** |
+| Ejecutar la prueba bajo el cursor | ⌘; C | **⌘; C** — Ejecutar la prueba enfocada | Ctrl+; C | **Ctrl+; C** |
 | Ejecutar sin depurar | ⌃F5 | **F6** — Ejecutar Proyecto | Ctrl+F5 | **F6** |
 | Ajustes | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | Herramientas ▸ Opciones (sin atajo) |
 
@@ -63,9 +64,14 @@ En macOS, ⌘, es el del propio menú de la app; cada uno de los demás atajos
 de NMOX de la tabla se leyó del teclado que se distribuye, no de memoria.
 Algunas cosas que la tabla no puede decir en una celda:
 
-- **F5 está ocupada mientras depuras.** Aquí significa *Continuar*, como en
-  todos los IDE de la familia NetBeans, así que una ejecución de depuración
-  empieza con **⇧⌘F5** (Ctrl+Shift+F5) y se reanuda con F5.
+- **F5 inicia una depuración, o continúa una en pausa.** Si no se está
+  depurando nada, lista las configuraciones del `.vscode/launch.json` del
+  proyecto cuando tiene alguna, y depura el proyecto cuando no tiene
+  ninguna. **⇧⌘F5** (Ctrl+Shift+F5) depura el archivo del editor.
+- **⌘; C ejecuta la prueba bajo el cursor** en archivos JavaScript,
+  TypeScript, Python, Go, Rust, Elixir y PHP: pulsa ⌘; (Ctrl+;), suelta, y
+  luego C. La misma fila está en el menú contextual del editor, como
+  *Ejecutar la prueba enfocada*.
 - **⌃R aquí es Renombrar**, y por eso *Cambiar de proyecto* vive en ⌥⌘P en
   lugar del atajo de Abrir reciente de VS Code. Renombrar funciona donde lo
   admite el lenguaje del archivo.
@@ -166,6 +172,8 @@ fila de VS Code es *Preferences: Use the VS Code Keymap*), o elige
 macOS, NMOX Studio ▸ Settings… ▸ Atajos de teclado ▸ Profile). La barra
 de estado dice en qué perfil estás y cómo volver; nada lo cambia nunca
 por ti.
+El cambio también es una fila del menú:
+**Herramientas ▸ Usar el mapa de teclado de VS Code**.
 
 En ese perfil, los atajos por omisión de VS Code hacen lo que hacen en
 VS Code, en macOS igual que en Windows y Linux, dondequiera que este

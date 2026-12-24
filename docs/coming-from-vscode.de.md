@@ -46,13 +46,15 @@ Die macOS-Spalten benutzen die Zeichen der Menüleiste (⌃ Control, ⌥ Wahltas
 | Ihren relativen Pfad kopieren | ⇧⌥⌘C | Bearbeiten ▸ Relativen Pfad kopieren (kein Kürzel) | Strg+K Strg+Umschalt+Alt+C | Bearbeiten ▸ Relativen Pfad kopieren (kein Kürzel) |
 | Das Problemfenster | ⇧⌘M | **⌘6** — Aufgabenliste (⇧⌘M setzt hier ein Lesezeichen oder entfernt es) | Strg+Umschalt+M | **Strg+6** |
 | Einen Haltepunkt umschalten | F9 | **⌘F8** | F9 | **Strg+F8** |
-| Das Debugging starten | F5 | **⇧⌘F5** — Datei debuggen | F5 | **Strg+Umschalt+F5** |
+| Das Debugging starten | F5 | **F5** — startet einen Debug-Lauf oder setzt einen angehaltenen fort | F5 | **F5** |
+| Den Test unter dem Cursor ausführen | ⌘; C | **⌘; C** — Fokussierten Test ausführen | Strg+; C | **Strg+; C** |
 | Ohne Debugging ausführen | ⌃F5 | **F6** — Ausführen (▶) | Strg+F5 | **F6** |
 | Einstellungen | ⌘, | **⌘,** — NMOX Studio ▸ Einstellungen… | Strg+, | Extras ▸ Optionen (kein Kürzel) |
 
 Jedes NMOX-Kürzel in der Tabelle wurde aus der ausgelieferten Tastaturbelegung gelesen, nicht aus dem Gedächtnis (⌘, gehört dem App-Menü von macOS). Ein paar Dinge kann die Tabelle nicht in einer Zelle sagen:
 
-- **F5 ist beim Debuggen belegt.** Hier bedeutet es *Fortsetzen*, wie in jeder IDE aus der NetBeans-Familie, daher startet ein Debug-Lauf mit **⇧⌘F5** (Strg+Umschalt+F5) und läuft mit F5 weiter.
+- **F5 startet einen Debug-Lauf oder setzt einen angehaltenen fort.** Wird gerade nichts debuggt, listet es die Konfigurationen der `.vscode/launch.json` des Projekts auf, wenn sie welche hat, und debuggt das Projekt, wenn sie keine hat. **⇧⌘F5** (Strg+Umschalt+F5) debuggt die Datei im Editor.
+- **⌘; C führt den Test unter dem Cursor aus**, in JavaScript-, TypeScript-, Python-, Go-, Rust-, Elixir- und PHP-Dateien: ⌘; (Strg+;) drücken, loslassen, dann C. Dieselbe Zeile steht im Kontextmenü des Editors als *Fokussierten Test ausführen*.
 - **⌃R ist hier Umbenennen**, deshalb liegt *Projekt wechseln* auf ⌥⌘P statt auf dem Kürzel, mit dem VS Code zuletzt Geöffnetes öffnet. Umbenennen funktioniert dort, wo die Sprache hinter der Datei es unterstützt.
 - **Relativen Pfad kopieren hat kein Kürzel.** Das ⇧⌥⌘C von VS Code ist auf einem PC Strg+Alt+Umschalt+C, und das ist in jedem Tastaturprofil das *Clear Split* der Plattform; die Zeile steht im Menü Bearbeiten, und ⇧⌘P findet sie unter dem Titel, den VS Code selbst ihr gibt: *File: Copy Relative Path of Active File*.
 - **Strg+, unter Windows und Linux** geht in Ihrem Bearbeitungsverlauf zurück, wie es in NetBeans schon immer war; die Einstellungen liegen unter Extras ▸ Optionen (unter macOS die **Einstellungen…** im App-Menü, ⌘,).
@@ -104,7 +106,7 @@ In der Schnellsuche sind die Symbole der Datei die Kategorie **Symbole in dieser
 
 ### Das Tastaturbelegungsprofil VS Code
 
-Die Tabellen oben beschreiben das Standardprofil, in dem ein Kürzel, auf das sich NetBeans-Nutzer verlassen, seine Bedeutung behält. Wollen Ihre Hände lieber die ganze Tastaturbelegung von VS Code, wechseln Sie das Profil: Tippen Sie *VS Code-Tastaturbelegung verwenden* in die Schnellsuche (⇧⌘P oder ⌘I; die Zeile heißt *Preferences: Use the VS Code Keymap*), oder wählen Sie **VS Code** unter Extras ▸ Optionen ▸ Tastaturbelegung ▸ Profile (unter macOS NMOX Studio ▸ Einstellungen… ▸ Tastaturbelegung ▸ Profile). Die Statuszeile sagt, in welchem Profil Sie sind und wie Sie zurückkommen; nichts wechselt es je von selbst für Sie.
+Die Tabellen oben beschreiben das Standardprofil, in dem ein Kürzel, auf das sich NetBeans-Nutzer verlassen, seine Bedeutung behält. Wollen Ihre Hände lieber die ganze Tastaturbelegung von VS Code, wechseln Sie das Profil: Tippen Sie *VS Code-Tastaturbelegung verwenden* in die Schnellsuche (⇧⌘P oder ⌘I; die Zeile heißt *Preferences: Use the VS Code Keymap*), oder wählen Sie **VS Code** unter Extras ▸ Optionen ▸ Tastaturbelegung ▸ Profile (unter macOS NMOX Studio ▸ Einstellungen… ▸ Tastaturbelegung ▸ Profile). Die Statuszeile sagt, in welchem Profil Sie sind und wie Sie zurückkommen; nichts wechselt es je von selbst für Sie. Den Wechsel gibt es auch als Menüzeile: **Extras ▸ VS Code-Tastaturbelegung verwenden**.
 
 In diesem Profil tun die Standardkürzel von VS Code, was sie in VS Code tun, unter macOS ebenso wie unter Windows und Linux, überall dort, wo dieses Produkt die Aktion hat: ⌥↑ / ⌥↓ verschieben die Zeile, ⇧⌘K löscht sie, ⌘L erweitert die Auswahl um die Zeile, ⇧⌘L wählt jedes Vorkommen aus, ⌘[ / ⌘] rücken aus und ein, ⌘↩ fügt darunter eine Zeile ein, ⇧⌘\\ springt zur Klammer, ⌥⌘[ / ⌥⌘] falten ein und auf, ⌘K ⌘0 / ⌘K ⌘J falten alles ein und auf, ⌘K ⌘X entfernt den Leerraum am Zeilenende, ⌘J zeigt das Fenster Output, ⌘\\ teilt den Editor, ⌘T und ⇧⌘O gehen zu einem Symbol im Projekt und in der Datei, ⇧⌘M zeigt die Aufgabenliste, ⇧⌘D das Fenster des Debuggers, ⌘K ⌘S die Übersicht der Tastenkürzel, ⌘K ⌘W schließt alle Editoren, ⌘K ⌘O öffnet einen Ordner, ⌃R öffnet ein zuletzt benutztes Projekt, ⇧⌘B erstellt, F1 ist die Befehlspalette, und die Tasten des Debuggers sind die von VS Code: F5 startet das Debugging des Projekts oder setzt ein angehaltenes fort, ⇧F5 hält an, ⌃F5 führt ohne Debugging aus, F9 schaltet einen Haltepunkt um, F10, F11 und ⇧F11 springen darüber, hinein und heraus. Jedes Produktkürzel, das VS Code nicht beansprucht (die ⌥⌘-Fenster, ⌥⌘E von Emmet, ⌥⌘G), bleibt, wo es ist.
 

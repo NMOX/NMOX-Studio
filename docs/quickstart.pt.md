@@ -68,11 +68,28 @@ arquivos de projeto. Uma pasta com arquivos HTML simples também conta.
 Três coisas acontecem quando você abre um projeto:
 
 - O **Estúdio de projeto**, à esquerda, mostra os seus arquivos.
-- A barra de status, embaixo, mostra o seu ramo do git e o número de
-  arquivos alterados.
+- A barra de status, embaixo, mostra o seu ramo do git. O número de arquivos
+  alterados aparece ao lado quando a pasta é confiável, porque contá-los
+  executa o git.
 - O **Rack de tarefas** é montado para o tipo de projeto que ele é. Um
   projeto Vite ganha um console Vite, um projeto Cargo ganha trilhas de
   executar, depurar e testar, e assim por diante.
+
+Se a pasta é um repositório git em que você ainda não confiou, um aviso diz
+o que está esperando por isso: o número de arquivos alterados, e as dicas ao
+passar o mouse, o autocompletar e o ir para a definição das linguagens cujos
+servidores rodam o código do projeto. Clique no aviso para decidir.
+
+As dicas ao passar o mouse, o autocompletar e o ir para a definição vêm de
+servidores de linguagem, que o NMOX Studio não traz embutidos. Para
+TypeScript e JavaScript é uma instalação só: na primeira vez que você abre
+um arquivo `.ts` ou `.js` sem ele, um aviso nomeia o
+`typescript-language-server`, e um clique o instala com o npm, junto com o
+servidor do ESLint quando o projeto tem uma configuração do ESLint. (Sem o
+npm no seu PATH, o clique copia o comando.) Os arquivos abertos ganham a
+inteligência quando a instalação termina; não é preciso reabri-los. Um
+projeto que tem o TypeScript 7 instalado usa o próprio compilador e não
+precisa de mais nada.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Executar (um minuto)
@@ -82,10 +99,12 @@ jeito que as ferramentas dele executam: o script `dev`, `start` ou `serve`
 do `package.json`, `cargo run`, `go run`. Ele usa o gerenciador de pacotes
 do próprio projeto: npm, pnpm ou yarn, ou bun num projeto Bun.
 
-Na primeira vez que você executa qualquer coisa num projeto, o NMOX Studio
-pergunta se você confia na pasta. Um projeto em que você não confiou não
-roda nada do próprio código: nem scripts, nem builds, nem testes. Clique em
-**Confiar no espaço de trabalho** para o seu próprio código.
+O NMOX Studio pergunta se você confia numa pasta quando você clica nesse
+aviso, ou na primeira vez que você executa qualquer coisa nela. Um projeto
+em que você não confiou não roda nada do próprio código: nem scripts, nem
+builds, nem testes, e também nem o git nem um servidor de linguagem, já que
+os dois rodam o que o projeto indica. Clique em **Confiar no espaço de
+trabalho** para o seu próprio código.
 
 Se o seu projeto é um servidor de desenvolvimento, o endereço dele aparece
 na barra de status ao lado de um símbolo **⇄**, e a página abre na aba

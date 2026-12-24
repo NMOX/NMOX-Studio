@@ -53,7 +53,8 @@ Các cột macOS dùng ký hiệu của thanh trình đơn (⌃ Control, ⌥ Opt
 | Sao chép đường dẫn tương đối của nó | ⇧⌥⌘C | Chỉnh sửa ▸ Sao chép đường dẫn tương đối (không có tổ hợp phím) | Ctrl+K Ctrl+Shift+Alt+C | Chỉnh sửa ▸ Sao chép đường dẫn tương đối (không có tổ hợp phím) |
 | Bảng Problems | ⇧⌘M | **⌘6** — Action Items (ở đây ⇧⌘M là Bật/tắt dấu trang) | Ctrl+Shift+M | **Ctrl+6** |
 | Bật/tắt điểm dừng | F9 | **⌘F8** | F9 | **Ctrl+F8** |
-| Bắt đầu gỡ lỗi | F5 | **⇧⌘F5** — Gỡ lỗi tệp | F5 | **Ctrl+Shift+F5** |
+| Bắt đầu gỡ lỗi | F5 | **F5** — bắt đầu một lượt gỡ lỗi, hoặc tiếp tục một lượt đang tạm dừng | F5 | **F5** |
+| Chạy kiểm thử tại con trỏ | ⌘; C | **⌘; C** — Chạy kiểm thử đang chọn | Ctrl+; C | **Ctrl+; C** |
 | Chạy không gỡ lỗi | ⌃F5 | **F6** — Chạy Dự án | Ctrl+F5 | **F6** |
 | Cài đặt | ⌘, | **⌘,** — NMOX Studio ▸ Settings… | Ctrl+, | Công cụ ▸ Tùy chọn (không có tổ hợp phím) |
 
@@ -61,9 +62,15 @@ Mọi tổ hợp phím NMOX trong bảng đều được đọc ra từ sơ đ�
 chứ không phải nhớ lại (⌘, là của chính trình đơn ứng dụng trên macOS). Vài
 điều mà một ô trong bảng không nói hết được:
 
-- **F5 đã có việc khác khi đang gỡ lỗi.** Ở đây nó nghĩa là *Continue* (tiếp
-  tục), như trong mọi IDE thuộc họ NetBeans, nên một lượt gỡ lỗi bắt đầu từ
-  **⇧⌘F5** (Ctrl+Shift+F5) và chạy tiếp bằng F5.
+- **F5 bắt đầu một lượt gỡ lỗi, hoặc tiếp tục một lượt đang tạm dừng.** Khi
+  chưa có gì đang được gỡ lỗi, nó liệt kê các cấu hình trong
+  `.vscode/launch.json` của dự án nếu có, và gỡ lỗi dự án nếu không có cấu
+  hình nào. **⇧⌘F5** (Ctrl+Shift+F5) gỡ lỗi tệp đang mở trong trình soạn
+  thảo.
+- **⌘; C chạy kiểm thử tại con trỏ** trong các tệp JavaScript, TypeScript,
+  Python, Go, Rust, Elixir và PHP: nhấn ⌘; (Ctrl+;), thả ra, rồi nhấn C. Mục
+  đó cũng có trong trình đơn chuột phải của trình soạn thảo, với tên *Chạy
+  kiểm thử đang chọn*.
 - **⌃R ở đây là Đổi tên**, vì vậy *Chuyển dự án* nằm ở ⌥⌘P thay vì tổ hợp
   Open Recent của VS Code. Đổi tên hoạt động ở nơi ngôn ngữ đứng sau tệp hỗ
   trợ nó.
@@ -160,6 +167,8 @@ hoặc chọn **VS Code** trong Công cụ ▸ Tùy chọn ▸ Phím tắt ▸ P
 (trên macOS là NMOX Studio ▸ Settings… ▸ Phím tắt ▸ Profile). Thanh trạng
 thái cho biết bạn đang ở hồ sơ nào và cách quay lại; không có gì tự đổi hồ
 sơ thay bạn.
+Việc đổi hồ sơ cũng là một mục trình đơn:
+**Công cụ ▸ Dùng sơ đồ phím VS Code**.
 
 Trong hồ sơ đó, các tổ hợp phím mặc định của VS Code làm đúng việc chúng làm
 trong VS Code, trên macOS cũng như trên Windows và Linux, ở bất cứ đâu sản
