@@ -142,8 +142,7 @@ class SecretHostQuestionWindowTest {
 
         assertThat(fx.asked).hasSize(1);
         assertThat(fx.seen).as("the server heard nothing").isEmpty();
-        assertThat(strip(window)).isEqualTo("Not sent — {{api_key}} stays here: you chose not to send it to "
-                + fx.host() + ".");
+        assertThat(strip(window)).isEqualTo("Not sent — you chose not to send {{api_key}} to " + fx.host() + ".");
         assertThat(workspace(window).history).as("nothing was sent, so nothing is recorded").isEmpty();
         assertThat(hosts()).as("a no is not remembered as a yes").isEmpty();
 
@@ -178,8 +177,7 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.asked.get(0).secrets()).containsExactly(Map.entry("api_key", List.of(fx.host())));
         assertThat(SecretHosts.question(fx.asked.get(0)))
                 .contains("{{api_key}} has only been sent to " + fx.host() + ".");
-        assertThat(strip(window)).isEqualTo("Not sent — {{api_key}} stays here: you chose not to send it to "
-                + fx.otherHost() + ".");
+        assertThat(strip(window)).isEqualTo("Not sent — you chose not to send {{api_key}} to " + fx.otherHost() + ".");
 
         // the user decides it does belong there
         fx.answer = true;
@@ -231,7 +229,7 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.asked.get(0).secrets().keySet()).containsExactly("upstream");
         assertThat(fx.otherSeen).isEmpty();
         assertThat(strip(window)).doesNotContain(MARKER)
-                .isEqualTo("Not sent — {{upstream}} stays here: you chose not to send it to " + fx.otherHost() + ".");
+                .isEqualTo("Not sent — you chose not to send {{upstream}} to " + fx.otherHost() + ".");
     }
 
     @Test

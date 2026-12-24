@@ -94,6 +94,19 @@ class ImportLandsInTheWindowTest {
     /** Runs on the EDT, lets the deferred dialog dispatch, and stops the autosave the edit armed. */
     private static void onEdt(ApiClientTopComponent window, Runnable body) throws Exception {
         SwingUtilities.invokeAndWait(body);
+        // An import that brings a secret is not finished when the body
+        // returns: the keychain lane stores, hands the file write to the
+        // event thread, and that goes to the save lane. Left running, it
+        // wrote into the @TempDir while JUnit was deleting it (seen once in
+        // a full reactor run: "Failed to delete temp directory ... api").
+        Field saves = ApiClientTopComponent.class.getDeclaredField("SAVES");
+        saves.setAccessible(true);
+        for (int round = 0; round < 3; round++) {
+            window.awaitSecrets();
+            SwingUtilities.invokeAndWait(() -> { });
+            ((org.nmox.studio.core.util.SaveLane) saves.get(null)).flush(5, java.util.concurrent.TimeUnit.SECONDS);
+            SwingUtilities.invokeAndWait(() -> { });
+        }
         SwingUtilities.invokeAndWait(() -> {
             try {
                 ((Timer) field(window, "saveDebounce")).stop();

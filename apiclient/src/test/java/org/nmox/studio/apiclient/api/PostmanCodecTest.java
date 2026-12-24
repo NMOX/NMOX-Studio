@@ -243,7 +243,7 @@ class PostmanCodecTest {
         assertThat(got.requests().get(1).url).as("not the bytes of the token").isEqualTo("https://x/hooks/{{token_2}}/b");
         assertThat(got.variables()).containsEntry("token", "tok-first-111").containsEntry("token_2", "tok-second-222");
         assertThat(got.secrets()).contains("token_2");
-        assertThat(got.notes()).contains("Two: path variable :token holds a different value here than {{token}} does"
+        assertThat(got.notes()).contains("Two: path variable :token has a different value here than {{token}} has"
                 + " elsewhere in this collection, and its name says credential, so it was imported as a secret"
                 + " variable of its own, {{token_2}}.");
         // an ordinary path variable keeps the old rule: its own value, in its own URL

@@ -58,7 +58,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
     "PostmanCodec_disabledSkipped={0,choice,0#{0,number,0} disabled values|1#{0,number,0} disabled value|1<{0,number,0} disabled values} skipped.",
     // {0} is the header or query parameter's name, {1} a variable's name
     "PostmanCodec_apiKeyAsSecret=API-key auth imported as a {0} row that sends the secret variable '{{'{1}'}}': the key itself is kept in this machine''s keychain, not in .nmoxapi.json.",
-    "PostmanCodec_pathVariableOwn={0}: path variable :{1} holds a different value here than '{{'{1}'}}' does elsewhere in this collection, and its name says credential, so it was imported as a secret variable of its own, '{{'{2}'}}'.",
+    "PostmanCodec_pathVariableOwn={0}: path variable :{1} has a different value here than '{{'{1}'}}' has elsewhere in this collection, and its name says credential, so it was imported as a secret variable of its own, '{{'{2}'}}'.",
     "PostmanCodec_authTypeNotImported=Auth type \"{0}\" not imported — set the request''s Auth field by hand.",
     "PostmanCodec_formDataNotImported={0} {1}: multipart form-data body not imported (same stance as the curl import).",
     "PostmanCodec_fileBodyNotImported={0} {1}: file body not imported — paste the payload in.",

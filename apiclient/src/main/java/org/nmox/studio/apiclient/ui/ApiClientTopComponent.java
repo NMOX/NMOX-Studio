@@ -248,7 +248,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretHostWhy=A request can arrive in an import or in a teammate’s commit, and it sends a secret wherever its URL points. Send only if {0} is where this secret belongs. The answer is remembered for this host.",
     "ApiClientTopComponent_secretHostSend=Send to {0}",
     "ApiClientTopComponent_secretHostDont=Don’t Send",
-    "ApiClientTopComponent_secretHostRefused=Not sent — {0} stays here: you chose not to send it to {1}.",
+    "ApiClientTopComponent_secretHostRefused=Not sent — you chose not to send {0} to {1}.",
     "ApiClientTopComponent_secretHostUnknown=Not sent — this request uses a secret variable, and its URL names no host once the variables are filled in.",
     // {0} is the HTTP status, {1} the URL the server pointed to
     "ApiClientTopComponent_secretRedirect={0} — not followed. The server pointed to {1}, and a request that carries a secret variable is not redirected on its own. If that is where it belongs, send it there.",
