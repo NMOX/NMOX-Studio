@@ -195,6 +195,20 @@ class CancelHookTest {
         assertThat(began.await(15, TimeUnit.SECONDS)).isTrue(); // which is what brings the statement back
         hook.unpark();
         assertThat(done).isTrue();
+
+        CountDownLatch again = new CountDownLatch(1); // and the same of a listing, which parks nothing
+        done.set(false);
+        hook.owns(DriverTransactionStateTest.mariaClient(null, () -> {
+            again.countDown();
+            Thread.sleep(400);
+            done.set(true);
+            return null;
+        }));
+        long listing = hook.begin();
+        hook.cancel();
+        assertThat(again.await(15, TimeUnit.SECONDS)).isTrue();
+        hook.end(listing);
+        assertThat(done).isTrue();
     }
 
     @Test

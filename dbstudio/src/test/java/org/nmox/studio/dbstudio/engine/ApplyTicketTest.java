@@ -213,6 +213,25 @@ class ApplyTicketTest {
         assertThat(stuck.log).contains("apply ends, cancelled=true");
     }
 
+    /** A run behind a listing the server does not answer: it has reached no backend, and nothing else would end the listing. */
+    @Test
+    @Timeout(30)
+    @DisplayName("what a run is still waiting behind is cancelled too, so its report need not be waited for in vain")
+    void whatARunWaitsBehind() {
+        ApplyTicket waiting = new ApplyTicket("c1");
+        Parked listing = new Parked() {
+            @Override
+            public void cancel() {
+                super.cancel();
+                waiting.reported(); // the listing is over, and the run after it
+            }
+        };
+        long began = System.nanoTime();
+        ApplyTicket.retire(waiting, List.of(listing), 20, TimeUnit.SECONDS);
+        assertThat(listing.log).containsExactly("cancel", "close");
+        assertThat(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - began)).isLessThan(15);
+    }
+
     @Test
     @DisplayName("with no Apply running, or one that has reported, a connection is simply closed and nothing is cancelled")
     void nothingRunningNothingCancelled() {

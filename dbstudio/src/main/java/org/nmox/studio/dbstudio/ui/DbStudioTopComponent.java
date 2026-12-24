@@ -2086,8 +2086,8 @@ public final class DbStudioTopComponent extends TopComponent {
 
     /**
      * EDT: a connection's tables, or a table's columns, were not read
-     * because of a Cancel. The node is as before it was opened, so that
-     * opening it again reads them.
+     * because of a Cancel. The node keeps what it had, and is closed, so
+     * that opening it, or Connect, reads them again.
      *
      * @param gone what to say when the connection was given up with it, else null
      */
@@ -2097,7 +2097,6 @@ public final class DbStudioTopComponent extends TopComponent {
         }
         status(gone != null ? gone : Bundle.DbStudioTopComponent_notRead(name), gone != null ? FAIL_RED : Color.GRAY);
         if (node != null) {
-            setPlaceholder(node, Bundle.DbStudioTopComponent_loading());
             tree.collapsePath(new TreePath(node.getPath()));
         }
     }

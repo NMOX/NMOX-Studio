@@ -73,6 +73,9 @@ class ReplacedConnectionTest {
     @AfterEach
     void restore() throws Exception {
         backends().values().forEach(DbBackend::close);
+        // a run's history is written behind it, into a directory that is about to go
+        SwingUtilities.invokeAndWait(() -> { });
+        ((org.nmox.studio.core.util.SaveLane) field("SAVES")).flush(15, java.util.concurrent.TimeUnit.SECONDS);
         PersonalState.setBaseForTest(null);
         System.setProperty("user.home", home);
         keyring(true);

@@ -117,6 +117,11 @@ class StuckConnectionWindowTest {
         public void close() {
             log.add("close");
             end();
+            try {
+                letGo.await(60, TimeUnit.SECONDS); // it waits its turn, as a real one does
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
 
         @Override
@@ -181,6 +186,9 @@ class StuckConnectionWindowTest {
             }
             backend.close();
         }
+        // a run's history is written behind it, into a directory that is about to go
+        SwingUtilities.invokeAndWait(() -> { });
+        ((org.nmox.studio.core.util.SaveLane) field("SAVES")).flush(15, TimeUnit.SECONDS);
         PersonalState.setBaseForTest(null);
         System.setProperty("user.home", home);
         keyring(true);
@@ -417,10 +425,11 @@ class StuckConnectionWindowTest {
     }
 
     @Test
-    @DisplayName("Disconnect ends a stuck connection without waiting for what holds it, and Connect afterwards is not behind it either")
+    @DisplayName("Disconnect ends a stuck connection without waiting for what holds it, and neither Connect afterwards nor a Cancel elsewhere is behind it")
     void disconnectWaitsForNobody() throws Exception {
         Stuck one = stuck("one", "listContainers");
         one.deaf = true; // even one that nothing ends
+        Stuck two = stuck("two", "listContainers");
         showTree();
         connect(one.spec());
         one.awaitWaiting();
@@ -447,6 +456,10 @@ class StuckConnectionWindowTest {
         });
         until("connected again", () -> status().startsWith("Connected: "));
         assertThat(backends().get("one")).isNotSameAs(one);
+        connect(two.spec());
+        two.awaitWaiting();
+        press();
+        until("a Cancel elsewhere is not behind that close", () -> two.log.contains("cancel"));
         assertThat(one.letGo.getCount()).as("the old one is as stuck as it was").isEqualTo(1);
         one.letGo.countDown();
         until("it is over at last", () -> !lit());

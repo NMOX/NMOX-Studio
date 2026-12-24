@@ -109,6 +109,30 @@ public class DriverTransactionStateTest {
         assertThat(stream.getType().getMethod("getSocket").getReturnType()).isEqualTo(java.net.Socket.class);
     }
 
+    /** pgJDBC's shape where an abort needs it: an executor that keeps the stream, which hands out its socket. */
+    public interface PgClient extends Connection {
+        Object getQueryExecutor();
+    }
+
+    /** That stream. */
+    public record PgStream(java.net.Socket getSocket) {
+    }
+
+    @Test
+    @DisplayName("an abort finds the socket of a pgJDBC-shaped connection, and none where there is none")
+    void theSocketOfAPostgresConnectionIsFound(@TempDir Path dir) throws Exception {
+        try (java.net.Socket line = new java.net.Socket();
+             Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("socket.db"))) {
+            Object executor = new Object() {
+                @SuppressWarnings("unused") // read by reflection, as in the driver
+                private final PgStream pgStream = new PgStream(line);
+            };
+            assertThat(JdbcCore.driverSocket(shaped(real, PgClient.class, "getQueryExecutor", executor))).isSameAs(line);
+            assertThat(JdbcCore.driverSocket(shaped(real, PgClient.class, "getQueryExecutor", new Object()))).isNull();
+            assertThat(JdbcCore.driverSocket(real)).isNull();
+        }
+    }
+
     @Test
     @DisplayName("the shipped pgJDBC still answers getTransactionState() with an IDLE that means outside a transaction")
     void theShippedPostgresDriverHasTheName() throws Exception {

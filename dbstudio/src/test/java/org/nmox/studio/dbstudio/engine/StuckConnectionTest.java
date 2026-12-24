@@ -273,6 +273,48 @@ class StuckConnectionTest {
         }
     }
 
+    /** The sixth review's {@code Tree6}, without a server. */
+    @Test
+    @Timeout(60)
+    @DisplayName("a listing that is not answered within the limit takes its connection with it, and the client says so once; the next listing has a new one")
+    void aListingGivenUpTakesItsConnection(@TempDir Path dir) throws Exception {
+        ExecutorService pool = Executors.newCachedThreadPool();
+        try (DbClient client = client(dir.resolve("tree.db"))) {
+            client.runConsole("CREATE TABLE t (id INTEGER PRIMARY KEY)", 10);
+            put(held(client, "cancelHook"), "waitMillis", 300L);
+            Connection real = (Connection) held(client, "connection");
+            java.util.concurrent.CountDownLatch asked = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.CountDownLatch aborted = new java.util.concurrent.CountDownLatch(1);
+            Connection silent = (Connection) Proxy.newProxyInstance(StuckConnectionTest.class.getClassLoader(),
+                    new Class<?>[]{Connection.class}, (p, method, args) -> {
+                        if (method.getName().equals("getMetaData")) {
+                            asked.countDown();
+                            assertThat(aborted.await(20, TimeUnit.SECONDS)).isTrue();
+                            throw new SQLException("Socket closed");
+                        }
+                        if (method.getName().equals("abort")) {
+                            aborted.countDown();
+                        }
+                        return JdbcApplyTest.invoke(real, method, args);
+                    });
+            put(client, "connection", silent);
+            put(client, "liveConnection", silent);
+            ((JdbcCore.CancelHook) held(client, "cancelHook")).owns(silent);
+            Future<List<TableInfo>> listing = pool.submit(client::listTables);
+            assertThat(asked.await(20, TimeUnit.SECONDS)).isTrue();
+            client.cancel();
+            assertThat(listing.get(20, TimeUnit.SECONDS)).isEmpty();
+            assertThat(client.isOpen()).isFalse();
+            assertThat(held(client, "connection")).as("let go of").isNull();
+            assertThat(client.gaveUp()).startsWith("The server did not answer the Cancel, or did not stop in time.")
+                    .contains("DB Studio closed this connection");
+            assertThat(client.gaveUp()).as("said once").isNull();
+            assertThat(client.listTables()).extracting(TableInfo::name).containsExactly("t");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     /** The sixth review's W15: a close waits its turn behind what the Cancel may still be doing there. */
     @Test
     @DisplayName("after an Apply whose Cancel got no answer the connection is aborted, not closed")
