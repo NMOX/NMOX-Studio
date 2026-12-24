@@ -63,6 +63,11 @@ class KvasirLcdTextTest {
         assertThat(KvasirLcdText.plain("Call `get_user_name()` first")).isEqualTo("Call get_user_name() first");
         assertThat(KvasirLcdText.plain("Use `a**b` or `__init__`")).isEqualTo("Use a**b or __init__");
         assertThat(KvasirLcdText.plain("Match `" + GLOB + "` and `**bold**`")).isEqualTo("Match " + GLOB + " and **bold**");
+        assertThat(KvasirLcdText.plain("run `npm run **build**` now")).isEqualTo("run npm run **build** now");
+        assertThat(KvasirLcdText.plain("`x **y` z** w")).as("marks that would open inside code open nothing")
+                .isEqualTo("x **y z** w");
+        assertThat(KvasirLcdText.plain("**a `b** c` d")).as("marks inside code close nothing")
+                .isEqualTo("**a b** c d");
         assertThat(KvasirLcdText.plain("``a`b`` is odd")).as("a span opened by two ticks holds a single one").isEqualTo("a`b is odd");
         assertThat(KvasirLcdText.plain("`# not a heading`")).isEqualTo("# not a heading");
         assertThat(KvasirLcdText.plain("a lone ` tick stays")).isEqualTo("a lone ` tick stays");
