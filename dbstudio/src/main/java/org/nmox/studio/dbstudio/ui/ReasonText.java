@@ -37,7 +37,6 @@ final class ReasonText extends JTextArea {
         setForeground(java.awt.Color.GRAY);
         setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
         getAccessibleContext().setAccessibleName(Bundle.ReasonText_a11y());
-        org.nmox.studio.core.util.TextDirection.followsReader(this);
         addComponentListener(new ComponentAdapter() {
             private int shown;
 

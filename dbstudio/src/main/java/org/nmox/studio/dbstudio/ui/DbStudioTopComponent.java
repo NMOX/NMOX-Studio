@@ -1082,7 +1082,7 @@ public final class DbStudioTopComponent extends TopComponent {
         JToolBar strip = new JToolBar();
         strip.setFloatable(false);
         addExportButtons(strip, result);
-        ReasonText why = new ReasonText(reason);
+        ReasonText why = org.nmox.studio.core.util.TextDirection.followsReader(new ReasonText(reason));
         // two lines at most: the whole of a longer one is on the tooltip
         why.setToolTipText(PlainText.plain(reason));
         JPanel row = new JPanel(new BorderLayout());
