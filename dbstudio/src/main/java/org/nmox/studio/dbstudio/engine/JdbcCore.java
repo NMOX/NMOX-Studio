@@ -633,6 +633,19 @@ final class JdbcCore {
         return state == null ? Answer.UNKNOWN : Answer.of("FAILED".equals(state.toString()));
     }
 
+    /**
+     * A yes-or-no answer a server gave as a number, with SQL NULL read as
+     * "it would not say". {@code getInt} answers 0 for a NULL, which here
+     * would be a definite "no": with {@code @@in_transaction} answered
+     * NULL by a proxy and a person's transaction open, Apply ran inside
+     * it and rolled their work back (third review of 3.14; no real server
+     * was seen to answer NULL).
+     */
+    static Answer flag(ResultSet rs, int column) throws SQLException {
+        int value = rs.getInt(column);
+        return rs.wasNull() ? Answer.UNKNOWN : Answer.of(value != 0);
+    }
+
     /** The MySQL protocol's SERVER_STATUS_IN_TRANS. */
     static final int SERVER_STATUS_IN_TRANSACTION = 1;
 
@@ -652,7 +665,7 @@ final class JdbcCore {
     static Answer mySqlAutocommit(Connection connection) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SELECT @@autocommit")) {
-            return rs.next() ? Answer.of(rs.getInt(1) != 0) : Answer.UNKNOWN;
+            return rs.next() ? flag(rs, 1) : Answer.UNKNOWN;
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "@@autocommit was not readable", e);
             return Answer.UNKNOWN;
@@ -687,7 +700,7 @@ final class JdbcCore {
     static Answer mySqlInTransaction(Connection connection) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SELECT @@in_transaction")) {
-            return rs.next() ? Answer.of(rs.getInt(1) != 0) : Answer.UNKNOWN;
+            return rs.next() ? flag(rs, 1) : Answer.UNKNOWN;
         } catch (SQLException e) {
             if (e.getErrorCode() != UNKNOWN_SYSTEM_VARIABLE) {
                 LOG.log(Level.FINE, "@@in_transaction was not readable", e);
@@ -737,12 +750,13 @@ final class JdbcCore {
 
     /**
      * A MySQL or MariaDB session's {@code sql_mode}, or null when the
-     * server would not say.
+     * server would not say, a NULL answer included. An empty text is an
+     * answer: no mode is set.
      */
     static String sqlMode(Connection connection) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SELECT @@SESSION.sql_mode")) {
-            return rs.next() ? nz(rs.getString(1)) : null;
+            return rs.next() ? rs.getString(1) : null;
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "sql_mode was not readable", e);
             return null;
@@ -780,37 +794,150 @@ final class JdbcCore {
     }
 
     /**
-     * The character set a session's server reads incoming statements in:
-     * MySQL's and MariaDB's {@code @@character_set_client}, PostgreSQL's
-     * {@code client_encoding}. Null when the server would not say.
-     *
-     * <p>The drivers send UTF-8. A session told otherwise reads other
-     * characters out of the same bytes: measured on 2026-12-23 against
-     * MariaDB 11.8 and MySQL 8.4 under {@code SET NAMES gbk}, a stored key
-     * ending in a character whose second GBK byte is {@code 5C} was
-     * written by the builder as text that is one literal in UTF-8, and
-     * read by the server as a literal that ends early: the
-     * {@code OR k=0x...} behind it ran, and another row was changed.
+     * Whether a MySQL or MariaDB server tells table and database names
+     * apart by letter case: YES when {@code lower_case_table_names} is 0
+     * (the default on Linux), NO when it is 1 or 2, UNKNOWN when it would
+     * not say. The setting is the server's and fixed while it runs, so a
+     * backend asks once per session.
      */
-    static String clientCharset(Connection connection, boolean mySqlFamily) {
-        String ask = mySqlFamily ? "SELECT @@character_set_client" : "SHOW client_encoding";
+    static Answer tableNamesAreExact(Connection connection) {
         try (Statement st = connection.createStatement();
-             ResultSet rs = st.executeQuery(ask)) {
-            return rs.next() ? blankToNull(nz(rs.getString(1)).trim()) : null;
+             ResultSet rs = st.executeQuery("SELECT @@lower_case_table_names = 0")) {
+            return rs.next() ? flag(rs, 1) : Answer.UNKNOWN;
         } catch (SQLException | RuntimeException e) {
-            LOG.log(Level.FINE, "the client character set was not readable", e);
+            LOG.log(Level.FINE, "@@lower_case_table_names was not readable", e);
+            return Answer.UNKNOWN;
+        }
+    }
+
+    /** What SQLite's {@code typeof} calls a number. */
+    private static final Set<String> SQLITE_NUMBERS = Set.of("integer", "real");
+
+    /**
+     * The kinds of value a SQLite column holds, when it holds more than
+     * one ("integer, text"), {@code ""} when it holds one or nothing,
+     * null when SQLite would not say.
+     *
+     * <p>SQLite orders values by kind before it orders them by value:
+     * NULL, then numbers, then texts, then blobs. So the first and the
+     * last value in order are of one kind only when all of them are, and
+     * for a key column both ends are found on its index without reading
+     * the rows. Integers and reals are one kind in that order and one
+     * kind here: a key cannot hold two numbers that are equal, and the
+     * bundled driver prints a real with all of its digits (measured on
+     * sqlite-jdbc 3.55: 0.1+0.2 reads {@code 0.30000000000000004}).
+     */
+    static String storedKinds(Connection connection, TableInfo table, String column) {
+        String from = " FROM " + SqlDialect.qualifiedTable("\"", table);
+        String name = SqlDialect.quote("\"", column);
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT"
+                     + " (SELECT typeof(" + name + ")" + from + " ORDER BY " + name + " LIMIT 1),"
+                     + " (SELECT typeof(" + name + ")" + from + " ORDER BY " + name + " DESC LIMIT 1)")) {
+            if (!rs.next()) {
+                return null;
+            }
+            String first = rs.getString(1);
+            String last = rs.getString(2);
+            if (first == null && last == null) {
+                return ""; // no rows
+            }
+            if (first == null || last == null) {
+                return null;
+            }
+            boolean numbers = SQLITE_NUMBERS.contains(first) && SQLITE_NUMBERS.contains(last);
+            return numbers || first.equals(last) ? "" : first + ", " + last;
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the kinds of value in " + column + " were not readable", e);
             return null;
         }
     }
 
-    /** Whether statements written as UTF-8 are read as UTF-8 under this client character set. */
-    static boolean readsUtf8(String clientCharset, boolean mySqlFamily) {
-        if (clientCharset == null) {
-            return false;
+    /**
+     * What a MySQL or MariaDB server said it did to a value on the way
+     * into its column.
+     *
+     * @param changed YES when it warned that what it stored is not what
+     *                the statement said, NO when it warned of no such
+     *                thing, UNKNOWN when its warnings could not all be
+     *                read
+     * @param words   the server's own words for the first such warning,
+     *                else empty
+     */
+    record Stored(Answer changed, String words) {
+
+        static final Stored AS_WRITTEN = new Stored(Answer.NO, "");
+        static final Stored UNREAD = new Stored(Answer.UNKNOWN, "");
+    }
+
+    /**
+     * The warnings that say a value was changed to fit, by error code.
+     * Seen on both MariaDB 11.8 and MySQL 8.4 on 2026-12-24, by typing a
+     * value that does not fit into each of eighteen column types, with
+     * {@code sql_mode} empty and with the server's default:
+     * <ul>
+     *   <li>1264, out of range (numbers, dates, YEAR, BIT);</li>
+     *   <li>1265, data truncated (texts, ENUM, SET, binary, dates; and as
+     *       a Note, under the default mode too, digits rounded off a
+     *       DECIMAL and the time dropped from a DATE);</li>
+     *   <li>1292, incorrect date value (the Note MySQL gives where
+     *       MariaDB gives 1265);</li>
+     *   <li>1366, incorrect value for column (a word in an INT, letters
+     *       the column's character set lacks);</li>
+     *   <li>1048, column cannot be null (an empty value is stored);</li>
+     *   <li>1406, data too long: seen as the strict modes' error only,
+     *       and here in case a server words the warning by it.</li>
+     * </ul>
+     * Three things no server warned of, so nothing here can see them: a
+     * fraction typed into an INT is rounded, digits past a FLOAT's
+     * precision are dropped, and so are fractions of a second. The
+     * refreshed grid shows what was stored.
+     */
+    private static final Set<Integer> VALUE_CHANGED = Set.of(1048, 1264, 1265, 1292, 1366, 1406);
+
+    /** MySQL's own ceiling on the warnings it keeps for one statement. */
+    private static final int MAX_WARNINGS = 65_535;
+
+    /**
+     * What the statement just run on this connection was warned of. Asked
+     * before anything else is run: the next statement forgets it.
+     *
+     * <p>The count is asked beside the list, because a session can be
+     * told to keep fewer warnings than there were
+     * ({@code SET max_error_count = 0}: one warning counted, none listed,
+     * on both servers). A list shorter than the count, with nothing in
+     * it that says the value was changed, is UNKNOWN.
+     */
+    static Stored stored(Connection connection) {
+        try (Statement st = connection.createStatement()) {
+            long counted;
+            try (ResultSet rs = st.executeQuery("SHOW COUNT(*) WARNINGS")) {
+                counted = rs.next() ? rs.getLong(1) : -1;
+                if (counted < 0 || rs.wasNull()) {
+                    return Stored.UNREAD;
+                }
+            }
+            if (counted == 0) {
+                return Stored.AS_WRITTEN;
+            }
+            long listed = 0;
+            try (ResultSet rs = st.executeQuery("SHOW WARNINGS")) {
+                while (rs.next() && listed < MAX_WARNINGS) {
+                    listed++;
+                    int code = rs.getInt(2);
+                    if (rs.wasNull()) {
+                        return Stored.UNREAD;
+                    }
+                    if (VALUE_CHANGED.contains(code)) {
+                        return new Stored(Answer.YES, message(new SQLException(rs.getString(3))));
+                    }
+                }
+            }
+            return listed < counted ? Stored.UNREAD : Stored.AS_WRITTEN;
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the statement's warnings were not readable", e);
+            return Stored.UNREAD;
         }
-        String set = clientCharset.toLowerCase(Locale.ROOT);
-        return mySqlFamily ? set.equals("utf8mb4") || set.equals("utf8mb3") || set.equals("utf8")
-                : set.equals("utf8") || set.equals("unicode");
     }
 
     /** PostgreSQL's {@code pg_rewrite.ev_type} for a rule on UPDATE. */
@@ -846,7 +973,8 @@ final class JdbcCore {
                 ps.setString(3, table.schema());
             }
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? nz(rs.getString(1)) : "";
+                // a rule without a name is not "no rule": null, unread
+                return rs.next() ? blankToNull(rs.getString(1)) : "";
             }
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "pg_rewrite was not readable", e);
@@ -939,12 +1067,11 @@ final class JdbcCore {
             hook.park(st);
             try {
                 if (st.execute(sql)) {
-                    return new EditRun(true, -1, false, List.of());
+                    return new EditRun(true, -1, false);
                 }
                 int count = st.getUpdateCount();
-                List<Warned> warned = warnings(st);
                 boolean more = st.getMoreResults() || st.getUpdateCount() != -1;
-                return new EditRun(false, count, more, warned);
+                return new EditRun(false, count, more);
             } finally {
                 hook.unpark();
             }
@@ -1006,9 +1133,15 @@ final class JdbcCore {
             ps.setString(2, table.schema());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next() && columns.size() < MAX_COLUMNS) {
+                    Answer notNull = flag(rs, 3);
+                    Answer key = flag(rs, 4);
+                    if (!key.known()) {
+                        // a key column taken for an ordinary one leaves the edit
+                        // addressing more rows than one: no description instead
+                        return new ArrayList<>();
+                    }
                     columns.add(new ColumnInfo(nz(rs.getString(1)),
-                            nz(rs.getString(2)).toUpperCase(Locale.ROOT), 0,
-                            rs.getInt(3) == 0, rs.getInt(4) > 0));
+                            nz(rs.getString(2)).toUpperCase(Locale.ROOT), 0, !notNull.yes(), key.yes()));
                 }
             }
         } catch (SQLException | RuntimeException e) {
@@ -1062,7 +1195,11 @@ final class JdbcCore {
     static TableOrigin origin(ResultSetMetaData md) throws SQLException {
         TableOrigin origin = null;
         List<Integer> computed = new ArrayList<>();
+        List<Integer> approximate = new ArrayList<>();
         for (int c = 1; c <= md.getColumnCount(); c++) {
+            if (KeyText.approximate(md.getColumnTypeName(c))) {
+                approximate.add(c - 1);
+            }
             String table = nz(md.getTableName(c));
             if (table.isBlank()) {
                 computed.add(c - 1);
@@ -1076,7 +1213,7 @@ final class JdbcCore {
             }
         }
         return origin == null ? null
-                : new TableOrigin(origin.catalog(), origin.schema(), origin.table(), computed);
+                : new TableOrigin(origin.catalog(), origin.schema(), origin.table(), computed, approximate);
     }
 
     private static String baseSchema(ResultSetMetaData md, int column) throws SQLException {
@@ -1099,12 +1236,23 @@ final class JdbcCore {
      * sets are read up to {@code rowLimit} rows ({@code <= 0} means
      * unlimited) and marked {@code truncated} when more remained. The
      * in-flight statement is parked on {@code hook} for cancellation.
+     *
+     * <p>Every result says it was read on {@code session}, except one
+     * with a later {@code SET} of the session's character sets in the same
+     * script ({@link SessionCharset#moves}). The edit gate asks which
+     * character sets the session has when the script is over, and that is
+     * no longer what such a result was read under; asking in the middle
+     * would take {@code FOUND_ROWS()} and {@code SHOW WARNINGS} away from
+     * the person's next statement.
      */
     static List<QueryResult> runStatements(Connection connection, List<String> statements,
-            int rowLimit, CancelHook hook) {
+            int rowLimit, CancelHook hook, long session) {
         List<QueryResult> results = new ArrayList<>();
         for (String statement : statements) {
-            results.add(executeOne(connection, statement, rowLimit, hook));
+            if (SessionCharset.moves(statement)) {
+                results.replaceAll(earlier -> earlier.onSession(SessionIds.NONE));
+            }
+            results.add(executeOne(connection, statement, rowLimit, hook).onSession(session));
         }
         return results;
     }

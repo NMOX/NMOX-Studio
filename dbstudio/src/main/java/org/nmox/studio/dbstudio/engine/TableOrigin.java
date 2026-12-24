@@ -36,14 +36,27 @@ import java.util.List;
  * @param table    the table's name, never blank
  * @param computed the result's columns that no table gave, as positions
  *                 in the grid counted from 0, in order
+ * @param approximate the result's columns that hold approximate numbers
+ *                 ({@link KeyText#approximate}), counted the same way.
+ *                 The table's description is not enough on PostgreSQL: a
+ *                 column of a domain over {@code float8} is described by
+ *                 the domain's name, and only the result says
+ *                 {@code float8} (measured, PostgreSQL 16)
  */
-public record TableOrigin(String catalog, String schema, String table, List<Integer> computed) {
+public record TableOrigin(String catalog, String schema, String table, List<Integer> computed,
+        List<Integer> approximate) {
 
     public TableOrigin {
         catalog = catalog == null ? "" : catalog;
         schema = schema == null ? "" : schema;
         table = table == null ? "" : table;
         computed = computed == null ? List.of() : List.copyOf(computed);
+        approximate = approximate == null ? List.of() : List.copyOf(approximate);
+    }
+
+    /** A result none of whose columns is an approximate number. */
+    public TableOrigin(String catalog, String schema, String table, List<Integer> computed) {
+        this(catalog, schema, table, computed, List.of());
     }
 
     /** A result whose every column is the table's own. */

@@ -1,11 +1,12 @@
 package org.nmox.studio.dbstudio.ui;
 
 import org.nmox.studio.dbstudio.engine.ApplyOutcome;
+import org.nmox.studio.dbstudio.engine.EditSession;
 import org.openide.util.NbBundle.Messages;
 
 /**
  * What the window says after an Apply: one title and one closing
- * sentence for each of the five things an Apply can have done.
+ * sentence for each of the six things an Apply can have done.
  *
  * <p>Before 3.14's review the window had two: "applied", and "Apply did
  * not go through … your edits are kept; fix and retry" for everything
@@ -15,6 +16,9 @@ import org.openide.util.NbBundle.Messages;
  * statement against a row that has already been changed. So the state
  * is read, and the two in which the table may have changed say that the
  * grid is out of date instead ({@code EditSession.stale()} makes it so).
+ * The same goes for a grid whose connection is gone, before the Apply or
+ * because of it: "your edits are kept; fix and retry" would send them to
+ * another session, so it is not said there (third review).
  *
  * <p>Pure, so that each state's words are held by a test
  * ({@code ApplyReportTest}); the window only shows what this returns.
@@ -25,7 +29,10 @@ import org.openide.util.NbBundle.Messages;
     "ApplyReport_cannotTellTitle=Apply stopped, and what it changed is not known",
     // {0} is the outcome's own sentences, which end in a full stop
     "ApplyReport_gridStale={0} This grid no longer shows the table as it is, and takes no more edits. Re-run the query.",
-    "ApplyReport_staleChip=Out of date: re-run the query"
+    "ApplyReport_staleChip=Out of date: re-run the query",
+    // {0} is the outcome's own sentences; the last of them says DB Studio closed the connection
+    "ApplyReport_gridSessionEnded={0} This grid was read on that connection, and takes no more edits. Re-run the query.",
+    "ApplyReport_sessionGoneChip=Its connection was closed or changed: re-run the query to edit"
 })
 final class ApplyReport {
 
@@ -41,7 +48,7 @@ final class ApplyReport {
     static String title(ApplyOutcome outcome, int statements, String table) {
         return switch (outcome.state()) {
             case APPLIED -> Bundle.DbStudioTopComponent_appliedTo(statements, table);
-            case NOTHING_CHANGED -> Bundle.DbStudioTopComponent_applyDidNotGoThrough();
+            case NOTHING_CHANGED, SESSION_GONE -> Bundle.DbStudioTopComponent_applyDidNotGoThrough();
             case REWRITE_NEEDED -> Bundle.ApplyReport_rewriteTitle();
             case NOT_UNDONE -> Bundle.ApplyReport_notUndoneTitle();
             case CANNOT_TELL -> Bundle.ApplyReport_cannotTellTitle();
@@ -56,9 +63,17 @@ final class ApplyReport {
     static String detail(ApplyOutcome outcome) {
         return switch (outcome.state()) {
             case APPLIED -> outcome.message().isEmpty() ? null : outcome.message();
-            case NOTHING_CHANGED, REWRITE_NEEDED -> Bundle.DbStudioTopComponent_editsKept(outcome.message());
+            case NOTHING_CHANGED, REWRITE_NEEDED -> outcome.sessionEnded()
+                    ? Bundle.ApplyReport_gridSessionEnded(outcome.message())
+                    : Bundle.DbStudioTopComponent_editsKept(outcome.message());
             case NOT_UNDONE, CANNOT_TELL -> Bundle.ApplyReport_gridStale(outcome.message());
+            case SESSION_GONE -> outcome.message(); // it says all of it: nothing was run, and what to do
         };
+    }
+
+    /** What a grid that takes no more edits says of itself, beside its greyed buttons. */
+    static String chip(EditSession session) {
+        return session.tableUnknown() ? Bundle.ApplyReport_staleChip() : Bundle.ApplyReport_sessionGoneChip();
     }
 
     /** The status line for an Apply that was not applied. */

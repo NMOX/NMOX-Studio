@@ -40,7 +40,7 @@ public record Undo(Promise promise, String engine) {
     }
 
     static Undo of(JdbcCore.TableEngine read) {
-        if (read == null || read.transactional().yes()) {
+        if (read.transactional().yes()) {
             return WHOLE;
         }
         return new Undo(read.transactional().no() ? Promise.NONE : Promise.UNKNOWN, read.name());

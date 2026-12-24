@@ -161,6 +161,7 @@ public final class MongoBackend implements DbBackend {
             fresh.getDatabase(spec.database()).runCommand(new Document("ping", 1));
             client = fresh;
             liveClient = fresh;
+            session = SessionIds.next();
             return null;
         } catch (RuntimeException e) {
             if (fresh != null) {
@@ -183,11 +184,21 @@ public final class MongoBackend implements DbBackend {
         return liveClient != null;
     }
 
+    /** Which client {@link #liveClient} is ({@link SessionIds}); written under the monitor, read without it. */
+    private volatile long session = SessionIds.NONE;
+
+    /** See {@link DbBackend#session()}. Not synchronized, like {@link #isOpen()}. */
+    @Override
+    public long session() {
+        return session;
+    }
+
     /** Closes the held client; safe to call when already closed. */
     @Override
     public synchronized void close() {
         if (client != null) {
             liveClient = null;
+            session = SessionIds.NONE;
             client.close();
             client = null;
         }
@@ -275,7 +286,7 @@ public final class MongoBackend implements DbBackend {
             } else {
                 results.add(execute(command, text, rowLimit,
                         transport(client.getDatabase(spec.database()), cancel),
-                        cancel::requested, start));
+                        cancel::requested, start).onSession(session));
             }
         } finally {
             cancel.end();

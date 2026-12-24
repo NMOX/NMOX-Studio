@@ -46,11 +46,17 @@ import org.openide.util.NbBundle.Messages;
  * second review). A binary or cut-short cell takes no edit either:
  * what the person would be editing is not what the table holds. Each
  * says so in the cell's tooltip ({@link #readOnlyReason}).
+ *
+ * <p><b>One connection.</b> A grid is applied on the connection that
+ * read it ({@link #readOn}, {@link SessionIds}). When that one is gone,
+ * whoever ended it, the session is {@link #stale()} and says so.
  */
 @Messages({
     // 3.14: the two per-cell reasons, shown as the cell's tooltip
     "EditSession_keyNotShown=This row cannot be edited here: the grid does not show its key column {0} as the value the table stores (it is binary, cut short, or NULL), so the row could not be addressed.",
-    "EditSession_cellNotShown=This cell cannot be edited here: it does not show the value the table stores (it is binary or cut short)."
+    "EditSession_cellNotShown=This cell cannot be edited here: it does not show the value the table stores (it is binary or cut short).",
+    // third review: a grid is applied on the connection that read it, or not at all
+    "EditSession_sessionGone=This grid was read on a connection that has since been closed or changed, so nothing was run. Re-run the query to edit."
 })
 public final class EditSession {
 
@@ -65,9 +71,13 @@ public final class EditSession {
     /** How the statements' literals are written; Apply changes it when the session's mode has crossed. */
     private volatile boolean backslashEscapes;
     /** True once an Apply may have changed the table and left this grid showing something else. */
-    private volatile boolean stale;
-    /** The table's storage engine when it has no transactions (MySQL, MariaDB), else null. */
-    private volatile String engineWithoutTransactions;
+    private volatile boolean tableUnknown;
+    /** True once the connection this grid was read on is known to be gone. */
+    private volatile boolean connectionGone;
+    /** Which session of the backend read the grid ({@link QueryResult#session}). */
+    private final long readOn;
+    /** What a rollback can undo on this table; see {@link #undo()}. */
+    private volatile Undo undo = Undo.WHOLE;
     private final Map<Cell, String> edits = new HashMap<>();
     /** Whose rule says when two column names are the same; null compares without case. */
     private final DbEngine engine;
@@ -113,6 +123,7 @@ public final class EditSession {
         this.columnNames = result.columnNames(); // already immutable
         this.originalRows = result.rows();
         this.marks = result.marks();
+        this.readOn = result.session();
         List<Integer> keys = new java.util.ArrayList<>();
         for (int i = 0; i < columnNames.size(); i++) {
             ColumnInfo info = columnNamed(columnNames.get(i));
@@ -147,7 +158,7 @@ public final class EditSession {
      * refusals are unreachable from the UI — but still enforced.
      */
     public boolean editableColumn(int column) {
-        if (stale || column < 0 || column >= columnNames.size()) {
+        if (stale() || column < 0 || column >= columnNames.size()) {
             return false; // a grid that no longer shows the table takes no more edits
         }
         ColumnInfo info = columnNamed(columnNames.get(column));
@@ -312,8 +323,13 @@ public final class EditSession {
      * ({@link ApplyOutcome#tableMayHaveChanged}), this session is
      * {@link #stale()} from then on: its original values are no longer
      * known to be the table's, and every statement it could build
-     * addresses and compares against them. Off the EDT, like every
+     * addresses and compares against them. It is stale as well when the
+     * session it was read on is gone, before the Apply or because of it
+     * ({@link ApplyOutcome#sessionEnded}). Off the EDT, like every
      * backend call.
+     *
+     * @param backend the backend that read the grid; null when there is
+     *                none any more, which is a session that is gone
      */
     public ApplyOutcome applyTo(DbBackend backend, List<String> shown) {
         return applyTo(backend, shown, new ApplyTicket(""));
@@ -327,7 +343,9 @@ public final class EditSession {
      * when there is an outcome.
      */
     public ApplyOutcome applyTo(DbBackend backend, List<String> shown, ApplyTicket ticket) {
-        ticket.runningOn(backend);
+        if (backend != null) {
+            ticket.runningOn(backend);
+        }
         try {
             return applyNow(backend, shown, ticket);
         } finally {
@@ -336,45 +354,73 @@ public final class EditSession {
     }
 
     private ApplyOutcome applyNow(DbBackend backend, List<String> shown, ApplyTicket ticket) {
-        if (stale) {
+        if (tableUnknown) {
             // nothing is run; what the earlier Apply left is still not known
             return new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL, Bundle.JdbcApply_cannotTell());
         }
-        ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes, ticket::cancelled);
+        if (backend == null) {
+            connectionGone = true;
+        }
+        if (connectionGone) {
+            return ApplyOutcome.sessionGone(Bundle.EditSession_sessionGone());
+        }
+        ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes, ticket::cancelled, readOn);
         if (outcome.state() == ApplyOutcome.State.REWRITE_NEEDED) {
             backslashEscapes = false;
         }
         if (outcome.tableMayHaveChanged()) {
-            stale = true;
+            tableUnknown = true;
+        }
+        if (outcome.sessionEnded()) {
+            connectionGone = true;
         }
         return outcome;
     }
 
     /**
-     * True once an Apply left the table in a state this grid does not
-     * show: rows were kept that the refusal could not undo, or DB Studio
-     * cannot tell what was changed. A stale session takes no edits
+     * True once this grid is done with: an Apply left the table in a
+     * state it does not show (rows were kept that the refusal could not
+     * undo, or DB Studio cannot tell what was changed), or the connection
+     * it was read on is gone. A stale session takes no edits
      * ({@link #editableColumn}) and is not applied again; the query has
      * to be re-run.
      */
     public boolean stale() {
-        return stale;
+        return tableUnknown || connectionGone;
+    }
+
+    /** True once an Apply left the table in a state this grid does not show: the first of the two ways to be {@link #stale()}. */
+    public boolean tableUnknown() {
+        return tableUnknown;
+    }
+
+    /** The session of the backend that read this grid; {@link SessionIds#NONE} when it was not said. */
+    public long readOn() {
+        return readOn;
     }
 
     /**
-     * The table's storage engine when it has no transactions, as the
-     * backend said when the grid was armed
-     * ({@link DbBackend#engineWithoutTransactions}); null otherwise. The
-     * preview reads it, so that what Apply cannot promise is said before
-     * Apply is pressed.
+     * The window's word that the connection this grid was read on is
+     * gone: it was disconnected, its settings were edited, it was
+     * removed, or the project changed. Stale from then on, whatever
+     * connection comes next under the same name.
      */
-    public String engineWithoutTransactions() {
-        return engineWithoutTransactions;
+    public void connectionGone() {
+        connectionGone = true;
     }
 
-    /** Records what the backend said of the table's engine; null for "it has transactions, or would not say". */
-    public void engineWithoutTransactions(String engine) {
-        this.engineWithoutTransactions = engine;
+    /**
+     * What a rollback can undo on this table, as the backend said when
+     * the grid was armed ({@link DbBackend#undo}). The preview reads it,
+     * so that what Apply cannot promise is said before Apply is pressed.
+     */
+    public Undo undo() {
+        return undo;
+    }
+
+    /** Records what the backend said of the table's engine. */
+    public void undo(Undo said) {
+        this.undo = Objects.requireNonNull(said, "undo");
     }
 
     private String originalText(int row, int column) {

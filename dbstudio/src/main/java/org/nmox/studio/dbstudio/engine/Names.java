@@ -35,6 +35,19 @@ final class Names {
         return engine == DbEngine.POSTGRES ? a.equals(b) : a.equalsIgnoreCase(b);
     }
 
+    /**
+     * Whether two names are one MySQL or MariaDB table (or database).
+     * Their COLUMN names never depend on letter case; their table names do
+     * where the server keeps each in a file of its own spelling
+     * ({@code lower_case_table_names=0}).
+     */
+    static boolean sameTable(boolean exact, String a, String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        return exact ? a.equals(b) : a.equalsIgnoreCase(b);
+    }
+
     /** The table's column of this name, or null. */
     static ColumnInfo column(DbEngine engine, List<ColumnInfo> columns, String name) {
         for (ColumnInfo column : columns) {

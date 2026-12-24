@@ -309,6 +309,46 @@ public final class DbClient implements DbBackend {
         return open() == null ? JdbcCore.insteadOfUpdateRule(connection, table) : null;
     }
 
+    private boolean isMySqlFamily() {
+        return spec.engine() == DbEngine.MYSQL || spec.engine() == DbEngine.MARIADB;
+    }
+
+    /** See {@link DbBackend#charsetReason()}: MySQL and MariaDB only. */
+    @Override
+    public synchronized String charsetReason() {
+        if (!isMySqlFamily()) {
+            return null;
+        }
+        return EditGate.charsetReason(open() == null ? SessionCharset.problem(connection, true)
+                : new SessionCharset("character_set_results", ""));
+    }
+
+    /** Which session {@link #tableNamesExact} was read on; guarded by this. */
+    private long tableNamesAskedOn = SessionIds.NONE;
+    private boolean tableNamesExact;
+
+    /** See {@link DbBackend#tableNamesAreExact()}: MySQL and MariaDB only, asked once per session. */
+    @Override
+    public synchronized boolean tableNamesAreExact() {
+        if (!isMySqlFamily() || open() != null) {
+            return true;
+        }
+        if (tableNamesAskedOn != session) {
+            tableNamesExact = !JdbcCore.tableNamesAreExact(connection).no();
+            tableNamesAskedOn = session;
+        }
+        return tableNamesExact;
+    }
+
+    /** See {@link DbBackend#storedKinds}: SQLite only. */
+    @Override
+    public synchronized String storedKinds(TableInfo table, String column) {
+        if (spec.engine() != DbEngine.SQLITE) {
+            return "";
+        }
+        return open() == null ? JdbcCore.storedKinds(connection, table, column) : null;
+    }
+
     /**
      * See {@link DbBackend#undo}: a question for MySQL and MariaDB only.
      * A connection that will not open has not read the engine, and says
@@ -316,8 +356,7 @@ public final class DbClient implements DbBackend {
      */
     @Override
     public synchronized Undo undo(TableInfo table) {
-        boolean mySqlFamily = spec.engine() == DbEngine.MYSQL || spec.engine() == DbEngine.MARIADB;
-        if (!mySqlFamily || table == null) {
+        if (!isMySqlFamily() || table == null) {
             return Undo.WHOLE;
         }
         return open() == null ? Undo.of(JdbcCore.tableEngine(connection, table))
@@ -361,9 +400,7 @@ public final class DbClient implements DbBackend {
             return results;
         }
         // every result says which dial read it: a grid is edited on that one only
-        long readOn = session;
-        return JdbcCore.runStatements(connection, statements, rowLimit, cancelHook).stream()
-                .map(result -> result.onSession(readOn)).toList();
+        return JdbcCore.runStatements(connection, statements, rowLimit, cancelHook, session);
     }
 
     /** {@link DbBackend}'s name for {@link #runScript}. */

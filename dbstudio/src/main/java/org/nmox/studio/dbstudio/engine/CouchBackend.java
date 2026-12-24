@@ -139,8 +139,24 @@ public final class CouchBackend implements DbBackend {
     @Override
     public String open() {
         String error = test();
+        if (error == null && !open) {
+            session = SessionIds.next();
+        }
         open = error == null;
         return error;
+    }
+
+    /** The last {@link #open()} that found the backend closed ({@link SessionIds}). */
+    private volatile long session = SessionIds.NONE;
+
+    /**
+     * See {@link DbBackend#session()}. HTTP holds nothing open, so this
+     * is the stretch between one {@link #open()} and the next
+     * {@link #close()} (or an open that failed).
+     */
+    @Override
+    public long session() {
+        return open ? session : SessionIds.NONE;
     }
 
     /** True when the last {@link #open()} succeeded and {@link #close()} hasn't run since. */
@@ -220,7 +236,8 @@ public final class CouchBackend implements DbBackend {
         cancelRequested = false; // a Cancel belongs to the run it was pressed during
         consoleRunning = true;
         try {
-            return runConsoleNow(text, rowLimit);
+            long readOn = session();
+            return runConsoleNow(text, rowLimit).stream().map(r -> r.onSession(readOn)).toList();
         } finally {
             consoleRunning = false;
             cancelRequested = false;

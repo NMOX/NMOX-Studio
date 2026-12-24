@@ -98,6 +98,19 @@ import org.openide.util.NbBundle.Messages;
  *       MEMORY, Aria) is still edited, as it always was, but a refused
  *       statement there is reported as what it is: rows changed, not
  *       undone.</li>
+ *   <li>A table whose engine could not be read, or is not one known to
+ *       have transactions ({@link JdbcCore#tableEngine}), is edited too,
+ *       and once anything has run there a refusal is
+ *       {@link ApplyOutcome.State#CANNOT_TELL}. It used to be taken for
+ *       transactional: measured in the third review, an account that may
+ *       see only some columns of a MyISAM table was told "Nothing was
+ *       changed: the transaction was rolled back" over a row that had
+ *       been.</li>
+ *   <li>A value the server changed to fit its column is not the value
+ *       the person typed. Outside the strict modes MySQL and MariaDB
+ *       store it all the same and only warn, so each statement's
+ *       warnings are read ({@link JdbcCore#stored}) and such a statement
+ *       is refused like a wrong count.</li>
  *   <li>When the rollback itself fails, the message says DB Studio cannot
  *       tell whether anything was changed. Autocommit is NOT turned back
  *       on then: JDBC commits a pending transaction when it is, and that
@@ -127,15 +140,18 @@ import org.openide.util.NbBundle.Messages;
  * statement shown is always the statement run. A mode that could not be
  * READ is a different refusal, and rewrites nothing.
  *
- * <p><b>The bytes the server reads.</b> The statements are written as
+ * <p><b>The letters on both sides.</b> The statements are written as
  * UTF-8, and the reading above is of their characters. A session whose
  * client character set is anything else reads other characters from the
- * same bytes, and can read a quote where the builder wrote half of a
- * letter (measured under {@code SET NAMES gbk}; see
- * {@link JdbcCore#clientCharset}). So the session's client character set
- * is asked next to its {@code sql_mode}, inside the transaction, and
- * anything but UTF-8 gets nothing run, in a sentence that names the
- * setting.
+ * same bytes: measured on 2026-12-23 under {@code SET NAMES gbk}, a
+ * stored key ending in a character whose second GBK byte is {@code 5C}
+ * was one literal as the builder wrote it and a literal that ends early
+ * as the server read it, the {@code OR k=0x...} behind it ran, and
+ * another row was changed. The settings that decide what a literal is
+ * converted to, and a result, can do the same with no odd byte at all
+ * ({@link SessionCharset}). So all of them are asked next to the
+ * {@code sql_mode}, inside the transaction, and anything but UTF-8 gets
+ * nothing run, in a sentence that names the setting.
  *
  * <p><b>Cancel.</b> Apply holds locks while it runs, and a statement of
  * its own can wait on someone else's. Cancel interrupts the statement in
@@ -153,6 +169,9 @@ import org.openide.util.NbBundle.Messages;
     // refusal (what was wrong, what state the database is in) are separate
     // sentences so that no language has to splice a clause.
     "JdbcApply_inTransaction=This session is already inside a transaction. Apply commits its own change or rolls it back, and will do neither to work it did not start. Nothing was run. Commit or roll back in the console, then press Apply again.",
+    // MySQL and MariaDB refuse COMMIT and ROLLBACK inside an XA transaction, before
+    // its XA END and after it (measured on both): the plain remedy is false there
+    "JdbcApply_inTransactionMySql=This session is already inside a transaction. Apply commits its own change or rolls it back, and will do neither to work it did not start. Nothing was run. Commit or roll back in the console, then press Apply again. A transaction begun with XA START is ended with XA END, and then XA ROLLBACK or XA COMMIT \u2026 ONE PHASE.",
     // autocommit off is not cured by a COMMIT: the remedy names what is
     "JdbcApply_autocommitOff=This session has autocommit off, so whatever Apply ran would join a transaction it did not start. Nothing was run. Run SET autocommit=1 in the console (it commits what is pending), then press Apply again.",
     "JdbcApply_autocommitOffDriver=This connection has autocommit off, so whatever Apply ran would join a transaction it did not start. Nothing was run. Reconnect it, then press Apply again.",
@@ -166,9 +185,14 @@ import org.openide.util.NbBundle.Messages;
     // the same refusal on a table with no transactions, where it DID
     "JdbcApply_manyRowsKept=Statement {0,number,0} of {1,number,0} changed {2,number,0} rows. An edit may change exactly one.",
     // not "matched 0 rows": a count of 0 is all the server says, and a row that
-    // matched and was left alone by a trigger answers the same (measured, PostgreSQL 16)
-    "JdbcApply_zeroRows=Statement {0,number,0} of {1,number,0} changed no row, the server reported. Either the row has changed since the grid loaded, or a trigger or a rule on the table left it as it was. Re-run the query and try again.",
-    "JdbcApply_zeroRowsChanged=Statement {0,number,0} of {1,number,0} changed 0 rows. This connection counts only the rows whose values change (useAffectedRows=true), so either the row has changed since the grid loaded, or it already holds this value. Re-run the query and try again.",
+    // matched and was left alone by a trigger answers the same (measured, PostgreSQL 16);
+    // so does a row that row security lets the session read and not change (same server)
+    "JdbcApply_zeroRows=Statement {0,number,0} of {1,number,0} changed no row, the server reported. The row has changed since the grid loaded, or a trigger or a rule on the table left it as it was, or the key as the grid shows it does not find the row (row security, or a key the grid cannot show exactly). Re-run the query and try again.",
+    "JdbcApply_zeroRowsChanged=Statement {0,number,0} of {1,number,0} changed 0 rows. This connection counts only the rows whose values change (useAffectedRows=true), so the row has changed since the grid loaded, or it already holds this value, or the key as the grid shows it does not find the row (a key the grid cannot show exactly). Re-run the query and try again.",
+    // {2} is the server's own warning; the Kept one is for a table that may not have been rolled back
+    "JdbcApply_valueChanged=Statement {0,number,0} of {1,number,0} would have stored a different value from the one typed: the server would have changed it to fit the column ({2}).",
+    "JdbcApply_valueChangedKept=Statement {0,number,0} of {1,number,0} stored a different value from the one typed: the server changed it to fit the column ({2}).",
+    "JdbcApply_warningsUnread=DB Studio could not read whether the server changed the value of statement {0,number,0} of {1,number,0} to fit the column.",
     // the four that carry the driver's own words close after them, so the
     // sentence joined on behind does not read as more of what the driver said
     "JdbcApply_failed=Statement {0,number,0} of {1,number,0} failed ({2}).",
@@ -178,6 +202,8 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_rolledBack=Nothing was changed: the transaction was rolled back.",
     "JdbcApply_rolledBackByDatabase=Nothing was changed: the database rolled the transaction back itself.",
     "JdbcApply_notUndone=What had already run could not be undone: {0} is stored by the {1} engine, which has no transactions. Re-run the query to see the table as it is.",
+    // {0} the edited table: its engine was not read, or is not one known to have transactions
+    "JdbcApply_undoUnknown=DB Studio could not confirm that {0} is stored by an engine that has transactions, so it cannot tell whether what had already run was undone. Re-run the query to see the table as it is.",
     "JdbcApply_rollbackFailed=The rollback failed ({0}).",
     "JdbcApply_cannotTell=DB Studio cannot tell whether anything was changed. Re-run the query to see the table as it is.",
     "JdbcApply_notRestored=The connection could not be put back into autocommit ({0}).",
@@ -546,12 +572,7 @@ final class JdbcApply {
 
             @Override
             public String clientCharsetRefusal(Connection c) {
-                String set = JdbcCore.clientCharset(c, false);
-                if (set == null) {
-                    return Bundle.JdbcApply_clientCharsetUnread("client_encoding");
-                }
-                return JdbcCore.readsUtf8(set, false) ? null
-                        : Bundle.JdbcApply_clientCharset("client_encoding", set, "SET client_encoding = 'UTF8'");
+                return charsetRefusal(SessionCharset.problem(c, false), SessionCharset.POSTGRES_REMEDY);
             }
         };
 
@@ -589,17 +610,22 @@ final class JdbcApply {
 
             @Override
             public String clientCharsetRefusal(Connection c) {
-                String set = JdbcCore.clientCharset(c, true);
-                if (set == null) {
-                    return Bundle.JdbcApply_clientCharsetUnread("character_set_client");
-                }
-                return JdbcCore.readsUtf8(set, true) ? null
-                        : Bundle.JdbcApply_clientCharset("character_set_client", set, "SET NAMES utf8mb4");
+                return charsetRefusal(SessionCharset.problem(c, true), SessionCharset.MYSQL_REMEDY);
             }
 
             @Override
             public String autocommitOff() {
                 return Bundle.JdbcApply_autocommitOff();
+            }
+
+            @Override
+            public String inTransaction() {
+                return Bundle.JdbcApply_inTransactionMySql();
+            }
+
+            @Override
+            public JdbcCore.Stored stored(Connection c) {
+                return JdbcCore.stored(c);
             }
 
             @Override
@@ -617,7 +643,7 @@ final class JdbcApply {
 
             @Override
             public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
-                return table == null ? null : JdbcCore.tableEngine(c, table);
+                return table == null ? JdbcCore.TableEngine.UNREAD : JdbcCore.tableEngine(c, table);
             }
 
             /**
@@ -628,7 +654,7 @@ final class JdbcApply {
              */
             @Override
             public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
-                return changedRow && engine != null && engine.transactional();
+                return changedRow && engine != null && engine.transactional().yes();
             }
 
             /**
@@ -693,7 +719,27 @@ final class JdbcApply {
             return new Literals(true, Boolean.TRUE, List.of(OneUpdate.Reading.SQLITE));
         }
 
-        /** The table's storage engine and whether it has transactions; null when there is nothing to say. */
+        /** The refusal for a session inside someone else's transaction, with a remedy that works on this engine. */
+        default String inTransaction() {
+            return Bundle.JdbcApply_inTransaction();
+        }
+
+        /**
+         * What the server says it did to the value of the statement just
+         * run; "as written" on the engines that refuse a value that does
+         * not fit instead of changing it (PostgreSQL), and on SQLite,
+         * which stores what it is given.
+         */
+        default JdbcCore.Stored stored(Connection c) {
+            return JdbcCore.Stored.AS_WRITTEN;
+        }
+
+        /**
+         * The table's storage engine and whether it has transactions;
+         * null on the engines where every table does. Never null for one
+         * that could not be read: that is
+         * {@link JdbcCore.TableEngine#UNREAD}.
+         */
         default JdbcCore.TableEngine engine(Connection c, TableInfo table) {
             return null;
         }
@@ -801,7 +847,7 @@ final class JdbcApply {
                 return notRun(probe.autocommitOff());
             }
             if (standing == Standing.IN_TRANSACTION) {
-                return notRun(Bundle.JdbcApply_inTransaction());
+                return notRun(probe.inTransaction());
             }
             if (standing != Standing.CLEAR) {
                 // nobody answered; a connection that died while idle answers
@@ -813,7 +859,7 @@ final class JdbcApply {
             }
             tx.begin(c);
         } catch (AlreadyOpen e) {
-            return notRun(Bundle.JdbcApply_inTransaction());
+            return notRun(probe.inTransaction());
         } catch (SQLException | RuntimeException e) {
             // a connection that died while idle is found here or just below, before anything ran
             boolean dead = !JdbcCore.alive(c);
@@ -858,11 +904,12 @@ final class JdbcApply {
                     }
                 }
             }
-            boolean kept = engine != null && !engine.transactional();
+            // "would have changed" is said only where what ran is known to be undone
+            boolean mayBeKept = engine != null && !engine.transactional().yes();
             for (int i = 0; head == null && i < total; i++) {
                 head = stopBefore(c, probe, cancelled, tally, engine, i + 1, total);
                 if (head == null) {
-                    head = runOne(c, probe, statements.get(i), i + 1, total, hook, cancelled, tally, kept);
+                    head = runOne(c, probe, statements.get(i), i + 1, total, hook, cancelled, tally, mayBeKept);
                 }
             }
             if (head == null) {
@@ -911,7 +958,8 @@ final class JdbcApply {
                 String rollbackError = null;
                 String sideTable = null;
                 boolean rolledBackItself = false;
-                boolean kept = engine != null && !engine.transactional();
+                boolean kept = engine != null && engine.transactional().no();
+                boolean undoUnknown = engine != null && !engine.transactional().known();
                 try {
                     clearWarnings(c);
                     if (!tx.rollback(c) && !commitTried && !tally.lost) {
@@ -925,7 +973,7 @@ final class JdbcApply {
                     // of "could not be undone" says it twice (MySQL 8.4 raises the
                     // warning for a MyISAM write; MariaDB 11.8 does not: measured).
                     String incomplete = tally.sent > 0 && !kept ? probe.incompleteRollback(c) : null;
-                    if (incomplete != null && engine != null && table != null) {
+                    if (incomplete != null && engine != null && engine.transactional().yes() && table != null) {
                         // the edited table HAS transactions, so the rollback did
                         // not fail for it: what the server is warning about is
                         // some other table, written by a trigger (measured, InnoDB
@@ -966,6 +1014,9 @@ final class JdbcApply {
                 } else if (tally.mayHaveChanged && kept) {
                     state = ApplyOutcome.State.NOT_UNDONE;
                     said.add(Bundle.JdbcApply_notUndone(table == null ? "" : table.name(), engine.name()));
+                } else if (undoUnknown && tally.sent > 0) {
+                    state = ApplyOutcome.State.CANNOT_TELL;
+                    said.add(Bundle.JdbcApply_undoUnknown(table == null ? "" : table.name()));
                 } else if (rollbackError != null && tally.sent > 0) {
                     state = ApplyOutcome.State.CANNOT_TELL;
                     said.add(Bundle.JdbcApply_cannotTell());
@@ -1037,7 +1088,7 @@ final class JdbcApply {
 
     /** One statement: null when it changed exactly one row, else the sentence that says what it did instead. */
     private static String runOne(Connection c, Probe probe, String statement, int n, int total,
-            JdbcCore.CancelHook hook, BooleanSupplier cancelled, Tally tally, boolean kept) {
+            JdbcCore.CancelHook hook, BooleanSupplier cancelled, Tally tally, boolean mayBeKept) {
         List<String> pieces = SqlSplitter.split(statement);
         if (pieces.size() != 1) {
             return Bundle.JdbcApply_notOneUpdate(n, total); // read already; belt and braces
@@ -1064,11 +1115,25 @@ final class JdbcApply {
         }
         tally.mayHaveChanged = true;
         tally.changedRow = true;
-        if (ran.count() == 1) {
+        if (ran.count() > 1) {
+            return mayBeKept ? Bundle.JdbcApply_manyRowsKept(n, total, ran.count())
+                    : Bundle.JdbcApply_manyRows(n, total, ran.count());
+        }
+        JdbcCore.Stored stored = probe.stored(c);
+        if (stored.changed().yes()) {
+            return mayBeKept ? Bundle.JdbcApply_valueChangedKept(n, total, stored.words())
+                    : Bundle.JdbcApply_valueChanged(n, total, stored.words());
+        }
+        return stored.changed().known() ? null : Bundle.JdbcApply_warningsUnread(n, total);
+    }
+
+    /** Apply's sentence for what stands between a session and UTF-8; null for null. */
+    private static String charsetRefusal(SessionCharset problem, String remedy) {
+        if (problem == null) {
             return null;
         }
-        return kept ? Bundle.JdbcApply_manyRowsKept(n, total, ran.count())
-                : Bundle.JdbcApply_manyRows(n, total, ran.count());
+        return problem.read() ? Bundle.JdbcApply_clientCharset(problem.setting(), problem.value(), remedy)
+                : Bundle.JdbcApply_clientCharsetUnread(problem.setting());
     }
 
     private static boolean holdsBackslash(List<String> statements) {

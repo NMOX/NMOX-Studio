@@ -9,6 +9,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import org.nmox.studio.dbstudio.engine.Undo;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -41,6 +42,8 @@ import org.openide.util.NbBundle.Messages;
     "ApplyPreviewDialog_note=<html><small>The statements run as one transaction. Each must change exactly one row of this table: if one fails or does not, none of them is kept and your edits stay in the grid. Rows that a trigger or a rule changes elsewhere are not counted.</small></html>",
     // a MySQL or MariaDB table whose engine has no transactions: {0} is the engine
     "ApplyPreviewDialog_noteNoTransactions=<html><small>This table is stored by the {0} engine, which has no transactions: each statement is kept as soon as it runs. Apply stops at the first one that fails or does not change exactly one row, and what ran before it stays changed.</small></html>",
+    // the engine could not be read, or is not one known to have transactions: {0} is the table
+    "ApplyPreviewDialog_noteUndoUnknown=<html><small>DB Studio could not confirm that {0} is stored by an engine that has transactions, so a failed Apply may not be undone. Apply stops at the first statement that fails or does not change exactly one row, and what ran before it may stay changed.</small></html>",
     "ApplyPreviewDialog_apply=Apply",
     "ApplyPreviewDialog_title=Apply Edits"
 })
@@ -51,24 +54,26 @@ final class ApplyPreviewDialog {
 
     /**
      * What the preview promises, for a table whose engine has
-     * transactions (null) and for one whose engine has none: on such a
-     * table "none of them is kept" would be false, and the user is told
-     * before pressing Apply, not after. The engine's name comes from the
-     * server's DDL and is escaped: the note is markup.
+     * transactions, for one whose engine has none, and for one nobody
+     * could read it of: on the last two "none of them is kept" would be
+     * false or a guess, and the user is told before pressing Apply, not
+     * after. Both names come from the server and are escaped: the note is
+     * markup.
      */
-    static String note(String engineWithoutTransactions) {
-        return engineWithoutTransactions == null ? Bundle.ApplyPreviewDialog_note()
-                : Bundle.ApplyPreviewDialog_noteNoTransactions(PlainText.escape(engineWithoutTransactions));
+    static String note(Undo undo, String tableName) {
+        return switch (undo.promise()) {
+            case WHOLE -> Bundle.ApplyPreviewDialog_note();
+            case NONE -> Bundle.ApplyPreviewDialog_noteNoTransactions(PlainText.escape(undo.engine()));
+            case UNKNOWN -> Bundle.ApplyPreviewDialog_noteUndoUnknown(PlainText.escape(tableName));
+        };
     }
 
     /**
      * Shows the preview. Returns true only when the user chose Apply.
      *
-     * @param engineWithoutTransactions the table's storage engine when it
-     *                                  has no transactions, else null
+     * @param undo what a rollback can undo on this table
      */
-    static boolean confirm(List<String> statements, int rowCount, String tableName,
-            String engineWithoutTransactions) {
+    static boolean confirm(List<String> statements, int rowCount, String tableName, Undo undo) {
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setBorder(BorderFactory.createEmptyBorder(10, 12, 8, 12));
 
@@ -88,9 +93,9 @@ final class ApplyPreviewDialog {
         panel.add(scroll, BorderLayout.CENTER);
 
         // PLAIN-LABEL-EXEMPT: the note means its markup (small text that wraps). The one
-        // value spliced into it, the engine's name as the server gave it, is escaped in
-        // note() before it gets here, and ApplyReportTest holds that.
-        panel.add(new JLabel(note(engineWithoutTransactions)), BorderLayout.SOUTH);
+        // value spliced into it, the engine's or the table's name as the server gave it, is
+        // escaped in note() before it gets here, and ApplyReportTest holds that.
+        panel.add(new JLabel(note(undo, tableName)), BorderLayout.SOUTH);
 
         Object applyOption = Bundle.ApplyPreviewDialog_apply();
         // Cancel is the initialValue (the focused/default button), so a

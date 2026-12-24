@@ -252,9 +252,40 @@ public final class ServicesBackend implements DbBackend {
      */
     @Override
     public ApplyOutcome applyEdits(TableInfo table, List<String> statements,
-            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled) {
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
         return ApplyOutcome.nothingChanged(Bundle.EditGate_sharedConnection());
     }
+
+    /**
+     * See {@link DbBackend#session()}. The Services window connects and
+     * disconnects this connection without telling DB Studio, so the
+     * identity follows the {@code java.sql.Connection} it hands out: a
+     * new one when that is another object than the last time anyone
+     * asked. No grid is armed on it either way
+     * ({@link #sharesConnection()}).
+     */
+    @Override
+    public long session() {
+        synchronized (seen) {
+            Connection now = isOpenNow() ? connection.getJDBCConnection() : null;
+            if (now == null) {
+                seen.connection = new java.lang.ref.WeakReference<>(null);
+                seen.id = SessionIds.NONE;
+            } else if (seen.connection.get() != now) {
+                seen.connection = new java.lang.ref.WeakReference<>(now);
+                seen.id = SessionIds.next();
+            }
+            return seen.id;
+        }
+    }
+
+    /** The connection {@link #session()} last saw, and the number it gave it; its own lock, held for an instant. */
+    private static final class Seen {
+        private java.lang.ref.WeakReference<Connection> connection = new java.lang.ref.WeakReference<>(null);
+        private long id = SessionIds.NONE;
+    }
+
+    private final Seen seen = new Seen();
 
     /**
      * Runs the console SQL through the shared connection — statement
@@ -276,7 +307,7 @@ public final class ServicesBackend implements DbBackend {
             return results;
         }
         return JdbcCore.runStatements(connection.getJDBCConnection(),
-                statements, rowLimit, cancelHook);
+                statements, rowLimit, cancelHook, session());
     }
 
     /**

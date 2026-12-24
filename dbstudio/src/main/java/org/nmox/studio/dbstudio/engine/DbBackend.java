@@ -163,6 +163,36 @@ public interface DbBackend extends AutoCloseable {
     }
 
     /**
+     * Why the text this session shows and sends may not be the text the
+     * tables store ({@link SessionCharset}), as the edit gate's sentence;
+     * null when it is. Only MySQL and MariaDB have the question at the
+     * time a grid is armed; Apply asks it again before it runs. One round
+     * trip; never call from the EDT.
+     */
+    default String charsetReason() {
+        return null;
+    }
+
+    /**
+     * Whether this server tells two tables apart by letter case alone
+     * (MySQL and MariaDB with {@code lower_case_table_names=0}). True
+     * when it would not say: two names that differ are then two names.
+     * Asked of those two only, once per session.
+     */
+    default boolean tableNamesAreExact() {
+        return true;
+    }
+
+    /**
+     * SQLite only: the kinds of value a column holds when it holds more
+     * than one ("integer, text"), {@code ""} when it holds one, null when
+     * that could not be read. See {@code JdbcCore.storedKinds}.
+     */
+    default String storedKinds(TableInfo table, String column) {
+        return "";
+    }
+
+    /**
      * What Apply can promise about undoing a refused edit of this table
      * ({@link Undo}): everything, nothing (MySQL's and MariaDB's MyISAM,
      * MEMORY, Aria …), or that it cannot say, because the table's storage
