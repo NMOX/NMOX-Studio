@@ -38,6 +38,15 @@ Apply wrote the real one, nine of nine; and a trigger or a cascade fired
 by a later statement of the same Apply changed a row that had already
 been checked, on PostgreSQL and SQLite.
 
+The sixth review found the writing of edits sound (about 9,600 cancelled
+rounds, 43 trigger and cascade cases, 206 tables) and Cancel not: with a
+server gone silent during a connect, a listing or the questions after a
+Run, Cancel did nothing and the window stayed unusable, for every
+connection. **Measured** on three servers in the code under review, and
+in main by its reading. Fixed in 3.16.0, with a Cancel forgotten while
+Run connects, a PostgreSQL login without a limit, and an abort that could
+hang over TLS.
+
 Open, by what is known:
 - **A key that moves is followed.** When the same script gives a row's key
   to another row after the SELECT, or another connection renames tables,
@@ -67,12 +76,18 @@ Open, by what is known:
   settings unseen; the grid stays editable.
 - InnoDB is the only MySQL or MariaDB engine proved to roll back. Any
   other gets the "may not be undone" preview.
-- `COMMIT` ends a grid on PostgreSQL and on no other server.
+- A `COMMIT` or `ROLLBACK` that ends an open transaction ends the grid on
+  all four engines; a stray `COMMIT` does on PostgreSQL and SQLite only.
 - A connection from the Services window is shared, so an unanswered
-  Cancel does not close it, and a dead route can still hang a script
+  Cancel does not close it, and a server gone silent still holds a Run
   there.
-- An answered Cancel stops the statement, not the script: the next
-  statement runs. As in every release.
+- On SQLite a statement waiting for another program's lock comes back at
+  its own `busy_timeout` and not at Cancel's limit.
+- MongoDB and CouchDB listings cannot be cancelled from the button, and a
+  MongoDB server that goes silent during one can hold up Disconnect.
+  **Read, not measured.** As in every release.
+- A PostgreSQL route that is reset, not silent, is still reported as "did
+  not answer the Cancel, or did not stop in time".
 - PostgreSQL `timetz` refuses some zone abbreviations (`MSK`, for one).
   Nothing is written.
 - MariaDB's driver dials a second connection inside `abort`; it is given

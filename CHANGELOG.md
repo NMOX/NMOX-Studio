@@ -13,8 +13,10 @@ rebuilds that path. The statements run as one transaction, each must
 change exactly one row, every edited cell is read back before the commit,
 and a grid whose names or connection could have come to mean something
 else stops taking edits. The unit was held out of 3.15.0 after its third
-hostile review. Three more rounds followed. The fourth and fifth reviews
-found that every release until now can write to the wrong table.
+hostile review. Four more rounds followed. The fourth and fifth reviews
+found that every release until now can write to the wrong table; the
+sixth, that Cancel did nothing while a silent server was being asked
+anything but a statement.
 
 ### Fixed
 
@@ -49,6 +51,14 @@ found that every release until now can write to the wrong table.
   and sends an emoji as `?`, which can be another row's key. The grid is
   read-only, names the setting, and gives the statement that puts it
   back.
+- **DB Studio: a server that went silent took the window with it.**
+  During a connect, a tree listing or the questions after a Run, Cancel
+  did nothing, Disconnect waited behind it, and Run and Apply stayed off
+  for every connection. Cancel and Disconnect now end whatever holds the
+  connection within about eleven seconds, and one stuck connection holds
+  up no other. A PostgreSQL login has a limit of ten seconds.
+- **DB Studio: a Cancel pressed while Run was still connecting was
+  forgotten**, and the statement ran. Nothing is run now.
 - **DB Studio: a long notification ran off the window.** Its text was one
   line however long, so the beginning was past the left edge. It is
   broken into lines now, and the status line's whole text is on its
@@ -68,6 +78,9 @@ found that every release until now can write to the wrong table.
   another session's lock included. The limit is about ten seconds from the
   press: when the server has not answered or the statement has not
   stopped by then, the connection is closed and the window says so.
+- **DB Studio: Cancel stops the script, not only the statement.** What
+  comes after the cancelled statement is not run. Until now the next
+  statement ran.
 - **DB Studio: Apply does not join a transaction you started.** It runs
   nothing and says how to finish yours first.
 - The guide says what Apply does not do: it finds a row by its key alone,
