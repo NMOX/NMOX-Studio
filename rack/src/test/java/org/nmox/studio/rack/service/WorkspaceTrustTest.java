@@ -14,6 +14,16 @@ class WorkspaceTrustTest {
     @TempDir
     Path tempDir;
 
+    @org.junit.jupiter.api.BeforeEach
+    void nobodyTrusted() {
+        WorkspaceTrust.clearForTest();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restore() {
+        WorkspaceTrust.clearForTest();
+    }
+
     @Test
     @DisplayName("Should detect trusted directories and subdirectories correctly")
     void testWorkspaceTrustLifecycle() {
@@ -54,6 +64,30 @@ class WorkspaceTrustTest {
         assumeTrue(GraphicsEnvironment.isHeadless(), "only meaningful headless");
         File never = tempDir.resolve("never-trusted").toFile();
         assertThat(WorkspaceTrust.isTrusted(never)).isFalse();
+        // this module's tests run with the switch that answers Keep Safe
+        // (rack/pom.xml); the product's own answer is the one without it
+        String switched = System.clearProperty(WorkspaceTrust.HEADLESS_ANSWERS_NO);
+        try {
+            assertThat(WorkspaceTrust.requestTrust(never)).isTrue();
+            assertThat(WorkspaceTrust.isTrusted(never)).as("a yes nobody gave stores nothing").isFalse();
+        } finally {
+            if (switched != null) {
+                System.setProperty(WorkspaceTrust.HEADLESS_ANSWERS_NO, switched);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("with the test switch, a headless question is answered Keep Safe: a folder is trusted when the store says so")
+    void theTestSwitchKeepsSafe() {
+        assumeTrue(GraphicsEnvironment.isHeadless(), "only meaningful headless");
+        assertThat(Boolean.getBoolean(WorkspaceTrust.HEADLESS_ANSWERS_NO))
+                .as("rack/pom.xml sets it for every test of this module").isTrue();
+        File never = tempDir.resolve("never-trusted").toFile();
+
+        assertThat(WorkspaceTrust.requestTrust(never)).isFalse();
+
+        WorkspaceTrust.trust(never);
         assertThat(WorkspaceTrust.requestTrust(never)).isTrue();
     }
 

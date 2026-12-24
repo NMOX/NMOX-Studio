@@ -297,10 +297,23 @@ public abstract class CommandDevice extends RackDevice {
      * missing snapshot, the chain consoles' missing tools and manifests.
      */
     protected final void refuseLaunch(String reason) {
+        if (isLive()) {
+            // A run of this device is in flight and the refused press did not
+            // touch it (3.15.0): the read-out is still that run's, so the
+            // refusal goes to the status line, and the run's own DONE is the
+            // one the patch bay hears. Until then the refusal replaced the
+            // live run's read-out and said FAIL and DONE over it.
+            org.nmox.studio.rack.service.SpokenRefusal.say(getTitle() + ": " + reason);
+            return;
+        }
         onEdt(() -> {
             statusLcd.setTextColor(RackStyle.LCD_AMBER);
             statusLcd.setText(reason);
         });
+        // In a folder nobody trusted these travel nowhere (Rack.cablesCarry).
+        // They are still said, for the racks whose cables do carry: a start
+        // refused there (no manifest, no command, a folder outside the
+        // trusted project) is a verdict a QUORUM on DONE is waiting for.
         emit("fail", Signal.trigger(false));
         emit("done", Signal.trigger(false));
     }
@@ -340,15 +353,12 @@ public abstract class CommandDevice extends RackDevice {
     }
 
     /**
-     * A device that runs the project's own manifest asks wherever that
-     * manifest is, the home folder included, as it did before 3.15.0. One
-     * that needs no manifest (GIT, TUNNEL, VITALS, SSH, ANVIL, a static
-     * DEVSERVER) asked nothing anywhere until 3.15.0, and still asks
-     * nothing in the home folder itself or the default workspace itself.
+     * Why this device may not start in {@code start}, or null: the engine's
+     * decision ({@link #refusal}). The git device answers with git's own
+     * rule instead.
      */
-    @Override
-    protected boolean ownFoldersUnasked() {
-        return !requiresProjectManifest();
+    protected String startRefusal(java.io.File start) {
+        return refusal(start);
     }
 
     /**
@@ -394,8 +404,9 @@ public abstract class CommandDevice extends RackDevice {
         // serving announcement is cleared: a Keep Safe leaves everything as
         // it was and returns false, so no caller raises a gate over nothing.
         final java.io.File start = commandDir();
-        if (!mayStartIn(start)) {
-            refuseLaunch(UNTRUSTED);
+        String refused = startRefusal(start);
+        if (refused != null) {
+            refuseLaunch(refused);
             return false;
         }
         // captured per launch: a relaunch must not skew a still-running
@@ -480,8 +491,9 @@ public abstract class CommandDevice extends RackDevice {
         // one decision for the whole train, before its first step: a step
         // refused halfway would read as a step that failed
         for (Step step : steps) {
-            if (!mayStartIn(step.dir())) {
-                refuseLaunch(UNTRUSTED);
+            String refused = startRefusal(step.dir());
+            if (refused != null) {
+                refuseLaunch(refused);
                 return;
             }
         }

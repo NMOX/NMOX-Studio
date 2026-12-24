@@ -21,6 +21,8 @@ import org.openide.NotifyDescriptor;
  */
 @org.openide.util.NbBundle.Messages({
     "WorkspaceTrust_message=<html><b>Do you trust the files in this folder?</b><br><br>Running this project''s tasks — npm installs, watchers, database<br>scripts, compilers — executes its code on your machine.<br><br>Project: <code>{0}</code></html>",
+    "# {0} - the folder, a path",
+    "WorkspaceTrust_notOffered=Nothing of a project is started in {0}: this folder is never trusted as a whole, because that would cover every project inside it. Open a project folder.",
     "WorkspaceTrust_trustWorkspace=Trust Workspace",
     "WorkspaceTrust_keepSafe=Keep Safe",
     "WorkspaceTrust_title=Workspace Trust"
@@ -146,6 +148,7 @@ public final class WorkspaceTrust {
         testMode = true;
         trustedPaths.clear();
         TrustAnswers.forgetForTest(); // a new session: no Keep Safe is remembered either
+        forgetGitAnswers();
         try {
             testScratchNode.clear();
             flush(testScratchNode);
@@ -187,6 +190,7 @@ public final class WorkspaceTrust {
             remember(dir.getAbsolutePath());
             flush(store());
         }
+        forgetGitAnswers(); // what git may use has changed
         // outside the lock: a listener asks isTrusted, and may start a process
         for (java.util.function.Consumer<File> listener : GRANT_LISTENERS) {
             try {
@@ -219,7 +223,14 @@ public final class WorkspaceTrust {
     private static final java.util.List<java.util.function.Consumer<File>> GRANT_LISTENERS =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    /** Prompts the user to trust the workspace folder (blocking Swing Dialog). */
+    /**
+     * Asks the person whether to trust {@code dir}. A folder already trusted
+     * answers yes without a dialog. The home folder and the default
+     * workspace are NEVER asked about here or anywhere (3.15.0): a yes
+     * would be stored as a grant, and a grant there covers every clone
+     * beneath it. Whoever would have asked says instead that a project
+     * folder is needed.
+     */
     public static boolean requestTrust(File dir) {
         if (dir == null) {
             return false;
@@ -227,13 +238,46 @@ public final class WorkspaceTrust {
         if (isTrusted(dir)) {
             return true;
         }
-        // Workspace trust is an interactive guard: it asks a human before
-        // running a stranger's tasks. With no human present - CI, tests,
-        // headless/automation launches - there is no prompt to answer, and
-        // silently denying would break every command instead of guarding
-        // one. No interaction, no interactive attack to defend, so allow.
+        if (neverOffered(dir)) {
+            sayNotOffered(dir);
+            return false;
+        }
+        return question.test(dir);
+    }
+
+    /**
+     * Refusals speak: a door that would have asked is told no here, with no
+     * dialog, so the status line says why and what to do. The rack's own
+     * devices say it on their faceplates and do not come this way.
+     */
+    private static void sayNotOffered(File dir) {
+        SpokenRefusal.say(Bundle.WorkspaceTrust_notOffered(PlainText.oneLine(dir.getAbsolutePath(), 160)));
+    }
+
+    /** The question itself: the dialog. Tests replace it. */
+    static volatile java.util.function.Predicate<File> question = WorkspaceTrust::askThePerson;
+
+    /** Puts the question back to production: the dialog. */
+    static void resetQuestion() {
+        question = WorkspaceTrust::askThePerson;
+    }
+
+    /**
+     * With no screen there is nobody to ask, and the answer has always been
+     * yes: a silent no would break every command of a CI or an automation
+     * launch instead of guarding one. Nothing is STORED by that yes.
+     *
+     * <p>A test JVM is headless too, and there the yes proved things that
+     * were not so: a test that meant "this folder is trusted" passed with
+     * its grant deleted, because the question answered for it (3.15.0). A
+     * module's tests set this property, and then a folder is trusted when
+     * the store says so and at no other time.
+     */
+    public static final String HEADLESS_ANSWERS_NO = "nmox.trust.headless.keepsSafe";
+
+    private static boolean askThePerson(File dir) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
-            return true;
+            return !Boolean.getBoolean(HEADLESS_ANSWERS_NO);
         }
 
         // Platform dialog (themed with the rest of the IDE), not a bare
@@ -261,68 +305,165 @@ public final class WorkspaceTrust {
     }
 
     /**
-     * Whether git may be spawned for a folder without asking (3.5.13): the
-     * one question the git chip, line blame and the Standup ask.
-     *
-     * <p>The anchor is the REPOSITORY's root, the folder holding
-     * {@code .git}, because that is where the configuration git honours
-     * lives (3.5.7): a trusted sub-folder of a repository nobody trusted
-     * does not make its {@code .git/config} trustworthy. The Standup had
-     * asked about the board's own folder, so a trusted project inside an
-     * untrusted repository still ran {@code git log} under that
-     * repository's configuration.
-     *
-     * <p>A repository rooted at the user's home folder, or above it, is the
-     * user's own: its configuration is as much theirs as
-     * {@code ~/.gitconfig}, which git reads for every command anyway, and
-     * nobody else can write there. People who keep their dotfiles in git
-     * have exactly this. Without the rule every folder under home that is
-     * not a repository of its own resolved to that root, the notice asked
-     * for trust in the whole home folder on every start, and granting it
-     * would have trusted every clone beneath it.
-     *
-     * @param folder any folder; false when it is in no repository
+     * Whether git may be started in {@code folder}: the one question the git
+     * device, the status line's chip, line blame, the ship check and the
+     * Standup ask. See {@link #gitVerdict}.
      */
     public static boolean gitMayRun(File folder) {
-        return gitMayRun(folder, System.getProperty("user.home"), WorkspaceTrust::isTrusted);
+        return gitVerdict(folder, false).answer() == GitAnswer.RUNS;
     }
 
-    static boolean gitMayRun(File folder, String home, java.util.function.Predicate<File> trusted) {
-        File root = org.nmox.studio.core.util.GitFacts.honouredRoot(folder);
-        if (root == null) {
-            return false;
-        }
-        return ownWorkingTree(root, home) || trusted.test(root);
+    /** Forgets what git said about where repositories are: the rack was aimed again. */
+    public static void forgetGitAnswers() {
+        GitWhere.forget();
+        VERDICTS.clear();
+    }
+
+    /** What {@link #gitVerdict} found. */
+    public enum GitAnswer {
+        /** Git may be started in the folder. */
+        RUNS,
+        /** Git finds no repository to work in from the folder. */
+        NO_REPOSITORY,
+        /** Git waits until {@link GitVerdict#folder} is trusted, and that folder may be asked about. */
+        ASK,
+        /** Git waits, and {@link GitVerdict#folder} is never asked about: the home folder, the default workspace, a folder above home. */
+        NEVER,
+        /** Asked on the event thread before git has answered: not yet. */
+        NOT_YET
     }
 
     /**
-     * The folder that must be trusted before git may be started in
-     * {@code folder}, or null when none must be: there is no repository
-     * there, or the repository is the person's own.
-     *
-     * <p>It is the folder whose configuration git will honour, found the
-     * way git finds it ({@code GitFacts.honouredRoot}, 3.15.0). Until then
-     * the search knew only {@code .git} entries, so a plain folder dressed
-     * as a bare repository beneath a home folder kept in git resolved to
-     * the home repository and passed as the person's own, while git read
-     * the folder's own {@code config}: measured, its {@code core.fsmonitor}
-     * ran when a rack was merely aimed there.
-     *
-     * <p>The person's own is a working tree (a {@code .git} entry, never the
-     * bare layout) rooted at the home folder or above it.
+     * @param folder the folder that would have to be trusted, for
+     *        {@link GitAnswer#ASK} and {@link GitAnswer#NEVER}; else null
+     * @param repository true when the folder itself is trusted and it is
+     *        its REPOSITORY, which git found at {@code folder}, that is not
      */
-    public static File gitRootToTrust(File folder) {
-        return gitRootToTrust(folder, System.getProperty("user.home"));
+    public record GitVerdict(GitAnswer answer, File folder, boolean repository) {
     }
 
-    static File gitRootToTrust(File folder, String home) {
-        File root = org.nmox.studio.core.util.GitFacts.honouredRoot(folder);
-        return root == null || ownWorkingTree(root, home) ? null : root;
+    /**
+     * Whether git may be started in {@code folder}, and if not, which
+     * folder it waits for (3.15.0). Two things must hold, and no folder is
+     * exempt from either:
+     *
+     * <p><b>One: the folder's real path is inside a folder the person
+     * trusted.</b> A stored grant, nothing else. The home folder and the
+     * default workspace are not trusted for git and are never offered as a
+     * grant. Until 3.15.0 a repository rooted at the home folder or above
+     * it passed as the person's own (people who keep their dotfiles in git
+     * have one), and that pass reached every folder beneath home that was
+     * not a repository of its own. Measured, each with the folder's own
+     * program run and nobody asked: a folder there dressed as a bare
+     * repository; a folder that is a link into a repository elsewhere; and,
+     * once the home repository had been staged with {@code git add -A}, a
+     * {@code git status} ANYWHERE in it, which starts a status inside every
+     * clone beneath it under the clone's configuration.
+     *
+     * <p><b>Two: the repository git itself would use from there is inside
+     * a trusted folder too</b>: its git directory, its common directory (a
+     * worktree's is elsewhere) and its top level. The IDE does not work out
+     * where those are. It asks git ({@link GitWhere}), and only once the
+     * first thing holds, so that no process is started in a folder nobody
+     * trusted.
+     *
+     * <p>Reads the disk and may start git: never on the event thread,
+     * where an answer not already known is {@link GitAnswer#NOT_YET}.
+     *
+     * @param fresh ask git again even where its answer is remembered
+     */
+    public static GitVerdict gitVerdict(File folder, boolean fresh) {
+        if (folder == null) {
+            return new GitVerdict(GitAnswer.NO_REPOSITORY, null, false);
+        }
+        String key = folder.getAbsolutePath();
+        if (java.awt.EventQueue.isDispatchThread()) {
+            // the last verdict worked out off this thread, or none yet
+            GitVerdict known = VERDICTS.get(key);
+            if (known == null) {
+                GitWhere.later(() -> VERDICTS.put(key, decide(folder, false)));
+                return new GitVerdict(GitAnswer.NOT_YET, null, false);
+            }
+            return known;
+        }
+        GitVerdict verdict = decide(folder, fresh);
+        VERDICTS.put(key, verdict);
+        return verdict;
     }
 
-    /** A working tree (never the bare layout) rooted at the home folder or above it. */
-    private static boolean ownWorkingTree(File root, String home) {
-        return org.nmox.studio.core.util.GitFacts.hasDotGit(root) && holdsHome(root, home);
+    /** What the event thread may read: the verdicts last worked out, forgotten with git's answers. */
+    private static final java.util.Map<String, GitVerdict> VERDICTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static GitVerdict decide(File folder, boolean fresh) {
+        File real = GitWhere.real(folder);
+        if (real == null) {
+            return new GitVerdict(GitAnswer.NO_REPOSITORY, null, false);
+        }
+        if (!trustedReal(real)) {
+            return new GitVerdict(neverOffered(folder) || neverOffered(real)
+                    ? GitAnswer.NEVER : GitAnswer.ASK, folder, false);
+        }
+        GitWhere.Answer where = GitWhere.of(real, fresh);
+        if (where.none()) {
+            return new GitVerdict(GitAnswer.NO_REPOSITORY, null, false);
+        }
+        for (File part : java.util.List.of(where.topLevel(), where.commonDir(), where.gitDir())) {
+            if (!trustedReal(part)) {
+                // a directory called .git names the folder that holds it
+                File needed = part != where.topLevel() && part.getName().equals(".git")
+                        && part.getParentFile() != null ? part.getParentFile() : part;
+                return new GitVerdict(neverOffered(needed) ? GitAnswer.NEVER : GitAnswer.ASK, needed, true);
+            }
+        }
+        return new GitVerdict(GitAnswer.RUNS, null, false);
+    }
+
+    /**
+     * Whether {@code real}, a real path, is a trusted folder or inside one,
+     * the grants read by their real paths too. Git's rule and nobody
+     * else's: a rack aimed through a link at a trusted project is ordinary
+     * use, and a link INSIDE a trusted project that leads out of it is not
+     * covered by the grant.
+     */
+    private static boolean trustedReal(File real) {
+        java.util.List<String> grants;
+        synchronized (WorkspaceTrust.class) {
+            grants = java.util.List.copyOf(trustedPaths);
+        }
+        java.nio.file.Path path = real.toPath();
+        for (String grant : grants) {
+            File granted = GitWhere.real(new File(grant));
+            if (granted != null && path.startsWith(granted.toPath())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether {@code folder} is one the person is never asked to trust: the
+     * home folder, the default workspace, or a folder ABOVE home. A grant on
+     * any of them would cover every clone beneath it; a folder above home
+     * ({@code C:\}, {@code /tmp} over a home of {@code /tmp/x}) is not the
+     * person's alone. Nothing is one of them when {@code user.home} cannot
+     * be believed.
+     */
+    public static boolean neverOffered(File folder) {
+        return neverOffered(folder, System.getProperty("user.home"));
+    }
+
+    static boolean neverOffered(File folder, String home) {
+        File h = usableHome(home);
+        if (folder == null || h == null) {
+            return false;
+        }
+        if (isOwnFolder(folder, home)) {
+            return true;
+        }
+        File realHome = GitWhere.real(h);
+        java.nio.file.Path f = folder.getAbsoluteFile().toPath();
+        return h.toPath().startsWith(f) || (realHome != null && (realHome.toPath().startsWith(f)
+                || f.equals(realHome.toPath().resolve(DEFAULT_WORKSPACE))));
     }
 
     /**
@@ -370,25 +511,5 @@ public final class WorkspaceTrust {
         // blank, "?" and every other relative name fail the one test: absolute or not a home
         File h = new File(home);
         return h.isAbsolute() ? h : null;
-    }
-
-    /**
-     * Whether {@code root} is the home folder or one above it, on a path
-     * boundary. Only {@link #gitRootToTrust} asks this, about a working
-     * tree's root, and "above" stays for it: a person whose dotfiles
-     * repository sits one level up is still looking at their own
-     * configuration, which git reads for every command anyway. An unusable
-     * {@code user.home} answers false here too (3.15.0): resolved against
-     * the launch folder it had made a repository at or above THAT folder
-     * the person's own.
-     */
-    static boolean holdsHome(File root, String home) {
-        File usable = usableHome(home);
-        if (usable == null) {
-            return false;
-        }
-        String h = usable.getAbsolutePath();
-        String r = root.getAbsolutePath();
-        return h.equals(r) || h.startsWith(r.endsWith(File.separator) ? r : r + File.separator);
     }
 }

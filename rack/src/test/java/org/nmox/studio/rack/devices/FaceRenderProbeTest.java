@@ -101,6 +101,12 @@ class FaceRenderProbeTest {
             DeviceFile fitted = UserDevices.fit(
                     DeviceFile.read(COUNTER_NO_UNITS).device());
             ExtensionDevice dev = new ExtensionDevice(new JsonDeviceExtension(fitted));
+            // mounted in a folder nobody trusted: outside a rack a device is aimed at the home
+            // folder, where nobody is asked and the words are another refusal's
+            org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+            org.nmox.studio.rack.model.Rack declined = new org.nmox.studio.rack.model.Rack();
+            declined.setProjectDir(java.nio.file.Files.createTempDirectory("declined").toFile());
+            declined.addDevice(dev);
             org.nmox.studio.rack.ui.controls.RackButton count = null;
             org.nmox.studio.rack.ui.controls.LcdDisplay screen = null;
             for (Component c : dev.getComponents()) {
@@ -120,6 +126,7 @@ class FaceRenderProbeTest {
             assertThat(screen.getText())
                     .as("a decline must speak the host's refusal, not a fake exit code")
                     .contains("EXECUTION REFUSED");
+            declined.shutdown();
             dev.dispose();
         } finally {
             ExtensionDevice.trustGate = oldGate;

@@ -69,7 +69,7 @@ public final class LineBlame {
     record Key(String path, long length, long modified, String head) {
     }
 
-    /** Whether a repository's folder is trusted: the silent check. Swapped by tests. */
+    /** Whether git may be started in a folder: the silent check, git's own rule. Swapped by tests. */
     static java.util.function.Predicate<File> trusted = org.nmox.studio.rack.service.WorkspaceTrust::gitMayRun;
 
     private final Runner runner;
@@ -96,7 +96,7 @@ public final class LineBlame {
 
     /** The argv, fixed: nothing in it comes from the repository but the file's own name. */
     static List<String> argv(String fileName) {
-        return List.of("git", "blame", "--porcelain", "--no-textconv", "--", fileName);
+        return GitFacts.own("blame", "--porcelain", "--no-textconv", "--", fileName);
     }
 
     /**
@@ -144,9 +144,12 @@ public final class LineBlame {
         if (root == null) {
             return null; // not in a repository: decided on disk, no process
         }
-        if (!trusted.test(root)) {
+        if (!trusted.test(dir)) {
             // git reads the repository's own config, which can name programs
             // to run; nothing is spawned in a folder nobody has trusted (3.5.7).
+            // Asked about the folder git is STARTED in, the file's own: git
+            // decides from there which repository it uses, and the rule asks
+            // git (3.15.0; it was asked about the root a walk up the tree found).
             // Silent: the status line's git chip says why and offers the question.
             return null;
         }

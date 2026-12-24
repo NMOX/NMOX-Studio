@@ -150,6 +150,7 @@ class ProbesSayTheyWaitTest {
     @Test
     @DisplayName("the git device in a repository nobody trusted says it waits, not that there is no repository")
     void theGitDeviceSaysItWaits() throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         Path dir = Files.createDirectory(tmp.resolve("repo"));
         Files.createDirectory(dir.resolve(".git"));
         CommandProbe.gitTrusted = d -> false;
@@ -168,6 +169,7 @@ class ProbesSayTheyWaitTest {
     @Test
     @DisplayName("when the grant arrives and the project is announced again, the probe that waited runs")
     void theProbeRunsOnceTrusted() throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         Path dir = Files.createDirectory(tmp.resolve("repo"));
         Files.createDirectory(dir.resolve(".git"));
         CommandProbe.gitTrusted = d -> false;
@@ -178,6 +180,7 @@ class ProbesSayTheyWaitTest {
             rack.addDevice(git);
             assertThat(faceplate(git, "WAITS FOR TRUST")).contains("WAITS FOR TRUST");
 
+            org.nmox.studio.rack.service.WorkspaceTrust.trust(dir.toFile());
             CommandProbe.gitTrusted = d -> true;
             rack.reannounceProject();
 

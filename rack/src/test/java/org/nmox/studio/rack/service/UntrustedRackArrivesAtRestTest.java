@@ -158,6 +158,7 @@ class UntrustedRackArrivesAtRestTest {
     @Test
     @DisplayName("the default question is Workspace Trust's own: a fresh folder is not trusted")
     void theDefaultIsWorkspaceTrust(@TempDir Path tmp) throws Exception {
+        WorkspaceTrust.clearForTest(); // nobody trusted anything: not the temporary folder either
         Path proj = Files.createDirectory(tmp.resolve("clone"));
         Files.writeString(proj.resolve(RackIO.DEFAULT_FILENAME), RUNNING_CLOCK, StandardCharsets.UTF_8);
         // no seam: whatever RackService asks by default is asked here

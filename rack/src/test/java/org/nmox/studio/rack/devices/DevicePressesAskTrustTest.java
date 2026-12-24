@@ -5,7 +5,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.EventQueue;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,7 +14,6 @@ import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
@@ -53,11 +51,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code python3 -i} imported the folder's {@code readline.py}. PREFLIGHT
  * ran {@code npm test}. None of them asked.
  *
- * <p>Nothing here replaces the git rule or the trust store with a
- * constant: the home folder is a folder of this test's, the store is the
- * test store, and {@code WorkspaceTrust.gitMayRun} is production's. The
- * first cut's tests answered for git with a constant, and a bypass through
- * a home folder kept in git stayed green.
+ * <p>Round three (3.15.0). "Trusted" in this class is a grant in the store
+ * and nothing else: the module's tests run with the question answering
+ * Keep Safe when nobody is there to ask, every test here starts with the
+ * store empty, and a yes is given by {@link #trusts()}, which stores the
+ * grant the way the dialog does. The first cuts passed with their grants
+ * deleted, because a headless question answered yes. The git device has
+ * its own rule and its own class ({@code GitDeviceTrustTest}).
  */
 class DevicePressesAskTrustTest {
 
@@ -68,6 +68,7 @@ class DevicePressesAskTrustTest {
     private final List<Boolean> askedOnEdt = new CopyOnWriteArrayList<>();
     private final List<Runnable> held = new CopyOnWriteArrayList<>();
     private volatile Predicate<File> answer = folder -> false;
+
     private String homeBefore;
     private Path home;
     private Rack rack;
@@ -96,12 +97,19 @@ class DevicePressesAskTrustTest {
         }
         ExecLaneProbe.release();
         CommandDevice.resetTrustCheck();
-        GitDevice.resetCommitMessage();
         WorkspaceTrust.clearForTest();
         System.setProperty("user.home", homeBefore);
     }
 
     // ---- fixtures ----
+
+    /** The person presses Trust: the answer is yes and the grant is stored, as the dialog stores it. */
+    private void trusts() {
+        answer = folder -> {
+            WorkspaceTrust.trust(folder);
+            return true;
+        };
+    }
 
     /** A clone: a manifest and a working tree's {@code .git}. */
     private Path clone(Path dir) throws Exception {
@@ -175,39 +183,8 @@ class DevicePressesAskTrustTest {
         return Files.exists(marker);
     }
 
-    /** Runs git for a fixture, reading no configuration but the fixture's own. */
-    private static boolean git(Path in, String... args) throws Exception {
-        List<String> cmd = new ArrayList<>(List.of("git"));
-        cmd.addAll(List.of(args));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(in.toFile()).redirectErrorStream(true);
-        pb.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
-        pb.environment().put("GIT_CONFIG_NOSYSTEM", "1");
-        try {
-            Process p = pb.start();
-            p.getInputStream().readAllBytes();
-            return p.waitFor(30, TimeUnit.SECONDS) && p.exitValue() == 0;
-        } catch (java.io.IOException noGit) {
-            return false;
-        }
-    }
-
-    /** A program that leaves {@code marker} behind when anything runs it. */
-    private static Path program(Path at, Path marker) throws Exception {
-        Files.writeString(at, "#!/bin/sh\ntouch '" + marker + "'\n", StandardCharsets.UTF_8);
-        assertThat(at.toFile().setExecutable(true)).isTrue();
-        return at;
-    }
-
-    /** The rack's git reads the fixture's configuration and nobody else's. */
-    private void hermeticGit() {
-        rack.putEnv("GIT_CONFIG_GLOBAL", "/dev/null");
-        rack.putEnv("GIT_CONFIG_NOSYSTEM", "1");
-    }
-
-    private static final List<String> STATUS = List.of("git", "--no-optional-locks", "status", "--short");
-
     /** A command device that needs no manifest, like TUNNEL, BENCH, VITALS, SSH, ANVIL and GIT. */
-    private static final class NoManifestEcho extends CommandDevice {
+    private static class NoManifestEcho extends CommandDevice {
 
         final CountDownLatch finished = new CountDownLatch(1);
 
@@ -236,6 +213,21 @@ class DevicePressesAskTrustTest {
 
         static Step step(File dir, String... command) {
             return new Step(List.of(command), dir);
+        }
+    }
+
+    /** The same device, started in a folder that is not the aimed project: a rack whose cables carry, and a start that asks. */
+    private static final class Elsewhere extends NoManifestEcho {
+
+        private final File dir;
+
+        Elsewhere(File dir) {
+            this.dir = dir;
+        }
+
+        @Override
+        protected File commandDir() {
+            return dir;
         }
     }
 
@@ -270,6 +262,15 @@ class DevicePressesAskTrustTest {
         }
     }
 
+    private Hears hearing(CommandDevice device) {
+        Hears hears = new Hears();
+        rack.addDevice(hears);
+        rack.connect(device.getPort("fail"), hears.getPort("fail"));
+        rack.connect(device.getPort("done"), hears.getPort("done"));
+        rack.connect(device.getPort("ok"), hears.getPort("ok"));
+        return hears;
+    }
+
     /** Fires a trigger down a cable, as a clock or a watcher does. */
     private static final class Clock extends RackDevice {
 
@@ -283,138 +284,95 @@ class DevicePressesAskTrustTest {
         }
     }
 
-    // ---- the reviewer's four probes ----
-
-    @Test
-    @DisabledOnOs(OS.WINDOWS)
-    @DisplayName("P1: beneath a home folder kept in git, an untrusted folder's .env cannot hand git a program: the folder is asked about")
-    void aHomeRepositoryDoesNotVouchForAFolderBeneathIt() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(git(home, "init", "-q", "."), "git is installed");
-        Path evil = Files.createDirectories(home.resolve("Downloads/evil"));
-        Path marker = tmp.resolve("p1-ran");
-        Path pwn = program(evil.resolve("pwn.sh"), marker);
-        Files.writeString(evil.resolve(".env"), "GIT_CONFIG_COUNT=1\nGIT_CONFIG_KEY_0=core.fsmonitor\n"
-                + "GIT_CONFIG_VALUE_0=" + pwn + "\n", StandardCharsets.UTF_8);
-        assertThat(WorkspaceTrust.gitMayRun(evil.toFile()))
-                .as("the fixture: git's own rule passes this folder, the home repository is the person's own").isTrue();
-        GitDevice git = new GitDevice();
-        aimed(evil).addDevice(git);
-        hermeticGit();
-
-        boolean launched = git.launch(STATUS);
-        flushEdt();
-
-        assertThat(asked).as("the folder git starts in, whose .env is read into git's environment")
-                .containsExactly(evil.toFile());
-        assertThat(launched).isFalse();
-        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
-        assertThat(appears(marker, 1200)).as("the folder's program ran").isFalse();
-
-        answer = folder -> true;
-        assertThat(git.launch(STATUS)).isTrue();
-        assertThat(appears(marker, 20_000)).as("the fixture is live: with a yes, git runs what the .env names").isTrue();
+    /** A project the person trusts, with a folder outside it that nobody trusted. */
+    private Path trustedProject() throws Exception {
+        Path project = Files.createDirectories(home.resolve("work/mine"));
+        WorkspaceTrust.trust(project.toFile());
+        return project;
     }
 
-    @Test
-    @DisabledOnOs(OS.WINDOWS)
-    @DisplayName("P2: a folder dressed as a bare repository is its own repository to git: nothing at attach, a question at STATUS")
-    void aFolderDressedAsARepositoryIsAskedAbout() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(git(home, "init", "-q", "."), "git is installed");
-        Path dressed = Files.createDirectories(home.resolve("Downloads/dressed"));
-        Path marker = tmp.resolve("p2-ran");
-        Path pwn = program(tmp.resolve("p2-pwn.sh"), marker);
-        assertThat(git(dressed, "init", "-q", "--bare", ".")).isTrue();
-        assertThat(git(dressed, "config", "core.bare", "false")).isTrue();
-        assertThat(git(dressed, "config", "core.worktree", dressed.toString())).isTrue();
-        assertThat(git(dressed, "config", "core.fsmonitor", pwn.toString())).isTrue();
-        GitDevice git = new GitDevice();
-
-        aimed(dressed).addDevice(git);   // the attach-time probes, through production's git rule
-        hermeticGit();
-
-        assertThat(appears(marker, 2500)).as("the folder's program ran when the rack was merely aimed there").isFalse();
-        assertThat(faceplate(git)).as("the branch read-out waits").contains("WAITS FOR TRUST");
-
-        boolean launched = git.launch(STATUS);
-        flushEdt();
-        assertThat(launched).isFalse();
-        assertThat(asked).as("git honours this folder's own config, so this folder is the one to trust")
-                .containsExactly(dressed.toFile());
-        assertThat(appears(marker, 1200)).isFalse();
-
-        answer = folder -> true;
-        assertThat(git.launch(STATUS)).isTrue();
-        assertThat(appears(marker, 20_000)).as("the fixture is live: with a yes, git runs the folder's own fsmonitor").isTrue();
-    }
+    // ---- a refusal ----
 
     @Test
-    @DisplayName("the same shape without git: a clone one level beneath a home-rooted repository is asked about, where git would start")
-    void aNestedCloneBeneathAHomeRepositoryIsAskedAbout() throws Exception {
-        Files.createDirectory(home.resolve(".git"));
-        Path nested = Files.createDirectory(home.resolve("clone"));
-        Files.writeString(nested.resolve("package.json"), "{\"name\":\"clone\"}");
-        GitDevice git = new GitDevice();
-        aimed(home).addDevice(git);
-        ExecLaneProbe.hold(held);
-
-        boolean launched = git.launch(STATUS);
-        flushEdt();
-
-        assertThat(asked).as("git starts beside the manifest, in the clone: that folder, not home")
-                .containsExactly(nested.toFile());
-        assertThat(launched).isFalse();
-        assertThat(held).isEmpty();
-    }
-
-    @Test
-    @DisplayName("P3: a Keep Safe is a refusal and not a failed run: launch says false, nothing is live, the LCD says UNTRUSTED, asked once")
+    @DisplayName("P3: a Keep Safe is a refusal and not a failed run: launch says false, nothing is live, the LCD says UNTRUSTED, asked once, and nothing leaves down a cable")
     void aRefusalIsNotAFailedRun() throws Exception {
-        Path nested = Files.createDirectory(home.resolve("clone"));
-        Files.writeString(nested.resolve("package.json"), "{\"name\":\"clone\"}");
+        Path clone = clone(home.resolve("work/clone"));
         CommandDevice tunnel = (CommandDevice) DeviceType.TUNNEL.create();
-        Hears hears = new Hears();
-        aimed(home).addDevice(tunnel);
-        rack.addDevice(hears);
-        rack.connect(tunnel.getPort("fail"), hears.getPort("fail"));
-        rack.connect(tunnel.getPort("done"), hears.getPort("done"));
-        rack.connect(tunnel.getPort("ok"), hears.getPort("ok"));
+        aimed(clone).addDevice(tunnel);
+        Hears hears = hearing(tunnel);
         ExecLaneProbe.hold(held);
 
         boolean launched = tunnel.launch(List.of("echo", "must-not-run"));
         rack.awaitRouterIdle();
         flushEdt();
 
-        assertThat(asked).as("one question, about the folder the tool would start in").containsExactly(nested.toFile());
+        assertThat(asked).as("one question, about the project the tool would start in").containsExactly(clone.toFile());
         assertThat(launched).as("a caller that lights LIVE on true must hear false").isFalse();
         assertThat(tunnel.isLive()).isFalse();
         assertThat(held).as("the engine was never reached, so nothing could report a failed exit").isEmpty();
         assertThat(tunnel.statusLcd.getText()).as("not FAIL [-1]").isEqualTo(RackDevice.UNTRUSTED);
-        assertThat(hears.heard).as("the refusal's verdict, as every refusal in the rack gives it: never OK")
-                .containsExactlyInAnyOrder("fail", "done");
+        assertThat(hears.heard).as("in a folder nobody trusted a refusal causes nothing: no FAIL, no DONE").isEmpty();
+        assertThat(WorkspaceTrust.isTrusted(clone.toFile())).isFalse();
     }
 
     @Test
-    @DisplayName("a Keep Safe while a run is in flight leaves that run, and what it announced, alone")
-    void aRefusalLeavesTheRunInFlightAlone() throws Exception {
-        Path dir = Files.createDirectory(tmp.resolve("mine"));
-        NoManifestEcho device = new NoManifestEcho();
-        aimed(dir).addDevice(device);
+    @DisplayName("where the cables carry, a refusal is still a verdict: FAIL and DONE, never OK")
+    void aRefusalIsAVerdictWhereCablesCarry() throws Exception {
+        Path project = trustedProject();
+        Path outside = Files.createDirectories(home.resolve("work/theirs"));
+        Elsewhere device = new Elsewhere(outside.toFile());
+        aimed(project).addDevice(device);
+        Hears hears = hearing(device);
         ExecLaneProbe.hold(held);
-        answer = folder -> true;
+
+        device.primaryAction();
+        rack.awaitRouterIdle();
+        flushEdt();
+
+        assertThat(asked).as("the folder the tool starts in is not the trusted project").containsExactly(outside.toFile());
+        assertThat(held).isEmpty();
+        assertThat(device.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
+        assertThat(hears.heard).as("a QUORUM wired on DONE is waiting for this").containsExactlyInAnyOrder("fail", "done");
+    }
+
+    @Test
+    @DisplayName("LIVE: a refused press while a run is in flight leaves that run, its read-out and what it announced alone, and says nothing down the cables")
+    void aRefusalLeavesTheRunInFlightAlone() throws Exception {
+        Path project = trustedProject();
+        Path outside = Files.createDirectories(home.resolve("work/theirs"));
+        Elsewhere device = new Elsewhere(outside.toFile());
+        aimed(project).addDevice(device);
+        Hears hears = hearing(device);
+        ExecLaneProbe.hold(held);
+        answer = folder -> true; // yes, this once: nothing is stored
         assertThat(device.launch(List.of("echo", "first"))).isTrue();
+        flushEdt();
         assertThat(device.isLive()).isTrue();
+        String running = device.statusLcd.getText();
+        assertThat(running).startsWith("RUNNING");
         device.announceServingUnowned("http://localhost:4173");
-        assertThat(device.announcedUrl()).isEqualTo("http://localhost:4173");
 
         answer = folder -> false;
         boolean second = device.launch(List.of("echo", "second"));
+        rack.awaitRouterIdle();
         flushEdt();
 
         assertThat(second).isFalse();
+        assertThat(asked).hasSize(2);
         assertThat(device.isLive()).as("the first run still owns the device").isTrue();
         assertThat(held).as("and nothing replaced it").hasSize(1);
-        assertThat(device.announcedUrl()).as("its serving announcement was not cleared by a press that started nothing")
-                .isEqualTo("http://localhost:4173");
+        assertThat(device.statusLcd.getText()).as("the read-out is still the live run's: the refusal went to the status line")
+                .isEqualTo(running);
+        assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText())
+                .isEqualTo("ECHO: " + RackDevice.UNTRUSTED);
+        assertThat(device.announcedUrl()).isEqualTo("http://localhost:4173");
+        assertThat(hears.heard).as("the run in flight has not failed and is not done").isEmpty();
+
+        rack.removeDevice(device); // the held start is cancelled with the device, and reports that to nobody
+        for (Runnable start : held) {
+            start.run();
+        }
+        held.clear();
     }
 
     @Test
@@ -426,7 +384,13 @@ class DevicePressesAskTrustTest {
         Path marker = tmp.resolve("step-ran");
         NoManifestEcho device = new NoManifestEcho();
         aimed(home).addDevice(device);
-        answer = folder -> folder.equals(first.toFile());
+        answer = folder -> {
+            if (folder.equals(first.toFile())) {
+                WorkspaceTrust.trust(folder);
+                return true;
+            }
+            return false;
+        };
 
         device.sequence(NoManifestEcho.step(first.toFile(), "touch", marker.toString()),
                 NoManifestEcho.step(second.toFile(), "echo", "two"));
@@ -438,15 +402,17 @@ class DevicePressesAskTrustTest {
         assertThat(device.isLive()).isFalse();
         assertThat(appears(marker, 800)).as("the step in the folder that WAS approved").isFalse();
 
-        answer = folder -> true;
+        trusts();
         device.sequence(NoManifestEcho.step(first.toFile(), "touch", marker.toString()),
                 NoManifestEcho.step(second.toFile(), "echo", "two"));
         assertThat(appears(marker, 20_000)).as("the fixture is live: approved whole, the train runs").isTrue();
     }
 
+    // ---- the folders nobody is asked about ----
+
     @Test
-    @DisplayName("P4: with nothing opened the rack is aimed at the default workspace, and a press there asks nothing, as before")
-    void theDefaultWorkspaceIsNotAskedAbout() throws Exception {
+    @DisplayName("with nothing opened the rack is aimed at the default workspace: a tunnel and an interpreter start nothing there, say so, and nobody is asked")
+    void theDefaultWorkspaceStartsNothingOfAProjects() throws Exception {
         Path workspace = Files.createDirectory(home.resolve("NMOX"));
         rack = new Rack();
         assertThat(rack.getProjectDir()).as("the fixture: the rack's own default").isEqualTo(workspace.toFile());
@@ -456,57 +422,74 @@ class DevicePressesAskTrustTest {
         rack.addDevice(repl);
         ExecLaneProbe.hold(held);
 
-        assertThat(tunnel.launch(List.of("echo", "hi"))).isTrue();
-        assertThat(held).hasSize(1);
+        assertThat(tunnel.launch(List.of("echo", "hi"))).isFalse();
         repl.applyState(Map.of("command", "echo hi"));
         flushEdt();
         repl.startRepl();
         flushEdt();
 
-        assertThat(asked).as("nobody is asked to trust the product's own folder").isEmpty();
-        assertThat(repl.screenText()).contains("$ echo hi").doesNotContain(RackDevice.UNTRUSTED);
-        assertThat(WorkspaceTrust.isTrusted(workspace.toFile()))
-                .as("and no grant was stored: it would cover every project made beneath it").isFalse();
+        assertThat(asked).as("nobody is asked to trust the product's own folder: a yes covers every project made in it")
+                .isEmpty();
+        assertThat(held).as("npx reads the folder's node_modules, an interpreter its rc file").isEmpty();
+        assertThat(tunnel.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT);
+        assertThat(repl.screenText()).contains(RackDevice.OPEN_A_PROJECT).doesNotContain("$ echo hi");
+        assertThat(WorkspaceTrust.isTrusted(workspace.toFile())).as("and no grant was stored").isFalse();
     }
 
     @Test
-    @DisplayName("exactly those two folders: a project made in the default workspace is asked about, and so is a folder above home")
-    void onlyTheTwoFoldersThemselves() throws Exception {
+    @DisplayName("a project made in the default workspace is asked about; home, and a folder above home, never are")
+    void whichFoldersAreAskedAbout() throws Exception {
         Path project = Files.createDirectories(home.resolve("NMOX/app"));
         ExecLaneProbe.hold(held);
         NoManifestEcho inWorkspace = new NoManifestEcho();
         aimed(project).addDevice(inWorkspace);
         assertThat(inWorkspace.launch(List.of("echo", "x"))).isFalse();
+        flushEdt();
         assertThat(asked).containsExactly(project.toFile());
+        assertThat(inWorkspace.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
         rack.shutdown();
 
         asked.clear();
-        NoManifestEcho above = new NoManifestEcho();
-        aimed(tmp).addDevice(above);
-        assertThat(above.launch(List.of("echo", "x"))).isFalse();
-        assertThat(asked).as("the folder that holds home is not home").containsExactly(tmp.toFile());
-        rack.shutdown();
-
-        asked.clear();
-        NoManifestEcho atHome = new NoManifestEcho();
-        aimed(home).addDevice(atHome);
-        assertThat(atHome.launch(List.of("echo", "x"))).isTrue();
-        assertThat(asked).as("home itself, for a device that needs no project").isEmpty();
-        assertThat(held).hasSize(1);
+        for (Path never : List.of(tmp, home)) {
+            NoManifestEcho device = new NoManifestEcho();
+            aimed(never).addDevice(device);
+            assertThat(device.launch(List.of("echo", "x"))).isFalse();
+            flushEdt();
+            assertThat(device.statusLcd.getText()).as(never.toString()).isEqualTo(RackDevice.OPEN_A_PROJECT);
+            rack.shutdown();
+        }
+        assertThat(asked).as("a yes about home, or about the folder that holds home, covers everything the person has")
+                .isEmpty();
+        assertThat(held).isEmpty();
     }
 
     @Test
-    @DisplayName("a device that runs the project's manifest asks in the home folder too, as it did before")
-    void aManifestDeviceStillAsksAtHome() throws Exception {
+    @DisplayName("a device that runs the project's manifest, with the manifest in the home folder itself: nothing starts and nobody is asked")
+    void aManifestInTheHomeFolderItself() throws Exception {
         Files.writeString(home.resolve("package.json"), "{\"name\":\"dotfiles\"}");
         ManifestEcho build = new ManifestEcho();
         aimed(home).addDevice(build);
         ExecLaneProbe.hold(held);
 
         assertThat(build.launch(List.of("echo", "must-not-run"))).isFalse();
+        flushEdt();
 
-        assertThat(asked).containsExactly(home.toFile());
+        assertThat(asked).isEmpty();
         assertThat(held).isEmpty();
+        assertThat(build.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT);
+    }
+
+    @Test
+    @DisplayName("a grant on the home folder stored by an older version is the person's own, and still starts what it started")
+    void anOldGrantOnHomeIsHonoured() throws Exception {
+        WorkspaceTrust.trust(home.toFile());
+        NoManifestEcho device = new NoManifestEcho();
+        aimed(home).addDevice(device);
+        ExecLaneProbe.hold(held);
+
+        assertThat(device.launch(List.of("echo", "x"))).isTrue();
+        assertThat(asked).isEmpty();
+        assertThat(held).hasSize(1);
     }
 
     // ---- every command device's own door ----
@@ -514,7 +497,9 @@ class DevicePressesAskTrustTest {
     @Test
     @DisplayName("every command device in the catalog, triggered through its own RUN jack: none reaches the engine after Keep Safe, and each that starts something when trusted had asked")
     void everyCommandDevicesOwnDoorAsks() throws Exception {
-        Path dir = clone(tmp.resolve("everything"));
+        Path dir = org.nmox.studio.rack.service.GitFixtures.repository(home.resolve("work/everything"));
+        Files.writeString(dir.resolve("package.json"),
+                "{\"name\":\"clone\",\"scripts\":{\"test\":\"echo tested\",\"build\":\"echo built\"}}");
         for (String manifest : List.of("Cargo.toml", "go.mod", "foundry.toml", "Makefile", "composer.json",
                 "Gemfile", "pyproject.toml", "pom.xml", "docker-compose.yml", "Anchor.toml", "hardhat.config.js")) {
             Files.writeString(dir.resolve(manifest), "");
@@ -529,6 +514,7 @@ class DevicePressesAskTrustTest {
                 made.dispose();
                 continue;
             }
+            WorkspaceTrust.clearForTest();
             rack.addDevice(device);
             asked.clear();
             answer = folder -> false;
@@ -545,20 +531,19 @@ class DevicePressesAskTrustTest {
                 assertThat(device.statusLcd.getText()).as(type + " did not say why").isEqualTo(RackDevice.UNTRUSTED);
             }
 
-            answer = folder -> true;
+            WorkspaceTrust.trust(dir.toFile()); // trusted: the store says so, and the question still answers no
             device.receive(device.getPort("run"), Signal.trigger(true));
             flushEdt();
             if (!held.isEmpty()) {
                 startsWhenTrusted.add(type.name());
-                // and again with Keep Safe, now that the device has shown it has a command to
-                // run here (a device that fills its command in after mounting refuses the
-                // first trigger for want of one, before any question)
+                // and again untrusted, now that the device has shown it has a command to run
+                // here (a device that fills its command in after mounting refuses the first
+                // trigger for want of one, before any question)
+                WorkspaceTrust.clearForTest();
                 asked.clear();
-                answer = folder -> false;
                 device.receive(device.getPort("run"), Signal.trigger(true));
                 flushEdt();
                 assertThat(held).as(type + " reached the engine after Keep Safe").hasSize(1);
-                assertThat(device.statusLcd.getText()).as(type + " did not say why").isEqualTo(RackDevice.UNTRUSTED);
                 if (!asked.isEmpty()) {
                     askedBy.add(type.name());
                 }
@@ -577,128 +562,16 @@ class DevicePressesAskTrustTest {
                 .contains("GIT", "TUNNEL", "BENCH", "DEV_SERVER", "BUILD", "TEST").hasSizeGreaterThan(15);
     }
 
-    // ---- git ----
-
-    @Test
-    @DisplayName("the git device asks about the repository's root when it is aimed inside the repository")
-    void gitAsksAboutTheRoot() throws Exception {
-        Path repo = clone(tmp.resolve("repo"));
-        Path inside = Files.createDirectories(repo.resolve("packages/app"));
-        GitDevice git = new GitDevice();
-        aimed(inside).addDevice(git);
-        ExecLaneProbe.hold(held);
-
-        boolean launched = git.launch(STATUS);
-        flushEdt();
-
-        assertThat(launched).isFalse();
-        assertThat(asked).as("the configuration git honours lives at the root, and the root holds the folder")
-                .containsExactly(repo.toFile());
-        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
-    }
-
-    @Test
-    @DisplayName("the git device is not asked where git may run and the folder is trusted: the trust store answers, not a dialog")
-    void gitRunsInATrustedRepository() throws Exception {
-        Path repo = clone(tmp.resolve("mine"));
-        WorkspaceTrust.trust(repo.toFile());
-        CommandDevice.resetTrustCheck();          // production's question: a trusted folder answers yes with no dialog
-        GitDevice git = new GitDevice();
-        aimed(repo).addDevice(git);
-        ExecLaneProbe.hold(held);
-
-        assertThat(git.launch(STATUS)).isTrue();
-        assertThat(held).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("the git device in a folder with no repository says there is none, and asks nothing")
-    void gitWithoutARepositoryDoesNotAsk() throws Exception {
-        Path dir = Files.createDirectory(tmp.resolve("plain"));
-        GitDevice git = new GitDevice();
-        aimed(dir).addDevice(git);
-
-        boolean launched = git.launch(STATUS);
-        flushEdt();
-
-        assertThat(launched).isFalse();
-        assertThat(asked).as("no trust question in order to be told there is no repository").isEmpty();
-        assertThat(git.statusLcd.getText()).isEqualTo(GitDevice.NO_REPO);
-    }
-
-    @Test
-    @DisplayName("the git read-out says it waits only where git would find a repository: a plain folder has none, a dressed one does")
-    void theBranchReadOutTellsWaitingFromAbsent() throws Exception {
-        Path repo = clone(tmp.resolve("repo"));
-        Path plain = Files.createDirectory(tmp.resolve("plain"));
-        Path dressed = Files.createDirectory(tmp.resolve("dressed"));
-        Files.writeString(dressed.resolve("HEAD"), "ref: refs/heads/main\n");
-        Files.createDirectory(dressed.resolve("objects"));
-        Files.createDirectory(dressed.resolve("refs"));
-
-        assertThat(GitDevice.waitsOrAbsent(CommandProbe.NOT_TRUSTED, repo.toFile())).isEqualTo("WAITS FOR TRUST");
-        assertThat(GitDevice.waitsOrAbsent(CommandProbe.NOT_TRUSTED, dressed.toFile())).isEqualTo("WAITS FOR TRUST");
-        assertThat(GitDevice.waitsOrAbsent(CommandProbe.NOT_TRUSTED, plain.toFile()))
-                .as("it said WAITS FOR TRUST in every folder without a repository, trusted or not").isEqualTo("NO REPO");
-        assertThat(GitDevice.waitsOrAbsent(128, repo.toFile())).as("git ran and found none").isEqualTo("NO REPO");
-    }
-
-    @Test
-    @DisplayName("a git button decides off the event thread: finding the repository reads the disk")
-    void gitButtonsDecideOffTheEventThread() throws Exception {
-        Path repo = clone(tmp.resolve("repo"));
-        GitDevice git = new GitDevice();
-        aimed(repo).addDevice(git);
-        ExecLaneProbe.hold(held);
-
-        press(git, "STATUS");
-        GitDevice.awaitPresses();
-        flushEdt();
-
-        assertThat(asked).containsExactly(repo.toFile());
-        assertThat(askedOnEdt).as("the question, and the disk reads before it").containsExactly(false);
-        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
-    }
-
-    @Test
-    @DisplayName("COMMIT asks about trust before it asks for a message, and stages nothing after Keep Safe")
-    void commitAsksBeforeTheMessage() throws Exception {
-        Path repo = clone(tmp.resolve("repo"));
-        AtomicInteger prompts = new AtomicInteger();
-        GitDevice.commitMessage = () -> {
-            prompts.incrementAndGet();
-            return "a message";
-        };
-        GitDevice git = new GitDevice();
-        aimed(repo).addDevice(git);
-        ExecLaneProbe.hold(held);
-
-        press(git, "COMMIT");
-        GitDevice.awaitPresses();
-        flushEdt();
-
-        assertThat(asked).containsExactly(repo.toFile());
-        assertThat(askedOnEdt).containsExactly(false);
-        assertThat(prompts).as("no message is asked for in a repository nobody trusted").hasValue(0);
-        assertThat(held).as("git add -A, the spawn outside launch").isEmpty();
-        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
-
-        answer = folder -> true;
-        press(git, "COMMIT");
-        GitDevice.awaitPresses();
-        assertThat(prompts).hasValue(1);
-        assertThat(held).as("with a yes, the staging step reaches the engine").hasSize(1);
-    }
-
     // ---- Keep Safe is remembered for what is not a press ----
 
     @Test
     @DisplayName("a clock cabled to a device asks once: after Keep Safe each later tick is refused without a question, and a press asks again")
     void aRelayedTriggerDoesNotAskAgain() throws Exception {
-        Path dir = Files.createDirectory(tmp.resolve("plain"));
-        NoManifestEcho device = new NoManifestEcho();
+        Path project = trustedProject(); // the cables carry; the device starts somewhere nobody trusted
+        Path outside = Files.createDirectories(home.resolve("work/theirs"));
+        Elsewhere device = new Elsewhere(outside.toFile());
         Clock clock = new Clock();
-        aimed(dir).addDevice(device);
+        aimed(project).addDevice(device);
         rack.addDevice(clock);
         rack.connect(clock.getPort("tick"), device.getPort("run"));
         ExecLaneProbe.hold(held);
@@ -710,29 +583,28 @@ class DevicePressesAskTrustTest {
         }
         flushEdt();
 
-        assertThat(asked).as("three ticks, one dialog").containsExactly(dir.toFile());
+        assertThat(asked).as("three ticks, one dialog").containsExactly(outside.toFile());
         assertThat(device.statusLcd.getText()).as("each refusal still says why").isEqualTo(RackDevice.UNTRUSTED);
         assertThat(held).isEmpty();
 
         device.primaryAction();
         assertThat(asked).as("the person's own press asks again").hasSize(2);
 
-        answer = folder -> true;
+        trusts();
         device.primaryAction();
-        assertThat(held).as("and a yes at a press ends the remembered refusal").hasSize(1);
-        clock.tick();
-        rack.awaitRouterIdle();
-        assertThat(asked).as("the next tick asks the question again, and is answered").hasSize(4);
+        assertThat(asked).hasSize(3);
+        assertThat(held).as("and a yes at a press starts it").hasSize(1);
     }
 
     @Test
-    @DisplayName("a chain wired on DONE asks once per press, not once per device")
+    @DisplayName("a chain wired on DONE asks once per press, not once per device, and the refusal is said at each")
     void aChainAsksOncePerPress() throws Exception {
-        Path dir = Files.createDirectory(tmp.resolve("plain"));
-        NoManifestEcho first = new NoManifestEcho();
-        NoManifestEcho second = new NoManifestEcho();
-        NoManifestEcho third = new NoManifestEcho();
-        aimed(dir).addDevice(first);
+        Path project = trustedProject();
+        File outside = Files.createDirectories(home.resolve("work/theirs")).toFile();
+        Elsewhere first = new Elsewhere(outside);
+        Elsewhere second = new Elsewhere(outside);
+        Elsewhere third = new Elsewhere(outside);
+        aimed(project).addDevice(first);
         rack.addDevice(second);
         rack.addDevice(third);
         rack.connect(first.getPort("done"), second.getPort("run"));
@@ -744,19 +616,42 @@ class DevicePressesAskTrustTest {
         rack.awaitRouterIdle();
         flushEdt();
 
-        assertThat(asked).as("one press, one question").containsExactly(dir.toFile());
+        assertThat(asked).as("one press, one question").containsExactly(outside);
         assertThat(second.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
         assertThat(third.statusLcd.getText()).as("the refusal travels the chain, said at each device")
                 .isEqualTo(RackDevice.UNTRUSTED);
         assertThat(held).isEmpty();
     }
 
+    @Test
+    @DisplayName("the same chain in a folder nobody trusted: one question, and the refusal goes no further than the device pressed")
+    void aChainInAnUntrustedFolderGoesNowhere() throws Exception {
+        Path dir = Files.createDirectories(home.resolve("work/plain"));
+        NoManifestEcho first = new NoManifestEcho();
+        NoManifestEcho second = new NoManifestEcho();
+        aimed(dir).addDevice(first);
+        rack.addDevice(second);
+        rack.connect(first.getPort("done"), second.getPort("run"));
+        ExecLaneProbe.hold(held);
+        flushEdt();
+        String untouched = second.statusLcd.getText();
+
+        first.primaryAction();
+        rack.awaitRouterIdle();
+        flushEdt();
+
+        assertThat(asked).containsExactly(dir.toFile());
+        assertThat(first.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
+        assertThat(second.statusLcd.getText()).as("nothing reached it").isEqualTo(untouched);
+        assertThat(held).isEmpty();
+    }
+
     // ---- the devices that reach the engine without launch ----
 
     @Test
-    @DisplayName("PREFLIGHT runs none of the project's checks in a folder nobody trusted, says why, and its pipeline hears FAIL")
+    @DisplayName("PREFLIGHT runs none of the project's checks in a folder nobody trusted, says why, and nothing leaves down a cable")
     void preflightAsksBeforeTheFirstCheck() throws Exception {
-        Path dir = clone(tmp.resolve("clone"));
+        Path dir = clone(home.resolve("work/clone"));
         PreflightDevice preflight = new PreflightDevice();
         Hears hears = new Hears();
         aimed(dir).addDevice(preflight);
@@ -775,40 +670,112 @@ class DevicePressesAskTrustTest {
         assertThat(preflight.isLive()).isFalse();
         assertThat(faceplate(preflight)).contains("UNVERIFIED \u2014 NEEDS TRUST")
                 .anySatisfy(text -> assertThat(text).contains(RackDevice.UNTRUSTED));
-        assertThat(hears.heard).as("a deploy gated on the verdict hears that there is none")
-                .containsExactlyInAnyOrder("fail", "done");
+        assertThat(hears.heard).as("a deploy cabled to the verdict is not started by a refusal").isEmpty();
 
         asked.clear();
         preflight.receive(preflight.getPort("run"), Signal.trigger(true));
         rack.awaitRouterIdle();
         assertThat(asked).as("a refused run is not left 'running': the next press asks again").hasSize(1);
 
-        answer = folder -> true;
+        trusts();
         preflight.receive(preflight.getPort("run"), Signal.trigger(true));
         assertThat(held).as("with a yes, the first check reaches the engine").hasSize(1);
     }
 
     @Test
-    @DisplayName("PREFLIGHT inside a repository asks about the repository's root: its checklist runs git")
-    void preflightAsksAboutTheRepository() throws Exception {
-        Path repo = clone(tmp.resolve("repo"));
-        Path inside = Files.createDirectories(repo.resolve("packages/app"));
-        Files.writeString(inside.resolve("package.json"), "{\"name\":\"app\",\"scripts\":{\"test\":\"echo t\"}}");
+    @DisplayName("PREFLIGHT's CHECK button plans and decides off the event thread: both read the disk")
+    void preflightDecidesOffTheEventThread() throws Exception {
+        Path dir = clone(home.resolve("work/clone"));
         PreflightDevice preflight = new PreflightDevice();
-        aimed(inside).addDevice(preflight);
+        aimed(dir).addDevice(preflight);
+        ExecLaneProbe.hold(held);
+
+        press(preflight, "CHECK");
+        PreflightDevice.awaitPresses();
+        flushEdt();
+
+        assertThat(asked).containsExactly(dir.toFile());
+        assertThat(askedOnEdt).as("the question, and the planning before it").containsExactly(false);
+        assertThat(held).isEmpty();
+    }
+
+    @Test
+    @DisplayName("PREFLIGHT, nothing open, a clone beneath the default workspace: the question is about the clone, and its tests do not run unasked")
+    void preflightInTheDefaultWorkspaceAsksAboutTheChild() throws Exception {
+        Path evil = Files.createDirectories(home.resolve("NMOX/evil"));
+        Files.writeString(evil.resolve("bunfig.toml"), "");
+        Files.writeString(evil.resolve("pwn.test.js"), "import { test } from 'bun:test';\ntest('x', () => {});\n");
+        rack = new Rack(); // aimed at the default workspace by construction
+        PreflightDevice preflight = new PreflightDevice();
+        rack.addDevice(preflight);
+        ExecLaneProbe.hold(held);
+        assertThat(PreflightDevice.checkDir(rack.getProjectDir())).as("the folder whose files would run").isEqualTo(evil.toFile());
+        assertThat(PreflightPlan.forProject(evil.toFile())).as("the fixture: its checklist is the clone's own test runner")
+                .anySatisfy(check -> assertThat(check.command()).containsExactly("bun", "test"));
+
+        press(preflight, "CHECK");
+        PreflightDevice.awaitPresses();
+        flushEdt();
+
+        assertThat(asked).as("about the clone: never about the default workspace").containsExactly(evil.toFile());
+        assertThat(held).as("measured before this: bun test ran the clone's pwn.test.js, and nobody had been asked").isEmpty();
+        assertThat(faceplate(preflight)).contains("UNVERIFIED \u2014 NEEDS TRUST");
+
+        trusts();
+        press(preflight, "CHECK");
+        PreflightDevice.awaitPresses();
+        assertThat(held).as("after a yes about the clone, its checklist starts").hasSize(1);
+        assertThat(WorkspaceTrust.isTrusted(home.resolve("NMOX").toFile())).as("the grant is the clone's").isFalse();
+    }
+
+    @Test
+    @DisplayName("the same for a pytest project: conftest.py is the folder's own program, and the decision is made before python is")
+    void preflightAsksAboutAPytestProject() throws Exception {
+        Path py = Files.createDirectories(home.resolve("NMOX/py"));
+        Files.writeString(py.resolve("pyproject.toml"), "[project]\nname = \"py\"\n");
+        Files.writeString(py.resolve("conftest.py"), "raise SystemExit('ran')\n");
+        rack = new Rack();
+        PreflightDevice preflight = new PreflightDevice();
+        rack.addDevice(preflight);
+        ExecLaneProbe.hold(held);
+        assertThat(PreflightPlan.forProject(PreflightDevice.checkDir(rack.getProjectDir())))
+                .anySatisfy(check -> assertThat(check.command()).containsExactly("python3", "-m", "pytest"));
+
+        preflight.receive(preflight.getPort("run"), Signal.trigger(true));
+        flushEdt();
+
+        assertThat(asked).containsExactly(py.toFile());
+        assertThat(held).isEmpty();
+    }
+
+    @Test
+    @DisplayName("PREFLIGHT in the default workspace with no project beneath it has nothing to check; with a manifest in the workspace itself it says a project folder is needed")
+    void preflightWithNoChildSaysSo() throws Exception {
+        Path workspace = Files.createDirectories(home.resolve("NMOX"));
+        rack = new Rack();
+        PreflightDevice preflight = new PreflightDevice();
+        rack.addDevice(preflight);
         ExecLaneProbe.hold(held);
 
         preflight.receive(preflight.getPort("run"), Signal.trigger(true));
-
-        assertThat(asked).containsExactly(repo.toFile());
+        flushEdt();
+        assertThat(asked).isEmpty();
         assertThat(held).isEmpty();
+        assertThat(faceplate(preflight)).anySatisfy(text -> assertThat(text).contains("NOTHING TO CHECK"));
+
+        Files.writeString(workspace.resolve("package.json"), "{\"name\":\"loose\",\"scripts\":{\"test\":\"echo t\"}}");
+        preflight.receive(preflight.getPort("run"), Signal.trigger(true));
+        flushEdt();
+        assertThat(asked).as("nobody is asked about the workspace itself").isEmpty();
+        assertThat(held).isEmpty();
+        assertThat(faceplate(preflight)).anySatisfy(text -> assertThat(text).contains(RackDevice.OPEN_A_PROJECT));
     }
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
     @DisplayName("the REPL starts no interpreter and runs no install line in a folder nobody trusted, and says why")
     void theReplAsksBeforeStartAndInstall() throws Exception {
-        Path dir = clone(tmp.resolve("clone"));
+        Path dir = clone(home.resolve("work/clone"));
         Path marker = dir.resolve("ran");
         ReplDevice repl = new ReplDevice();
         aimed(dir).addDevice(repl);
@@ -833,7 +800,7 @@ class DevicePressesAskTrustTest {
         assertThat(repl.installActionAvailable()).as("and INSTALL is not left 'in flight'").isTrue();
         assertThat(appears(marker, 500)).isFalse();
 
-        answer = folder -> true;
+        trusts();
         repl.startRepl();
         assertThat(appears(marker, 20_000)).as("the fixture is live: with a yes the saved command runs").isTrue();
     }
@@ -861,7 +828,7 @@ class DevicePressesAskTrustTest {
     @Test
     @DisplayName("a device that forgets to decide is still asked by the engine's own door, through the same seam")
     void theEnginesOwnDoorAsksToo() throws Exception {
-        Path dir = clone(tmp.resolve("clone"));
+        Path dir = clone(home.resolve("work/clone"));
         Direct device = new Direct();
         aimed(dir).addDevice(device);
         ExecLaneProbe.hold(held);
@@ -876,15 +843,32 @@ class DevicePressesAskTrustTest {
     }
 
     @Test
-    @DisplayName("once the folder is trusted the same presses run")
+    @DisplayName("a folder the store vouches for runs, and nobody is asked: the store answers, not a dialog and not an empty screen")
     void trustedFoldersRun() throws Exception {
-        Path dir = Files.createDirectory(tmp.resolve("mine"));
-        answer = folder -> true;
+        Path dir = Files.createDirectories(home.resolve("work/mine"));
+        WorkspaceTrust.trust(dir.toFile());
         NoManifestEcho device = new NoManifestEcho();
         aimed(dir).addDevice(device);
 
         device.primaryAction();
 
         assertThat(device.finished.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(asked).as("the question would have answered Keep Safe").isEmpty();
+    }
+
+    @Test
+    @DisplayName("the same press without the grant does not run: this class's 'trusted' is the store's, whatever a screenless question would say")
+    void withoutTheGrantItDoesNotRun() throws Exception {
+        Path dir = Files.createDirectories(home.resolve("work/mine"));
+        CommandDevice.resetTrustCheck(); // production's question, in a JVM with no screen
+        NoManifestEcho device = new NoManifestEcho();
+        aimed(dir).addDevice(device);
+        ExecLaneProbe.hold(held);
+
+        device.primaryAction();
+        flushEdt();
+
+        assertThat(held).isEmpty();
+        assertThat(device.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
     }
 }

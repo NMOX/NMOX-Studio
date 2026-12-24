@@ -47,6 +47,12 @@ class AsyncExecTest {
             super("test.exec", "EXEC", "", Color.GRAY, 1);
         }
 
+        /** Outside a rack a device is aimed at the home folder, where nothing of a stranger's starts: a project instead. */
+        @Override
+        protected java.io.File projectDir() {
+            return org.nmox.studio.rack.TrustedTempFolders.root();
+        }
+
         void run(List<String> cmd, java.util.function.Consumer<String> onLine,
                 java.util.function.IntConsumer onExit) {
             exec(cmd, onLine, onExit);

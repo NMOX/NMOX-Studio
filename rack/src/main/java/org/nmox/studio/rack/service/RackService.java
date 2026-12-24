@@ -62,7 +62,13 @@ import org.openide.util.lookup.ServiceProvider;
     "# {0} - the patch file's name; {1} - how many cables followed their device; {2} - how many were dropped",
     "RackService_cablesRestored={0}: cables that followed a moved device: {1} \u00b7 cables dropped: {2}",
     "# {0} - the patch file's name; {1} - how many switches were saved on and are off now",
-    "RackService_arrivedAtRest={0}: this folder is not trusted yet, so nothing in its rack was started. Switches left off: {1}. Press one to start it.",
+    "RackService_arrivedAtRest={0}: this folder is not trusted yet. Nothing in its rack was started, and its cables carry nothing until the folder is trusted. Switches left off: {1}.",
+    "# said once per aim in a folder nobody trusted, when a rack with cables arrives or a signal first fails to travel; {0} - the folder's name",
+    "RackService_cablesAtRest={0}: this folder is not trusted yet, so the cables in its rack carry nothing until it is.",
+    "# the home folder or the default workspace: never asked about, never trusted; {0} - the patch file's name; {1} - how many switches were saved on and are off now",
+    "RackService_ownArrivedAtRest={0}: nothing in this rack was started. Switches left off: {1}. Press one to start it.",
+    "# the home folder or the default workspace, and a rack file there that this installation did not write; {0} - the patch file's name",
+    "RackService_cablesAtRestUnsaved={0} was not saved by this copy of NMOX Studio, so the cables in its rack carry nothing. Save the rack to wake them.",
     "# said when the folder is trusted after its rack arrived with switches off; {0} - how many switches were left off and still are",
     "RackService_trustedStillOff=This folder is trusted now. The switches left off in its rack stay off: {0}. Press one to start it."
 })
@@ -95,9 +101,15 @@ public class RackService {
             rack.addListener(new Rack.Listener() {
                 @Override
                 public void projectChanged() {
+                    cablesSaid = false;
                     autoLoadPatch();
                     offerResume();
                     restartManifestPulse();
+                }
+
+                @Override
+                public void cablesAtRest() {
+                    sayCablesAtRest();
                 }
             });
             WorkspaceTrust.addGrantListener(this::onTrustGranted);
@@ -931,6 +943,7 @@ public class RackService {
             return;
         }
         adoptLoaded(patch, cables, outcome.stamp());
+        vouchFor(patch); // changed on disk by something else: the same question again
         statusThatLingers(cables.quiet() ? Bundle.RackService_patchReloaded(patch.getName())
                 : cablesSentence(patch, cables));
         sayArrivedAtRest(patch, off[0]);
@@ -969,15 +982,104 @@ public class RackService {
      * where git's notice already asks). The notice is decided on the patch
      * lane, because deciding it reads the disk.
      */
-    private static void sayArrivedAtRest(File patch, int off) {
-        restedOff = null; // this mount's answer replaces the last one's
+    private void sayArrivedAtRest(File patch, int off) {
+        setRested(null); // this mount's answer replaces the last one's
+        File folder = patch.getAbsoluteFile().getParentFile();
+        boolean own = WorkspaceTrust.isOwnFolder(folder);
         if (off > 0) {
             java.util.logging.Logger.getLogger(RackService.class.getName()).info(
                     "Rack patch " + patch + " mounted at rest: the folder is not trusted; switches left off: " + off);
-            statusThatLingers(Bundle.RackService_arrivedAtRest(patch.getName(), String.valueOf(off)));
-            File folder = patch.getAbsoluteFile().getParentFile();
-            restedOff = new Rested(folder, off);
+            // The home folder and the default workspace are never trusted and
+            // never asked about: "not trusted yet" promised a question there.
+            boolean cablesToo = own && !rack.getCables().isEmpty() && !rack.cablesCarry();
+            // one status line: where both are true both are said in it, the
+            // second sentence would otherwise replace the first
+            statusThatLingers(!own ? Bundle.RackService_arrivedAtRest(patch.getName(), String.valueOf(off))
+                    : Bundle.RackService_ownArrivedAtRest(patch.getName(), String.valueOf(off))
+                    + (cablesToo ? " " + Bundle.RackService_cablesAtRestUnsaved(patch.getName()) : ""));
+            cablesSaid = !own || cablesToo; // that sentence said it
+            setRested(new Rested(folder, off));
             PATCH_RP.post(() -> RackTrustNotice.announce(folder, off, trusted, atRestNotice, RackService::askTrust));
+        }
+        if (!rack.getCables().isEmpty() && !rack.cablesCarry()) {
+            sayCablesAtRest();
+        }
+    }
+
+    /** Whether this aim has been told that its cables are at rest: said once. */
+    private volatile boolean cablesSaid;
+
+    /**
+     * Refusals speak: a signal that did not travel is said, once per aim.
+     * Here when a rack with cables arrives in a folder where they are at
+     * rest, and otherwise at the first signal that does not travel
+     * ({@code Rack.Listener.cablesAtRest}), which is when a cable patched
+     * since then first matters.
+     */
+    private void sayCablesAtRest() {
+        if (cablesSaid) {
+            return;
+        }
+        cablesSaid = true;
+        File folder = rack.getProjectDir();
+        statusThatLingers(WorkspaceTrust.isOwnFolder(folder)
+                ? Bundle.RackService_cablesAtRestUnsaved(RackIO.DEFAULT_FILENAME)
+                : Bundle.RackService_cablesAtRest(folder.getName()));
+    }
+
+    // ---- whose rack is it, in the two folders that are never trusted (3.15.0) ----
+
+    /**
+     * Tells the rack whether what was just read from {@code patch} is the
+     * person's own for {@code Rack.cablesCarry}. Only the home folder and
+     * the default workspace need the answer; everywhere else trust decides.
+     *
+     * <p>How it is told: this copy of the IDE remembers, outside the
+     * folder, a digest of the last rack file it wrote there
+     * ({@link #writePatch}) or read at the person's own Load Patch. A file
+     * with that digest is theirs. Any other is a file somebody put there:
+     * an archive unpacked into the default workspace can carry a
+     * {@code .nmoxrack.json}, and nothing inside a file can prove who wrote
+     * it. Its cables are at rest until the person saves the rack, which
+     * records it. A rack file kept from before 3.15.0 has no record either
+     * and is at rest until its first Save.
+     */
+    private void vouchFor(File patch) {
+        File folder = rack.getProjectDir();
+        rack.setPatchVouched(!WorkspaceTrust.isOwnFolder(folder) || digestOf(patch).equals(recordedDigest(patch)));
+    }
+
+    /** Remembers {@code patch} as it is on disk now as the person's own, if it is in one of the two own folders. */
+    private void recordOwn(File patch) {
+        if (!WorkspaceTrust.isOwnFolder(patch.getAbsoluteFile().getParentFile())) {
+            return;
+        }
+        String digest = digestOf(patch);
+        if (!digest.isEmpty()) {
+            prefs().put(ownPatchKey(patch), digest);
+        }
+    }
+
+    private String recordedDigest(File patch) {
+        return prefs().get(ownPatchKey(patch), "?");
+    }
+
+    /** Where the digest of this copy's own rack file at {@code patch} is kept. */
+    static String ownPatchKey(File patch) {
+        return "ownPatch." + Integer.toHexString(patch.getAbsolutePath().hashCode());
+    }
+
+    /** SHA-256 of the file, bounded like every read of a patch; empty when it cannot be read. */
+    private static String digestOf(File patch) {
+        try {
+            if (patch.length() > RackIO.MAX_PATCH_BYTES) {
+                return "";
+            }
+            byte[] bytes = java.nio.file.Files.readAllBytes(patch.toPath());
+            return java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException ex) {
+            return "";
         }
     }
 
@@ -1031,6 +1133,10 @@ public class RackService {
         }
         restedOff = null;
         return rested;
+    }
+
+    private static synchronized void setRested(Rested rested) {
+        restedOff = rested;
     }
 
     /**
@@ -1136,6 +1242,10 @@ public class RackService {
             if (target.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile())) {
                 long[] now = stampOf(target);
                 noteSynced(target, now[0], now[1]);
+                // the person saved it: in the two folders that are never
+                // trusted, that is what makes a rack file theirs
+                recordOwn(target);
+                rack.setPatchVouched(true);
             }
         }
         String synced = snapshot.toString();
@@ -1158,6 +1268,9 @@ public class RackService {
             return;
         }
         adoptLoaded(watchedPatch, cables, stamp);
+        // Load Patch is the person's own act on the file they were shown
+        recordOwn(watchedPatch);
+        rack.setPatchVouched(true);
     }
 
     /** The stamp {@link #patchLoaded} wants: taken before the read, so a change during the read is still foreign. */
@@ -1363,6 +1476,7 @@ public class RackService {
                     statusThatLingers(cablesSentence(patch, cables));
                 }
                 adoptLoaded(patch, cables, seen);
+                vouchFor(patch);
                 sayArrivedAtRest(patch, off[0]);
             } catch (Exception ex) {
                 java.util.logging.Logger.getLogger(RackService.class.getName())
@@ -1400,6 +1514,7 @@ public class RackService {
             // same known state a fresh launch gets — removeDevice
             // disposes each device, so anything running stops first.
             resetToStarterRack();
+            rack.setPatchVouched(true); // the starter is this IDE's own: nothing was read from the folder
             noteSynced(patch, -1, -1);
             syncedJson = RackIO.toJson(rack).toString();
         }

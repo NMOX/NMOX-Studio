@@ -520,9 +520,23 @@ public abstract class RackDevice extends JPanel {
     }
 
     /**
-     * Whether a process may be started in {@code workingDir} now: THE
-     * decision, one per press, made by whoever is about to start something
-     * and before anything of the last run is touched (3.15.0).
+     * What a device says when it is asked to start in the person's home
+     * folder itself or the default workspace itself and is not one of the
+     * few that may ({@code devices.OwnFolderStarts}). Nothing is asked
+     * there: see {@link #refusal}.
+     */
+    public static final String OPEN_A_PROJECT = "NOTHING IS STARTED HERE \u2014 OPEN A PROJECT FOLDER";
+
+    /** Whether a process may be started in {@code workingDir} now: {@link #refusal} with nothing to say. */
+    protected final boolean mayStartIn(File workingDir) {
+        return refusal(workingDir) == null;
+    }
+
+    /**
+     * Why a process may NOT be started in {@code workingDir} now, in the
+     * words the device shows, or null when it may: THE decision, one per
+     * press, made by whoever is about to start something and before
+     * anything of the last run is touched (3.15.0).
      *
      * <p>Until 3.15.0 the question lived in {@code CommandDevice.launch},
      * beside the manifest check and skipped with it, and the spawn ledger
@@ -535,23 +549,38 @@ public abstract class RackDevice extends JPanel {
      * the folder's own {@code node_modules/.bin/serve}, {@code git status}
      * ran its {@code core.fsmonitor}, and {@code git commit} its hook.
      *
-     * <p>The question is about the folder the process starts in, whose
-     * {@code .env} is read into its environment ({@link #folderToAsk}). It
-     * is final: a device changes WHICH folder is asked about or THROUGH
-     * WHICH seam, never whether.
+     * <p>In order. A folder the store already vouches for starts, and
+     * nobody is asked. The home folder itself and the default workspace
+     * itself are never asked about, because a yes there would cover every
+     * clone beneath: a device on the measured list starts, and every other
+     * says {@link #OPEN_A_PROJECT}. Anywhere else the person is asked about
+     * {@link #folderToAsk}, the folder the process starts in and whose
+     * {@code .env} is read into its environment.
+     *
+     * <p>It is final: a device changes WHICH folder is asked about or
+     * THROUGH WHICH seam, never whether.
      *
      * <p>A Keep Safe answer is remembered for the session
-     * ({@code TrustAnswers}): a start that arrived down a cable (a TEMPO
-     * tick, REFLEX, another device's DONE) is then refused without the
-     * dialog, and a press asks again.
+     * ({@code TrustAnswers}): a start that arrived down a cable is then
+     * refused without the dialog, and a press asks again.
      */
-    protected final boolean mayStartIn(File workingDir) {
+    protected final String refusal(File workingDir) {
         File start = workingDir != null ? workingDir : projectDir();
         if (start == null) {
-            return false;
+            return UNTRUSTED;
+        }
+        if (org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(start)) {
+            return null;
+        }
+        if (org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(start)) {
+            return org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(start)
+                    && org.nmox.studio.rack.devices.OwnFolderStarts.allows(this) ? null : OPEN_A_PROJECT;
         }
         File ask = folderToAsk(start);
-        return ask == null || org.nmox.studio.rack.service.TrustAnswers.ask(ask, this::askTrust);
+        if (org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(ask)) {
+            ask = start; // never the home folder, whatever a device answered
+        }
+        return org.nmox.studio.rack.service.TrustAnswers.ask(ask, this::askTrust) ? null : UNTRUSTED;
     }
 
     /** Asks the person about {@code folder}. A device family with a test seam of its own asks through it. */
@@ -560,57 +589,24 @@ public abstract class RackDevice extends JPanel {
     }
 
     /**
-     * The folder a start in {@code workingDir} asks about, or null when
-     * nothing is asked: the person's home folder exactly and the default
-     * workspace exactly ({@code WorkspaceTrust.isOwnFolder}), where a REPL
-     * or a tunnel with no project open starts as it always did.
+     * The folder a start in {@code workingDir} asks about. It is the aimed
+     * project when the process starts inside it: that is the folder the
+     * person was shown, its {@code .env} is read too, and a grant covers
+     * its subfolders. A rack aimed at the home folder or the default
+     * workspace is the exception, because everything is inside home: a
+     * start in a folder beneath it asks about THAT folder, the one whose
+     * files will run, so that nothing is ever asked or granted about home
+     * itself. Outside the aimed project it is the working folder itself.
      *
-     * <p>Otherwise it is the aimed project when the process starts inside
-     * it: that is the folder the person was shown, its {@code .env} is read
-     * too, and a grant covers its subfolders. A rack aimed at one of the two
-     * own folders is the exception, because everything is inside home: a
-     * start in a folder beneath it asks about THAT folder, so that home's
-     * pass never reaches a clone a mixed-repository device found there.
-     * Outside the aimed project it is the working folder itself.
-     *
-     * <p>The git device overrides it: git also honours the configuration
-     * at its repository's root, wherever that is.
+     * <p>Never called for a start in one of the two own folders
+     * themselves; {@link #refusal} has answered those.
      */
     protected File folderToAsk(File workingDir) {
-        if (ownFoldersUnasked() && org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(workingDir)) {
-            return null;
-        }
         File aimed = projectDir();
-        if (aimed == null || org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(aimed)) {
+        if (aimed == null || org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(aimed)) {
             return workingDir;
         }
         return within(workingDir, aimed) ? aimed : workingDir;
-    }
-
-    /**
-     * Whether this device starts in the person's two own folders without a
-     * question. Yes, for what needs no project to run and asked nothing
-     * there before 3.15.0. No, for what runs a project's own manifest or a
-     * stranger's device: those asked about home before, and still do.
-     */
-    protected boolean ownFoldersUnasked() {
-        return true;
-    }
-
-    /**
-     * The folder to ask about when a device starts git: {@code own}, this
-     * device's ordinary answer, and the repository root git would honour
-     * from {@code workingDir} unless that is the person's own
-     * ({@code WorkspaceTrust.gitRootToTrust}). Both hold the working
-     * folder, so one holds the other, and the question is about the outer
-     * one: a grant covers what lies beneath it.
-     */
-    protected static File withGitRoot(File own, File workingDir) {
-        File root = org.nmox.studio.rack.service.WorkspaceTrust.gitRootToTrust(workingDir);
-        if (root == null) {
-            return own;
-        }
-        return own != null && within(root, own) ? own : root;
     }
 
     /** Whether {@code folder} is {@code outer} or lies beneath it, on a path boundary. */
@@ -646,14 +642,15 @@ public abstract class RackDevice extends JPanel {
             onExit.finished(-1, false);
             return;
         }
-        if (!mayStartIn(workingDir)) {
+        String refused = refusal(workingDir);
+        if (refused != null) {
             // Refused BEFORE a launch is opened: the run in flight, if any,
             // keeps the device, and nothing is read from the folder. The
             // refusal is said where this run's lines go, and the caller
             // still hears an exit.
             if (onLine != null) {
                 try {
-                    onLine.accept(UNTRUSTED);
+                    onLine.accept(refused);
                 } catch (RuntimeException ignored) {
                     // a consumer that throws must not swallow the exit
                 }
@@ -772,7 +769,7 @@ public abstract class RackDevice extends JPanel {
             return true;
         }
         File asked = folderToAsk(workingDir != null ? workingDir : root);
-        return (asked != null && within(root, asked))
+        return within(root, asked)
                 || org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(root);
     }
 

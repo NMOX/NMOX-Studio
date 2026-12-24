@@ -108,12 +108,77 @@ final class GitChip {
      * name is read from {@code HEAD} without git and still shows; every
      * spawn waits until the repository's folder is trusted.
      */
-    static java.util.function.Predicate<File> trusted = WorkspaceTrust::gitMayRun;
+    static java.util.function.Predicate<File> trusted = GitChip::gitRuns;
+
+    static void resetTrusted() {
+        trusted = GitChip::gitRuns;
+    }
+
+    private static boolean gitRuns(File root) {
+        return verdictOf.apply(root).answer() == WorkspaceTrust.GitAnswer.RUNS;
+    }
 
     /** A repository is aimed and nothing may be spawned in it yet: the chip says so and offers the question. */
     boolean waitsForTrust() {
         return visible() && !trusted.test(repoRoot);
     }
+
+    /**
+     * The folder the Workspace Trust question is about while git waits
+     * here, or null where nothing may be asked: git does not wait, or it
+     * waits for the home folder or a folder above it, which nobody is ever
+     * asked to trust (3.15.0). Until then the question was always about the
+     * nearest folder holding {@code .git}, and for a person whose home
+     * folder is a repository that was their home folder, whose grant would
+     * have covered every clone beneath it.
+     */
+    File folderToAsk() {
+        if (!visible()) {
+            return null;
+        }
+        WorkspaceTrust.GitVerdict verdict = verdictOf.apply(repoRoot);
+        return verdict.answer() == WorkspaceTrust.GitAnswer.ASK ? verdict.folder() : null;
+    }
+
+    /** The folder git waits for and nobody is asked about, or null. */
+    File neverAsked() {
+        if (!visible()) {
+            return null;
+        }
+        WorkspaceTrust.GitVerdict verdict = verdictOf.apply(repoRoot);
+        return verdict.answer() == WorkspaceTrust.GitAnswer.NEVER ? verdict.folder() : null;
+    }
+
+    /** Git's verdict for the repository's root ({@code WorkspaceTrust.gitVerdict}). Swapped by tests. */
+    static java.util.function.Function<File, WorkspaceTrust.GitVerdict> verdictOf = GitChip::verdict;
+
+    static void resetVerdictOf() {
+        verdictOf = GitChip::verdict;
+    }
+
+    /**
+     * The remembered verdict: the chip polls, and git is not started every
+     * few seconds to be asked where its repository is. One exception. The
+     * chip is here because it SEES a {@code .git} entry; where git was
+     * asked before that entry existed, its remembered "no repository" is
+     * out of date ({@code git init} in a terminal), so git is asked again,
+     * off the event thread and at most once in {@link #ASK_AGAIN_MS}.
+     */
+    private static WorkspaceTrust.GitVerdict verdict(File root) {
+        WorkspaceTrust.GitVerdict verdict = WorkspaceTrust.gitVerdict(root, false);
+        if (verdict.answer() == WorkspaceTrust.GitAnswer.NO_REPOSITORY
+                && !java.awt.EventQueue.isDispatchThread()) {
+            long now = System.currentTimeMillis();
+            if (now - askedAgain >= ASK_AGAIN_MS) {
+                askedAgain = now;
+                verdict = WorkspaceTrust.gitVerdict(root, true);
+            }
+        }
+        return verdict;
+    }
+
+    private static final long ASK_AGAIN_MS = 30_000;
+    private static volatile long askedAgain;
 
     File repoRoot() {
         return repoRoot;

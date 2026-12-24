@@ -164,7 +164,8 @@ class RackAtRestNoticeTest {
         assertThat(shown).isEmpty();
         assertThat(announce(below, 2)).as("a folder beneath home is an ordinary folder").isTrue();
         assertThat(announce(project, 2)).as("and so is a project made in the default workspace").isTrue();
-        assertThat(announce(tmp.toFile(), 2)).as("and the folder above home").isTrue();
+        assertThat(announce(tmp.toFile(), 2)).as("the folder above home is nobody's to grant: a yes there covers home")
+                .isFalse();
     }
 
     @Test
@@ -172,6 +173,7 @@ class RackAtRestNoticeTest {
     void whatGitCovers() throws Exception {
         RackTrustNotice.gitNoticeCovers = gitBefore;
         WorkspaceTrust.clearForTest();
+        String homeWas = System.getProperty("user.home");
         File plain = Files.createDirectory(tmp.resolve("plain")).toFile();
         File repo = Files.createDirectory(tmp.resolve("repo")).toFile();
         Files.createDirectory(repo.toPath().resolve(".git"));
@@ -183,22 +185,19 @@ class RackAtRestNoticeTest {
             assertThat(RackTrustNotice.gitNoticeCovers.test(repo)).as("a repository nobody trusted").isTrue();
             assertThat(RackTrustNotice.gitNoticeCovers.test(trustedRepo)).as("git may run: it announces nothing").isFalse();
 
-            // a folder dressed as a bare repository inside a repository the chip is content with:
-            // the chip knows only .git entries, so it shows no notice there, and this one must
-            File dressed = Files.createDirectory(trustedRepo.toPath().resolve("dressed")).toFile();
-            Files.writeString(dressed.toPath().resolve("HEAD"), "ref: refs/heads/main\n");
-            Files.createDirectory(dressed.toPath().resolve("objects"));
-            assertThat(WorkspaceTrust.gitMayRun(dressed)).as("the fixture: trusted with its parent").isTrue();
+            // a home folder kept in git: the chip finds home's .git from a folder beneath it, git
+            // waits for home, and nobody is asked to trust home. So git shows no notice there,
+            // and the rack's own notice must
             File homeRepo = Files.createDirectory(tmp.resolve("home")).toFile();
             Files.createDirectory(homeRepo.toPath().resolve(".git"));
             System.setProperty("user.home", homeRepo.getPath());
-            File dressedAtHome = Files.createDirectory(homeRepo.toPath().resolve("dressed")).toFile();
-            Files.writeString(dressedAtHome.toPath().resolve("HEAD"), "ref: refs/heads/main\n");
-            Files.createDirectory(dressedAtHome.toPath().resolve("objects"));
-            assertThat(WorkspaceTrust.gitMayRun(dressedAtHome)).as("the fixture: git may not run here").isFalse();
-            assertThat(RackTrustNotice.gitNoticeCovers.test(dressedAtHome))
-                    .as("the chip sees the home repository and announces nothing, so git's notice does not cover it").isFalse();
+            File download = Files.createDirectory(homeRepo.toPath().resolve("download")).toFile();
+            assertThat(WorkspaceTrust.gitVerdict(homeRepo, true).answer())
+                    .as("the fixture: git waits for home and may not ask").isEqualTo(WorkspaceTrust.GitAnswer.NEVER);
+            assertThat(RackTrustNotice.gitNoticeCovers.test(download))
+                    .as("git's notice does not cover a folder whose repository is the home folder").isFalse();
         } finally {
+            System.setProperty("user.home", homeWas);
             WorkspaceTrust.clearForTest();
         }
     }
@@ -276,6 +275,36 @@ class RackAtRestNoticeTest {
             assertThat(lookedOnEdt).as("deciding the notice reads the disk: never on the event thread")
                     .containsExactly(false);
         } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("the notice a mount shows is wired to the question: its click asks production's own question about the folder it named")
+    void theMountsNoticeAsksTheQuestion() throws Exception {
+        Path proj = Files.createDirectory(tmp.resolve("clone"));
+        Files.writeString(proj.resolve(RackIO.DEFAULT_FILENAME), RUNNING_CLOCK, StandardCharsets.UTF_8);
+        WorkspaceTrust.clearForTest();
+        RackService.atRestNotice = recorder;
+        List<File> questioned = new CopyOnWriteArrayList<>();
+        WorkspaceTrust.question = folder -> {
+            questioned.add(folder);
+            return false;
+        };
+        RackService service = new RackService();
+        Rack rack = service.getRack();
+        try {
+            rack.setProjectDir(proj.toFile());
+            service.awaitPatchIdle();
+            assertThat(clicks).as("the fixture: the mount showed its notice").hasSize(1);
+            assertThat(questioned).as("nothing is asked until it is clicked").isEmpty();
+
+            clicks.get(0).run();
+
+            assertThat(questioned).as("RackService hands the notice a click that reaches WorkspaceTrust.requestTrust")
+                    .containsExactly(proj.toFile().getAbsoluteFile());
+        } finally {
+            WorkspaceTrust.resetQuestion();
             rack.shutdown();
         }
     }

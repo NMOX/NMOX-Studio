@@ -100,6 +100,15 @@ class ExecAsksTrustTest {
         };
     }
 
+    /** The person presses Trust: the answer is yes and the grant is stored, as the dialog stores it. */
+    private void trusts() {
+        RackDevice.trustQuestion = folder -> {
+            asked.add(folder);
+            WorkspaceTrust.trust(folder);
+            return true;
+        };
+    }
+
     @Test
     @DisplayName("a refused exec spawns nothing, reads nothing, says why down its own line, and still reports an exit")
     void aRefusedExecNeverReachesTheLane() throws Exception {
@@ -151,56 +160,85 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisplayName("the home folder itself is not asked about, and its pass reaches no folder beneath it")
+    @DisplayName("the home folder itself is never asked about, and a device nobody measured starts nothing there")
     void homeIsNotAskedAbout() throws Exception {
         Path clone = Files.createDirectory(home.resolve("clone"));
         keepSafe();
         Bare atHome = mounted(home);
+        List<String> lines = new ArrayList<>();
 
-        atHome.run(home.toFile(), new ArrayList<>(), new int[1]);
+        atHome.run(home.toFile(), lines, new int[1]);
         assertThat(asked).as("no 'trust your whole home folder?'").isEmpty();
-        assertThat(lane).as("and the REPL with no project open still starts").hasSize(1);
+        assertThat(lane).as("and nothing starts: only a device on the measured list may").isEmpty();
+        assertThat(lines).containsExactly(RackDevice.OPEN_A_PROJECT);
 
         atHome.run(clone.toFile(), new ArrayList<>(), new int[1]);
         assertThat(asked).as("a rack aimed at home that starts something in a folder beneath it asks "
                 + "about that folder, never about home").containsExactly(clone.toFile());
-        assertThat(lane).hasSize(1);
+        assertThat(lane).isEmpty();
     }
 
     @Test
-    @DisplayName("the default workspace itself is not asked about either; a folder above home is, and so is everything when there is no usable home")
+    @DisplayName("the default workspace and a folder above home are never asked about either; with no usable home every folder is asked about")
     void exactlyTheTwoOwnFolders() throws Exception {
         Path workspace = Files.createDirectory(home.resolve("NMOX"));
         keepSafe();
         Bare device = mounted(workspace);
+        List<String> lines = new ArrayList<>();
 
-        device.run(workspace.toFile(), new ArrayList<>(), new int[1]);
-        assertThat(asked).isEmpty();
-        assertThat(lane).hasSize(1);
+        device.run(workspace.toFile(), lines, new int[1]);
+        device.run(tmp.toFile(), lines, new int[1]);
+        assertThat(asked).as("a yes about the folder that HOLDS home would cover home").isEmpty();
+        assertThat(lines).containsExactly(RackDevice.OPEN_A_PROJECT, RackDevice.OPEN_A_PROJECT);
+        assertThat(lane).isEmpty();
 
-        device.run(tmp.toFile(), new ArrayList<>(), new int[1]);
-        assertThat(asked).as("the folder that HOLDS home is somebody else's to fill").containsExactly(tmp.toFile());
-
-        asked.clear();
         System.setProperty("user.home", "?");
         device.run(home.toFile(), new ArrayList<>(), new int[1]);
         device.run(new File("?").getAbsoluteFile(), new ArrayList<>(), new int[1]);
-        assertThat(asked).as("a JVM that found no home has no folder to exempt, least of all one named ? "
+        assertThat(asked).as("a JVM that found no home has no folder to set apart, least of all one named ? "
                 + "in the launch folder").containsExactly(home.toFile(), new File("?").getAbsoluteFile());
+        assertThat(lane).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a stored grant on the home folder from an older version is still honoured: it is the person's own")
+    void anOldGrantOnHomeStillCounts() throws Exception {
+        WorkspaceTrust.trust(home.toFile());
+        keepSafe();
+        Bare atHome = mounted(home);
+
+        atHome.run(home.toFile(), new ArrayList<>(), new int[1]);
+
+        assertThat(asked).isEmpty();
         assertThat(lane).hasSize(1);
     }
 
     @Test
-    @DisplayName("a trusted folder's exec reaches the lane as before")
+    @DisplayName("a folder the store vouches for reaches the lane, and nobody is asked")
     void aTrustedExecRuns() throws Exception {
         Path project = Files.createDirectory(tmp.resolve("mine"));
         Bare device = mounted(project);
-        RackDevice.trustQuestion = folder -> true;
+        WorkspaceTrust.trust(project.toFile());
+        keepSafe();
 
         device.run(project.toFile(), new ArrayList<>(), new int[1]);
 
+        assertThat(asked).isEmpty();
         assertThat(lane).hasSize(1);
         assertThat(device.running()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a yes at the question starts the run")
+    void aYesStarts() throws Exception {
+        Path project = Files.createDirectory(tmp.resolve("mine"));
+        Bare device = mounted(project);
+        trusts();
+
+        device.run(project.toFile(), new ArrayList<>(), new int[1]);
+
+        assertThat(asked).containsExactly(project.toFile());
+        assertThat(lane).hasSize(1);
     }
 
     @Test
@@ -251,10 +289,7 @@ class ExecAsksTrustTest {
         Files.writeString(home.resolve(".env"), "MARK=from-home\n");
         Path clone = Files.createDirectory(home.resolve("clone"));
         Bare device = mounted(home);
-        RackDevice.trustQuestion = folder -> {
-            asked.add(folder);
-            return true;
-        };
+        trusts();
 
         List<String> lines = new CopyOnWriteArrayList<>();
         CountDownLatch done = new CountDownLatch(1);
@@ -266,7 +301,7 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisplayName("production's question is Workspace Trust's own: no for nothing, yes for a trusted folder, and the headless yes that grants nothing")
+    @DisplayName("production's question is Workspace Trust's own: no for nothing, yes for a stored grant, and in this module's tests no for a stranger")
     void theDefaultIsWorkspaceTrust() throws Exception {
         RackDevice.resetTrustQuestion();
         File mine = Files.createDirectory(tmp.resolve("mine")).toFile();
@@ -275,9 +310,10 @@ class ExecAsksTrustTest {
 
         assertThat(RackDevice.trustQuestion.test(null)).as("a constant yes would say yes").isFalse();
         assertThat(RackDevice.trustQuestion.test(mine)).as("a constant no would say no").isTrue();
-        org.junit.jupiter.api.Assumptions.assumeTrue(java.awt.GraphicsEnvironment.isHeadless());
+        assertThat(Boolean.getBoolean(WorkspaceTrust.HEADLESS_ANSWERS_NO))
+                .as("rack/pom.xml: with no screen, this module's tests are answered Keep Safe").isTrue();
         assertThat(RackDevice.trustQuestion.test(stranger))
-                .as("the QUESTION, not the store's answer: with nobody to ask it lets the run through").isTrue();
-        assertThat(WorkspaceTrust.isTrusted(stranger)).as("and grants nothing").isFalse();
+                .as("so a test that means 'trusted' has to store a grant").isFalse();
+        assertThat(WorkspaceTrust.isTrusted(stranger)).isFalse();
     }
 }

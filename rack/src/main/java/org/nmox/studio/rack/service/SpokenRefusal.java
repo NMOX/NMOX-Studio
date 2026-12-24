@@ -1,0 +1,48 @@
+package org.nmox.studio.rack.service;
+
+import org.nmox.studio.core.util.PlainStatus;
+import org.openide.awt.StatusDisplayer;
+
+/**
+ * A refusal said on the status line where a faceplate cannot say it, so
+ * that it is seen (3.15.0).
+ *
+ * <p>A plain {@code setStatusText} is outranked by any message set with an
+ * importance above zero, and the sentence a folder's rack arrives with
+ * ("this folder is not trusted yet…") is one of those and stays fifteen
+ * seconds. Found by a test that failed only when it ran within fifteen
+ * seconds of another: a person who opened an untrusted folder, pressed RUN
+ * SEQUENCE and answered Keep Safe would have been shown the arrival
+ * sentence still, and nothing about what they had just refused. A refusal
+ * is therefore said at the same importance: the newest message of an
+ * importance replaces the one before it, and this one is the newest.
+ *
+ * <p>The numbers are {@code RackService}'s for its own lingering sentence,
+ * and for its reasons: above zero so the message does not delete itself
+ * after five seconds, far under the platform's own family so an editor
+ * annotation still wins the strip, and bounded because while it stays it
+ * hides ordinary status text.
+ */
+public final class SpokenRefusal {
+
+    static final int IMPORTANCE = 100;
+    static final int LINGER_MS = 15_000;
+
+    /** Held so the message is not collected, and so removed, before its time: the displayer holds it weakly. */
+    private static volatile StatusDisplayer.Message shown;
+
+    private SpokenRefusal() {
+    }
+
+    /** Says {@code text} on the status line as plain characters. Any thread. */
+    public static void say(String text) {
+        try {
+            StatusDisplayer.Message message =
+                    StatusDisplayer.getDefault().setStatusText(PlainStatus.text(text), IMPORTANCE);
+            shown = message;
+            message.clear(LINGER_MS);
+        } catch (RuntimeException | LinkageError ignored) {
+            // no status line (a stripped platform): the caller's own refusal still stands
+        }
+    }
+}

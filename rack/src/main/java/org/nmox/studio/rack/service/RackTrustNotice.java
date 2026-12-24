@@ -103,19 +103,20 @@ final class RackTrustNotice {
 
     /**
      * Whether git's notice is the one for this folder: it lies in a
-     * working tree, and git may not run at that tree's root yet. The same
-     * two reads the git chip makes ({@code GitChip.waitsForTrust}), about
-     * the same folder the chip asks about: the chip knows only {@code .git}
-     * entries, so a folder dressed as a bare repository has no git notice
-     * and gets this one. Tests replace it.
+     * working tree, and git waits at that tree's root for a folder that
+     * may be asked about. The same reads the git chip makes
+     * ({@code GitChip.folderToAsk}), about the same folder. Where git waits
+     * for the home folder there is no git notice (nobody is asked to trust
+     * home), and the folder gets this one. Tests replace it.
      */
     static volatile Predicate<File> gitNoticeCovers = folder -> {
         File root = GitFacts.repoRoot(folder);
-        return root != null && !WorkspaceTrust.gitMayRun(root);
+        return root != null
+                && WorkspaceTrust.gitVerdict(root, false).answer() == WorkspaceTrust.GitAnswer.ASK;
     };
 
     /** Whether the folder is one nothing is asked about: home exactly, the default workspace exactly. Tests replace it. */
-    static volatile Predicate<File> ownFolder = WorkspaceTrust::isOwnFolder;
+    static volatile Predicate<File> ownFolder = WorkspaceTrust::neverOffered;
 
     /** What else waits in the folder: the editor's answer, through {@link TrustWaiters}. Tests replace it. */
     static volatile Function<File, List<String>> alsoWaiting = folder -> TrustWaiters.all(folder);

@@ -30,6 +30,8 @@ public final class Rack {
         default void signalTravelled(Cable cable) { }
         /** Project directory changed. */
         default void projectChanged() { }
+        /** A signal did not travel because the cables are at rest here: told once per aim. */
+        default void cablesAtRest() { }
     }
 
     private final List<RackDevice> devices = new ArrayList<>();
@@ -520,6 +522,17 @@ public final class Rack {
                 lastTriggerAt.put(c, now);
             }
             router.submit(() -> {
+                if (!cablesCarry()) {
+                    // decided here, when the signal would arrive, not when it
+                    // was sent: a grant given meanwhile wakes the cables
+                    if (!restSaid) {
+                        restSaid = true;
+                        for (Listener l : listeners) {
+                            l.cablesAtRest();
+                        }
+                    }
+                    return;
+                }
                 for (Listener l : listeners) {
                     l.signalTravelled(c);
                 }
@@ -581,6 +594,52 @@ public final class Rack {
         }
     }
 
+    // ---- cables at rest ----
+
+    private volatile boolean restSaid;
+    private volatile boolean patchVouched = true;
+
+    /**
+     * Whether a cable carries a signal now (3.15.0). In a folder nobody
+     * trusted, none does: not a FAIL, not a DONE, not a TEMPO tick.
+     *
+     * <p>The cables of a rack are a project file's ({@code .nmoxrack.json}),
+     * and so are the address, method and body of the HTTP device at the
+     * end of one. Until 3.15.0 an untrusted folder's rack arrived with its
+     * switches off and its cables live, and a refused start still said
+     * FAIL and DONE down them. Measured: GIT's FAIL cabled to PING's SEND,
+     * the person pressed STATUS and answered Keep Safe, and the address the
+     * folder had chosen received a request. A project file must not cause
+     * anything, the network included, before the folder is trusted.
+     *
+     * <p>A person's own press still reaches the device pressed; what that
+     * device then sends out travels nowhere. The home folder and the
+     * default workspace are never trusted, so there the question is whose
+     * rack it is: one this copy of the IDE wrote, or built on screen, is
+     * the person's and its cables carry; one read from a file the IDE did
+     * not write is at rest until the person saves it
+     * ({@link #setPatchVouched}).
+     */
+    public boolean cablesCarry() {
+        File dir = projectDir;
+        if (org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(dir)) {
+            return true;
+        }
+        return patchVouched && org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(dir);
+    }
+
+    /**
+     * Says whether the rack on screen is the person's own for the purpose
+     * of {@link #cablesCarry} in the two folders that are never trusted:
+     * false while it shows a file this copy of the IDE did not write. True
+     * for a rack that was never aimed (built where it stands), false from
+     * every aim until {@code RackService} answers after reading the new
+     * folder: the rack on screen in between is still the last folder's.
+     */
+    public void setPatchVouched(boolean vouched) {
+        patchVouched = vouched;
+    }
+
     // ---- shared context ----
 
     public File getProjectDir() {
@@ -590,6 +649,11 @@ public final class Rack {
     public void setProjectDir(File dir) {
         if (dir != null && !dir.equals(projectDir)) {
             projectDir = dir;
+            restSaid = false;
+            // Until whoever aims says whose rack this is: the devices on
+            // screen are still the last folder's while the new one is read.
+            patchVouched = false;
+            org.nmox.studio.rack.service.WorkspaceTrust.forgetGitAnswers();
             for (Listener l : listeners) {
                 l.projectChanged();
             }

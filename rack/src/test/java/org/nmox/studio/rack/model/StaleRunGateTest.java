@@ -117,6 +117,12 @@ class StaleRunGateTest {
             super("test.killwindow", "KILLWINDOW", "", Color.GRAY, 1);
         }
 
+        /** Outside a rack a device is aimed at the home folder, where nothing of a stranger's starts: a project instead. */
+        @Override
+        protected java.io.File projectDir() {
+            return org.nmox.studio.rack.TrustedTempFolders.root();
+        }
+
         void run(List<String> command) {
             exec(command, java.util.Map.of(), null, l -> { },
                     (code, replaced) -> superseded.add(replaced));
@@ -138,6 +144,7 @@ class StaleRunGateTest {
     @Test
     @DisplayName("the replacement is numbered BEFORE the kill — an exit landing inside that window is already stale")
     void theKillWindowIsClosed() {
+        WorkspaceTrust.trust(org.nmox.studio.rack.TrustedTempFolders.root()); // the project the device is aimed at
         RackDevice.execLane = lane::add;
         KillWindowDevice d = new KillWindowDevice();
 

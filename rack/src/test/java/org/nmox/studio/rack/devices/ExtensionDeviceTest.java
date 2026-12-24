@@ -202,45 +202,54 @@ class ExtensionDeviceTest {
 
     @Test
     @DisplayName("the HOST gates exec on workspace trust: no trust, no spawn, exit -1")
-    void execGatesOnTrust() throws Exception {
+    void execGatesOnTrust(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project) throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         DeviceServices[] svc = new DeviceServices[1];
-        new ExtensionDevice(ext(descriptor(1, List.of()), (face, services) -> {
+        ExtensionDevice mounted = new ExtensionDevice(ext(descriptor(1, List.of()), (face, services) -> {
             svc[0] = services;
             return new DeviceLogic() {
             };
         }));
+        org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
+        rack.setProjectDir(project.toFile());
+        rack.addDevice(mounted);
+        try {
+            ExtensionDevice.trustGate = f -> false;
+            List<String> lines = new CopyOnWriteArrayList<>();
+            CountDownLatch refused = new CountDownLatch(1);
+            int[] code = new int[]{Integer.MIN_VALUE};
+            svc[0].exec(List.of("echo", "must-not-run"), lines::add, c -> {
+                code[0] = c;
+                refused.countDown();
+            });
+            assertThat(refused.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(code[0]).isEqualTo(-1);
+            // the ONLY line a decline may carry is the host's own refusal —
+            // the command's output ("must-not-run") proves a spawn happened
+            assertThat(lines).as("nothing may spawn without trust")
+                    .containsExactly("UNTRUSTED WORKSPACE — EXECUTION REFUSED");
+            assertThat(svc[0].isRunning()).isFalse();
+            lines.clear();
 
-        ExtensionDevice.trustGate = f -> false;
-        List<String> lines = new CopyOnWriteArrayList<>();
-        CountDownLatch refused = new CountDownLatch(1);
-        int[] code = new int[]{Integer.MIN_VALUE};
-        svc[0].exec(List.of("echo", "must-not-run"), lines::add, c -> {
-            code[0] = c;
-            refused.countDown();
-        });
-        assertThat(refused.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(code[0]).isEqualTo(-1);
-        // the ONLY line a decline may carry is the host's own refusal —
-        // the command's output ("must-not-run") proves a spawn happened
-        assertThat(lines).as("nothing may spawn without trust")
-                .containsExactly("UNTRUSTED WORKSPACE — EXECUTION REFUSED");
-        assertThat(svc[0].isRunning()).isFalse();
-        lines.clear();
-
-        // trusted: the same call really runs and streams
-        ExtensionDevice.trustGate = f -> true;
-        CountDownLatch done = new CountDownLatch(1);
-        svc[0].exec(List.of("echo", "hello-spi"), lines::add, c -> done.countDown());
-        assertThat(done.await(15, TimeUnit.SECONDS)).isTrue();
-        assertThat(lines).anyMatch(l -> l.contains("hello-spi"));
+            // trusted in the store, and the question still answering no: the same call really runs and streams
+            org.nmox.studio.rack.service.WorkspaceTrust.trust(project.toFile());
+            CountDownLatch done = new CountDownLatch(1);
+            svc[0].exec(List.of("echo", "hello-spi"), lines::add, c -> done.countDown());
+            assertThat(done.await(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(lines).anyMatch(l -> l.contains("hello-spi"));
+        } finally {
+            rack.shutdown();
+            org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+        }
     }
 
     @Test
-    @DisplayName("a drop-in device asks wherever it is aimed, the home folder included: the home pass is not a stranger's")
+    @DisplayName("a drop-in device starts nothing in the home folder, and nobody is asked to trust home for it")
     void anExtensionAsksAtHomeToo(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
         String homeBefore = System.getProperty("user.home");
         java.nio.file.Path home = java.nio.file.Files.createDirectory(tmp.resolve("home"));
         System.setProperty("user.home", home.toString());
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
         org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
         try {
             DeviceServices[] svc = new DeviceServices[1];
@@ -261,9 +270,9 @@ class ExtensionDeviceTest {
 
             svc[0].exec(List.of("echo", "must-not-run"), lines::add, c -> code[0] = c);
 
-            assertThat(asked).containsExactly(home.toFile());
+            assertThat(asked).as("a yes about home would cover every clone beneath it").isEmpty();
             assertThat(code[0]).isEqualTo(-1);
-            assertThat(lines).containsExactly("UNTRUSTED WORKSPACE \u2014 EXECUTION REFUSED");
+            assertThat(lines).containsExactly(org.nmox.studio.rack.model.RackDevice.OPEN_A_PROJECT);
             assertThat(svc[0].isRunning()).isFalse();
         } finally {
             rack.shutdown();

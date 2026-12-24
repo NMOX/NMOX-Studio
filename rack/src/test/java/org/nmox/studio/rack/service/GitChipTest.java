@@ -24,7 +24,8 @@ class GitChipTest {
 
     @org.junit.jupiter.api.AfterEach
     void theRealQuestionAgain() {
-        GitChip.trusted = WorkspaceTrust::gitMayRun;
+        GitChip.resetTrusted();
+        GitChip.resetVerdictOf();
     }
 
     private Path repo(String name, String headContent) throws Exception {
@@ -220,7 +221,8 @@ class GitChipTest {
 
         int ask = strip.indexOf("private void askTrust()");
         String askBody = strip.substring(ask, strip.indexOf("\n        }\n", ask));
-        assertThat(askBody).contains("WorkspaceTrust.requestTrust(root)");
+        assertThat(askBody).as("about the folder that may be asked about: never the home folder")
+                .contains("File folder = chip.folderToAsk();").contains("WorkspaceTrust.requestTrust(folder)");
         int grant = strip.indexOf("onGrant = dir -> RP.post(() -> {");
         assertThat(strip.substring(grant, strip.indexOf("});", grant)))
                 .as("the count after a yes is the grant listener's, for this door as for every other (3.5.13)")

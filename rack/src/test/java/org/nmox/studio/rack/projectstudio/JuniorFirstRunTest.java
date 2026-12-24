@@ -85,7 +85,7 @@ class JuniorFirstRunTest {
                 .contains("refuseLaunch(noCommandReason());");
         int refuse = src.indexOf("protected final void refuseLaunch(String reason)");
         assertThat(refuse).as("the refusal choke point exists").isGreaterThan(0);
-        String choke = src.substring(refuse, Math.min(src.length(), refuse + 400));
+        String choke = src.substring(refuse, src.indexOf("\n    }\n", refuse));
         assertThat(choke)
                 .as("the choke point paints the reason on the status LCD")
                 .contains("statusLcd.setText(reason);");

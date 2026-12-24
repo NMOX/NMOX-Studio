@@ -1471,7 +1471,9 @@ the count comes from `git status`, on aim, on click, and every 30 seconds
 while visible. Git runs the programs a repository's own configuration
 names, so in a repository whose folder you have not trusted the chip
 shows the branch alone, its tooltip says why, and the first row of its
-menu is **Trust Workspace…**. Line blame waits the same way. Opening such
+menu is **Trust Workspace…** (greyed, with the reason, where the
+repository is your home folder: see the safety nets). Line blame waits
+the same way. Opening such
 a repository says so once in a notification, and clicking the
 notification asks the trust question; say yes there, at the Run button
 or in the chip's menu, and the count appears without another click.
@@ -2627,20 +2629,50 @@ keeps a chord in that profile too.
   program, whether or not the device needs a project file: the git
   buttons, PREFLIGHT, a REPL's START and INSTALL, TUNNEL, BENCH, VITALS,
   a static server, and Build Image and Run Container in the Docker
-  window. The question is about the folder the program will start in,
-  and for git also about the repository git would read its
-  configuration from. Answer **Keep Safe** and the device, or the Docker
+  window. The question is about the folder the program will start in.
+  Answer **Keep Safe** and the device, or the Docker
   window's status line, says `UNTRUSTED WORKSPACE — EXECUTION REFUSED`
   and starts nothing. The answer is remembered until you quit: a clock
   or a cable that would start the same thing again is refused the same
-  way without asking, and your own press asks again. Two folders are
-  not asked about by a device that needs no project (git, a REPL, a
-  tunnel): your home folder itself, and the default workspace `~/NMOX`
-  itself. A folder inside either is asked about like any other, and
-  devices that run a project's own scripts, drop-in devices and the
-  Docker window ask there too.
-  Devices that show "installed → latest" wait as
-  well, and say **needs trust** where the version would be, because
+  way without asking, and your own press asks again. MAESTRO's **RUN
+  SEQUENCE** is one press on everything it is wired to: it asks once,
+  and Keep Safe refuses the whole run in one sentence.
+- **Its cables carry nothing either.** The cables of a rack are a
+  project file's, and so is the address a PING at the end of one sends
+  to. Until the folder is trusted no signal travels down any cable of
+  its rack: not a clock's tick, not the FAIL of a run you refused. The
+  status line says so once. A button you press yourself still works on
+  the device you pressed (you can see the address PING, SCOPE and BEACON
+  will use on their faceplates); what that device then says goes
+  nowhere. Trust the folder and the cables wake.
+- **Two folders are never trusted as a whole: your home folder and the
+  default workspace `~/NMOX`.** A yes there would cover every project
+  inside, so nobody is asked, and almost nothing of a project starts in
+  either folder itself: a device says `NOTHING IS STARTED HERE — OPEN A
+  PROJECT FOLDER`, and so does the Docker window. (HELM, which runs
+  `ssh` and takes nothing from the folder, is the one device that
+  starts there.) PREFLIGHT asks about the project folder one level down
+  whose checks it would run. A folder inside either is asked about like
+  any other. A rack you saved in one of these two folders is yours and
+  its cables carry; a `.nmoxrack.json` this copy of NMOX Studio did not
+  write arrives with its cables at rest until you save it. A grant on
+  your home folder made in an older version still counts.
+- **Git has a rule of its own.** Git runs the programs a repository's
+  configuration names, and it decides for itself which repository a
+  folder belongs to. So the IDE starts git in a folder only when the
+  folder is inside one you trusted *and* the repository git says it
+  would use from there is too. If your home folder is a repository (a
+  dotfiles setup) and you open `~/notes`, trusting `~/notes` is not
+  enough: its repository is your home folder, which is never trusted as
+  a whole, and the git device says `THIS FOLDER’S REPOSITORY IS AT …,
+  WHICH IS NOT TRUSTED — GIT WAITS`. Give the project a repository of
+  its own, or work in a folder outside that repository. Where the
+  repository is an ordinary folder (you opened `packages/app` of a
+  clone), a git button asks about the repository's folder instead. With
+  nothing open the git device says `GIT WAITS — OPEN A PROJECT FOLDER`.
+  Every git the IDE starts itself runs with `core.fsmonitor` off.
+- **Version read-outs wait too.** Devices that show "installed → latest"
+  say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the
   folder's own configuration first. Trust the folder once and those
   checks wake up and the notice goes away; the switches that were left

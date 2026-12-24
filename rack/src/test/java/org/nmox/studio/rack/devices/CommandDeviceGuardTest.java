@@ -86,6 +86,7 @@ class CommandDeviceGuardTest {
     @DisplayName("A script folder is still a stranger's code: Workspace Trust is asked exactly as for a manifest")
     void scriptFolderStillAsksTrust() throws Exception {
         Files.writeString(projectDir.resolve("hello.py"), "print('hi')\n");
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         Rack rack = new Rack();
         rack.setProjectDir(projectDir.toFile());
         CommandDevice.trustCheck = f -> false;

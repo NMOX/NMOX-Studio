@@ -40,48 +40,28 @@ public final class GitFacts {
     }
 
     /**
-     * The folder whose configuration git would honour if it were started in
-     * {@code dir}: git's own discovery, in git's own order (3.15.0). At each
-     * folder on the way up git first looks for a {@code .git} entry, and
-     * then asks whether the folder is ITSELF a git directory (a bare
-     * repository's layout: {@code HEAD}, {@code objects}, {@code refs}),
-     * and stops at the first that answers. {@link #repoRoot} knows only the
-     * first half, so a plain folder dressed as a bare repository beneath a
-     * real one read as part of the real one, while git read the folder's
-     * own {@code config} and ran the program it named (measured:
-     * {@code core.fsmonitor}, on {@code git status}).
+     * A git command line as the IDE issues one on its own account: the
+     * status lamp, the chip's count, a ship check, the step that stages
+     * before a commit (3.15.0).
      *
-     * <p>The second half errs wide on purpose: a {@code HEAD} entry beside
-     * any one of {@code objects}, {@code refs} and {@code commondir} is
-     * enough here, where git wants {@code objects} and {@code refs} both
-     * (or {@code commondir} to find them through).
-     * Whoever asks this is deciding whether git may run, and a folder that
-     * is nearly a git directory is not the place to guess.
+     * <p>{@code -c core.fsmonitor=false}: git hands this setting on to the
+     * git it starts inside a nested repository, and a status asked in a
+     * repository that holds another one starts exactly that. Measured with
+     * git 2.54.0: a repository whose index records a clone beneath it (what
+     * {@code git add -A} leaves behind), {@code git status} in it, and the
+     * program the CLONE's configuration named as its {@code core.fsmonitor}
+     * ran; with this flag it did not, and the lines git printed were the
+     * same ones. {@code --ignore-submodules} was measured beside it and
+     * left out: {@code all} stops telling of a nested repository that has
+     * moved to another commit, {@code dirty} of one with uncommitted work.
      *
-     * @return that folder, or null when git would find no repository
+     * <p>{@code --no-optional-locks}: an asking git does not write the index.
      */
-    public static File honouredRoot(File dir) {
-        for (File d = dir; d != null; d = d.getParentFile()) {
-            if (hasDotGit(d) || looksLikeGitDir(d)) {
-                return d;
-            }
-        }
-        return null;
-    }
-
-    /** Whether {@code dir} holds a {@code .git} entry: a working tree's root. */
-    public static boolean hasDotGit(File dir) {
-        File dotGit = new File(dir, ".git");
-        return dotGit.isDirectory() || dotGit.isFile();
-    }
-
-    /** Whether git could take {@code dir} itself for a git directory, read widely (see {@link #honouredRoot}). */
-    public static boolean looksLikeGitDir(File dir) {
-        if (!new File(dir, "HEAD").exists()) {
-            return false;
-        }
-        return new File(dir, "objects").exists() || new File(dir, "refs").exists()
-                || new File(dir, "commondir").exists();
+    public static java.util.List<String> own(String... verbAndArguments) {
+        java.util.List<String> argv = new java.util.ArrayList<>(
+                java.util.List.of("git", "--no-optional-locks", "-c", "core.fsmonitor=false"));
+        argv.addAll(java.util.List.of(verbAndArguments));
+        return java.util.List.copyOf(argv);
     }
 
     /**

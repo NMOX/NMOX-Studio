@@ -234,6 +234,21 @@
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- In this module's tests a folder is trusted when the
+                         store says so and at no other time. A test JVM is
+                         headless, and the Workspace Trust question answers
+                         yes with no screen: a test that meant "this folder
+                         is trusted" passed with its grant deleted (3.15.0).
+                         WorkspaceTrust.HEADLESS_ANSWERS_NO. -->
+                    <systemPropertyVariables>
+                        <nmox.trust.headless.keepsSafe>true</nmox.trust.headless.keepsSafe>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
                     <archive>

@@ -49,12 +49,6 @@ public final class ExtensionDevice extends RackDevice {
         return trustGate.test(folder);
     }
 
-    /** A stranger's device asks wherever it is aimed, the home folder included, as it always did. */
-    @Override
-    protected boolean ownFoldersUnasked() {
-        return false;
-    }
-
     private static final Color DEFAULT_ACCENT = new Color(120, 150, 170);
 
     private final DeviceLogic logic;
@@ -177,14 +171,15 @@ public final class ExtensionDevice extends RackDevice {
             // a stranger's tasks asks the human first, exactly like every
             // built-in command device
             final File dir = projectDir();
-            if (!mayStartIn(dir)) {
+            final String refused = refusal(dir);
+            if (refused != null) {
                 // say WHY, in the host's own words: a bare exit -1 reads
                 // as a crashed tool, and the plugin cannot tell a decline
                 // from a kill (the v2.0.0 walk saw "EXIT -1" where
                 // VERITAS says the truth) — the host owns this message
                 // for every extension, Java or JSON
                 if (onLine != null) {
-                    onLine.accept(UNTRUSTED);
+                    onLine.accept(refused);
                 }
                 if (onExit != null) {
                     onExit.accept(-1);

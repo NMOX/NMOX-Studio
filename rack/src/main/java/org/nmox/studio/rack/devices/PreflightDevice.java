@@ -86,7 +86,7 @@ public class PreflightDevice extends RackDevice {
     @Override
     public void receive(Port in, Signal signal) {
         if ("run".equals(in.getId())) {
-            primaryAction();
+            check(); // the router's own thread: already off the event thread, and still marked as nobody's press
         }
     }
 
@@ -95,50 +95,76 @@ public class PreflightDevice extends RackDevice {
         // a verdict is a measurement, not a service: nothing to resurrect
     }
 
+    /** What the checklist says of a git check where git may not be started. */
+    static final String NOT_CHECKED = " \u2014 NOT CHECKED, GIT WAITS FOR A TRUSTED REPOSITORY";
+
     /** The built-in devices share one trust seam, so one test switch covers every one of them. */
     @Override
     protected boolean askTrust(java.io.File folder) {
         return CommandDevice.trustCheck.test(folder);
     }
 
-    /**
-     * The checklist runs git too (GIT CLEAN), and git honours the
-     * configuration at its repository's root: where that root is not the
-     * person's own, the question is about whichever of the root and the
-     * project holds the other.
-     */
-    @Override
-    protected java.io.File folderToAsk(java.io.File workingDir) {
-        return withGitRoot(super.folderToAsk(workingDir), workingDir);
-    }
-
     /** The folder this run was decided for; every check of the run starts there, whatever is aimed by then. */
     private volatile java.io.File runDir;
 
+    /** The lane CHECK decides on: planning the checklist reads the disk, and the decision may ask git. */
+    private static final org.openide.util.RequestProcessor PRESS =
+            new org.openide.util.RequestProcessor("rack-preflight-press", 1);
+
+    /** Test hook: returns when every CHECK pressed so far has been decided. */
+    static void awaitPresses() {
+        PRESS.post(() -> {
+        }).waitFinished();
+    }
+
+    /** CHECK, from the button: off the event thread (3.15.0; it planned and decided on it until then). */
     private void primaryAction() {
+        PRESS.post(this::check);
+    }
+
+    /**
+     * The folder the checklist is planned for and runs in: the aimed
+     * project. With the rack at the home folder or the default workspace it
+     * is the folder one level down that holds the manifest, when there is
+     * one, and the question is about THAT folder: its files are what would
+     * run. Until 3.15.0 the plan was made from a manifest found one level
+     * down and then run in the folder above, unasked; measured, a
+     * {@code bunfig.toml} in a folder beneath the default workspace planned
+     * {@code bun test} for the workspace, and that folder's test file ran.
+     */
+    static java.io.File checkDir(java.io.File aimed) {
+        if (!org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(aimed)) {
+            return aimed;
+        }
+        return ProjectInspector.kindDir(aimed, ProjectInspector.detectKind(aimed));
+    }
+
+    void check() {
         if (!running.compareAndSet(false, true)) {
             return; // one preflight at a time
         }
         stopRequested = false;
-        final java.io.File dir = projectDir();
+        final java.io.File dir = checkDir(projectDir());
         runDir = dir;
         List<Check> checks = PreflightPlan.forProject(dir);
         // The checklist IS the project's own code: `npm test`, `cargo test`,
         // `forge test`. Until 3.15.0 it ran with nobody asked, because this
         // device reaches the engine's exec without CommandDevice.launch,
-        // where the question used to live. Asked once, before the first
+        // where the question used to live. Decided once, before the first
         // check, so a refusal reads as a refusal and not as six failed checks.
-        if (!checks.isEmpty() && !mayStartIn(dir)) {
+        String refused = checks.isEmpty() ? null : refusal(dir);
+        if (refused != null) {
             running.set(false);
             onEdt(() -> {
                 checklistLcd.clear();
-                checklistLcd.appendLine(UNTRUSTED, SOFT);
+                checklistLcd.appendLine(refused, SOFT);
                 verdictLcd.setTextColor(RackStyle.LCD_AMBER);
-                verdictLcd.setText("UNVERIFIED \u2014 NEEDS TRUST");
+                verdictLcd.setText(UNTRUSTED.equals(refused) ? "UNVERIFIED \u2014 NEEDS TRUST" : "UNVERIFIED");
             });
             // a pipeline waiting on this verdict hears that there is none: a
             // refusal is a verdict on the patch bay, as CommandDevice.refuseLaunch
-            // has it (a QUORUM wired on DONE waited forever on a silent one)
+            // has it (a QUORUM wired on DONE waited forever on a silent one).
+            // In a folder nobody trusted it travels nowhere (Rack.cablesCarry).
             emit("fail", Signal.trigger(false));
             emit("done", Signal.trigger(false));
             return;
@@ -165,6 +191,16 @@ public class PreflightDevice extends RackDevice {
             return;
         }
         Check check = checks.get(index);
+        if (CommandProbe.isGit(check.command())
+                && !org.nmox.studio.rack.service.WorkspaceTrust.gitMayRun(runDir)) {
+            // git has its own rule: the folder may be trusted while the
+            // repository git would use from it is not. Not checked is said,
+            // and counted as an advisory: it is not a pass.
+            onEdt(() -> checklistLcd.appendLine("! " + check.name() + NOT_CHECKED, SOFT));
+            emit("out", Signal.data("preflight " + check.name() + ": not checked"));
+            runCheck(checks, index + 1, failures, warnings + 1);
+            return;
+        }
         onEdt(() -> checklistLcd.appendLine("· " + check.name() + " …"));
         StringBuilder output = new StringBuilder();
         // decided once, in primaryAction, for the whole checklist

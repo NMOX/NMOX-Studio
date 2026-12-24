@@ -32,8 +32,8 @@ import org.nmox.studio.rack.service.WorkspaceTrust;
  * ran the program the clone's {@code .git/config} named as its
  * {@code core.fsmonitor}. So the question asked before every spawn is the
  * one asked before a Run: is this folder trusted. git asks its own form
- * of it ({@link WorkspaceTrust#gitMayRun}, which anchors on the
- * repository's root and lets a person's own home repository through).
+ * of it ({@link WorkspaceTrust#gitMayRun}: the folder and the repository
+ * git itself names from it, both inside a trusted folder; 3.15.0).
  * A probe that waits spawns nothing and answers {@link #NOT_TRUSTED};
  * the device says so on its faceplate, and probes again when the grant
  * arrives ({@code RackService} re-announces the project to the rack).
@@ -58,7 +58,7 @@ final class CommandProbe {
     /** Whether a tool may be started in a folder without asking. Tests replace these. */
     static volatile Predicate<File> trusted = WorkspaceTrust::isTrusted;
 
-    /** The same question in git's form: the repository root, or the person's own home repository. */
+    /** The same question in git's form. */
     static volatile Predicate<File> gitTrusted = WorkspaceTrust::gitMayRun;
 
     private CommandProbe() {

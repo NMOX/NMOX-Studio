@@ -71,7 +71,11 @@ class ReplDeviceTest {
     @Test
     @DisplayName("A failed launch offers INSTALL when a command is seeded — and doesn't when not")
     void launchFailureMentionsInstallOnlyWhenSeeded() {
+        // mounted in a project: outside a rack a device is aimed at the home folder, where no interpreter starts
+        org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
+        rack.setProjectDir(org.nmox.studio.rack.TrustedTempFolders.root());
         ReplDevice seeded = new ReplDevice();
+        rack.addDevice(seeded);
         try {
             seeded.applyState(Map.of(
                     "command", "definitely-not-a-real-interpreter-xyz",
@@ -85,6 +89,7 @@ class ReplDeviceTest {
         }
 
         ReplDevice bare = new ReplDevice();
+        rack.addDevice(bare);
         try {
             bare.applyState(Map.of("command", "definitely-not-a-real-interpreter-xyz"));
             bare.startRepl();
@@ -93,6 +98,7 @@ class ReplDeviceTest {
                     .doesNotContain("press INSTALL");
         } finally {
             bare.dispose();
+            rack.shutdown();
         }
     }
 

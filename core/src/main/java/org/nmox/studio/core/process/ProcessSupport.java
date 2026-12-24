@@ -127,10 +127,25 @@ public final class ProcessSupport {
      */
     public static BoundedResult runBounded(List<String> command, File workingDir, Duration timeout)
             throws IOException {
+        return runBounded(command, workingDir, timeout, environment -> {
+        });
+    }
+
+    /**
+     * {@link #runBounded(List, File, Duration)} for a caller that must say
+     * what the child may inherit: {@code environment} is handed the child's
+     * environment after {@link #builder} has prepared it, to remove from or
+     * add to. The one caller asks git where a folder's repository is, and
+     * a {@code GIT_DIR} or {@code GIT_CONFIG_COUNT} this process happened to
+     * inherit would answer for the folder.
+     */
+    public static BoundedResult runBounded(List<String> command, File workingDir, Duration timeout,
+            java.util.function.Consumer<Map<String, String>> environment) throws IOException {
         ProcessBuilder pb = builder(command);
         if (workingDir != null) {
             pb.directory(workingDir);
         }
+        environment.accept(pb.environment());
         Process p = pb.start();
         StringBuilder out = new StringBuilder();
         StringBuilder err = new StringBuilder();

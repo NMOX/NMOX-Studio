@@ -212,6 +212,22 @@
     <build>
         <plugins>
             <plugin>
+                <!-- The TESTS of this module read the compiled classes of
+                     every other module with the JDK's own class-file API
+                     (java.lang.classfile, final in JDK 24): the spawn
+                     census counts what the compiler emitted, because a
+                     pattern over source had been out-spelled twice
+                     (ClassCensus, SpawnSiteTrustLedgerTest, 3.15.0). Only
+                     the test compile moves; this module ships no classes
+                     of its own, and the law at maven.compiler.target is
+                     about the bytecode that ships. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <testRelease>25</testRelease>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.netbeans.utilities</groupId>
                 <artifactId>nbm-maven-plugin</artifactId>
                 <configuration>

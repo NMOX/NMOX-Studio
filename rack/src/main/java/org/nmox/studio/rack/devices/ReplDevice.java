@@ -178,8 +178,9 @@ public class ReplDevice extends RackDevice {
         }
         // one folder: the one asked about is the one the interpreter starts in
         final java.io.File dir = projectDir();
-        if (!mayStartIn(dir)) {
-            append(NEEDS_TRUST, ERR_TEXT);
+        final String refused = refusal(dir);
+        if (refused != null) {
+            append(UNTRUSTED.equals(refused) ? NEEDS_TRUST : refused, ERR_TEXT);
             return;
         }
         append("$ " + String.join(" ", command), INPUT_ECHO);
@@ -294,8 +295,9 @@ public class ReplDevice extends RackDevice {
             return;
         }
         final java.io.File dir = projectDir();
-        if (!mayStartIn(dir)) {
-            append(NEEDS_TRUST, ERR_TEXT);
+        final String refusedInstall = refusal(dir);
+        if (refusedInstall != null) {
+            append(UNTRUSTED.equals(refusedInstall) ? NEEDS_TRUST : refusedInstall, ERR_TEXT);
             return;
         }
         installing = true;

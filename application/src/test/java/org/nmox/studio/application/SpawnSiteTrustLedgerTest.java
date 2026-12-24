@@ -24,6 +24,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * runners ungated for ~190 releases, missed by two dedicated security
  * sweeps that each fixed every site they knew about. Enumeration
  * beats recollection.
+ *
+ * <p>Since 3.15.0 the populations are read from the COMPILED classes
+ * ({@link ClassCensus}), not from source: regular expressions over source
+ * were out-spelled twice, by a static import and by a method reference.
+ * Source is still read where a row claims something about a file's text.
  */
 class SpawnSiteTrustLedgerTest {
 
@@ -53,12 +58,14 @@ class SpawnSiteTrustLedgerTest {
             + "the NewProjectDialog blessing verbatim (v2.36.0)"),
             Map.entry("RackDevice.java",
                 "GATED: every door from a device to a process asks Workspace Trust about the folder "
-            + "the process will start in, whose .env is read into its environment (mayStartIn, "
-            + "final; 3.15.0). exec asks it itself, before the last run is stopped or the lane is "
-            + "reached. execDecided, which holds the one CommandExecutor.run, is for a caller that "
-            + "has just asked and wants its refusal to read as a refusal: its callers are "
-            + "enumerated in CALLER_GATED below. Never asked about: the home folder exactly and "
-            + "the default workspace exactly, for a device that needs no project. This row read "
+            + "the process will start in, whose .env is read into its environment (refusal and "
+            + "mayStartIn, both final; 3.15.0). exec asks it itself, before the last run is stopped "
+            + "or the lane is reached. execDecided, which holds the one CommandExecutor.run, is for "
+            + "a caller that has just asked and wants its refusal to read as a refusal: its callers "
+            + "are enumerated in CALLER_GATED below. In the home folder and the default workspace "
+            + "nobody is asked, because a yes there would cover every clone beneath: a device on "
+            + "OwnFolderStarts' measured list starts, and every other says OPEN A PROJECT FOLDER "
+            + "(OwnFolderStartsLedgerTest derives that population from DeviceType). This row read "
             + "GATED-BY-CALLER, 'reachable only through CommandDevice.launch, whose trustCheck "
             + "gates before exec', and both halves were false: PREFLIGHT, the REPL's INSTALL and "
             + "the git device's `git add -A` reached exec without launch, and launch asked only "
@@ -95,14 +102,15 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("DockerPanelTopComponent.java", 1), Map.entry("NgSchematicAction.java", 1),
             Map.entry("VsCodeTaskSearchProvider.java", 1));
 
-    /** A call or a method reference: {@code CommandExecutor::run} handed to something is the same door. */
-    private static final java.util.regex.Pattern RUN_CALL = java.util.regex.Pattern.compile(
-            "CommandExecutor\\s*(?:\\.|::)\\s*run\\b");
+    /** A call of, or a method reference to, the rack's {@code CommandExecutor.run}. */
+    private static boolean runsACommand(ClassCensus.Site site) {
+        return site.ref().owner().equals("org/nmox/studio/rack/engine/CommandExecutor") && site.ref().name().equals("run");
+    }
 
     @Test
     @DisplayName("every CommandExecutor.run caller is classified in the trust ledger")
     void everySpawnSiteIsClassified() throws IOException {
-        Map<String, Integer> found = census(RUN_CALL, modules());
+        Map<String, Integer> found = classes().count(SpawnSiteTrustLedgerTest::runsACommand);
         // CommandExecutor.java itself hosts the primitive, not a call site
         found.remove("CommandExecutor.java");
         assertThat(found.keySet())
@@ -114,6 +122,16 @@ class SpawnSiteTrustLedgerTest {
                 .as("a file's row covers the calls that were read when it was written: a new call "
                         + "in a listed file is a new site. Re-argue the row, then change the count")
                 .isEqualTo(new java.util.TreeMap<>(RUN_SITES));
+    }
+
+    /** Every module's compiled classes, read once. */
+    private static ClassCensus census;
+
+    private static synchronized ClassCensus classes() throws IOException {
+        if (census == null) {
+            census = ClassCensus.ofModules(Path.of(".."), modules());
+        }
+        return census;
     }
 
     /**
@@ -141,29 +159,8 @@ class SpawnSiteTrustLedgerTest {
         return modules;
     }
 
-    /** file name → how many times {@code call} occurs in its code, comments apart, over the given modules' main sources. */
-    private static Map<String, Integer> census(java.util.regex.Pattern call, java.util.List<String> modules)
-            throws IOException {
-        Map<String, Integer> found = new java.util.TreeMap<>();
-        for (String module : modules) {
-            Path src = Path.of("..", module, "src", "main", "java");
-            if (!Files.isDirectory(src)) {
-                continue; // branding and the application module ship no Java of their own
-            }
-            try (Stream<Path> files = Files.walk(src)) {
-                for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                    java.util.regex.Matcher m = call.matcher(code(Files.readString(p)));
-                    int n = 0;
-                    while (m.find()) {
-                        n++;
-                    }
-                    if (n > 0) {
-                        found.merge(p.getFileName().toString(), n, Integer::sum);
-                    }
-                }
-            }
-        }
-        return found;
+    private static boolean outsideCore(ClassCensus.Site site) {
+        return !site.module().equals("core");
     }
 
     private static String codeOf(String path) throws IOException {
@@ -202,7 +199,8 @@ class SpawnSiteTrustLedgerTest {
         String device = codeOf("../rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java");
         assertThat(device).contains("WorkspaceTrust::requestTrust")
                 .contains("protected final boolean mayStartIn(File workingDir) {");
-        int asks = device.indexOf("if (!mayStartIn(workingDir)) {");
+        assertThat(device).contains("protected final String refusal(File workingDir) {");
+        int asks = device.indexOf("String refused = refusal(workingDir);");
         int handsOver = device.indexOf("execDecided(command, extraEnv, workingDir, onLine, onExit);");
         int decided = device.lastIndexOf("protected final void execDecided(");
         assertThat(asks).as("exec asks").isPositive();
@@ -227,29 +225,35 @@ class SpawnSiteTrustLedgerTest {
      * call in an old one, fails here until somebody has read it (3.15.0
      * review: a GATED-BY-CALLER row was a promise about files nobody listed).
      */
-    private record CallerGated(String door, java.util.regex.Pattern call, String itself, Map<String, Integer> callers) {
+    private record CallerGated(String door, java.util.function.Predicate<ClassCensus.Site> call, String itself,
+            Map<String, Integer> callers) {
+    }
+
+    private static java.util.function.Predicate<ClassCensus.Site> calls(String type, String method) {
+        return site -> site.ref().owner().equals(type) && site.ref().name().equals(method);
     }
 
     private static final java.util.List<CallerGated> CALLER_GATED = java.util.List.of(
-            new CallerGated("RackDevice.execDecided: each caller asks mayStartIn about the same folder first",
-                    java.util.regex.Pattern.compile("\\bexecDecided\\s*\\("), "RackDevice.java",
+            new CallerGated("RackDevice.execDecided: each caller asks refusal about the same folder first",
+                    // by name on any type: a device calls it on itself, and the compiled owner is the device
+                    site -> site.ref().name().equals("execDecided"), "RackDevice.java",
                     Map.of("CommandDevice.java", 2, "GitDevice.java", 1, "PreflightDevice.java", 1,
                             "ReplDevice.java", 1, "ExtensionDevice.java", 1)),
             new CallerGated("InteractiveProcess.start: the REPL device asks before START",
-                    java.util.regex.Pattern.compile("InteractiveProcess\\s*(?:\\.|::)\\s*start\\b"), "InteractiveProcess.java",
+                    calls("org/nmox/studio/rack/engine/InteractiveProcess", "start"), "InteractiveProcess.java",
                     Map.of("ReplDevice.java", 1)),
-            new CallerGated("JsDebugServer: every debug door asks requestTrust before an adapter exists",
-                    java.util.regex.Pattern.compile("JsDebugServer\\s*(?:\\.|::)\\s*\\w+\\s*\\(|new\\s+JsDebugServer\\b"),
+            new CallerGated("JsDebugServer.start: every debug door asks requestTrust before an adapter exists",
+                    calls("org/nmox/studio/editor/debug/dap/JsDebugServer", "start"),
                     "JsDebugServer.java", Map.of("DapDebugAction.java", 1, "BrowserDebugAction.java", 1)),
             new CallerGated("TerminalDoor.open: the Ops Hub hands it an SshTarget argv and the home folder",
-                    java.util.regex.Pattern.compile("TerminalDoor\\s*(?:\\.|::)\\s*open\\b"), "TerminalDoor.java",
+                    calls("org/nmox/studio/infra/ops/ui/TerminalDoor", "open"), "TerminalDoor.java",
                     Map.of("OpsHubTopComponent.java", 2)));
 
     @Test
     @DisplayName("every caller of a door that leaves the question to its caller is named, with its number of calls")
     void everyCallerOfACallerGatedDoorIsNamed() throws IOException {
         for (CallerGated door : CALLER_GATED) {
-            Map<String, Integer> found = census(door.call(), modules());
+            Map<String, Integer> found = classes().count(door.call());
             found.remove(door.itself());
             assertThat(found).as(door.door() + ". A new caller, or a new call: read it, see that it asks, then name it")
                     .isEqualTo(new java.util.TreeMap<>(door.callers()));
@@ -258,37 +262,51 @@ class SpawnSiteTrustLedgerTest {
         for (String caller : java.util.List.of("devices/CommandDevice.java", "devices/GitDevice.java",
                 "devices/PreflightDevice.java", "devices/ReplDevice.java", "devices/ExtensionDevice.java")) {
             String src = codeOf("../rack/src/main/java/org/nmox/studio/rack/" + caller);
-            assertThat(src.indexOf("mayStartIn(")).as(caller + " asks").isPositive()
-                    .as(caller + " asks BEFORE its first decided start").isLessThan(src.indexOf("execDecided("));
+            java.util.regex.Matcher asks = java.util.regex.Pattern.compile("\\b(?:startRefusal|refusal)\\(").matcher(src);
+            assertThat(asks.find()).as(caller + " asks").isTrue();
+            assertThat(asks.start()).as(caller + " asks BEFORE its first decided start").isLessThan(src.indexOf("execDecided("));
         }
     }
 
     /**
-     * Who changes the question. {@code mayStartIn} is final; what a device
-     * can change is the folder asked about, the seam asked through, and
-     * whether the person's own two folders are asked about at all. Each
-     * override is named with its reason, and a new one fails here.
+     * Who changes the question. {@code refusal} and {@code mayStartIn} are
+     * final; what a device can change is the folder asked about, the seam
+     * asked through, and (the command devices) what is decided before a
+     * start. Each declaration is named with its reason, and a new one fails
+     * here. Read from the compiled classes: every method of the rack taking
+     * one {@code File} under one of these names.
      */
     private static final Map<String, String> QUESTION_OVERRIDES = Map.of(
-            "RackDevice.java", "4: declares mayStartIn (final), askTrust, folderToAsk and ownFoldersUnasked",
-            "CommandDevice.java", "2: askTrust through the family's trustCheck seam; ownFoldersUnasked only "
-                    + "for a device that needs no manifest, so one that runs a project's manifest asks at home as before",
-            "GitDevice.java", "1: folderToAsk adds the repository root git would honour, unless it is the person's own",
-            "PreflightDevice.java", "2: askTrust through trustCheck; folderToAsk adds the repository root, its checklist runs git",
+            "RackDevice.java", "4: declares refusal and mayStartIn (both final), askTrust and folderToAsk",
+            "CommandDevice.java", "2: askTrust through the family's trustCheck seam; startRefusal, which is "
+                    + "refusal unless a device has more to decide",
+            "GitDevice.java", "2: startRefusal is git's own rule (WorkspaceTrust.gitVerdict: the folder and the "
+                    + "repository git names, both inside a trusted folder, and never the home folder); "
+                    + "folderToAsk widens the question to the repository's root",
+            "PreflightDevice.java", "1: askTrust through trustCheck",
             "ReplDevice.java", "1: askTrust through trustCheck",
-            "ExtensionDevice.java", "2: askTrust through its trustGate seam; ownFoldersUnasked false, a "
-                    + "stranger's device asks wherever it is aimed");
+            "MasterControlDevice.java", "1: askTrust through trustCheck, for RUN SEQUENCE's one question",
+            "ExtensionDevice.java", "1: askTrust through its trustGate seam");
+
+    private static final Set<String> QUESTION_METHODS = Set.of("mayStartIn", "refusal", "startRefusal", "askTrust", "folderToAsk");
 
     @Test
     @DisplayName("every device that changes which folder is asked about, or through what, is named with its reason")
     void everyChangeToTheQuestionIsNamed() throws IOException {
-        Map<String, Integer> found = census(java.util.regex.Pattern.compile(
-                "(?:boolean\\s+(?:mayStartIn|askTrust|ownFoldersUnasked)|File\\s+folderToAsk)\\s*\\("), modules());
+        Map<String, Integer> found = new java.util.TreeMap<>();
+        for (ClassCensus.Declared method : classes().declared()) {
+            if (method.module().equals("rack") && QUESTION_METHODS.contains(method.method())
+                    && method.descriptor().startsWith("(Ljava/io/File;)")
+                    && method.type().matches("org/nmox/studio/rack/(model|devices)/[A-Za-z]+")) {
+                found.merge(method.source(), 1, Integer::sum);
+            }
+        }
         Map<String, Integer> named = new java.util.TreeMap<>();
         QUESTION_OVERRIDES.forEach((file, why) -> named.put(file, Integer.valueOf(why.substring(0, why.indexOf(':')))));
         assertThat(found).as("an override of the trust question nobody argued for").isEqualTo(named);
         assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java"))
-                .as("whether to ask is nobody's to override").contains("protected final boolean mayStartIn(");
+                .as("whether to ask is nobody's to override").contains("protected final boolean mayStartIn(")
+                .contains("protected final String refusal(");
     }
 
     /**
@@ -315,6 +333,17 @@ class SpawnSiteTrustLedgerTest {
                 + "only to the address the environment gave. `docker compose` is the verb that "
                 + "reads the folder (.env, compose.yaml), and the client never sends it (3.15.0; "
                 + "this row said 'fixed verbs', which answered another question)"),
+            Map.entry("GitWhere.java",
+                "GATED: `git rev-parse --absolute-git-dir --git-common-dir --show-toplevel`, the one "
+                + "question git is asked about a folder before anything else of git's runs there "
+                + "(3.15.0). Started only in a folder whose real path is inside a trusted folder "
+                + "(WorkspaceTrust.gitVerdict checks that first), with no GIT_ variable inherited, "
+                + "bounded, never on the event thread. The repository it answers about may be one "
+                + "nobody trusted, which is the case the question is for, so what rev-parse runs was "
+                + "measured (git 2.54.0, GitWhereRunsNothingTest): with core.fsmonitor, core.hooksPath "
+                + "and every hook, pager, editor, sshCommand, askPass, diff.external, a clean/smudge/"
+                + "process filter, an alias named rev-parse, uploadpack and receivepack, a credential "
+                + "helper, gpg.program and an include.path all naming a program, none was started"),
             Map.entry("CommandExecutor.java",
                 "BLESSED-PRIMITIVE: deliberately un-gated (v1.103.0 law) — trust is the caller's job, "
                 + "and the CommandExecutor.run ledger above enumerates those callers. runs in: "
@@ -382,7 +411,11 @@ class SpawnSiteTrustLedgerTest {
                 + "is fixed and that was never the whole question: git honours the repository's own "
                 + ".git/config, which can name programs to run (core.fsmonitor for status, measured "
                 + "3.5.7). Every spawn is behind GitChip.mayRunProcess, which since 3.5.7 also "
-                + "requires the repository's folder to be trusted"),
+                + "requires the repository's folder to be trusted, and since 3.15.0 asks git's own "
+                + "rule (WorkspaceTrust.gitMayRun): the folder's real path and the repository git "
+                + "itself names from there, both inside a trusted folder, the home folder never. "
+                + "Every git argv is GitFacts.own's, which switches core.fsmonitor off: a clone "
+                + "recorded in the index is statused under its own configuration"),
             Map.entry("DocsContract.java",
                 "BLESSED: the docs forge's fixed `forge build` in a throwaway fixture project the "
                 + "scene itself just wrote, only when -Dnmox.shots.staged runs the forge (v2.164.0). "
@@ -465,27 +498,57 @@ class SpawnSiteTrustLedgerTest {
                 + "known_hosts. Both pass user.home as it is: a JVM with no usable home would name "
                 + "a relative folder here (not fixed in 3.15.0; ProcessSupport.neutralDir is the answer)"));
 
-    /** How many raw process sites each classified file holds: see {@link #RUN_SITES}. */
+    /**
+     * How many raw process sites each classified file holds: see
+     * {@link #RUN_SITES}. TerminalDoor's are the six names it hands to
+     * reflection, which is the only way it reaches the platform's builder.
+     */
     private static final Map<String, Integer> RAW_SITES = Map.of(
-            "LanguageServers.java", 1, "DapDebugAction.java", 2, "TerminalDoor.java", 2);
+            "LanguageServers.java", 1, "DapDebugAction.java", 2, "TerminalDoor.java", 6);
+
+    private static final String PROCESS_BUILDER = "java/lang/ProcessBuilder";
 
     /**
-     * A process made without ProcessSupport, however it is spelled: the
-     * constructor (with or without {@code java.lang.}), a method reference
-     * to it or to {@code start}, {@code Runtime.exec}, and the platform's
-     * native-execution classes, which are reached by name through
-     * reflection.
+     * A process made without ProcessSupport: the constructor of
+     * {@code ProcessBuilder} called or referenced, {@code startPipeline},
+     * {@code Runtime.exec} on whatever the runtime was assigned to, any
+     * method of the platform's execution packages, and a class literal of
+     * {@code ProcessBuilder} or {@code Runtime}, which is how reflection
+     * gets hold of either.
      */
-    private static final java.util.regex.Pattern RAW_CALL = java.util.regex.Pattern.compile(
-            "new\\s+(?:java\\s*\\.\\s*lang\\s*\\.\\s*)?ProcessBuilder\\s*\\("
-            + "|ProcessBuilder\\s*::\\s*(?:new|start)"
-            + "|Runtime\\s*\\.\\s*getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\("
-            + "|NativeProcessBuilder|NativeExecutionService");
+    static boolean makesAProcess(ClassCensus.Site site) {
+        String owner = site.ref().owner();
+        String name = site.ref().name();
+        return owner.equals(PROCESS_BUILDER) && Set.of("<init>", "startPipeline", "class").contains(name)
+                || owner.equals("java/lang/Runtime") && Set.of("exec", "class").contains(name)
+                || PLATFORM_EXECUTION.stream().anyMatch(owner::startsWith);
+    }
+
+    private static final java.util.List<String> PLATFORM_EXECUTION = java.util.List.of(
+            "org/netbeans/modules/nativeexecution/", "org/netbeans/api/extexecution/",
+            "org/netbeans/modules/extexecution/", "org/netbeans/spi/extexecution/");
+
+    /** A class named in a string, for {@code Class.forName}: the reflective spelling of {@link #makesAProcess}. */
+    static boolean namesAProcessMaker(String constant) {
+        return constant.contains("ProcessBuilder") || constant.contains("java.lang.Runtime")
+                || constant.contains("nativeexecution") || constant.contains("extexecution")
+                || constant.contains("java.awt.Desktop");
+    }
+
+    /** {@code ProcessBuilder.start}: whoever calls it holds a builder that somebody made. */
+    static boolean startsABuilder(ClassCensus.Site site) {
+        return site.ref().owner().equals(PROCESS_BUILDER) && site.ref().name().equals("start");
+    }
 
     @Test
     @DisplayName("every process made without ProcessSupport outside core is classified too, and its gate is in its source")
     void everyRawSpawnIsClassified() throws IOException {
-        Map<String, Integer> found = census(RAW_CALL, modulesOutsideCore());
+        Map<String, Integer> found = classes().count(site -> outsideCore(site) && makesAProcess(site));
+        classes().countStrings(SpawnSiteTrustLedgerTest::namesAProcessMaker).forEach((file, n) -> {
+            if (!CORE_FILES.contains(file)) {
+                found.merge(file, n, Integer::sum);
+            }
+        });
         assertThat(found.keySet())
                 .as("a process started without ProcessSupport is seen by neither ledger above: "
                         + "use ProcessSupport.builder, or gate it and classify it here")
@@ -499,21 +562,142 @@ class SpawnSiteTrustLedgerTest {
     }
 
     @Test
-    @DisplayName("the census sees every spelling of a spawn: a full class name, a method reference, the platform's builder by name")
-    void theCensusSeesEverySpelling() {
-        for (String spelled : java.util.List.of(
-                "new ProcessBuilder(cmd)", "new java.lang.ProcessBuilder(cmd)", "new java . lang . ProcessBuilder (cmd)",
-                "run(ProcessBuilder::new)", "run(ProcessBuilder::start)", "Runtime.getRuntime().exec(cmd)",
-                "Class.forName(\"org.netbeans.modules.nativeexecution.api.NativeProcessBuilder\")",
-                "Class.forName(\"org.netbeans.modules.nativeexecution.api.execution.NativeExecutionService\")")) {
-            assertThat(RAW_CALL.matcher(code(spelled)).find()).as(spelled).isTrue();
+    @DisplayName("whoever starts a ProcessBuilder is a row of one of the ledgers: a builder handed on is still started by somebody")
+    void everyStarterIsClassified() throws IOException {
+        Set<String> classified = new TreeSet<>(BUILDER_LEDGER.keySet());
+        classified.addAll(RAW_LEDGER.keySet());
+        assertThat(classes().count(site -> outsideCore(site) && startsABuilder(site)).keySet())
+                .as("a file that starts a ProcessBuilder it neither made nor asked ProcessSupport for: "
+                        + "find where the builder comes from, and classify this file with it")
+                .isSubsetOf(classified);
+    }
+
+    /**
+     * The census of CORE (3.15.0). Core was left out of the scans above
+     * because it hosts the primitives the other modules are counted for
+     * calling, and so nothing counted core: a second way to make a process
+     * added there would have been in no ledger. Every method of core that
+     * can reach a process, through any chain of calls inside core, is
+     * named here with its contract, and the callers of each are the
+     * population of {@link #BUILDER_LEDGER}.
+     */
+    private static final Map<String, String> CORE_PRIMITIVES = Map.of(
+            "ProcessSupport.builder",
+            "returns a ProcessBuilder and starts nothing: the augmented PATH, stdin closed, no git or npm "
+            + "prompt, and the NEUTRAL folder until its caller names another. It asks nobody: trust is the "
+            + "caller's, and every caller is a row",
+            "ProcessSupport.runBounded",
+            "builder(), started and waited for: both streams drained, the capture capped, the child killed "
+            + "at the timeout. The folder is its caller's (null is the neutral folder), and the four-argument "
+            + "form hands the child's environment to its caller before the start. It asks nobody");
+
+    /** Core's own source files that make a process: the one place a {@code new ProcessBuilder} is at home. */
+    private static final Set<String> CORE_FILES = Set.of("ProcessSupport.java");
+
+    private static Set<String> coreClosure() throws IOException {
+        return classes().closure("core", SpawnSiteTrustLedgerTest::makesAProcess);
+    }
+
+    @Test
+    @DisplayName("every method of core that can make a process is a named primitive with its contract")
+    void everyCorePrimitiveIsNamed() throws IOException {
+        assertThat(classes().count(site -> !outsideCore(site) && makesAProcess(site)))
+                .as("core makes a process in one place").isEqualTo(Map.of("ProcessSupport.java", 1));
+        assertThat(classes().countStrings(SpawnSiteTrustLedgerTest::namesAProcessMaker).keySet())
+                .as("and names no process-making class for reflection").doesNotContainAnyElementsOf(CORE_FILES);
+        Set<String> doors = new TreeSet<>();
+        Set<String> closure = coreClosure();
+        for (ClassCensus.Declared method : classes().declared()) {
+            if (method.module().equals("core") && !method.hidden()
+                    && closure.contains(method.type() + "." + method.method())) {
+                doors.add(method.type().substring(method.type().lastIndexOf('/') + 1) + "." + method.method());
+            }
         }
-        assertThat(RUN_CALL.matcher("spawn(CommandExecutor::run)").find()).isTrue();
-        assertThat(RUN_CALL.matcher("CommandExecutor\n        .run(tab, dir").find()).isTrue();
-        assertThat(BUILDER_CALL.matcher("lane.submit(ProcessSupport::runBounded)").find()).isTrue();
-        assertThat(BUILDER_CALL.matcher("ProcessSupport::builder").find()).isTrue();
-        assertThat(RAW_CALL.matcher(code("// new ProcessBuilder(cmd) would do it")).find())
-                .as("a comment is not a site").isFalse();
+        assertThat(doors)
+                .as("a method of core that reaches a process and is not private: it is a door every other "
+                        + "module can use. Write its contract here, and its callers join BUILDER_LEDGER")
+                .isEqualTo(new TreeSet<>(CORE_PRIMITIVES.keySet()));
+    }
+
+    /**
+     * What is handed to the desktop (3.15.0): {@code Desktop.browse} gives
+     * an address to the person's browser and {@code Desktop.open} a file to
+     * whatever the system opens it with. Neither is a process of ours and
+     * neither asks Workspace Trust, so each says whose address or file it
+     * is. No census counted these before.
+     */
+    private static final Map<String, String> DESKTOP_LEDGER = Map.ofEntries(
+            Map.entry("BrowserDevice.java", "1: BROWSER's OPEN. The address is the device's URL read-out, which a rack "
+                    + "file can set, or one that arrived on its URL jack; only http and https are handed on. In a "
+                    + "folder nobody trusted no cable reaches OPEN (Rack.cablesCarry), so it is the person's press "
+                    + "on an address they can read"),
+            Map.entry("ServingLinks.java", "1: Open on GitHub and its kin: an address the IDE built for the person's "
+                    + "own gesture"),
+            Map.entry("PathActions.java", "2: Reveal in Finder / Explorer / Files, at the person's menu choice: the "
+                    + "file manager is shown the file's folder, and where the desktop cannot do that the FOLDER is "
+                    + "opened, never the file"),
+            Map.entry("MainWindow.java", "1: the Welcome tab's own footer links, constants of the product"),
+            Map.entry("IrcTopComponent.java", "1: a link the person clicked in a chat line, when the in-app Browser "
+                    + "did not take it. The address is somebody else's text"),
+            Map.entry("WhatsNew.java", "1: the releases page, a constant"),
+            Map.entry("EmbeddedBrowserProvider.java", "1: the in-app Browser's fallback when no engine is present: the "
+                    + "address it was asked to show"),
+            Map.entry("UpdateCheck.java", "1: the releases page, a constant"),
+            Map.entry("ReportProblemAction.java", "1: the issue form, built from the report the person just read"),
+            Map.entry("AskQuestionAction.java", "1: the questions page, a constant"));
+
+    static boolean handsToTheDesktop(ClassCensus.Site site) {
+        return site.ref().owner().equals("java/awt/Desktop")
+                && Set.of("open", "browse", "edit", "print", "mail", "browseFileDirectory", "class").contains(site.ref().name());
+    }
+
+    @Test
+    @DisplayName("every address or file handed to the desktop is named, with whose it is")
+    void everyDesktopDoorIsNamed() throws IOException {
+        Map<String, Integer> named = new java.util.TreeMap<>();
+        DESKTOP_LEDGER.forEach((file, why) -> named.put(file, Integer.valueOf(why.substring(0, why.indexOf(':')))));
+        assertThat(classes().count(SpawnSiteTrustLedgerTest::handsToTheDesktop))
+                .as("Desktop.open hands a file to whatever the system opens it with, and Desktop.browse an "
+                        + "address to the browser: say whose it is before it is handed over")
+                .isEqualTo(named);
+    }
+
+    @Test
+    @DisplayName("the census sees every spelling of a spawn: a variable, a static import, a method reference, reflection, the desktop")
+    void theCensusSeesEverySpelling() throws IOException {
+        ClassCensus all = ClassCensus.ofModules(Path.of(".."), modules())
+                .read("fixture", Path.of("target", "test-classes"));
+        Set<String> core = all.closure("core", SpawnSiteTrustLedgerTest::makesAProcess);
+        java.util.function.Predicate<ClassCensus.Site> here = site -> site.source().equals("SpawnSpellings.java");
+        java.util.function.Function<java.util.function.Predicate<ClassCensus.Site>, Map<String, Integer>> byMethod =
+                match -> {
+                    Map<String, Integer> found = new java.util.TreeMap<>();
+                    all.sites().stream().filter(here.and(match)).forEach(site -> found.merge(site.method(), 1, Integer::sum));
+                    return found;
+                };
+
+        assertThat(byMethod.apply(SpawnSiteTrustLedgerTest::makesAProcess)).isEqualTo(Map.of(
+                "aRuntimeInAVariable", 1, "aConstructorReference", 1, "aClassLiteralForReflection", 1,
+                "aPlainConstructor", 1));
+        assertThat(byMethod.apply(site -> all.reaches(site.ref(), core)))
+                .as("a named static import is counted once for each call that follows it")
+                .isEqualTo(Map.of("aStaticImportCalledTwice", 2, "aReferenceToACorePrimitive", 1));
+        assertThat(byMethod.apply(SpawnSiteTrustLedgerTest::startsABuilder))
+                .isEqualTo(Map.of("aMethodReference", 1, "aPlainConstructor", 1));
+        assertThat(byMethod.apply(SpawnSiteTrustLedgerTest::handsToTheDesktop))
+                .isEqualTo(Map.of("aFileHandedToTheDesktop", 1, "anAddressHandedToTheDesktop", 1));
+        assertThat(all.countStrings(SpawnSiteTrustLedgerTest::namesAProcessMaker).get("SpawnSpellings.java"))
+                .as("Class.forName of ProcessBuilder, and of the platform's builder").isEqualTo(2);
+        assertThat(byMethod.apply(site -> site.ref().name().equals("execDecided") || runsACommand(site)))
+                .as("nothing here is the rack's").isEmpty();
+        for (String platform : java.util.List.of("org/netbeans/modules/nativeexecution/api/NativeProcessBuilder",
+                "org/netbeans/api/extexecution/base/ProcessBuilder", "org/netbeans/api/extexecution/ExecutionService")) {
+            assertThat(makesAProcess(new ClassCensus.Site("m", "F.java", "T", "m", false,
+                    new ClassCensus.Ref(platform, "call"), "invoke"))).as(platform).isTrue();
+        }
+        assertThat(makesAProcess(new ClassCensus.Site("m", "F.java", "T", "m", false,
+                new ClassCensus.Ref("java/lang/Runtime", "addShutdownHook"), "invoke")))
+                .as("the runtime's other methods are not a process").isFalse();
     }
 
     /**
@@ -657,7 +841,7 @@ class SpawnSiteTrustLedgerTest {
                         continue;
                     }
                     String src = code(Files.readString(p));
-                    if (!BUILDER_CALL.matcher(src).find()) {
+                    if (!src.contains("ProcessSupport")) {
                         continue; // another class of the same name
                     }
                     assertThat(src).as(name + " names a folder for a process: its row says it names none")
@@ -676,10 +860,6 @@ class SpawnSiteTrustLedgerTest {
                 "OpsHub.java", "ReducedMotion.java", "ComplexTextShaping.java");
     }
 
-    /** A builder()/runBounded() call however the formatter broke the line, or a method reference to either. */
-    private static final java.util.regex.Pattern BUILDER_CALL = java.util.regex.Pattern.compile(
-            "ProcessSupport\\s*(?:\\.|::)\\s*(?:builder|runBounded)\\b");
-
     /** How many builder()/runBounded() calls each classified file holds: see {@link #RUN_SITES}. */
     private static final Map<String, Integer> BUILDER_SITES = Map.ofEntries(
             Map.entry("JsDebugServer.java", 2), Map.entry("PrettierFormatter.java", 1),
@@ -687,7 +867,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("CommandExecutor.java", 1), Map.entry("InteractiveProcess.java", 1),
             Map.entry("Web3StudioTopComponent.java", 1), Map.entry("CheckMyWorkAction.java", 1),
             Map.entry("ComplexTextShaping.java", 1), Map.entry("CommandProbe.java", 1),
-            Map.entry("OpsHub.java", 1), Map.entry("ReducedMotion.java", 1),
+            Map.entry("OpsHub.java", 1), Map.entry("ReducedMotion.java", 1), Map.entry("GitWhere.java", 1),
             Map.entry("ProcessRemoteRunner.java", 1), Map.entry("EnvironmentDoctor.java", 1),
             Map.entry("GitSetupAction.java", 1), Map.entry("GitStatusLine.java", 9),
             Map.entry("DocsContract.java", 1), Map.entry("ImagePress.java", 1),
@@ -696,12 +876,13 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("ProjectTemplates.java", 2), Map.entry("LanguageServers.java", 2));
 
     @Test
-    @DisplayName("every ProcessSupport.builder caller outside core is classified too")
+    @DisplayName("every caller outside core of a core method that can make a process is classified too")
     void everyBuilderSiteIsClassified() throws IOException {
-        // whitespace-tolerant: ProjectTemplates spelled the call as
-        // `ProcessSupport\n    .runBounded(` and evaded a substring scan for
-        // ~45 releases (v2.85.0 review)
-        Map<String, Integer> found = census(BUILDER_CALL, modulesOutsideCore());
+        // The population is whatever core's closure holds, not two names: a
+        // third primitive added to core has its callers counted here at once.
+        Set<String> core = coreClosure();
+        ClassCensus census = classes();
+        Map<String, Integer> found = census.count(site -> outsideCore(site) && census.reaches(site.ref(), core));
         assertThat(found.keySet())
                 .as("a ProcessSupport.builder site missing from BUILDER_LEDGER is "
                         + "UNCLASSIFIED — gate it or bless it in writing first")
