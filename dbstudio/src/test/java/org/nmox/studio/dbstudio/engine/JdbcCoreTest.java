@@ -331,6 +331,42 @@ class JdbcCoreTest {
     }
 
     @Test
+    @DisplayName("a statement of an Apply is where Cancel can reach it while it runs, and not after")
+    void anEditIsParkedForCancelWhileItRuns(@TempDir Path dir) throws SQLException {
+        // without this, three live tests time out (a statement waiting on a lock never hears
+        // the Cancel); here the same wire is held without a server
+        try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("park.db"))) {
+            try (java.sql.Statement st = sqlite.createStatement()) {
+                st.execute("CREATE TABLE t (id INTEGER, body TEXT)");
+                st.execute("INSERT INTO t VALUES (1, 'one')");
+            }
+            JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+            List<String> cancelled = new java.util.ArrayList<>();
+            Connection c = JdbcApplyTest.faulty(sqlite, new JdbcApplyTest.Fault() {
+                @Override
+                public Object statement(java.lang.reflect.Method method, Object[] args) {
+                    if (method.getName().equals("execute")) {
+                        hook.cancel(); // Cancel pressed while the statement is with the driver
+                    }
+                    if (method.getName().equals("cancel")) {
+                        cancelled.add("cancel");
+                        return null;
+                    }
+                    return PASS;
+                }
+            });
+
+            JdbcCore.EditRun ran = JdbcCore.executeEdit(c, "UPDATE t SET body = 'edited' WHERE id = 1", hook);
+
+            assertThat(cancelled).as("the running statement heard the Cancel").containsExactly("cancel");
+            assertThat(hook.cancelRequested()).isTrue();
+            assertThat(ran.count()).isEqualTo(1);
+            hook.cancel();
+            assertThat(cancelled).as("and a later Cancel finds nothing in flight").hasSize(1);
+        }
+    }
+
+    @Test
     @DisplayName("a connection that counts only changed rows is known by its URL, and a closed or silent one is not alive")
     void theConnectionsOwnFactsAreRead(@TempDir Path dir) throws SQLException {
         try (Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("facts.db"))) {
