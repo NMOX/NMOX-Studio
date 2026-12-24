@@ -373,7 +373,9 @@ public final class WorkspaceTrust {
         if (lies != null && isOwnFolder(lies) && isOwnFolder(folder)) {
             return true;
         }
-        return requestTrust(folder);
+        // and then the file's own folder: a link inside a trusted project can
+        // lead out of it, and the tool is started, or loads, where the file lies
+        return requestTrust(folder) && (lies == null || requestTrust(lies));
     }
 
     /** Why nothing was started in {@code dir}, as a sentence for the status line. */

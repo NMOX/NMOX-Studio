@@ -125,10 +125,11 @@ class FormatOnDemandTest {
                 !org.nmox.studio.core.process.ToolLocator.resolve("prettier").contains(File.separator),
                 "a Prettier on this machine's PATH answers before the question is needed");
         untrustedProject(root);
-        java.util.function.Predicate<File> real = PrettierFormatter.trustAsk;
+        Files.writeString(root.resolve("package.json"), "{}");
+        java.util.function.BiPredicate<File, File> real = PrettierFormatter.trustAsk;
         java.util.List<File> asked = new java.util.ArrayList<>();
         try {
-            PrettierFormatter.trustAsk = dir -> {
+            PrettierFormatter.trustAsk = (file, dir) -> {
                 asked.add(dir);
                 return false;
             };
@@ -136,7 +137,7 @@ class FormatOnDemandTest {
                 throw new AssertionError("Keep Safe must spawn nothing");
             }).formatOnDemand("const x=1", new File(root.toFile(), "src/a.js"));
             assertThat(kept.outcome()).as("not NO_PRETTIER: the project has one").isEqualTo(OnDemandOutcome.UNTRUSTED);
-            assertThat(asked).as("asked about the folder whose node_modules holds the binary")
+            assertThat(asked).as("asked about the project the file belongs to")
                     .extracting(File::getCanonicalFile).containsExactly(root.toFile().getCanonicalFile());
 
             // the save hook never asks: silence, and nothing run
@@ -145,7 +146,7 @@ class FormatOnDemandTest {
             }).format("const x=1", new File(root.toFile(), "src/a.js"))).isNull();
             assertThat(asked).hasSize(1);
 
-            PrettierFormatter.trustAsk = dir -> {
+            PrettierFormatter.trustAsk = (file, dir) -> {
                 org.nmox.studio.rack.service.WorkspaceTrust.trust(dir);
                 return true;
             };
@@ -169,9 +170,9 @@ class FormatOnDemandTest {
                 !org.nmox.studio.core.process.ToolLocator.resolve("prettier").contains(File.separator),
                 "a Prettier on this machine's PATH would be found");
         Files.createDirectory(root.resolve(".git"));
-        java.util.function.Predicate<File> real = PrettierFormatter.trustAsk;
+        java.util.function.BiPredicate<File, File> real = PrettierFormatter.trustAsk;
         try {
-            PrettierFormatter.trustAsk = dir -> {
+            PrettierFormatter.trustAsk = (file, dir) -> {
                 throw new AssertionError("there is no project binary to ask about");
             };
             OnDemand r = new PrettierFormatter((cmd, dir, stdin) -> {

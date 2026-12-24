@@ -95,7 +95,7 @@ public final class SassCompiler {
         File out = outputFor(scss);
         try {
             Exec exec = runner.run(List.of(binary, "--no-source-map",
-                    scss.getAbsolutePath(), out.getAbsolutePath()), dir);
+                    scss.getAbsolutePath(), out.getAbsolutePath()), startFolder(dir));
             if (exec.exitCode() != 0) {
                 return new Result(Outcome.FAILED, null, firstLine(exec.stderr()));
             }
@@ -107,6 +107,18 @@ public final class SassCompiler {
             Thread.currentThread().interrupt();
             return new Result(Outcome.FAILED, null, "interrupted");
         }
+    }
+
+    /**
+     * Where sass is started (3.15.0): in the stylesheet's own folder once
+     * the project is trusted, otherwise in the neutral one. Both files are
+     * named by full path, and a relative {@code @use} is resolved from the
+     * stylesheet, so the folder only adds what the person has not agreed
+     * to: a version manager's {@code sass} looks at the folder it is
+     * started in to decide which program to run.
+     */
+    static File startFolder(File dir) {
+        return org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir) ? dir : ProcessSupport.neutralDir();
     }
 
     /** The sibling .css for an entry stylesheet: extension swapped, dir kept. */
@@ -152,11 +164,12 @@ public final class SassCompiler {
      * prompt), else the user's own global sass; null when neither exists.
      */
     static String resolveBinary(File startDir) {
-        if (org.nmox.studio.rack.service.WorkspaceTrust.mayStart(startDir)) {
-            String local = findLocalBinary(startDir);
-            if (local != null) {
-                return local;
-            }
+        String local = findLocalBinary(startDir);
+        // asked of the folder that HOLDS node_modules (3.15.0): the walk goes
+        // up, and a folder above a trusted one is not trusted with it
+        if (local != null && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(
+                new File(local).getParentFile().getParentFile().getParentFile())) {
+            return local;
         }
         String global = ToolLocator.resolve("sass");
         // ToolLocator returns the bare name unchanged when nothing was found
