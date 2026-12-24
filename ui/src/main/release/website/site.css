@@ -32,7 +32,8 @@ h1 { font-size: clamp(2.2rem, 7vw, 4rem); letter-spacing: .18em; margin: 0;
 .install { display: inline-flex; align-items: center; gap: .6rem;
   background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
   padding: .7rem 1rem; }
-.install code { color: var(--phosphor); }
+/* two commands, two lines: the line break in the markup is one a visitor sees */
+.install code { color: var(--phosphor); white-space: pre-line; text-align: start; }
 .install button { background: none; border: 1px solid var(--rule); border-radius: 4px;
   color: var(--dim); font: inherit; padding: .15rem .6rem; cursor: pointer; }
 .install button:hover, .install button:focus-visible { color: var(--phosphor); border-color: var(--phosphor); }

@@ -348,6 +348,28 @@ class SiteShipsTest {
                 .doesNotContainPattern("\\b(setAttribute|insertAdjacent\\w+|createTextNode|append|prepend|write|alert|confirm|prompt)\\s*\\(");
     }
 
+    /**
+     * Seen on the rendered page: the note under the install box says "Two
+     * lines", and the box showed one. The line break between the two
+     * commands is in the markup, where the copy button reads it, and HTML
+     * folds a line break into a space unless the stylesheet keeps it. Under
+     * Arabic and Hebrew the box also took the page's direction. A command is
+     * typed left to right in every language, so the element says so itself.
+     */
+    @Test
+    @DisplayName("the install commands show as the two lines they are, left to right in every language")
+    void theInstallCommandsReadAsTyped() throws Exception {
+        String html = source("index.html");
+        Matcher code = Pattern.compile("<code id=\"install-line\"([^>]*)>([^<]*)</code>").matcher(html);
+        assertThat(code.find()).as("the page has its install box").isTrue();
+        assertThat(code.group(2).strip().lines()).as("the commands, one to a line")
+                .hasSize(2).allSatisfy(line -> assertThat(line).startsWith("brew "));
+        assertThat(code.group(1)).as("a command reads left to right on a right-to-left page")
+                .contains(" dir=\"ltr\"");
+        assertThat(source("site.css")).as("the stylesheet keeps the line break between the two commands")
+                .containsPattern("\\.install code \\{[^}]*\\bwhite-space: pre(-line|-wrap)?;");
+    }
+
     /** The DOM events site.js listens for. */
     private static final java.util.Set<String> EVENTS = java.util.Set.of("click");
 
