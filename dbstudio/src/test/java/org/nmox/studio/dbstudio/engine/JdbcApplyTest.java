@@ -320,6 +320,52 @@ class JdbcApplyTest {
     }
 
     @Test
+    @DisplayName("a ROLLBACK that PostgreSQL answers with 'there is no transaction in progress' is not 'rolled back': what the refused Apply had written may have been committed by whatever ended its transaction")
+    void aRollbackAnsweredWithNoTransactionIsNotCalledRolledBack(@TempDir Path dir) throws SQLException {
+        try (Connection c = seeded(dir)) {
+            List<String> sent = new ArrayList<>();
+            Connection warns = faulty(c, new Fault() {
+                private String last = "";
+
+                @Override
+                public Object statement(Method method, Object[] args) {
+                    if (method.getName().equals("execute")) {
+                        last = String.valueOf(args[0]);
+                        sent.add(last);
+                        if (last.equals("ROLLBACK")) {
+                            // somebody else's COMMIT got there first; PostgreSQL accepts the ROLLBACK
+                            try (Statement st = c.createStatement()) {
+                                st.execute("COMMIT");
+                            } catch (SQLException e) {
+                                throw new IllegalStateException(e);
+                            }
+                            return false;
+                        }
+                    }
+                    return method.getName().equals("getWarnings") && last.equals("ROLLBACK")
+                            ? new java.sql.SQLWarning("there is no transaction in progress", "25P01") : PASS;
+                }
+            });
+
+            // the second statement changes no row, which is a refusal; the first had changed one
+            JdbcApply.Ran ran = JdbcApply.run(warns, JdbcApply.Tx.POSTGRES, JdbcApply.Probe.NONE, ACCT,
+                    List.of(ONE_ROW, NO_ROW), true, HOOK);
+
+            assertThat(sent).contains("ROLLBACK").doesNotContain("COMMIT");
+            assertThat(ran.outcome().state()).as("a row was committed, and Apply cannot say it was not")
+                    .isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(ran.outcome().message())
+                    .startsWith("Statement 2 of 2 changed no row, the server reported.")
+                    .contains("The transaction Apply began was ended before Apply ended it: by a statement that"
+                            + " commits, or by something else using this connection.")
+                    .endsWith(CANNOT_TELL)
+                    .doesNotContain(ROLLED_BACK);
+            assertThat(ran.connectionSuspect()).isTrue();
+            assertThat(rows(c)).as("and it is so: the first statement's row was kept").isNotEqualTo(SEEDED);
+        }
+    }
+
+    @Test
     @DisplayName("a session that does not read its statements as UTF-8 gets nothing run, and the sentence names the setting, its value and the remedy")
     void aSessionThatDoesNotReadUtf8GetsNothingRun(@TempDir Path dir) throws SQLException {
         assertThat(JdbcCore.readsUtf8("utf8mb4", true)).isTrue();
