@@ -141,6 +141,28 @@ class SecretEditsWindowTest {
     }
 
     @Test
+    @DisplayName("refused write, a name renamed away and reused in the same edit: the name the file still lists gets its old value back")
+    void aReusedNameGetsItsValueBackOnARefusedWrite() throws Exception {
+        ApiClientTopComponent window = windowWithSecret();
+        Environment env = workspace(window).active();
+        changeOnDisk();
+        List<VariableEdits.Row> rows = new ArrayList<>(VariableEdits.rows(env));
+        row(rows, "api_key").name = "service_key";
+        VariableEdits.Row reused = new VariableEdits.Row(null, false, "another-value-9");
+        reused.name = "api_key";
+        reused.secret = true;
+        rows.add(reused);
+
+        fx.onEdt(window, () -> window.applyVariableEdits(env, VariableEdits.plan(env, rows)));
+        fx.settle(window);
+
+        // the edit wrote the new value over api_key's slot before the file
+        // was tried; the file was refused and still means the OLD api_key
+        assertNothingWasLost(window, REFUSED
+                + " The values set in this edit are in this machine’s keychain: service_key.");
+    }
+
+    @Test
     @DisplayName("refused write, secret's row removed: the keychain delete does not run")
     void removedRowWithARefusedWriteLosesNothing() throws Exception {
         ApiClientTopComponent window = windowWithSecret();
