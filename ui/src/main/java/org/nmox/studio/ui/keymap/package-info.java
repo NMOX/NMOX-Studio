@@ -17,7 +17,7 @@
  *       the Options dialog's Apply does;</li>
  *   <li>{@link org.nmox.studio.ui.keymap.StartOrContinueDebuggingAction} is
  *       F5 as VS Code means it, one key for Start and Continue, bound by
- *       this profile alone.</li>
+ *       this profile and by the default one.</li>
  * </ul>
  * The profile's display name lives in the {@code names} bundle, which has no
  * locale siblings because it is a name.

@@ -92,17 +92,48 @@ final class VsCodeMenuDoor<T> {
 
     /** The menu row was pressed (event thread). Returns the lane's task, for a test to wait on. */
     org.openide.util.Task press() {
+        return press(null);
+    }
+
+    /**
+     * A press by a key that has a second meaning (F5): the list when the
+     * project's file offers something, and {@code otherwise} when there
+     * is nothing to list, in place of the sentence the menu row says.
+     * {@code otherwise} runs on the event thread, and only for the
+     * project the file was read for: when the aim moved while it was
+     * read, neither meaning is the new project's, and the status line
+     * says nothing was started.
+     */
+    org.openide.util.Task pressOr(Runnable otherwise) {
+        return press(java.util.Objects.requireNonNull(otherwise));
+    }
+
+    private org.openide.util.Task press(Runnable otherwise) {
         EditorContext editor = editorProbe.get();
         File project = aimed.get();
         Words w = words.get();
         if (project == null) {
-            statusSink.accept(w.noProject());
+            if (otherwise != null) {
+                otherwise.run();
+            } else {
+                statusSink.accept(w.noProject());
+            }
             return org.openide.util.Task.EMPTY;
         }
         return RP.post(() -> {
             List<T> items = source.read(project);
             if (items.isEmpty()) {
-                statusSink.accept(w.nothing());
+                if (otherwise == null) {
+                    statusSink.accept(w.nothing());
+                    return;
+                }
+                onEventThread.accept(() -> {
+                    if (project.equals(aimed.get())) {
+                        otherwise.run();
+                    } else {
+                        statusSink.accept(w.moved());
+                    }
+                });
                 return;
             }
             List<String> rows = items.stream().map(source::row).toList();
