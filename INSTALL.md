@@ -29,7 +29,9 @@ bring-your-own-Java and needs **Java 21 or newer** (set `JAVA_HOME`, have
 
 For the rack devices you will also want **Node.js + npm** and **git** — NMOX Studio finds
 them in the standard install locations (Homebrew, nvm, volta, fnm,
-asdf) even when launched from a desktop icon.
+asdf) even when launched from a desktop icon. No installer brings them:
+the `.deb` names them as suggestions, and installs itself and nothing
+else.
 
 Download artifacts from the
 [releases page](https://github.com/NMOX/NMOX-Studio/releases).
