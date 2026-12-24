@@ -23,7 +23,7 @@ import org.nmox.studio.editor.importmap.ImportMaps.PageMap;
 })
 @org.openide.util.NbBundle.Messages({
     "ImportMapHyperlink_tooltip=Open this specifier's import-map entry",
-    "ImportMapHyperlink_noMap=No import map found in this project''s entry page.",
+    "ImportMapHyperlink_noMap=No import map found in this project's entry page.",
     "ImportMapHyperlink_notMapped=''{0}'' is not in {1}''s import map."
 })
 public final class ImportMapHyperlink extends ProjectJumpHyperlink {

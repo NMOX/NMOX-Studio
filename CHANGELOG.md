@@ -4,6 +4,212 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.15.0] - 2026-12-24
+
+**A model of your own, and a front door that says what is behind it.**
+Written overnight after 3.14.0, with one rule for what went in: a unit
+ships only when a hostile review of it comes back without a blocker.
+Three units passed. **KVASIR can answer from a model server you run
+yourself** (Ollama, LM Studio, anything that speaks the OpenAI chat
+protocol), so the AI can be used with nothing leaving the machine. **The
+installers and the release page stopped getting in a stranger's way**: the
+Windows setup asked for an administrator by default, and the Debian
+package brought 401 other packages with it. **And the words were read
+again in fifteen languages**, the website included. Three more units, on
+Workspace Trust, API Studio's secrets and DB Studio's in-grid Apply,
+were reviewed three times each, failed the third review, and are not in
+this release; what those reviews measured is written down in the ledger
+(item 148). *Two rounds of fixes that pass their own tests are not a
+review that finds nothing.*
+
+### Added
+
+- **KVASIR: your own model server.** A fourth provider, **Your own model
+  (OpenAI-compatible)**, posts to an address you type: Ollama, LM Studio,
+  llama.cpp, vLLM or a company gateway. It is set on the device's
+  **KEY…** dialog or in Options ▸ Rack & Cloud: the address, a model
+  for Fast, an optional model for Deep, an optional key. NMOX Studio
+  neither bundles nor starts a model.
+  - **The address has a law** (`KvasirEndpoint`). `https://` to any
+    host; plain `http://` only to this machine, written `localhost`,
+    `127.x.x.x` or `[::1]`. Twelve look-alike spellings are refused as
+    not this machine, among them `0.0.0.0`, `2130706433`,
+    `127.0.0.1.nip.io` and `localhost.evil.example`. A request to this
+    machine is made directly, never through a proxy, and `localhost` is
+    connected to by address without asking the resolver. A redirect is
+    reported and never followed.
+  - **Consent and the key are for one server:** scheme, host and port.
+    Change any of the three and KVASIR asks again, and the key is not
+    sent until it is entered again. With no key stored, no
+    `Authorization` header is sent. A cable-triggered explain is skipped,
+    with words on the LCD, when the settings changed between the consent
+    check and the send (`KvasirPin`).
+  - **Test Connection** sends one fixed question, none of your code, and
+    reports the outcome as a sentence. A certificate nobody vouches for,
+    a certificate issued for another name, and a server that does not
+    speak HTTPS each get their own.
+  - **One deadline for the whole ask**, 300 seconds for your own server
+    (a model on a laptop loads before it answers) and 30 for a hosted
+    one. An ask can be stopped: EXPLAIN again on the device, closing an
+    Ask window while it says Thinking…, or a second Complete press. Edit
+    with KVASIR and the commit draft cannot be stopped and end at the
+    deadline.
+  - **Thinking is not the answer.** A model's `<think>` block is dropped
+    in one pass, and a model that spent every token thinking is told so,
+    with this app's own cap named (4,096 tokens).
+  - **The LCD shows an answer as plain text** (`KvasirLcdText`: markdown
+    marks removed, the first 16,384 characters read); VIEW keeps the
+    model's own text, up to 100,000 characters a turn.
+  - Left out: streaming, tool calls, model discovery.
+
+### Fixed
+
+- **A model's answer could be drawn as a web page.** The rack LCD's
+  tooltip showed the device's full text, Swing draws any text that
+  begins with `<html>` as markup, and markup may name an image to fetch:
+  hovering over an answer could make a request the person never asked
+  for. **Measured** with a local listener before the fix; the provider
+  makes no difference. The tooltip is plain now and refuses markup itself; a rack
+  button's command preview had the same shape and the same fix.
+  `PlainTooltipGateTest` reads every `getToolTipText` override in the
+  source.
+- **A fault inside KVASIR left the window or the device waiting for
+  good.** An exception that was not an I/O failure left the Ask input
+  disabled and the device on `CONSULTING KVASIR…`, or was reported as
+  `OFFLINE`. It is now said in one sentence as a fault in this app, with
+  whether anything was sent, and the input comes back.
+- **An answer longer than 8 MB was reported as not being JSON.** It is
+  reported as too long.
+- **A test run was handed the developer's real keys.** KVASIR's key
+  store and the cloud token store fall back to the environment, and
+  every test JVM inherited it: a failing assertion could print a real
+  key. The root pom drops nine variables from every test JVM, and
+  `TestJvmSecretsLedgerTest` derives the list from the sources, so a
+  new `System.getenv` of a credential fails the build until it is
+  classified.
+
+- **The Windows setup asked for an administrator by default.**
+  `PrivilegesRequired` was unset, which Inno Setup reads as admin: the
+  first dialog recommended an all-users install, and the unsigned setup
+  then raised an unknown-publisher elevation prompt on top of
+  SmartScreen. Every check on a runner installed with `/CURRENTUSER`, so
+  the default was the one path nobody had run. The default is now the
+  tested one, for the person running it, with no elevation; all users is
+  still offered. A runner installs with no mode named and proves where
+  it lands (`windows-installer-check.yml`). `WindowsInstallDefaultGateTest`
+  (4).
+- **The Debian package brought 401 other packages with it.** Its control
+  file recommended `nodejs`, `npm` and `git`, apt installs what is
+  recommended, and Ubuntu's `npm` is four hundred packages and a
+  compiler. **Measured** on a clean runner: `apt install
+  ./nmox-studio_3.14.0_amd64.deb` said 402 newly installed, 893 MB. They
+  are `Suggests` now. Installed boot asks apt for the count before it
+  installs and fails unless the answer is one.
+  `DebBringsNothingElseGateTest` (4).
+- **A release page was one generated line above twenty-one files in
+  alphabetical order**, five installers among eleven module files named
+  `1.0-SNAPSHOT.nbm`. `scripts/release-notes.sh` writes the page: a row
+  per installer saying who it is for, what the other files are, and this
+  file's entry for the version with its links pointed at the tagged
+  sources. The Release workflow writes it before anything is built, and a
+  tag whose version has no entry here stops there. `ReleaseNotesGateTest`
+  (7).
+- **An apostrophe was shown doubled in two messages and dropped from a
+  tooltip.** The platform formats a message only when its English value
+  holds `{0`; a value without one is shown as written, `''` included. So
+  the import-map status line read "project''s entry page", and the blame
+  tooltip, which IS formatted, wrote one `'` and read "every lines
+  author". `BundleApostropheGateTest` reads every module jar in every
+  language: a value shown as written holds no doubled apostrophe, a
+  formatted one quotes only braces, and a hand-written lookup passes
+  arguments exactly when its English value takes them.
+- **The website switched to the wrong language when two switches
+  overlapped.** `setLocale` in the I18n Kit's helper (the site runs the
+  same bytes) applied catalogs in the order the network answered, so the
+  page's own first load could land after a visitor's choice and put it
+  back to English. **Reproduced** with one catalog delayed 0.6 s. The
+  newest call wins now, in the site and in every project the kit wires;
+  `newestLocaleWins` drives two overlapping calls through node. **Walked**
+  in a browser: three switches fired in the same instant ended on the
+  last.
+- **Eleven languages were told less than English on the website.** Three
+  paragraphs and the install note had been shortened in translation;
+  captions called windows by names the windows do not use; three alts
+  described things their pictures do not show (patch cables, ghost text,
+  a burndown). The paragraphs are whole, a caption names a window as the
+  window names itself, and each alt was rewritten from the picture.
+  Everything a visitor reads or HEARS is keyed now: the title, the skip
+  link, the copy button's three states and its screen-reader
+  announcement, the alts, the footer. `SiteShipsTest` (14) holds
+  it: a translation keeps every number and product name its English
+  value holds, ends no fewer sentences, and the markup equals the English
+  catalog.
+- **French elided with a typewriter apostrophe in 551 values** where 519
+  others used ’. One rule now, held beside the no-break-space rule in
+  `NativeTypographyGateTest`.
+- **Fourteen translated guides still started a debug run from a menu the
+  English guide had replaced with F5**, and three of them named the two
+  debug doors with words the menu does not use. The gate reads the
+  menu's own bundle (`TranslatedGuideGateTest`).
+
+### Changed
+
+- **The README shows the product before it says how to install it.** The
+  first picture is the Task Rack, the thing no other IDE has; then the
+  editor and the Browser's DevTools side by side; then two lines to
+  install. The pitch is six short paragraphs where it was seven long
+  ones, and one feature list where there were three.
+- **Doc pictures are of the product, not of a title bar or of whoever
+  took them.**
+  - The forge painted each window through the frame, which covers the
+    native title bar's rectangle with black: every forge picture of the
+    main window carried a 56-pixel black band. It paints the root pane
+    now (`DocsShots.paintable`), and the English pictures were retaken.
+  - The Task Board's clock and the Standup name whoever is logged in, so
+    fourteen languages' pictures named the person who ran the forge. The
+    forge tells the app a name of its own (`FORGE_USER`).
+  - Contract Studio was photographed with nothing selected: an empty
+    pane under a caption about decoded calls. The scene opens the
+    contract it stages, and the README, the guide and the website show
+    it.
+  - The website's Browser picture and the guide's DevTools picture
+    showed a home folder and a LAN address in a server's output; both
+    were retaken in a throwaway home.
+  - A text-recognition pass over all 468 committed pictures found these.
+    **Not retaken:** about twenty-five older English pictures taken by
+    hand that show a path under the author's home, and the 266
+    translated pictures, which lose the band and the name when each
+    language is next regenerated (76 MB of pictures; ledger).
+- **The website writes its three counts as numerals** (7 tools, 6
+  engines, 11 chains), each held to the enum it counts, and its
+  descriptions for search engines and link previews state the device
+  and learning-space counts and are held to them.
+
+### Proof
+
+- **Three hostile reviews of the KVASIR unit**, each by a fresh reader
+  with its own probes. The first two found blockers, which were fixed;
+  the third found none and killed 28 of its own 33 mutants. The five
+  that survived were then killed by name (32 mutants in the last round,
+  none surviving). Its probes used real loopback sockets, self-signed
+  certificates for the three HTTPS sentences, a 2 GB body, and headers
+  that never end.
+- **The website was walked in a browser** in Arabic and German: three
+  language switches in one instant ended on the last, the page mirrored,
+  and nothing scrolled sideways.
+- **The released 3.14.0 installers were installed on clean machines** by
+  Installed boot, Windows for the first time: each started on the
+  runtime inside its package (Windows in 11 seconds).
+- **A CRLF clone of this tree ran the unit tests** before the first
+  push, which found two of this release's own new tests reading a file
+  as it lay.
+- **Not run:** a real Ollama or LM Studio (the provider is tested
+  against a JDK-only stand-in that speaks the same protocol); the
+  own-model fields of the Settings panel and the KEY… dialog in the
+  assembled app (the app was started with a local address seeded, asked
+  nothing of the server at startup and logged no error; the panel was
+  not seen).
+
 ## [3.14.0] - 2026-12-23
 
 **Ready for company.** The product is about to be shown to developers
@@ -27318,6 +27524,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.15.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.4...v3.14.0
 [3.13.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.3...v3.13.4
 [3.13.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.2...v3.13.3

@@ -15,7 +15,10 @@ import java.util.List;
  * a {@code locales/} pair (a real English catalog plus a Spanish one
  * proving the shape holds two languages), a dependency-free
  * {@code i18n.js} that applies the catalog to {@code data-i18n}
- * markup and keeps {@code <html lang>} truthful, an
+ * markup (and to the attributes a person reads or hears:
+ * {@code data-i18n-alt}, {@code data-i18n-aria-label},
+ * {@code data-i18n-title}, {@code data-i18n-placeholder}) and keeps
+ * {@code <html lang>} truthful, an
  * {@code I18N-NOTES.md} checklist that says honestly what tooling
  * cannot catch (concatenated fragments, hand-formatted dates, the RTL
  * walk), and idempotent {@code index.html} wiring for the script tag.
@@ -70,21 +73,35 @@ public final class I18nKit {
                data-i18n="key". Own this file: the kit never rewrites it.
 
                Markup:   <h1 data-i18n="app.title"></h1>
+               Heard:    <img alt="" data-i18n-alt="hero.alt">
                Switch:   setLocale('es')
                Add one:  copy locales/en.json, translate the values. */
 
             const I18N = {
               locale: 'en',
               messages: {},
+              // words in an attribute are read and heard too: an element
+              // carrying data-i18n-<name>="key" gets that attribute set
+              attributes: ['alt', 'aria-label', 'title', 'placeholder'],
+              // how many times a language has been asked for: the newest
+              // call wins, however late an older catalog arrives
+              asked: 0,
             };
 
             async function setLocale(tag) {
+              const mine = ++I18N.asked;
               const res = await fetch(`locales/${tag}.json`);
+              // two calls can overlap (the first load, then a click; two
+              // quick clicks) and the network answers in its own order:
+              // a call that is no longer the newest changes nothing
+              if (mine !== I18N.asked) return;
               if (!res.ok) {
                 console.warn(`i18n: no catalog for "${tag}", staying on "${I18N.locale}"`);
                 return;
               }
-              I18N.messages = await res.json();
+              const messages = await res.json();
+              if (mine !== I18N.asked) return;
+              I18N.messages = messages;
               I18N.locale = tag;
               // keep the document's language claim TRUE — screen readers
               // pick pronunciation from it, and CSS/:lang() keys off it
@@ -105,6 +122,11 @@ public final class I18nKit {
             function applyTranslations() {
               for (const el of document.querySelectorAll('[data-i18n]')) {
                 el.textContent = t(el.getAttribute('data-i18n'));
+              }
+              for (const name of I18N.attributes) {
+                for (const el of document.querySelectorAll(`[data-i18n-${name}]`)) {
+                  el.setAttribute(name, t(el.getAttribute(`data-i18n-${name}`)));
+                }
               }
             }
 
@@ -127,7 +149,8 @@ public final class I18nKit {
 
             - `locales/en.json` + `locales/es.json` — one catalog per
               language; the Spanish one proves the shape holds two.
-            - `i18n.js` — applies the catalog to `data-i18n` markup,
+            - `i18n.js` — applies the catalog to `data-i18n` markup
+              (and to `alt`, `aria-label`, `title` and `placeholder`),
               keeps `<html lang>` truthful, falls back to the key (never
               a silent blank), detects the visitor's language.
             - `index.html` — the script tag (idempotent: run the kit
@@ -138,6 +161,12 @@ public final class I18nKit {
             Replace hardcoded copy with keys:
 
                 <h1 data-i18n="app.title"></h1>
+
+            Words in an attribute are text too: an image's `alt` is
+            read aloud, a `placeholder` is read on screen. Key them
+            with the attribute's name on the end:
+
+                <img src="hero.png" alt="" data-i18n-alt="hero.alt">
 
             and add the string to EVERY catalog in `locales/`. A key
             showing up literally on the page means a catalog is missing

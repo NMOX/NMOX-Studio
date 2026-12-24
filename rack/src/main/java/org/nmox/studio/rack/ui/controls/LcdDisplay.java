@@ -284,10 +284,25 @@ public class LcdDisplay extends JComponent implements javax.accessibility.Access
         javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
     }
 
-    /** Rack tips wear the phosphor face — see {@link RackStyle#phosphorTip}. */
+    /**
+     * Rack tips wear the phosphor face — see {@link RackStyle#phosphorTip}.
+     *
+     * <p>AND AN LCD'S TIP IS NEVER MARKUP. An LCD shows text the product
+     * did not write: process output, a server's sentence, a model's
+     * answer. Swing renders a tooltip whose text begins with
+     * {@code <html>} as HTML and FETCHES ITS IMAGES; an answer beginning
+     * {@code <html><img src="http://host/…">} made the IDE request that
+     * address when the person hovered the clipped row (measured
+     * 2026-12-23 with a loopback beacon: {@code GET /seen-by-hover.png}).
+     * The switch is read on the {@code JToolTip} itself, not on the
+     * component that owns the text, so it is set HERE, on every tip this
+     * LCD makes; {@link #getToolTipText} guards the text as well.
+     */
     @Override
     public javax.swing.JToolTip createToolTip() {
-        return RackStyle.phosphorTip(super.createToolTip());
+        javax.swing.JToolTip tip = RackStyle.phosphorTip(super.createToolTip());
+        tip.putClientProperty("html.disable", Boolean.TRUE);
+        return tip;
     }
 
     @Override
@@ -316,7 +331,9 @@ public class LcdDisplay extends JComponent implements javax.accessibility.Access
             }
         }
         if (cut) {
-            return editable ? full + "  (" + Bundle.LcdDisplay_editTip() + ")" : full;
+            // what the glass shows is not ours to trust: never markup
+            return org.nmox.studio.core.util.PlainText.plain(
+                    editable ? full + "  (" + Bundle.LcdDisplay_editTip() + ")" : full);
         }
         return super.getToolTipText();
     }

@@ -14,7 +14,7 @@ Claude أو ChatGPT أو Gemini — إيه اللي حصل. ده مساعدة AI
 ## قبل ما تبدأوا
 
 محتاجين مفتاح API من واحد من التلات مزوّدين اللي KVASIR بيتكلم معاهم:
-Anthropic ‏(Claude)، أو OpenAI ‏(ChatGPT)، أو Google ‏(Gemini). دوسوا
+Anthropic ‏(Claude)، أو OpenAI ‏(ChatGPT)، أو Google ‏(Gemini). ولو عندكم سيرفر موديلات بتاعكم (Ollama أو LM Studio أو أي سيرفر متوافق مع OpenAI) مش محتاجين مفتاح: اختاروه من **KEY…** واكتبوا عنوانه واسم الموديل. دوسوا
 **KEY…** على الواجهة عشان تختاروا المزوّد وتخزنوا مفتاحه في سلسلة مفاتيح
 النظام، أو اعملوا export لمتغير البيئة بتاع المزوّد —
 `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`، أو `OPENAI_API_KEY` /

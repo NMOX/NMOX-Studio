@@ -146,6 +146,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb
+          # What installing the package adds to a machine, asked of apt before
+          # it is installed: the count is checked at the end of the lane, so
+          # an old release with the old answer still gets booted first.
+          LC_ALL=C apt-get install -s ./dl/nmox-studio_*_amd64.deb > apt-plan.txt
+          sed -n 's/^[0-9]* upgraded, \([0-9]*\) newly installed.*/\1/p' apt-plan.txt > apt-new.txt
+          echo "apt would install $(cat apt-new.txt) package(s) for this one"
           sudo apt-get install -y ./dl/nmox-studio_*_amd64.deb
           test -x /opt/nmox-studio/bin/nmoxstudio
           test -x /opt/nmox-studio/jre/bin/java
@@ -186,6 +192,21 @@ jobs:
         run: |
           env -u JAVA_HOME BOOT_SMOKE_EXPECT_RUNTIME=/opt/nmox-studio/jre BOOT_SMOKE_KEEP_LOG="$PWD/messages.log" \
             xvfb-run -a scripts/boot-smoke-test.sh /opt/nmox-studio
+
+      # "Nothing else to install" is also a count. Until 3.15.0 the package
+      # RECOMMENDED nodejs, npm and git, apt installs what is recommended, and
+      # this lane's own log said "402 newly installed" on every run while the
+      # lane stayed green. One package: ours.
+      - name: The package brings nothing else with it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          NEW=$(cat apt-new.txt)
+          if [ "$NEW" != "1" ]; then
+            echo "::error::installing the package installs $NEW packages, not 1"
+            grep -A3 'NEW packages will be installed' apt-plan.txt | cut -c1-300
+            exit 1
+          fi
+          echo "the package installs itself and nothing else"
 
       - name: Download the disk image (macOS)
         if: runner.os == 'macOS'

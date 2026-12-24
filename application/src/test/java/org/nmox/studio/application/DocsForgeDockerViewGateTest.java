@@ -153,6 +153,25 @@ class DocsForgeDockerViewGateTest {
     }
 
     @Test
+    @DisplayName("a picture names no one who ran the forge: the board's clock and the Standup read user.name (3.15.0)")
+    void aPictureNamesNoOneWhoRanTheForge() throws Exception {
+        for (boolean staged : new boolean[] {false, true}) {
+            List<String> lines = dryRun(dockerSaying(sock.toString(), true), staged, null);
+            List<String> who = lines.stream().filter(l -> l.startsWith("USER_NAME=")).toList();
+            assertThat(who).as("staged=%s: the forge says once who the app is told it is: %s", staged, lines).hasSize(1);
+            assertThat(who.get(0).substring("USER_NAME=".length())).as("staged=%s", staged)
+                    .isNotBlank().isNotEqualTo(System.getProperty("user.name"));
+        }
+        String src = Files.readString(Path.of("..", "scripts", "docs-shots.sh"), StandardCharsets.UTF_8);
+        assertThat(src.lines().filter(l -> l.contains("-J-Duser.name=")).toList())
+                .as("the name reaches the app on the one launch line, for every run")
+                .hasSize(1).first().asString().contains("-J-Duser.name=\"$FORGE_USER\"");
+        assertThat(src.lines().filter(l -> l.startsWith("FORGE_USER=")).toList())
+                .as("the name is a constant of the script, not the caller's").hasSize(1)
+                .first().asString().doesNotContain("$");
+    }
+
+    @Test
     @DisplayName("every run boots in a throwaway home, never the developer's: the plain run too (3.5.12)")
     void everyRunHasItsOwnHome() throws Exception {
         for (boolean staged : new boolean[] {false, true}) {

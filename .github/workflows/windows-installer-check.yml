@@ -84,6 +84,27 @@ jobs:
                   raise SystemExit(f'FAIL: {target} does not embed the branded icon')
               print(f'OK: {target} embeds the branded icon')
 
+      # The one install on any runner that names NO mode: what a person gets
+      # by running the setup and pressing Next. It must land in this user's
+      # own Programs folder and nowhere an administrator is needed, the same
+      # place every other step installs to with /CURRENTUSER. Before 3.15.0
+      # the script's default was the all-users install, which no step ran.
+      - name: The default install is for this user
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem application\target\dist\NMOX-Studio-*-windows-setup.exe
+          Start-Process -FilePath $setup.FullName -Wait -ArgumentList `
+            '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          $app = "$env:LOCALAPPDATA\Programs\NMOX Studio"
+          if (-not (Test-Path "$app\bin\nmoxstudio64.exe")) { throw "the default install did not land in $app" }
+          foreach ($wide in @("$env:ProgramFiles\NMOX Studio", "${env:ProgramFiles(x86)}\NMOX Studio")) {
+            if (Test-Path $wide) { throw "the default install wrote $wide - it must not need an administrator" }
+          }
+          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B1B5E1E-9C5A-4E0B-9A43-NMOXSTUDIO01}_is1') { throw "the default install registered itself machine-wide" }
+          Start-Process -FilePath "$app\unins000.exe" -Wait -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if (Test-Path "$app\bin\nmoxstudio64.exe") { throw "the uninstaller left the launcher in $app" }
+          Write-Host "default install: per-user, in $app, nothing machine-wide"
+
       # Install for real (silently) and check what a user's Start menu and
       # desktop actually get: shortcuts whose icon is the shipped .ico.
       - name: Verify installed shortcuts

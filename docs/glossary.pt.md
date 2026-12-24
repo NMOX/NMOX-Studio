@@ -123,7 +123,7 @@ que lista todas as janelas, e os Primeiros passos.
 
 **KVASIR** — O nome dos recursos de IA do NMOX Studio: Perguntar, Editar, Completar, Explicar,
 Rascunhar mensagem de commit. Ele funciona com Claude, ChatGPT ou Gemini usando a sua
-própria chave de API, guardada no chaveiro do sistema operacional. Cada recurso pede o
+própria chave de API, guardada no chaveiro do sistema operacional. Também funciona com um servidor de modelos seu (Ollama, LM Studio, qualquer um compatível com OpenAI) no endereço que você informar. Cada recurso pede o
 seu consentimento uma vez e diz exatamente o que vai enviar. Nada é enviado
 até você usar um recurso. Versões anteriores o chamavam de ORACLE.
 

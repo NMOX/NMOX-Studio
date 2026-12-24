@@ -41,6 +41,23 @@ class I18nKeysTest {
         assertThat(I18nKeys.keyPrefix("defineMessages({ a: { id: \"dm.")).isEqualTo("dm.");
     }
 
+    /**
+     * The I18n Kit's helper keys an attribute by its own name:
+     * {@code data-i18n-alt="hero.alt"}. Completion and the jump read the
+     * same position, so the form the kit teaches must open a key here, and
+     * a look-alike must not.
+     */
+    @Test
+    @DisplayName("keyPrefix: the I18n Kit's attribute form — data-i18n-alt, data-i18n-aria-label — opens a key; a look-alike does not")
+    void kitAttributeShapes() {
+        assertThat(I18nKeys.keyPrefix("<img alt=\"\" data-i18n-alt=\"hero.")).isEqualTo("hero.");
+        assertThat(I18nKeys.keyPrefix("<nav data-i18n-aria-label='nav.")).isEqualTo("nav.");
+        assertThat(I18nKeys.keyPrefix("<input data-i18n-placeholder = \"")).isEqualTo("");
+        assertThat(I18nKeys.keyPrefix("<img data-i18n-=\"hero.")).as("no attribute named").isNull();
+        assertThat(I18nKeys.keyPrefix("<img mydata-i18n-alt=\"hero.")).as("another attribute's tail").isNull();
+        assertThat(I18nKeys.keyPrefix("<img x-data-i18n-alt=\"hero.")).as("another attribute's tail").isNull();
+    }
+
     @Test
     @DisplayName("keyPrefix: Paraglide's m.<identifier> has no quote at all")
     void paraglideShape() {

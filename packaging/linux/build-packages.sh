@@ -134,6 +134,14 @@ MimeType=inode/directory;
 StartupWMClass=NMOX Studio
 DESKTOP
 
+# Suggests, not Recommends (3.15.0). apt installs a package's Recommends
+# unless told otherwise, and Ubuntu's `npm` is four hundred packages and a
+# compiler: `apt install ./nmox-studio_3.14.0_amd64.deb` on a clean Ubuntu
+# runner reported "402 newly installed", 893 MB, for a package that says it
+# needs nothing else (measured, Installed boot run 51485237276). Most people
+# who write JavaScript have a Node from nvm, fnm or volta already, which the
+# app finds; the distribution's is theirs to choose. apt shows Suggests and
+# installs none of them.
 INSTALLED_SIZE=$(du -sk "$DEB_STAGE/opt" "$DEB_STAGE/usr" | awk '{s+=$1} END {print s}')
 cat > "$DEB_STAGE/DEBIAN/control" <<CONTROL
 Package: nmox-studio
@@ -143,7 +151,7 @@ Priority: optional
 Architecture: amd64
 Installed-Size: ${INSTALLED_SIZE}
 Depends: bash
-Recommends: nodejs, npm, git
+Suggests: nodejs, npm, git
 Maintainer: NMOX <david.liedle@gmail.com>
 Homepage: https://github.com/NMOX/NMOX-Studio
 Description: Web development IDE with a Reason-style task rack

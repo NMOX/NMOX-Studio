@@ -160,6 +160,16 @@ class PluralCopyGateTest {
 
         m.put("TerminalDoor_logsTitle",
                 "NOT A COUNT: {0} is the container's NAME — a Terminal tab titled \"shop-web logs\"");
+        // the three KVASIR consent dialogs end "<what happens to the key> This
+        // choice is remembered": the argument is a whole SENTENCE about the
+        // key (KvasirConsent.keyLine: it authenticates the request, or none
+        // is sent to a model server that has none), and "This" opens the next one
+        m.put("KvasirConsent_failureMessage",
+                "NOT A COUNT: {5} is the sentence about the API key, and \"This choice\" starts the next");
+        m.put("KvasirConsent_kindMessage",
+                "NOT A COUNT: {2} is the sentence about the API key, and \"This choice\" starts the next");
+        m.put("KvasirConsent_codeMessage",
+                "NOT A COUNT: {4} is the sentence about the API key, and \"This choice\" starts the next");
 
         // CONSTANT / OVER A CAP — the number is a fixed ceiling or is past
         // one by construction, so it can never read "1".
@@ -176,6 +186,8 @@ class PluralCopyGateTest {
                 + "and {1} is that cap");
         m.put("GitStatusLine_diffConsentDetail",
                 "CONSTANT: {1} is KvasirCommitMessage.MAX_DIFF_CHARS");
+        m.put("KvasirLocal_thinkingOnly",
+                "CONSTANT: {0} is KvasirProvider.OUTPUT_TOKENS (4,096), the max_tokens every request carries");
         m.put("GitStatusLine_showingFirstComments",
                 "CONSTANT: {0} is GitReviews.LIMIT, and the line is said only when the list "
                 + "was truncated to it");

@@ -15,7 +15,7 @@ cảnh lỗi đã được giới hạn.
 ## Trước khi bắt đầu
 
 Bạn cần một khóa API từ một trong ba nhà cung cấp mà KVASIR nói chuyện được:
-Anthropic (Claude), OpenAI (ChatGPT) hoặc Google (Gemini). Nhấn **KEY…** trên
+Anthropic (Claude), OpenAI (ChatGPT) hoặc Google (Gemini). Với máy chủ mô hình của riêng bạn (Ollama, LM Studio, bất kỳ máy chủ nào tương thích OpenAI) thì không cần khóa: chọn nó trong **KEY…** rồi nhập địa chỉ và tên mô hình. Nhấn **KEY…** trên
 mặt máy để chọn nhà cung cấp và lưu khóa của họ vào chùm khóa của hệ điều hành,
 hoặc export biến môi trường của nhà cung cấp —
 `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

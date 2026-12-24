@@ -128,7 +128,7 @@ bấm giờ, lưu thành `.nmoxtasks.json`.
 **KVASIR** — Tên chung cho các tính năng AI của NMOX Studio: Hỏi, Sửa, Hoàn
 thiện, Giải thích, Soạn thông điệp commit. Nó làm việc với Claude, ChatGPT
 hoặc Gemini bằng khóa API của chính bạn, được cất trong chùm khóa của hệ điều
-hành. Mỗi tính năng hỏi sự đồng ý của bạn một lần và nêu đúng những gì nó sẽ
+hành. Nó cũng làm việc với máy chủ mô hình của riêng bạn (Ollama, LM Studio, bất kỳ máy chủ nào tương thích OpenAI) tại địa chỉ bạn nhập. Mỗi tính năng hỏi sự đồng ý của bạn một lần và nêu đúng những gì nó sẽ
 gửi. Không có gì được gửi đi cho tới khi bạn dùng một tính năng. Các bản phát
 hành trước gọi nó là ORACLE.
 

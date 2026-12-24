@@ -16,7 +16,7 @@ Fehlschlags.
 ## Bevor Sie beginnen
 
 Sie brauchen einen API-Schlüssel von einem der drei Anbieter, die KVASIR
-spricht: Anthropic (Claude), OpenAI (ChatGPT) oder Google (Gemini).
+spricht: Anthropic (Claude), OpenAI (ChatGPT) oder Google (Gemini). Mit einem eigenen Modellserver (Ollama, LM Studio, alles OpenAI-Kompatible) brauchen Sie keinen Schlüssel: Wählen Sie ihn unter **KEY…** und geben Sie seine Adresse und einen Modellnamen an.
 Drücken Sie **KEY…** auf der Frontplatte, um den Anbieter zu wählen und
 seinen Schlüssel im Schlüsselbund des Systems abzulegen, oder exportieren
 Sie die Umgebungsvariable des Anbieters —

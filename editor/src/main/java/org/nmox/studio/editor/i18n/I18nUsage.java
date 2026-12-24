@@ -92,8 +92,16 @@ public final class I18nUsage {
     private static final Set<String> DYNAMIC_QUALIFIERS = Set.of("this", "i18n", "i18next");
     /** The longest dynamic argument recorded, so a prefix stays readable. */
     private static final int DYNAMIC_CHARS = 40;
+    /**
+     * A key attribute, the I18n Kit's attribute form among them
+     * ({@code data-i18n-alt=}, {@code data-i18n-aria-label=}). The two
+     * {@code data-i18n} shapes are alternatives, the longer first, and not
+     * one name with an optional tail: a repetition inside an optional group
+     * is the shape find-sec-bugs reports as a regular expression that can be
+     * made to backtrack without end.
+     */
     private static final Pattern ATTRIBUTE = Pattern.compile(
-            "\\b(?:i18nKey|data-i18n|keypath)\\s*=\\s*([\"'])([^\"']+)\\1");
+            "\\b(?:i18nKey|data-i18n-[a-z][a-z-]*|data-i18n|keypath)\\s*=\\s*([\"'])([^\"']+)\\1");
     private static final Pattern V_T = Pattern.compile("\\bv-t\\s*=\\s*\"'([^']+)'\"");
     private static final Pattern FORMATTED_MESSAGE = Pattern.compile(
             "<FormattedMessage\\b[^>]*?\\bid\\s*=\\s*([\"'])([^\"']+)\\1");

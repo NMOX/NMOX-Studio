@@ -29,7 +29,9 @@ bring-your-own-Java and needs **Java 21 or newer** (set `JAVA_HOME`, have
 
 For the rack devices you will also want **Node.js + npm** and **git** — NMOX Studio finds
 them in the standard install locations (Homebrew, nvm, volta, fnm,
-asdf) even when launched from a desktop icon.
+asdf) even when launched from a desktop icon. No installer brings them:
+the `.deb` names them as suggestions, and installs itself and nothing
+else.
 
 Download artifacts from the
 [releases page](https://github.com/NMOX/NMOX-Studio/releases).
@@ -45,9 +47,12 @@ Download artifacts from the
 
 ## Windows
 
-Run `NMOX-Studio-<version>-windows-setup.exe` and follow the wizard
-(per-user install needs no admin rights). A start-menu entry and
-optional desktop icon point at the 64-bit launcher.
+Run `NMOX-Studio-<version>-windows-setup.exe` and follow the wizard. Its
+first question is who to install for: **Install for me only** is the
+recommended answer, needs no administrator and raises no elevation
+prompt; **Install for all users** is there for a shared machine and asks
+for an administrator. A start-menu entry and optional desktop icon point
+at the 64-bit launcher.
 
 The installer is not yet Authenticode-signed, so SmartScreen shows
 *Windows protected your PC* the first time you run it: click **More

@@ -13,7 +13,7 @@ This is the quick tour. For a complete worked example — writing an
 escrow contract, testing it, and running it against a local chain — see
 [making-a-smart-contract.md](../making-a-smart-contract.md).
 
-![ANVIL running in the rack and Contract Studio connected to it by itself — chain 31337, the contract in the artifact tree with its EIP-170 size usage](../images/contract-studio.png)
+![Contract Studio connected to a local chain, chain 31337: the escrow contract open in the artifact tree with its EIP-170 size usage, its constructor, functions and events listed under it, and the Deploy form beside it with an account from the chain](../images/contract-studio.png)
 
 ## Open it
 

@@ -161,6 +161,33 @@
                     <systemPropertyVariables>
                         <java.awt.headless>true</java.awt.headless>
                     </systemPropertyVariables>
+                    <!-- The test JVM never sees a credential the product
+                         would fall back to. KVASIR's key store reads these
+                         variables when the keychain holds nothing
+                         (KvasirKeys.read), the infrastructure designer reads
+                         a cloud token the same way (CloudProvider.token), a
+                         developer's shell usually holds real ones, and a
+                         test that reaches the fallback hands a real key to a
+                         spy whose failing assertion prints what it was
+                         given. The list is not kept by hand:
+                         TestJvmSecretsLedgerTest (application) derives the
+                         names from the sources of every module and fails
+                         when one is missing here; a new System.getenv site
+                         fails it until it is classified. The live drivers
+                         that need a real key are run by hand with
+                         -Dnmox.kvasir.env=true (that value exactly), which
+                         the kvasir-live-environment profile below reads. -->
+                    <excludedEnvironmentVariables>
+                        <excludedEnvironmentVariable>ANTHROPIC_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>CLAUDE_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>OPENAI_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>CHATGPT_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>GEMINI_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>GOOGLE_API_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>DIGITALOCEAN_TOKEN</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>HCLOUD_TOKEN</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>CLOUDFLARE_API_TOKEN</excludedEnvironmentVariable>
+                    </excludedEnvironmentVariables>
                 </configuration>
             </plugin>
             </plugins>
@@ -573,6 +600,41 @@
                         </configuration>
                     </plugin>
                 </plugins>
+            </build>
+        </profile>
+        <!--
+          The by-hand live drivers (AskKvasirLiveDriver) ask a real provider
+          with the key in the developer's environment. Every other run hides
+          those variables from the test JVM (see the surefire configuration
+          above); -Dnmox.kvasir.env=true lets them through for the one run
+          that means to use them. Run it with -Dtest naming the driver alone.
+          The value is "true" and nothing else: the profile used to activate
+          on the property's presence, so -Dnmox.kvasir.env=false and =0 opened
+          the environment too (measured 2026-12-23). Held by
+          TestJvmSecretsLedgerTest.
+        -->
+        <profile>
+            <id>kvasir-live-environment</id>
+            <activation>
+                <property>
+                    <name>nmox.kvasir.env</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-surefire-plugin</artifactId>
+                            <configuration>
+                                <excludedEnvironmentVariables combine.self="override">
+                                    <excludedEnvironmentVariable>NMOX_NO_SUCH_VARIABLE</excludedEnvironmentVariable>
+                                </excludedEnvironmentVariables>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
             </build>
         </profile>
     </profiles>

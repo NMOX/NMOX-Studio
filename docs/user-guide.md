@@ -535,7 +535,8 @@ your project.
 KVASIR answers in the language NMOX Studio is set to.
 
 **Pick your AI, set your key.** KVASIR works with **Claude (Anthropic)**,
-**ChatGPT (OpenAI)** or **Gemini (Google)** — your key, your pick. Press
+**ChatGPT (OpenAI)**, **Gemini (Google)**, or a model server of your own
+(below) — your key, your pick. Press
 **KEY…** to choose the provider and paste its key; the choice is remembered
 for every KVASIR face (EXPLAIN, Ask, Edit, Complete, Draft Commit Message,
 the studio explainers) and also sits in Options ▸ Rack & Cloud. FAST and
@@ -552,12 +553,121 @@ answered without waiting for a release: the preference
 `kvasir.model.<anthropic|openai|google>.<fast|deep>` pins another. No key,
 no call — KVASIR just says so.
 
+**Or your own model server.** The fourth provider in the same list is
+**Your own model (OpenAI-compatible)**: any server that speaks the OpenAI
+chat API at an address you type. That covers Ollama, LM Studio, llama.cpp
+and vLLM on your own machine, and a gateway your company runs. NMOX Studio
+neither bundles nor starts a model; it posts to the one you already run.
+Press **KEY…**, pick it, and fill in three fields:
+
+- **Model server address**: where the API begins, for example
+  `http://localhost:11434/v1` (Ollama) or `http://localhost:1234/v1`
+  (LM Studio). KVASIR adds `/chat/completions`; an address with no path
+  gets `/v1/chat/completions`, and the line under the fields shows the
+  exact URL it will post to.
+- **Model for Fast**: the model's name exactly as the server lists it
+  (`qwen2.5-coder:7b`, say). There is no default, because KVASIR cannot
+  know what you have pulled.
+- **Model for Deep**: a second name for the DEEP position. Left blank,
+  DEEP uses the Fast model.
+
+The key field is optional here. Type one only if your server asks for
+one; it goes to the OS keychain like the others, there is no environment
+variable for it, and with none stored no `Authorization` header is sent
+at all. A key is kept for the scheme, host and port it was saved for:
+point the address at another server, or at the same server over
+`http://` where it was `https://`, and the key is not sent there until
+you enter it again. A key that an HTTP header cannot carry (a space in the middle,
+or a character that is not plain ASCII, which a copy from a web page can
+leave invisibly) is refused as you type it, with the reason and without
+the key; that holds for the three hosted providers too.
+
+The address has a law. `https://` is accepted to any host. Plain
+`http://` is accepted **only for this machine**, written literally as
+`localhost`, `127.x.x.x` or `[::1]`; a name or a shorthand that merely
+resolves to this machine (`my.localhost`, `0.0.0.0`) is not looked up, so
+over plain http it is refused, and the refusal says to write one of those
+three forms. An address
+with a user name and password, a query string or a fragment is refused,
+and each refusal says what to change. OK stays disabled, and Options will
+not apply, while the address is refused.
+
+A request to an address on this machine is made directly. It is never
+handed to a proxy, whatever proxy the IDE or the system is set to use,
+and `http://localhost` is connected to as `127.0.0.1` or `[::1]`
+(whichever your server is listening on) without asking the system what
+the name means. An `https://` address on another machine uses your proxy
+settings like any other request.
+
+**Test Connection** sends one short fixed question (none of your code) to
+the address as typed and reports the outcome as a sentence. It asks only
+when you click it.
+
+Three things differ from the hosted providers. A request gets five
+minutes in all, from sending the question to the last word of the
+answer, rather than thirty seconds, since a model on your own machine
+can spend a while loading before its first answer; Test Connection gets
+thirty seconds in all. KVASIR does not follow a redirect from your
+server to another address; it tells you and stops. And a failure is
+shown as its own sentence on the display: for instance, that nothing is
+listening at `localhost:11434`, or that the server answered 404 for the
+model name you gave. A failed `https://` connection says which failure
+it was: the server did not answer in HTTPS at all (it speaks plain http),
+its certificate is not trusted, or its certificate is for another name.
+When the sentence is longer than the display, **VIEW** shows all of it.
+
+**Stopping an ask.** Press **EXPLAIN** again while the device is
+consulting and the request is stopped: the connection is closed and the
+device is free for the next press. The display says how while it waits.
+Closing an Ask KVASIR window (the editor's, or the one **VIEW** opens)
+while it says Thinking… stops its request the same way, and pressing
+**Complete with KVASIR** again stops the completion still out and asks
+for the new one. **Edit with KVASIR…** and **Draft Commit Message with
+KVASIR…** cannot be stopped: while they wait they are one line in the
+status bar with no window to close, and they end with the answer or at
+the deadline (thirty seconds for a hosted provider, five minutes for
+your own model server). All of this holds for every provider.
+
+If a model spends its whole answer thinking (a block of `<think>` that
+never ends, or reasoning with no answer after it), KVASIR says so rather
+than showing an empty answer. The sentence names the limit in force,
+which is this app's own: every request asks for at most 4,096 tokens,
+thinking included, so the remedy is a model that answers directly, or
+turning its thinking off on the server. An answer longer than 8 MB is
+refused whole, with a sentence saying so. If you change the address while a model is still answering, the
+answer is shown with a line saying which server it came from; that line
+is KVASIR's, and is not sent back to the model with your follow-ups.
+
+An automatic EXPLAIN (a cable into KVASIR's trigger jack) goes only to
+the provider and address your consent was checked for when the failure
+arrived. Change either in the moment before it is sent and that one is
+skipped; the display says so, and pressing **EXPLAIN** asks with what is
+now set.
+
+The display is a glance, for every provider: it shows the answer as plain
+text, without the model's markdown marks (the `**` around a label, a
+heading's `#`, the ticks around code), and when the answer is written as
+labelled parts it shows the first sentence of each, so that `Diagnosis:`
+and `Fix:` are both on the glass. **VIEW**, and the conversation window
+it opens, keep the answer as the model wrote it; a turn longer than
+100,000 characters is shown as its first 100,000, with a line saying how
+many were left out. A row too long for
+the display ends in an ellipsis, and hovering shows the whole row as
+plain text: an answer written as HTML is shown as the characters it is,
+never rendered, and nothing in it is fetched.
+
 **What KVASIR sends, and the whole of it.** The first time you press
 EXPLAIN, KVASIR asks for a one-time consent, because sending your build
 output to an external service is a choice only you can make. The dialog
 names the vendor that will receive it, and the consent is **per
 provider** — a yes given for Anthropic is not a yes for Google or OpenAI;
-switching providers asks once more. It sends **only**:
+switching providers asks once more. For your own model server the dialog
+names its host and port and says where that is: this machine for
+`localhost`, `127.x.x.x` or `[::1]`, and for any other address a server
+"which this app cannot tell is this machine" (the name is not looked up
+to find out). The yes is for that scheme, host and port: change the
+address to another server, or the same one between `https://` and
+`http://`, and KVASIR asks again. It sends **only**:
 
 - the failing command (e.g. `npm test`);
 - its exit code;
@@ -567,11 +677,16 @@ switching providers asks once more. It sends **only**:
 
 It does **not** send your source files, your environment variables, your
 `.env`, or any secret. Your API key authenticates the request and is never
-part of the message. The consent is remembered; everything is off until you
+part of the message (a model server with no key stored is sent none, and
+the dialog says so). The consent is remembered; everything is off until you
 press the button.
 
 If the network is down, the key is wrong, or the model declines, KVASIR
 says so plainly on its display — it never fails silently and never crashes.
+A fault inside NMOX Studio itself is said as one too, and says which
+side of the send it fell on: `A FAULT IN THIS APP — NOTHING WAS SENT`,
+or `A FAULT IN THIS APP — THE ANSWER COULD NOT BE READ`. It is not
+reported as being offline.
 
 **Keep asking.** After a successful EXPLAIN, the **VIEW** button opens
 the diagnosis as a conversation: ask follow-ups about the same failure
@@ -1012,8 +1127,8 @@ rows in Action Items:
   from the source's. This one is an error.
 
 A fourth, **unused**, names source keys no source file references —
-`t('k')`, `$t`, `i18n.t`, `<Trans i18nKey>`, `data-i18n`,
-`<FormattedMessage id>`, `formatMessage({id})`, `keypath`, `$_`,
+`t('k')`, `$t`, `i18n.t`, `<Trans i18nKey>`, `data-i18n` and its
+attribute forms (`data-i18n-alt`), `<FormattedMessage id>`, `formatMessage({id})`, `keypath`, `$_`,
 `m.key(` — and it is honest about its limits: it runs only when the
 source walk read every file (the walk is bounded), and the moment
 any dynamic lookup exists (`` t(`errors.${code}`) ``, `t(prefix +
@@ -1031,7 +1146,7 @@ in `.yaml` gets one finding on its package.json line saying so, and
 nothing is guessed.
 
 The same catalogs feed the editor. Inside a lookup — `t('`, `$t('`,
-`i18n.t('`, `data-i18n="`, `i18nKey="`, `<FormattedMessage id="`,
+`i18n.t('`, `data-i18n="`, `data-i18n-alt="`, `i18nKey="`, `<FormattedMessage id="`,
 `formatMessage({id:'`, `keypath="`, `$_('`, or Paraglide's `m.` — ⌃Space
 offers the source catalog's keys, each row naming its file and the
 source value (truncated, the way an env value is shown); a namespaced
@@ -1109,7 +1224,13 @@ defaults — install it globally or let the project pin it.
 
 ### Debugging with real breakpoints
 
-Click the gutter (or **⌘F8**) to set a breakpoint, then **⇧⌘F5** — or
+Click the gutter (or **⌘F8**) to set a breakpoint, then press **F5**.
+With nothing being debugged, F5 starts: it offers the project's
+`.vscode/launch.json` configurations when there are any, and otherwise
+debugs the project's own entry (Debug Main Project, below). While a
+program is paused, the same key continues it. A project with neither a
+configuration nor an entry says so on the status line and points at
+Debug File. To debug just the file in the editor, press **⇧⌘F5** — or
 **Debug ▸ Debug File**, or right-click → **Debug File (breakpoints)** —
 and the program stops there — with the call stack, the variables in
 scope, stepping, and watch expressions you can evaluate against the
@@ -1634,7 +1755,7 @@ construction), or any rows — a failed statement produced none.
 ### Contract Studio (⌥⌘6)
 
 ![Contract Studio](images/tabs/contract-studio.png)
-![ANVIL running in the rack, and Contract Studio connected to it by itself — chain 31337, the escrow contract in the artifact tree with its EIP-170 size usage, the live RPC on the serving chip](images/contract-studio.png)
+![Contract Studio connected to a local chain, chain 31337: the escrow contract open in the artifact tree with its EIP-170 size usage, its constructor, functions and events listed under it, and the Deploy form beside it with an account from the chain](images/contract-studio.png)
 
 *Want the full worked example? **[Making a Smart Contract](making-a-smart-contract.md)** builds a real escrow contract — code, tests, gas gate, and the live ANVIL loop.*
 
@@ -2032,7 +2153,10 @@ owns and leaves your edits alone; anything it won't overwrite lands as a
 - **I18n Kit** — translatable from day one, the A11y Kit's sibling:
   `locales/en.json` + `locales/es.json` (one catalog per language,
   same keys), a dependency-free `i18n.js` that applies the catalog to
-  `data-i18n` markup, keeps `<html lang>` truthful, and surfaces a
+  `data-i18n` markup (an element's text, and through `data-i18n-alt`,
+  `data-i18n-aria-label`, `data-i18n-title` and
+  `data-i18n-placeholder` the words a picture or a control is heard
+  by), keeps `<html lang>` truthful, and surfaces a
   missing key as itself (never a silent blank), `I18N-NOTES.md` (no
   concatenated fragments, `Intl` for dates and numbers, the RTL walk,
   pseudo-localization), and the idempotent script-tag wiring.

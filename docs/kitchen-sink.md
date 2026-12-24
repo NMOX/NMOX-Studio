@@ -490,7 +490,8 @@ without losing the first.
 Selection…**. Or mount KVASIR in the rack and press EXPLAIN after a
 failed run.
 
-**See:** your AI — Claude, ChatGPT or Gemini, picked once with
+**See:** your AI — Claude, ChatGPT, Gemini or a model server of your
+own, picked once with
 **KEY…** or in Options ▸ Rack & Cloud — explains your selection or your
 failure as a conversation, with follow-ups riding the full history.
 Both flows earn **their own consent, per provider** (a dialog that

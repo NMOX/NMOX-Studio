@@ -23,7 +23,7 @@ wybierzesz: Claude (Anthropic), ChatGPT (OpenAI) albo Gemini (Google).
 Naciśnij **KEY…** na płycie czołowej KVASIR, żeby wybrać dostawcę
 i zapisać jego klucz w pęku kluczy systemu, albo wyeksportuj
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` lub `GEMINI_API_KEY`. Nie ma klucza,
-nie ma wywołania — każde oblicze uczciwie o tym mówi.
+nie ma wywołania — każde oblicze uczciwie o tym mówi. To samo okno **KEY…** przyjmuje też własny serwer modeli (Ollama, LM Studio, dowolny zgodny z OpenAI) zamiast dostawcy hostowanego.
 
 ## Cztery oblicza
 

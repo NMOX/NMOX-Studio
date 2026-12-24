@@ -43,8 +43,18 @@ class CloudTokensTest {
     void storeReadRoundTrip() {
         CloudTokens.store(key, "tok-12345", "test");
 
-        assertThat(CloudTokens.read(key, "test")).isEqualTo("tok-12345");
-        assertThat(CloudTokens.readCached(key, "test")).isEqualTo("tok-12345");
+        assertThat("tok-12345".equals(CloudTokens.read(key, "test"))).isTrue();
+        assertThat("tok-12345".equals(CloudTokens.readCached(key, "test"))).isTrue();
+    }
+
+    /**
+     * Whether a read came back empty, as a boolean. No assertion in this
+     * class is handed what a token accessor returned: a failing
+     * {@code isEqualTo} or {@code isEmpty} prints its actual value, and
+     * the day a seam here stops holding that value is a real token.
+     */
+    private static boolean none(String read) {
+        return read != null && read.isEmpty();
     }
 
     @Test
@@ -53,14 +63,14 @@ class CloudTokensTest {
         CloudTokens.store(key, "tok-toremove", "test");
         CloudTokens.store(key, "   ", "test");
 
-        assertThat(CloudTokens.read(key, "test")).isEmpty();
-        assertThat(CloudTokens.readCached(key, "test")).isEmpty();
+        assertThat(none(CloudTokens.read(key, "test"))).isTrue();
+        assertThat(none(CloudTokens.readCached(key, "test"))).isTrue();
     }
 
     @Test
     @DisplayName("an unknown key reads as empty, never null, never a crash")
     void unknownKeyIsEmpty() {
-        assertThat(CloudTokens.read(key, "test")).isEmpty();
+        assertThat(none(CloudTokens.read(key, "test"))).as("empty, and not null").isTrue();
     }
 
     @Test
@@ -70,11 +80,11 @@ class CloudTokensTest {
         prefs.put(key, "legacy-token");
         prefs.flush();
 
-        assertThat(CloudTokens.read(key, "test"))
-                .as("the old pref still works").isEqualTo("legacy-token");
-        assertThat(prefs.get(key, ""))
+        assertThat("legacy-token".equals(CloudTokens.read(key, "test")))
+                .as("the old pref still works").isTrue();
+        assertThat("legacy-token".equals(prefs.get(key, "")))
                 .as("degraded mode must not destroy the only durable copy")
-                .isEqualTo("legacy-token");
+                .isTrue();
     }
 
     @Test
@@ -86,16 +96,16 @@ class CloudTokensTest {
 
         CloudTokens.store(key, "", "test");
 
-        assertThat(prefs.get(key, "")).isEmpty();
-        assertThat(CloudTokens.read(key, "test")).isEmpty();
+        assertThat(none(prefs.get(key, ""))).isTrue();
+        assertThat(none(CloudTokens.read(key, "test"))).isTrue();
     }
 
     @Test
     @DisplayName("readCached serves stores made after the first read (the cache follows writes)")
     void cacheFollowsWrites() {
-        assertThat(CloudTokens.readCached(key, "test")).isEmpty();
+        assertThat(none(CloudTokens.readCached(key, "test"))).isTrue();
         CloudTokens.store(key, "tok-after", "test");
-        assertThat(CloudTokens.readCached(key, "test")).isEqualTo("tok-after");
+        assertThat("tok-after".equals(CloudTokens.readCached(key, "test"))).isTrue();
     }
 
     @Test
@@ -104,8 +114,8 @@ class CloudTokensTest {
         CloudTokens.store(key, "tok-to-null", "test");
         CloudTokens.store(key, null, "test");
 
-        assertThat(CloudTokens.read(key, "test")).isEmpty();
-        assertThat(CloudTokens.readCached(key, "test")).isEmpty();
+        assertThat(none(CloudTokens.read(key, "test"))).isTrue();
+        assertThat(none(CloudTokens.readCached(key, "test"))).isTrue();
     }
 
     @Test

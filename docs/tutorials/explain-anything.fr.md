@@ -24,7 +24,7 @@ choix : Claude (Anthropic), ChatGPT (OpenAI) ou Gemini (Google). Pressez
 **KEY…** sur la façade de KVASIR pour choisir le fournisseur et ranger sa
 clé dans le trousseau de votre système, ou exportez `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY` ou `GEMINI_API_KEY`. Pas de clé, pas d’appel — chaque
-visage le dit honnêtement.
+visage le dit honnêtement. La même boîte de dialogue **KEY…** accepte aussi votre propre serveur de modèles (Ollama, LM Studio, tout serveur compatible OpenAI) à la place d’un fournisseur hébergé.
 
 ## Les quatre visages
 

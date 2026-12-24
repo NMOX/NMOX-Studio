@@ -15,7 +15,7 @@ contexto limitado da falha.
 ## Antes de começar
 
 Você precisa de uma chave de API de um dos três provedores que o KVASIR
-fala: Anthropic (Claude), OpenAI (ChatGPT) ou Google (Gemini). Aperte
+fala: Anthropic (Claude), OpenAI (ChatGPT) ou Google (Gemini). Com um servidor de modelos seu (Ollama, LM Studio, qualquer um compatível com OpenAI) você não precisa de chave: escolha-o em **KEY…** e informe o endereço dele e o nome de um modelo. Aperte
 **KEY…** no painel frontal para escolher o provedor e guardar a chave dele
 no chaveiro do sistema operacional, ou exporte a variável de ambiente do
 provedor — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

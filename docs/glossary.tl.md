@@ -69,7 +69,7 @@ Ang mga salitang ginagamit ng NMOX Studio na hindi ginagamit ng ibang IDE, pati 
 <a id="ai"></a>
 ## AI
 
-**KVASIR** — Ang pangalan ng mga tampok na AI ng NMOX Studio: Ask, Edit, Complete, Explain, Draft Commit Message. Gumagana ito sa Claude, ChatGPT o Gemini gamit ang sarili mong API key, na nakatago sa keychain ng OS. Minsang humihingi ng pahintulot mo ang bawat tampok at pinapangalanan nang eksakto kung ano ang ipapadala nito. Walang ipinapadala hangga’t hindi mo ginagamit ang isang tampok. ORACLE ang tawag dito sa mga naunang release.
+**KVASIR** — Ang pangalan ng mga tampok na AI ng NMOX Studio: Ask, Edit, Complete, Explain, Draft Commit Message. Gumagana ito sa Claude, ChatGPT o Gemini gamit ang sarili mong API key, na nakatago sa keychain ng OS. Gumagana rin ito sa sarili mong model server (Ollama, LM Studio, anumang compatible sa OpenAI) sa address na ibibigay mo. Minsang humihingi ng pahintulot mo ang bawat tampok at pinapangalanan nang eksakto kung ano ang ipapadala nito. Walang ipinapadala hangga’t hindi mo ginagamit ang isang tampok. ORACLE ang tawag dito sa mga naunang release.
 
 **Agent Port** — Binibigyan ng **Kasangkapan ▸ Agent Port (MCP)…** ang isang AI agent na tumatakbo sa iyong makina, gaya ng coding assistant, ng read-only na access sa kalagayan ng IDE sa pamamagitan ng MCP: mga bukas na file, diagnostics, mga pagtakbo, mga simbolo. Read-only ito ayon sa disenyo at nakikinig lamang sa sarili mong makina. [Tutorial](tutorials/agent-port.md).
 

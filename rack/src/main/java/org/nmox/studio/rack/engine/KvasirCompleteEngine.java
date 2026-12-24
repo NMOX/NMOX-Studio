@@ -37,13 +37,23 @@ public final class KvasirCompleteEngine {
 
     /** Asks for the insertion at the caret; {@code lineBeforeCaret} lets an echoed prefix be trimmed. */
     public Proposal propose(CompletionRequest r, String lineBeforeCaret, String model) {
+        // one reading of the provider and the address for the key, the
+        // consent and the send alike (KvasirPin)
+        long sentBefore = client.sends();
+        try (KvasirPin pin = KvasirPin.open()) {
+            return proposePinned(r, lineBeforeCaret, model);
+        } catch (Throwable broke) {
+            // every fault but the ones fault() throws on: the face is waiting
+            return new Proposal(Status.FAILED, KvasirClient.fault(broke, client.sends() != sentBefore), null);
+        }
+    }
+
+    private Proposal proposePinned(CompletionRequest r, String lineBeforeCaret, String model) {
         char[] key = keySource.get();
         try {
-            if (key == null || key.length == 0) {
-                return new Proposal(Status.NO_KEY,
-                        "No API key for " + client.provider().label()
-                        + ". Set one on the KVASIR device (KEY…) or export "
-                        + client.provider().envHint() + ".", null);
+            java.util.Optional<String> setup = client.setupRefusal(key);
+            if (setup.isPresent()) {
+                return new Proposal(Status.NO_KEY, setup.get(), null);
             }
             if (!consentGate.test(r)) {
                 return new Proposal(Status.NO_CONSENT, "Kept local — nothing was sent.", null);

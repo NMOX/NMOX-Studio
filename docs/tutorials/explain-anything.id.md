@@ -21,7 +21,7 @@ Satu kunci mencakup keempat wajah — dari penyedia mana pun yang Anda pilih:
 Claude (Anthropic), ChatGPT (OpenAI), atau Gemini (Google). Tekan **KEY…** di
 panel depan KVASIR untuk memilih penyedia dan menyimpan kuncinya di gantungan
 kunci sistem operasi Anda, atau ekspor `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, atau
-`GEMINI_API_KEY`. Tanpa kunci, tanpa panggilan — setiap wajah mengatakannya dengan jujur.
+`GEMINI_API_KEY`. Tanpa kunci, tanpa panggilan — setiap wajah mengatakannya dengan jujur. Dialog **KEY…** yang sama juga menerima server model Anda sendiri (Ollama, LM Studio, apa pun yang kompatibel dengan OpenAI) sebagai ganti penyedia terhosting.
 
 ## Empat wajahnya
 

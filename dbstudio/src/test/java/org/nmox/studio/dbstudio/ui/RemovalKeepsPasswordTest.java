@@ -169,8 +169,9 @@ class RemovalKeepsPasswordTest {
 
         assertThat(idsOnDisk(dir)).as("the refused save wrote nothing").contains("r2");
         assertThat(shownIds(w)).as("the reload brought the connection back").contains("r2");
-        assertThat(Passwords.read(REPORTS.id())).as("and its password with it")
-                .isEqualTo("s3cret".toCharArray());
+        // a boolean, never the password itself: a failing comparison prints its actual value
+        assertThat(java.util.Arrays.equals(Passwords.read(REPORTS.id()), "s3cret".toCharArray()))
+                .as("and its password with it").isTrue();
     }
 
     @Test

@@ -10,7 +10,7 @@ KVASIR 起初是一台解释失败运行的机架设备。如今它能到达四�
 
 ## 开始之前
 
-一个密钥就覆盖全部四副面孔 — 来自你选择的任意一家服务商：Claude（Anthropic）、ChatGPT（OpenAI）或 Gemini（Google）。按 KVASIR 前面板上的 **KEY…** 选择服务商，把它的密钥存进你的操作系统钥匙串；或者导出 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 或 `GEMINI_API_KEY`。没有密钥就没有调用 — 每一副面孔都会如实这样说。
+一个密钥就覆盖全部四副面孔 — 来自你选择的任意一家服务商：Claude（Anthropic）、ChatGPT（OpenAI）或 Gemini（Google）。按 KVASIR 前面板上的 **KEY…** 选择服务商，把它的密钥存进你的操作系统钥匙串；或者导出 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 或 `GEMINI_API_KEY`。没有密钥就没有调用 — 每一副面孔都会如实这样说。同一个 **KEY…** 对话框也接受你自己的模型服务器（Ollama、LM Studio 或任何兼容 OpenAI 的服务器），用来代替托管的服务商。
 
 ## 四副面孔
 

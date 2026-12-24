@@ -69,7 +69,7 @@ Die Wörter, die NMOX Studio benutzt und eine andere IDE nicht, dazu die NetBean
 <a id="ai"></a>
 ## KI
 
-**KVASIR** — Der Name der KI-Funktionen von NMOX Studio: Fragen, Bearbeiten, Vervollständigen, Erklären, Commit-Nachricht entwerfen. Es arbeitet mit Claude, ChatGPT oder Gemini und Ihrem eigenen API-Schlüssel, der im Schlüsselbund des Betriebssystems liegt. Jede Funktion bittet einmal um Ihre Zustimmung und nennt genau, was sie senden wird. Nichts wird gesendet, bevor Sie eine Funktion benutzen. Frühere Versionen nannten es ORACLE.
+**KVASIR** — Der Name der KI-Funktionen von NMOX Studio: Fragen, Bearbeiten, Vervollständigen, Erklären, Commit-Nachricht entwerfen. Es arbeitet mit Claude, ChatGPT oder Gemini und Ihrem eigenen API-Schlüssel, der im Schlüsselbund des Betriebssystems liegt. Es arbeitet auch mit einem eigenen Modellserver (Ollama, LM Studio, alles OpenAI-Kompatible) unter einer Adresse, die Sie angeben. Jede Funktion bittet einmal um Ihre Zustimmung und nennt genau, was sie senden wird. Nichts wird gesendet, bevor Sie eine Funktion benutzen. Frühere Versionen nannten es ORACLE.
 
 **Agent Port** — **Extras ▸ Agent Port (MCP)…** gibt einem KI-Agenten, der auf Ihrem Rechner läuft, etwa einem Programmierassistenten, lesenden Zugriff auf den Zustand der IDE über MCP: offene Dateien, Diagnosen, Läufe, Symbole. Er ist von Bauart nur lesend und lauscht nur auf Ihrem eigenen Rechner. [Anleitung](tutorials/agent-port.md).
 

@@ -14,8 +14,10 @@ import org.nmox.studio.rack.engine.KvasirClient.Turn;
 import org.openide.util.NbPreferences;
 
 /**
- * The model behind KVASIR: Claude (Anthropic), ChatGPT (OpenAI) or Gemini
- * (Google). One provider is configured for the whole product at a time —
+ * The model behind KVASIR: Claude (Anthropic), ChatGPT (OpenAI), Gemini
+ * (Google), or a model server the user names ({@link #LOCAL}: any
+ * OpenAI-compatible endpoint, on this machine or their own gateway).
+ * One provider is configured for the whole product at a time —
  * the device's KEY… dialog and Options ▸ Rack &amp; Cloud pick it — and
  * every KVASIR face (EXPLAIN, Ask, Edit, Complete, Draft Commit Message,
  * the studio explainers) follows that choice on its next send.
@@ -34,7 +36,9 @@ import org.openide.util.NbPreferences;
  * request header only (never the URL, never the body), every consent is
  * granted per provider (a yes given to send output to Anthropic is not a
  * yes to send it to Google), and nothing reaches the network without the
- * button press.
+ * button press. {@link #LOCAL} keeps every one of these and adds two of its
+ * own: its consent and its key are bound to the {@code host:port} they
+ * were given for, and with no key stored it sends no auth header at all.
  *
  * <p><b>Model ids rot.</b> The two ids per provider ({@link Depth#FAST},
  * {@link Depth#DEEP}) are the vendors' stable aliases at ship time; a user
@@ -82,7 +86,26 @@ public enum KvasirProvider {
             // default; kvasir.model.google.fast / .deep pins one today.
             "gemini-2.5-flash", "Flash", "gemini-3.1-pro-preview", "Pro",
             List.of(), List.of(),
-            "nmox.kvasir.google.apikey", "GEMINI_API_KEY", "GOOGLE_API_KEY");
+            "nmox.kvasir.google.apikey", "GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    /**
+     * A model server the user names: anything that speaks the OpenAI Chat
+     * Completions wire (Ollama, LM Studio, llama.cpp, vLLM, a gateway).
+     *
+     * <p>LAST, and it stays last: the two provider combos select by
+     * ordinal, and although the choice itself is stored by {@link #id()},
+     * a constant added above the first three would still move what an open
+     * dialog shows.
+     *
+     * <p>Everything the other three fix at ship time is the user's here,
+     * and lives in {@link KvasirLocal}: the address (read through
+     * {@link KvasirEndpoint}'s URL law on every send), the two model names
+     * (free text, so no shipped default and nothing to retire) and an
+     * OPTIONAL key (no environment variable: a variable cannot say which
+     * server it is for, and this key is bound to one). Its words for a
+     * person are translated, so they are not literals here.
+     */
+    LOCAL("local", "", "", "", "", "", "", "", List.of(), List.of(),
+            "nmox.kvasir.local.apikey");
 
     /** The two depths every provider offers: cheap-and-quick, or stronger. */
     public enum Depth { FAST, DEEP }
@@ -130,24 +153,43 @@ public enum KvasirProvider {
         this.envVars = envVars;
     }
 
-    /** The stable lowercase id the preference stores ({@code anthropic|openai|google}). */
+    /** The stable lowercase id the preference stores ({@code anthropic|openai|google|local}). */
     public String id() {
         return id;
     }
 
     /** The combo-box label: product first, vendor in parentheses. */
     public String label() {
-        return label;
+        return this == LOCAL ? KvasirLocal.label() : label;
     }
 
     /** The company whose API receives the request — what the consent dialog names. */
     public String vendor() {
-        return vendor;
+        return this == LOCAL ? KvasirLocal.label() : vendor;
     }
 
     /** The product name users know: Claude, ChatGPT, Gemini. */
     public String product() {
-        return product;
+        return this == LOCAL ? KvasirLocal.label() : product;
+    }
+
+    /**
+     * False only for {@link #LOCAL}: many model servers on one's own
+     * machine ask for no key, so its absence is not a reason to refuse.
+     * When none is stored, no auth header is sent at all.
+     */
+    public boolean needsKey() {
+        return this != LOCAL;
+    }
+
+    /**
+     * Why this provider cannot be asked right now, as a sentence, or empty
+     * when it can. Only {@link #LOCAL} has such a state (no address, an
+     * address the URL law refuses, no model name); the hosted three are
+     * always addressable and are gated by their key alone.
+     */
+    public Optional<String> notReady() {
+        return this == LOCAL ? KvasirLocal.notReady() : Optional.empty();
     }
 
     /** The keychain entry this provider's key lives under. */
@@ -167,6 +209,11 @@ public enum KvasirProvider {
 
     /** The vendor's own name for a depth ("Haiku", "GPT-5 mini", "Flash"). */
     public String depthLabel(Depth depth) {
+        if (this == LOCAL) {
+            // the user's own name for it; a dash until one is typed
+            String named = KvasirLocal.model(depth);
+            return named.isEmpty() ? "\u2014" : named;
+        }
         return depth == Depth.DEEP ? deepLabel : fastLabel;
     }
 
@@ -181,6 +228,11 @@ public enum KvasirProvider {
      * URL-safe, so a request built from it is always well-formed.
      */
     public String model(Depth depth) {
+        if (this == LOCAL) {
+            // the user's own name, free text: it rides the JSON body only.
+            // Blank until one is typed, and notReady() refuses before a send
+            return KvasirLocal.model(depth);
+        }
         String pinned = Prefs.node().get(modelPref(depth), "");
         return pinned != null && URL_SAFE_ID.matcher(pinned.trim()).matches()
                 ? pinned.trim() : defaultModel(depth);
@@ -193,7 +245,9 @@ public enum KvasirProvider {
 
     /** Which depth a model id is FOR THIS provider, if it is one of ours. */
     public Optional<Depth> depthOf(String modelId) {
-        if (modelId == null) {
+        // blank is nobody's id: LOCAL ships no default, and its empty
+        // "default" must not claim every empty string as its FAST model
+        if (modelId == null || modelId.isBlank()) {
             return Optional.empty();
         }
         for (Depth d : Depth.values()) {
@@ -263,7 +317,9 @@ public enum KvasirProvider {
         if (foreign.isPresent()) {
             return model(foreign.get());
         }
-        return URL_SAFE_ID.matcher(r).matches() ? r : model(Depth.FAST);
+        boolean sendable = this == LOCAL
+                ? KvasirLocal.cleanModel(r).isPresent() : URL_SAFE_ID.matcher(r).matches();
+        return sendable ? r : model(Depth.FAST);
     }
 
     // ---- the wire: endpoint, auth, envelope, parse ------------------------
@@ -274,6 +330,12 @@ public enum KvasirProvider {
             case ANTHROPIC -> KvasirClient.ENDPOINT;
             case OPENAI -> OPENAI_ENDPOINT;
             case GOOGLE -> GOOGLE_ENDPOINT_PREFIX + resolve(model) + ":generateContent";
+            case LOCAL -> {
+                // empty when no valid address is stored: the client refuses
+                // with notReady()'s sentence before anything is posted
+                KvasirEndpoint.Verdict v = KvasirLocal.endpoint();
+                yield v.ok() ? v.endpoint().chatCompletionsUrl() : "";
+            }
         };
     }
 
@@ -281,7 +343,8 @@ public enum KvasirProvider {
      * The request headers that carry the key — and only them. The key
      * appears in exactly one header value; the transport adds
      * content-type itself. The String form of the key lives only for the
-     * request's lifetime.
+     * request's lifetime. {@link #LOCAL} with no key returns NO header:
+     * its map is empty.
      */
     public Map<String, String> authHeaders(String apiKey) {
         Map<String, String> h = new LinkedHashMap<>();
@@ -293,6 +356,14 @@ public enum KvasirProvider {
             }
             case OPENAI -> h.put("Authorization", "Bearer " + key);
             case GOOGLE -> h.put("x-goog-api-key", key);
+            case LOCAL -> {
+                // no key, no header: "Authorization: Bearer " with nothing
+                // after it is refused by some servers and means nothing to
+                // the rest
+                if (!key.isBlank()) {
+                    h.put("Authorization", "Bearer " + key);
+                }
+            }
         }
         return h;
     }
@@ -304,6 +375,7 @@ public enum KvasirProvider {
             case ANTHROPIC -> KvasirClient.requestBodyConversation(m, turns);
             case OPENAI -> openAiBody(m, turns);
             case GOOGLE -> geminiBody(turns);
+            case LOCAL -> localBody(m, turns, OUTPUT_TOKENS);
         };
     }
 
@@ -313,7 +385,162 @@ public enum KvasirProvider {
             case ANTHROPIC -> KvasirClient.parseExplanation(responseJson);
             case OPENAI -> parseOpenAi(responseJson);
             case GOOGLE -> parseGemini(responseJson);
+            case LOCAL -> parseLocal(responseJson);
         };
+    }
+
+    // ---- an OpenAI-compatible server the user names --------------------------
+
+    /**
+     * {@code {model, messages:[{role,content}], stream:false, max_tokens}}:
+     * the four fields every compatible server takes. NOT OpenAI's own
+     * envelope above, on purpose: {@code max_completion_tokens} is what
+     * OpenAI's reasoning models insist on, and LM Studio's documented
+     * parameter list does not have it (read 2026-12-23: Ollama's
+     * compatibility page lists both names, LM Studio's lists
+     * {@code max_tokens} only). {@code stream:false} is spelled out because
+     * the answer is read as one JSON document. No temperature: the server's
+     * own default for the model is the user's choice, not ours. The model
+     * name is a JSON string value, so a quote or a slash in it is escaped
+     * by the writer and can never reach a URL.
+     */
+    static String localBody(String model, List<Turn> turns, int maxTokens) {
+        JSONArray messages = new JSONArray();
+        for (Turn t : turns) {
+            messages.put(new JSONObject().put("role", t.role()).put("content", t.text()));
+        }
+        return new JSONObject()
+                .put("model", model)
+                .put("messages", messages)
+                .put("stream", false)
+                .put("max_tokens", maxTokens)
+                .toString();
+    }
+
+    /**
+     * The OpenAI parse, with the two things compatible servers do
+     * differently: an {@code error} that is a bare string rather than an
+     * object, and a reasoning model's scratch work arriving inside the
+     * answer as a leading {@code <think>…</think>} block, which is dropped
+     * the way Gemini's thought parts are. An answer that is nothing but
+     * thinking is no answer.
+     */
+    static String parseLocal(String responseJson) throws IOException {
+        JSONObject root = rootOf(responseJson);
+        // the server's own error, in either shape, through the ONE reader of
+        // server-supplied sentences: capped and on one line. (The production
+        // transport has already refused such a body with the key stripped
+        // from it; this is for a transport that hands the body up.)
+        String said = KvasirLocal.serverSaid(responseJson, "");
+        if (!said.isEmpty()) {
+            throw new IOException("KVASIR error: " + said);
+        }
+        if (thoughtElsewhere(root)) {
+            throw new IOException(KvasirLocal.thinkingOnly());
+        }
+        String answer = withoutThinking(parseChat(root));
+        if (answer.isBlank()) {
+            // it began with <think> and nothing came after the thinking
+            throw new IOException(KvasirLocal.thinkingOnly());
+        }
+        return answer;
+    }
+
+    /**
+     * True for an answer whose {@code content} is empty while the server put
+     * the model's thinking in a field of its own ({@code reasoning_content}
+     * or {@code reasoning}): the token limit ran out before any answer.
+     */
+    private static boolean thoughtElsewhere(JSONObject root) {
+        JSONArray choices = root.optJSONArray("choices");
+        JSONObject first = choices == null ? null : choices.optJSONObject(0);
+        JSONObject message = first == null ? null : first.optJSONObject("message");
+        if (message == null) {
+            return false;
+        }
+        // no answer text: an empty string, a JSON null, or no content at all
+        // (servers write all three when the limit ran out mid-thought)
+        Object content = message.opt("content");
+        boolean noAnswer = content == null || content == JSONObject.NULL
+                || (content instanceof String written && written.isBlank());
+        if (!noAnswer) {
+            return false;
+        }
+        return !message.optString("reasoning_content", "").isBlank()
+                || !message.optString("reasoning", "").isBlank();
+    }
+
+    /**
+     * Drops every LEADING {@code <think>…</think>} block, in any letter
+     * case; what is left is the answer. A block that is never closed is all
+     * thinking (a model cut off at its token limit mid-thought), so nothing
+     * is left.
+     *
+     * <p>Decided: an answer that merely BEGINS with the text {@code <think>}
+     * is read as a thought block, because from the bytes alone it cannot be
+     * told from one, and every model that emits the tag means it. A real
+     * answer about the tag that opens with it and never closes it is
+     * therefore reported as "the model spent its whole answer thinking".
+     * Blocks in the middle of an answer are left as written, and so is a
+     * block nested inside another.
+     */
+    static String withoutThinking(String text) {
+        // ONE forward pass over the text as it is. It used to look for the
+        // closing tag in a lower-cased COPY and cut the original at that
+        // index: lower-casing can change a text's length (U+0130, a dotted
+        // capital I, becomes two characters), so one such letter in the
+        // thinking cut the answer short and fifty threw
+        // StringIndexOutOfBounds. It also copied the whole remainder once per
+        // block, which is quadratic in an answer of many blocks.
+        int at = afterSpace(text, 0);
+        while (isTag(text, at, THINK_OPEN)) {
+            int close = -1;
+            for (int i = at + THINK_OPEN.length(); i <= text.length() - THINK_CLOSE.length(); i++) {
+                if (text.charAt(i) == '<' && isTag(text, i, THINK_CLOSE)) {
+                    close = i;
+                    break;
+                }
+            }
+            if (close < 0) {
+                return "";
+            }
+            at = afterSpace(text, close + THINK_CLOSE.length());
+        }
+        return text.substring(at).strip();
+    }
+
+    private static final String THINK_OPEN = "<think>";
+    private static final String THINK_CLOSE = "</think>";
+
+    /**
+     * Whether {@code tag} (lower-case ASCII) stands at {@code at}, in
+     * either case of the ASCII letters and of nothing else.
+     * {@code regionMatches(true, …)} folds case the Unicode way, under
+     * which a dotless {@code ı} equals {@code i} and the Kelvin sign
+     * equals {@code k}: {@code <thınk>} was read as a think tag.
+     */
+    private static boolean isTag(String text, int at, String tag) {
+        if (at < 0 || at > text.length() - tag.length()) {
+            return false;
+        }
+        for (int i = 0; i < tag.length(); i++) {
+            char c = text.charAt(at + i);
+            if (c >= 'A' && c <= 'Z') {
+                c = (char) (c + ('a' - 'A'));
+            }
+            if (c != tag.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int afterSpace(String text, int from) {
+        int i = from;
+        while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+            i++;
+        }
+        return i;
     }
 
     // ---- OpenAI Chat Completions ------------------------------------------
@@ -339,7 +566,11 @@ public enum KvasirProvider {
      * is the API's own message (key-free — the key is header-only).
      */
     static String parseOpenAi(String responseJson) throws IOException {
-        JSONObject root = rootOf(responseJson);
+        return parseChat(rootOf(responseJson));
+    }
+
+    /** The chat-completions answer out of an already-parsed response. */
+    private static String parseChat(JSONObject root) throws IOException {
         JSONObject error = root.optJSONObject("error");
         if (error != null) {
             throw new IOException("KVASIR error: " + error.optString("message", "unknown"));
@@ -454,8 +685,19 @@ public enum KvasirProvider {
 
     // ---- the configured provider ------------------------------------------
 
-    /** The provider every KVASIR face uses now; ANTHROPIC until chosen otherwise. */
+    /**
+     * The provider every KVASIR face uses now; ANTHROPIC until chosen
+     * otherwise. Inside an ask it is the provider the ask was opened with
+     * ({@link KvasirPin}): the key is fetched for it and the request goes
+     * to it, whatever is stored meanwhile.
+     */
     public static KvasirProvider configured() {
+        KvasirPin pin = KvasirPin.held();
+        return pin != null ? pin.provider() : stored();
+    }
+
+    /** The provider as stored this instant, pin or no pin. */
+    static KvasirProvider stored() {
         return fromId(Prefs.node().get(PROVIDER_PREF, "")).orElse(ANTHROPIC);
     }
 
@@ -486,6 +728,7 @@ public enum KvasirProvider {
                 Prefs.node().remove(p.modelPref(d));
             }
         }
+        KvasirLocal.resetForTest();
     }
 
     /** Test hook: pin a model id the way a user's preference would. */

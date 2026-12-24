@@ -35,7 +35,9 @@ import org.openide.util.RequestProcessor;
     "AskKvasirDialog_kvasirPrefix=KVASIR: ",
     "AskKvasirDialog_defaultQuestion=Explain what this code does.",
     "AskKvasirDialog_capReached=[conversation cap reached — start a new Ask from a selection]",
-    "AskKvasirDialog_thinking=Thinking…"
+    "AskKvasirDialog_thinking=Thinking…",
+    "# {0} - how many characters were left out, as a number already formatted for the reader",
+    "AskKvasirDialog_cut=[This answer is longer than this window shows. {0} more characters were left out.]"
 })
 public final class AskKvasirDialog {
 
@@ -99,9 +101,21 @@ public final class AskKvasirDialog {
         ask.addActionListener(e -> submit.run());
         input.addActionListener(e -> submit.run());
 
-        for (org.nmox.studio.rack.engine.KvasirClient.Turn t : convo.history()) {
-            append(("user".equals(t.role()) ? Bundle.AskKvasirDialog_youPrefix() : Bundle.AskKvasirDialog_kvasirPrefix()) + t.text() + "\n\n");
-        }
+        append(historyText(convo));
+        // closing the window takes the question back: a model on a laptop
+        // can think for minutes, and until this the send went on to its
+        // five-minute deadline with nobody left to read the answer
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                closed();
+            }
+
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                closed();
+            }
+        });
         dialog.setVisible(true);
         if (convo.exchanges() == 0) {
             send(firstQuestion);
@@ -109,24 +123,136 @@ public final class AskKvasirDialog {
         return dialog;
     }
 
+    /**
+     * The window was closed (paint thread). A send that is out is stopped;
+     * with none out, nothing is: a stop is kept by the client for the next
+     * send, and the next send on this client may be another window's.
+     */
+    void closed() {
+        closed = true;
+        if (waiting) {
+            engine.stop();
+        }
+    }
+
+    /** Set on the paint thread when the window closes; read by the send that has not started yet. */
+    private volatile boolean closed;
+    /** Paint thread only: a question is out and its answer has not been shown. */
+    private boolean waiting;
+
     /** One exchange: append the question, disable input, answer off-EDT. */
-    private void send(String question) {
+    void send(String question) {
         String shown = question == null || question.isBlank()
                 ? Bundle.AskKvasirDialog_defaultQuestion() : question;
         append(Bundle.AskKvasirDialog_youPrefix() + shown + "\n");
         busy(true);
         RP.post(() -> {
-            AskKvasirEngine.Result r = engine.converse(convo, question, model);
-            SwingUtilities.invokeLater(() -> {
-                append(Bundle.AskKvasirDialog_kvasirPrefix() + r.text() + "\n\n");
-                busy(false);
-                if (!convo.canAsk()) {
-                    append(Bundle.AskKvasirDialog_capReached() + "\n");
-                    input.setEnabled(false);
-                    ask.setEnabled(false);
+            AskKvasirEngine.Result answered = null;
+            try {
+                if (!closed) { // closed before this began: nothing is asked
+                    answered = neverSilent(question);
                 }
-            });
+            } finally {
+                // the input comes back whatever happened above, an error
+                // that is thrown on included: only this switches it on again
+                AskKvasirEngine.Result r = answered;
+                SwingUtilities.invokeLater(() -> {
+                    if (r != null) {
+                        append(Bundle.AskKvasirDialog_kvasirPrefix() + head(r.text()) + "\n\n");
+                    }
+                    busy(false);
+                    if (!convo.canAsk()) {
+                        append(Bundle.AskKvasirDialog_capReached() + "\n");
+                        input.setEnabled(false);
+                        ask.setEnabled(false);
+                    }
+                });
+            }
         });
+    }
+
+    /**
+     * The one exchange, off the paint thread. Whatever happens in it, it
+     * hands back something to show: this window has switched its input off
+     * and only the answer switches it on again. The engine already turns
+     * every fault into a sentence; this is the same promise kept one level
+     * up, for a fault in the engine itself. Package-private for the test
+     * that stands a throwing engine in.
+     */
+    java.util.function.Function<String, AskKvasirEngine.Result> answerTo = this::converse;
+
+    private AskKvasirEngine.Result converse(String question) {
+        return engine.converse(convo, question, model);
+    }
+
+    /**
+     * The exchange with the promise above kept around it, for everything
+     * that can be thrown and may be swallowed: a {@code StackOverflowError}
+     * left the input off for good exactly as a runtime exception did
+     * ({@link KvasirClient#fault} throws on what may not be).
+     */
+    private AskKvasirEngine.Result neverSilent(String question) {
+        long sentBefore = engine.sends();
+        try {
+            return answerTo.apply(question);
+        } catch (Throwable broke) {
+            return new AskKvasirEngine.Result(AskKvasirEngine.Status.FAILED,
+                    KvasirClient.fault(broke, engine.sends() != sentBefore));
+        }
+    }
+
+    /** How much of ONE turn the window shows: its first 100,000 characters. */
+    static final int MAX_SHOWN_CHARS = 100_000;
+
+    /**
+     * A turn as the window shows it: whole, or its head and a line saying
+     * how much was left out. An answer may be as long as the client reads
+     * (8 MB), and a wrapped text area lays all of it out on the paint
+     * thread: measured 2026-12-23, 8 MB held it for 4.5 to 5 seconds, and
+     * 100 kB for 0.12.
+     */
+    public static String head(String text) {
+        if (text.length() <= MAX_SHOWN_CHARS) {
+            return text;
+        }
+        int cut = MAX_SHOWN_CHARS;
+        if (Character.isHighSurrogate(text.charAt(cut - 1))) {
+            cut--; // never half of a character
+        }
+        return text.substring(0, cut) + "\n"
+                + Bundle.AskKvasirDialog_cut(java.text.NumberFormat.getIntegerInstance().format(text.length() - cut));
+    }
+
+    /**
+     * The conversation so far as the window shows it: each turn under its
+     * prefix, and under an answer the note this app wrote about it, if any
+     * (the note is shown, never sent: {@link KvasirConversation#noteUnder}).
+     */
+    static String historyText(KvasirConversation convo) {
+        StringBuilder shown = new StringBuilder();
+        java.util.List<org.nmox.studio.rack.engine.KvasirClient.Turn> history = convo.history();
+        for (int i = 0; i < history.size(); i++) {
+            org.nmox.studio.rack.engine.KvasirClient.Turn t = history.get(i);
+            shown.append("user".equals(t.role())
+                    ? Bundle.AskKvasirDialog_youPrefix() : Bundle.AskKvasirDialog_kvasirPrefix())
+                    .append(head(t.text()));
+            String note = convo.noteUnder(i);
+            if (!note.isEmpty()) {
+                shown.append("\n\n").append(note);
+            }
+            shown.append("\n\n");
+        }
+        return shown.toString();
+    }
+
+    /** Test reader: whether the person can type the next question. */
+    boolean acceptsInput() {
+        return input.isEnabled() && ask.isEnabled();
+    }
+
+    /** Test reader: everything the window has shown. */
+    String transcriptText() {
+        return transcript.getText();
     }
 
     private void append(String text) {
@@ -135,6 +261,7 @@ public final class AskKvasirDialog {
     }
 
     private void busy(boolean b) {
+        waiting = b;
         input.setEnabled(!b);
         ask.setEnabled(!b);
         ask.setText(PlainText.plain(b ? Bundle.AskKvasirDialog_thinking() : Bundle.AskKvasirDialog_ask()));

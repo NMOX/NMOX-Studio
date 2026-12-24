@@ -16,7 +16,7 @@ pagkabigo.
 ## Bago magsimula
 
 Kailangan ng API key mula sa isa sa tatlong provider na sinasalita ng
-KVASIR: Anthropic (Claude), OpenAI (ChatGPT) o Google (Gemini). Pindutin ang
+KVASIR: Anthropic (Claude), OpenAI (ChatGPT) o Google (Gemini). Kung sarili mong model server ang gamit (Ollama, LM Studio, anumang compatible sa OpenAI), hindi kailangan ng key: piliin ito sa **KEY…** at ibigay ang address nito at ang pangalan ng model. Pindutin ang
 **KEY…** sa faceplate para piliin ang provider at iimbak ang key nito sa
 keychain ng OS, o i-export ang environment variable ng provider —
 `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /

@@ -312,8 +312,26 @@ public class DocsShots implements Runnable {
             };
         }
 
-        private void captureComponent(java.awt.Component window, String filename) {
+        /**
+         * What is painted for a window: its root pane. A frame's or a
+         * dialog's own {@code paint} covers the whole window rectangle, and
+         * the native title bar inside it is not Swing's to paint, so every
+         * main-window picture carried a black band where the title bar had
+         * been (435 pictures by 3.14.0; the dialog path had known since
+         * v1.125.0 and painted the root pane, the main-window path had
+         * not). The root pane is everything the product draws: the menu bar
+         * where the window carries one, and the content.
+         */
+        static java.awt.Component paintable(java.awt.Component window) {
+            if (window instanceof javax.swing.RootPaneContainer holder && holder.getRootPane() != null) {
+                return holder.getRootPane();
+            }
+            return window;
+        }
+
+        private void captureComponent(java.awt.Component asked, String filename) {
             try {
+                java.awt.Component window = paintable(asked);
                 int w = window.getWidth(), h = window.getHeight();
                 if (w <= 0 || h <= 0) {
                     return; // never NPE the run on a hidden window

@@ -119,7 +119,9 @@ column that lists every window, and First Steps.
 
 **KVASIR** — The name for NMOX Studio's AI features: Ask, Edit, Complete, Explain,
 Draft Commit Message. It works with Claude, ChatGPT or Gemini using your
-own API key, which is stored in the OS keychain. Every feature asks for
+own API key, which is stored in the OS keychain, or with a model server
+of your own (Ollama, LM Studio, anything that speaks the OpenAI chat API)
+at an address you give it. Every feature asks for
 your consent once and names exactly what it will send. Nothing is sent
 until you use a feature. Earlier releases called it ORACLE.
 

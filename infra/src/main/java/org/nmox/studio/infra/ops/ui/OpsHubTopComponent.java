@@ -100,7 +100,7 @@ import org.openide.windows.TopComponent;
     "# {0} - the url",
     "OpsHub_openedUrl=Opened {0}",
     "OpsHub_noBrowser=The in-app Browser is unavailable; the address is on the clipboard",
-    "OpsHub_keyAdded=Added this machine''s key to the account",
+    "OpsHub_keyAdded=Added this machine's key to the account",
     "# {0} - the error",
     "OpsHub_keyFailed=Could not add the key: {0}",
     "OpsHub_menuConnectMosh=Connect with mosh",

@@ -53,11 +53,33 @@ public class KvasirDevice extends RackDevice {
     private static final String IDLE_READY = "READY — LAST RUN FAILED, PRESS EXPLAIN";
     private static final String IDLE_NOTHING = "NOTHING TO EXPLAIN — NO FAILED RUN";
     private static final String NO_KEY = "NO API KEY — PRESS KEY… TO SET ONE";
+    /** The own-model provider is chosen and no address was ever saved. */
+    static final String NO_SERVER = "NO MODEL SERVER SET — PRESS KEY… TO NAME ONE";
+    /**
+     * An address is stored and the URL law refuses it. It used to read "NO
+     * MODEL SERVER SET", which was not true: one was set, and it was the
+     * problem. VIEW shows the sentence saying what is wrong with it.
+     */
+    static final String ADDRESS_REFUSED = "MODEL SERVER ADDRESS REFUSED — VIEW SAYS WHY";
+    /** The address is fine and no model is named. */
+    static final String NO_MODEL = "NO MODEL NAMED — PRESS KEY… TO NAME ONE";
+    static final String SERVER_SET = "YOUR MODEL SERVER IS SET — PRESS EXPLAIN";
+    /** A stored key no HTTP header can carry; VIEW shows the sentence. */
+    static final String KEY_UNSENDABLE = "THE STORED KEY CANNOT BE SENT — PRESS KEY… TO RETYPE IT";
     private static final String NO_CONSENT = "EXPLAIN NEEDS YOUR OK — PRESS AGAIN";
-    private static final String THINKING = "CONSULTING KVASIR…";
+    static final String THINKING = "CONSULTING KVASIR…\nEXPLAIN AGAIN TO STOP";
+    static final String STOPPING = "STOPPING…";
+    static final String STOPPED = "STOPPED — NOTHING MORE IS READ";
     private static final String OFFLINE = "OFFLINE — COULD NOT REACH KVASIR";
+    /** Something broke in this app before the request was handed to the transport. */
+    static final String FAULT_UNSENT = "A FAULT IN THIS APP — NOTHING WAS SENT\nPRESS EXPLAIN TO ASK AGAIN";
+    /** Something broke in this app after it: in the transport, or reading the answer. */
+    static final String FAULT_SENT = "A FAULT IN THIS APP — THE ANSWER COULD NOT BE READ\nPRESS EXPLAIN TO ASK AGAIN";
+    private static final Color FAULT_RED = new Color(255, 90, 80);
     static final String COOLING = "AUTO-EXPLAIN COOLING DOWN — 30s BETWEEN CONSULTS";
     static final String AUTO_NO_CONSENT = "AUTO-EXPLAIN NEEDS CONSENT — PRESS EXPLAIN ONCE";
+    /** The provider or the address was changed between the consent check and the send. */
+    static final String AUTO_SETTINGS_MOVED = "KVASIR'S SETTINGS JUST CHANGED — AUTO-EXPLAIN SKIPPED\nPRESS EXPLAIN TO ASK";
 
     /** Cable-triggered consults are rate-limited: a REFLEX save loop or a
      *  flapping suite must never hammer a paid API. */
@@ -86,6 +108,35 @@ public class KvasirDevice extends RackDevice {
         return CONSULT_LANE.post(r);
     }
 
+    /**
+     * The key save's own lane. It used to share the consult lane, so a key
+     * typed while a model was answering was not stored until the answer
+     * came (up to the whole deadline later), and was then bound to
+     * whatever address was stored by then. A keychain write can wait on an
+     * unlock prompt, so it is still off the paint thread; one thread, so
+     * two saves land in the order they were pressed.
+     */
+    private static final org.openide.util.RequestProcessor KEY_LANE =
+            new org.openide.util.RequestProcessor("nmox-kvasir-keys", 1);
+
+    /** The newest key save, so an ask pressed right after OK waits for the key it is about to need. */
+    private volatile org.openide.util.RequestProcessor.Task keySave;
+
+    /** How long an ask waits for a key save in flight (a keychain unlock prompt) before going without. */
+    static final long KEY_SAVE_WAIT_MS = 15_000;
+
+    private void awaitKeySave() {
+        org.openide.util.RequestProcessor.Task saving = keySave;
+        if (saving == null || saving.isFinished()) {
+            return;
+        }
+        try {
+            saving.waitFinished(KEY_SAVE_WAIT_MS);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     // ---- seams: production wiring, overridable by tests ----
     /** The model call. Package-private so a test can inject a canned transport. */
     KvasirClient client = new KvasirClient();
@@ -109,13 +160,22 @@ public class KvasirDevice extends RackDevice {
     private javax.swing.JDialog openConversationDialog;
     private org.nmox.studio.rack.engine.KvasirConversation openDialogConvo;
     private volatile boolean consulting;
+    /** Set by the second EXPLAIN press; read when the stopped ask comes back. */
+    private volatile boolean stopAsked;
+    /**
+     * The last refusal or failure as a whole sentence, for VIEW. The LCD
+     * holds three short lines; the sentence that says what to do about a
+     * refused address or a model the server does not have is longer than
+     * that. Cleared by the next answer.
+     */
+    private volatile String lastRefusal;
     private volatile long lastAutoConsultAt = Long.MIN_VALUE / 2;
 
     public KvasirDevice() {
         super("kvasir", "KVASIR", "ERROR EXPLAINER", new Color(120, 90, 220), 2);
 
         explain = place(new RackButton("EXPLAIN", RackStyle.QUERY), RackStyle.TRANSPORT_X, 46);
-        explain.setToolTipText("Ask KVASIR to explain the last failed run (sends it to your chosen AI — Claude, ChatGPT or Gemini)");
+        explain.setToolTipText("Ask KVASIR to explain the last failed run (sends it to your chosen AI — Claude, ChatGPT, Gemini or your own model server). Press again while it is consulting to stop.");
         explain.addActionListener(e -> onExplain());
 
         view = place(new RackButton("VIEW", RackStyle.QUERY), 110, 46);
@@ -130,7 +190,7 @@ public class KvasirDevice extends RackDevice {
         verdict.appendLine(IDLE_NOTHING);
 
         RackButton key = place(new RackButton("KEY…", RackStyle.MUTATE), 676, 46);
-        key.setToolTipText("Pick the AI (Claude, ChatGPT or Gemini) and set its API key — stored in the OS keychain, never on disk");
+        key.setToolTipText("Pick the AI (Claude, ChatGPT, Gemini or your own model server) and set its API key — stored in the OS keychain, never on disk");
         key.addActionListener(e -> promptForKey());
 
         // FAST is the cheap default (index 0); DEEP upgrades the model. The
@@ -181,35 +241,118 @@ public class KvasirDevice extends RackDevice {
      * tests drive via {@link #autoConsultNow}.
      */
     private void onAutoExplain() {
-        if (!autoPreflight()) {
+        org.nmox.studio.rack.engine.KvasirPin checked = autoPreflight();
+        if (checked == null) {
             return;
         }
         thinking(true);
         onConsultLane(() -> {
+            long sentBefore = client.sends();
             try {
-                autoConsultBody();
+                autoConsultBody(checked);
+            } catch (Throwable broke) {
+                fault(broke, client.sends() != sentBefore);
             } finally {
-                onEdt(() -> thinking(false));
+                endOfAsk(sentBefore);
             }
         });
     }
 
-    /** Cooldown + in-flight + consent checks; true = go consult. */
-    private boolean autoPreflight() {
+    /**
+     * A key saved a moment ago (KEY… then EXPLAIN) is the key this ask
+     * needs, and the address saved with it is the one it is for: the save
+     * has its own lane, so it is waited for, and only then are the
+     * settings read. One call, so that a fault in either is caught by the
+     * try that owns the reading.
+     */
+    private org.nmox.studio.rack.engine.KvasirPin readingAfterKeySave() {
+        awaitKeySave();
+        return org.nmox.studio.rack.engine.KvasirPin.open();
+    }
+
+    /**
+     * The end of every ask on the consult lane, however it ended. The LED
+     * goes off, a stop the ask did not use is forgotten, and if the LCD
+     * still says an ask is running, it is told otherwise: the LED used to
+     * go off under "CONSULTING KVASIR… / EXPLAIN AGAIN TO STOP" and leave
+     * that line there for good (measured 2026-12-23, a key store that threw).
+     */
+    private void endOfAsk(long sentBefore) {
+        client.forgetStop(); // the ask is over: a stop it did not use ends nothing later
+        if (THINKING.equals(shownVerdict)) {
+            // the ask ended and said nothing (only an error that is thrown
+            // on gets here: every other end sets a verdict)
+            boolean sent = client.sends() != sentBefore;
+            lastRefusal = sent ? KvasirClient.FAULT_AFTER_SEND : KvasirClient.FAULT_BEFORE_SEND;
+            setVerdict(sent ? FAULT_SENT : FAULT_UNSENT, FAULT_RED);
+        }
+        onEdt(() -> {
+            thinking(false);
+            // on the paint thread, after which no press can be a stop of
+            // this ask: a press that landed as the answer arrived painted
+            // STOPPING… over the verdict, and the verdict is put back
+            if (stoppingShown) {
+                stoppingShown = false;
+                paintVerdict(shownVerdict, shownColor);
+            }
+        });
+    }
+
+    /**
+     * A fault inside this app during an ask, in the device's own words: it
+     * used to read "OFFLINE — COULD NOT REACH KVASIR" after the server had
+     * answered. The LCD says which side of the send it was on, and VIEW
+     * has the sentence. Throws on only what no ask may swallow
+     * ({@link KvasirClient#fault}).
+     */
+    private String fault(Throwable broke, boolean sent) {
+        lastRefusal = KvasirClient.fault(broke, sent);
+        return setVerdict(sent ? FAULT_SENT : FAULT_UNSENT, FAULT_RED);
+    }
+
+    /**
+     * Cooldown + in-flight + consent checks. Null = do not consult;
+     * otherwise the ONE reading of the provider and the address that the
+     * consent was checked against, which the send then uses.
+     *
+     * <p>The reading is taken BEFORE the consent check and handed to the
+     * consult lane. It used to be taken after the grace wait, on the other
+     * thread: the consent was checked against whatever was stored on this
+     * one, and an address or a provider changed in between was posted to
+     * with no consent ever checked for it (measured 2026-12-23: posted to
+     * a gateway, and to another vendor with that vendor's key, consent
+     * false for both).
+     */
+    private org.nmox.studio.rack.engine.KvasirPin autoPreflight() {
         if (consulting) {
-            return false; // a consult is already in flight
+            return null; // a consult is already in flight
         }
         if (clock.getAsLong() - lastAutoConsultAt < AUTO_COOLDOWN_MS) {
             setVerdict(COOLING, RackStyle.LCD_AMBER);
-            return false;
+            return null;
         }
-        if (!consentCheck.getAsBoolean()) {
+        org.nmox.studio.rack.engine.KvasirPin checked;
+        boolean consent;
+        try {
+            checked = org.nmox.studio.rack.engine.KvasirPin.take();
+            try (org.nmox.studio.rack.engine.KvasirPin held = checked.hold()) {
+                consent = consentCheck.getAsBoolean();
+            }
+        } catch (Throwable broke) {
+            // this runs on the signal router's thread: a fault in the
+            // consent store is said on the LCD, never thrown at the cable
+            fault(broke, false);
+            return null;
+        }
+        if (!consent) {
             // consent is granted by a human on the button path only
             setVerdict(AUTO_NO_CONSENT, RackStyle.LCD_AMBER);
-            return false;
+            return null;
         }
         lastAutoConsultAt = clock.getAsLong();
-        return true;
+        stopAsked = false; // a stop belongs to the ask it stopped, not to this one
+        client.forgetStop();
+        return checked;
     }
 
     /**
@@ -217,8 +360,14 @@ public class KvasirDevice extends RackDevice {
      * FlightRecorder tap both ride the same exit event through different
      * listeners, so the tape may be a beat behind the cable — one bounded
      * grace wait before giving up on "nothing to explain".
+     *
+     * <p>It sends under the reading its consent was checked against, and
+     * only if that is still what is stored: an automatic ask never follows
+     * a setting it was not checked against, and never goes to a server the
+     * person has just moved away from either. It says so and stops; the
+     * button asks with what is in force.
      */
-    private void autoConsultBody() {
+    private void autoConsultBody(org.nmox.studio.rack.engine.KvasirPin checked) {
         if (failureSource.get().isEmpty() && autoRetryDelayMs > 0) {
             try {
                 Thread.sleep(autoRetryDelayMs);
@@ -226,15 +375,23 @@ public class KvasirDevice extends RackDevice {
                 Thread.currentThread().interrupt();
             }
         }
-        consult(true);
+        try (org.nmox.studio.rack.engine.KvasirPin held = checked.hold()) {
+            if (!checked.stillInForce()) {
+                lastRefusal = null;
+                setVerdict(AUTO_SETTINGS_MOVED, RackStyle.LCD_AMBER);
+                return;
+            }
+            consult(true);
+        }
     }
 
     /** Test seam: the cable path's synchronous core (no threads). */
     String autoConsultNow() {
-        if (!autoPreflight()) {
+        org.nmox.studio.rack.engine.KvasirPin checked = autoPreflight();
+        if (checked == null) {
             return null;
         }
-        autoConsultBody();
+        autoConsultBody(checked);
         return lastExplanation;
     }
 
@@ -280,6 +437,13 @@ public class KvasirDevice extends RackDevice {
      * adds the interactive prompt, the thinking LED, and the threading.
      */
     private void onExplain() {
+        // A second press while an ask is running stops it: the connection is
+        // closed and the lane is free again. A model on a laptop may take
+        // minutes, and until this there was no way to take the question back.
+        if (consulting) {
+            stopNow();
+            return;
+        }
         // The failure lookup is an in-memory FlightRecorder read — cheap and
         // safe on the EDT, and lets the button refuse instantly with nothing
         // to explain. Everything past it (the keychain peek, the consent
@@ -290,18 +454,37 @@ public class KvasirDevice extends RackDevice {
             setVerdict(IDLE_NOTHING, RackStyle.LCD_TEXT);
             return;
         }
+        stopAsked = false;
+        // from here a second press is a stop of THIS ask, and the client
+        // keeps one that lands before the request is in flight
+        client.forgetStop();
         thinking(true);
         onConsultLane(() -> {
-            try {
+            long sentBefore = client.sends();
+            // ONE reading of the provider, the address and the model names
+            // for everything below: the key that is fetched, the recipient
+            // the consent prompt names, the grant that is checked and the
+            // request that is sent all belong to the same server. It is
+            // taken AFTER a key save that is still running has finished
+            try (org.nmox.studio.rack.engine.KvasirPin pin = readingAfterKeySave()) {
                 // Peek whether a key exists so we refuse before prompting for
                 // consent or hitting the network — wipe the peek immediately.
                 char[] peek = keySource.get();
-                boolean haveKey = peek != null && peek.length > 0;
+                boolean haveKey = !KvasirClient.noKey(peek);
+                java.util.Optional<String> setup = client.setupRefusal(peek);
                 if (peek != null) {
                     Arrays.fill(peek, '\0');
                 }
-                if (!haveKey) {
+                // the own-model provider needs no key; it needs an address
+                // and a model name instead, and is refused here for the
+                // same reason: before the consent prompt names a recipient
+                KvasirProvider asked = client.provider();
+                if (!haveKey && asked.needsKey()) {
                     setVerdict(NO_KEY, RackStyle.LCD_AMBER);
+                    return;
+                }
+                if (setup.isPresent()) {
+                    refuseSetup(setup.get());
                     return;
                 }
                 boolean consent = consentCheck.getAsBoolean();
@@ -313,10 +496,51 @@ public class KvasirDevice extends RackDevice {
                     }
                 }
                 consult(consent);
+            } catch (Throwable broke) {
+                // the key store or the consent prompt broke (consult turns
+                // its own faults into a verdict): said, never left running
+                fault(broke, client.sends() != sentBefore);
             } finally {
-                onEdt(() -> thinking(false));
+                endOfAsk(sentBefore);
             }
         });
+    }
+
+    /**
+     * The stop gesture: the second press of EXPLAIN. It ends the request
+     * in flight (the client closes the connection; the waiting consult
+     * comes back with a sentence saying so) and says STOPPING at once, so
+     * the press is seen to have been heard.
+     */
+    void stopNow() {
+        stopAsked = true;
+        // painted, not set: the ask's own verdict stays the verdict, so a
+        // press that lands as the answer arrives cannot leave STOPPING… on
+        // the glass over it (endOfAsk paints the verdict again)
+        stoppingShown = true;
+        paintVerdict(STOPPING, RackStyle.LCD_AMBER);
+        client.stop();
+    }
+
+    /**
+     * A setup refusal on the LCD as the TRUE short reason, with the whole
+     * sentence kept for VIEW. Every one of these used to read "NO MODEL
+     * SERVER SET", including when a server was set and its address was the
+     * problem, or when only the model name was missing.
+     */
+    private String refuseSetup(String sentence) {
+        lastRefusal = sentence.isBlank() ? null : sentence;
+        String line;
+        if (sentence.equals(org.nmox.studio.rack.engine.KvasirLocal.keyUnsendable())) {
+            line = KEY_UNSENDABLE;
+        } else {
+            line = switch (org.nmox.studio.rack.engine.KvasirLocal.setup()) {
+                case ADDRESS_REFUSED -> ADDRESS_REFUSED;
+                case NO_MODEL -> NO_MODEL;
+                case NOT_SET, READY -> NO_SERVER;
+            };
+        }
+        return setVerdict(line, RackStyle.LCD_AMBER);
     }
 
     /**
@@ -330,40 +554,113 @@ public class KvasirDevice extends RackDevice {
      * and it sees a post without consent. Either way a test catches it.
      */
     String consult(boolean consentGranted) {
-        Optional<FailureContext> maybe = failureSource.get();
-        if (maybe.isEmpty()) {
-            return setVerdict(IDLE_NOTHING, RackStyle.LCD_TEXT);
+        // one reading of the provider and the address for the gates and the
+        // send (the button path opened it already; this joins that one)
+        try (org.nmox.studio.rack.engine.KvasirPin pin = org.nmox.studio.rack.engine.KvasirPin.open()) {
+            return consultPinned(consentGranted);
         }
-        char[] key = keySource.get();
+    }
+
+    private String consultPinned(boolean consentGranted) {
+        lastRefusal = null; // what the last ask was refused for is not what this one says
+        long sentBefore = client.sends();
+        char[] key = null;
+        KvasirProvider asked = null;
         try {
-            if (key == null || key.length == 0) {           // ---- KEY GATE ----
+            // everything an ask reads is read INSIDE the try: the key
+            // source sat above it, and a keychain that threw came out of
+            // the cable path as an exception on the signal router's thread
+            Optional<FailureContext> maybe = failureSource.get();
+            if (maybe.isEmpty()) {
+                return setVerdict(IDLE_NOTHING, RackStyle.LCD_TEXT);
+            }
+            key = keySource.get();
+            asked = client.provider();
+            // ---- KEY GATE ---- (a provider that needs no key passes it)
+            if (KvasirClient.noKey(key) && asked.needsKey()) { // a key of spaces is no key
                 return setVerdict(NO_KEY, RackStyle.LCD_AMBER);
+            }
+            // ---- SETUP GATE ---- no address, a refused one, no model
+            // name, or a key no header can carry: each its own line
+            Optional<String> setup = client.setupRefusal(key);
+            if (setup.isPresent()) {
+                return refuseSetup(setup.get());
             }
             if (!consentGranted) {                          // ---- CONSENT GATE ----
                 return setVerdict(NO_CONSENT, RackStyle.LCD_AMBER);
             }
-            String text = client.explain(maybe.get(), currentModel(), key);
+            if (stopAsked) {
+                // pressed between the gates and the send: nothing is sent
+                return setVerdict(STOPPED, RackStyle.LCD_AMBER);
+            }
+            String answer = client.explain(maybe.get(), currentModel(), key);
+            // an answer from a server that is no longer the one stored is
+            // still the answer to what was sent; the person is told which
+            // server it came from, first, where it cannot be missed
+            Optional<String> elsewhere = client.answeredElsewhere();
+            String text = elsewhere.map(note -> answer + "\n\n" + note).orElse(answer);
             lastExplanation = text;
+            lastRefusal = null;
             // seed the follow-up conversation from the exchange that just
             // happened — no extra API call: forFailure's opening turn is
             // assemblePrompt(ctx) verbatim, the same bytes explain() sent
             org.nmox.studio.rack.engine.KvasirConversation convo =
                     org.nmox.studio.rack.engine.KvasirConversation.forFailure(maybe.get());
-            convo.record("", text);
+            // the model's turn is the model's words; the note about which
+            // server answered rides beside it for the reader and is not
+            // sent back as something the model said
+            convo.record("", answer, elsewhere.orElse(""));
             lastConversation = convo;
             lastFailure = maybe.get();
             // composability (v1.91.0): the full text rides the OUT jack —
             // patch into MONITOR/PHOSPHOR to read explanations in the rack
             emit("out", org.nmox.studio.rack.model.Signal.data(text));
-            return setVerdict(firstLines(text), RackStyle.LCD_TEXT);
+            return elsewhere.isPresent()
+                    ? setVerdict(wrapForLcd(elsewhere.get()), RackStyle.LCD_AMBER)
+                    : setVerdict(KvasirLcdText.glance(text), RackStyle.LCD_TEXT);
         } catch (java.io.IOException e) {
-            // honest, never a throw: the message is already key-free
-            return setVerdict(OFFLINE, new Color(255, 90, 80));
+            // honest, never a throw: the message is already key-free.
+            // A model server of the user's own fails in ways they can fix
+            // from the sentence (nothing listening, a model name it does
+            // not have), so its own sentence is shown, not the one line
+            // that fits every hosted failure; VIEW has the whole of it
+            // when the LCD's three lines do not.
+            String said = e.getMessage();
+            boolean ownSentence = asked == KvasirProvider.LOCAL && said != null && !said.isBlank();
+            lastRefusal = ownSentence ? said : null;
+            if (stopAsked) {
+                // not a failure: it did what the second press asked
+                return setVerdict(ownSentence ? wrapForLcd(said) : STOPPED, RackStyle.LCD_AMBER);
+            }
+            return setVerdict(ownSentence ? wrapForLcd(said) : OFFLINE, FAULT_RED);
+        } catch (Throwable broke) {
+            // nothing a key store, a transport or a header can throw reaches
+            // the uncaught handler from here: its message may quote what it
+            // was given, and what it was given includes the key. Not only a
+            // RuntimeException: a StackOverflowError left the LCD on
+            // CONSULTING for good. And not "OFFLINE": the server may have
+            // answered, and the fault is this app's.
+            return fault(broke, client.sends() != sentBefore);
         } finally {
             if (key != null) {
                 Arrays.fill(key, '\0');
             }
         }
+    }
+
+    /** Test seam: the EXPLAIN button, as a press. */
+    void pressExplain() {
+        onExplain();
+    }
+
+    /** Test seam: an ask is running, so a press of EXPLAIN is a stop. */
+    boolean askRunningForTest() {
+        return consulting;
+    }
+
+    /** Test seam: the sentence VIEW would show for the last refusal or failure. */
+    String lastRefusalForTest() {
+        return lastRefusal;
     }
 
     /** Test seam: the conversation seeded by the last successful consult. */
@@ -390,8 +687,24 @@ public class KvasirDevice extends RackDevice {
         }
     }
 
+    /**
+     * The verdict last set, on whichever thread set it, and its colour:
+     * what the end of an ask reads. STOPPING… is painted over it without
+     * replacing it ({@link #stopNow}).
+     */
+    private volatile String shownVerdict = "";
+    private volatile Color shownColor = RackStyle.LCD_TEXT;
+    /** STOPPING… is on the glass over the verdict above. */
+    private volatile boolean stoppingShown;
+
     /** Sets the verdict LCD (marshaled to the EDT) and returns the text set. */
     private String setVerdict(String text, Color color) {
+        shownVerdict = text;
+        shownColor = color;
+        return paintVerdict(text, color);
+    }
+
+    private String paintVerdict(String text, Color color) {
         onEdt(() -> {
             verdict.clear();
             verdict.setTextColor(color);
@@ -402,87 +715,234 @@ public class KvasirDevice extends RackDevice {
         return text;
     }
 
-    /** The first few lines of the explanation — the glanceable verdict. */
-    private static String firstLines(String text) {
-        String[] lines = text.split("\n", -1);
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < Math.min(3, lines.length); i++) {
-            if (i > 0) {
-                sb.append('\n');
+    /** About what one line of the verdict LCD holds in its monospaced face. */
+    static final int LCD_COLUMNS = 56;
+
+    /**
+     * A sentence broken at spaces into LCD-width lines. The LCD draws one
+     * line per {@code \n} and clips what does not fit, so a sentence handed
+     * to it whole would show its first third.
+     */
+    static String wrapForLcd(String sentence) {
+        StringBuilder out = new StringBuilder();
+        int lineLength = 0;
+        for (String word : sentence.strip().split("\\s+")) {
+            if (lineLength > 0 && lineLength + 1 + word.length() > LCD_COLUMNS) {
+                out.append('\n');
+                lineLength = 0;
+            } else if (lineLength > 0) {
+                out.append(' ');
+                lineLength++;
             }
-            sb.append(lines[i]);
+            out.append(word);
+            lineLength += word.length();
         }
-        return sb.toString();
+        return out.toString();
     }
 
     // ---- the key dialog (password field, never InputLine) ------------------
 
     /**
-     * The provider-and-key dialog: which AI answers (Claude, ChatGPT or
-     * Gemini — remembered for every KVASIR face) and that provider's key
+     * The provider-and-key dialog: which AI answers (Claude, ChatGPT,
+     * Gemini or the user's own model server — remembered for every KVASIR
+     * face) and that provider's key
      * in a password field — never the LcdDisplay double-click editor,
      * whose {@code InputLine} echoes plaintext. On OK the key goes straight
      * to the keychain off the EDT. A blank key keeps the one already
      * stored (switching providers must not demand retyping); the checkbox
-     * is the explicit way to forget one.
+     * is the explicit way to forget one. The own-model provider adds its
+     * address and model names ({@code KvasirLocalPanel}); OK is disabled
+     * while that provider is picked and its address is refused.
      */
     private void promptForKey() {
-        KvasirProvider[] providers = KvasirProvider.values();
-        String[] labels = new String[providers.length];
-        for (int i = 0; i < providers.length; i++) {
-            labels[i] = providers[i].label();
-        }
-        javax.swing.JComboBox<String> provider = new javax.swing.JComboBox<>(labels);
-        provider.setSelectedIndex(KvasirProvider.configured().ordinal());
-        provider.getAccessibleContext().setAccessibleName("AI provider");
-        javax.swing.JPasswordField field = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new javax.swing.JPasswordField(28));
-        field.getAccessibleContext().setAccessibleName("API key");
-        javax.swing.JCheckBox forget = new javax.swing.JCheckBox(
-                "Forget the stored key for this provider");
-        javax.swing.JLabel keyLabel = new javax.swing.JLabel(
-                PlainText.plain(keyPrompt(providers[provider.getSelectedIndex()])));
-        provider.addActionListener(e -> keyLabel.setText(
-                PlainText.plain(keyPrompt(providers[provider.getSelectedIndex()]))));
-
-        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.GridLayout(0, 1, 0, 6));
-        panel.add(new javax.swing.JLabel("Which AI answers KVASIR (every face follows this choice):"));
-        panel.add(provider);
-        panel.add(keyLabel);
-        panel.add(field);
-        panel.add(forget);
-        panel.add(new javax.swing.JLabel(
-                "Leave the key blank to keep the one already stored. Keys live in the OS keychain, never on disk."));
+        KeyForm form = new KeyForm();
         org.openide.NotifyDescriptor nd = new org.openide.NotifyDescriptor(
-                panel, "KVASIR — provider and API key",
+                form.panel, "KVASIR — provider and API key",
                 org.openide.NotifyDescriptor.OK_CANCEL_OPTION,
                 org.openide.NotifyDescriptor.PLAIN_MESSAGE, null, null);
+        // OK is offered only for something that can be saved: while the
+        // own-model provider is picked and its address or model name is
+        // refused, or the key typed is one no header can carry, the form
+        // says why and the button waits
+        form.onValidity = () -> nd.setValid(form.valid());
+        nd.setValid(form.valid());
         if (org.openide.DialogDisplayer.getDefault().notify(nd)
                 != org.openide.NotifyDescriptor.OK_OPTION) {
+            form.field.setText("");
             return;
         }
-        KvasirProvider chosen = providers[provider.getSelectedIndex()];
-        char[] entered = field.getPassword();
-        boolean drop = forget.isSelected();
+        KvasirProvider chosen = form.chosen();
+        char[] entered = form.field.getPassword();
+        form.field.setText("");
+        boolean drop = form.forget.isSelected();
+        // the server the key was typed for is the one on screen at this
+        // press. It is captured here, because the save runs later on its
+        // own lane and the stored address may have been changed by then
+        String keyServer = chosen == KvasirProvider.LOCAL ? form.local.typedScope() : "";
+        // the address is saved BEFORE the provider is remembered and before
+        // the key is: a key is bound to the server it is saved for, and a
+        // provider nothing can reach must not become the one in force
+        if (chosen == KvasirProvider.LOCAL && !form.local.save()) {
+            Arrays.fill(entered, '\0');
+            refuseSetup(chosen.notReady().orElse(""));
+            return;
+        }
         KvasirProvider.remember(chosen);
-        onConsultLane(() -> {
+        storeKey(chosen, entered, drop, keyServer);
+    }
+
+    /**
+     * The KEY… dialog's controls, built apart from the showing of them so a
+     * test can type, pick and read what a person would.
+     */
+    static final class KeyForm {
+
+        final KvasirProvider[] providers = KvasirProvider.values();
+        final javax.swing.JComboBox<String> provider;
+        final javax.swing.JPasswordField field;
+        final javax.swing.JCheckBox forget;
+        final org.nmox.studio.rack.service.KvasirLocalPanel local;
+        /** Says why a typed key cannot be used, as it is typed; never the key. */
+        final JTextArea keyCheck;
+        final javax.swing.JPanel panel;
+        /** Told whenever {@link #valid()} may have changed. */
+        Runnable onValidity = () -> { };
+
+        KeyForm() {
+            String[] labels = new String[providers.length];
+            for (int i = 0; i < providers.length; i++) {
+                labels[i] = providers[i].label();
+            }
+            provider = new javax.swing.JComboBox<>(labels);
+            provider.setSelectedIndex(KvasirProvider.configured().ordinal());
+            provider.getAccessibleContext().setAccessibleName("AI provider");
+            field = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new javax.swing.JPasswordField(28));
+            field.getAccessibleContext().setAccessibleName("API key");
+            forget = new javax.swing.JCheckBox("Forget the stored key for this provider");
+            javax.swing.JLabel keyLabel = new javax.swing.JLabel(PlainText.plain(keyPrompt(chosen())));
+            // the own-model provider's address and model names: one panel,
+            // the same one Options shows, in force only while that provider
+            // is the one picked above it
+            local = new org.nmox.studio.rack.service.KvasirLocalPanel();
+            local.setTypedKey(field::getPassword);
+            keyCheck = org.nmox.studio.core.util.PlainDialogs.plain("", "API key check");
+
+            javax.swing.JPanel keys = new javax.swing.JPanel(new java.awt.GridLayout(0, 1, 0, 6));
+            keys.add(new javax.swing.JLabel("Which AI answers KVASIR (every face follows this choice):"));
+            keys.add(provider);
+            keys.add(keyLabel);
+            keys.add(field);
+            keys.add(keyCheck);
+            keys.add(forget);
+            keys.add(new javax.swing.JLabel(
+                    "Leave the key blank to keep the one already stored. Keys live in the OS keychain, never on disk."));
+            panel = new javax.swing.JPanel(new BorderLayout(0, 12));
+            panel.add(keys, BorderLayout.PAGE_START);
+            panel.add(local, BorderLayout.CENTER);
+
+            local.setOnChange(this::settle);
+            field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                @Override
+                public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                    settle();
+                }
+
+                @Override
+                public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                    settle();
+                }
+
+                @Override
+                public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                    settle();
+                }
+            });
+            provider.addActionListener(e -> {
+                keyLabel.setText(PlainText.plain(keyPrompt(chosen())));
+                // one field serves four providers. Whatever was typed in it
+                // was typed for the provider shown at the time, and so was
+                // the "forget" tick: neither follows the choice to another
+                // provider (a Claude key typed, then ChatGPT picked, then
+                // OK, used to store the Claude key as the ChatGPT key)
+                field.setText("");
+                forget.setSelected(false);
+                local.setActive(chosen() == KvasirProvider.LOCAL);
+                settle();
+            });
+            local.setActive(chosen() == KvasirProvider.LOCAL);
+            settle();
+        }
+
+        KvasirProvider chosen() {
+            return providers[provider.getSelectedIndex()];
+        }
+
+        /** Whether OK may be pressed: the own-model fields are lawful if in force, and the key can be sent. */
+        boolean valid() {
+            char[] typed = field.getPassword();
+            try {
+                return (chosen() != KvasirProvider.LOCAL || local.refusal().isEmpty())
+                        && org.nmox.studio.rack.engine.KvasirLocal.keyRefusal(typed).isEmpty();
+            } finally {
+                Arrays.fill(typed, '\0');
+            }
+        }
+
+        private void settle() {
+            char[] typed = field.getPassword();
+            keyCheck.setText(org.nmox.studio.rack.engine.KvasirLocal.keyRefusal(typed).orElse(""));
+            Arrays.fill(typed, '\0');
+            onValidity.run();
+        }
+    }
+
+    /**
+     * Stores (or forgets) a key off the paint thread, on the key lane, and
+     * then says on the LCD what state that leaves the provider in. The
+     * array is wiped here. {@code keyServer} is the own-model server the
+     * key was typed for, captured when OK was pressed.
+     */
+    org.openide.util.RequestProcessor.Task storeKey(KvasirProvider chosen, char[] entered,
+            boolean drop, String keyServer) {
+        org.openide.util.RequestProcessor.Task task = KEY_LANE.post(() -> {
             try {
                 if (drop) {
                     KvasirKeys.delete(chosen);
+                } else if (entered.length > 0 && chosen == KvasirProvider.LOCAL) {
+                    KvasirKeys.saveLocalFor(keyServer, entered);
                 } else if (entered.length > 0) {
                     KvasirKeys.save(chosen, entered);
                 }
             } finally {
                 Arrays.fill(entered, '\0');
             }
+            if (chosen == KvasirProvider.LOCAL) {
+                // a key is optional there; what makes it ready is the address
+                Optional<String> notReady = chosen.notReady();
+                onEdt(() -> {
+                    if (notReady.isPresent()) {
+                        refuseSetup(notReady.get());
+                    } else {
+                        lastRefusal = null;
+                        setVerdict(SERVER_SET, RackStyle.LCD_TEXT);
+                    }
+                });
+                return;
+            }
             boolean has = KvasirKeys.hasKey(chosen);
             onEdt(() -> setVerdict(has
                     ? chosen.product().toUpperCase(Locale.ROOT) + " KEY SET — PRESS EXPLAIN"
                     : NO_KEY, RackStyle.LCD_TEXT));
         });
+        keySave = task;
+        return task;
     }
 
     /** The key field's caption; its two sinks above guard it with PlainText.plain (the markup-render law). */
-    private static String keyPrompt(KvasirProvider p) {
+    static String keyPrompt(KvasirProvider p) {
+        if (p == KvasirProvider.LOCAL) {
+            return "API key for your own model server, only if it asks for one (stored in the OS keychain):";
+        }
         return p.vendor() + " API key for " + p.product() + " (stored in the OS keychain):";
     }
 
@@ -494,7 +954,11 @@ public class KvasirDevice extends RackDevice {
         // consent already given for it — plus the device's own key seam.
         org.nmox.studio.rack.engine.KvasirConversation convo = lastConversation;
         KvasirClient.FailureContext ctx = lastFailure;
-        if (convo != null && ctx != null) {
+        // the newest thing KVASIR said wins: a refusal or a failure after
+        // the last answer is what the LCD is showing a piece of, and VIEW
+        // shows the rest of THAT, not the answer before it
+        String refusal = lastRefusal;
+        if (refusal == null && convo != null && ctx != null) {
             // a second VIEW fronts the open window — never a twin on the
             // same conversation (the transcripts would talk past each other)
             javax.swing.JDialog open = openConversationDialog;
@@ -511,7 +975,10 @@ public class KvasirDevice extends RackDevice {
             openDialogConvo = convo;
             return;
         }
-        String text = lastExplanation;
+        String whole = refusal != null ? refusal : lastExplanation;
+        // the same bound the conversation window keeps: a wrapped text area
+        // lays out everything it is given on the paint thread
+        String text = whole == null ? null : org.nmox.studio.rack.service.AskKvasirDialog.head(whole);
         JDialog dialog = new JDialog(
                 (java.awt.Frame) SwingUtilities.getWindowAncestor(this),
                 "KVASIR — explanation", false);
@@ -541,6 +1008,12 @@ public class KvasirDevice extends RackDevice {
         for (KvasirProvider p : KvasirProvider.values()) {
             if (names.length() > 0) {
                 names.append(" / ");
+            }
+            if (p == KvasirProvider.LOCAL) {
+                // its names are the user's, read from preferences; a tooltip
+                // built when the device mounts says so rather than reading them
+                names.append("your own");
+                continue;
             }
             String label = p.depthLabel(depth);
             names.append(label.startsWith("GPT") ? label : p == KvasirProvider.GOOGLE ? "Gemini " + label : label);

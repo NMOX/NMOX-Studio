@@ -61,6 +61,15 @@ public final class CompleteWithKvasirAction implements ActionListener {
 
     private static final RequestProcessor RP = new RequestProcessor("KVASIR Complete", 1, true);
 
+    /**
+     * One completion out at a time. A second press stops the first and
+     * takes its place: the sends ride one thread, a model of the user's
+     * own may take five minutes, and until this the second press waited
+     * behind the first for all of it.
+     */
+    private static final org.nmox.studio.rack.engine.KvasirNewestAsk NEWEST =
+            new org.nmox.studio.rack.engine.KvasirNewestAsk();
+
     @Override
     public void actionPerformed(ActionEvent e) {
         JTextComponent target = EditorRegistry.lastFocusedComponent();
@@ -105,14 +114,24 @@ public final class CompleteWithKvasirAction implements ActionListener {
         CompletionRequest request = CompletionRequest.around(fileName, language, before, after);
         String model = AskKvasirModel.chosen();
         StatusDisplayer.getDefault().setStatusText(Bundle.CompleteWithKvasirAction_drafting());
+        // on the paint thread, where the press is: the completion that is
+        // still out is stopped NOW, not when its turn on the worker ends
+        KvasirClient client = NEWEST.begin(new KvasirClient());
         RP.post(() -> {
-            KvasirCompleteEngine engine = new KvasirCompleteEngine(new KvasirClient(),
+            KvasirCompleteEngine engine = new KvasirCompleteEngine(client,
                     KvasirKeys::read,
                     r -> KvasirConsent.requestCodeConsent(new CodeQuestion(
                             r.fileName(), r.language(), r.before() + KvasirComplete.CURSOR + r.after(),
                             "complete the code at the caret")));
             Proposal p = engine.propose(request, lineHead, model);
-            SwingUtilities.invokeLater(() -> deliver(p, target, caret));
+            SwingUtilities.invokeLater(() -> {
+                // newest wins: a completion a later press replaced says
+                // nothing, neither its text nor its "Stopped"
+                if (NEWEST.isNewest(client)) {
+                    deliver(p, target, caret);
+                }
+                NEWEST.end(client);
+            });
         });
     }
 

@@ -122,7 +122,7 @@ która wymienia każde okno, oraz Pierwsze kroki.
 
 **KVASIR** — Nazwa funkcji SI w NMOX Studio: pytanie, edycja, uzupełnianie, wyjaśnianie,
 szkic opisu commita. Działa z Claude, ChatGPT albo Gemini na twoim
-własnym kluczu API, przechowywanym w pęku kluczy systemu. Każda funkcja raz prosi o
+własnym kluczu API, przechowywanym w pęku kluczy systemu. Działa też z własnym serwerem modeli (Ollama, LM Studio, dowolny zgodny z OpenAI) pod adresem, który podasz. Każda funkcja raz prosi o
 twoją zgodę i dokładnie nazywa, co wyśle. Nic nie jest wysyłane,
 dopóki nie użyjesz funkcji. Wcześniejsze wydania nazywały ją ORACLE.
 

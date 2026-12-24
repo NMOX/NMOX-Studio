@@ -59,7 +59,7 @@ import org.openide.util.lookup.ServiceProvider;
     "# {0} - short commit id",
     "# {1} - author",
     "# {2} - date and time",
-    "BlameStatusLine_tooltip=Commit {0} by {1}, {2}. Click for every line's author, or the commit on GitHub.",
+    "BlameStatusLine_tooltip=Commit {0} by {1}, {2}. Click for every line''s author, or the commit on GitHub.",
     "BlameStatusLine_annotations=Show Annotations",
     "BlameStatusLine_copyId=Copy Commit ID",
     "# {0} - the full commit id",

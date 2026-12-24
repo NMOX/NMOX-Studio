@@ -50,8 +50,32 @@ class CloudProviderTest {
     void storedTokenResolves() {
         CloudProvider.DIGITALOCEAN.storeToken("unit-token-do");
 
-        assertThat(CloudProvider.DIGITALOCEAN.token()).isEqualTo("unit-token-do");
+        // a boolean, never the value: token() falls back to the process
+        // environment, and isEqualTo on it would print a real token in the
+        // failure message of a run whose store did not hold the test's
+        assertThat("unit-token-do".equals(CloudProvider.DIGITALOCEAN.token()))
+                .as("token() resolves the token that was stored (the value is never printed)")
+                .isTrue();
         assertThat(CloudProvider.DIGITALOCEAN.hasToken()).isTrue();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledIfSystemProperty(named = "nmox.kvasir.env", matches = "true",
+            disabledReason = "a by-hand live run asked for the developer's environment")
+    @DisplayName("NO CLOUD TOKEN IS VISIBLE TO A TEST: the variable each provider falls back to is absent from this JVM's environment")
+    void noCloudTokenIsVisibleToATest() {
+        // the names, as the gate derives them (TestJvmSecretsLedgerTest in
+        // the application module holds this list against the sources)
+        java.util.List<String> visible = new java.util.ArrayList<>();
+        for (String name : new String[] {"DIGITALOCEAN_TOKEN", "HCLOUD_TOKEN", "CLOUDFLARE_API_TOKEN"}) {
+            if (System.getenv(name) != null) { // presence only: the value is never read into a message
+                visible.add(name);
+            }
+        }
+        assertThat(visible)
+                .as("these variables reach the test JVM (names only); the root pom's surefire "
+                        + "excludedEnvironmentVariables must drop them")
+                .isEmpty();
     }
 
     @Test

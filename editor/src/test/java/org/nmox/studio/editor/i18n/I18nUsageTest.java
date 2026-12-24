@@ -86,6 +86,22 @@ class I18nUsageTest {
                 "dm.a", "dm.b", "hello_world", "greeting");
     }
 
+    /**
+     * A key used only through {@code data-i18n-alt} is used: the I18n Kit's
+     * helper sets the attribute from it. Read as unused, the report would
+     * offer to delete the words a screen reader says.
+     */
+    @Test
+    @DisplayName("the I18n Kit's attribute form is a reference: data-i18n-alt, data-i18n-aria-label")
+    void kitAttributeForm() {
+        Usage u = I18nUsage.fromSource("<img src=\"a.png\" alt=\"A rack\" data-i18n-alt=\"shot.alt\">\n"
+                + "<nav aria-label='Links' data-i18n-aria-label='nav.label'>\n"
+                + "<p data-i18n=\"body.text\">x</p>\n"
+                + "<p data-i18n-=\"not.a.key\" data-i18nalt=\"nor.this\">y</p>");
+        assertThat(u.refs()).extracting(Ref::key)
+                .containsExactlyInAnyOrder("shot.alt", "nav.label", "body.text");
+    }
+
     @Test
     @DisplayName("dynamic lookups are dynamic, never keys: a template with ${}, a concatenation, a variable")
     void dynamicLookups() {
