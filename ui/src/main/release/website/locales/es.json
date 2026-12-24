@@ -23,7 +23,7 @@
   "site.loop.fork": "Bifúrcalo",
   "site.loop.fork.p": "— Duplicar copia un experimento para que pruebes el otro camino.",
   "site.rack.h": "Un rack, no un botón de ejecutar",
-  "site.rack.p": "53 dispositivos — servidores, runners de pruebas, compuertas, vigilantes, un explicador de errores con IA que habla Claude, ChatGPT o Gemini — se montan en un rack y se conectan con cables de patch. Una prueba que falla puede disparar su propia explicación. Un build en verde puede custodiar un lanzamiento. Tus propios dispositivos están a un archivo JSON de distancia.",
+  "site.rack.p": "53 dispositivos — servidores, runners de pruebas, compuertas, vigilantes, un explicador de errores con IA que habla Claude, ChatGPT, Gemini o tu propio servidor de modelos — se montan en un rack y se conectan con cables de patch. Una prueba que falla puede disparar su propia explicación. Un build en verde puede custodiar un lanzamiento. Tus propios dispositivos están a un archivo JSON de distancia.",
   "site.learn.h": "93 puertas de entrada",
   "site.learn.p": "Espacios de aprendizaje para lenguajes, frameworks y bibliotecas — cada uno con código de ejemplo, un tutorial guiado, un REPL en vivo y checkpoints que verifican lo que construiste. Los profesores exportan sus propios espacios como un archivo; los estudiantes lo sueltan y pulsan Comprobar mi trabajo.",
   "site.studios.h": "7 herramientas, una dirección",
