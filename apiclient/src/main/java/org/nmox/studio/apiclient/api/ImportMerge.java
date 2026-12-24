@@ -64,7 +64,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Workspace;
     "ImportMerge_keptExisting=Environment \"{0}\" kept the values it already had for: {1}. The imported values for those names were NOT used.",
     "ImportMerge_keptSecrets=Environment \"{0}\" already had these secret variables, and they were not overwritten: {1}. The imported values for those names were NOT used.",
     "ImportMerge_storedAsSecrets=Stored as secret variables: {0}. Their values are in this machine''s keychain, not in .nmoxapi.json. The file records the names only: each teammate sets their own in Variables…",
-    "ImportMerge_secretsWithoutValue=Secret variables the import had no value for: {0}. Before sending, set them in Variables…"
+    "ImportMerge_secretsWithoutValue=Secret variables the import had no value for: {0}. They start empty here: nothing this machine''s keychain already held under those names is used. Before sending, set them in Variables…"
 })
 public final class ImportMerge {
 
@@ -84,7 +84,47 @@ public final class ImportMerge {
      *        {@code target}, before the file is written
      */
     public record Outcome(Environment target, int added, boolean created,
-            boolean environmentsChanged, List<String> notes, Map<String, String> secretValues) {
+            boolean environmentsChanged, List<String> notes, Map<String, String> secretValues,
+            List<String> valueless) {
+
+        /**
+         * What the keychain owes this import: each value saved, and the
+         * slot of each secret that came WITHOUT a value emptied. A review
+         * measured the second: the report said "no value for: token" and
+         * the next send went out with what an older variable of that name
+         * had left in the keychain.
+         */
+        public List<SecretVariables.Op> ops() {
+            List<SecretVariables.Op> ops = new ArrayList<>();
+            secretValues.forEach((name, value) -> ops.add(SecretVariables.Op.save(name, value)));
+            valueless.forEach(name -> ops.add(SecretVariables.Op.clear(name)));
+            return ops;
+        }
+
+        /** Names, never values: a record's own toString would print the map. */
+        @Override
+        public String toString() {
+            return "Outcome[target=" + (target == null ? null : target.name) + ", added=" + added
+                    + ", secrets=" + secretValues.keySet() + ", valueless=" + valueless + "]";
+        }
+    }
+
+    /**
+     * The names this import would bring as secrets. Asked BEFORE {@link #variables} or
+     * {@link #environment} touches the workspace, by a window whose file
+     * cannot be written: a secret's name lives in that file, so the value
+     * would be kept for a name that exists nowhere.
+     */
+    public static List<String> secretNames(Map<String, String> incoming, Set<String> markedSecret) {
+        List<String> names = new ArrayList<>();
+        if (incoming != null) {
+            for (String name : incoming.keySet()) {
+                if (secret(name, markedSecret)) {
+                    names.add(name);
+                }
+            }
+        }
+        return names;
     }
 
     /** A collection import's variables: see the class comment for the rule. */
@@ -101,7 +141,7 @@ public final class ImportMerge {
             Set<String> markedSecret) {
         List<String> notes = new ArrayList<>();
         if (incoming == null || incoming.isEmpty()) {
-            return new Outcome(null, 0, false, false, notes, Map.of());
+            return new Outcome(null, 0, false, false, notes, Map.of(), List.of());
         }
         String ownName = ownName(sourceName);
         Environment active = w.active();
@@ -209,7 +249,7 @@ public final class ImportMerge {
         if (!kept.isEmpty()) {
             notes.add(Bundle.ImportMerge_keptExisting(target.name, String.join(", ", kept)));
         }
-        return new Outcome(target, added, created, changed, notes, secretValues);
+        return new Outcome(target, added, created, changed, notes, secretValues, valueless);
     }
 
     /** The names both hold as plain variables, with different values. */

@@ -204,7 +204,7 @@ public final class CurlCodec {
             sb.append(" -X ").append(r.method);
         }
         sb.append(' ').append(quote(
-                ApiClient.appendParams(Variables.resolve(r.url, vars), r.params, vars)));
+                ApiClient.appendParamsForCopy(Variables.resolve(r.url, vars), r.params, vars)));
         for (Pair h : r.headers) {
             if (h.enabled && h.name != null && !h.name.isBlank()) {
                 cont(sb).append("-H ").append(quote(

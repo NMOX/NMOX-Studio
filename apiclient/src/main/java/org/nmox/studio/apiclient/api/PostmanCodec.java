@@ -56,7 +56,9 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
  */
 @org.openide.util.NbBundle.Messages({
     "PostmanCodec_disabledSkipped={0,choice,0#{0,number,0} disabled values|1#{0,number,0} disabled value|1<{0,number,0} disabled values} skipped.",
-    "PostmanCodec_apiKeyAsRow=API-key auth imported as a plain {0} row — it will be saved in .nmoxapi.json; move real secrets to the Auth field (OS keychain).",
+    // {0} is the header or query parameter's name, {1} a variable's name
+    "PostmanCodec_apiKeyAsSecret=API-key auth imported as a {0} row that sends the secret variable '{{'{1}'}}': the key itself is kept in this machine''s keychain, not in .nmoxapi.json.",
+    "PostmanCodec_pathVariableOwn={0}: path variable :{1} holds a different value here than '{{'{1}'}}' does elsewhere in this collection, and its name says credential, so it was imported as a secret variable of its own, '{{'{2}'}}'.",
     "PostmanCodec_authTypeNotImported=Auth type \"{0}\" not imported — set the request''s Auth field by hand.",
     "PostmanCodec_formDataNotImported={0} {1}: multipart form-data body not imported (same stance as the curl import).",
     "PostmanCodec_fileBodyNotImported={0} {1}: file body not imported — paste the payload in.",
@@ -81,7 +83,15 @@ public final class PostmanCodec {
 
     /** The collection, its requests, and its collection-level variables. */
     public record Imported(String name, List<ApiModel.Request> requests,
-                           Map<String, String> variables, List<String> notes) {
+                           Map<String, String> variables, java.util.Set<String> secrets,
+                           List<String> notes) {
+
+        /** Names, never values: the map can hold an API key the collection wrote out. */
+        @Override
+        public String toString() {
+            return "Imported[" + name + ", requests=" + requests.size()
+                    + ", variables=" + variables.keySet() + ", secrets=" + secrets + "]";
+        }
     }
 
     /** What one parse gathers; the notes are grouped so the report leads with what matters. */
@@ -89,6 +99,8 @@ public final class PostmanCodec {
 
         final List<ApiModel.Request> requests = new ArrayList<>();
         final Map<String, String> variables = new LinkedHashMap<>();
+        /** Variables that are secret whatever they are called: an API key's, by its auth kind. */
+        final java.util.Set<String> secrets = new java.util.LinkedHashSet<>();
         /** Where a credential now lives in plain text. */
         final List<String> secretNotes = new ArrayList<>();
         /** Scripts, by request. */
@@ -172,7 +184,7 @@ public final class PostmanCodec {
         if (descriptions > 0) {
             notes.add(Bundle.PostmanCodec_descriptionsNotImported(descriptions));
         }
-        return new Imported(name, w.requests, w.variables, notes);
+        return new Imported(name, w.requests, w.variables, w.secrets, notes);
     }
 
     /**
@@ -181,6 +193,12 @@ public final class PostmanCodec {
      */
     public record ImportedEnvironment(String name, Map<String, String> values,
                                       java.util.Set<String> secrets, List<String> notes) {
+
+        /** Names, never values: a record's own toString would print the map, secrets included. */
+        @Override
+        public String toString() {
+            return "ImportedEnvironment[" + name + ", values=" + values.keySet() + ", secrets=" + secrets + "]";
+        }
     }
 
     /**
@@ -291,7 +309,7 @@ public final class PostmanCodec {
             url(url, r, w);
             List<JSONObject> authorization = headers(req.optJSONArray("header"), r);
             JSONObject auth = req.optJSONObject("auth");
-            auth(auth != null ? auth : inheritedAuth, r, w.notes);
+            auth(auth != null ? auth : inheritedAuth, r, w);
             authorizationHeaders(authorization, r, w);
             body(req.optJSONObject("body"), r, w);
         }
@@ -350,8 +368,18 @@ public final class PostmanCodec {
             } else {
                 String had = w.variables.putIfAbsent(name, value);
                 if (had != null && !had.equals(value)) {
-                    replacement = value;
-                    w.notes.add(Bundle.PostmanCodec_pathVariableInlined(r.name, name));
+                    if (CredentialNames.looksLikeCredential(name)) {
+                        // a credential is not written into a URL in the
+                        // file: it gets a variable of its own, which the
+                        // name makes a secret
+                        String own = ownVariable(w, name + "_2", value);
+                        w.secrets.add(own);
+                        replacement = "{{" + own + "}}";
+                        w.notes.add(Bundle.PostmanCodec_pathVariableOwn(r.name, name, own));
+                    } else {
+                        replacement = value;
+                        w.notes.add(Bundle.PostmanCodec_pathVariableInlined(r.name, name));
+                    }
                 }
             }
             m.appendReplacement(out, Matcher.quoteReplacement(replacement));
@@ -458,10 +486,16 @@ public final class PostmanCodec {
         }
     }
 
-    /** The secrets law at import time: bearer/basic go to the keychain-backed
-     *  Auth field. An apikey stays a visible row — with a note saying so —
-     *  because the model has no keychain slot for arbitrary header names. */
-    private static void auth(JSONObject auth, ApiModel.Request r, List<String> notes) {
+    /**
+     * The secrets law at import time: bearer/basic go to the keychain-backed
+     * Auth field. An apikey is a header or query row, and a row has no
+     * keychain slot, so the row sends a SECRET VARIABLE and the key itself
+     * goes where every secret variable's value goes ({@link ImportMerge}):
+     * the keychain. It was written into the row as plain text, with a note
+     * saying so, when a variable had nowhere else to be kept.
+     */
+    private static void auth(JSONObject auth, ApiModel.Request r, Walk w) {
+        List<String> notes = w.notes;
         if (auth == null) {
             return;
         }
@@ -490,15 +524,48 @@ public final class PostmanCodec {
                 if (key.isEmpty()) {
                     return;
                 }
-                if ("query".equals(authValue(auth, "apikey", "in"))) {
-                    r.params.add(new Pair(key, value));
+                String sent = value;
+                List<String> named = Variables.referenced(value);
+                if (!named.isEmpty()) {
+                    // already a variable: whatever it is called, it is this
+                    // request's API key, so it is a secret
+                    w.secrets.addAll(named);
                 } else {
-                    r.headers.add(new Pair(key, value));
+                    String variable = ownVariable(w, VARIABLE_NAME.matcher(key).matches() ? key : "api_key", value);
+                    w.secrets.add(variable);
+                    sent = "{{" + variable + "}}";
+                    note(notes, Bundle.PostmanCodec_apiKeyAsSecret(key, variable));
                 }
-                note(notes, Bundle.PostmanCodec_apiKeyAsRow(key));
+                if ("query".equals(authValue(auth, "apikey", "in"))) {
+                    r.params.add(new Pair(key, sent));
+                } else {
+                    r.headers.add(new Pair(key, sent));
+                }
             }
             default -> note(notes, Bundle.PostmanCodec_authTypeNotImported(type));
         }
+    }
+
+    /** What a {@code {{variable}}} may be called and still be found by {@link Variables}. */
+    private static final Pattern VARIABLE_NAME = Pattern.compile("[^{}\\s]{1,64}");
+
+    /**
+     * A collection variable for {@code value}: {@code base} when that name
+     * is free or already holds this value, otherwise {@code base_2},
+     * {@code base_3}… so two requests with two different keys under one
+     * header name each keep their own.
+     */
+    private static String ownVariable(Walk w, String base, String value) {
+        String name = base;
+        for (int n = 2; n < 1_000; n++) {
+            String had = w.variables.putIfAbsent(name, value);
+            if (had == null || had.equals(value)) {
+                return name;
+            }
+            name = base + "_" + n;
+        }
+        w.variables.put(name, value);
+        return name;
     }
 
     /** v2.1 stores auth params as [{key,value}] arrays; v2.0 as an object. */

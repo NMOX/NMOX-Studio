@@ -29,7 +29,9 @@ import java.util.TreeMap;
  * </ul>
  */
 @org.openide.util.NbBundle.Messages({
-    "ResponseDisclosure_what=the request''s method and URL (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body"
+    "ResponseDisclosure_what=the request''s method and URL (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body",
+    "ResponseDisclosure_whatShortSecret=the request''s method and URL (query values masked) and the response status. NOT the headers and NOT the body: this request used a secret variable shorter than {0,number,0} characters, which cannot be told from ordinary text, so it could not be taken out of them",
+    "ResponseDisclosure_whatNotText=the request''s method and URL (query values masked) and the response status. NOT the headers and NOT the body: this request used a secret variable and the response is not text, so the secret could not be searched for in it"
 })
 public final class ResponseDisclosure {
 
@@ -99,8 +101,36 @@ public final class ResponseDisclosure {
      * as the user would want to read it, and true by construction: the
      * same method's {@link #body} produces exactly these pieces.
      */
-    public static String what(ApiResponse r) {
-        return Bundle.ResponseDisclosure_what(MAX_BODY_CHARS);
+    public static String what(SecretRedaction.Withheld withheld) {
+        return switch (withheld == null ? SecretRedaction.Withheld.NOTHING : withheld) {
+            case SHORT_SECRET -> Bundle.ResponseDisclosure_whatShortSecret(SecretRedaction.MIN_LENGTH);
+            case NOT_TEXT -> Bundle.ResponseDisclosure_whatNotText();
+            case NOTHING -> Bundle.ResponseDisclosure_what(MAX_BODY_CHARS);
+        };
+    }
+
+    /**
+     * The opening turn for a response a send with secret variables got
+     * back: the redacted response, or, when redaction could not be trusted,
+     * no headers and no body and a line that says why (the model is told
+     * what it was not shown, so it does not guess at a body).
+     */
+    public static String body(String method, String url, SecretRedaction.Disclosable disclosable) {
+        String text = body(method, url, disclosable.response());
+        String why = switch (disclosable.withheld()) {
+            case SHORT_SECRET -> "[The response headers and body are withheld: the request used a secret variable"
+                    + " shorter than " + SecretRedaction.MIN_LENGTH + " characters, which cannot be told from"
+                    + " ordinary text and so cannot be removed from them.]";
+            case NOT_TEXT -> "[The response headers and body are withheld: the request used a secret variable"
+                    + " and the response is not text, so the secret cannot be searched for in it.]";
+            case NOTHING -> null;
+        };
+        if (why == null) {
+            return text;
+        }
+        int question = text.lastIndexOf("\n\nWhat does this");
+        return question < 0 ? text + "\n" + why
+                : text.substring(0, question) + "\n" + why + text.substring(question);
     }
 
     /**

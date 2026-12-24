@@ -269,14 +269,27 @@ public final class WorkspaceIO {
             }
         }
         JSONArray envs = root.optJSONArray("environments");
+        List<String> writtenIds = new ArrayList<>();
         if (envs != null) {
             for (int i = 0; i < envs.length(); i++) {
                 w.environments.add(environment(envs.getJSONObject(i)));
+                writtenIds.add(envs.getJSONObject(i).optString("id", ""));
             }
         }
         // legacy per-person field, as above
         readHistory(root.optJSONArray("history"), w.history);
         healDuplicateIds(w);
+        // `secrets` is read whatever the version says. A file that has
+        // them and says 1 (a merge of an older side with a newer one), or
+        // whose environment's id had to be minted here, is written back
+        // by the window: see Workspace.rewriteSecrets.
+        for (int i = 0; i < w.environments.size(); i++) {
+            Environment e = w.environments.get(i);
+            if (!e.secrets.isEmpty() && version <= FORMAT_VERSION
+                    && (version < FORMAT_VERSION || !e.id.equals(writtenIds.get(i)))) {
+                w.rewriteSecrets = true;
+            }
+        }
         return w;
     }
 

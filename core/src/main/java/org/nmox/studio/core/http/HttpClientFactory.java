@@ -23,7 +23,27 @@ public final class HttpClientFactory {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
+    /**
+     * The same, for a request that must not be carried anywhere its author
+     * did not name. Measured on JDK 25 against two servers: across a
+     * redirect to another host, {@link HttpClient.Redirect#NORMAL} drops
+     * {@code Authorization} and {@code Cookie} but sends every other header
+     * the request had (an {@code X-Api-Key}), and on 307 and 308 the body
+     * too. Built on first use: most sessions never need the second pool.
+     */
+    private static final class Staying {
+        static final HttpClient CLIENT = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+    }
+
     private HttpClientFactory() {
+    }
+
+    /** A shared client that follows no redirect: the 3xx is the answer, and the caller says where it pointed. */
+    public static HttpClient sharedNoRedirects() {
+        return Staying.CLIENT;
     }
 
     /** The shared client. Set timeouts per request via HttpRequest.timeout(). */

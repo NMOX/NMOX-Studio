@@ -77,15 +77,32 @@ public final class ApiClient {
     }
 
     static String appendParams(String url, java.util.List<Pair> params, Map<String, String> vars) {
+        return appendParams(url, params, vars, false);
+    }
+
+    /**
+     * The URL for a COPY (cURL, fetch): as {@link #appendParams}, except
+     * that a {@code {{variable}}} the map does not fill (a secret variable
+     * is never filled into a copy) stays readable in a Params row instead
+     * of being percent-encoded.
+     */
+    static String appendParamsForCopy(String url, java.util.List<Pair> params, Map<String, String> vars) {
+        return appendParams(url, params, vars, true);
+    }
+
+    private static String appendParams(String url, java.util.List<Pair> params, Map<String, String> vars,
+            boolean keepReferences) {
+        java.util.function.UnaryOperator<String> encode = keepReferences
+                ? text -> Variables.aroundReferences(text, ApiClient::enc) : ApiClient::enc;
         StringBuilder query = new StringBuilder();
         for (Pair p : params) {
             if (p == null || !p.enabled || p.name == null || p.name.isBlank()) {
                 continue;
             }
             query.append(query.length() == 0 ? "" : "&")
-                    .append(enc(Variables.resolve(p.name, vars)))
+                    .append(encode.apply(Variables.resolve(p.name, vars)))
                     .append('=')
-                    .append(enc(Variables.resolve(p.value == null ? "" : p.value, vars)));
+                    .append(encode.apply(Variables.resolve(p.value == null ? "" : p.value, vars)));
         }
         if (query.length() == 0) {
             return url;
@@ -213,7 +230,46 @@ public final class ApiClient {
             return ApiResponse.failure(0, "not sent: secret variable with no value on this machine "
                     + SecretVariables.braced(resolved.missing()));
         }
-        return resolved.redact(send(request, resolved.vars()));
+        if (resolved.secretValues().isEmpty()) {
+            return send(request, resolved.vars());
+        }
+        // A request that carries a secret goes to the host it names and no
+        // further: the shared client follows a redirect to ANOTHER host with
+        // every header but Authorization and Cookie still on it, and on 307
+        // and 308 with the body (measured, RedirectCarriesSecretsTest). The
+        // 3xx comes back as the answer; redirectTarget says where it pointed.
+        return resolved.redaction(request).failure(
+                send(request, resolved.vars(), org.nmox.studio.core.http.HttpClientFactory.sharedNoRedirects()));
+    }
+
+    /**
+     * Where a response that was not followed wanted to go: the absolute
+     * {@code Location} of a 301, 302, 303, 307 or 308, resolved against the
+     * URL that was asked. Null for any other response.
+     */
+    public static String redirectTarget(String askedUrl, ApiResponse response) {
+        if (response == null || askedUrl == null) {
+            return null;
+        }
+        int s = response.status();
+        if (s != 301 && s != 302 && s != 303 && s != 307 && s != 308) {
+            return null;
+        }
+        for (Map.Entry<String, java.util.List<String>> h : response.headers().entrySet()) {
+            if (h.getKey() != null && h.getKey().equalsIgnoreCase("location") && !h.getValue().isEmpty()) {
+                try {
+                    return URI.create(askedUrl.trim()).resolve(h.getValue().get(0).trim()).toString();
+                } catch (IllegalArgumentException malformed) {
+                    return h.getValue().get(0);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The URL a request goes to once its variables are resolved: what {@link #build} dials, before the loopback probe. */
+    public static String resolvedUrl(Request request, Map<String, String> vars) {
+        return appendParams(Variables.resolve(request.url, vars), request.params, vars).trim();
     }
 
     /**
@@ -222,13 +278,17 @@ public final class ApiClient {
      * too, never sent (the UI refuses first, in words; this is the floor).
      */
     public ApiResponse send(Request request, Map<String, String> vars) {
+        return send(request, vars, client);
+    }
+
+    private ApiResponse send(Request request, Map<String, String> vars, HttpClient http) {
         Credential credential = credential(request, vars);
         if (credential != Credential.PRESENT) {
             return ApiResponse.failure(0, "not sent: credential " + credential);
         }
         long start = System.nanoTime();
         try {
-            HttpResponse<java.io.InputStream> response = client.send(build(request, vars),
+            HttpResponse<java.io.InputStream> response = http.send(build(request, vars),
                     HttpResponse.BodyHandlers.ofInputStream());
             org.nmox.studio.core.http.HttpBodies.Capped capped;
             try (java.io.InputStream in = response.body()) {

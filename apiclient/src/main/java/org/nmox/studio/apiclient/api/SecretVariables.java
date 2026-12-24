@@ -1,10 +1,7 @@
 package org.nmox.studio.apiclient.api;
 
 import java.io.File;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,7 +41,8 @@ import org.nmox.studio.core.util.PersonalState;
  * Copy fetch and the {@code .http} export cannot hold it: they print
  * {@code {{name}}} as written. A failure message that quotes the resolved
  * URL is the one place a value could reach the screen, and
- * {@link Resolved#redact} takes it back out.
+ * {@link SecretRedaction} takes it back out, there and in what Explain
+ * is given of a response that echoed the request.
  */
 public final class SecretVariables {
 
@@ -84,7 +82,7 @@ public final class SecretVariables {
      *        is refused, never sent with an empty string or the literal
      *        {@code {{name}}}
      * @param secretValues name to value for the secrets in {@code vars};
-     *        what {@link #redact} removes
+     *        what {@link #redaction} removes
      */
     public record Resolved(Map<String, String> vars, List<String> missing,
             Map<String, String> secretValues) {
@@ -95,89 +93,18 @@ public final class SecretVariables {
         }
 
         /**
-         * The text with every secret value put back to {@code {{name}}}, as
-         * typed and as a query string carries it. {@code URI.create} quotes
-         * its whole input in the exception it throws, and that message is
-         * what the response pane and the status strip show.
+         * What takes these values back out of text, for the request they
+         * were sent in (null: the values' own forms only). See
+         * {@link SecretRedaction}.
          */
-        public String redact(String text) {
-            if (text == null || text.isEmpty() || secretValues.isEmpty()) {
-                return text;
-            }
-            List<Map.Entry<String, String>> longestFirst = new ArrayList<>(secretValues.entrySet());
-            longestFirst.sort(Comparator.comparingInt((Map.Entry<String, String> e) -> e.getValue().length())
-                    .reversed());
-            String out = text;
-            for (Map.Entry<String, String> e : longestFirst) {
-                String value = e.getValue();
-                if (value.isEmpty()) {
-                    continue;
-                }
-                String placeholder = "{{" + e.getKey() + "}}";
-                out = out.replace(value, placeholder);
-                String encoded = URLEncoder.encode(value, StandardCharsets.UTF_8);
-                if (!encoded.equals(value)) {
-                    out = out.replace(encoded, placeholder);
-                }
-            }
-            return out;
+        public SecretRedaction redaction(Request sent) {
+            return SecretRedaction.of(this, sent);
         }
 
-        /**
-         * The exception as it may be logged: itself when no secret was in
-         * play, otherwise a stand-in with the same stack whose text is
-         * redacted and whose causes (which may quote the same URL) are
-         * left behind.
-         */
-        public Throwable redact(Throwable t) {
-            if (t == null || secretValues.isEmpty()) {
-                return t;
-            }
-            RuntimeException safe = new RuntimeException(redact(String.valueOf(t)));
-            safe.setStackTrace(t.getStackTrace());
-            return safe;
-        }
-
-        /** The response with its failure text redacted; what a server sent back is the server's. */
-        public ApiResponse redact(ApiResponse r) {
-            if (r == null || r.error() == null || secretValues.isEmpty()) {
-                return r;
-            }
-            String clean = redact(r.error());
-            return clean.equals(r.error()) ? r : new ApiResponse(r.status(), r.millis(), r.bytes(),
-                    r.headers(), r.body(), clean, r.truncated(), r.headStatus());
-        }
-
-        /**
-         * The response as it may be DISCLOSED to someone other than the
-         * user. A server can send a request back (an echo or debug endpoint
-         * does exactly that), and then a secret's value is in the body or a
-         * header. On screen that is the server's answer and the user's to
-         * read; Explain, though, sends a prefix of the body to an AI
-         * service, so what it is given has every value put back to
-         * {@code {{name}}}. The same instance when nothing was echoed, so
-         * the common case copies nothing.
-         */
-        public ApiResponse redactEcho(ApiResponse r) {
-            if (r == null || secretValues.isEmpty()) {
-                return r;
-            }
-            String body = redact(r.body());
-            String error = redact(r.error());
-            boolean changed = !java.util.Objects.equals(body, r.body())
-                    || !java.util.Objects.equals(error, r.error());
-            Map<String, List<String>> headers = new LinkedHashMap<>();
-            for (Map.Entry<String, List<String>> h : r.headers().entrySet()) {
-                List<String> values = new ArrayList<>();
-                for (String v : h.getValue()) {
-                    String clean = redact(v);
-                    changed |= !java.util.Objects.equals(clean, v);
-                    values.add(clean);
-                }
-                headers.put(h.getKey(), values);
-            }
-            return changed ? new ApiResponse(r.status(), r.millis(), r.bytes(), headers, body, error,
-                    r.truncated(), r.headStatus()) : r;
+        /** Names, never values: a record's own toString would print the map. */
+        @Override
+        public String toString() {
+            return "Resolved[secrets=" + secretValues.keySet() + ", missing=" + missing + "]";
         }
     }
 
@@ -190,8 +117,14 @@ public final class SecretVariables {
         Map<String, String> vars = new LinkedHashMap<>(snapshot.plain());
         List<String> missing = new ArrayList<>();
         Map<String, String> values = new LinkedHashMap<>();
-        for (String name : named(request, snapshot.secrets())) {
-            String value = ApiSecrets.readVariable(
+        List<String> named = named(request, snapshot.secrets());
+        // a slot is read only for a name THIS machine stored a value under:
+        // a name the shared file introduced (an import, a teammate's commit)
+        // must not adopt what an older variable left in the same slot
+        Set<String> defined = named.isEmpty() ? Set.of()
+                : SecretLedger.defined(snapshot.workspaceDir(), snapshot.environmentId());
+        for (String name : named) {
+            String value = !defined.contains(name) ? null : ApiSecrets.readVariable(
                     slot(snapshot.workspaceDir(), snapshot.environmentId(), name));
             if (value == null || value.isEmpty()) {
                 missing.add(name);
@@ -287,7 +220,13 @@ public final class SecretVariables {
             /** Forget {@code name}. */
             DELETE,
             /** {@code name} is now called {@code to}: its value follows it. */
-            MOVE
+            MOVE,
+            /**
+             * {@code name} is new to this environment and came with no
+             * value: whatever an older variable left in its slot is removed
+             * before the name exists, so it starts empty.
+             */
+            CLEAR
         }
 
         public static Op save(String name, String value) {
@@ -301,46 +240,192 @@ public final class SecretVariables {
         public static Op move(String from, String to) {
             return new Op(Kind.MOVE, from, to, null);
         }
+
+        public static Op clear(String name) {
+            return new Op(Kind.CLEAR, name, null, null);
+        }
+
+        /** Names, never the value: a record's own toString would print it. */
+        @Override
+        public String toString() {
+            return kind + " " + name + (to == null ? "" : " -> " + to);
+        }
     }
 
     /**
-     * Off the EDT: applies one environment's changes. Every value a rename
-     * carries is read first, every slot being left is emptied second, and
-     * only then is anything written, so {@code a} and {@code b} can swap
-     * names, and a new {@code a} can replace a deleted one, in one batch.
+     * What {@link #store} left undone on purpose, for after the file is
+     * written: the slots to empty ({@code leaving}), and, for the rare edit
+     * that reuses a name it is also leaving, the values those slots held
+     * ({@code overwritten}) so a refused write can put them back.
      */
-    public static void run(File workspaceDir, String environmentId, List<Op> ops) {
-        Map<Op, String> carried = new LinkedHashMap<>();
+    public record Pending(File workspaceDir, String environmentId, List<String> leaving,
+            Map<String, String> overwritten) {
+
+        /** True when nothing waits on the file write. */
+        public boolean isEmpty() {
+            return leaving.isEmpty() && overwritten.isEmpty();
+        }
+
+        /** Names, never values. */
+        @Override
+        public String toString() {
+            return "Pending[leaving=" + leaving + ", overwritten=" + overwritten.keySet() + "]";
+        }
+    }
+
+    /**
+     * Off the EDT, BEFORE the file is written: the half of an edit that
+     * only adds. Every value a rename carries is read, new values and the
+     * renamed copies are written, and nothing the file still names is
+     * removed.
+     *
+     * <p>The first cut did all of it at once, ahead of a file write 800 ms
+     * away that could still be refused or fail. A review measured the
+     * result: a secret made plain while the file had changed on disk was
+     * deleted from the keychain, its value went into a file that was then
+     * not written, and the reload brought the secret back with no value at
+     * all. So an edit is three steps, in this order: {@code store}, the
+     * file write, and only when that write succeeded {@link #finish}. A
+     * write that did not happen deletes nothing ({@link #undo}).
+     *
+     * @return what {@link #finish} must do once the file is written
+     */
+    public static Pending store(File workspaceDir, String environmentId, List<Op> ops) {
+        Set<String> written = new java.util.LinkedHashSet<>();
+        Set<String> left = new java.util.LinkedHashSet<>();
         for (Op op : ops) {
-            if (op.kind() == Op.Kind.MOVE) {
-                carried.put(op, ApiSecrets.readVariable(slot(workspaceDir, environmentId, op.name())));
+            switch (op.kind()) {
+                case SAVE -> {
+                    if (op.value() == null || op.value().isEmpty()) {
+                        left.add(op.name());
+                    } else {
+                        written.add(op.name());
+                    }
+                }
+                case MOVE -> {
+                    left.add(op.name());
+                    written.add(op.to());
+                }
+                case DELETE -> left.add(op.name());
+                case CLEAR -> {
+                }
+            }
+        }
+        Set<String> defined = SecretLedger.defined(workspaceDir, environmentId);
+        // every value this batch moves or writes over, read before any write
+        Map<String, String> before = new LinkedHashMap<>();
+        for (Op op : ops) {
+            boolean carried = op.kind() == Op.Kind.MOVE;
+            if ((carried || (left.contains(op.name()) && written.contains(op.name())))
+                    && defined.contains(op.name()) && !before.containsKey(op.name())) {
+                before.put(op.name(), ApiSecrets.readVariable(slot(workspaceDir, environmentId, op.name())));
             }
         }
         for (Op op : ops) {
-            if (op.kind() != Op.Kind.SAVE) {
+            if (op.kind() == Op.Kind.CLEAR && !left.contains(op.name()) && !written.contains(op.name())) {
                 ApiSecrets.deleteVariable(slot(workspaceDir, environmentId, op.name()));
+                SecretLedger.forget(workspaceDir, environmentId, op.name());
             }
         }
+        Map<String, String> overwritten = new LinkedHashMap<>();
         for (Op op : ops) {
-            if (op.kind() == Op.Kind.SAVE) {
-                ApiSecrets.saveVariable(slot(workspaceDir, environmentId, op.name()), op.value());
-            } else if (op.kind() == Op.Kind.MOVE) {
-                ApiSecrets.saveVariable(slot(workspaceDir, environmentId, op.to()), carried.get(op));
+            String target = op.kind() == Op.Kind.MOVE ? op.to() : op.name();
+            String value = op.kind() == Op.Kind.MOVE ? before.get(op.name()) : op.value();
+            boolean writes = op.kind() == Op.Kind.MOVE
+                    || (op.kind() == Op.Kind.SAVE && written.contains(op.name()));
+            if (!writes) {
+                continue;
+            }
+            if (left.contains(target) && before.get(target) != null) {
+                overwritten.put(target, before.get(target));
+            }
+            if (op.kind() == Op.Kind.MOVE) {
+                SecretLedger.copy(workspaceDir, environmentId, op.name(), target);
+            } else {
+                SecretLedger.define(workspaceDir, environmentId, target);
+            }
+            ApiSecrets.saveVariable(slot(workspaceDir, environmentId, target), value == null ? "" : value);
+        }
+        List<String> leaving = new ArrayList<>();
+        for (String name : left) {
+            if (!written.contains(name)) {
+                leaving.add(name);
             }
         }
+        return new Pending(workspaceDir, environmentId, leaving, overwritten);
+    }
+
+    /**
+     * Off the EDT, AFTER the file was written without these names: the
+     * slots the edit left are emptied, and where each had been sent is
+     * forgotten with it.
+     */
+    public static void finish(Pending pending) {
+        for (String name : pending.leaving()) {
+            ApiSecrets.deleteVariable(slot(pending.workspaceDir(), pending.environmentId(), name));
+            SecretLedger.forget(pending.workspaceDir(), pending.environmentId(), name);
+        }
+    }
+
+    /**
+     * Off the EDT, when the file write was REFUSED and the workspace read
+     * again from disk: nothing is deleted, and a slot this edit wrote over
+     * while also leaving it (a rename plus a new secret of the old name)
+     * gets the value it had. Not for a write that merely failed: the edit
+     * is still on screen then, and a later write completes it.
+     */
+    public static void undo(Pending pending) {
+        pending.overwritten().forEach((name, value) -> ApiSecrets.saveVariable(
+                slot(pending.workspaceDir(), pending.environmentId(), name), value));
     }
 
     /**
      * Off the EDT: the values of the named secrets, for the Variables dialog
      * when the user asks to SEE them or makes one plain. The other reader is
-     * {@link #resolve}, for a send. There is no third.
+     * {@link #resolve}, for a send. There is no third. Like the send, it
+     * reads a slot only for a name this machine stored a value under.
      */
     public static Map<String, String> read(File workspaceDir, String environmentId, List<String> names) {
         Map<String, String> values = new LinkedHashMap<>();
+        Set<String> defined = names.isEmpty() ? Set.of() : SecretLedger.defined(workspaceDir, environmentId);
         for (String name : names) {
-            values.put(name, ApiSecrets.readVariable(slot(workspaceDir, environmentId, name)));
+            values.put(name, !defined.contains(name) ? null
+                    : ApiSecrets.readVariable(slot(workspaceDir, environmentId, name)));
         }
         return values;
+    }
+
+    /** The clock {@link #reconcile} reads; a test moves it. */
+    static java.util.function.LongSupplier clock = System::currentTimeMillis;
+
+    /**
+     * Off the EDT, after a workspace file was READ (never for one that could
+     * not be, or that is read-only: its list of names is not to be trusted).
+     * The keychain slots of names the file has not listed for {@link
+     * SecretLedger#RETENTION_DAYS} days are emptied. See {@link SecretLedger}
+     * for why that is not "at once".
+     *
+     * @return how many slots were emptied
+     */
+    public static int reconcile(File workspaceDir, Workspace workspace) {
+        Map<String, Set<String>> listed = new LinkedHashMap<>();
+        for (Environment e : workspace.environments) {
+            listed.put(e.id, new java.util.LinkedHashSet<>(e.secrets));
+        }
+        return reconcile(workspaceDir, listed);
+    }
+
+    /** The same, from a copy of the names taken on the EDT. */
+    public static int reconcile(File workspaceDir, Map<String, Set<String>> listed) {
+        int emptied = 0;
+        for (Map.Entry<String, List<String>> gone
+                : SecretLedger.reconcile(workspaceDir, listed, clock.getAsLong()).entrySet()) {
+            for (String name : gone.getValue()) {
+                ApiSecrets.deleteVariable(slot(workspaceDir, gone.getKey(), name));
+                emptied++;
+            }
+        }
+        return emptied;
     }
 
     /** The ops that forget every secret an environment has: it is being deleted. */

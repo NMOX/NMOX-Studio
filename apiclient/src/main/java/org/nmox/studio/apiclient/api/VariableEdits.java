@@ -31,8 +31,9 @@ import org.nmox.studio.apiclient.api.SecretVariables.Op;
  * <li>a secret renamed: its value MOVES; removed: it is deleted;</li>
  * <li>a secret left alone: nothing is read and nothing is written.</li>
  * </ul>
- * Pure: no keychain, no Swing. {@link SecretVariables#run} carries the ops
- * out off the EDT.
+ * Pure: no keychain, no Swing. {@link SecretVariables#store} and {@link
+ * SecretVariables#finish} carry the ops out off the EDT, on either side of
+ * the file write.
  */
 public final class VariableEdits {
 
@@ -68,6 +69,12 @@ public final class VariableEdits {
         public boolean hidden() {
             return secret && value == null;
         }
+
+        /** The name and the kind, never the value. */
+        @Override
+        public String toString() {
+            return "Row[" + name + (secret ? ", secret" : ", plain") + "]";
+        }
     }
 
     /** The environment as rows: the plain variables, then the secrets, each in its own order. */
@@ -87,9 +94,27 @@ public final class VariableEdits {
     /**
      * @param plain the environment's plain variables after the edit
      * @param secrets its secret names after the edit
-     * @param ops what the keychain owes the edit, for {@link SecretVariables#run}
+     * @param ops what the keychain owes the edit, for {@link SecretVariables#store}
      */
     public record Plan(Map<String, String> plain, Set<String> secrets, List<Op> ops) {
+
+        /**
+         * Does this edit store, move, remove or unmark a secret? Such an
+         * edit needs the keychain AND a file that can be written, so a
+         * read-only workspace refuses it whole, before anything is changed.
+         */
+        public boolean touchesSecrets(Environment env) {
+            return !ops.isEmpty() || !secrets.equals(env.secrets);
+        }
+
+        /**
+         * Names, never values: the plain map holds the value of a secret
+         * that is being made plain, and a record's own toString prints it.
+         */
+        @Override
+        public String toString() {
+            return "Plan[plain=" + plain.keySet() + ", secrets=" + secrets + ", ops=" + ops + "]";
+        }
     }
 
     /**
@@ -120,10 +145,10 @@ public final class VariableEdits {
             secrets.add(name);
             if (!row.wasSecret) {
                 // newly secret. With a value, the keychain gets it; without,
-                // the slot is emptied, so a value left there by anything
-                // else cannot become this variable's
+                // the slot is emptied first, so a value left there by
+                // anything else cannot become this variable's
                 ops.add(row.value == null || row.value.isEmpty()
-                        ? Op.delete(name) : Op.save(name, row.value));
+                        ? Op.clear(name) : Op.save(name, row.value));
             } else if (!name.equals(row.originalName)) {
                 if (row.value == null) {
                     ops.add(Op.move(row.originalName, name));

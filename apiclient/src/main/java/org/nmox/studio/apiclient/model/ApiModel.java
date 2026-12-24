@@ -179,6 +179,16 @@ public final class ApiModel {
          * again every time the window opens.
          */
         public final java.util.Set<String> credentialsSaid = new java.util.LinkedHashSet<>();
+        /**
+         * Set by the parse, never written: the file has secret variables
+         * but did not say version 2, or an environment that has them came
+         * without the id its values are filed under. A git merge yields
+         * both (one side's {@code "version": 1} with the other side's
+         * {@code "secrets"}). The window writes the file back once, so an
+         * older release binds it read-only instead of dropping the names,
+         * and the id this load minted is the one the next load reads.
+         */
+        public boolean rewriteSecrets;
 
         public Environment active() {
             for (Environment e : environments) {

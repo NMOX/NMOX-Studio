@@ -185,7 +185,42 @@ final class VariablesPanel extends JPanel {
             model.reveal(Map.of());
             return;
         }
-        reader.accept(hidden, model::reveal);
+        read(hidden, model::reveal);
+    }
+
+    /** EDT-confined: keychain reads asked for and not yet answered. */
+    private int waiting;
+    /** EDT-confined: what OK meant, held until they are. */
+    private Runnable afterAnswers;
+
+    private void read(List<String> names, Consumer<Map<String, String>> then) {
+        waiting++;
+        reader.accept(names, values -> {
+            try {
+                then.accept(values);
+            } finally {
+                if (--waiting == 0 && afterAnswers != null) {
+                    Runnable held = afterAnswers;
+                    afterAnswers = null;
+                    held.run();
+                }
+            }
+        });
+    }
+
+    /**
+     * EDT. Runs {@code ok} now, or as soon as every value the dialog asked
+     * the keychain for has come back. Making a secret plain asks for its
+     * value and unticks the row only when the answer arrives; an OK pressed
+     * before that read the rows with the tick still on and dropped the
+     * untick without a word.
+     */
+    void whenAnswered(Runnable ok) {
+        if (waiting == 0) {
+            ok.run();
+        } else {
+            afterAnswers = ok;
+        }
     }
 
     /**
@@ -200,7 +235,7 @@ final class VariablesPanel extends JPanel {
             return;
         }
         if (row.hidden() && row.wasSecret) {
-            reader.accept(List.of(row.originalName),
+            read(List.of(row.originalName),
                     loaded -> model.makePlain(row, loaded.get(row.originalName)));
         } else {
             model.makePlain(row, row.value);
