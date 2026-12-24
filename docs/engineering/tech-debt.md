@@ -30,7 +30,24 @@ name made Apply write the wrong table. **Measured** by the fourth review,
 six of six. Fixed in 3.16.0; written here because the older releases are
 still installed.
 
+The fifth review found two more, both in main by its reading and both
+fixed in 3.16.0: a statement that makes SQLite roll its transaction back
+(`INSERT OR ROLLBACK`, `ON CONFLICT ROLLBACK`, a trigger's
+`RAISE(ROLLBACK)`, a cancelled INSERT) took a temporary table away and
+Apply wrote the real one, nine of nine; and a trigger or a cascade fired
+by a later statement of the same Apply changed a row that had already
+been checked, on PostgreSQL and SQLite.
+
 Open, by what is known:
+- **A key that moves is followed.** When the same script gives a row's key
+  to another row after the SELECT, or another connection renames tables,
+  Apply writes the row and the table that answer to the name now. Measured
+  on four engines. The guide says so.
+- **False refusals, each safe:** MySQL and MariaDB `TIME` as `101112`,
+  `1 10:00:00` or `-0:00`, a `DATETIME` with two spaces, `YEAR` as
+  `2026.0`, `DATE` as `26-01-02`; MySQL `DATETIME` ending `+00:00`; SQLite
+  ` 5` and `1e5` in numeric columns; `1` or `TRUE` into `BIT(1)`.
+  PostgreSQL rounds a seventh fraction digit and Apply accepts it.
 - **Another person's edit is replaced silently.** A row is found by its
   key alone. **Measured** in the assembled app on SQLite: a cell changed
   by another program after the grid loaded was overwritten and reported
