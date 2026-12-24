@@ -10,6 +10,12 @@ Linux.
 [![Latest release](https://img.shields.io/github/v/release/NMOX/NMOX-Studio)](https://github.com/NMOX/NMOX-Studio/releases/latest)
 [![NetBeans Platform](https://img.shields.io/badge/NetBeans%20Platform-31-green.svg)](https://netbeans.apache.org/)
 
+![An Angular app started from the IDE: the project tree on the left, the app itself in the built-in Browser, the dev server's own output underneath, and the serving chip in the status line](docs/images/angular-serving.png)
+
+*Press Run. The dev server starts, its output scrolls underneath, and the
+app opens in the built-in Browser, whose DevTools take you from an
+element to its line of source.*
+
 **Install:**
 
 ```bash
@@ -41,12 +47,6 @@ in **[the questions page](docs/faq.md)**.
 [the user guide](docs/user-guide.md) · [glossary](docs/glossary.md)
 
 `53 RACK DEVICES` · `90 LANGUAGE GRAMMARS` · `93 LEARNING SPACES` · `5 STUDIOS` · `11 CONTRACT CHAINS`
-
-![An Angular app started from the IDE: the project tree on the left, the app itself in the built-in Browser, the dev server's own output underneath, and the serving chip in the status line](docs/images/angular-serving.png)
-
-*Press Run. The dev server starts, its output scrolls underneath, and the
-app opens in the built-in Browser, whose DevTools take you from an
-element to its line of source.*
 
 ## What it is
 
