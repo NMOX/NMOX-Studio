@@ -1,0 +1,20 @@
+# Show and tell: a rack, a device, a template, a learning space, a workflow.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share something you made or the way you work. A rack file travels: the Task Rack's **Share…** shows you what the file holds before it leaves, and whoever Imports it sees the same before it mounts.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is it?
+      description: What it does and who it is for. A screenshot or the file itself helps.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do others use it?
+      description: Where the file goes, or the steps to follow.
+    validations:
+      required: false
