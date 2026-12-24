@@ -3,7 +3,6 @@ package org.nmox.studio.apiclient.api;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -19,9 +18,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.spi.ToolProvider;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,7 +65,22 @@ import static org.assertj.core.api.Assertions.assertThat;
  *     and the count stayed green: the count was of spellings, and that
  *     spelling was not one of them. The bytecode has no spellings. It is
  *     read with {@code javap} (the JDK's own disassembler, through {@code
- *     ToolProvider}), not with a pattern over source.</li>
+ *     ToolProvider}), not with a pattern over source.
+ *
+ *     <p>A second review got four more classes past that scan, and each
+ *     is a fixture here now ({@link #theScanSeesTheSecondReviewsPlants}):
+ *     a row was keyed by a class's simple name and a method's name, so
+ *     the same two names in another package, a new overload and a new
+ *     lambda all rode a listed row; a lookup by reflection named its
+ *     accessor in a string; and the keyring could be reached without
+ *     {@code ApiSecrets}. Rows carry the package, the descriptor and the
+ *     number of call sites ({@link ValueReaders}); reflection, and any
+ *     mention of the keyring outside its one class, fail outright.
+ *
+ *     <p><b>The limit, stated:</b> a caller scan sees calls. A method
+ *     that is HANDED a value as a parameter calls no accessor and is no
+ *     row; what fails is the method that fetched the value to hand over.
+ *     See {@link #READERS}.</li>
  * </ol>
  * The fixture is not hand-built with the value "left out": the value goes
  * in the way a user's does, through an import, through the Variables
@@ -142,6 +153,8 @@ class SecretNeverLeaksCensusTest {
         // ---- what Explain sends to an AI service: the response a server echoed both values into ----
         PROBES.put("ResponseDisclosure.body(String,String,Disclosable)", Probe.run(f ->
                 ResponseDisclosure.body(f.request().method, f.request().url, f.disclosable())));
+        PROBES.put("ResponseDisclosure.included(String,String,Disclosable)", Probe.run(f ->
+                ResponseDisclosure.included(f.request().method, f.request().url, f.disclosable())));
         PROBES.put("ResponseDisclosure.body(String,String,ApiResponse)", Probe.run(f ->
                 ResponseDisclosure.body(f.request().method, f.request().url, f.disclosable().response())));
         // ---- this machine's own record of its secrets ----
@@ -154,6 +167,10 @@ class SecretNeverLeaksCensusTest {
                 "the same reconcile, given names by environment: probed through the Workspace overload"));
         PROBES.put("SecretLedger.reconcile(File,Map,long)", Probe.excused(
                 "the ledger's half of that reconcile: takes and returns NAMES, writes the ledger probed above"));
+        PROBES.put("SecretLedger.copyAll(File,String,Map)", Probe.excused(
+                "a rename's half of the ledger: a map of old NAME to new NAME; writes the ledger probed above"));
+        PROBES.put("SecretLedger.restoreHosts(File,String,Map)", Probe.excused(
+                "puts back where a name had been sent after a refused write: NAMES to origins, into the same ledger"));
         PROBES.put("Variables.resolve(String,Map)", Probe.excused(
                 "the resolver: its output holds what its map holds. Who may hand it a secret's value is the"
                 + " readers census below"));
@@ -188,6 +205,12 @@ class SecretNeverLeaksCensusTest {
             MODULE + "api/ApiSecrets.fetch",
             MODULE + "api/ApiSecrets.read",
             MODULE + "api/ApiSecrets.readVariable",
+            MODULE + "api/ApiSecrets.readToken",
+            MODULE + "api/ApiSecrets.adoptLegacyToken",
+            // what a send puts on the wire, made from a map of values: a method that is HANDED the values
+            // (a parameter is not a call the scan can see) still has to come here to use them as a request
+            MODULE + "api/ApiClient.build",
+            MODULE + "api/ApiClient.resolvedUrl",
             // the two readers above them, and what a send resolved
             MODULE + "api/SecretVariables.resolve",
             MODULE + "api/SecretVariables.read",
@@ -213,112 +236,212 @@ class SecretNeverLeaksCensusTest {
             + " to ImportMerge: a credential-named one goes to the keychain, the rest into the plain map";
     private static final String NAMES_ONLY = "reads variable NAMES (keySet, containsKey, size); no value leaves it";
 
+    /** One classified reader: how many call sites of the accessor it holds, and why what they read goes no further. */
+    private record Reader(int sites, String why) {
+    }
+
     /**
-     * {@code Class.method -> Accessor}: every method of the module that
-     * reads a value, and why what it reads goes no further than the
-     * keychain, the wire or the screen of the person whose value it is.
+     * {@code caller -> accessor}: every method of the module that reads a
+     * value, how many times, and why what it reads goes no further than
+     * the keychain, the wire or the screen of the person whose value it is.
+     *
+     * <p>The caller is spelled as the bytecode spells it, from the
+     * module's root: package, class, method and descriptor. The first key
+     * was {@code SecretVariables.resolve}, and a review hid a planted
+     * {@code ui/SecretVariables.resolve} behind the listed {@code api} one,
+     * and noted that a new overload, or a new lambda inside a listed
+     * method, rode the old row. So an overload is its own row, a lambda's
+     * reads count for the method it is written in, and the number of call
+     * sites is part of the row: a new read in a listed method fails until
+     * somebody has looked at where its value goes.
+     *
+     * <p><b>What this scan cannot see, stated:</b> a method that is HANDED
+     * a value. {@code log(Map<String, String> vars)} calls no accessor;
+     * its caller does, and the caller is what fails here (its count
+     * changes, or it is a new row). A value that has already reached a
+     * listed reader can be passed on from there without a new row if the
+     * passing adds no accessor call: the row's reason is a reviewer's
+     * statement about that method's body, and a change to the body is
+     * theirs to read. {@code ApiClient.build} and {@code resolvedUrl},
+     * which turn a map of values into what goes on the wire, are counted
+     * as accessors for that reason. Reflection and a second door to the
+     * keychain are closed outright ({@link #noReflectionAndOneKeychainClass}).
+     * A record's generated {@code toString} prints its components: the
+     * records that carry a value write their own
+     * ({@link #noValueCarrierPrintsItself}; what each prints instead is
+     * {@code SecretVariablesTest.toStringNeverPrintsAValue}).
      */
-    private static final Map<String, String> READERS = new TreeMap<>();
+    private static final Map<String, Reader> READERS = new TreeMap<>();
+
+    private static final String M = "L" + MODULE;
+
+    private static void row(String caller, String accessor, int sites, String why) {
+        READERS.put(caller + " -> " + accessor, new Reader(sites, why));
+    }
+
+    private static final String REQUEST = M + "model/ApiModel$Request;";
+    private static final String ENVIRONMENT = M + "model/ApiModel$Environment;";
+    private static final String RESOLVED = M + "api/SecretVariables$Resolved;";
+    private static final String PENDING = M + "api/SecretVariables$Pending;";
+    private static final String STRING = "Ljava/lang/String;";
+    private static final String KEYRING_READ = "org/netbeans/api/keyring/Keyring.read";
+    private static final String VARIABLES = "model/ApiModel$Environment.variables";
+    private static final String WINDOW = "ui/ApiClientTopComponent.";
 
     static {
         // ---- the keychain's doors ----
-        READERS.put("ApiSecrets.fetch -> Keyring.read",
-                "THE read: the only call to the platform keyring for this studio. Returns to read and"
-                + " readVariable, below");
-        READERS.put("ApiSecrets.read -> ApiSecrets.fetch",
-                "a request's Auth token; refuses an id that names a variable's slot, so it cannot return a"
-                + " secret variable (ApiSecretsTest.theRequestDoorRefusesAVariableSlot)");
-        READERS.put("ApiSecrets.readVariable -> ApiSecrets.fetch",
-                "a secret variable's value; its callers are the three SecretVariables rows below");
-        READERS.put("ApiClientTopComponent.hydrateAuthNow -> ApiSecrets.read",
-                "a request's own Auth token into its Auth field, off the EDT, for the Send or Copy the user"
-                + " asked for. Not a variable: the door refuses a variable's slot");
-        // ---- the three readers of a variable's slot ----
-        READERS.put("SecretVariables.resolve -> ApiSecrets.readVariable",
+        row("api/ApiSecrets.fetch(" + STRING + ")" + STRING, KEYRING_READ, 1,
+                "THE read: the only call to the platform keyring for this studio. Returns to the four doors below");
+        row("api/ApiSecrets.read(" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 1,
+                "what an older release kept under a request's bare id; refuses an id that names a variable's or"
+                + " a workspace's slot, so it cannot return either (ApiSecretsTest)");
+        row("api/ApiSecrets.readVariable(" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 1,
+                "a secret variable's value; its callers are the SecretVariables rows below");
+        row("api/ApiSecrets.readToken(Ljava/io/File;" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 1,
+                "a request's Auth-tab token from THIS workspace folder's own slot; never the bare-id slot");
+        row("api/ApiSecrets.adoptLegacyToken(Ljava/io/File;" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 2,
+                "moves an older release's token to this workspace's slot: reads it, stores it, and reads the copy"
+                + " BACK before the old slot is removed. Keychain to keychain");
+        row(WINDOW + "hydrateAuthNow(" + REQUEST + "Ljava/io/File;)" + STRING, "api/ApiSecrets.readToken", 1,
+                "a request's own token into its own Auth field, off the EDT: the selection, a Copy or Duplicate"
+                + " the user asked for, and a Send after its host question was answered");
+        row(WINDOW + "adoptOlderToken(" + REQUEST + "Ljava/io/File;)" + STRING, "api/ApiSecrets.read", 1,
+                "the bare-id slot, read in this ONE place: a Send the person said yes to"
+                + " (SecretHostQuestionWindowTest.aReusedRequestIdElsewhereIsAskedAndReadsNothing)");
+        row(WINDOW + "adoptOlderToken(" + REQUEST + "Ljava/io/File;)" + STRING, "api/ApiSecrets.adoptLegacyToken", 1,
+                "then the move to this workspace's slot; the returned token is not used here");
+        // ---- the readers of a variable's slot ----
+        row("api/SecretVariables.resolve(" + M + "api/SecretVariables$Snapshot;" + REQUEST + ")" + RESOLVED,
+                "api/ApiSecrets.readVariable", 1,
                 "a send: the values of the secrets this one request names, into Resolved, for this one send");
-        READERS.put("SecretVariables.read -> ApiSecrets.readVariable",
+        row("api/SecretVariables.read(Ljava/io/File;" + STRING + "Ljava/util/List;)Ljava/util/Map;",
+                "api/ApiSecrets.readVariable", 1,
                 "the Variables dialog, when the user asks to SEE values or makes one plain");
-        READERS.put("SecretVariables.store -> ApiSecrets.readVariable",
+        row("api/SecretVariables.store(Ljava/io/File;" + STRING + "Ljava/util/List;)" + PENDING,
+                "api/ApiSecrets.readVariable", 2,
                 "a rename: the value is read to be written under the new name, keychain to keychain; and the"
                 + " value a reused name held, kept in Pending so a refused write can put it back");
-        READERS.put("ApiClientTopComponent.send -> SecretVariables.resolve",
-                "Send, on the send worker, after the host question");
-        READERS.put("ApiClientTopComponent.secretReader -> SecretVariables.read",
+        row("api/SecretVariables.discard(" + PENDING + ")Ljava/util/List;", "api/ApiSecrets.readVariable", 1,
+                "reads a slot back after deleting it, to know the delete took: compared with empty, returned"
+                + " as the NAMES that are gone");
+        row(WINDOW + "send()V", "api/SecretVariables.resolve", 1,
+                "Send, on the send worker, after every refusal that needs no value and after the host question");
+        row(WINDOW + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
                 "the Variables dialog's reader: off the EDT, answered into the dialog's own rows");
         // ---- what a send resolved ----
-        READERS.put("ApiClient.send -> SecretVariables.Resolved.vars",
-                "the send itself: the values go on the wire, to the host the user approved, through a client"
-                + " that follows no redirect");
-        READERS.put("ApiClient.send -> SecretVariables.Resolved.secretValues",
-                "asks only whether the map is empty, to choose the client that follows no redirect");
-        READERS.put("ApiClientTopComponent.send -> SecretVariables.Resolved.vars",
-                "for the credential refusal, the resolved URL (host question, redirect verdict: shown through"
-                + " SecretRedaction.text) and the sender");
-        READERS.put("ApiClientTopComponent.send -> SecretVariables.Resolved.secretValues",
-                "asks only whether the map is empty, before reporting a redirect that was not followed");
-        READERS.put("SecretHosts.refusalAfterKeychain -> SecretVariables.Resolved.vars",
-                "resolves the URL to read its HOST, which is asked about and remembered; the URL is dropped");
-        READERS.put("SecretRedaction.of -> SecretVariables.Resolved.secretValues",
-                "builds the forms to take OUT of any text: this is the redaction");
-        READERS.put("SecretRedaction.wireForms -> SecretVariables.Resolved.secretValues",
+        row("api/ApiClient.follow(" + REQUEST + RESOLVED + ")" + M + "api/ApiClient$Outcome;",
+                "api/SecretVariables$Resolved.vars", 1,
+                "the send itself: the values go on the wire, to the origin the user approved, and on from there"
+                + " only by the redirect rule (RedirectCarriesSecretsTest)");
+        row("api/ApiClient.follow(" + REQUEST + RESOLVED + ")" + M + "api/ApiClient$Outcome;",
+                "api/ApiClient.resolvedUrl", 1, "the URL the first hop dials");
+        row("api/ApiClient.follow(" + REQUEST + RESOLVED + ")" + M + "api/ApiClient$Outcome;",
+                "api/ApiClient.build", 1,
+                "one wire request per hop, to the URL the rule allowed; sent, never kept");
+        row("api/ApiClient.build(" + REQUEST + "Ljava/util/Map;)Ljava/net/http/HttpRequest;",
+                "api/ApiClient.build", 1, "the public door to the same builder, for the first hop's URL");
+        row("api/ApiClient.build(" + REQUEST + "Ljava/util/Map;)Ljava/net/http/HttpRequest;",
+                "api/ApiClient.resolvedUrl", 1, "that URL. Callers of this door are rows themselves");
+        row("api/ApiClient.carriesCredential(" + REQUEST + RESOLVED + STRING + ")Z",
+                "api/SecretVariables$Resolved.secretValues", 1,
+                "asks only whether the map is empty: a request with any secret is not redirected off its origin");
+        row("api/ApiClient.carriesCredential(" + REQUEST + RESOLVED + STRING + ")Z",
+                "api/SecretVariables$Resolved.vars", 1,
+                "resolves each header's NAME, to ask whether the name says credential; returns a boolean");
+        row(WINDOW + "send()V", "api/SecretVariables$Resolved.vars", 1,
+                "for the credential refusal (a boolean and fixed words come back) and nothing else: the sender"
+                + " takes the Resolved itself");
+        row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/SecretVariables$Resolved.vars", 1,
+                "resolves the URL as it will be dialled, to compare its ORIGIN with the one that was approved");
+        row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/ApiClient.resolvedUrl", 1,
+                "that URL: read for its origin and dropped. A mismatch is refused in fixed words, and the origin"
+                + " a value made is neither shown nor stored (SecretHostQuestionWindowTest.aValueThatMovesTheHostIsRefused)");
+        row("ui/SecretHosts.refusalBeforeKeychain(" + M + "ui/SecretHosts$Asker;)" + STRING,
+                "api/ApiClient.resolvedUrl", 1,
+                "the URL with a stand-in letter for every secret: no value has been read yet. Its origin is what"
+                + " the question shows");
+        row("api/SecretRedaction.of(" + RESOLVED + REQUEST + ")" + M + "api/SecretRedaction;",
+                "api/SecretVariables$Resolved.secretValues", 1,
+                "builds what to take OUT of any text: this is the redaction");
+        row("api/SecretRedaction.wireForms(" + REQUEST + RESOLVED + "Ljava/util/Map;)V",
+                "api/SecretVariables$Resolved.secretValues", 1,
                 "the secrets' names, to find the request fields that used one");
-        READERS.put("SecretRedaction.wireForms -> SecretVariables.Resolved.vars",
+        row("api/SecretRedaction.wireForms(" + REQUEST + RESOLVED + "Ljava/util/Map;)V",
+                "api/SecretVariables$Resolved.vars", 1,
                 "resolves each field as it went on the wire, to take that text out of what Explain is given");
+        row("api/SecretRedaction.tokenForms(" + REQUEST + RESOLVED + "Ljava/util/Map;)V",
+                "api/SecretVariables$Resolved.secretValues", 1,
+                "asks whether the Auth field named a secret variable (then wireForms has it already)");
+        row("api/SecretRedaction.tokenForms(" + REQUEST + RESOLVED + "Ljava/util/Map;)V",
+                "api/SecretVariables$Resolved.vars", 1,
+                "resolves a typed Auth-tab token as it went on the wire, to take it out of what Explain is given");
         // ---- an edit on its way to the keychain ----
-        READERS.put("SecretVariables.store -> SecretVariables.Op.value",
-                "writes it to the keychain; the only reader of an Op's value");
-        READERS.put("SecretVariables.undo -> SecretVariables.Pending.overwritten",
+        row("api/SecretVariables.store(Ljava/io/File;" + STRING + "Ljava/util/List;)" + PENDING,
+                "api/SecretVariables$Op.value", 3,
+                "writes it to the keychain; twice more it only asks whether there is one. The only reader of an"
+                + " Op's value");
+        row("api/SecretVariables.undo(" + PENDING + ")V", "api/SecretVariables$Pending.overwritten", 1,
                 "puts a value back in the keychain slot it came from");
-        READERS.put("SecretVariables.storedAnyway -> SecretVariables.Pending.overwritten",
+        row("api/SecretVariables.storedAnyway(" + PENDING + "Z)Ljava/util/List;",
+                "api/SecretVariables$Pending.overwritten", 1,
                 "reads the NAMES (keySet) for the words a not-written edit says");
-        READERS.put("VariableEdits.plan -> VariableEdits.Row.value",
+        row("api/VariableEdits.plan(" + ENVIRONMENT + "Ljava/util/List;)" + M + "api/VariableEdits$Plan;",
+                "api/VariableEdits$Row.value", 10,
                 "the dialog's OK: a secret row's value becomes an Op for the keychain, a plain row's goes into"
                 + " the plain map, by the user's own tick");
-        READERS.put("VariableEdits.plan -> VariableEdits.Row.loaded",
+        row("api/VariableEdits.plan(" + ENVIRONMENT + "Ljava/util/List;)" + M + "api/VariableEdits$Plan;",
+                "api/VariableEdits$Row.loaded", 1,
                 "compares with what the keychain held, to skip a save of an unchanged value");
-        READERS.put("VariableEdits.apply -> VariableEdits.Plan.plain",
+        row("api/VariableEdits.apply(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", "api/VariableEdits$Plan.plain", 1,
                 "the plain variables into the model; a value is in this map only because the user made it plain");
-        READERS.put("VariablesPanel.unmark -> VariableEdits.Row.value",
+        row("ui/VariablesPanel.unmark(" + M + "api/VariableEdits$Row;)V", "api/VariableEdits$Row.value", 1,
                 "Secret unticked on a row whose value is already on screen or was typed: it stays in the row");
-        READERS.put("VariablesTableModel.getValueAt -> VariableEdits.Row.value",
+        row("ui/VariablesTableModel.getValueAt(II)Ljava/lang/Object;", "api/VariableEdits$Row.value", 2,
                 "the dialog's Value cell: a secret's is drawn masked unless the user chose Show secret values");
-        READERS.put("VariablesTableModel.reveal -> VariableEdits.Row.value",
+        row("ui/VariablesTableModel.reveal(Ljava/util/Map;)V", "api/VariableEdits$Row.value", 1,
                 "Show secret values: keeps a value the user typed rather than overwrite it with the keychain's");
         // ---- an import on its way to the keychain ----
-        READERS.put("ApiClientTopComponent.applyEnvironmentImport -> PostmanCodec.ImportedEnvironment.values",
+        row(WINDOW + "applyEnvironmentImport(" + M + "api/PostmanCodec$ImportedEnvironment;)V",
+                "api/PostmanCodec$ImportedEnvironment.values", 2,
                 "hands a Postman environment's values to ImportMerge (credential-named and marked ones go to"
                 + " the keychain), and asks which names those are to refuse a read-only workspace");
-        READERS.put("ApiClientTopComponent.importPostman -> PostmanCodec.Imported.variables", TO_MERGE);
-        READERS.put("ApiClientTopComponent.applyHttpImport -> HttpFileCodec.Imported.variables", TO_MERGE);
-        READERS.put("ApiClientTopComponent.importInsomnia -> InsomniaCodec.Imported.variables", TO_MERGE);
-        READERS.put("ApiClientTopComponent.importOpenApi -> OpenApiCodec.Imported.variables", TO_MERGE);
+        row(WINDOW + "importPostman()V", "api/PostmanCodec$Imported.variables", 1, TO_MERGE);
+        row(WINDOW + "applyHttpImport(Ljava/io/File;" + M + "api/HttpFileCodec$Imported;)V",
+                "api/HttpFileCodec$Imported.variables", 1, TO_MERGE);
+        row(WINDOW + "importInsomnia()V", "api/InsomniaCodec$Imported.variables", 1, TO_MERGE);
+        row(WINDOW + "importOpenApi()V", "api/OpenApiCodec$Imported.variables", 1, TO_MERGE);
         // ---- an environment's plain variables ----
-        READERS.put("WorkspaceIO.toJson -> ApiModel.Environment.variables",
+        row("api/WorkspaceIO.toJson(" + M + "model/ApiModel$Workspace;)" + STRING, VARIABLES, 1,
                 "writes the PLAIN variables to the committable file, which is what plain means; probed above"
                 + " for the two markers");
-        READERS.put("WorkspaceIO.environment -> ApiModel.Environment.variables",
-                "parse: fills the plain map from the file");
-        READERS.put("ApiModel.Workspace.starter -> ApiModel.Environment.variables",
-                "the starter workspace: puts its sample base_url");
-        READERS.put("SecretVariables.Snapshot.of -> ApiModel.Environment.variables",
-                "copies the plain variables for a worker thread, leaving out any name that is a secret");
-        READERS.put("SecretVariables.plainCredentials -> ApiModel.Environment.variables", NAMES_ONLY);
-        READERS.put("VariableEdits.rows -> ApiModel.Environment.variables",
+        row("api/WorkspaceIO.environment(Lorg/json/JSONObject;)" + ENVIRONMENT, VARIABLES, 2,
+                "parse: fills the plain map from the file, and asks of each listed secret whether a plain"
+                + " variable has its name (containsKey)");
+        row("model/ApiModel$Workspace.starter(" + STRING + STRING + STRING + ")" + M + "model/ApiModel$Workspace;",
+                VARIABLES, 1, "the starter workspace: puts its sample base_url");
+        row("api/SecretVariables$Snapshot.of(Ljava/io/File;" + ENVIRONMENT + ")" + M + "api/SecretVariables$Snapshot;",
+                VARIABLES, 1, "copies the plain variables for a worker thread, leaving out any name that is a secret");
+        row("api/SecretVariables.plainCredentials(" + M + "model/ApiModel$Workspace;)Ljava/util/List;",
+                VARIABLES, 1, NAMES_ONLY);
+        row("api/VariableEdits.rows(" + ENVIRONMENT + ")Ljava/util/List;", VARIABLES, 1,
                 "the Variables dialog's rows: the plain variables, which the file already shows");
-        READERS.put("VariableEdits.apply -> ApiModel.Environment.variables",
+        row("api/VariableEdits.apply(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 2,
                 "the dialog's OK: replaces the plain map");
-        READERS.put("ImportMerge.place -> ApiModel.Environment.variables",
+        row("api/ImportMerge.place(" + ENVIRONMENT + "Ljava/util/Map;Ljava/util/Set;ZZLjava/util/List;)"
+                + M + "api/ImportMerge$Outcome;", VARIABLES, 3,
                 "an import's PLAIN variables into the plain map; the credential-named ones were routed to"
                 + " secretValues first and never reach this put");
-        READERS.put("ImportMerge.disputed -> ApiModel.Environment.variables",
+        row("api/ImportMerge.disputed(" + ENVIRONMENT + "Ljava/util/Map;)Ljava/util/List;", VARIABLES, 1,
                 "compares an imported plain value with the one already there; returns the NAMES that differ");
-        READERS.put("BaseUrlOffer.hasBaseUrl -> ApiModel.Environment.variables", NAMES_ONLY);
-        READERS.put("BaseUrlOffer.keyFor -> ApiModel.Environment.variables", NAMES_ONLY);
-        READERS.put("ApiClientTopComponent.applyOffer -> ApiModel.Environment.variables",
+        row("api/BaseUrlOffer.hasBaseUrl(" + ENVIRONMENT + ")Z", VARIABLES, 1, NAMES_ONLY);
+        row("api/BaseUrlOffer.keyFor(" + ENVIRONMENT + ")" + STRING, VARIABLES, 1, NAMES_ONLY);
+        row(WINDOW + "applyOffer(" + M + "api/BaseUrlOffer$Offer;)V", VARIABLES, 2,
                 "puts a running dev server's URL under base_url; reads no value");
-        READERS.put("ApiClientTopComponent.deleteEnvironment -> ApiModel.Environment.variables",
-                "counts them for the delete confirmation");
-        READERS.put("ApiClientTopComponent.editPlainCredentials -> ApiModel.Environment.variables", NAMES_ONLY);
+        row(WINDOW + "applyVariableEdits(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 1,
+                "asks of each name that becomes a secret whether it HAD a plain value (blank or not), to say"
+                + " that the file's history may hold it; the value goes into nothing");
+        row(WINDOW + "deleteEnvironment()V", VARIABLES, 1, "counts them for the delete confirmation");
+        row(WINDOW + "editPlainCredentials()V", VARIABLES, 1, NAMES_ONLY);
     }
 
     private boolean was;
@@ -386,7 +509,7 @@ class SecretNeverLeaksCensusTest {
         VariableEdits.Plan plan = VariableEdits.plan(env, rows);
         VariableEdits.apply(env, plan);
         StoredSecrets.written(dir, env.id, plan.ops());
-        StoredSecrets.allow(dir, env.id, "api_key", "127.0.0.1:" + server.getAddress().getPort());
+        StoredSecrets.allow(dir, env.id, "api_key", "http://127.0.0.1:" + server.getAddress().getPort());
 
         // 3. a real send, and the history row the window records for it
         Resolved resolved = SecretVariables.resolve(Snapshot.of(dir, env), r);
@@ -528,10 +651,13 @@ class SecretNeverLeaksCensusTest {
                 ("deploy:" + IMPORTED).getBytes(StandardCharsets.UTF_8));
         assertThat(f.response().body()).as("the echo really carried the base64 credential").contains(wire);
         assertThat(ResponseDisclosure.body("POST", f.request().url, f.disclosable()))
+                .as("by default: the request as written, the status, header names").contains("{{base_url}}/pets?key=…")
+                .doesNotContain("Body:").doesNotContain(wire);
+        assertThat(ResponseDisclosure.included("POST", f.request().url, f.disclosable()))
                 .contains("{{api_key}}").contains("{{client_secret}}").contains("Basic deploy:{{api_key}}")
                 .doesNotContain(wire);
-        assertThat(PersonalState.read(dir, SecretLedger.STUDIO)).as("the ledger: names and hosts")
-                .contains("api_key").contains("client_secret").contains("127.0.0.1:");
+        assertThat(PersonalState.read(dir, SecretLedger.STUDIO)).as("the ledger: names and origins")
+                .contains("api_key").contains("client_secret").contains("http://127.0.0.1:");
     }
 
     @Test
@@ -565,117 +691,133 @@ class SecretNeverLeaksCensusTest {
 
     // ---- population 2: every method that reads a value, off the compiled classes ----
 
-    private static final Pattern INSTRUCTION = Pattern.compile(
-            "^\\s*\\d+: (invoke\\w+|getfield|getstatic)\\s+#\\d+(?:,\\s*\\d+)?\\s+// (Method|InterfaceMethod|Field) (\\S+?):(\\S+)$");
-    /** A method reference ({@code Resolved::vars}) is a constant, not an instruction in the caller's code. */
-    private static final Pattern HANDLE = Pattern.compile(
-            "^\\s*#\\d+ = MethodHandle\\s+\\d+:#\\d+\\s+// REF_(\\w+) (\\S+?):(\\S+)$");
-    private static final Pattern LAMBDA = Pattern.compile("^lambda\\$(.+)\\$\\d+$");
-
-    private static String simple(String internalName) {
-        return internalName.substring(internalName.lastIndexOf('/') + 1).replace('$', '.');
-    }
-
-    /** The method a lambda's body was written in: {@code lambda$send$12} is {@code send}. */
-    private static String enclosing(String method) {
-        Matcher lambda = LAMBDA.matcher(method);
-        String name = lambda.matches() ? lambda.group(1) : method;
-        return name.equals("static") ? "<clinit>" : name.equals("new") ? "<init>" : name;
-    }
-
     /**
-     * {@code Class.method -> Accessor} for every use of an accessor in the
-     * class files under {@code root}. A class's reads of its OWN fields are
-     * not rows (a record's accessor, equals and hashCode all read them);
-     * its calls to its own accessor methods are.
+     * Everything {@link ValueReaders} finds under {@code root}, one line
+     * each: {@code caller -> accessor xN}, {@code reflection: …},
+     * {@code keyring: …}. What a probe prints.
      */
     static Set<String> readersIn(Path root) throws IOException {
-        ToolProvider javap = ToolProvider.findFirst("javap").orElseThrow(
-                () -> new AssertionError("no javap: this census needs a JDK, not a JRE"));
-        Set<String> rows = new TreeSet<>();
-        List<Path> classFiles;
-        // root is a classes directory: a class's name is its path from there
-        try (Stream<Path> walk = Files.walk(root.resolve(MODULE))) {
-            classFiles = walk.filter(p -> p.toString().endsWith(".class")).sorted().toList();
+        return ValueReaders.scan(root, ACCESSORS).lines();
+    }
+
+    private static ValueReaders.Scan built;
+
+    /** The module as it was built: scanned once, because the scan runs javap over every class. */
+    private static synchronized ValueReaders.Scan built() throws IOException {
+        if (built == null) {
+            built = ValueReaders.scan(CLASSES, ACCESSORS);
         }
-        assertThat(classFiles).as("compiled classes under " + root.toAbsolutePath()).hasSizeGreaterThan(50);
-        for (Path file : classFiles) {
-            String owner = root.relativize(file).toString().replace(File.separatorChar, '/').replace(".class", "");
-            StringWriter out = new StringWriter();
-            StringWriter err = new StringWriter();
-            int exit = javap.run(new PrintWriter(out), new PrintWriter(err), "-p", "-c", "-v", file.toString());
-            assertThat(exit).as("javap " + file + ": " + err).isZero();
-            String[] lines = out.toString().split("\\R");
-            String method = null;
-            for (int i = 0; i < lines.length; i++) {
-                String line = lines[i];
-                if (line.startsWith("  ") && !line.startsWith("   ") && i + 1 < lines.length
-                        && lines[i + 1].startsWith("    descriptor: (")) {
-                    int paren = line.indexOf('(');
-                    if (paren < 0) {
-                        method = "<clinit>";
-                    } else {
-                        String head = line.substring(0, paren).trim();
-                        String name = head.substring(head.lastIndexOf(' ') + 1);
-                        method = name.contains(".") ? "<init>" : name;
-                    }
-                    continue;
-                }
-                String reference;
-                String caller;
-                boolean field;
-                Matcher instruction = INSTRUCTION.matcher(line);
-                Matcher handle = HANDLE.matcher(line);
-                if (instruction.matches()) {
-                    reference = instruction.group(3);
-                    caller = enclosing(String.valueOf(method));
-                    field = instruction.group(2).equals("Field");
-                } else if (handle.matches()) {
-                    reference = handle.group(2);
-                    caller = "(method reference)";
-                    field = handle.group(1).startsWith("get");
-                } else {
-                    continue;
-                }
-                String full = reference.contains(".") ? reference : owner + "." + reference;
-                String target = full.substring(0, full.lastIndexOf('.'));
-                if (!ACCESSORS.contains(full) || (field && target.equals(owner))) {
-                    continue;
-                }
-                rows.add(simple(owner) + "." + caller + " -> " + simple(target)
-                        + "." + full.substring(full.lastIndexOf('.') + 1));
-            }
-        }
-        return rows;
+        return built;
     }
 
     @Test
-    @DisplayName("every method in the module that reads a secret's value, by its bytecode, is a row in the ledger with its reason")
+    @DisplayName("every method in the module that reads a secret's value, by its bytecode, is a row in the ledger with its reason and its number of call sites")
     void everyReaderOfAValueIsKnown() throws Exception {
-        Set<String> found = readersIn(CLASSES);
+        Map<String, Integer> found = built().rows();
 
-        assertThat(found).as("the scan reads bytecode at all: the door, the send, a field read and a lambda's body")
-                .contains("ApiSecrets.fetch -> Keyring.read",
-                        "ApiClientTopComponent.send -> SecretVariables.resolve",
-                        "VariableEdits.plan -> VariableEdits.Row.value",
-                        "ApiClientTopComponent.secretReader -> SecretVariables.read");
-        Set<String> unlisted = new TreeSet<>(found);
+        assertThat(found.keySet()).as("the scan reads bytecode at all: the door, the send, a field read and a lambda's body")
+                .contains("api/ApiSecrets.fetch(Ljava/lang/String;)Ljava/lang/String; -> org/netbeans/api/keyring/Keyring.read",
+                        "ui/ApiClientTopComponent.send()V -> api/SecretVariables.resolve",
+                        "api/VariableEdits.plan(L" + MODULE + "model/ApiModel$Environment;Ljava/util/List;)L"
+                                + MODULE + "api/VariableEdits$Plan; -> api/VariableEdits$Row.value",
+                        "ui/ApiClientTopComponent.secretReader(L" + MODULE
+                                + "model/ApiModel$Environment;)Ljava/util/function/BiConsumer; -> api/SecretVariables.read");
+        Set<String> unlisted = new TreeSet<>(found.keySet());
         unlisted.removeAll(READERS.keySet());
         assertThat(unlisted).as("a method that reads a secret variable's value (or an environment's variables) is"
                 + " not in READERS. Decide where what it reads can go, then add the row with that reason")
                 .isEmpty();
         Set<String> stale = new TreeSet<>(READERS.keySet());
-        stale.removeAll(found);
+        stale.removeAll(found.keySet());
         assertThat(stale).as("in READERS, but no longer in the bytecode: remove the row").isEmpty();
-        READERS.forEach((row, reason) -> assertThat(reason).as(row).hasSizeGreaterThan(20));
+        READERS.forEach((row, reader) -> {
+            assertThat(reader.why()).as(row).hasSizeGreaterThan(20);
+            assertThat(found.get(row)).as("call sites of the accessor in " + row + " (its lambdas included)."
+                    + " A listed method gained or lost a read: look at where the new one's value goes, then"
+                    + " change the count").isEqualTo(reader.sites());
+        });
     }
 
     @Test
-    @DisplayName("the scan sees what the first census missed: a class that reads a secret through the public keychain door, and a method reference")
+    @DisplayName("no class of the module looks a member up by name, and only ApiSecrets mentions the platform keyring")
+    void noReflectionAndOneKeychainClass() throws Exception {
+        ValueReaders.Scan scan = built();
+
+        assertThat(scan.reflection()).as("a reflective lookup names its target in a string, and a string is what"
+                + " the readers census cannot follow: getMethod(\"vars\") reads a secret with no call the scan"
+                + " sees. This module has none. If one is ever needed it gets a row here with its reason, and"
+                + " one that names a value accessor is never that row").isEmpty();
+        assertThat(scan.keyring()).as("the platform keyring, as a type or as a string that spells its package:"
+                + " ApiSecrets is the one door, and its readers are rows above").containsExactly("api/ApiSecrets");
+    }
+
+    @Test
+    @DisplayName("a record that carries a value does not print it: every record among the accessors' owners writes its own toString")
+    void noValueCarrierPrintsItself() throws Exception {
+        int records = 0;
+        for (String accessor : ACCESSORS) {
+            String owner = accessor.substring(0, accessor.lastIndexOf('.'));
+            if (!owner.startsWith(MODULE)) {
+                continue;
+            }
+            Class<?> c = Class.forName(owner.replace('/', '.'), false, getClass().getClassLoader());
+            if (c.isRecord()) {
+                records++;
+                // the generated one prints every component; a "+ pending" in a log line would be a value in a log
+                assertThat(c.getDeclaredMethod("toString").getDeclaringClass()).as(c.getName()).isEqualTo(c);
+            }
+        }
+        assertThat(records).as("the carriers were found: Resolved, Op, Pending, Plan, the imports").isGreaterThanOrEqualTo(8);
+    }
+
+    // ---- the plants: what two reviews wrote to get past this census ----
+
+    /** Compiles {@code sources} (file name to text) against the module and lays them over a copy of its classes. */
+    private static Path planted(Path out, Map<String, String> sources) throws IOException {
+        Path pkg = Files.createDirectories(out.resolve("src").resolve(MODULE + "ui"));
+        List<String> arguments = new ArrayList<>(List.of("-proc:none", "-cp",
+                System.getProperty("java.class.path"), "-d", Files.createDirectories(out.resolve("classes")).toString()));
+        for (Map.Entry<String, String> source : sources.entrySet()) {
+            Files.writeString(pkg.resolve(source.getKey()), source.getValue(), StandardCharsets.UTF_8);
+            arguments.add(pkg.resolve(source.getKey()).toString());
+        }
+        javax.tools.JavaCompiler javac = javax.tools.ToolProvider.getSystemJavaCompiler();
+        assertThat(javac).as("a JDK").isNotNull();
+        StringWriter said = new StringWriter();
+        java.io.OutputStream sink = new java.io.OutputStream() {
+            @Override
+            public void write(int b) {
+                said.write(b);
+            }
+        };
+        int exit = javac.run(null, sink, sink, arguments.toArray(String[]::new));
+        assertThat(exit).as("the plants compile: " + said).isZero();
+        // enough class files for the scan's own floor: the module's, with the plants among them
+        Path merged = out.resolve("merged");
+        for (Path from : List.of(CLASSES, out.resolve("classes"))) {
+            try (Stream<Path> walk = Files.walk(from.resolve(MODULE))) {
+                for (Path p : (Iterable<Path>) walk.filter(q -> q.toString().endsWith(".class"))::iterator) {
+                    Path to = merged.resolve(from.relativize(p).toString());
+                    Files.createDirectories(to.getParent());
+                    Files.copy(p, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+        return merged;
+    }
+
+    /** What the planted classes ADD to everything the scan finds. */
+    private static Set<String> addedBy(Path merged) throws IOException {
+        Set<String> added = new TreeSet<>(readersIn(merged));
+        added.removeAll(built().lines());
+        return added;
+    }
+
+    @Test
+    @DisplayName("the scan sees what the first census missed: a class that reads a secret through the public keychain door, a method reference, a lambda")
     void theScanSeesADebugDump(@TempDir Path out) throws Exception {
-        // the review's probe, compiled here: a new class nobody listed
-        Path pkg = Files.createDirectories(out.resolve("src").resolve("org/nmox/studio/apiclient/ui"));
-        Files.writeString(pkg.resolve("DebugDump.java"), String.join("\n",
+        // the first review's probe, compiled here: a new class nobody listed
+        Path merged = planted(out, Map.of("DebugDump.java", String.join("\n",
                 "package org.nmox.studio.apiclient.ui;",
                 "import org.nmox.studio.apiclient.api.ApiSecrets;",
                 "import org.nmox.studio.apiclient.api.SecretVariables;",
@@ -691,43 +833,88 @@ class SecretNeverLeaksCensusTest {
                 "        return SecretVariables.Resolved::vars;",
                 "    }",
                 "    static Runnable inALambda(SecretVariables.Resolved r, StringBuilder into) {",
-                "        return () -> into.append(r.secretValues());",
+                "        return () -> into.append(r.secretValues()).append(r.secretValues().size());",
                 "    }",
-                "}"), StandardCharsets.UTF_8);
-        Path classes = Files.createDirectories(out.resolve("classes"));
-        javax.tools.JavaCompiler javac = javax.tools.ToolProvider.getSystemJavaCompiler();
-        assertThat(javac).as("a JDK").isNotNull();
-        StringWriter said = new StringWriter();
-        int exit = javac.run(null, new java.io.OutputStream() {
-            @Override
-            public void write(int b) {
-                said.write(b);
-            }
-        }, new java.io.OutputStream() {
-            @Override
-            public void write(int b) {
-                said.write(b);
-            }
-        }, "-proc:none", "-cp", System.getProperty("java.class.path"), "-d", classes.toString(),
-                pkg.resolve("DebugDump.java").toString());
-        assertThat(exit).as("the probe compiles: " + said).isZero();
-        // enough class files for the scan's own floor: the module's, beside the probe
-        Path merged = Files.createDirectories(out.resolve("merged").resolve(MODULE));
-        try (Stream<Path> walk = Files.walk(CLASSES.resolve(MODULE))) {
-            for (Path p : (Iterable<Path>) walk.filter(q -> q.toString().endsWith(".class"))::iterator) {
-                Path to = merged.resolve(CLASSES.resolve(MODULE).relativize(p).toString());
-                Files.createDirectories(to.getParent());
-                Files.copy(p, to);
-            }
-        }
-        Files.copy(classes.resolve(MODULE).resolve("ui/DebugDump.class"), merged.resolve("ui/DebugDump.class"));
+                "}")));
 
-        Set<String> unlisted = new TreeSet<>(readersIn(out.resolve("merged")));
-        unlisted.removeAll(READERS.keySet());
+        assertThat(addedBy(merged)).containsExactly(
+                "ui/DebugDump.byReference()Ljava/util/function/Function; -> api/SecretVariables$Resolved.vars x1",
+                "ui/DebugDump.everything(Ljava/io/File;Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;"
+                        + " -> api/ApiSecrets.read x1",
+                // the lambda's two reads, counted for the method the lambda is written in
+                "ui/DebugDump.inALambda(" + M + "api/SecretVariables$Resolved;Ljava/lang/StringBuilder;)"
+                        + "Ljava/lang/Runnable; -> api/SecretVariables$Resolved.secretValues x2");
+    }
 
-        assertThat(unlisted).containsExactly(
-                "DebugDump.(method reference) -> SecretVariables.Resolved.vars",
-                "DebugDump.everything -> ApiSecrets.read",
-                "DebugDump.inALambda -> SecretVariables.Resolved.secretValues");
+    @Test
+    @DisplayName("the second review's four plants are all caught: the same simple name in another package, getMethod(\"vars\"), the keyring by reflection, and values handed over as a parameter")
+    void theScanSeesTheSecondReviewsPlants(@TempDir Path out) throws Exception {
+        Map<String, String> sources = new LinkedHashMap<>();
+        // 4: the same class name and method name as a listed row, in another package
+        sources.put("SecretVariables.java", String.join("\n",
+                "package org.nmox.studio.apiclient.ui;",
+                "final class SecretVariables {",
+                "    static String resolve(String slot) {",
+                "        String v = org.nmox.studio.apiclient.api.ApiSecrets.readVariable(slot);",
+                "        java.util.logging.Logger.getLogger(\"dump\").info(v);",
+                "        return v;",
+                "    }",
+                "}"));
+        sources.put("DebugDump2.java", String.join("\n",
+                "package org.nmox.studio.apiclient.ui;",
+                "import org.nmox.studio.apiclient.api.ApiClient;",
+                "import org.nmox.studio.apiclient.model.ApiModel.Request;",
+                "final class DebugDump2 {",
+                // 1: the values arrive as a parameter, which is what every ApiClient helper takes
+                "    static void logUrl(Request r, java.util.Map<String, String> vars) {",
+                "        java.util.logging.Logger.getLogger(\"dump\").info(ApiClient.resolvedUrl(r, vars)",
+                "                + \" \" + ApiClient.build(r, vars).headers());",
+                "    }",
+                // 2: an accessor named in a string
+                "    static Object byReflection(Object resolved) throws Exception {",
+                "        return resolved.getClass().getMethod(\"vars\").invoke(resolved);",
+                "    }",
+                // 3: the platform keyring, never named as a type
+                "    static String keyringDirect(String slot) throws Exception {",
+                "        return new String((char[]) Class.forName(\"org.netbeans.api.keyring.Keyring\")",
+                "                .getMethod(\"read\", String.class).invoke(null, \"nmox.api.\" + slot));",
+                "    }",
+                "}"));
+        // the stated limit, with the thing that closes it in practice: a method that is only HANDED a map
+        // calls no accessor, and whoever hands it one does
+        sources.put("OnlyHanded.java", String.join("\n",
+                "package org.nmox.studio.apiclient.ui;",
+                "final class OnlyHanded {",
+                "    static void log(java.util.Map<String, String> vars) {",
+                "        java.util.logging.Logger.getLogger(\"dump\").info(String.valueOf(vars));",
+                "    }",
+                "    static void handsItOver(org.nmox.studio.apiclient.api.SecretVariables.Resolved resolved) {",
+                "        log(resolved.vars());",
+                "    }",
+                "}"));
+
+        Set<String> added = addedBy(planted(out, sources));
+
+        assertThat(added).as("4: its own row, by its package").contains(
+                "ui/SecretVariables.resolve(Ljava/lang/String;)Ljava/lang/String; -> api/ApiSecrets.readVariable x1");
+        assertThat(READERS).as("and the listed row it hid behind is another key")
+                .containsKey("api/SecretVariables.resolve(" + M + "api/SecretVariables$Snapshot;" + M
+                        + "model/ApiModel$Request;)" + M + "api/SecretVariables$Resolved; -> api/ApiSecrets.readVariable");
+        assertThat(added).as("2: a lookup by name").contains(
+                "reflection: ui/DebugDump2.byReflection(Ljava/lang/Object;)Ljava/lang/Object; -> java/lang/Class.getMethod",
+                "reflection: ui/DebugDump2.byReflection(Ljava/lang/Object;)Ljava/lang/Object;"
+                        + " -> java/lang/reflect/Method.invoke");
+        assertThat(added).as("3: the keyring's package in a string, and the lookups that use it").contains(
+                "keyring: ui/DebugDump2",
+                "reflection: ui/DebugDump2.keyringDirect(Ljava/lang/String;)Ljava/lang/String; -> java/lang/Class.forName",
+                "reflection: ui/DebugDump2.keyringDirect(Ljava/lang/String;)Ljava/lang/String; -> java/lang/Class.getMethod");
+        assertThat(added).as("1: handed its values, it still has to make a request of them").contains(
+                "ui/DebugDump2.logUrl(" + M + "model/ApiModel$Request;Ljava/util/Map;)V -> api/ApiClient.build x1",
+                "ui/DebugDump2.logUrl(" + M + "model/ApiModel$Request;Ljava/util/Map;)V -> api/ApiClient.resolvedUrl x1");
+        assertThat(added).as("the limit: log(Map) itself is no row. The method that hands it the map is")
+                .contains("ui/OnlyHanded.handsItOver(" + M + "api/SecretVariables$Resolved;)V"
+                        + " -> api/SecretVariables$Resolved.vars x1")
+                .noneMatch(line -> line.startsWith("ui/OnlyHanded.log("));
+        assertThat(added).as("and nothing else").hasSize(10);
     }
 }

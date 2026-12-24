@@ -75,7 +75,7 @@ variable: its value goes to your OS keychain, and the committable
    shows them masked, with a **Secret** checkbox on each row. Read the
    report before you commit the file. The first time a request would
    send a secret variable to a host, API Studio asks whether it belongs
-   there, and remembers the answer for that host.
+   there, and remembers a yes for that host.
 
 6. **Look at the Tests tab.** Postman's stock checks — the status code
    is N, the response time is below N, a header is present, the body

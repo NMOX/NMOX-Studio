@@ -44,8 +44,8 @@ web.
    **Bí mật** trên một hàng và giá trị của nó chuyển vào chùm khóa, còn
    `.nmoxapi.json` chỉ giữ tên. Lần đầu một yêu cầu sắp gửi biến bí mật đến
    một máy chủ, Studio API hỏi xem đó có đúng là nơi dành cho nó không và ghi
-   nhớ câu trả lời; và một yêu cầu mang biến như vậy không tự đi theo chuyển
-   hướng sang địa chỉ khác.
+   nhớ câu trả lời đồng ý; và một yêu cầu mang biến như vậy không tự đi theo
+   chuyển hướng sang trang khác.
 
 6. **Nhập những gì bạn đã có.** Nút **Nhập…** đọc một lệnh curl được dán vào
    (“Copy as cURL” của devtools trình duyệt), một tệp yêu cầu `.http`/`.rest`,
@@ -55,12 +55,15 @@ web.
    đi theo chiều ngược lại: đúng lệnh mà Gửi sẽ chạy, nằm sẵn trong khay nhớ tạm.
 
 7. **Hỏi KVASIR về một phản hồi bất thường.** Khi một lần gửi trả về kết quả
-   sai, nhấn **Giải thích…**. Trước tiên một hộp thoại đồng ý cho bạn biết đúng
-   những gì sẽ rời máy — phương thức, URL với *giá trị* truy vấn đã che, trạng
-   thái, các tiêu đề an toàn (tiêu đề chứa thông tin xác thực đã bị loại bỏ và
-   được đếm), và một phần thân có giới hạn — và không có gì được gửi cho tới khi
-   bạn đồng ý. Từ chối thì chẳng có gì chạy; đồng ý thì lời giải thích mở ra
-   thành một cuộc hội thoại để bạn hỏi tiếp.
+   sai, nhấn **Giải thích…**. Trước tiên một hộp thoại đồng ý cho bạn biết
+   đúng những gì sẽ rời máy — phương thức, URL với *giá trị* truy vấn đã che,
+   trạng thái, các tiêu đề an toàn (tiêu đề chứa thông tin xác thực đã bị loại
+   bỏ và được đếm), và một phần thân có giới hạn — và không có gì được gửi cho
+   tới khi bạn đồng ý. Từ chối thì chẳng có gì chạy; đồng ý thì lời giải thích
+   mở ra thành một cuộc hội thoại để bạn hỏi tiếp. Khi yêu cầu đã dùng một
+   biến bí mật, giá trị các tiêu đề và phần thân của phản hồi được để lại, trừ
+   khi bạn chọn **Đính kèm phản hồi…**, khi đó bạn sẽ thấy trước đúng văn bản
+   sẽ gửi.
 
 ## Bạn vừa học được gì
 

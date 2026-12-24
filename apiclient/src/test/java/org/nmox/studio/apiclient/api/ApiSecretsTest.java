@@ -80,6 +80,84 @@ class ApiSecretsTest {
         assertThat(ApiSecrets.readVariable(slot)).isEmpty();
     }
 
+    // ---- a request's token, per workspace folder (3.14) ----
+
+    @Test
+    @DisplayName("a request's token is kept per workspace folder: the same request id in another folder is another slot, and neither is the bare id")
+    void aTokenIsKeptPerFolder(@org.junit.jupiter.api.io.TempDir java.io.File mine,
+            @org.junit.jupiter.api.io.TempDir java.io.File theirs) {
+        ApiSecrets.saveToken(mine, "req-1", "my-token");
+        try {
+            assertThat(ApiSecrets.readToken(mine, "req-1")).isEqualTo("my-token");
+            assertThat(ApiSecrets.readToken(theirs, "req-1"))
+                    .as("a file elsewhere that reuses the id reads nothing of mine").isEmpty();
+            assertThat(ApiSecrets.read("req-1")).as("and the bare-id slot was not written").isEmpty();
+            assertThat(ApiSecrets.tokenSlot(mine, "req-1")).isNotEqualTo(ApiSecrets.tokenSlot(theirs, "req-1"))
+                    .startsWith(ApiSecrets.REQUEST).endsWith(".req-1")
+                    .contains(org.nmox.studio.core.util.PersonalState.key(mine));
+
+            ApiSecrets.saveToken(mine, "req-1", "");
+            assertThat(ApiSecrets.readToken(mine, "req-1")).as("a blank save is a delete").isEmpty();
+            ApiSecrets.saveToken(mine, "req-1", "again");
+            ApiSecrets.deleteToken(mine, "req-1");
+            assertThat(ApiSecrets.readToken(mine, "req-1")).isEmpty();
+        } finally {
+            ApiSecrets.deleteToken(mine, "req-1");
+        }
+    }
+
+    @Test
+    @DisplayName("a request id that spells a workspace's slot gets nothing through the bare-id door: a shared file cannot name its way into one")
+    void theBareIdDoorRefusesAWorkspaceSlot(@org.junit.jupiter.api.io.TempDir java.io.File mine) {
+        ApiSecrets.saveToken(mine, "req-1", "my-token");
+        try {
+            // what a hostile .nmoxapi.json would put in "id" to read my token through the legacy door
+            String forged = ApiSecrets.tokenSlot(mine, "req-1");
+            assertThat(ApiSecrets.read(forged)).isEmpty();
+            ApiSecrets.save(forged, "overwritten");
+            ApiSecrets.delete(forged);
+            assertThat(ApiSecrets.readToken(mine, "req-1")).isEqualTo("my-token");
+            // nor through the per-folder doors of another folder, or its own
+            assertThat(ApiSecrets.readToken(mine, forged)).isEmpty();
+            assertThat(ApiSecrets.adoptLegacyToken(mine, forged)).isEmpty();
+            assertThat(ApiSecrets.readToken(mine, ApiSecrets.VARIABLE + "x.y.z")).isEmpty();
+        } finally {
+            ApiSecrets.deleteToken(mine, "req-1");
+        }
+    }
+
+    @Test
+    @DisplayName("an older release's token is adopted: copied to this folder's slot, and the bare-id slot emptied once the copy reads back")
+    void anOlderTokenIsAdopted(@org.junit.jupiter.api.io.TempDir java.io.File mine) {
+        ApiSecrets.save("req-1", "legacy-token");
+        try {
+            assertThat(ApiSecrets.readToken(mine, "req-1")).as("not before it is adopted").isEmpty();
+
+            assertThat(ApiSecrets.adoptLegacyToken(mine, "req-1")).isEqualTo("legacy-token");
+
+            assertThat(ApiSecrets.readToken(mine, "req-1")).isEqualTo("legacy-token");
+            assertThat(ApiSecrets.read("req-1")).as("the old slot is gone").isEmpty();
+            assertThat(ApiSecrets.adoptLegacyToken(mine, "req-1")).as("nothing left to adopt").isEmpty();
+            assertThat(ApiSecrets.readToken(mine, "req-1")).as("and that changed nothing").isEqualTo("legacy-token");
+            assertThat(ApiSecrets.adoptLegacyToken(mine, null)).isEmpty();
+        } finally {
+            ApiSecrets.deleteToken(mine, "req-1");
+        }
+    }
+
+    @Test
+    @DisplayName("a request id read from a file that spells a keychain slot is minted again at parse: neither var. nor req.")
+    void aForgedRequestIdIsReminted() {
+        for (String forged : new String[] {ApiSecrets.REQUEST + "abc.def", ApiSecrets.VARIABLE + "abc.env.api_key"}) {
+            String json = "{\"version\": " + WorkspaceIO.FORMAT_VERSION + ", \"collections\": [{\"name\": \"C\","
+                    + " \"requests\": [{\"id\": \"" + forged + "\", \"name\": \"R\", \"method\": \"GET\","
+                    + " \"url\": \"https://api.example.com/\"}]}], \"environments\": []}";
+            String id = WorkspaceIO.fromJson(json).collections.get(0).requests.get(0).id;
+            assertThat(id).as(forged).isNotEqualTo(forged).doesNotStartWith(ApiSecrets.REQUEST)
+                    .doesNotStartWith(ApiSecrets.VARIABLE).isNotBlank();
+        }
+    }
+
     @Test
     @DisplayName("null request ids are ignored everywhere, never a crash")
     void nullIdsSafe() {

@@ -79,7 +79,7 @@ el `.nmoxapi.json` versionable solo conserva el nombre.
    **Variables…** las muestra enmascaradas, con una casilla **Secreta** en
    cada fila. Lee el informe antes de versionar el archivo. La primera vez
    que una petición vaya a enviar una variable secreta a un host, Estudio de
-   API pregunta si ese es su sitio, y recuerda la respuesta para ese host.
+   API pregunta si ese es su sitio, y recuerda un sí para ese host.
 
 6. **Mira la pestaña Tests.** Las comprobaciones predefinidas de Postman
    (el código de estado es N, el tiempo de respuesta está por debajo de

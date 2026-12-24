@@ -83,7 +83,7 @@ lang nito ang nananatili sa `.nmoxapi.json` na maaaring i-commit.
    na **Sikreto** sa bawat hilera. Basahin ang ulat bago mo i-commit ang
    file. Sa unang pagkakataong magpapadala ang isang kahilingan ng sikretong
    variable sa isang host, itinatanong ng Studio ng API kung doon nga ito
-   nararapat, at tinatandaan ang sagot para sa host na iyon.
+   nararapat, at tinatandaan ang oo para sa host na iyon.
 
 6. **Tingnan ang tab na Mga Test.** Ang mga nakahandang check ng
    Postman — ang status code ay N, mas mababa sa N ang response time, may

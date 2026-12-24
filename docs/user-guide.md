@@ -1692,29 +1692,73 @@ project folder on this machine, so a second checkout of the same
 repository asks for the value again; and a workspace that has a secret
 variable opens read-only in releases before this one.
 
-**A secret goes only where you said it may.** `.nmoxapi.json` is a
+**A secret goes only to hosts you agreed to.** `.nmoxapi.json` is a
 shared file, so a request can arrive in an import or a teammate's commit
 and name a secret you already hold. The first time a request would send
-a secret variable to a host (`host:port`, read from the URL after its
-variables are filled in), API Studio stops and asks, naming the
-variable, the host, and the hosts it has been sent to before. **Don't
-Send** is the default; **Send to** *host* remembers that host for that
-secret on this machine. A request that carries a secret variable does
-not follow a redirect on its own: the 3xx comes back, and the status
-line says where the server pointed. The order of an edit is keychain
-first, then the file, and nothing leaves the keychain until the file is
-written: if `.nmoxapi.json` changed on disk or cannot be written, the
-status line says the edit was not written and where each value is. A
+a secret to a host, API Studio stops and asks, naming the secret, the
+host, and the hosts it has been sent to before. A host here is the
+scheme, the name and the port together (`https://api.example.com:443`),
+read from the URL after its plain variables are filled in, whatever the
+path: a yes to `https` is not a yes to plain `http` on the same name,
+and plain `http` to anything but this machine adds a line saying the
+secret would travel unencrypted. **Don't Send** is the default; **Send
+to** *host* remembers that host for that secret on this machine, and a
+no is not remembered. What is remembered belongs to the project folder,
+so when a secret that has been somewhere is asked about for a new host,
+the question adds: if this is a different project in the same folder,
+choose **Don't Send**. A secret variable cannot supply the scheme, the
+host or the port: where a request goes is shown and remembered, so it
+cannot be secret, and such a request is refused before the keychain is
+read.
+
+**The Auth tab's token is asked about the same way.** A Bearer token or
+Basic password typed on the Auth tab is kept in the keychain for this
+request in this project folder, and the first time it would go to a host
+the same question is asked, before the keychain is read at Send. A token
+saved by an earlier version was kept under the request's id alone: it is
+moved to this folder's entry after your first yes, and a second checkout
+of the same repository has to be given the token again.
+
+**Redirects follow one rule, for every request.** A redirect to the same
+host (same scheme, name and port) is followed, up to five in a row, and
+the status line says how many. A redirect to another site is followed
+only when the request carries nothing that could be a credential: no
+secret variable, no Auth-tab token, no header or query parameter whose
+name says credential (`Authorization`, `Cookie`, `X-Api-Key`, `token`),
+and, for a 307 or 308, no body. A redirect from `https` to plain `http` is
+never followed. Where one is not followed, the 3xx itself comes back and
+the status line says where the server pointed.
+
+**An edit to a secret is keychain first, then the file,** and nothing
+leaves the keychain until the file is written: if `.nmoxapi.json`
+changed on disk or cannot be written, the status line says the edit was
+not written and where each value is. The one exception is the first
+secret of an environment: until the file is written nothing in it names
+that environment's keychain entries, so a value set in an edit that was
+not written is taken back out, and the notice says to set it again. A
 workspace that is read-only here (a merge conflict in the file, a file
 from a newer version) refuses a secret edit or an import that brings
 secrets, in words, before anything is dropped. A name that leaves the
 file (another branch, a teammate's removal) keeps its keychain value for
-thirty days, so switching back does not lose it. A server that echoes a
-secret back shows it in the response, as any client would; **Explain…**
-is different: what it sends has the secret taken out in every form it
-was sent in (as typed, percent-encoded, JSON-escaped, base64, the whole
-`Basic …` token), and when a secret is shorter than eight characters or
-the response is not text, it sends no headers and no body and says why.
+thirty days, so switching back does not lose it. Ticking **Secret** on a
+variable whose value was already in the file takes the value out of the
+file, not out of its past: the notice says the old value stays in the
+file's history if it was ever committed, and that the credential should
+then be replaced at its provider.
+
+**Explain… and a secret.** A server that echoes a secret back shows it
+in the response, as any client would. What **Explain…** sends to the AI
+service is another matter, and a server can send a secret back in a form
+nothing can recognise. So when the request used a secret variable,
+Explain by default sends no response header values and no body: only
+the method, the URL as written with its values masked, the status, and
+the names of the response headers. **Include the Response…** is the
+other choice, never the default: it shows the exact text that would be
+sent, with the known forms of the request's secrets taken out (as typed,
+percent- and form-encoded and decoded, JSON- and HTML-escaped, base64,
+the whole `Basic …` token), and the rest is yours to read; only from
+that view can it be sent. It is not offered when a secret is shorter
+than eight characters or the response is not text.
 
 And when a `.http` file from your repo is already open in the editor,
 right-click it → **Open in API Studio** — it lands as a collection
@@ -1738,7 +1782,8 @@ When a response is wrong and you don't know why, **Explain with
 KVASIR…** sends a redacted picture of it — method, URL with query
 values masked, status, headers with credential headers dropped and
 counted, capped body — to the same AI that explains rack failures,
-after a consent dialog that quotes exactly that list. It opens as a
+after a consent dialog that quotes exactly that list (a request that
+used a secret variable sends less by default: see above). It opens as a
 conversation, so you can ask follow-ups. Switching projects clears the
 armed response first: Explain can never disclose another project's
 traffic.

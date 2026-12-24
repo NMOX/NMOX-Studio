@@ -71,7 +71,7 @@ bí mật: giá trị của nó vào chùm khóa của hệ thống, và `.nmoxa
    **Biến…** hiển thị chúng ở dạng che, với ô đánh dấu **Bí mật** trên mỗi
    hàng. Hãy đọc báo cáo trước khi đưa tệp vào kho. Lần đầu một yêu cầu sắp
    gửi biến bí mật đến một máy chủ, Studio API hỏi xem đó có đúng là nơi dành
-   cho nó không, và ghi nhớ câu trả lời cho máy chủ đó.
+   cho nó không, và ghi nhớ câu trả lời đồng ý cho máy chủ đó.
 
 6. **Nhìn thẻ Kiểm thử.** Các phép kiểm tra có sẵn của Postman — mã trạng
    thái là N, thời gian phản hồi dưới N, có một tiêu đề, nội dung chứa một

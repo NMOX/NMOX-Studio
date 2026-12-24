@@ -80,8 +80,8 @@ le `.nmoxapi.json` versionnable ne garde que son nom.
    liste aussi. **Variables…** les montre masquées, avec une case
    **Secrète** sur chaque ligne. Lisez le rapport avant de versionner le
    fichier. La première fois qu’une requête enverrait une variable secrète à
-   un hôte, Studio d’API demande si c’est bien sa destination, et retient la
-   réponse pour cet hôte.
+   un hôte, Studio d’API demande si c’est bien sa destination, et retient un
+   oui pour cet hôte.
 
 6. **Regardez l’onglet Tests.** Les vérifications prédéfinies de
    Postman — le code de statut vaut N, le temps de réponse est inférieur

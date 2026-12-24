@@ -79,7 +79,7 @@ variável secreta: o valor vai para o chaveiro do seu sistema, e o
    cada uma mascarada, com uma caixa **Secreta** em cada linha. Leia o
    relatório antes de versionar o arquivo. Na primeira vez que uma
    requisição for enviar uma variável secreta a um host, o Estúdio de API
-   pergunta se é ali o lugar dela, e lembra a resposta para esse host.
+   pergunta se é ali o lugar dela, e lembra um sim para esse host.
 
 6. **Olhe a aba Testes.** As verificações prontas do Postman — o código de
    status é N, o tempo de resposta está abaixo de N, um cabeçalho está

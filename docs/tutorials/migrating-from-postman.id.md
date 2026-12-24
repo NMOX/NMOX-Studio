@@ -73,7 +73,7 @@ Anda, dan `.nmoxapi.json` yang bisa dikomit hanya menyimpan namanya.
    setiap baris. Baca laporan itu sebelum Anda mengomit berkasnya. Saat sebuah
    permintaan untuk pertama kalinya akan mengirim variabel rahasia ke suatu
    host, Studio API bertanya apakah memang ke sana tempatnya, lalu mengingat
-   jawabannya untuk host itu.
+   jawaban ya untuk host itu.
 
 6. **Lihat tab Pengujian.** Pemeriksaan bawaan Postman — kode status adalah N,
    waktu tanggapan di bawah N, sebuah tajuk ada, badan memuat sebuah string —

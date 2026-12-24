@@ -47,8 +47,8 @@ Bienvenida.
    **Variables…**, marca **Secreta** en una fila y su valor pasa al llavero,
    mientras `.nmoxapi.json` solo conserva el nombre. La primera vez que una
    petición vaya a enviar una variable secreta a un host, Estudio de API
-   pregunta si ese es su sitio y recuerda la respuesta; y una petición que
-   lleva una no sigue por sí sola una redirección a otra dirección.
+   pregunta si ese es su sitio y recuerda un sí; y una petición que lleva
+   una no sigue por sí sola una redirección a otro sitio.
 
 6. **Importa lo que ya tienes.** El botón **Importar…** lee un comando
    curl pegado («Copy as cURL» de las devtools del navegador), un archivo
@@ -63,10 +63,12 @@ Bienvenida.
    mal, pulsa **Explicar…**. Primero, un diálogo de consentimiento te dice
    exactamente qué saldría de tu máquina —el método, la URL con los
    *valores* de la consulta enmascarados, el estado, las cabeceras seguras
-   (las de credenciales ya eliminadas y contadas) y un cuerpo acotado— y
-   no se envía nada hasta que lo digas. Si rechazas, no se ejecuta nada;
-   si aceptas, la explicación se abre como una conversación en la que
-   puedes seguir preguntando.
+   (las de credenciales ya eliminadas y contadas) y un cuerpo acotado— y no
+   se envía nada hasta que lo digas. Si rechazas, no se ejecuta nada; si
+   aceptas, la explicación se abre como una conversación en la que puedes
+   seguir preguntando. Si la petición usó una variable secreta, los valores
+   de las cabeceras y el cuerpo de la respuesta se quedan fuera, salvo que
+   elijas **Incluir la respuesta…**, que te enseña antes el texto exacto.
 
 ## Lo que acabas de aprender
 

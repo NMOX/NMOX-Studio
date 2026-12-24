@@ -77,7 +77,7 @@ pęku kluczy systemu, a wersjonowany `.nmoxapi.json` zachowuje tylko nazwę.
    z polem wyboru **Tajna** w każdym wierszu. Przeczytaj raport, zanim
    wrzucisz plik do repozytorium. Gdy żądanie po raz pierwszy miałoby wysłać
    tajną zmienną do jakiegoś hosta, Studio API pyta, czy to dla niej
-   właściwe miejsce, i zapamiętuje odpowiedź dla tego hosta.
+   właściwe miejsce, i zapamiętuje odpowiedź „tak” dla tego hosta.
 
 6. **Zajrzyj na kartę Testy.** Gotowe sprawdzenia Postmana — kod statusu
    to N, czas odpowiedzi jest poniżej N, nagłówek jest obecny, treść

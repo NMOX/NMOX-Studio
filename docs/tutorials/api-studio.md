@@ -43,8 +43,8 @@ every response is graded against the web's security-header standards.
    **Secret** on a row and its value moves to the keychain, while
    `.nmoxapi.json` keeps the name only. The first time a request would
    send a secret variable to a host, API Studio asks whether it belongs
-   there and remembers the answer; and a request that carries one does
-   not follow a redirect to another address on its own.
+   there and remembers a yes; and a request that carries one does not
+   follow a redirect to another site on its own.
 
 6. **Import what you already have.** The **Import…** button reads a
    pasted curl command (browser devtools' "Copy as cURL"), a
@@ -60,7 +60,10 @@ every response is graded against the web's security-header standards.
    *values* masked, status, safe headers (credential headers already
    dropped and counted), and a capped body — and nothing is sent until
    you say so. Decline and nothing runs; accept and the explanation
-   opens as a conversation you can ask follow-ups in.
+   opens as a conversation you can ask follow-ups in. When the request
+   used a secret variable, the response's header values and its body
+   stay out unless you choose **Include the Response…**, which shows
+   you the exact text first.
 
 ## What you just learned
 

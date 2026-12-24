@@ -84,7 +84,7 @@ Namen.
    Kontrollkästchen **Geheim** in jeder Zeile. Lesen Sie den Bericht, bevor
    Sie die Datei einchecken. Wenn eine Anfrage eine geheime Variable zum
    ersten Mal an einen Host senden würde, fragt API-Studio, ob sie dorthin
-   gehört, und merkt sich die Antwort für diesen Host.
+   gehört, und merkt sich ein Ja für diesen Host.
 
 6. **Sehen Sie sich den Tab Tests an.** Die vorgefertigten Prüfungen von
    Postman — der Statuscode ist N, die Antwortzeit liegt unter N, ein

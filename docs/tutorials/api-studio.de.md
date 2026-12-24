@@ -49,9 +49,9 @@ Willkommensseite.
    den Haken bei **Geheim**, dann wandert ihr Wert in den Schlüsselbund, und
    `.nmoxapi.json` behält nur den Namen. Wenn eine Anfrage eine geheime
    Variable zum ersten Mal an einen Host senden würde, fragt API-Studio, ob
-   sie dorthin gehört, und merkt sich die Antwort; und eine Anfrage, die
-   eine solche Variable trägt, folgt einer Weiterleitung an eine andere
-   Adresse nicht von selbst.
+   sie dorthin gehört, und merkt sich ein Ja; und eine Anfrage, die eine
+   solche Variable trägt, folgt einer Weiterleitung zu einer anderen Website
+   nicht von selbst.
 
 6. **Importieren Sie, was Sie schon haben.** Der Knopf **Importieren…**
    liest einen eingefügten curl-Befehl („Copy as cURL“ aus den DevTools des
@@ -63,13 +63,16 @@ Willkommensseite.
    ausführen würde, in Ihrer Zwischenablage.
 
 7. **Fragen Sie KVASIR zu einer schlechten Antwort.** Kommt eine Sendung
-   falsch zurück, drücken Sie **Erklären…**. Ein
-   Einwilligungsdialog sagt Ihnen zuerst genau, was Ihren Rechner verlassen
-   würde — Methode, URL mit maskierten Query-*Werten*, Status, unbedenkliche
-   Header (Header mit Zugangsdaten bereits entfernt und gezählt) und einen
-   begrenzten Body —, und nichts wird gesendet, bevor Sie zustimmen. Lehnen
-   Sie ab, läuft nichts; stimmen Sie zu, öffnet sich die Erklärung als
-   Gespräch, in dem Sie nachfragen können.
+   falsch zurück, drücken Sie **Erklären…**. Ein Einwilligungsdialog sagt
+   Ihnen zuerst genau, was Ihren Rechner verlassen würde — Methode, URL mit
+   maskierten Query-*Werten*, Status, unbedenkliche Header (Header mit
+   Zugangsdaten bereits entfernt und gezählt) und einen begrenzten Body —,
+   und nichts wird gesendet, bevor Sie zustimmen. Lehnen Sie ab, läuft
+   nichts; stimmen Sie zu, öffnet sich die Erklärung als Gespräch, in dem
+   Sie nachfragen können. Hat die Anfrage eine geheime Variable verwendet,
+   bleiben die Header-Werte und der Body der Antwort draußen, es sei denn,
+   Sie wählen **Antwort einbeziehen…**; dann sehen Sie zuerst den genauen
+   Text.
 
 ## Was Sie gerade gelernt haben
 

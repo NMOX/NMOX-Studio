@@ -49,9 +49,9 @@ Maligayang Pagdating.
    halaga nito sa keychain, habang pangalan lang ang itinatago ng
    `.nmoxapi.json`. Sa unang pagkakataong magpapadala ang isang kahilingan
    ng sikretong variable sa isang host, itinatanong ng Studio ng API kung
-   doon nga ito nararapat, at tinatandaan ang sagot; at ang kahilingang may
+   doon nga ito nararapat, at tinatandaan ang oo; at ang kahilingang may
    dalang ganitong variable ay hindi kusang sumusunod sa redirect papunta sa
-   ibang address.
+   ibang site.
 
 6. **I-import ang mga bagay na mayroon mo.** Binabasa ng pindutang
    **Mag-import…** ang idinikit na curl command (“Copy as cURL” ng browser
@@ -62,14 +62,17 @@ Maligayang Pagdating.
    ang **Kopyahin ang curl**: ang eksaktong command na pinapatakbo ng
    Ipadala, sa iyong clipboard.
 
-7. **Tanungin ang KVASIR tungkol sa maling response.** Kapag maling
-   bumalik ang isang padala, pindutin ang **Ipaliwanag…**. Muna, sinasabi
-   ng dialog ng pahintulot ang eksaktong umaalis sa iyong makina — method,
-   URL na nakatago ang mga *halaga* ng query, status, mga ligtas na header
-   (ang mga header ng credential ay inalis na at binilang), at body na may
-   hangganan — at walang ipinapadala hanggang pumayag mo. Tumanggi, at
-   walang tumatakbo; pumayag, at bumubukas ang paliwanag bilang usapan kung
-   saan maaari kang magtanong ng mga karugtong.
+7. **Tanungin ang KVASIR tungkol sa maling response.** Kapag maling bumalik
+   ang isang padala, pindutin ang **Ipaliwanag…**. Muna, sinasabi ng dialog
+   ng pahintulot ang eksaktong umaalis sa iyong makina — method, URL na
+   nakatago ang mga *halaga* ng query, status, mga ligtas na header (ang mga
+   header ng credential ay inalis na at binilang), at body na may hangganan
+   — at walang ipinapadala hanggang pumayag mo. Tumanggi, at walang
+   tumatakbo; pumayag, at bumubukas ang paliwanag bilang usapan kung saan
+   maaari kang magtanong ng mga karugtong. Kapag gumamit ang kahilingan ng
+   sikretong variable, hindi kasama ang mga halaga ng header at ang body ng
+   response, maliban kung piliin mo ang **Isama ang Tugon…**, na ipinapakita
+   muna sa iyo ang eksaktong teksto.
 
 ## Ang iyong natutunan
 

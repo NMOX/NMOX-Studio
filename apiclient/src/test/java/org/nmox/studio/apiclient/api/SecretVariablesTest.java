@@ -164,6 +164,52 @@ class SecretVariablesTest {
     }
 
     @Test
+    @DisplayName("two secrets that swap names swap where they have been too: each keeps its own approvals, and a refused write puts both back")
+    void aSwapSwapsWhereEachHasBeen(@TempDir File dir) {
+        Environment e = env("Local", "a", "b");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("a", "was-a"), Op.save("b", "was-b")));
+        StoredSecrets.allow(dir, e.id, "a", "https://a.example.com:443");
+        StoredSecrets.allow(dir, e.id, "b", "https://b.example.com:443");
+        List<Op> swap = List.of(Op.move("a", "b"), Op.move("b", "a"));
+
+        // refused first: the names in the file did not change, so nothing else may have
+        SecretVariables.Pending refused = SecretVariables.store(dir, e.id, swap);
+        SecretVariables.undo(refused);
+        assertThat(stored(dir, e, "a")).isEqualTo("was-a");
+        assertThat(stored(dir, e, "b")).isEqualTo("was-b");
+        assertThat(StoredSecrets.hosts(dir, e.id, "a")).containsExactly("https://a.example.com:443");
+        assertThat(StoredSecrets.hosts(dir, e.id, "b")).containsExactly("https://b.example.com:443");
+
+        StoredSecrets.written(dir, e.id, swap);
+
+        assertThat(stored(dir, e, "a")).isEqualTo("was-b");
+        assertThat(stored(dir, e, "b")).isEqualTo("was-a");
+        // applied one after the other, both ended with a's approvals: the value that was b's
+        // could then go to a.example.com without a question
+        assertThat(StoredSecrets.hosts(dir, e.id, "a")).as("the value that was b's, and where b had been")
+                .containsExactly("https://b.example.com:443");
+        assertThat(StoredSecrets.hosts(dir, e.id, "b")).containsExactly("https://a.example.com:443");
+    }
+
+    @Test
+    @DisplayName("discard takes back what a store put in the keychain and the ledger, and names what is gone")
+    void discardTakesTheStoreBack(@TempDir File dir) {
+        Environment e = env("Local", "api_key", "token");
+
+        SecretVariables.Pending pending = SecretVariables.store(dir, e.id,
+                List.of(Op.save("api_key", "first-value"), Op.save("token", "second-value")));
+        assertThat(stored(dir, e, "api_key")).isEqualTo("first-value");
+        assertThat(SecretLedger.defined(dir, e.id)).containsExactlyInAnyOrder("api_key", "token");
+
+        assertThat(SecretVariables.discard(pending)).containsExactlyInAnyOrder("api_key", "token");
+
+        assertThat(stored(dir, e, "api_key")).isEmpty();
+        assertThat(stored(dir, e, "token")).isEmpty();
+        assertThat(SecretLedger.defined(dir, e.id)).as("and the ledger no longer says this machine holds them")
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("saving a blank value is a delete: 'no value on this machine' has one spelling")
     void blankSaveClears(@TempDir File dir) {
         Environment e = env("Local", "k");
@@ -260,14 +306,14 @@ class SecretVariablesTest {
     void renameKeepsTheOldNameUntilTheWrite(@TempDir File dir) {
         Environment e = env("Local", "key");
         StoredSecrets.written(dir, e.id, List.of(Op.save("key", "v")));
-        StoredSecrets.allow(dir, e.id, "key", "api.example.com:443");
+        StoredSecrets.allow(dir, e.id, "key", "https://api.example.com:443");
 
         SecretVariables.Pending pending = SecretVariables.store(dir, e.id, List.of(Op.move("key", "api_key")));
 
         assertThat(stored(dir, e, "key")).as("still there: the file still names it").isEqualTo("v");
         assertThat(stored(dir, e, "api_key")).isEqualTo("v");
         assertThat(StoredSecrets.hosts(dir, e.id, "api_key")).as("where it has been goes with it")
-                .containsExactly("api.example.com:443");
+                .containsExactly("https://api.example.com:443");
         SecretVariables.finish(pending);
         assertThat(stored(dir, e, "key")).isEmpty();
         assertThat(StoredSecrets.hosts(dir, e.id, "key")).isEmpty();

@@ -44,8 +44,8 @@ dimiliki alat lain — setiap tanggapan dinilai terhadap standar tajuk keamanan 
    pindah ke gantungan kunci, sementara `.nmoxapi.json` hanya menyimpan namanya.
    Saat sebuah permintaan untuk pertama kalinya akan mengirim variabel rahasia
    ke suatu host, Studio API bertanya apakah memang ke sana tempatnya, lalu
-   mengingat jawabannya; dan permintaan yang membawa variabel seperti itu tidak
-   mengikuti pengalihan ke alamat lain dengan sendirinya.
+   mengingat jawaban ya; dan permintaan yang membawa variabel seperti itu tidak
+   mengikuti pengalihan ke situs lain dengan sendirinya.
 
 6. **Impor yang sudah Anda punya.** Tombol **Impor…** membaca perintah curl yang
    ditempel (“Copy as cURL” dari devtools peramban), berkas permintaan
@@ -55,13 +55,16 @@ dimiliki alat lain — setiap tanggapan dinilai terhadap standar tajuk keamanan 
    kerja Anda. **Salin curl** berjalan ke arah sebaliknya: perintah persis yang
    akan dijalankan Kirim, di papan klip Anda.
 
-7. **Tanyakan tanggapan yang buruk kepada KVASIR.** Ketika sebuah pengiriman kembali
-   dengan hasil yang salah, tekan **Jelaskan…**. Dialog persetujuan lebih
-   dulu memberi tahu persis apa yang akan meninggalkan mesin Anda — metode, URL
-   dengan *nilai* kueri disamarkan, status, tajuk yang aman (tajuk kredensial
-   sudah dibuang dan dihitung), dan badan yang dibatasi — dan tidak ada yang dikirim
-   sampai Anda setuju. Tolak, dan tidak ada yang berjalan; setujui, dan
-   penjelasannya terbuka sebagai percakapan tempat Anda bisa bertanya lanjutan.
+7. **Tanyakan tanggapan yang buruk kepada KVASIR.** Ketika sebuah pengiriman
+   kembali dengan hasil yang salah, tekan **Jelaskan…**. Dialog persetujuan
+   lebih dulu memberi tahu persis apa yang akan meninggalkan mesin Anda —
+   metode, URL dengan *nilai* kueri disamarkan, status, tajuk yang aman (tajuk
+   kredensial sudah dibuang dan dihitung), dan badan yang dibatasi — dan tidak
+   ada yang dikirim sampai Anda setuju. Tolak, dan tidak ada yang berjalan;
+   setujui, dan penjelasannya terbuka sebagai percakapan tempat Anda bisa
+   bertanya lanjutan. Jika permintaan memakai variabel rahasia, nilai tajuk dan
+   badan tanggapan tidak ikut dikirim, kecuali Anda memilih
+   **Sertakan Respons…**, yang lebih dulu memperlihatkan teks persisnya.
 
 ## Yang baru saja Anda pelajari
 
