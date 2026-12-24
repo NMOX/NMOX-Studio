@@ -18,7 +18,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class NewerVersionReadOnlyTest {
 
-    private static final String V2 = "{\"version\":2,\"collections\":[{\"name\":\"Payments\",\"requests\":[{\"id\":\"r1\","
+    /** One above what this build reads: 2 until secret variables took it, so never a literal again. */
+    private static final int NEWER = WorkspaceIO.FORMAT_VERSION + 1;
+
+    private static final String V2 = "{\"version\":" + NEWER + ",\"collections\":[{\"name\":\"Payments\",\"requests\":[{\"id\":\"r1\","
             + "\"name\":\"List\",\"method\":\"GET\",\"url\":\"/x\",\"authType\":\"NONE\","
             + "\"description\":\"teammate’s notes\",\"retries\":3}]}],\"environments\":[]}";
 
@@ -39,11 +42,11 @@ class NewerVersionReadOnlyTest {
     @DisplayName("this build's own version, and a file with none, stay writable")
     void ownVersionIsWritable(@TempDir File dir) throws Exception {
         File f = new File(dir, WorkspaceIO.FILENAME);
-        Files.writeString(f.toPath(), V2.replace("\"version\":2", "\"version\":" + WorkspaceIO.FORMAT_VERSION),
+        Files.writeString(f.toPath(), V2.replace("\"version\":" + NEWER, "\"version\":" + WorkspaceIO.FORMAT_VERSION),
                 StandardCharsets.UTF_8);
         assertThat(WorkspaceIO.loadGuarded(dir).readOnly()).isFalse();
 
-        Files.writeString(f.toPath(), V2.replace("\"version\":2,", ""), StandardCharsets.UTF_8);
+        Files.writeString(f.toPath(), V2.replace("\"version\":" + NEWER + ",", ""), StandardCharsets.UTF_8);
         assertThat(WorkspaceIO.loadGuarded(dir).readOnly()).isFalse();
     }
 }

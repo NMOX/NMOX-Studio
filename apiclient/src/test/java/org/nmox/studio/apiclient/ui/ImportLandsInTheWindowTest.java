@@ -42,14 +42,19 @@ class ImportLandsInTheWindowTest {
     @TempDir
     Path personal;
 
+    private boolean keyringWas;
+
     @BeforeEach
     void personalStateInTemp() {
         PersonalState.setBaseForTest(personal);
+        // an import can store a secret variable now: never in the OS keychain
+        keyringWas = org.nmox.studio.apiclient.api.MemoryKeyring.force();
     }
 
     @AfterEach
     void restore() {
         PersonalState.setBaseForTest(null);
+        org.nmox.studio.apiclient.api.MemoryKeyring.restore(keyringWas);
     }
 
     private static Object field(Object target, String name) throws Exception {
@@ -158,8 +163,22 @@ class ImportLandsInTheWindowTest {
         assertThat(reports.get(0).get(0)).isEqualTo("Imported \"Pet API\": 1 request, 2 variables into Pet API.");
         assertThat(reports.get(0).get(1)).as("where the variables went leads")
                 .startsWith("\"Local\" already gives a different value to: base_url.");
-        assertThat(reports.get(0).get(2)).startsWith("Imported as plain text into .nmoxapi.json, a file you may commit: api_key.");
+        assertThat(reports.get(0).get(2)).as("3.14.0 said: imported as plain text, a variable has no keychain slot")
+                .isEqualTo("Stored as secret variables: api_key. Their values are in this machine's keychain,"
+                        + " not in .nmoxapi.json. The file records the names only: each teammate sets their own"
+                        + " in Variables…");
         assertThat(reports.get(0).get(3)).isEqualTo("List: pre-request script not run — the Postman sandbox does not run here.");
+
+        // and it is so: the model holds the name, the keychain the value
+        Workspace w = (Workspace) field(window, "workspace");
+        org.nmox.studio.apiclient.model.ApiModel.Environment pet = w.active();
+        assertThat(pet.variables).containsOnlyKeys("base_url");
+        assertThat(pet.secrets).containsExactly("api_key");
+        Field saves = ApiClientTopComponent.class.getDeclaredField("SAVES");
+        saves.setAccessible(true);
+        ((org.nmox.studio.core.util.SaveLane) saves.get(null)).flush(5, java.util.concurrent.TimeUnit.SECONDS);
+        assertThat(org.nmox.studio.apiclient.api.SecretVariables.read(dir, pet.id, List.of("api_key")))
+                .containsEntry("api_key", "k");
     }
 
     @Test

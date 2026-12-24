@@ -2579,7 +2579,32 @@ public final class ApiClientTopComponent extends TopComponent {
 
     /** Shows the plain-credentials notice; a field so a headless test can read what was said. */
     java.util.function.BiConsumer<String, String> credentialsNotice =
-            (title, detail) -> balloon(title, detail, false, e -> editEnvironment());
+            (title, detail) -> balloon(title, detail, false, e -> editPlainCredentials());
+
+    /**
+     * EDT, on the notice's click: the Variables dialog of an environment
+     * that HAS such a variable, the active one first. The dialog's title
+     * names the environment, so opening another than the selector shows is
+     * said, not sprung.
+     */
+    private void editPlainCredentials() {
+        Environment active = workspace.active();
+        java.util.List<Environment> order = new java.util.ArrayList<>();
+        if (active != null) {
+            order.add(active);
+        }
+        order.addAll(workspace.environments);
+        for (Environment env : order) {
+            for (String name : env.variables.keySet()) {
+                if (!env.secrets.contains(name)
+                        && org.nmox.studio.apiclient.api.CredentialNames.looksLikeCredential(name)) {
+                    editVariables(env);
+                    return;
+                }
+            }
+        }
+        editEnvironment(); // they were dealt with meanwhile: the door still opens
+    }
 
     /**
      * Off-EDT keychain reconciliation for a freshly loaded workspace

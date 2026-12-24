@@ -121,8 +121,10 @@ class PostmanImportTellsTheTruthTest {
     }
 
     @Test
-    @DisplayName("collection variables named like credentials import, and are named as now living in a committable file")
-    void credentialNamedCollectionVariablesAreNamed() {
+    @DisplayName("collection variables named like credentials are stored as SECRET variables: named in the file, their values not in it")
+    void credentialNamedCollectionVariablesBecomeSecrets() {
+        // 3.14.0 could only import these as plain text and say so: "a
+        // variable has no keychain slot". It has one now.
         var got = PostmanCodec.parse(collection("""
                 "variable":[{"key":"baseUrl","value":"https://api.example.com"},
                             {"key":"api_key","value":"k-123"},
@@ -130,23 +132,41 @@ class PostmanImportTellsTheTruthTest {
                             {"key":"author","value":"ada"}],""", get("A", "")));
         assertThat(got.variables()).as("nothing is withheld: the requests that use them must still work")
                 .containsEntry("api_key", "k-123").containsEntry("authToken", "t-456");
-        assertThat(got.notes()).containsExactly("Imported as plain text into .nmoxapi.json, a file you may commit:"
-                + " api_key, authToken. These names look like credentials, and a variable has no keychain slot"
-                + " — keep a real secret in a request's Auth field, or keep this file out of version control.");
+        assertThat(got.notes()).as("where they go is the merge's to say").isEmpty();
+
+        ApiModel.Workspace w = new ApiModel.Workspace();
+        ImportMerge.Outcome merged = ImportMerge.variables(w, got.name(), got.variables());
+        assertThat(merged.target().variables).as("the plain ones, and only those")
+                .containsOnlyKeys("baseUrl", "author");
+        assertThat(merged.target().secrets).containsExactly("api_key", "authToken");
+        assertThat(merged.secretValues()).as("what the window hands to the keychain")
+                .containsEntry("api_key", "k-123").containsEntry("authToken", "t-456").hasSize(2);
+        assertThat(merged.notes()).contains("Stored as secret variables: api_key, authToken."
+                + " Their values are in this machine's keychain, not in .nmoxapi.json."
+                + " The file records the names only: each teammate sets their own in Variables…");
+        assertThat(WorkspaceIO.toJson(w)).as("the committable file")
+                .contains("\"api_key\"").contains("\"authToken\"")
+                .doesNotContain("k-123").doesNotContain("t-456");
     }
 
     @Test
-    @DisplayName("an environment value not marked secret but named like one imports, and is named")
-    void credentialNamedEnvironmentValuesAreNamed() {
+    @DisplayName("an environment value named like a credential, or marked secret by Postman, is stored as a secret variable")
+    void credentialNamedEnvironmentValuesBecomeSecrets() {
         var got = PostmanCodec.parseEnvironment("""
                 {"name":"Staging","values":[
                   {"key":"host","value":"https://staging.example.com","enabled":true},
                   {"key":"CLIENT_SECRET","value":"shh","enabled":true},
-                  {"key":"password","value":"hunter2","type":"secret","enabled":true}]}""");
-        assertThat(got.values()).containsOnlyKeys("host", "CLIENT_SECRET");
-        assertThat(got.notes()).hasSize(2);
-        assertThat(got.notes().get(0)).startsWith("1 secret-typed value NOT imported");
-        assertThat(got.notes().get(1)).startsWith("Imported as plain text into .nmoxapi.json, a file you may commit: CLIENT_SECRET.");
+                  {"key":"region","value":"hunter2","type":"secret","enabled":true}]}""");
+        assertThat(got.values()).containsOnlyKeys("host", "CLIENT_SECRET", "region");
+        assertThat(got.secrets()).containsExactly("region");
+        assertThat(got.notes()).isEmpty();
+
+        ApiModel.Workspace w = new ApiModel.Workspace();
+        ImportMerge.Outcome merged = ImportMerge.environment(w, got.name(), got.values(), got.secrets());
+        assertThat(merged.target().variables).containsOnlyKeys("host");
+        assertThat(merged.target().secrets).containsExactly("CLIENT_SECRET", "region");
+        assertThat(merged.notes()).anyMatch(n -> n.startsWith("Stored as secret variables: CLIENT_SECRET, region."));
+        assertThat(WorkspaceIO.toJson(w)).doesNotContain("shh").doesNotContain("hunter2");
     }
 
     // ---- 5. tests ----
@@ -332,7 +352,7 @@ class PostmanImportTellsTheTruthTest {
     }
 
     @Test
-    @DisplayName("the report leads with where a credential now lives, then the checks, then what was dropped")
+    @DisplayName("the codec's notes lead with a credential left in the file, then the checks, then what was dropped")
     void theOrderOfTheReport() {
         var got = PostmanCodec.parse(collection("""
                 "variable":[{"key":"token","value":"t"}],""", """
@@ -342,8 +362,10 @@ class PostmanImportTellsTheTruthTest {
                    "body":{"mode":"formdata","formdata":[]}},
                  "response":[{"name":"ok"}]}"""));
         List<String> heads = got.notes().stream().map(n -> n.substring(0, Math.min(24, n.length()))).toList();
+        // "token" is a secret variable now, and the merge says so ahead of
+        // all of these (ImportLandsInTheWindowTest reads the whole report)
         assertThat(heads).containsExactly(
-                "Imported as plain text i", "R: its Authorization hea", "0 of 1 Postman check tra",
+                "R: its Authorization hea", "0 of 1 Postman check tra",
                 "R: 1 check in its test s", "POST https://x/r: multip", "1 saved response example");
     }
 }
