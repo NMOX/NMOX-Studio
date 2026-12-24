@@ -1016,6 +1016,9 @@ public final class DbStudioTopComponent extends TopComponent {
         JToolBar strip = new JToolBar();
         strip.setFloatable(false);
         JLabel why = new JLabel(PlainText.plain(reason));
+        // one line in a strip: a long reason ends with its remedy, and a
+        // narrow window cuts the end off, so the whole of it is on the tooltip
+        why.setToolTipText(PlainText.plain(reason));
         why.setForeground(Color.GRAY);
         why.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
         strip.add(why);
