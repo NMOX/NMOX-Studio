@@ -1640,7 +1640,7 @@ construction), or any rows — a failed statement produced none.
 ### Contract Studio (⌥⌘6)
 
 ![Contract Studio](images/tabs/contract-studio.png)
-![ANVIL running in the rack, and Contract Studio connected to it by itself — chain 31337, the escrow contract in the artifact tree with its EIP-170 size usage, the live RPC on the serving chip](images/contract-studio.png)
+![Contract Studio connected to a local chain, chain 31337: the escrow contract open in the artifact tree with its EIP-170 size usage, its constructor, functions and events listed under it, and the Deploy form beside it with an account from the chain](images/contract-studio.png)
 
 *Want the full worked example? **[Making a Smart Contract](making-a-smart-contract.md)** builds a real escrow contract — code, tests, gas gate, and the live ANVIL loop.*
 
