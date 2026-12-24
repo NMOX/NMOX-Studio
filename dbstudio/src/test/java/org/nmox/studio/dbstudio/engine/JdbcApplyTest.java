@@ -1478,6 +1478,10 @@ class JdbcApplyTest {
             }
         };
         try (Connection c = seeded(dir)) {
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.stored(c))
+                    .as("the MySQL family IS asked: a SQLite that cannot answer is unread, not 'as written'")
+                    .isEqualTo(JdbcCore.Stored.UNREAD);
+
             says[0] = new JdbcCore.Stored(Answer.YES, "Data truncated for column 'body' at row 1");
             assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(ONE_ROW), true, HOOK).outcome())
                     .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have stored a different value from"

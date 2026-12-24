@@ -785,6 +785,37 @@ abstract class MySqlFamilyLive {
     }
 
     /**
+     * With {@code lower_case_table_names=0}, which both servers here have,
+     * {@code casing}, {@code CASING} and {@code Casing} are three tables.
+     * Compared without case, each grid was judged by whichever the list
+     * gives first: the wrong key, or a reason that belongs to another.
+     */
+    @Test
+    @DisplayName("live: three tables whose names differ only by case are each judged by their own key, because the server says names are exact")
+    void aTableIsNotTakenForItsNamesakeInAnotherCase() throws SQLException {
+        try (DbClient client = client(); Connection admin = raw("")) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            assertThat(client.tableNamesAreExact()).isTrue();
+            exec(admin, "CREATE TABLE casing (id int primary key, other int, v varchar(20))",
+                    "CREATE TABLE CASING (id int, other int primary key, v varchar(20))",
+                    "CREATE TABLE Casing (id int, other int, v varchar(20))",
+                    "INSERT INTO casing VALUES (1, 7, 'lower')", "INSERT INTO CASING VALUES (1, 7, 'UPPER')",
+                    "INSERT INTO Casing VALUES (1, 7, 'Mixed')");
+            java.util.Map<String, String> keyed = java.util.Map.of("casing", "`id` = 1", "CASING", "`other` = 7");
+            for (java.util.Map.Entry<String, String> own : keyed.entrySet()) {
+                EditGate.Decision decision = armedForReal(client, "SELECT * FROM " + own.getKey() + ";");
+                assertThat(decision.reason()).as(own.getKey()).isNull();
+                decision.session().edit(0, 2, "typed");
+                assertThat(decision.session().statements(engine())).containsExactly("UPDATE `nmox_live`.`"
+                        + own.getKey() + "` SET `v` = 'typed' WHERE " + own.getValue() + ";");
+            }
+            assertThat(armedForReal(client, "SELECT * FROM Casing;").reason())
+                    .isEqualTo("Read-only \u2014 no primary key on Casing");
+        }
+    }
+
+    /**
      * The third review's first blocker. Only {@code character_set_client}
      * was read, and Connector/J closes the connection itself when that one
      * changes, so the sentence was never reached. The other three can be
