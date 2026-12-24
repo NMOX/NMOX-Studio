@@ -165,8 +165,96 @@ class OwnFolderStartsLedgerTest {
 
         assertThat(held).hasSize(1);
         assertThat(asked).isEmpty();
-        assertThat(tunnel.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT)
-                .isEqualTo("NOTHING IS STARTED HERE \u2014 OPEN A PROJECT FOLDER");
+        assertThat(tunnel.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT).isEqualTo(
+                "NOTHING IS STARTED IN THIS FOLDER \u2014 OPEN A PROJECT: FILE \u25b8 NEW PROJECT\u2026 OR FILE \u25b8 OPEN FOLDER\u2026");
+    }
+
+    // ---- s1: what the one listed device takes from a rack file ----
+
+    private SshDevice helmInTheDefaultWorkspace() throws Exception {
+        Files.createDirectory(home.resolve("NMOX"));
+        rack = new Rack();
+        SshDevice helm = (SshDevice) DeviceType.SSH.create();
+        rack.addDevice(helm);
+        return helm;
+    }
+
+    private static void run(SshDevice helm) throws Exception {
+        helm.receive(helm.getPort("run"), Signal.trigger(true));
+        SwingUtilities.invokeAndWait(() -> {
+        });
+    }
+
+    @Test
+    @DisplayName("s1: a host that begins with a dash, from a saved rack: nothing is started and the read-out says why")
+    void aHostThatIsAnOptionFromAPatch() throws Exception {
+        SshDevice helm = helmInTheDefaultWorkspace();
+        helm.applyState(java.util.Map.of("host", "-oProxyCommand=touch /tmp/never", "command", "true"));
+
+        assertThat(helm.buildCommand()).as("no ssh command line is built for it at all").isNull();
+        run(helm);
+
+        assertThat(held).as("measured before this: ssh read the host as an option and ran its command on this machine")
+                .isEmpty();
+        assertThat(helm.statusLcd.getText()).isEqualTo(SshDevice.HOST_IS_AN_OPTION).isEqualTo(
+                "A HOST CANNOT BEGIN WITH \u201c-\u201d: SSH WOULD READ IT AS AN OPTION \u2014 NOTHING IS STARTED");
+    }
+
+    @Test
+    @DisplayName("s1: the same host arriving on the HOST jack, or with spaces before it, is refused too")
+    void aHostThatIsAnOptionFromTheJack() throws Exception {
+        SshDevice helm = helmInTheDefaultWorkspace();
+        helm.applyState(java.util.Map.of("host", "deploy@host.invalid", "command", "true"));
+
+        helm.receive(helm.getPort("host"), Signal.data("  -oProxyCommand=touch /tmp/never"));
+        SwingUtilities.invokeAndWait(() -> {
+        });
+        run(helm);
+
+        assertThat(held).isEmpty();
+        assertThat(helm.statusLcd.getText()).isEqualTo(SshDevice.HOST_IS_AN_OPTION);
+    }
+
+    @Test
+    @DisplayName("an ordinary host starts, with -- before it; an empty host or command says what to dial")
+    void anOrdinaryHostStarts() throws Exception {
+        SshDevice helm = helmInTheDefaultWorkspace();
+        run(helm);
+        assertThat(held).isEmpty();
+        assertThat(helm.statusLcd.getText()).isEqualTo(SshDevice.NOTHING_DIALLED)
+                .isEqualTo("DIAL A HOST (USER@HOST) AND A COMMAND FIRST");
+
+        helm.applyState(java.util.Map.of("host", "deploy@host.invalid", "command", "uptime"));
+        assertThat(helm.buildCommand()).containsExactly("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                "--", "deploy@host.invalid", "uptime");
+        run(helm);
+        assertThat(held).hasSize(1);
+        assertThat(asked).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("measured with this machine's ssh: behind the device's own -- a dash host runs nothing here; without it, ssh runs the command the host names")
+    void whatTheTwoDashesStop(@TempDir Path scratch) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(new File("/usr/bin/ssh").canExecute(), "no ssh on this machine");
+        Path marker = scratch.toRealPath().resolve("ran");
+        String evil = "-oProxyCommand=touch " + marker;
+        SshDevice helm = new SshDevice();
+        try {
+            helm.applyState(java.util.Map.of("host", "deploy@host.invalid", "command", "true"));
+            List<String> argv = new java.util.ArrayList<>(helm.buildCommand());
+            argv.set(argv.indexOf("deploy@host.invalid"), evil); // what the refusal above keeps from ever being built
+            argv.addAll(1, List.of("-F", "/dev/null")); // this machine's own ssh settings stay out of the measurement
+
+            org.nmox.studio.core.process.ProcessSupport.runBounded(argv, scratch.toFile(), java.time.Duration.ofSeconds(30));
+            assertThat(Files.exists(marker)).as("the device's argv: %s", argv).isFalse();
+
+            argv.remove("--");
+            org.nmox.studio.core.process.ProcessSupport.runBounded(argv, scratch.toFile(), java.time.Duration.ofSeconds(30));
+            assertThat(Files.exists(marker)).as("the fixture: without the two dashes, ssh ran it").isTrue();
+        } finally {
+            helm.dispose();
+        }
     }
 
     @Test

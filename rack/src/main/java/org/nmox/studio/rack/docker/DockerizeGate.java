@@ -31,8 +31,7 @@ final class DockerizeGate {
      * @return whether docker was started
      */
     static boolean start(File dir, Predicate<File> question, Consumer<String> say, Runnable spawn) {
-        if (dir != null && !org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(dir)
-                && org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(dir)) {
+        if (dir != null && org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(dir)) {
             say.accept(RackDevice.OPEN_A_PROJECT);
             return false;
         }

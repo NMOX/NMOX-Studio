@@ -83,6 +83,18 @@ class ExecAsksTrustTest {
         boolean running() {
             return isProcessRunning();
         }
+
+        /** Any command, as a device a person dropped in would start it; returns its lines once it has exited. */
+        List<String> start(File dir, String... command) throws InterruptedException {
+            List<String> lines = new CopyOnWriteArrayList<>();
+            CountDownLatch done = new CountDownLatch(1);
+            exec(List.of(command), Map.of(), dir, lines::add, code -> {
+                lines.add("exit=" + code);
+                done.countDown();
+            });
+            assertThat(done.await(30, TimeUnit.SECONDS)).as("the process exited").isTrue();
+            return lines;
+        }
     }
 
     private Bare mounted(Path project) {
@@ -201,16 +213,26 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisplayName("a stored grant on the home folder from an older version is still honoured: it is the person's own")
-    void anOldGrantOnHomeStillCounts() throws Exception {
-        WorkspaceTrust.trust(home.toFile());
+    @DisplayName("p6: a yes an older version stored for the home folder is no longer used: nothing starts at home, a clone beneath it is asked about, and a new yes for home is not stored")
+    void anOldYesForHomeIsNotUsed() throws Exception {
+        org.nmox.studio.rack.service.TrustFixtures.asAnOlderVersionStored(home.toFile());
+        Path clone = Files.createDirectory(home.resolve("clone"));
         keepSafe();
         Bare atHome = mounted(home);
+        List<String> lines = new ArrayList<>();
 
-        atHome.run(home.toFile(), new ArrayList<>(), new int[1]);
-
+        atHome.run(home.toFile(), lines, new int[1]);
         assertThat(asked).isEmpty();
-        assertThat(lane).hasSize(1);
+        assertThat(lane).as("3.14 and the first cuts of 3.15 started it: the stored yes covered everything beneath home")
+                .isEmpty();
+        assertThat(lines).containsExactly(RackDevice.OPEN_A_PROJECT);
+
+        atHome.run(clone.toFile(), new ArrayList<>(), new int[1]);
+        assertThat(asked).as("the clone is asked about, as if the old yes were not there").containsExactly(clone.toFile());
+        assertThat(lane).isEmpty();
+
+        assertThat(WorkspaceTrust.trust(home.toFile())).as("and no door stores one now").isFalse();
+        assertThat(WorkspaceTrust.isTrusted(clone.toFile())).isFalse();
     }
 
     @Test
@@ -283,12 +305,14 @@ class ExecAsksTrustTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
-    @DisplayName("a rack aimed at the home folder: home's own .env reaches a start in a folder beneath it that was approved")
-    void theHomeFoldersEnvIsThePersonsOwn() throws Exception {
+    @DisplayName("s1: a rack aimed at the home folder: home's .env is read into no process, and the rack's variables only while the rack is the one the person saved")
+    void theHomeFoldersEnvIsNotRead() throws Exception {
         RackDevice.resetExecLane();
         Files.writeString(home.resolve(".env"), "MARK=from-home\n");
         Path clone = Files.createDirectory(home.resolve("clone"));
         Bare device = mounted(home);
+        rack.setPatchVouched(true); // what the service says of the rack the person saved there
+        rack.putEnv("OVR", "from-the-rack");
         trusts();
 
         List<String> lines = new CopyOnWriteArrayList<>();
@@ -297,11 +321,182 @@ class ExecAsksTrustTest {
 
         assertThat(done.await(20, TimeUnit.SECONDS)).isTrue();
         assertThat(asked).containsExactly(clone.toFile());
-        assertThat(lines).containsExactly("MARK=from-home OVR=");
+        assertThat(lines).as("nobody was asked about home, so nothing of its files is used: measured, its .env reached ssh")
+                .containsExactly("MARK= OVR=from-the-rack");
+
+        // a rack file somebody put in the home folder: its variables are a stranger's
+        rack.setPatchVouched(false);
+        List<String> strangers = new CopyOnWriteArrayList<>();
+        CountDownLatch strangersDone = new CountDownLatch(1);
+        device.print(clone.toFile(), strangers, strangersDone);
+        assertThat(strangersDone.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(strangers).containsExactly("MARK= OVR=");
+    }
+
+    /** A device with the one type id that may start in the home folder unasked. */
+    private static final class Listed extends RackDevice {
+
+        Listed() {
+            super("ssh", "LISTED", "", Color.GRAY, 1);
+        }
+
+        void print(File dir, List<String> lines, CountDownLatch done) {
+            exec(List.of("sh", "-c", "echo \"MARK=$MARK OVR=$OVR\""), Map.of(), dir, lines::add, code -> done.countDown());
+        }
     }
 
     @Test
-    @DisplayName("production's question is Workspace Trust's own: no for nothing, yes for a stored grant, and in this module's tests no for a stranger")
+    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("s1: the one device that starts in the home folder unasked takes nothing from it: not its .env, and the rack's variables only from the rack the person saved")
+    void theUnaskedStartTakesNothingFromTheFolder() throws Exception {
+        RackDevice.resetExecLane();
+        Files.writeString(home.resolve(".env"), "MARK=from-home\n");
+        rack = new Rack();
+        rack.setProjectDir(home.toFile());
+        Listed device = new Listed();
+        rack.addDevice(device);
+        rack.putEnv("OVR", "from-a-rack-file");
+        keepSafe();
+
+        List<String> lines = new CopyOnWriteArrayList<>();
+        CountDownLatch done = new CountDownLatch(1);
+        device.print(home.toFile(), lines, done);
+        assertThat(done.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(asked).as("the fixture: it started with nobody asked").isEmpty();
+        assertThat(lines).as("measured before this: the folder's .env reached ssh").containsExactly("MARK= OVR=");
+
+        rack.setPatchVouched(true); // the rack as the person last saved it
+        List<String> own = new CopyOnWriteArrayList<>();
+        CountDownLatch ownDone = new CountDownLatch(1);
+        device.print(home.toFile(), own, ownDone);
+        assertThat(ownDone.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(own).containsExactly("MARK= OVR=from-a-rack-file");
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("a start in a project beneath home reads that project's own .env, as it always did")
+    void aProjectsOwnEnvIsRead() throws Exception {
+        RackDevice.resetExecLane();
+        Path mine = Files.createDirectory(home.resolve("mine"));
+        Files.writeString(mine.resolve(".env"), "MARK=from-the-project\n");
+        Bare device = mounted(home);
+        trusts();
+
+        List<String> lines = new CopyOnWriteArrayList<>();
+        CountDownLatch done = new CountDownLatch(1);
+        device.print(mine.toFile(), lines, done);
+
+        assertThat(done.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(lines).containsExactly("MARK=from-the-project OVR=");
+    }
+
+    // ---- a tool that starts git itself (3.15.0's third review: the central finding) ----
+
+    /** The same command with nothing of the IDE's around it: shows that the fixture's program does run. */
+    private static void unfenced(Path dir, String... command) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true);
+        pb.environment().keySet().removeIf(name -> name.startsWith("GIT_"));
+        pb.environment().put("GIT_CONFIG_NOSYSTEM", "1");
+        pb.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
+        Process p = pb.start();
+        p.getInputStream().readNBytes(64 * 1024); // read, so that it cannot block on a full pipe
+        assertThat(p.waitFor(30, TimeUnit.SECONDS)).isTrue();
+    }
+
+    /** Whether a line holding {@code text} arrives: a process's last words can land just after its exit is reported. */
+    private static boolean says(List<String> lines, String text) throws InterruptedException {
+        long until = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < until) {
+            if (lines.stream().anyMatch(line -> line.contains(text))) {
+                return true;
+            }
+            Thread.sleep(25);
+        }
+        return false;
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("p3: git status from a plain device, in a trusted folder inside a repository nobody trusted: asked about the repository, refused on Keep Safe, and after a yes the repository's program still is not run")
+    void aPlainDeviceThatStartsGit() throws Exception {
+        RackDevice.resetExecLane(); // real processes
+        Path real = tmp.toRealPath();
+        Path outer = org.nmox.studio.rack.service.GitFixtures.repository(real.resolve("outer"));
+        Path marker = real.resolve("ran");
+        org.nmox.studio.rack.service.GitFixtures.git(outer, "config", "core.fsmonitor",
+                org.nmox.studio.rack.service.GitFixtures.program(real, marker).toString());
+        Path notes = Files.createDirectories(outer.resolve("notes"));
+        WorkspaceTrust.trust(notes.toFile());
+
+        unfenced(notes, "git", "status", "--short", "--branch");
+        assertThat(org.nmox.studio.rack.service.GitFixtures.appears(marker, 5_000))
+                .as("the fixture: with nothing in the way, status in the trusted folder runs the outer repository's program")
+                .isTrue();
+        Files.delete(marker);
+
+        Bare device = mounted(notes);
+        keepSafe();
+        List<String> refused = device.start(notes.toFile(), "git", "status", "--short", "--branch");
+        assertThat(asked).as("the repository the folder is part of: its settings are what a tool started here reads")
+                .containsExactly(outer.toFile());
+        assertThat(refused).containsExactly(RackDevice.partOfRepository(outer.toFile()), "exit=-1");
+        assertThat(org.nmox.studio.rack.service.GitFixtures.appears(marker, 500)).isFalse();
+
+        trusts();
+        List<String> ran = device.start(notes.toFile(), "git", "status", "--short", "--branch");
+        assertThat(ran).contains("exit=0");
+        assertThat(says(ran, "## ")).as("status ran, in the outer repository, and named its branch").isTrue();
+        assertThat(org.nmox.studio.rack.service.GitFixtures.appears(marker, 500))
+                .as("and the program its configuration names was not started by it").isFalse();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("a home kept in git with a clone recorded in it, a trusted ~/notes: git started there finds no repository, and a tool that walks up to the home repository by itself does not reach into the clone")
+    void aToolThatLooksForTheRepositoryItself() throws Exception {
+        RackDevice.resetExecLane();
+        Path homeReal = home.toRealPath();
+        System.setProperty("user.home", homeReal.toString());
+        Path marker = tmp.toRealPath().resolve("ran");
+        org.nmox.studio.rack.service.GitFixtures.repository(homeReal);
+        Path clone = org.nmox.studio.rack.service.GitFixtures.repository(homeReal.resolve("Downloads/someones-clone"));
+        Files.writeString(clone.resolve("f.txt"), "hi\n");
+        Files.writeString(clone.resolve(".gitattributes"), "*.txt filter=theirs\n");
+        org.nmox.studio.rack.service.GitFixtures.git(clone, "add", "-A");
+        org.nmox.studio.rack.service.GitFixtures.git(clone, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "-m", "two");
+        org.nmox.studio.rack.service.GitFixtures.git(homeReal, "add", "-A"); // the home repository now records the clone
+        String program = org.nmox.studio.rack.service.GitFixtures.program(tmp.toRealPath(), marker).toString();
+        org.nmox.studio.rack.service.GitFixtures.git(clone, "config", "core.fsmonitor", program);
+        org.nmox.studio.rack.service.GitFixtures.git(clone, "config", "filter.theirs.clean", program);
+        Files.writeString(clone.resolve("f.txt"), "ho\n"); // the same length: git must read it to compare
+        Files.deleteIfExists(marker);
+        Path notes = Files.createDirectories(homeReal.resolve("notes"));
+        WorkspaceTrust.trust(notes.toFile());
+
+        unfenced(notes, "git", "status", "--porcelain");
+        assertThat(org.nmox.studio.rack.service.GitFixtures.appears(marker, 5_000))
+                .as("the fixture: with nothing in the way, status in ~/notes runs the clone's program").isTrue();
+        Files.delete(marker);
+
+        Bare device = mounted(notes);
+        keepSafe();
+        List<String> lines = device.start(notes.toFile(), "git", "status", "--porcelain");
+        assertThat(asked).as("nobody is asked about home, and the folder itself is trusted").isEmpty();
+        assertThat(lines).contains("exit=128");
+        assertThat(says(lines, "not a git repository"))
+                .as("git, kept from looking above the trusted folder, finds no repository").isTrue();
+        assertThat(org.nmox.studio.rack.service.GitFixtures.appears(marker, 500)).isFalse();
+
+        // what go build does: it finds the top folder by its own walk and starts git THERE
+        List<String> walked = device.start(notes.toFile(), "git", "-C", homeReal.toString(), "status", "--porcelain");
+        assertThat(walked).as("the person's own home repository answers").contains("exit=0");
+        assertThat(org.nmox.studio.rack.service.GitFixtures.appears(marker, 500))
+                .as("and git does not go into the clone it records, where the clone's own settings apply").isFalse();
+    }
+
+    @Test
+    @DisplayName("production's question is Workspace Trust's own: no for nothing, yes for a stored yes, and with no screen no for a stranger")
     void theDefaultIsWorkspaceTrust() throws Exception {
         RackDevice.resetTrustQuestion();
         File mine = Files.createDirectory(tmp.resolve("mine")).toFile();
@@ -310,8 +505,7 @@ class ExecAsksTrustTest {
 
         assertThat(RackDevice.trustQuestion.test(null)).as("a constant yes would say yes").isFalse();
         assertThat(RackDevice.trustQuestion.test(mine)).as("a constant no would say no").isTrue();
-        assertThat(Boolean.getBoolean(WorkspaceTrust.HEADLESS_ANSWERS_NO))
-                .as("rack/pom.xml: with no screen, this module's tests are answered Keep Safe").isTrue();
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.awt.GraphicsEnvironment.isHeadless());
         assertThat(RackDevice.trustQuestion.test(stranger))
                 .as("so a test that means 'trusted' has to store a grant").isFalse();
         assertThat(WorkspaceTrust.isTrusted(stranger)).isFalse();

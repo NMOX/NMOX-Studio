@@ -119,7 +119,9 @@ public class DapDebugAction extends BaseAction {
         if (workingDir != null && !supportsWorkingDir(mime)) {
             return;
         }
-        gated(() -> trustRoot != null ? trustRoot : projectRoot(file), () -> {
+        // with no configuration behind it this is one file the person pointed at:
+        // the question is asked as for one file (WorkspaceTrust.requestTrustForFile)
+        gated(() -> trustRoot != null ? trustRoot : projectRoot(file), trustRoot != null ? null : file, () -> {
             switch (mime) {
                 case "text/x-python" -> debugPython(file, workingDir, args, env, null);
                 case "text/x-go" -> debugGo(file);
@@ -139,7 +141,7 @@ public class DapDebugAction extends BaseAction {
      * runtime is a program the PROJECT chose — before anything is spawned.
      */
     static void launchNode(DebugLauncher.Launch launch) {
-        gated(launch::workspace, () -> debugNode(
+        gated(launch::workspace, null, () -> debugNode(
                 nodeLaunchRequest(launch.name(), launch.program(), launch.workingDir(), launch.args(),
                         launch.env(), launch.runtime(), launch.runtimeArgs(), launch.workspace()),
                 "Node: " + (launch.program() != null ? launch.program().getName() : launch.name()), false));
@@ -147,7 +149,7 @@ public class DapDebugAction extends BaseAction {
 
     /** A Python launch with the interpreter its configuration names ({@code python}). */
     static void launchPython(DebugLauncher.Launch launch) {
-        gated(launch::workspace, () -> debugPython(launch.program(), launch.workingDir(), launch.args(),
+        gated(launch::workspace, null, () -> debugPython(launch.program(), launch.workingDir(), launch.args(),
                 launch.env(), launch.runtime()));
     }
 
@@ -161,7 +163,7 @@ public class DapDebugAction extends BaseAction {
      * rather than left to a session that opens and closes.
      */
     static void attachNode(String name, String address, int port, File workingDir, File workspace) {
-        gated(() -> workspace, () -> {
+        gated(() -> workspace, null, () -> {
             String answering = answeringAddress(address, port);
             if (answering == null) {
                 throw new Spoken(org.openide.util.NbBundle.getMessage(DapDebugAction.class,
@@ -193,15 +195,19 @@ public class DapDebugAction extends BaseAction {
      * record the rack uses, and a "Keep Safe" answer stops everything before
      * any adapter or debuggee is spawned. No adapter is started anywhere
      * but inside a {@code gated} call ({@code DebugTrustGateTest}).
+     *
+     * <p>{@code oneFile} is the file of a launch that no configuration
+     * describes, or null: the same one question, asked as for one file
+     * ({@code WorkspaceTrust.requestTrustForFile}).
      */
-    private static void gated(java.util.function.Supplier<File> trustRoot, Start start) {
+    private static void gated(java.util.function.Supplier<File> trustRoot, File oneFile, Start start) {
         // a run that grows a second session shows the Sessions window by
         // itself (v2.159.0); registered here, once, so nothing touches the
         // debugger API before the first launch
         SessionsWindowOpener.install();
         RP.post(() -> {
             try {
-                if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(trustRoot.get())) {
+                if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrustForFile(oneFile, trustRoot.get())) {
                     StatusDisplayer.getDefault().setStatusText(
                             org.openide.util.NbBundle.getMessage(DapDebugAction.class, "DapDebugAction_notTrusted"));
                     return;
@@ -314,7 +320,7 @@ public class DapDebugAction extends BaseAction {
         File cwd = workingDir != null ? workingDir : file.getParentFile();
         ProcessBuilder pb = new ProcessBuilder(ToolLocator.resolveCommand(
                 List.of("python3", "-m", "debugpy.adapter")));
-        pb.directory(file.getParentFile());
+        org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
         pb.environment().put("PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process adapter = pb.start();
@@ -337,7 +343,7 @@ public class DapDebugAction extends BaseAction {
         int port = freePort();
         ProcessBuilder pb = new ProcessBuilder(ToolLocator.resolveCommand(
                 List.of("dlv", "dap", "--listen=127.0.0.1:" + port)));
-        pb.directory(file.getParentFile());
+        org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
         pb.environment().put("PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
@@ -548,13 +554,10 @@ public class DapDebugAction extends BaseAction {
     /** cwd = nearest ancestor holding a project manifest, so requires and
      *  node_modules resolve the way a terminal run from the root would. */
     static File projectRoot(File file) {   // shared with BrowserDebugAction: webRoot = same root
-        File root = file.getParentFile();
-        for (File d = root; d != null; d = d.getParentFile()) {
-            if (org.nmox.studio.rack.devices.ProjectInspector.hasProjectManifest(d)) {
-                return d;
-            }
-        }
-        return root;
+        // no higher than a folder that can be trusted: a stray manifest in the
+        // home folder is not the project of everything beneath it (3.15.0)
+        return org.nmox.studio.rack.service.WorkspaceTrust.folderFor(file,
+                org.nmox.studio.rack.devices.ProjectInspector::hasProjectManifest);
     }
 
     private static Socket connectWithRetry(int port, int attempts) throws IOException, InterruptedException {

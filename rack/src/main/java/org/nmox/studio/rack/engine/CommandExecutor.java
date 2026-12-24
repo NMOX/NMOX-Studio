@@ -165,7 +165,10 @@ public final class CommandExecutor {
         try {
             // shared hardening (PATH augment, empty stdin, no-color/non-interactive
             // env); see ProcessSupport. Per-launch env overrides go on top.
-            ProcessBuilder pb = ProcessSupport.builder(command).directory(dir);
+            ProcessBuilder pb = ProcessSupport.startIn(ProcessSupport.builder(command), dir);
+            // on top of the git limits startIn set, not beneath them: env is
+            // the trusted project's own .env and the rack's variables, and a
+            // project that sets a GIT_ variable for its own tools means it
             pb.environment().putAll(env);
             process = pb.start();
             // the JVM-exit reaper tracks every spawn until the OS reports

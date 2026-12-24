@@ -77,7 +77,7 @@ final class ServerTrust {
     }
 
     /** Whether a directory is trusted; the silent check, never the prompt. Swapped by tests. */
-    static Predicate<File> trusted = org.nmox.studio.rack.service.WorkspaceTrust::isTrusted;
+    static Predicate<File> trusted = org.nmox.studio.rack.service.WorkspaceTrust::mayStart;
 
     static final Map<String, Entry> SERVERS = servers();
 

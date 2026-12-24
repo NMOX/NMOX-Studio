@@ -112,7 +112,7 @@ final class RackTrustNotice {
     static volatile Predicate<File> gitNoticeCovers = folder -> {
         File root = GitFacts.repoRoot(folder);
         return root != null
-                && WorkspaceTrust.gitVerdict(root, false).answer() == WorkspaceTrust.GitAnswer.ASK;
+                && WorkspaceTrust.start(folder, false).answer() == WorkspaceTrust.StartAnswer.ASK;
     };
 
     /** Whether the folder is one nothing is asked about: home exactly, the default workspace exactly. Tests replace it. */

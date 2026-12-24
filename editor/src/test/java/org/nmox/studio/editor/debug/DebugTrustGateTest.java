@@ -36,7 +36,7 @@ class DebugTrustGateTest {
 
         // the one lane: trust is asked, a refusal returns, and only then does the start run
         String lane = body(code, "private static void gated(");
-        int trustCheck = lane.indexOf("WorkspaceTrust.requestTrust(trustRoot.get())");
+        int trustCheck = lane.indexOf("WorkspaceTrust.requestTrustForFile(oneFile, trustRoot.get())");
         int start = lane.indexOf("start.run()");
         assertThat(trustCheck)
                 .as("debug must ask for workspace trust — it runs project code")

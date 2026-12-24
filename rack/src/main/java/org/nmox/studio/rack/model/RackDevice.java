@@ -525,7 +525,39 @@ public abstract class RackDevice extends JPanel {
      * few that may ({@code devices.OwnFolderStarts}). Nothing is asked
      * there: see {@link #refusal}.
      */
-    public static final String OPEN_A_PROJECT = "NOTHING IS STARTED HERE \u2014 OPEN A PROJECT FOLDER";
+    public static final String OPEN_A_PROJECT = "NOTHING IS STARTED IN THIS FOLDER \u2014 OPEN A PROJECT:"
+            + " FILE \u25b8 NEW PROJECT\u2026 OR FILE \u25b8 OPEN FOLDER\u2026";
+
+    /** What a press on the event thread says when the answer was not ready in the short wait allowed there. */
+    public static final String STILL_CHECKING = "STILL CHECKING THIS FOLDER \u2014 PRESS AGAIN";
+
+    /** What a device says when git was silent, or answered in a shape that cannot be read. */
+    public static final String GIT_DID_NOT_SAY =
+            "GIT DID NOT SAY WHERE THIS FOLDER\u2019S REPOSITORY IS \u2014 NOTHING IS STARTED, PRESS AGAIN";
+
+    /** What a device says in a trusted folder whose repository (a worktree's, a pointer's) is kept somewhere that is not. */
+    public static String repositoryKeptIn(File elsewhere) {
+        return "THIS FOLDER\u2019S GIT REPOSITORY IS KEPT IN " + oneLine(elsewhere)
+                + ", WHICH IS NOT TRUSTED \u2014 OPEN THAT FOLDER AND TRUST IT";
+    }
+
+    /** What a device says after Keep Safe for the repository its folder is part of. */
+    public static String partOfRepository(File top) {
+        return "THIS FOLDER IS PART OF THE GIT REPOSITORY AT " + oneLine(top)
+                + ", WHICH IS NOT TRUSTED \u2014 NOTHING IS STARTED";
+    }
+
+    /** A path as one line of a read-out: a folder's name is a stranger's text. */
+    private static String oneLine(File folder) {
+        return folder.getPath().replaceAll("\\p{Cntrl}", " ");
+    }
+
+    /** What {@link #refusal} last decided on, for a device that says more about it (the git device). */
+    protected final org.nmox.studio.rack.service.WorkspaceTrust.Start lastDecision() {
+        return lastDecision;
+    }
+
+    private volatile org.nmox.studio.rack.service.WorkspaceTrust.Start lastDecision;
 
     /** Whether a process may be started in {@code workingDir} now: {@link #refusal} with nothing to say. */
     protected final boolean mayStartIn(File workingDir) {
@@ -549,13 +581,22 @@ public abstract class RackDevice extends JPanel {
      * the folder's own {@code node_modules/.bin/serve}, {@code git status}
      * ran its {@code core.fsmonitor}, and {@code git commit} its hook.
      *
-     * <p>In order. A folder the store already vouches for starts, and
-     * nobody is asked. The home folder itself and the default workspace
-     * itself are never asked about, because a yes there would cover every
-     * clone beneath: a device on the measured list starts, and every other
-     * says {@link #OPEN_A_PROJECT}. Anywhere else the person is asked about
-     * {@link #folderToAsk}, the folder the process starts in and whose
-     * {@code .env} is read into its environment.
+     * <p>The decision itself is {@code WorkspaceTrust.start}, the same for
+     * every device, the ones a person dropped in included, and for every
+     * door outside the rack. In its order. The folder's real path must be
+     * inside a folder the person trusted. The home folder itself and the
+     * default workspace itself are never asked about, because a yes there
+     * would cover every clone beneath: a device on the measured list
+     * starts, and every other says {@link #OPEN_A_PROJECT}. Anywhere else
+     * the person is asked about {@link #folderToAsk}, the folder the
+     * process starts in and whose {@code .env} is read into its
+     * environment; or about the top folder of the git repository that
+     * folder is part of, where that is wider, because a tool started in
+     * part of a repository reads the whole repository's settings. Then
+     * the repository git would use from the folder must be inside a
+     * trusted folder too: a worktree of, or a pointer at, a repository
+     * kept elsewhere says {@link #repositoryKeptIn} and nothing is asked,
+     * since a yes to this folder would not change it.
      *
      * <p>It is final: a device changes WHICH folder is asked about or
      * THROUGH WHICH seam, never whether.
@@ -569,18 +610,49 @@ public abstract class RackDevice extends JPanel {
         if (start == null) {
             return UNTRUSTED;
         }
-        if (org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(start)) {
-            return null;
+        File assumed = null;
+        // each yes is followed by another look: the folder, then the repository it is part of
+        for (int look = 0; look < 3; look++) {
+            org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
+                    org.nmox.studio.rack.service.WorkspaceTrust.start(start,
+                            !org.nmox.studio.rack.service.TrustAnswers.isRelayed(), assumed);
+            lastDecision = decided;
+            switch (decided.answer()) {
+                case STARTS -> {
+                    return null;
+                }
+                case NEVER -> {
+                    return org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(start)
+                            && org.nmox.studio.rack.devices.OwnFolderStarts.allows(this) ? null : OPEN_A_PROJECT;
+                }
+                case OUTSIDE -> {
+                    return repositoryKeptIn(decided.folder());
+                }
+                case UNSURE -> {
+                    return GIT_DID_NOT_SAY;
+                }
+                case NOT_YET -> {
+                    return STILL_CHECKING;
+                }
+                default -> {
+                    File ask = decided.folder();
+                    boolean repository = decided.repository();
+                    File own = folderToAsk(start);
+                    boolean ownMayBeAsked = own != null
+                            && !org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(own);
+                    if (ownMayBeAsked && (repository ? within(ask, own) : ask.equals(start))) {
+                        // the folder the person was shown, where it already holds what the answer turns on
+                        ask = own;
+                        repository = false;
+                    }
+                    if (!org.nmox.studio.rack.service.TrustAnswers.ask(ask, this::askTrust)) {
+                        return repository ? partOfRepository(ask) : UNTRUSTED;
+                    }
+                    assumed = ask;
+                }
+            }
         }
-        if (org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(start)) {
-            return org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(start)
-                    && org.nmox.studio.rack.devices.OwnFolderStarts.allows(this) ? null : OPEN_A_PROJECT;
-        }
-        File ask = folderToAsk(start);
-        if (org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(ask)) {
-            ask = start; // never the home folder, whatever a device answered
-        }
-        return org.nmox.studio.rack.service.TrustAnswers.ask(ask, this::askTrust) ? null : UNTRUSTED;
+        return UNTRUSTED;
     }
 
     /** Asks the person about {@code folder}. A device family with a test seam of its own asks through it. */
@@ -720,6 +792,7 @@ public abstract class RackDevice extends JPanel {
         // capture rack state on the calling thread; only file IO + spawn defer
         File root = rack != null ? rack.getProjectDir() : null;
         Map<String, String> overrides = rack != null ? rack.getEnvOverrides() : Map.of();
+        boolean ownRackIsThePersons = rack != null && rack.isPatchVouched();
         execLane.accept(() -> {
             // dotenv first (project root, then the lane's own dir in a
             // monorepo), rack-wide overrides above it, per-launch extras
@@ -730,14 +803,23 @@ public abstract class RackDevice extends JPanel {
             // start somewhere else was decided about THAT folder, and an
             // untrusted folder's .env is never read into an environment:
             // GIT_CONFIG_COUNT in one is a program for git to run (measured).
-            boolean rootDecided = root != null && decisionCovers(workingDir, root);
+            //
+            // The home folder and the default workspace were decided about
+            // by nobody: a device on the short list starts there unasked
+            // because it takes nothing from the folder, and that has to
+            // include this. Their .env is never read (3.15.0's review:
+            // it reached ssh), and the rack's variables only where this
+            // copy saved the rack, which makes them the person's own.
+            boolean ownRoot = root != null && org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(root);
+            boolean rootDecided = root != null && !ownRoot && decisionCovers(workingDir, root);
             if (rootDecided) {
                 env.putAll(org.nmox.studio.rack.engine.EnvFiles.load(root));
             }
-            if (workingDir != null && !workingDir.equals(root)) {
+            if (workingDir != null && !workingDir.equals(root)
+                    && !org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(workingDir)) {
                 env.putAll(org.nmox.studio.rack.engine.EnvFiles.load(workingDir));
             }
-            if (rootDecided) {
+            if (rootDecided || (ownRoot && ownRackIsThePersons)) {
                 env.putAll(overrides);
             }
             env.putAll(extraEnv);
@@ -762,7 +844,9 @@ public abstract class RackDevice extends JPanel {
      * Whether the decision made for a start in {@code workingDir} also
      * covered {@code root}, the aimed folder: it is one of the person's own
      * two folders, or the folder that was asked about holds it (the working
-     * folder itself included), or the trust store already vouches for it.
+     * folder itself included), or a tool may be started in it as things
+     * stand ({@code WorkspaceTrust.mayStart}: by its real path, so a link
+     * that leads out of a trusted folder is not covered by its name).
      */
     private boolean decisionCovers(File workingDir, File root) {
         if (org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(root)) {
@@ -770,7 +854,7 @@ public abstract class RackDevice extends JPanel {
         }
         File asked = folderToAsk(workingDir != null ? workingDir : root);
         return within(root, asked)
-                || org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(root);
+                || org.nmox.studio.rack.service.WorkspaceTrust.mayStart(root);
     }
 
     /**

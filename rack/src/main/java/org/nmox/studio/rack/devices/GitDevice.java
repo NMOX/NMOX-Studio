@@ -110,94 +110,43 @@ public class GitDevice extends CommandDevice {
     /** What a git button says in a folder git finds no repository from. */
     static final String NO_REPO = "NO REPOSITORY HERE \u2014 NOTHING FOR GIT TO DO";
 
-    /** What a git button says in the home folder itself or the default workspace itself. Nothing is asked there. */
-    static final String GIT_WAITS = "GIT WAITS \u2014 OPEN A PROJECT FOLDER";
-
-    /** What a caller on the event thread is told: where the repository is has not been read yet. */
-    static final String STILL_LOOKING = "GIT IS STILL LOOKING FOR THE REPOSITORY \u2014 PRESS AGAIN";
-
-    /** What a git button says when the folder is trusted and the repository git would use from it is not. */
-    static String repositoryNotTrusted(File repository) {
-        return "THIS FOLDER\u2019S REPOSITORY IS AT " + oneLine(repository.getPath())
-                + ", WHICH IS NOT TRUSTED \u2014 GIT WAITS";
-    }
-
-    /** A path as one line of a read-out: a folder's name is a stranger's text. */
-    private static String oneLine(String path) {
-        return path.replaceAll("\\p{Cntrl}", " ");
+    /**
+     * What a git button says in a trusted folder that has no repository of
+     * its own while one sits around it, at the home folder or above: the
+     * person who keeps their settings in git. Git is kept from using that
+     * one from here, and the read-out says so instead of calling the
+     * folder untrusted, which it is not.
+     */
+    static String noRepositoryOfItsOwn(File around) {
+        return "THIS FOLDER HAS NO GIT REPOSITORY OF ITS OWN \u2014 THE ONE AROUND IT, AT "
+                + around.getPath().replaceAll("\\p{Cntrl}", " ") + ", IS NOT USED FROM HERE";
     }
 
     /**
-     * Git's own rule, in place of the engine's ({@code WorkspaceTrust.gitVerdict}, 3.15.0).
+     * The engine's decision ({@link #refusal}, which every device and every
+     * door shares since 3.15.0), and then the one thing only git asks: is
+     * there a repository for it to work in.
      *
-     * <p>The buttons asked nothing until 3.15.0, and its first two cuts then
-     * worked out for themselves where git would find its repository; git
-     * disagreed each time. Now: the folder git starts in must be inside a
-     * folder the person trusted, and so must the repository git says it
-     * would use from there. Where the first fails, a press asks about the
-     * folder (never about the home folder or the default workspace, which
-     * say {@link #GIT_WAITS}). Where the second fails, the read-out names
-     * the folder the repository is in, and a press asks about THAT folder,
-     * unless it is the home folder or one above it, which are never asked
-     * about and never granted.
-     *
-     * <p>A yes that stored no grant starts no git: with no screen the
-     * question answers yes and stores nothing, and git's rule reads the
-     * store.
+     * <p>The buttons asked nothing until 3.15.0, and its first cuts then
+     * gave git a rule of its own while every other device was free to
+     * start git unasked. Now there is one rule. What is left here is the
+     * read-out: where git finds no repository from the folder, the button
+     * says so and starts nothing. Where git found one and will not use it
+     * (an owner it does not accept, a format it does not know), git is
+     * started and says so itself, with its own remedy, as it did in 3.14.
      */
     @Override
     protected String startRefusal(File start) {
-        // each yes stores a grant and is followed by another look; three
-        // looks cover the folder, its repository, and a worktree's common directory
-        for (int look = 0; look < 3; look++) {
-            org.nmox.studio.rack.service.WorkspaceTrust.GitVerdict verdict =
-                    org.nmox.studio.rack.service.WorkspaceTrust.gitVerdict(start,
-                            !org.nmox.studio.rack.service.TrustAnswers.isRelayed());
-            switch (verdict.answer()) {
-                case RUNS -> {
-                    return null;
-                }
-                case NO_REPOSITORY -> {
-                    return NO_REPO;
-                }
-                case NOT_YET -> {
-                    // only on the event thread, where nothing reads the disk
-                    // or starts git: every door of this device decides off it
-                    return STILL_LOOKING;
-                }
-                case NEVER -> {
-                    return verdict.repository() ? repositoryNotTrusted(verdict.folder()) : GIT_WAITS;
-                }
-                default -> {
-                    File ask = verdict.repository() ? verdict.folder() : folderToAsk(start);
-                    String refused = verdict.repository() ? repositoryNotTrusted(ask) : UNTRUSTED;
-                    if (!org.nmox.studio.rack.service.TrustAnswers.ask(ask, this::askTrust)
-                            || !org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(ask)) {
-                        return refused;
-                    }
-                }
-            }
+        String refused = refusal(start);
+        if (refused != null) {
+            return refused;
         }
-        return UNTRUSTED;
-    }
-
-    /**
-     * The folder a press asks about while the folder git would start in is
-     * not trusted: the aimed project, as for every device, widened to the
-     * nearest folder above that holds a {@code .git} entry when that is
-     * not one of the folders nobody is asked about. A hint and no more: it
-     * decides what the person is shown, the grant it leads to is read by
-     * git's rule like any other, and where the hint is wrong the next look
-     * names the folder git did use.
-     */
-    @Override
-    protected File folderToAsk(File workingDir) {
-        File own = super.folderToAsk(workingDir);
-        File hint = org.nmox.studio.core.util.GitFacts.repoRoot(workingDir);
-        if (hint == null || org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(hint)) {
-            return own;
+        org.nmox.studio.rack.service.WorkspaceTrust.Start decided = lastDecision();
+        if (decided != null && decided.starts()
+                && decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NONE) {
+            return decided.folder() != null ? noRepositoryOfItsOwn(decided.folder()) : NO_REPO;
         }
-        return within(hint, own) ? own : hint;
+        return null;
     }
 
     @Override
@@ -250,17 +199,23 @@ public class GitDevice extends CommandDevice {
      * the disk: off the event thread.
      */
     static String waitsOrAbsent(int code, File dir) {
+        org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
+                org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false);
+        // git found a repository and will not use it: its own words are on the read-out below after a press
+        String none = decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.COULD_NOT_SAY
+                && !decided.said().isEmpty() ? "GIT REFUSED" : "NO REPO";
         if (code != CommandProbe.NOT_TRUSTED) {
-            return "NO REPO";
+            return none; // git was started and gave no branch
         }
-        org.nmox.studio.rack.service.WorkspaceTrust.GitVerdict verdict =
-                org.nmox.studio.rack.service.WorkspaceTrust.gitVerdict(dir, false);
-        return switch (verdict.answer()) {
-            case ASK -> verdict.repository() ? "REPO NOT TRUSTED"
-                    // nothing is started to find out, so the read-out says "waits" only where a .git entry is in sight
-                    : org.nmox.studio.core.util.GitFacts.repoRoot(dir) != null ? "WAITS FOR TRUST" : "NO REPO";
-            case NEVER -> verdict.repository() ? "REPO NOT TRUSTED" : "OPEN A PROJECT";
-            default -> "NO REPO";
+        return switch (decided.answer()) {
+            case ASK -> decided.repository() ? "REPO NOT TRUSTED"
+                    // nothing is started to find out, so the read-out says "waits" only where the folder
+                    // has a .git entry of its own: one further up, at the home folder, is not this folder's
+                    : dir != null && new File(dir, ".git").exists() ? "WAITS FOR TRUST" : "NO REPO";
+            case NEVER -> "OPEN A PROJECT";
+            case OUTSIDE -> "REPO NOT TRUSTED";
+            case UNSURE, NOT_YET -> "GIT DID NOT SAY";
+            default -> none;
         };
     }
 

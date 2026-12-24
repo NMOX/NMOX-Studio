@@ -24,6 +24,8 @@ import org.openide.util.lookup.ServiceProvider;
     "RackService_resumeTitle=Resume last session?",
     "RackService_resumeOne={0} was running when the IDE closed \u2014 click to bring it back",
     "RackService_resumeMany={0} were running when the IDE closed \u2014 click to bring them back",
+    "# {0} - the folder's name. Said after Keep Safe to the question the resume click asks.",
+    "RackService_resumeKeptSafe=Nothing was resumed: {0} is not trusted.",
     "RackService_theCurrentProject=the current project",
     "RackService_switchOne={0} is still running in {1}.\nStop and switch to {2}?",
     "RackService_switchMany={0} are still running in {1}.\nStop and switch to {2}?",
@@ -65,10 +67,10 @@ import org.openide.util.lookup.ServiceProvider;
     "RackService_arrivedAtRest={0}: this folder is not trusted yet. Nothing in its rack was started, and its cables carry nothing until the folder is trusted. Switches left off: {1}.",
     "# said once per aim in a folder nobody trusted, when a rack with cables arrives or a signal first fails to travel; {0} - the folder's name",
     "RackService_cablesAtRest={0}: this folder is not trusted yet, so the cables in its rack carry nothing until it is.",
-    "# the home folder or the default workspace: never asked about, never trusted; {0} - the patch file's name; {1} - how many switches were saved on and are off now",
-    "RackService_ownArrivedAtRest={0}: nothing in this rack was started. Switches left off: {1}. Press one to start it.",
-    "# the home folder or the default workspace, and a rack file there that this installation did not write; {0} - the patch file's name",
-    "RackService_cablesAtRestUnsaved={0} was not saved by this copy of NMOX Studio, so the cables in its rack carry nothing. Save the rack to wake them.",
+    "# the home folder or the default workspace: a rack file there that is not as the person last saved it. Save Patch is the button on the rack's toolbar.",
+    "RackService_ownOpenedOff=This rack opened with everything switched off, and its cables carry nothing yet. Switch on what you want, then press Save Patch.",
+    "# the same two folders, when a signal first fails to travel or another rack file was loaded there",
+    "RackService_ownCablesOff=The cables in this rack carry nothing yet. Press Save Patch and they will.",
     "# said when the folder is trusted after its rack arrived with switches off; {0} - how many switches were left off and still are",
     "RackService_trustedStillOff=This folder is trusted now. The switches left off in its rack stay off: {0}. Press one to start it."
 })
@@ -117,6 +119,9 @@ public class RackService {
             aimAtDefaultWorkspace();
             startSessionSnapshots();
             restartManifestPulse();
+            // told at start, before a question about a project can surprise:
+            // an old yes for the home folder is no longer used (3.15.0)
+            OwnFolderNotices.atStart();
         }
         return rack;
     }
@@ -444,18 +449,43 @@ public class RackService {
     static void resumeSession(Rack rack,
             java.util.List<org.nmox.studio.rack.model.RackDevice> matches,
             java.util.List<SessionState.Entry> recreate) {
-        for (SessionState.Entry e : recreate) {
-            var entry = org.nmox.studio.rack.devices.DeviceCatalog.byId(e.typeId());
-            if (entry.isEmpty()) {
-                continue; // catalog changed between offer and click
+        // One click, one question (3.15.0), asked here about the folder
+        // before anything is re-created. Until then every device resumed
+        // asked for itself: a session of five asked five times, and a Keep
+        // Safe to the first did not stop the next four from asking.
+        File aimed = rack.getProjectDir();
+        if (aimed != null && !WorkspaceTrust.neverOffered(aimed) && !WorkspaceTrust.mayStart(aimed)
+                && !TrustAnswers.ask(aimed, resumeQuestion)) {
+            if (!WorkspaceTrust.isTrusted(aimed)) {
+                // Keep Safe; any other no has said its own reason on the way
+                SpokenRefusal.say(Bundle.RackService_resumeKeptSafe(
+                        org.nmox.studio.core.util.PlainText.oneLine(aimed.getName(), 80)));
             }
-            org.nmox.studio.rack.model.RackDevice d = entry.get().create();
-            rack.addDevice(d, Math.min(e.index(), rack.getDevices().size()));
-            d.resume();
+            return;
         }
-        for (var d : matches) {
-            d.resume();
-        }
+        // what each device decides after that answer is not another press
+        TrustAnswers.asRelayed(() -> {
+            for (SessionState.Entry e : recreate) {
+                var entry = org.nmox.studio.rack.devices.DeviceCatalog.byId(e.typeId());
+                if (entry.isEmpty()) {
+                    continue; // catalog changed between offer and click
+                }
+                org.nmox.studio.rack.model.RackDevice d = entry.get().create();
+                rack.addDevice(d, Math.min(e.index(), rack.getDevices().size()));
+                d.resume();
+            }
+            for (var d : matches) {
+                d.resume();
+            }
+        });
+    }
+
+    /** The question the resume click asks, once. Tests replace it. */
+    static volatile java.util.function.Predicate<File> resumeQuestion = WorkspaceTrust::requestTrust;
+
+    /** Puts the resume click's question back to production. */
+    static void resetResumeQuestion() {
+        resumeQuestion = WorkspaceTrust::requestTrust;
     }
 
     /**
@@ -966,7 +996,18 @@ public class RackService {
      * @param off receives how many switches were set off
      */
     private org.json.JSONObject asMountedHere(org.json.JSONObject doc, int[] off) {
-        if (trusted.test(rack.getProjectDir())) {
+        File folder = rack.getProjectDir();
+        mountedAsSaved = false;
+        if (trusted.test(folder)) {
+            return doc;
+        }
+        // The home folder and the default workspace are never trusted, and
+        // a rack kept there is still the person's own. In the form they last
+        // saved it here it mounts as they saved it, switches included: the
+        // first cut of 3.15.0 rested every rack in these two folders, and a
+        // person's own TEMPO, saved running, was off at every launch.
+        if (WorkspaceTrust.isOwnFolder(folder) && savedHere(new File(folder, RackIO.DEFAULT_FILENAME), doc)) {
+            mountedAsSaved = true;
             return doc;
         }
         org.nmox.studio.rack.model.RackShare.Rested rested =
@@ -975,29 +1016,38 @@ public class RackService {
         return rested.patch();
     }
 
+    /** Whether the document last through {@link #asMountedHere} was the person's own, as they saved it. EDT. */
+    private volatile boolean mountedAsSaved;
+
     /**
      * Refusals speak: switches that were saved on and are off are counted on
      * the status line, and the folder gets its notice, whose click is the
      * trust question ({@link RackTrustNotice}: once per folder, and not
      * where git's notice already asks). The notice is decided on the patch
      * lane, because deciding it reads the disk.
+     *
+     * <p>The home folder and the default workspace are never trusted and
+     * never asked about, so "not trusted yet" would promise a question
+     * that never comes. There the sentence says what happened and the one
+     * thing to do, and a notice that stays says it at length
+     * ({@link OwnFolderNotices}).
      */
     private void sayArrivedAtRest(File patch, int off) {
         setRested(null); // this mount's answer replaces the last one's
         File folder = patch.getAbsoluteFile().getParentFile();
-        boolean own = WorkspaceTrust.isOwnFolder(folder);
+        if (WorkspaceTrust.isOwnFolder(folder)) {
+            if (off > 0 || (!rack.getCables().isEmpty() && !rack.cablesCarry())) {
+                statusThatLingers(Bundle.RackService_ownOpenedOff());
+                cablesSaid = true; // that sentence said it
+                OwnFolderNotices.rackOpenedOff(patch, off);
+            }
+            return;
+        }
         if (off > 0) {
             java.util.logging.Logger.getLogger(RackService.class.getName()).info(
                     "Rack patch " + patch + " mounted at rest: the folder is not trusted; switches left off: " + off);
-            // The home folder and the default workspace are never trusted and
-            // never asked about: "not trusted yet" promised a question there.
-            boolean cablesToo = own && !rack.getCables().isEmpty() && !rack.cablesCarry();
-            // one status line: where both are true both are said in it, the
-            // second sentence would otherwise replace the first
-            statusThatLingers(!own ? Bundle.RackService_arrivedAtRest(patch.getName(), String.valueOf(off))
-                    : Bundle.RackService_ownArrivedAtRest(patch.getName(), String.valueOf(off))
-                    + (cablesToo ? " " + Bundle.RackService_cablesAtRestUnsaved(patch.getName()) : ""));
-            cablesSaid = !own || cablesToo; // that sentence said it
+            statusThatLingers(Bundle.RackService_arrivedAtRest(patch.getName(), String.valueOf(off)));
+            cablesSaid = true; // that sentence said it
             setRested(new Rested(folder, off));
             PATCH_RP.post(() -> RackTrustNotice.announce(folder, off, trusted, atRestNotice, RackService::askTrust));
         }
@@ -1023,7 +1073,7 @@ public class RackService {
         cablesSaid = true;
         File folder = rack.getProjectDir();
         statusThatLingers(WorkspaceTrust.isOwnFolder(folder)
-                ? Bundle.RackService_cablesAtRestUnsaved(RackIO.DEFAULT_FILENAME)
+                ? Bundle.RackService_ownCablesOff()
                 : Bundle.RackService_cablesAtRest(folder.getName()));
     }
 
@@ -1034,52 +1084,95 @@ public class RackService {
      * person's own for {@code Rack.cablesCarry}. Only the home folder and
      * the default workspace need the answer; everywhere else trust decides.
      *
-     * <p>How it is told: this copy of the IDE remembers, outside the
-     * folder, a digest of the last rack file it wrote there
-     * ({@link #writePatch}). A file
-     * with that digest is theirs. Any other is a file somebody put there:
+     * <p>How it is told: at every Save Patch the IDE remembers, outside
+     * the folder, a fingerprint of the rack it wrote there
+     * ({@link #writePatch}). A document with that fingerprint is theirs,
+     * as they saved it. Any other is a file somebody put there or changed:
      * an archive unpacked into the default workspace can carry a
      * {@code .nmoxrack.json}, and nothing inside a file can prove who wrote
-     * it. Its cables are at rest until the person saves the rack, which
-     * records it. A rack file kept from before 3.15.0 has no record either
-     * and is at rest until its first Save.
+     * it. It mounts with its switches off and its cables carrying nothing
+     * until the person saves the rack, which records it. A rack file kept
+     * from before 3.15.0 has no record either, and is told so in a notice
+     * that names Save Patch ({@link OwnFolderNotices}).
+     *
+     * <p>The fingerprint is of the document that MOUNTED, not of the file
+     * read a second time: a file swapped between two reads would otherwise
+     * be judged by one and mounted from the other.
      */
     private void vouchFor(File patch) {
         File folder = rack.getProjectDir();
-        rack.setPatchVouched(!WorkspaceTrust.isOwnFolder(folder) || digestOf(patch).equals(recordedDigest(patch)));
+        rack.setPatchVouched(!WorkspaceTrust.isOwnFolder(folder) || mountedAsSaved);
     }
 
-    /** Remembers {@code patch} as it is on disk now as the person's own, if it is in one of the two own folders. */
-    private void recordOwn(File patch) {
+    /** Remembers {@code written}, the text just saved to {@code patch}, as the person's own, if it is in one of the two own folders. */
+    private void recordOwn(File patch, String written) {
         if (!WorkspaceTrust.isOwnFolder(patch.getAbsoluteFile().getParentFile())) {
             return;
         }
-        String digest = digestOf(patch);
-        if (!digest.isEmpty()) {
-            prefs().put(ownPatchKey(patch), digest);
-        }
+        prefs().put(ownPatchKey(patch), fingerprint(new org.json.JSONObject(written)));
     }
 
-    private String recordedDigest(File patch) {
-        return prefs().get(ownPatchKey(patch), "?");
+    /**
+     * Whether {@code doc}, read from {@code patch}, is the rack the person
+     * last saved there. No record is no: a file nobody saved here is not
+     * anybody's own, whatever it holds.
+     */
+    private boolean savedHere(File patch, org.json.JSONObject doc) {
+        String recorded = prefs().get(ownPatchKey(patch), null);
+        return recorded != null && recorded.equals(fingerprint(doc));
     }
 
-    /** Where the digest of this copy's own rack file at {@code patch} is kept. */
+    /** Where the fingerprint of the person's own rack file at {@code patch} is kept. */
     static String ownPatchKey(File patch) {
         return "ownPatch." + Integer.toHexString(patch.getAbsolutePath().hashCode());
     }
 
-    /** SHA-256 of the file, bounded like every read of a patch; empty when it cannot be read. */
-    private static String digestOf(File patch) {
+    /**
+     * SHA-256 of a rack document in one fixed spelling: keys in order,
+     * every value with its kind, so that two documents have one
+     * fingerprint exactly when they are the same rack. (A parser's own
+     * {@code toString} orders keys as its hash table happens to.)
+     */
+    static String fingerprint(org.json.JSONObject doc) {
+        StringBuilder spelled = new StringBuilder(4096);
+        spell(doc, spelled);
         try {
-            if (patch.length() > RackIO.MAX_PATCH_BYTES) {
-                return "";
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(spelled.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new AssertionError("SHA-256 unavailable", impossible); // required of every JVM
+        }
+    }
+
+    private static void spell(Object value, StringBuilder out) {
+        if (value instanceof org.json.JSONObject object) {
+            out.append('{');
+            for (String key : new java.util.TreeSet<>(object.keySet())) {
+                out.append(org.json.JSONObject.quote(key)).append(':');
+                spell(object.get(key), out);
+                out.append(',');
             }
-            byte[] bytes = java.nio.file.Files.readAllBytes(patch.toPath());
-            return java.util.HexFormat.of().formatHex(
-                    java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.io.IOException | java.security.NoSuchAlgorithmException ex) {
-            return "";
+            out.append('}');
+        } else if (value instanceof org.json.JSONArray array) {
+            out.append('[');
+            for (int i = 0; i < array.length(); i++) {
+                spell(array.get(i), out);
+                out.append(',');
+            }
+            out.append(']');
+        } else if (value instanceof String text) {
+            out.append(org.json.JSONObject.quote(text));
+        } else if (value instanceof Number number) {
+            // 1, 1.0 and 1e0 are one number in a rack: a save and the read that follows must agree
+            String digits = number.toString();
+            try {
+                digits = new java.math.BigDecimal(digits).stripTrailingZeros().toPlainString();
+            } catch (NumberFormatException notFinite) {
+                // JSON has no such number; spelled as the parser's own
+            }
+            out.append('#').append(digits);
+        } else {
+            out.append('=').append(value); // true, false, null
         }
     }
 
@@ -1239,12 +1332,18 @@ public class RackService {
             }
             String text = snapshot.toString(2);
             org.nmox.studio.core.util.AtomicFiles.writeString(target.toPath(), text);
-            if (target.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile())) {
+            boolean watched = target.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile());
+            if (watched) {
                 long[] now = stampOf(target);
                 noteSynced(target, now[0], now[1]);
-                // the person saved it: in the two folders that are never
-                // trusted, that is what makes a rack file theirs
-                recordOwn(target);
+            }
+            // The person saved it: in the two folders that are never
+            // trusted, that is what makes a rack file theirs. Also where
+            // nothing is watched yet: a launch that ends at the default
+            // workspace reads no rack file there, and the first Save Patch
+            // of a new install is exactly that case.
+            if (watched || target.getAbsoluteFile().equals(aimedPatch())) {
+                recordOwn(target, text);
                 rack.setPatchVouched(true);
             }
         }
@@ -1263,23 +1362,33 @@ public class RackService {
      * the document itself decides. {@code stamp} is the file's stamp taken
      * before the read. EDT.
      */
-    public void patchLoaded(File patch, RackIO.CableReport cables, long[] stamp) {
+    public void patchLoaded(File patch, org.json.JSONObject doc, RackIO.CableReport cables, long[] stamp) {
         if (!patch.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile())) {
-            // A rack file from somewhere else is on screen now. In the two
-            // folders that are never trusted nothing says it is the person's
-            // own, so its cables rest until it is saved here.
+            // A file this session was not watching is on screen now. In the
+            // two folders that are never trusted it is the person's own only
+            // if it is the folder's rack file as they last saved it (a
+            // launch that ends at the default workspace watches nothing, so
+            // their own file arrives this way); a rack file from somewhere
+            // else is not, and its cables carry nothing until it is saved here.
             if (WorkspaceTrust.isOwnFolder(rack.getProjectDir())) {
-                rack.setPatchVouched(false);
+                mountedAsSaved = patch.getAbsoluteFile().equals(aimedPatch()) && savedHere(patch, doc);
+                rack.setPatchVouched(mountedAsSaved);
                 sayLoadedAtRest();
             }
             return;
         }
         adoptLoaded(watchedPatch, cables, stamp);
-        // Load Patch reads; it does not vouch. The file is the person's if
-        // this copy wrote it, as at every other read, and Save is what makes
-        // it so: the sentence a rack at rest arrives with says "save".
+        // Load Patch reads; it does not make the file the person's own. It
+        // is theirs if it is the rack they last saved here, as at every
+        // other read, and Save Patch is what makes it so.
+        mountedAsSaved = WorkspaceTrust.isOwnFolder(rack.getProjectDir()) && savedHere(watchedPatch, doc);
         vouchFor(watchedPatch);
         sayLoadedAtRest();
+    }
+
+    /** The aimed folder's own rack file: where Save Patch writes and Load Patch reads. */
+    private File aimedPatch() {
+        return new File(rack.getProjectDir(), RackIO.DEFAULT_FILENAME).getAbsoluteFile();
     }
 
     /** After a Load Patch: says so where the rack now on screen has cables that carry nothing. EDT. */
@@ -1353,6 +1462,7 @@ public class RackService {
      * message of equal importance, so successive failed aims never queue up.
      */
     private static void statusThatLingers(String text) {
+        SpokenRefusal.heard.accept(text); // a test hears it here: the line itself is one for the whole JVM
         try {
             // held in a field, not a local: see patchRefusalShown for why the
             // pending clear() task is not enough to keep it alive

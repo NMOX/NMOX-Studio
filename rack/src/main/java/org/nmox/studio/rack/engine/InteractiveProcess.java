@@ -77,7 +77,7 @@ public final class InteractiveProcess {
         ProcessBuilder pb = ProcessSupport.builder(command)
                 .redirectInput(ProcessBuilder.Redirect.PIPE);
         if (dir != null && dir.isDirectory()) {
-            pb.directory(dir);
+            ProcessSupport.startIn(pb, dir);
         }
         Process process = pb.start();
         InteractiveProcess session = new InteractiveProcess(process);

@@ -640,6 +640,11 @@ public final class Rack {
         patchVouched = vouched;
     }
 
+    /** Whether the rack on screen is the person's own: see {@link #setPatchVouched}. */
+    public boolean isPatchVouched() {
+        return patchVouched;
+    }
+
     // ---- shared context ----
 
     public File getProjectDir() {

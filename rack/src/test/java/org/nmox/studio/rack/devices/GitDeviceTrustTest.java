@@ -29,9 +29,11 @@ import org.nmox.studio.rack.ui.controls.RackButton;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The git device, under git's own rule (3.15.0): git starts in a folder
- * only where the folder is inside one the person trusted AND the
- * repository git says it would use from there is too.
+ * The git device, under the one rule every device starts by (3.15.0): a
+ * tool starts in a folder only where the folder is inside one the person
+ * trusted AND the repository git says it would use from there is too.
+ * What is the git device's own is the read-out: where git finds no
+ * repository from the folder, it says so and starts nothing.
  *
  * <p>Real git, real repositories, production's rule end to end; the only
  * thing held back is the launch itself, so a status that would have
@@ -178,8 +180,8 @@ class GitDeviceTrustTest {
         assertThat(branch(git)).isEqualTo("OPEN A PROJECT");
         press(git, "STATUS");
 
-        assertThat(git.statusLcd.getText()).isEqualTo(GitDevice.GIT_WAITS)
-                .isEqualTo("GIT WAITS \u2014 OPEN A PROJECT FOLDER");
+        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT).isEqualTo(
+                "NOTHING IS STARTED IN THIS FOLDER \u2014 OPEN A PROJECT: FILE \u25b8 NEW PROJECT\u2026 OR FILE \u25b8 OPEN FOLDER\u2026");
         assertThat(asked).as("a yes here would cover every project ever made in the workspace").isEmpty();
         assertThat(held).isEmpty();
     }
@@ -194,14 +196,14 @@ class GitDeviceTrustTest {
         press(git, "STATUS");
         press(git, "COMMIT");
 
-        assertThat(git.statusLcd.getText()).isEqualTo(GitDevice.GIT_WAITS);
+        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT);
         assertThat(asked).isEmpty();
         assertThat(held).isEmpty();
         assertNothingRan();
     }
 
     @Test
-    @DisplayName("a dotfiles home, ~/notes opened and trusted: git names the home folder as the repository it would use, does not run, and asks nobody")
+    @DisplayName("a home kept in git, ~/notes opened and trusted: the folder has no repository of its own, git says so in those words, starts nothing and asks nobody")
     void aDotfilesHomeAndATrustedFolderBeneathIt() throws Exception {
         GitFixtures.repository(home);
         Path clone = hostile(home.resolve("code/clone"));
@@ -211,13 +213,14 @@ class GitDeviceTrustTest {
         WorkspaceTrust.trust(notes.toFile());
         GitDevice git = gitAt(notes);
 
-        assertThat(branch(git)).isEqualTo("REPO NOT TRUSTED");
+        assertThat(branch(git)).as("not REPO NOT TRUSTED: nothing here is untrusted, and no yes is missing").isEqualTo("NO REPO");
         assertNothingRan();
         press(git, "STATUS");
 
-        assertThat(git.statusLcd.getText()).isEqualTo(GitDevice.repositoryNotTrusted(home.toFile()))
-                .isEqualTo("THIS FOLDER\u2019S REPOSITORY IS AT " + home + ", WHICH IS NOT TRUSTED \u2014 GIT WAITS");
-        assertThat(asked).as("a grant on home covers the clone beneath it, and everything else").isEmpty();
+        assertThat(git.statusLcd.getText()).isEqualTo(GitDevice.noRepositoryOfItsOwn(home.toFile()))
+                .isEqualTo("THIS FOLDER HAS NO GIT REPOSITORY OF ITS OWN \u2014 THE ONE AROUND IT, AT " + home
+                        + ", IS NOT USED FROM HERE");
+        assertThat(asked).as("a yes for home would cover the clone beneath it, and everything else").isEmpty();
         assertThat(held).as("measured before this: status here ran status inside " + clone.getFileName()
                 + ", under the clone's own configuration").isEmpty();
         assertNothingRan();
@@ -276,15 +279,64 @@ class GitDeviceTrustTest {
     }
 
     @Test
-    @DisplayName("a yes that stores no grant starts no git: git's rule reads the store, not the answer")
-    void aYesThatStoresNothingStartsNoGit() throws Exception {
+    @DisplayName("a yes that stores nothing counts for the press it answered, and for no other: the next press asks again")
+    void aYesThatStoresNothingIsForOnePress() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("work/mine"));
         answer = folder -> true;
         GitDevice git = gitAt(repo);
 
-        assertThat(git.launch(GitDevice.STATUS)).isFalse();
+        assertThat(git.launch(GitDevice.STATUS)).isTrue();
         assertThat(asked).containsExactly(repo.toFile());
+        assertThat(held).hasSize(1);
+        assertThat(WorkspaceTrust.mayStart(repo.toFile())).as("nothing was stored").isFalse();
+
+        answer = folder -> false;
+        assertThat(git.launch(GitDevice.STATUS)).isFalse();
+        assertThat(asked).hasSize(2);
+        assertThat(held).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("q1: a trusted repository git will not open (a format it does not know): git is started and says so itself, and the read-out does not say there is none")
+    void aRepositoryGitRefuses() throws Exception {
+        Path repo = GitFixtures.repository(home.resolve("work/newer"));
+        GitFixtures.git(repo, "config", "core.repositoryformatversion", "99");
+        WorkspaceTrust.trust(repo.toFile());
+        GitDevice git = gitAt(repo);
+
+        assertThat(branch(git)).isEqualTo("GIT REFUSED");
+        press(git, "STATUS");
+
+        assertThat(asked).as("a yes would change nothing").isEmpty();
+        assertThat(held).as("git is started, and its own first line and remedy are what the person reads, as in 3.14")
+                .hasSize(1);
+        assertThat(git.statusLcd.getText()).isNotEqualTo(GitDevice.NO_REPO);
+    }
+
+    @Test
+    @DisplayName("a trusted worktree of a repository kept somewhere nobody trusted: nothing starts, nobody is asked, and the read-out names where it is kept")
+    void aWorktreeOfARepositoryElsewhere() throws Exception {
+        Path main = hostile(home.resolve("elsewhere/main"));
+        Path tree = home.resolve("work/tree");
+        Files.createDirectories(tree.getParent());
+        GitFixtures.git(main, "worktree", "add", "-q", tree.toString());
+        Files.deleteIfExists(marker);
+        WorkspaceTrust.trust(tree.toFile());
+        GitDevice git = gitAt(tree);
+
+        assertThat(branch(git)).isEqualTo("REPO NOT TRUSTED");
+        press(git, "STATUS");
+
+        assertThat(asked).as("a yes for this folder is already given, and would not change it").isEmpty();
+        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.repositoryKeptIn(main.toFile()))
+                .isEqualTo("THIS FOLDER\u2019S GIT REPOSITORY IS KEPT IN " + main
+                        + ", WHICH IS NOT TRUSTED \u2014 OPEN THAT FOLDER AND TRUST IT");
         assertThat(held).isEmpty();
+        assertNothingRan();
+
+        WorkspaceTrust.trust(main.toFile());
+        press(git, "STATUS");
+        assertThat(held).as("the remedy the sentence names works").hasSize(1);
     }
 
     // ---- git says where its repository is ----
@@ -322,24 +374,32 @@ class GitDeviceTrustTest {
         Path proj = Files.createSymbolicLink(unpacked.resolve("proj"), Path.of("vendor/repo/sub"));
         GitDevice git = gitAt(proj);
 
-        branch(git);
+        assertThat(branch(git)).isEqualTo("REPO NOT TRUSTED");
         assertNothingRan();
         press(git, "STATUS");
-        assertThat(asked).containsExactly(proj.toFile());
+        assertThat(asked).as("the repository the link leads into, which is not the folder that was opened")
+                .containsExactly(repo.toFile());
+        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.partOfRepository(repo.toFile()))
+                .isEqualTo("THIS FOLDER IS PART OF THE GIT REPOSITORY AT " + repo
+                        + ", WHICH IS NOT TRUSTED \u2014 NOTHING IS STARTED");
         assertThat(held).isEmpty();
         assertNothingRan();
 
-        // the person trusts the folder they opened; the repository git would use from it is another folder
+        // a yes stored for the name that was opened covers nothing of where the name leads
         WorkspaceTrust.trust(proj.toFile());
         asked.clear();
         assertThat(branch(gitAt(proj))).isEqualTo("REPO NOT TRUSTED");
         GitDevice again = gitAt(proj);
         press(again, "STATUS");
 
-        assertThat(asked).as("the folder git names, which is not the one that was opened").containsExactly(repo.toFile());
-        assertThat(again.statusLcd.getText()).isEqualTo(GitDevice.repositoryNotTrusted(repo.toFile()));
+        assertThat(asked).containsExactly(repo.toFile());
+        assertThat(again.statusLcd.getText()).isEqualTo(RackDevice.partOfRepository(repo.toFile()));
         assertThat(held).isEmpty();
         assertNothingRan();
+
+        trusts();
+        press(again, "STATUS");
+        assertThat(held).as("a yes for the repository, and git runs in the folder the link leads to").hasSize(1);
     }
 
     @Test
@@ -353,7 +413,7 @@ class GitDeviceTrustTest {
         assertThat(branch(git)).isEqualTo("REPO NOT TRUSTED");
         press(git, "STATUS");
         assertThat(asked).containsExactly(repo.toFile());
-        assertThat(git.statusLcd.getText()).isEqualTo(GitDevice.repositoryNotTrusted(repo.toFile()));
+        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.partOfRepository(repo.toFile()));
         assertThat(held).isEmpty();
         assertNothingRan();
 
@@ -372,7 +432,18 @@ class GitDeviceTrustTest {
         press(git, "STATUS");
 
         assertThat(asked).containsExactly(repo.toFile());
-        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.UNTRUSTED);
+        assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.partOfRepository(repo.toFile()));
+    }
+
+    @Test
+    @DisplayName("a rack aimed at the repository, a start in a folder inside it: the question is about the folder that was opened, and Keep Safe says the plain sentence")
+    void aStartInsideTheOpenedRepository() throws Exception {
+        Path repo = GitFixtures.repository(home.resolve("work/repo"));
+        Path app = Files.createDirectories(repo.resolve("packages/app"));
+        GitDevice git = gitAt(repo);
+
+        assertThat(git.startRefusal(app.toFile())).isEqualTo(RackDevice.UNTRUSTED);
+        assertThat(asked).containsExactly(repo.toFile());
     }
 
     @Test
@@ -400,9 +471,18 @@ class GitDeviceTrustTest {
         assertThat(GitDevice.waitsOrAbsent(CommandProbe.NOT_TRUSTED, plain.toFile()))
                 .as("no .git entry in sight: it said WAITS FOR TRUST in every folder nobody trusted").isEqualTo("NO REPO");
         assertThat(GitDevice.waitsOrAbsent(CommandProbe.NOT_TRUSTED, home.toFile())).isEqualTo("OPEN A PROJECT");
+        assertThat(GitDevice.waitsOrAbsent(CommandProbe.NOT_TRUSTED, Files.createDirectory(repo.resolve("sub")).toFile()))
+                .as("a folder inside a repository nobody trusted").isEqualTo("REPO NOT TRUSTED");
         assertThat(GitDevice.waitsOrAbsent(128, repo.toFile())).as("git ran and found none").isEqualTo("NO REPO");
         WorkspaceTrust.trust(plain.toFile());
         assertThat(GitDevice.waitsOrAbsent(CommandProbe.NOT_TRUSTED, plain.toFile())).isEqualTo("NO REPO");
+        assertThat(GitDevice.waitsOrAbsent(128, plain.toFile())).isEqualTo("NO REPO");
+
+        Path newer = GitFixtures.repository(home.resolve("work/newer"));
+        GitFixtures.git(newer, "config", "core.repositoryformatversion", "99");
+        WorkspaceTrust.trust(newer.toFile());
+        assertThat(GitDevice.waitsOrAbsent(128, newer.toFile())).as("git was started and refused the repository")
+                .isEqualTo("GIT REFUSED");
     }
 
     // ---- the doors that are not STATUS ----

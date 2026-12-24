@@ -10,13 +10,11 @@ import org.nmox.studio.rack.service.WorkspaceTrust;
  * temporary folder, in the test store (3.15.0).
  *
  * <p>Why it exists. A test JVM has no screen, and with no screen the
- * Workspace Trust question answers yes, so that a headless product run is
- * not refused everything. In tests that made every folder trusted without
- * anybody saying so: a test that meant "this repository is trusted" passed
- * with its grant deleted. This module's tests therefore run with
- * {@code nmox.trust.headless.keepsSafe} (rack/pom.xml), under which the
- * question answers NO, and a folder is trusted when the store says so and
- * at no other time.
+ * Workspace Trust question once answered yes. In tests that made every
+ * folder trusted without anybody saying so: a test that meant "this
+ * repository is trusted" passed with its grant deleted. With no screen
+ * the question answers NO now, in the product as here, and a folder is
+ * trusted when the store says so and at no other time.
  *
  * <p>Most of the module's tests are not about trust: they run a device or
  * a cable in a {@code @TempDir} and mean "a project the person works in".

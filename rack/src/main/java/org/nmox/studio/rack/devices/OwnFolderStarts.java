@@ -37,11 +37,16 @@ public final class OwnFolderStarts {
 
     static {
         MEASURED.put(DeviceType.SSH,
-                "ssh -o BatchMode=yes -o ConnectTimeout=10 <host> <command>, OpenSSH 10.5p1, started in a folder"
+                "ssh -o BatchMode=yes -o ConnectTimeout=10 -- <host> <command>, OpenSSH 10.5p1, started in a folder"
                 + " holding config, ssh_config, .ssh/config, .ssh/ssh_config, .sshrc and .ssh/rc, each naming a"
                 + " program as ProxyCommand, LocalCommand and KnownHostsCommand, and an executable called ssh:"
                 + " none ran (with -F ./config the ProxyCommand did). ssh reads ~/.ssh and /etc/ssh, not the"
-                + " folder it is started in.");
+                + " folder it is started in. The host is the one word that can be an option: one that begins"
+                + " with a dash is refused and -- stands before it (measured without: -oProxyCommand=… as the"
+                + " host ran its command here). The folder's .env is not read for a start in an own folder,"
+                + " and neither are the rack's variables unless this copy saved the rack"
+                + " (RackDevice.execDecided). What remains is the host and the command themselves, which a"
+                + " rack file can carry: a press runs them on THAT host.");
     }
 
     private OwnFolderStarts() {

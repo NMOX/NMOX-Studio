@@ -185,17 +185,22 @@ class RackAtRestNoticeTest {
             assertThat(RackTrustNotice.gitNoticeCovers.test(repo)).as("a repository nobody trusted").isTrue();
             assertThat(RackTrustNotice.gitNoticeCovers.test(trustedRepo)).as("git may run: it announces nothing").isFalse();
 
-            // a home folder kept in git: the chip finds home's .git from a folder beneath it, git
-            // waits for home, and nobody is asked to trust home. So git shows no notice there,
-            // and the rack's own notice must
+            // a home folder kept in git: the chip finds home's .git from a folder beneath it. The
+            // question there is about the folder itself, never about home, so git's notice has a
+            // folder to offer and is the one shown; at home itself nothing is offered by either
             File homeRepo = Files.createDirectory(tmp.resolve("home")).toFile();
             Files.createDirectory(homeRepo.toPath().resolve(".git"));
+            Files.writeString(homeRepo.toPath().resolve(".git/HEAD"), "ref: refs/heads/main\n");
             System.setProperty("user.home", homeRepo.getPath());
+            WorkspaceTrust.forgetGitAnswers();
             File download = Files.createDirectory(homeRepo.toPath().resolve("download")).toFile();
-            assertThat(WorkspaceTrust.gitVerdict(homeRepo, true).answer())
-                    .as("the fixture: git waits for home and may not ask").isEqualTo(WorkspaceTrust.GitAnswer.NEVER);
-            assertThat(RackTrustNotice.gitNoticeCovers.test(download))
-                    .as("git's notice does not cover a folder whose repository is the home folder").isFalse();
+            assertThat(WorkspaceTrust.start(homeRepo, true).answer())
+                    .as("the fixture: nobody is asked about home").isEqualTo(WorkspaceTrust.StartAnswer.NEVER);
+            assertThat(RackTrustNotice.gitNoticeCovers.test(homeRepo)).isFalse();
+            assertThat(RackTrustNotice.gitNoticeCovers.test(download)).isTrue();
+            GitChip chip = new GitChip();
+            chip.aim(download);
+            assertThat(chip.folderToAsk()).as("and what git's notice offers is that folder, not home").isEqualTo(download);
         } finally {
             System.setProperty("user.home", homeWas);
             WorkspaceTrust.clearForTest();

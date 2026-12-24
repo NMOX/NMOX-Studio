@@ -152,7 +152,7 @@ public final class SassCompiler {
      * prompt), else the user's own global sass; null when neither exists.
      */
     static String resolveBinary(File startDir) {
-        if (org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(startDir)) {
+        if (org.nmox.studio.rack.service.WorkspaceTrust.mayStart(startDir)) {
             String local = findLocalBinary(startDir);
             if (local != null) {
                 return local;
@@ -183,8 +183,7 @@ public final class SassCompiler {
     /** The real runner: stderr captured (sass reports there), hard timeout, tree kill. */
     static Exec exec(List<String> command, File workDir)
             throws IOException, InterruptedException {
-        ProcessBuilder pb = ProcessSupport.builder(command);
-        pb.directory(workDir);
+        ProcessBuilder pb = ProcessSupport.startIn(ProcessSupport.builder(command), workDir);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         Process process = pb.start();
         AtomicReference<String> err = new AtomicReference<>("");

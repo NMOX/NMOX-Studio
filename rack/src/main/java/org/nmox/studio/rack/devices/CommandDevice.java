@@ -34,6 +34,20 @@ public abstract class CommandDevice extends RackDevice {
      */
     static final String NO_MANIFEST =
             "NO PROJECT MANIFEST — USE PROJECT… TO AIM THE RACK";
+
+    /**
+     * {@link #NO_MANIFEST}, except where the rack is aimed at the home
+     * folder or the default workspace (3.15.0): there the sentence is
+     * {@link RackDevice#OPEN_A_PROJECT}, which names the menu. It is the
+     * first thing a newcomer reads, on a fresh install with nothing open,
+     * when they press the first device they added; "no project manifest"
+     * told them nothing they could act on, and a manifest dropped into
+     * that folder would not have started the device either.
+     */
+    protected final String noManifestSentence() {
+        return org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(projectDir())
+                ? OPEN_A_PROJECT : NO_MANIFEST;
+    }
     // The gate behind that sentence is ProjectInspector.canRunIn: a manifest,
     // or (3.8.0) the one obvious script a folder with no manifest holds — the
     // script starter mounts SOLDER for exactly that folder, and the walk that
@@ -265,7 +279,7 @@ public abstract class CommandDevice extends RackDevice {
             // to DO about that. The command check runs before the manifest
             // check, so without this the honest-grey path would answer a
             // question the user never asked ("NO IGNITION VERB FOR NONE").
-            return NO_MANIFEST;
+            return noManifestSentence();
         }
         return "NO " + getTitle() + " VERB FOR " + k.name()
                 + " — THAT TOOLCHAIN HAS NO SUCH COMMAND";
@@ -392,7 +406,7 @@ public abstract class CommandDevice extends RackDevice {
             return false;
         }
         if (requiresProjectManifest() && !ProjectInspector.canRunIn(projectDir())) {
-            refuseLaunch(NO_MANIFEST);
+            refuseLaunch(noManifestSentence());
             return false;
         }
         // Every launch, manifest or not (3.15.0): this question was written
@@ -485,7 +499,7 @@ public abstract class CommandDevice extends RackDevice {
             return;
         }
         if (requiresProjectManifest() && !ProjectInspector.canRunIn(projectDir())) {
-            refuseLaunch(NO_MANIFEST);
+            refuseLaunch(noManifestSentence());
             return;
         }
         // one decision for the whole train, before its first step: a step

@@ -56,7 +56,7 @@ final class CommandProbe {
     static final String WAITS_FOR_TRUST = "needs trust";
 
     /** Whether a tool may be started in a folder without asking. Tests replace these. */
-    static volatile Predicate<File> trusted = WorkspaceTrust::isTrusted;
+    static volatile Predicate<File> trusted = WorkspaceTrust::mayStart;
 
     /** The same question in git's form. */
     static volatile Predicate<File> gitTrusted = WorkspaceTrust::gitMayRun;

@@ -78,7 +78,9 @@ public final class LanguageServers {
             ProcessBuilder pb = new ProcessBuilder(resolved);
             // a file in no project: the server starts in the person's home, not
             // in whatever folder the IDE was launched from (3.14.0)
-            pb.directory(dir != null ? dir : org.nmox.studio.core.process.ProcessSupport.neutralDir());
+            // (null is the neutral folder.) Whatever git the server starts is
+            // kept below the trusted folder: see ProcessSupport.startIn (3.15.0)
+            org.nmox.studio.core.process.ProcessSupport.startIn(pb, dir);
             pb.environment().put("PATH", ToolLocator.augmentedPath());
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status
@@ -221,7 +223,7 @@ public final class LanguageServers {
         // global tool on PATH. The debug actions already gate their
         // spawns; the LSP layer must too.
         boolean useLocal = local != null && local.canExecute()
-                && org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(dir);
+                && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir);
         List<String> cmd = new ArrayList<>();
         cmd.add(useLocal ? local.getAbsolutePath() : bin);
         cmd.addAll(List.of(args));

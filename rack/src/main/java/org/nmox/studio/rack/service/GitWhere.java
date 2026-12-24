@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.nmox.studio.core.process.ProcessSupport;
+import org.nmox.studio.core.util.PlainText;
 
 /**
  * Where git itself says a folder's repository is (3.15.0).
@@ -22,8 +23,8 @@ import org.nmox.studio.core.process.ProcessSupport;
  * {@code git rev-parse --absolute-git-dir --git-common-dir --show-toplevel}.
  *
  * <p><b>Asking is a process, in that folder.</b> It is started only by
- * {@link WorkspaceTrust#gitVerdict}, and only once the folder's real path
- * is inside a folder the person trusted. Measured with git 2.54.0 before
+ * {@link WorkspaceTrust#start}, and only once the folder's real path is
+ * inside a folder the person trusted. Measured with git 2.54.0 before
  * this was relied on, and held by {@code GitWhereRunsNothingTest}: in a
  * repository whose configuration names a program as {@code core.fsmonitor},
  * {@code core.hooksPath} (every hook present), {@code core.pager},
@@ -34,28 +35,63 @@ import org.nmox.studio.core.process.ProcessSupport;
  * this command started none of them. ({@code git status} in the same
  * folder started the first.)
  *
+ * <p><b>It is asked under the same ceiling every tool will run under</b>
+ * ({@code ProcessSupport.startIn}): git does not look above the folder
+ * the person trusted, so the answer is the one a tool's own git will get.
+ *
+ * <p><b>Six answers, kept apart.</b> The first cuts read every failure as
+ * "no repository", and a trusted repository git refused to open (an owner
+ * git does not accept, a format it does not know) then read as a folder
+ * waiting for trust, with a question whose yes changed nothing; 3.14 had
+ * let git print its own remedy. {@link Kind}.
+ *
  * <p>The child inherits no {@code GIT_*} variable and no {@code .env}: a
  * {@code GIT_DIR} this process happened to carry would answer for every
- * folder. An answer is remembered per real folder for the session and
- * forgotten when the rack is aimed again or a grant changes
- * ({@link #forget}); a person's own press asks afresh.
+ * folder. An answer git GAVE is remembered per real folder for the session
+ * and forgotten when the rack is aimed again or a grant changes
+ * ({@link #forget}); a person's own press asks afresh. A git that did not
+ * answer in time is asked again every time: its silence is not an answer.
  */
 final class GitWhere {
 
-    /** The three folders git would work from; all null when git finds no repository to work in. */
-    record Answer(File gitDir, File commonDir, File topLevel) {
-
-        boolean none() {
-            return gitDir == null;
-        }
+    /** What came of asking. */
+    enum Kind {
+        /** Git found no repository at the folder or between it and the ceiling. */
+        NONE,
+        /** Git named the repository it would use. */
+        LOCATED,
+        /** Git found something and would not use it; {@link Answer#said} is its first line. */
+        REFUSED,
+        /** Git could not be started: it is not installed. */
+        NO_GIT,
+        /** Git did not answer within {@link #TIMEOUT}. Never remembered. */
+        SILENT,
+        /** Git answered in a shape this cannot read (a path with a line break in it). */
+        UNREADABLE
     }
 
-    static final Answer NONE = new Answer(null, null, null);
+    /**
+     * @param gitDir where the repository's own files are, for {@link Kind#LOCATED}
+     * @param commonDir where the files a worktree shares are; the same folder unless this is a linked worktree
+     * @param topLevel the working tree's top folder; null where the repository has none (a bare one)
+     * @param said git's first line, for {@link Kind#REFUSED}; else empty
+     */
+    record Answer(Kind kind, File gitDir, File commonDir, File topLevel, String said) {
+
+        static Answer of(Kind kind) {
+            return new Answer(kind, null, null, null, "");
+        }
+
+        /** The folders git would read from, whichever of the three there are. */
+        List<File> parts() {
+            return topLevel != null ? List.of(topLevel, commonDir, gitDir) : List.of(commonDir, gitDir);
+        }
+    }
 
     /** rev-parse reads a few small files; a wedged mount is not waited out. */
     private static final Duration TIMEOUT = Duration.ofSeconds(8);
 
-    private static final Map<String, Answer> ANSWERS = new ConcurrentHashMap<>();
+    private static final Map<String, Remembered> ANSWERS = new ConcurrentHashMap<>();
 
     private static final org.openide.util.RequestProcessor ASK =
             new org.openide.util.RequestProcessor("rack-git-where", 1);
@@ -67,28 +103,60 @@ final class GitWhere {
      * Git's answer for {@code real}, a folder's real path that the caller
      * has found to be inside a trusted folder.
      *
+     * @param ceiling the folder git does not look above: the parent of the trusted folder
      * @param fresh ask git again even where an answer is remembered: a
      *        person pressed, and a repository may have been made since
      */
-    static Answer of(File real, boolean fresh) {
-        String key = real.getPath();
+    static Answer of(File real, File ceiling, boolean fresh) {
+        String key = real.getPath() + '\n' + ceiling.getPath();
+        String seen = inSight(real, ceiling);
         if (!fresh) {
-            Answer known = ANSWERS.get(key);
-            if (known != null) {
-                return known;
+            Remembered known = ANSWERS.get(key);
+            if (known != null && known.inSight().equals(seen)) {
+                return known.answer();
             }
         }
-        Answer answer = ask(real);
-        if (answer == null) {
-            return NONE; // git could not be asked (not installed, timed out): nothing is remembered
+        Answer answer = ask.ask(real, ceiling);
+        if (remembers(answer.kind())) {
+            ANSWERS.put(key, new Remembered(answer, seen));
+        } else {
+            ANSWERS.remove(key);
         }
-        ANSWERS.put(key, answer);
         return answer;
     }
 
+    /** An answer, and what was in sight when git gave it. */
+    private record Remembered(Answer answer, String inSight) {
+    }
+
+    /**
+     * The {@code .git} entries between the folder and the ceiling, as a
+     * line that changes when one appears, goes or is rewritten. An answer
+     * is remembered only for as long as this stays the same: the first cut
+     * remembered "no repository" for the session, and a repository made in
+     * a terminal afterwards ({@code git init}) was never seen by whoever
+     * asked from the event thread.
+     */
+    static String inSight(File real, File ceiling) {
+        StringBuilder line = new StringBuilder();
+        for (File d = real; d != null && !d.equals(ceiling); d = d.getParentFile()) {
+            File entry = new File(d, ".git");
+            line.append(entry.isDirectory() ? 'd' : entry.isFile() ? 'f' : '-')
+                    .append(entry.lastModified()).append('/');
+            // a folder dressed as a bare repository has no .git entry: its HEAD is the tell
+            line.append(new File(d, "HEAD").lastModified()).append(';');
+        }
+        return line.toString();
+    }
+
+    /** Whether an answer of this kind is one git gave, and so worth keeping. */
+    static boolean remembers(Kind kind) {
+        return kind == Kind.NONE || kind == Kind.LOCATED || kind == Kind.REFUSED;
+    }
+
     /** Runs {@code work} off the event thread: the lane a verdict asked for there is worked out on. */
-    static void later(Runnable work) {
-        ASK.post(work);
+    static org.openide.util.RequestProcessor.Task later(Runnable work) {
+        return ASK.post(work);
     }
 
     /** Forgets every answer: the rack was aimed again, or a grant changed. */
@@ -100,45 +168,110 @@ final class GitWhere {
     static final List<String> COMMAND =
             List.of("git", "rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-toplevel");
 
-    /** Asks git. Null when git could not be asked at all. */
-    private static Answer ask(File real) {
+    /** How git is asked. Tests replace it to stand in for a git that is missing or silent. */
+    interface Asker {
+        Answer ask(File real, File ceiling);
+    }
+
+    static volatile Asker ask = GitWhere::askGit;
+
+    /** Puts the real git back. */
+    static void resetAsk() {
+        ask = GitWhere::askGit;
+    }
+
+    /** What git prints, in English under {@code LC_ALL=C}, when there is no repository to be found. */
+    private static final String NOT_A_REPOSITORY = "fatal: not a git repository";
+
+    private static Answer askGit(File real, File ceiling) {
+        return askGit(real, ceiling, environment -> {
+        });
+    }
+
+    /** @param more added to the child's environment last: a test's stand-in for a repository git will not open */
+    static Answer askGit(File real, File ceiling, java.util.function.Consumer<Map<String, String>> more) {
+        return askGit(COMMAND, real, ceiling, more);
+    }
+
+    /** @param command {@link #COMMAND}; a test names a git that is not there */
+    static Answer askGit(List<String> command, File real, File ceiling,
+            java.util.function.Consumer<Map<String, String>> more) {
         ProcessSupport.BoundedResult r;
         try {
-            r = ProcessSupport.runBounded(COMMAND, real, TIMEOUT, GitWhere::scrub);
+            r = ProcessSupport.runBounded(command, real, TIMEOUT, environment -> {
+                scrub(environment, ceiling);
+                more.accept(environment);
+            });
         } catch (IOException ex) {
-            return null;
+            return Answer.of(Kind.NO_GIT);
         }
-        if (r.timedOut()) {
-            return null;
+        return read(real, r.timedOut(), r.exitCode(), r.stdout(), r.stderr());
+    }
+
+    /** What git's exit, output and complaint mean. */
+    static Answer read(File real, boolean timedOut, int exitCode, String stdout, String stderr) {
+        if (timedOut) {
+            return Answer.of(Kind.SILENT);
         }
-        if (r.exitCode() != 0) {
-            // no repository; or a bare one, or the inside of a git directory,
-            // where there is no working tree for the IDE's commands to work in
-            return NONE;
+        String[] lines = stdout.isEmpty() ? new String[0] : stdout.split("\n");
+        if (exitCode != 0) {
+            String first = firstLine(stderr);
+            if (first.startsWith(NOT_A_REPOSITORY)) {
+                return Answer.of(Kind.NONE);
+            }
+            if (lines.length == 2) {
+                // a bare repository, or the inside of a git directory: git
+                // named its two folders and then said there is no working tree
+                return located(real, lines[0], lines[1], null);
+            }
+            return new Answer(Kind.REFUSED, null, null, null, first);
         }
-        String[] lines = r.stdout().split("\n");
         if (lines.length != 3) {
-            return NONE; // a path with a line break in it: not read, so not believed
+            return Answer.of(Kind.UNREADABLE); // a path with a line break in it: not read, so not believed
         }
-        File gitDir = real(new File(clean(lines[0])));
-        File common = new File(clean(lines[1]));
+        return located(real, lines[0], lines[1], lines[2]);
+    }
+
+    private static Answer located(File real, String gitDirLine, String commonLine, String topLine) {
+        File gitDir = real(new File(clean(gitDirLine)));
+        File common = new File(clean(commonLine));
         File commonDir = real(common.isAbsolute() ? common : new File(real, common.getPath()));
-        File topLevel = real(new File(clean(lines[2])));
-        if (gitDir == null || commonDir == null || topLevel == null) {
-            return NONE;
+        File topLevel = topLine == null ? null : real(new File(clean(topLine)));
+        if (gitDir == null || commonDir == null || (topLine != null && topLevel == null)) {
+            return Answer.of(Kind.UNREADABLE);
         }
-        return new Answer(gitDir, commonDir, topLevel);
+        return new Answer(Kind.LOCATED, gitDir, commonDir, topLevel, "");
+    }
+
+    /** Git's first line, as one line of ordinary characters and no longer than a read-out holds. */
+    private static String firstLine(String stderr) {
+        String first = stderr.strip();
+        int end = first.indexOf('\n');
+        return PlainText.oneLine(end < 0 ? first : first.substring(0, end), 200);
     }
 
     private static String clean(String line) {
         return line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
     }
 
-    /** No {@code GIT_*} of this process's reaches the child, whatever the platform's spelling of the name. */
-    static void scrub(Map<String, String> environment) {
-        environment.keySet().removeIf(name -> name.toUpperCase(Locale.ROOT).startsWith("GIT_"));
+    /**
+     * The child's git variables: none of this process's, whatever the
+     * platform's spelling of the name, then the ceiling and the settings
+     * every child of the IDE carries, said here outright because this
+     * answer must not depend on what else was in the environment.
+     */
+    static void scrub(Map<String, String> environment, File ceiling) {
+        environment.keySet().removeIf(name -> {
+            String n = name.toUpperCase(Locale.ROOT);
+            return n.startsWith("GIT_") || n.equals("LANGUAGE") || n.startsWith("LC_");
+        });
+        environment.put("LC_ALL", "C"); // the one sentence read from git is read in English
         environment.put("GIT_TERMINAL_PROMPT", "0");
         environment.put("GIT_OPTIONAL_LOCKS", "0");
+        environment.put("GIT_CEILING_DIRECTORIES", ceiling.getPath());
+        environment.put("GIT_CONFIG_COUNT", "1");
+        environment.put("GIT_CONFIG_KEY_0", "core.fsmonitor");
+        environment.put("GIT_CONFIG_VALUE_0", "false");
     }
 
     /** The folder's real path, links followed; null when it cannot be read. */

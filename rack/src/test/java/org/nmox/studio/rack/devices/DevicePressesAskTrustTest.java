@@ -88,17 +88,29 @@ class DevicePressesAskTrustTest {
 
     @AfterEach
     void restore() {
-        if (rack != null) {
-            rack.shutdown();
+        // the home folder first and whatever else happens: a test that failed
+        // half way left a start whose report threw here, and the home of this
+        // test then stayed the home of every test after it (seventeen
+        // failures in six other classes, 3.15.0)
+        try {
+            if (rack != null) {
+                rack.shutdown();
+            }
+            // a start that was held never became a process; let each one report its cancelled exit
+            for (Runnable start : held) {
+                try {
+                    start.run();
+                } catch (RuntimeException alreadyShutDown) {
+                    // its rack is gone: there is nobody to report to
+                }
+            }
+        } finally {
+            org.nmox.studio.rack.service.Heard.stop();
+            ExecLaneProbe.release();
+            CommandDevice.resetTrustCheck();
+            WorkspaceTrust.clearForTest();
+            System.setProperty("user.home", homeBefore);
         }
-        // a start that was held never became a process; let each one report its cancelled exit
-        for (Runnable start : held) {
-            start.run();
-        }
-        ExecLaneProbe.release();
-        CommandDevice.resetTrustCheck();
-        WorkspaceTrust.clearForTest();
-        System.setProperty("user.home", homeBefore);
     }
 
     // ---- fixtures ----
@@ -353,6 +365,9 @@ class DevicePressesAskTrustTest {
         device.announceServingUnowned("http://localhost:4173");
 
         answer = folder -> false;
+        // what was said, heard as it is said: the status line is one line for the whole JVM
+        List<String> said = new CopyOnWriteArrayList<>();
+        org.nmox.studio.rack.service.Heard.into(said);
         boolean second = device.launch(List.of("echo", "second"));
         rack.awaitRouterIdle();
         flushEdt();
@@ -363,8 +378,7 @@ class DevicePressesAskTrustTest {
         assertThat(held).as("and nothing replaced it").hasSize(1);
         assertThat(device.statusLcd.getText()).as("the read-out is still the live run's: the refusal went to the status line")
                 .isEqualTo(running);
-        assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText())
-                .isEqualTo("ECHO: " + RackDevice.UNTRUSTED);
+        assertThat(said).containsExactly("ECHO: " + RackDevice.UNTRUSTED);
         assertThat(device.announcedUrl()).isEqualTo("http://localhost:4173");
         assertThat(hears.heard).as("the run in flight has not failed and is not done").isEmpty();
 
@@ -480,16 +494,26 @@ class DevicePressesAskTrustTest {
     }
 
     @Test
-    @DisplayName("a grant on the home folder stored by an older version is the person's own, and still starts what it started")
-    void anOldGrantOnHomeIsHonoured() throws Exception {
-        WorkspaceTrust.trust(home.toFile());
+    @DisplayName("a yes an older version stored for the home folder is no longer used: a press at home starts nothing and says to open a project, and a clone beneath is asked about")
+    void anOldYesForHomeIsNotUsed() throws Exception {
+        org.nmox.studio.rack.service.TrustFixtures.asAnOlderVersionStored(home.toFile());
+        assertThat(WorkspaceTrust.trust(home.toFile())).as("and no door stores one now").isFalse();
         NoManifestEcho device = new NoManifestEcho();
         aimed(home).addDevice(device);
         ExecLaneProbe.hold(held);
 
-        assertThat(device.launch(List.of("echo", "x"))).isTrue();
+        assertThat(device.launch(List.of("echo", "x")))
+                .as("3.14 started it: the stored yes covered every clone beneath home").isFalse();
+        flushEdt();
         assertThat(asked).isEmpty();
-        assertThat(held).hasSize(1);
+        assertThat(held).isEmpty();
+        assertThat(device.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT);
+
+        Path clone = clone(home.resolve("code/theirs"));
+        rack.setProjectDir(clone.toFile());
+        assertThat(device.launch(List.of("echo", "x"))).isFalse();
+        assertThat(asked).as("as if the old yes were not there").containsExactly(clone.toFile());
+        assertThat(held).isEmpty();
     }
 
     // ---- every command device's own door ----

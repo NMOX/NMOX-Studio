@@ -34,8 +34,24 @@ public final class SpokenRefusal {
     private SpokenRefusal() {
     }
 
+    /**
+     * Hears every refusal as it is said. Production has none. A test sets
+     * one, because the status line is one line for the whole JVM: a test
+     * that read it back was reading whatever any other test had said last,
+     * and failed four whole-suite runs in six under load (3.15.0).
+     */
+    static volatile java.util.function.Consumer<String> heard = text -> {
+    };
+
+    /** Puts the listener back to production: nobody. */
+    static void resetHeard() {
+        heard = text -> {
+        };
+    }
+
     /** Says {@code text} on the status line as plain characters. Any thread. */
     public static void say(String text) {
+        heard.accept(text);
         try {
             StatusDisplayer.Message message =
                     StatusDisplayer.getDefault().setStatusText(PlainStatus.text(text), IMPORTANCE);

@@ -26,9 +26,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * since the fix for that, every test starts with the temporary folder
  * trusted ({@link TrustedTempFolders}), so a test that grants its own
  * folder and asserts a start would pass without the grant again, unless it
- * first empties the store. Both are held here: the switch is set and
- * answers Keep Safe, and every test that stores a grant clears the store
- * before it, in its {@code @BeforeEach} or in the test itself.
+ * first empties the store. Both are held here: with no screen the question
+ * answers no, in the product as in a test (the test-only switch the first
+ * cut needed is gone, and so is its line in rack/pom.xml), and every test
+ * that stores a grant clears the store before it, in its
+ * {@code @BeforeEach} or in the test itself.
  */
 class TrustTestsStartUntrustedTest {
 
@@ -36,14 +38,12 @@ class TrustTestsStartUntrustedTest {
     private static final String CLEAR = "WorkspaceTrust.clearForTest()";
 
     @Test
-    @DisplayName("the module's tests run with the switch under which nobody-to-ask answers Keep Safe, and rack/pom.xml is where it is set")
-    void theSwitchIsSet(@TempDir Path tmp) throws Exception {
-        assertThat(WorkspaceTrust.HEADLESS_ANSWERS_NO).isEqualTo("nmox.trust.headless.keepsSafe");
-        assertThat(Boolean.getBoolean(WorkspaceTrust.HEADLESS_ANSWERS_NO))
-                .as("run through Maven: surefire sets it; an IDE's own runner must be given -D%s=true",
-                        WorkspaceTrust.HEADLESS_ANSWERS_NO).isTrue();
+    @DisplayName("with no screen the question answers no, by the product's own code: no switch in rack/pom.xml makes it so")
+    void nobodyToAskIsNo(@TempDir Path tmp) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.awt.GraphicsEnvironment.isHeadless(),
+                "only meaningful with no screen");
         String pom = Files.readString(Path.of("pom.xml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
-        assertThat(pom).contains("<nmox.trust.headless.keepsSafe>true</nmox.trust.headless.keepsSafe>");
+        assertThat(pom).doesNotContain("nmox.trust.headless");
 
         WorkspaceTrust.clearForTest();
         try {
@@ -167,7 +167,7 @@ class TrustTestsStartUntrustedTest {
         }
         assertThat(offenders).as("a grant stored over the blanket one proves nothing: the test passes without it").isEmpty();
         assertThat(granting).as("the population is read from the sources, and it holds the classes about trust")
-                .contains("DevicePressesAskTrustTest.java", "GitDeviceTrustTest.java", "GitMayRunTest.java",
+                .contains("DevicePressesAskTrustTest.java", "GitDeviceTrustTest.java", "StartDecisionTest.java",
                         "CablesAtRestTest.java", "MasterRunAsksOnceTest.java", "ExecAsksTrustTest.java");
     }
 

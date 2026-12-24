@@ -60,7 +60,10 @@ class MasterRunAsksOnceTest {
             return answer.test(folder);
         };
         ExecLaneProbe.hold(held);
+        org.nmox.studio.rack.service.Heard.into(said);
     }
+
+    private final List<String> said = new CopyOnWriteArrayList<>();
 
     @AfterEach
     void restore() {
@@ -72,6 +75,7 @@ class MasterRunAsksOnceTest {
         }
         ExecLaneProbe.release();
         CommandDevice.resetTrustCheck();
+        org.nmox.studio.rack.service.Heard.stop();
         WorkspaceTrust.clearForTest();
         System.setProperty("user.home", homeBefore);
     }
@@ -165,8 +169,9 @@ class MasterRunAsksOnceTest {
         assertThat(held).isEmpty();
         assertThat(devices).as("no trigger left: no device says anything")
                 .allSatisfy(device -> assertThat(device.statusLcd.getText()).isEqualTo(untouched));
-        assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText())
-                .isEqualTo("MAESTRO: " + RackDevice.UNTRUSTED);
+        // heard through the seam, not read back off the status line: that is one
+        // line for the whole JVM, and under load it held another test's sentence
+        assertThat(said).containsExactly("MAESTRO: " + RackDevice.UNTRUSTED);
     }
 
     @Test

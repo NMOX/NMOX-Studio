@@ -83,18 +83,161 @@ public final class ProcessSupport {
 
     /**
      * A hardened ProcessBuilder for a dev-tool command line. It starts in
-     * {@link #neutralDir()} until the caller names the folder it means.
+     * {@link #neutralDir()} until the caller names the folder it means, with
+     * {@link #startIn}.
      */
     public static ProcessBuilder builder(List<String> command) {
         ProcessBuilder pb = new ProcessBuilder(ToolLocator.resolveCommand(command))
-                .directory(neutralDir())
                 .redirectInput(nullDevice());
         Map<String, String> env = pb.environment();
         env.put("PATH", ToolLocator.augmentedPath());
         env.put("npm_config_yes", "true");   // npx auto-confirms downloads
-        env.put("GIT_TERMINAL_PROMPT", "0");  // git fails fast, never prompts
         env.put("NO_COLOR", "1");             // tools that honor it skip ANSI
+        return startIn(pb, null);
+    }
+
+    /**
+     * Names the folder a process starts in, and with it what any git that
+     * process starts may find (3.15.0). THE way a folder is set: a
+     * {@code ProcessBuilder.directory(File)} anywhere else in the product
+     * fails the build ({@code SpawnSiteTrustLedgerTest}).
+     *
+     * <p><b>Why here.</b> Until 3.15.0 the IDE guarded the git commands it
+     * issued itself, and every tool it started was free to start git on its
+     * own: {@code git status} from a rack device a person dropped in,
+     * {@code go build} (which stamps the binary with the repository's
+     * state), a build script that runs {@code git describe}. Each of those
+     * looked for a repository by walking UP from the folder it was started
+     * in, found one the person had never been asked about, and ran the
+     * program that repository's configuration named. What a tool will ask
+     * git cannot be read off its command line, so the limit is put where
+     * every child inherits it: the environment.
+     *
+     * <p><b>What every child gets</b> ({@link #gitFence}), measured with git
+     * 2.54.0, go 1.27.5, cargo 1.95.0 and npm 11.21.3 before it was relied on:
+     * <ul>
+     *   <li>{@code GIT_CEILING_DIRECTORIES}: git does not look for a
+     *       repository above the folder the person trusted. A trusted
+     *       folder inside somebody else's repository is, to git, a folder
+     *       with no repository.</li>
+     *   <li>{@code core.fsmonitor=false}, handed over as
+     *       {@code GIT_CONFIG_COUNT/KEY/VALUE}: the one setting that makes a
+     *       plain {@code git status} run a program. Git reads this form
+     *       above every configuration FILE (the repository's, an included
+     *       one, a worktree's), and hands it on to the git it starts inside
+     *       a nested repository.</li>
+     *   <li>none of this process's own {@code GIT_*} variables except the
+     *       person's preferences ({@link #keepsInherited}): a
+     *       {@code GIT_DIR} the IDE happened to be launched with would
+     *       answer for every folder.</li>
+     * </ul>
+     *
+     * <p><b>What this does not do</b>, each measured: a tool that passes
+     * its own {@code -c core.fsmonitor=…} on git's command line wins (git
+     * reads the command line above the environment); a folder whose
+     * {@code .git} is a pointer to a repository elsewhere is found whatever
+     * the ceiling, which is why such a folder is not started in at all
+     * ({@code WorkspaceTrust.start}); and a tool that finds the enclosing
+     * repository BY ITSELF and starts git there ({@code go build} does) is
+     * not stopped by a ceiling, which only limits git's own search.
+     *
+     * @param dir the folder; null for {@link #neutralDir()}
+     */
+    public static ProcessBuilder startIn(ProcessBuilder pb, File dir) {
+        File folder = dir != null ? dir : neutralDir();
+        pb.directory(folder);
+        Map<String, String> env = pb.environment();
+        env.keySet().removeIf(name -> isGitVariable(name) && !keepsInherited(name));
+        env.putAll(gitFence(folder));
         return pb;
+    }
+
+    private static boolean isGitVariable(String name) {
+        return name.toUpperCase(java.util.Locale.ROOT).startsWith("GIT_");
+    }
+
+    /**
+     * Whether a {@code GIT_*} variable of the IDE's own environment reaches
+     * a child. An allowlist: the person's identity, editor, pager, the way
+     * they reach a remote, and their large-file settings. Everything else is dropped, and that is
+     * what points git at a repository ({@code GIT_DIR},
+     * {@code GIT_WORK_TREE}, {@code GIT_COMMON_DIR}, {@code GIT_INDEX_FILE},
+     * {@code GIT_OBJECT_DIRECTORY}, {@code GIT_NAMESPACE}), hands it
+     * configuration ({@code GIT_CONFIG*}) or moves its ceiling: a git hook
+     * or alias that launches the IDE exports several of them.
+     */
+    public static boolean keepsInherited(String name) {
+        String n = name.toUpperCase(java.util.Locale.ROOT);
+        return n.startsWith("GIT_AUTHOR_") || n.startsWith("GIT_COMMITTER_")
+                || n.startsWith("GIT_SSH") || n.startsWith("GIT_SSL_") || n.startsWith("GIT_HTTP_")
+                || n.startsWith("GIT_LFS_")
+                || KEPT.contains(n);
+    }
+
+    private static final java.util.Set<String> KEPT = java.util.Set.of(
+            "GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER", "GIT_ASKPASS",
+            "GIT_EXEC_PATH", "GIT_MERGE_AUTOEDIT", "GIT_PROXY_COMMAND");
+
+    /**
+     * The git variables a process started in {@code folder} carries: see
+     * {@link #startIn}. For the one start that is not a
+     * {@code ProcessBuilder} (the Ops Hub's terminal).
+     *
+     * <p>The ceiling is the PARENT of the outermost folder the person
+     * trusted that holds {@code folder}, by real path: git resolves the
+     * folder it starts in before it compares, so a ceiling spelled through
+     * a link does not bind (measured). With no trusted folder around it
+     * the ceiling is the folder itself: git may use a repository right
+     * there ({@code git init} in a folder the IDE just made) and none
+     * above.
+     *
+     * <p>{@code diff.ignoreSubmodules=dirty} joins only where a
+     * {@code .git} entry sits at or above the ceiling, that is, where the
+     * process starts inside a repository nobody was asked about (a trusted
+     * folder beneath a home folder kept in git; a tool with no folder,
+     * started in such a home). A tool that finds that repository by itself
+     * and asks git for its status there ({@code go build}) would otherwise
+     * have git start a second git inside every clone the outer repository
+     * has recorded, under the CLONE's configuration: measured, the clone's
+     * hook and filter ran. With it nothing of the clone's ran. Everywhere
+     * else it stays out, because it also stops status from telling of
+     * uncommitted work in a person's own submodule.
+     */
+    public static Map<String, String> gitFence(File folder) {
+        File real = real(folder != null ? folder : neutralDir());
+        org.nmox.studio.core.spi.TrustGate gate = org.nmox.studio.core.spi.TrustGate.find();
+        return gitFence(real, gate != null ? gate.trustedRoot(real) : null);
+    }
+
+    /**
+     * {@link #gitFence(File)} with the trust store's answer handed in.
+     *
+     * @param real the start folder's real path
+     * @param root the outermost trusted folder that holds it, a real path, or null
+     */
+    static Map<String, String> gitFence(File real, File root) {
+        File ceiling = root != null && root.getParentFile() != null ? root.getParentFile() : real;
+        boolean enclosed = org.nmox.studio.core.util.GitFacts.repoRoot(ceiling) != null;
+        Map<String, String> fence = new java.util.LinkedHashMap<>();
+        fence.put("GIT_TERMINAL_PROMPT", "0"); // git fails fast, never prompts
+        fence.put("GIT_CEILING_DIRECTORIES", ceiling.getPath());
+        fence.put("GIT_CONFIG_COUNT", enclosed ? "2" : "1");
+        fence.put("GIT_CONFIG_KEY_0", "core.fsmonitor");
+        fence.put("GIT_CONFIG_VALUE_0", "false");
+        if (enclosed) {
+            fence.put("GIT_CONFIG_KEY_1", "diff.ignoreSubmodules");
+            fence.put("GIT_CONFIG_VALUE_1", "dirty");
+        }
+        return fence;
+    }
+
+    /** The folder's real path, links followed; the folder as given where it cannot be read. */
+    private static File real(File folder) {
+        try {
+            return folder.toPath().toRealPath().toFile();
+        } catch (IOException | java.nio.file.InvalidPathException | SecurityException ex) {
+            return folder.getAbsoluteFile();
+        }
     }
 
     /**
@@ -143,7 +286,7 @@ public final class ProcessSupport {
             java.util.function.Consumer<Map<String, String>> environment) throws IOException {
         ProcessBuilder pb = builder(command);
         if (workingDir != null) {
-            pb.directory(workingDir);
+            startIn(pb, workingDir);
         }
         environment.accept(pb.environment());
         Process p = pb.start();

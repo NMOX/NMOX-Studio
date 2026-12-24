@@ -40,8 +40,9 @@ class GitTrustNoticeTest {
     void freshSession() {
         TrustNotices.forgetForTest();
         GitChip.trusted = folder -> false;
-        // git waits for the folder it is asked about, and that folder may be asked about
-        GitChip.verdictOf = folder -> new WorkspaceTrust.GitVerdict(WorkspaceTrust.GitAnswer.ASK, folder, true);
+        // nothing starts until the repository the folder is part of is trusted, and that folder may be asked about
+        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.ASK,
+                org.nmox.studio.core.util.GitFacts.repoRoot(folder), WorkspaceTrust.Git.NOT_ASKED, "", true);
         GitStatusLine.alsoWaiting = (root, aimed) -> {
             lookedIn.add(root);
             lookedIn.add(aimed);
@@ -179,12 +180,12 @@ class GitTrustNoticeTest {
         GitChip chip = new GitChip();
         chip.aim(notes);
 
-        GitChip.verdictOf = folder -> new WorkspaceTrust.GitVerdict(WorkspaceTrust.GitAnswer.NEVER, elsewhere, true);
+        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.NEVER, elsewhere, WorkspaceTrust.Git.NOT_ASKED, "", false);
         assertThat(announce(chip)).as("git waits for a folder nobody is offered").isFalse();
         assertThat(chip.folderToAsk()).isNull();
         assertThat(chip.neverAsked()).isEqualTo(elsewhere);
 
-        GitChip.verdictOf = folder -> new WorkspaceTrust.GitVerdict(WorkspaceTrust.GitAnswer.ASK, elsewhere, true);
+        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.ASK, elsewhere, WorkspaceTrust.Git.NOT_ASKED, "", false);
         assertThat(announce(chip)).isTrue();
         assertThat(shown).as("the folder whose configuration git would read, not the one aimed").containsExactly(elsewhere);
         clicks.get(0).run();

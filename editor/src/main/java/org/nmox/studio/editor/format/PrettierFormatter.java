@@ -236,7 +236,7 @@ public final class PrettierFormatter {
         // SILENT check — format-on-save fires on every save, must never
         // prompt); untrusted, fall back to the user's own global
         // prettier. Mirrors the LSP gate and the debug-action gate.
-        if (org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(startDir)) {
+        if (org.nmox.studio.rack.service.WorkspaceTrust.mayStart(startDir)) {
             String local = findLocalBinary(startDir);
             if (local != null) {
                 return local;
@@ -272,8 +272,7 @@ public final class PrettierFormatter {
     /** The real runner: stdout drained on its own thread, stdin fed, hard timeout. */
     static Result exec(List<String> command, File workDir, String stdin)
             throws IOException, InterruptedException {
-        ProcessBuilder pb = ProcessSupport.builder(command);
-        pb.directory(workDir);
+        ProcessBuilder pb = ProcessSupport.startIn(ProcessSupport.builder(command), workDir);
         // the one departure from the hardened default: the document text
         // goes down stdin instead of the null device
         pb.redirectInput(ProcessBuilder.Redirect.PIPE);

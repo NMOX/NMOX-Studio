@@ -145,7 +145,19 @@
                          matching test-JVM open, a JDK-21 fork that happens to reach
                          that init first throws InaccessibleObjectException; give the
                          test JVM the product's own java.base opens so it never can.
-                         @{argLine} keeps JaCoCo's agent (it sets that property). -->
+                         @{argLine} keeps JaCoCo's agent (it sets that property).
+
+                         The last line gives every test JVM a preference store of
+                         its own, in memory (3.15.0). Without it java.util.prefs is
+                         the developer's REAL store: months of test runs left 3,415
+                         temp-folder trust grants in it, and one test planted a
+                         sentinel there that a concurrent suite then tripped over.
+                         The JDK's own file-backed factory was measured first and
+                         does not load on macOS (FileSystemPreferences.chmod is not
+                         in that JDK's native library) and does not exist on
+                         Windows, whose only store is the registry; nbjunit's
+                         factory is plain Java and the same on all three. Held by
+                         TestPreferencesGateTest. -->
                     <argLine>@{argLine}
                         --add-opens=java.base/java.net=ALL-UNNAMED
                         --add-opens=java.base/java.lang=ALL-UNNAMED
@@ -154,7 +166,8 @@
                         --add-opens=java.base/java.security=ALL-UNNAMED
                         --add-opens=java.base/java.util=ALL-UNNAMED
                         --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED
-                        --add-opens=java.desktop/java.awt=ALL-UNNAMED</argLine>
+                        --add-opens=java.desktop/java.awt=ALL-UNNAMED
+                        -Djava.util.prefs.PreferencesFactory=org.netbeans.junit.internal.MemoryPreferencesFactory</argLine>
                     <!-- Run the unit suite headless so it matches CI and never
                          pops a real Swing dialog (e.g. a workspace-trust prompt)
                          onto the developer's screen mid-build. -->
@@ -495,6 +508,18 @@
             </plugin>
         </plugins>
     </build>
+
+    <!-- Every module's tests carry nbjunit for one class: the in-memory
+         preference store the surefire argLine above names. A module that
+         lacked it would fail at its first Preferences call, loudly. -->
+    <dependencies>
+        <dependency>
+            <groupId>org.netbeans.api</groupId>
+            <artifactId>org-netbeans-modules-nbjunit</artifactId>
+            <version>${netbeans.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 
     <modules>
         <module>branding</module>
