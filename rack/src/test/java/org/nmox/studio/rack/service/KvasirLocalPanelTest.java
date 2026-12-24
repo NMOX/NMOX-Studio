@@ -115,6 +115,21 @@ class KvasirLocalPanelTest {
     }
 
     @Test
+    @DisplayName("THE FIRST SETUP: with no address stored, the address the panel offers is stored by OK when only a model was typed")
+    void theOfferedAddressIsStoredOnFirstSetup() throws Exception {
+        // the one address a save writes without its field being edited: the
+        // starting address shown when nothing is stored. Without it the
+        // commonest first setup (Ollama on its own port, type a model, OK)
+        // is refused for having no address (mutant S05, 2026-12-23)
+        KvasirLocalPanel panel = onEdt(KvasirLocalPanel::new);
+        edt(() -> panel.type(KvasirEndpoint.EXAMPLE, "llama3.2", ""));
+
+        assertThat(onEdt(panel::save)).isTrue();
+        assertThat(KvasirLocal.url()).isEqualTo("http://localhost:11434/v1");
+        assertThat(KvasirLocal.model(Depth.FAST)).isEqualTo("llama3.2");
+    }
+
+    @Test
     @DisplayName("save stores what is typed; the next panel shows it")
     void saveRoundTrips() throws Exception {
         KvasirLocalPanel panel = onEdt(KvasirLocalPanel::new);
