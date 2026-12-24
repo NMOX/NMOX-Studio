@@ -38,8 +38,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * been sent nothing. The same shape was there for the three hosted
  * providers.
  *
- * <p>The hosted cases here use ONLY keys the JDK itself refuses, so that
- * even with the guard broken no request could leave this machine.
+ * <p>A hosted provider's real address is given ONLY keys the JDK itself
+ * refuses, so that even with the guard broken no request could leave this
+ * machine. The one hosted case with a key the JDK would send is aimed at
+ * this test's own loopback server.
  */
 class KvasirKeyGuardTest {
 
@@ -166,6 +168,13 @@ class KvasirKeyGuardTest {
             assertThatThrownBy(() -> client.converse(List.of(new Turn("user", "why?")),
                     hosted.model(Depth.FAST), INVISIBLE.toCharArray()))
                     .as(hosted.name()).isInstanceOf(IOException.class).hasMessage(SENTENCE).hasNoCause();
+            // and a key the JDK WOULD send (a space inside it), through the same
+            // hosted post but aimed at this test's own loopback server, so that
+            // with the guard broken the header lands here and nowhere else
+            assertThatThrownBy(() -> KvasirClient.httpTransport().post(hosted, base() + "/chat", "{}",
+                    "sk-SECRET KEY".toCharArray()))
+                    .as(hosted.name()).isInstanceOf(IOException.class).hasMessage(SENTENCE).hasNoCause();
+            assertThat(auths).as("%s: nothing was sent", hosted.name()).isEmpty();
         }
         nothingHeldTheKey(SENTENCE);
     }
