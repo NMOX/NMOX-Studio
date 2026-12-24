@@ -1749,17 +1749,28 @@ is of this table's rows: rows that a trigger or a rule changes elsewhere
 are not counted. Before anything runs, every statement is read the way
 the session reads it (backslashes and quotes included), and one that
 does not read as a single UPDATE stops them all.
-A MySQL or MariaDB session whose `sql_mode` is not strict cuts a value
-to fit its column and calls that a warning. Apply reads the warnings
-after each statement: if the server would have stored something other
-than what you typed, everything is rolled back and the message says
-which statement and why. What a server changes without a warning (the
-last digits of a `FLOAT`, the fraction of a second a column does not
-keep) is stored as the server has it, and the grid shows it when you run
-the query again.
+**What is stored is what you typed, or nothing is.** A database can store
+something else and say nothing: `1.5` typed into an `INT` column is
+stored as 2, `26` into a `YEAR` as 2026, `10` into a `TIME` as ten
+seconds, and a trigger can change any value on its way in. Apply reads
+each edited cell back before it commits and compares it with what you
+typed; if they differ, everything is rolled back and the message says
+what the column would have held. The same value written another way is
+not a difference (`1.50` for 1.5, `2026-1-2` for 2026-01-02), and a
+`FLOAT` counts as right when it holds the nearest number it can. Text
+typed into a MySQL or MariaDB `ENUM` or `SET` must be the column's own
+labels, letter case included (for a `SET`, with commas between them);
+anything else is refused before a statement runs, and the message lists
+the labels. Some kinds of column are not compared, because one value has
+many spellings there: JSON (MySQL keeps only the last of two equal keys
+in an object), and PostgreSQL's `uuid`, `inet`, `money`, `bit`, arrays,
+geometry and domains. For those Apply goes by the server's own errors
+and by the warnings MySQL and MariaDB give when they change a value.
 **Cancel** works from the moment the button lights until Apply reports,
 a statement waiting on another session's lock included: the transaction
-is rolled back and nothing is changed. Pointing DB Studio at another
+is rolled back and nothing is changed. If the server does not answer the
+Cancel within about ten seconds, DB Studio stops waiting, runs nothing
+more, closes the connection and says so. Pointing DB Studio at another
 project, or closing the window, while an Apply runs cancels it first and
 waits a few seconds for its report before the connection is closed.
 **A grid belongs to the connection it was read on.** Edit that
@@ -1770,6 +1781,17 @@ query again and the new grid can be edited. Nothing typed into a grid
 from staging can reach the database the connection points at now, and a
 temporary table that ended with its session is not mistaken for the real
 table of the same name.
+**A grid also ends with the next statement that could change what it
+means.** `DROP`, `CREATE`, `ALTER`, `RENAME`, `USE`, `ATTACH`, `SET`,
+`CALL` and the like can give a table's name to another table, or change
+how a key reads, so once one has run on the connection, later in the
+same script or on its own, the grids read before it are read-only and
+ask you to run the query again. These leave a grid editable: `SELECT`
+(without `INTO`), `SHOW`, `DESCRIBE`, `EXPLAIN`, `INSERT`, `UPDATE`,
+`DELETE`, `REPLACE` and `BEGIN`, with `COMMIT` too except on PostgreSQL,
+and `ROLLBACK` on MySQL and MariaDB. DB Studio cannot see what a function
+called inside a `SELECT`, or a trigger, does: if yours changes tables or
+settings, run the query again before you edit.
 Apply runs only on a connection DB Studio opened itself. A connection
 from the Services window is shared with that window and with the SQL
 editor, and either of them can end or join a transaction between two of
@@ -1781,8 +1803,10 @@ Apply does not join a transaction it did not start: if you typed `BEGIN`
 in the console it runs nothing and asks you to commit or roll back
 first, and if the session has autocommit off it asks for
 `SET autocommit=1`. A transaction begun with `XA START` is ended with
-`XA END`, and then `XA ROLLBACK` or `XA COMMIT … ONE PHASE`; the message
-says that on MySQL and MariaDB. PostgreSQL reports the state with every reply, and
+`XA END`, and then `XA ROLLBACK` or `XA COMMIT … ONE PHASE`; after
+`XA PREPARE`, with `XA ROLLBACK` or `XA COMMIT` alone. The message
+says that on MySQL and MariaDB. Run the query again afterwards.
+PostgreSQL reports the state with every reply, and
 MySQL and MariaDB are asked themselves, with the driver as a second
 opinion. When nobody can say whether a transaction is open, Apply runs
 nothing and says that it could not tell: it will not commit or roll back
@@ -1798,7 +1822,8 @@ that puts it back (`SET NAMES utf8mb4`, then run the query again); Apply
 asks once more before it runs anything. On PostgreSQL Apply holds
 `client_encoding` to UTF8 the same way.
 If a MySQL or
-MariaDB session's `sql_mode` changed after the grid loaded, Apply runs
+MariaDB session's `sql_mode` changed after the grid loaded without a
+`SET` of yours (which ends the grid, as above), Apply runs
 nothing and the next Apply shows the statements rewritten for the mode
 the session is in now, so what you approve is always what runs.
 A row is addressed by its key as the table stores it. A key the grid
@@ -1819,9 +1844,10 @@ two columns whose names differ only by letter case is read-only, because
 an edit could be written to the wrong one. A PostgreSQL table with a
 rule that runs in place of an UPDATE is read-only too, and the grid
 names the rule.
-The window says which of six things happened. Applied. Nothing changed,
+The window says which of seven things happened. Applied. Nothing changed,
 with your edits kept. Preview again (the `sql_mode` case). Not run,
-because the connection this grid was read on is gone. Stopped after
+because the connection this grid was read on is gone. Not run, because
+another statement ran after the grid was read. Stopped after
 rows were changed: a MySQL or MariaDB table on an engine without
 transactions (MyISAM, for one) keeps what each statement wrote, and for
 such a table the preview says so before you press Apply. Or stopped
@@ -1832,7 +1858,7 @@ table's engine is not one DB Studio knows to have transactions. That is
 InnoDB; when the server does not say which engine a table has, or names
 another one DB Studio has not proved, the preview warns that a failed
 Apply may not be undone, and no message afterwards claims that it was.
-After any of the last three the grid takes no more edits until you
+After any of the last four the grid takes no more edits until you
 re-run the query. When the edited table was rolled back
 and a trigger had also written a table without transactions, the message
 says exactly that: your table is as it was, and the other table may have
