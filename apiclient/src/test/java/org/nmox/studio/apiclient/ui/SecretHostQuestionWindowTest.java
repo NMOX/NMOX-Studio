@@ -103,6 +103,36 @@ class SecretHostQuestionWindowTest {
     }
 
     @Test
+    @DisplayName("the question comes BEFORE the keychain: Don't Send reads no secret at all, and the yes that follows reads it once")
+    void dontSendNeverOpensTheKeychain() throws Exception {
+        // the platform's own Keyring over a provider that records every call
+        org.nmox.studio.apiclient.api.RecordingKeyring.reset();
+        org.nmox.studio.apiclient.api.MemoryKeyring.restore(true);
+        try {
+            ApiClientTopComponent window = window("/pets");
+            org.nmox.studio.apiclient.api.RecordingKeyring.forgetCalls();
+            fx.answer = false;
+
+            fx.send(window);
+
+            assertThat(fx.asked).hasSize(1);
+            assertThat(fx.seen).isEmpty();
+            assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls())
+                    .as("a keychain prompt for a secret that then goes nowhere is a prompt for nothing").isEmpty();
+
+            // and the recorder does see this path: the yes reads the one secret the request names
+            fx.answer = true;
+            fx.send(window);
+            assertThat(fx.seen).containsExactly("/pets?key=" + MARKER + " | " + MARKER + " | null");
+            assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls())
+                    .extracting(org.nmox.studio.apiclient.api.RecordingKeyring.Call::kind).containsExactly("read");
+        } finally {
+            org.nmox.studio.apiclient.api.RecordingKeyring.reset();
+            org.nmox.studio.apiclient.api.MemoryKeyring.force();
+        }
+    }
+
+    @Test
     @DisplayName("Don't Send: nothing reaches the server, the strip says the secret stayed, nothing is recorded or remembered")
     void dontSendSendsNothing() throws Exception {
         ApiClientTopComponent window = window("/pets");
