@@ -20,7 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DbStudioSafetyGateTest {
 
     private static String read(String rel) throws Exception {
-        return Files.readString(Path.of(rel), StandardCharsets.UTF_8);
+        // the Windows lane checks sources out with CRLF line ends
+        return Files.readString(Path.of(rel), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     @Test
@@ -93,7 +94,7 @@ class DbStudioSafetyGateTest {
                 Path.of("src/main/java/org/nmox/studio/dbstudio/engine"))) {
             for (Path source : sources.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String name = source.getFileName().toString();
-                String text = Files.readString(source, StandardCharsets.UTF_8);
+                String text = read(source.toString());
                 if (!name.equals("JdbcApply.java")) {
                     assertThat(text).as("%s leaves commit, rollback and autocommit to JdbcApply", name)
                             .doesNotContain(".commit()").doesNotContain(".rollback()")
