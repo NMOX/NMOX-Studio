@@ -99,7 +99,8 @@ final class VariablesPanel extends JPanel {
         // arrives from inside the table's own edit commit (the v1.263.0
         // class: a dialog opened inside a Swing notification)
         model.onUnmark(row -> java.awt.EventQueue.invokeLater(() -> unmark(row)));
-        model.onProblem(text -> problem.setText(text == null ? " " : PlainText.plain(text)));
+        // a single space keeps the line's height when there is nothing to say
+        model.onProblem(text -> problem.setText(PlainText.plain(text == null ? " " : text)));
 
         add(PlainDialogs.plain(Bundle.VariablesPanel_note(), Bundle.VariablesPanel_note()), BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(table);

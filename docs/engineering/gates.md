@@ -56,6 +56,7 @@ Nothing runs a stranger's code, leaks a secret, or paints a stranger's markup.
 - [`PlainStatusGateTest`](../../application/src/test/java/org/nmox/studio/application/PlainStatusGateTest.java): Every status-line text begins with our own literal or rides `PlainStatus.text` (v2.86.0).
 - [`PlainTableGateTest`](../../application/src/test/java/org/nmox/studio/application/PlainTableGateTest.java): Every production table and tree references `PlainTables`, so a cell starting `<html><img src=…>` cannot make the IDE fetch a URL (v1.306.0).
 - [`LazyHydrationGateTest`](../../apiclient/src/test/java/org/nmox/studio/apiclient/ui/LazyHydrationGateTest.java): API Studio never bulk-reads the keychain at tab open; each request hydrates its own token on first use (v1.201.0, after a macOS prompt storm).
+- [`SecretNeverLeaksCensusTest`](../../apiclient/src/test/java/org/nmox/studio/apiclient/api/SecretNeverLeaksCensusTest.java): A secret variable's value reaches the keychain and the wire and nothing else: every method that makes text or a file from the API Studio model is run with a marker value or excused in writing, and every source line that reads a value back out is counted, so a new exporter or reader fails until it is classified (secret variables, after 3.14.0).
 - [`DeleteHygieneGateTest`](../../apiclient/src/test/java/org/nmox/studio/apiclient/ui/DeleteHygieneGateTest.java): Deleting an API Studio request forgets its keychain secret, and clearing the response refreshes the find bar (v1.200.0).
 
 ## Bounded, off the EDT, and never orphaned
