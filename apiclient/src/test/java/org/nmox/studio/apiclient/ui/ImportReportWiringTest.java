@@ -24,8 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ImportReportWiringTest {
 
     private static String source() throws Exception {
+        // a Windows checkout has CRLF line ends, and one assertion below spans two lines
         return Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"));
+                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java")).replace("\r\n", "\n");
     }
 
     /** The body of the method declared at {@code at}, by brace depth. */
