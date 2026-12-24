@@ -326,6 +326,53 @@ class EditSessionTest {
 
         assertThat(session.statements(DbEngine.MARIADB)).isEqualTo(shown);
         assertThat(session.dirtyCount()).isEqualTo(1);
+        assertThat(session.stale()).as("nothing was changed: the grid still shows the table").isFalse();
+        assertThat(session.editableColumn(1)).isTrue();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = ApplyOutcome.State.class,
+            names = {"NOT_UNDONE", "CANNOT_TELL"})
+    @DisplayName("after an Apply that may have changed the table without applying the edits, the grid is stale: no more edits, and no second Apply")
+    void anApplyThatMayHaveChangedTheTableLeavesTheGridStale(ApplyOutcome.State state) {
+        EditSession session = session();
+        session.edit(0, 1, "ada lovelace");
+        session.edit(1, 1, "grace hopper");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        Recording backend = new Recording();
+        backend.answer = new ApplyOutcome(state, "statement 1 was kept, statement 2 was refused");
+        assertThat(session.stale()).isFalse();
+
+        assertThat(session.applyTo(backend, shown).state()).isEqualTo(state);
+
+        // measured on MyISAM (3.14 review): row 1 was changed, and "fix and retry" would have
+        // re-run its UPDATE against original values that are no longer the table's
+        assertThat(session.stale()).isTrue();
+        assertThat(session.editableColumn(1)).as("a grid that no longer shows the table takes no more edits")
+                .isFalse();
+        assertThat(session.dirtyCount()).as("what was typed is still shown").isEqualTo(2);
+
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+        ApplyOutcome again = session.applyTo(backend, shown);
+        assertThat(again.state()).as("a second Apply from the stale grid runs nothing")
+                .isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+        assertThat(again.message()).isEqualTo("DB Studio cannot tell whether anything was changed."
+                + " Re-run the query to see the table as it is.");
+        assertThat(backend.log).as("the backend was asked once, the first time").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("the session carries what the backend said of the table's engine to the preview, and says nothing until told")
+    void theEngineWithoutTransactionsReachesThePreview() {
+        EditSession session = session();
+        assertThat(session.engineWithoutTransactions()).isNull();
+
+        session.engineWithoutTransactions("MyISAM");
+
+        assertThat(session.engineWithoutTransactions()).isEqualTo("MyISAM");
+        assertThat(new ApplyOutcome(ApplyOutcome.State.NOTHING_CHANGED, "").tableMayHaveChanged()).isFalse();
+        assertThat(new ApplyOutcome(ApplyOutcome.State.REWRITE_NEEDED, "").tableMayHaveChanged()).isFalse();
+        assertThat(new ApplyOutcome(ApplyOutcome.State.APPLIED, "").tableMayHaveChanged()).isFalse();
     }
 
     @Test

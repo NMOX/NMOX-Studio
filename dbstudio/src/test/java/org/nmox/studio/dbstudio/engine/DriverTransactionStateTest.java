@@ -110,4 +110,25 @@ public class DriverTransactionStateTest {
             assertThat(JdbcCore.driverSaysInTransaction(real)).isFalse();
         }
     }
+
+    @Test
+    @DisplayName("the answer has three values: a driver that says 'outside a transaction' is how Apply learns its own was ended, and a silent driver says nothing")
+    void outsideATransactionIsAnAnswerOfItsOwn(@TempDir Path dir) throws SQLException {
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
+            assertThat(JdbcCore.driverTransactionOpen(pgShaped(real, "IDLE"))).isEqualTo(Boolean.FALSE);
+            assertThat(JdbcCore.driverTransactionOpen(pgShaped(real, "OPEN"))).isEqualTo(Boolean.TRUE);
+            assertThat(JdbcCore.driverTransactionOpen(pgShaped(real, "FAILED"))).isEqualTo(Boolean.TRUE);
+            assertThat(JdbcCore.driverTransactionOpen(mariaShaped(real, 2))).isEqualTo(Boolean.FALSE);
+            assertThat(JdbcCore.driverTransactionOpen(mariaShaped(real, 3))).isEqualTo(Boolean.TRUE);
+            assertThat(JdbcCore.driverTransactionOpen(real))
+                    .as("neither driver: not FALSE, which would read as 'your transaction is gone'").isNull();
+
+            // and each engine's probe passes it on
+            assertThat(JdbcApply.Probe.POSTGRES.transactionOpen(pgShaped(real, "IDLE"))).isEqualTo(Boolean.FALSE);
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.transactionOpen(mariaShaped(real, 2))).isEqualTo(Boolean.FALSE);
+            assertThat(JdbcApply.Probe.MYSQL_FAMILY.transactionOpen(real))
+                    .as("no driver bit and a server with no answer (SQLite)").isNull();
+            assertThat(JdbcApply.Probe.NONE.transactionOpen(real)).isNull();
+        }
+    }
 }

@@ -47,9 +47,13 @@ class JdbcApplyTest {
     private static final String NO_ROW = "UPDATE acct SET body = 'edited' WHERE id = 99;";
 
     private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
-    private static final String IN_TRANSACTION = "This session is already inside a transaction, or has autocommit"
-            + " off. Apply commits its own change or rolls it back, and will do neither to work it did not start."
+    private static final String IN_TRANSACTION = "This session is already inside a transaction."
+            + " Apply commits its own change or rolls it back, and will do neither to work it did not start."
             + " Nothing was run. Commit or roll back in the console, then press Apply again.";
+    private static final String CANNOT_TELL = "DB Studio cannot tell whether anything was changed."
+            + " Re-run the query to see the table as it is.";
+    private static final String NOT_ONE_UPDATE = "Statement 1 of 1 does not read as one UPDATE in this session,"
+            + " so none of the statements was run. " + ROLLED_BACK;
 
     private static final List<List<String>> SEEDED = List.of(
             List.of("1", "first"), List.of("1", "second"), List.of("2", "third"));
@@ -106,12 +110,12 @@ class JdbcApplyTest {
     // ---- which engine gets what -------------------------------------
 
     @Test
-    @DisplayName("SQLite's transaction is opened in SQL and the servers' through JDBC; only MySQL and MariaDB are asked MySQL's questions")
+    @DisplayName("SQLite's transaction is opened in SQL and the servers' through JDBC; each engine is asked its own questions")
     void eachEngineGetsItsOwnTransactionAndQuestions() {
         assertThat(JdbcApply.Tx.of(DbEngine.SQLITE)).isSameAs(JdbcApply.Tx.SQLITE);
         assertThat(JdbcApply.Probe.of(DbEngine.SQLITE)).isSameAs(JdbcApply.Probe.NONE);
         assertThat(JdbcApply.Tx.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Tx.JDBC);
-        assertThat(JdbcApply.Probe.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Probe.NONE);
+        assertThat(JdbcApply.Probe.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Probe.POSTGRES);
         for (DbEngine family : List.of(DbEngine.MYSQL, DbEngine.MARIADB)) {
             assertThat(JdbcApply.Tx.of(family)).isSameAs(JdbcApply.Tx.JDBC);
             assertThat(JdbcApply.Probe.of(family)).isSameAs(JdbcApply.Probe.MYSQL_FAMILY);
@@ -120,7 +124,7 @@ class JdbcApplyTest {
 
     @ParameterizedTest
     @EnumSource(JdbcApply.Tx.class)
-    @DisplayName("MySQL's questions really go to the session: one that will not say its sql_mode is not trusted to escape, and gets nothing run")
+    @DisplayName("MySQL's questions really go to the session: one that will not say its sql_mode gets nothing run, and is NOT told the mode changed")
     void aSessionThatWillNotSayItsModeIsNotTrusted(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
         // SQLite has no @@SESSION.sql_mode, which is as close as a test without a server gets
         // to a session whose mode cannot be read; MySqlFamilyLive asks a real one
@@ -128,7 +132,10 @@ class JdbcApplyTest {
             JdbcApply.Ran ran = JdbcApply.run(c, tx, JdbcApply.Probe.MYSQL_FAMILY, ACCT,
                     List.of("UPDATE acct SET body = 'C:\\\\' WHERE id = 2;"), true, HOOK);
 
-            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.REWRITE_NEEDED);
+            assertThat(ran.outcome()).as("unread is not changed: the session is not flipped to the other form")
+                    .isEqualTo(ApplyOutcome.nothingChanged("The session's sql_mode could not be read, so DB Studio"
+                            + " cannot tell how it reads the backslashes in these statements. Nothing was run."));
+            assertThat(ran.connectionSuspect()).as("the connection answers; only that question did not").isFalse();
             assertThat(committed(dir)).isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
 
@@ -149,8 +156,9 @@ class JdbcApplyTest {
             Connection saysMyIsam = JdbcCoreTest.answeringAsMySql(sqlite, myisam, "NO", new ArrayList<>());
             ApplyOutcome onMyIsam = JdbcApply.run(saysMyIsam, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
-            assertThat(onMyIsam).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
-                    "Statement 1 of 1 would have changed 2 rows. An edit may change exactly one."
+            assertThat(onMyIsam).as("on such a table the rows WERE changed, and the sentence says so")
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
+                    "Statement 1 of 1 changed 2 rows. An edit may change exactly one."
                     + " What had already run could not be undone: acct is stored by the MyISAM engine, which has"
                     + " no transactions. Re-run the query to see the table as it is."));
 
@@ -163,11 +171,22 @@ class JdbcApplyTest {
             });
             ApplyOutcome warned = JdbcApply.run(warns, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
-            assertThat(warned).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
+            assertThat(warned).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
                     "Statement 1 of 1 would have changed 2 rows. An edit may change exactly one."
-                    + " The rollback failed (Some non-transactional changed tables couldn't be rolled back)."
-                    + " DB Studio cannot tell whether anything was changed."
-                    + " Re-run the query to see the table as it is."));
+                    + " The rollback failed (Some non-transactional changed tables couldn't be rolled back). "
+                    + CANNOT_TELL));
+
+            // MySQL 8.4's shape (measured): the table is known to be MyISAM AND the warning is raised.
+            // What the server adds there is nothing new, and it is not said in front of the same fact.
+            Connection both = faulty(saysMyIsam, new Fault() {
+                @Override
+                public Object connection(Method method, Object[] args) {
+                    return method.getName().equals("getWarnings") ? new java.sql.SQLWarning(
+                            "Some non-transactional changed tables couldn't be rolled back", "HY000", 1196) : PASS;
+                }
+            });
+            assertThat(JdbcApply.run(both, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
+                    ACCT, List.of(TWO_ROWS), false, HOOK).outcome()).isEqualTo(onMyIsam);
         }
     }
 
@@ -292,19 +311,81 @@ class JdbcApplyTest {
         try (Connection c = seeded(dir)) {
             JdbcApply.Ran ran = apply(c, tx, "UPDATE acct SET body = 'x' WHERE id = 2; DELETE FROM acct;");
 
-            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(ran.outcome().message()).isEqualTo("Statement 1 of 1 is not one UPDATE: it reads as more"
-                    + " than one statement, or the database answered it with rows. " + ROLLED_BACK);
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
             assertThat(committed(dir)).isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("every statement is read before ANY is run: a good first statement does not run when the third is not one UPDATE")
+    void nothingRunsUntilEveryStatementHasBeenRead(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        try (Connection real = seeded(dir)) {
+            List<String> executed = new ArrayList<>();
+            Connection c = faulty(real, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) {
+                    if (method.getName().equals("execute") && args[0].toString().startsWith("UPDATE")) {
+                        executed.add(args[0].toString());
+                    }
+                    return PASS;
+                }
+            });
+
+            JdbcApply.Ran ran = apply(c, tx, ONE_ROW, ONE_ROW, "UPDATE acct SET body = 'x' WHERE id = 2 -- and more");
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged("Statement 3 of 3 does not read as"
+                    + " one UPDATE in this session, so none of the statements was run. " + ROLLED_BACK));
+            assertThat(executed).as("not one of them reached the database").isEmpty();
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+            assertBackInAutocommit(real, dir);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("a session that reads a backslash as an escape gets nothing run for text whose quote it would not close where the console does")
+    void aStatementIsReadTheWayTheSessionReadsIt(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        // the 3.14 review's statement, measured on PostgreSQL 16 with standard_conforming_strings=off:
+        // one statement to the splitter, three to that session, and the COMMIT in the middle kept
+        // everything before it. A SQLite session reads it as the splitter does, and would run it.
+        String smuggled = "UPDATE acct SET body = 'x\\''; COMMIT; DELETE FROM acct WHERE id = 2; --' WHERE id = 2;";
+        assertThat(SqlSplitter.split(smuggled)).as("the console's reading: one statement").hasSize(1);
+        JdbcApply.Probe escaping = new JdbcApply.Probe() {
+            @Override
+            public JdbcApply.Literals literals(Connection c) {
+                return new JdbcApply.Literals(true, Boolean.TRUE, List.of(OneUpdate.Reading.postgres(false)));
+            }
+        };
+        try (Connection c = seeded(dir)) {
+            JdbcApply.Ran ran = JdbcApply.run(c, tx, escaping, ACCT, List.of(smuggled), true, HOOK);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+            assertBackInAutocommit(c, dir);
+
+            // and when the session will not say how it reads them, every reading has to agree
+            JdbcApply.Probe silent = new JdbcApply.Probe() {
+                @Override
+                public JdbcApply.Literals literals(Connection c) {
+                    return new JdbcApply.Literals(false, Boolean.TRUE,
+                            List.of(OneUpdate.Reading.postgres(true), OneUpdate.Reading.postgres(false)));
+                }
+            };
+            assertThat(JdbcApply.run(c, tx, silent, ACCT, List.of(smuggled), true, HOOK).outcome())
+                    .isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
+            assertThat(JdbcApply.run(c, tx, silent, ACCT, List.of(ONE_ROW), true, HOOK).outcome().applied())
+                    .as("a statement every reading agrees on still runs").isTrue();
+        }
+    }
+
     @Test
-    @DisplayName("a statement the driver ran as two (a second result is waiting) is refused and rolled back, whatever the first count was")
+    @DisplayName("a statement the driver ran as two (a second result is waiting) is never called rolled back: nobody can tell, and the connection is not vouched for")
     void aSecondResultFromTheDriverIsRefused(@TempDir Path dir) throws SQLException {
         try (Connection real = seeded(dir)) {
-            // pgJDBC's shape for "UPDATE …; DELETE …": the first count, then another result
+            // pgJDBC's shape for "UPDATE …; COMMIT; DELETE …": the first count, then another result.
+            // What ran between them may have been a COMMIT, and a rollback after a COMMIT undoes nothing.
             Connection c = faulty(real, new Fault() {
                 @Override
                 public Object statement(Method method, Object[] args) {
@@ -314,22 +395,261 @@ class JdbcApplyTest {
 
             JdbcApply.Ran ran = apply(c, JdbcApply.Tx.JDBC, ONE_ROW);
 
-            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(ran.outcome().message()).startsWith("Statement 1 of 1 is not one UPDATE").endsWith(ROLLED_BACK);
-            assertThat(committed(dir)).as("the one row it did change went back").isEqualTo(SEEDED);
+            assertThat(ran.outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "Statement 1 of 1 did not run as one UPDATE: the database ran more than one statement,"
+                    + " or answered with rows. " + CANNOT_TELL));
+            assertThat(ran.outcome().message()).doesNotContain("Nothing was changed");
+            assertThat(ran.connectionSuspect()).as("its owner is told").isTrue();
+            assertThat(committed(dir)).as("the rollback was still run, and here it had something to undo")
+                    .isEqualTo(SEEDED);
+            assertThat(real.getAutoCommit()).as("and autocommit was put back, since the rollback returned").isTrue();
         }
     }
 
     @ParameterizedTest
     @EnumSource(JdbcApply.Tx.class)
-    @DisplayName("a statement the database answers with rows is not an UPDATE and is refused")
+    @DisplayName("a statement the database answers with rows did not run as one UPDATE: the same answer")
     void anAnswerOfRowsIsRefused(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
         try (Connection c = seeded(dir)) {
-            JdbcApply.Ran ran = apply(c, tx, "SELECT * FROM acct;");
+            JdbcApply.Ran ran = apply(c, tx, "UPDATE acct SET body = 'x' WHERE id = 2 RETURNING id;");
 
-            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(ran.outcome().message()).startsWith("Statement 1 of 1 is not one UPDATE");
+            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(ran.outcome().message()).startsWith("Statement 1 of 1 did not run as one UPDATE")
+                    .endsWith(CANNOT_TELL);
+            assertThat(ran.connectionSuspect()).isTrue();
+            assertThat(committed(dir)).isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("text that is not an UPDATE at all is refused before it runs")
+    void textThatIsNotAnUpdateIsRefused(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        try (Connection c = seeded(dir)) {
+            assertThat(apply(c, tx, "DELETE FROM acct WHERE id = 2;").outcome())
+                    .isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+            assertBackInAutocommit(c, dir);
+        }
+    }
+
+    // ---- the transaction is still Apply's own ----------------------
+
+    @Test
+    @DisplayName("a transaction that something else ended between two statements is never called rolled back, and the next statement is not sent")
+    void aTransactionEndedBySomeoneElseIsNotCalledRolledBack(@TempDir Path dir) throws SQLException {
+        try (Connection real = seeded(dir)) {
+            // a Services connection is shared: here the "someone else" commits after Apply's
+            // first statement, the way a commit() from the platform's SQL editor would
+            AtomicInteger updates = new AtomicInteger();
+            Connection c = faulty(real, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) throws SQLException {
+                    if (method.getName().equals("execute") && updates.incrementAndGet() == 2) {
+                        throw new AssertionError("the second statement was sent into a transaction that was not Apply's");
+                    }
+                    return PASS;
+                }
+            });
+            JdbcApply.Probe shared = new JdbcApply.Probe() {
+                private int asked;
+
+                @Override
+                public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+                    return changedRow;
+                }
+
+                @Override
+                public Boolean transactionOpen(Connection connection) {
+                    if (asked++ == 0) {
+                        try {
+                            real.commit(); // the foreign commit: statement 1 is now kept
+                        } catch (SQLException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }
+                    return false;
+                }
+            };
+
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, shared, ACCT, List.of(ONE_ROW, TWO_ROWS), true, HOOK);
+
+            assertThat(ran.outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                    "The transaction Apply began was ended before Apply ended it: by a statement that commits,"
+                    + " or by something else using this connection. " + CANNOT_TELL));
+            assertThat(ran.connectionSuspect()).isTrue();
+            assertThat(committed(dir)).as("statement 1 WAS kept, which is why this is not 'nothing was changed'")
+                    .contains(List.of("2", "edited"));
+            assertThat(real.getAutoCommit()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a transaction found ended when Apply comes to commit is the same answer, and no commit is sent")
+    void aTransactionFoundEndedBeforeTheCommitIsNotCommitted(@TempDir Path dir) throws SQLException {
+        try (Connection real = seeded(dir)) {
+            List<String> ended = new ArrayList<>();
+            Connection c = faulty(real, new Fault() {
+                @Override
+                public Object connection(Method method, Object[] args) {
+                    if (method.getName().equals("commit") || method.getName().equals("rollback")) {
+                        ended.add(method.getName());
+                    }
+                    return PASS;
+                }
+            });
+            JdbcApply.Probe gone = new JdbcApply.Probe() {
+                @Override
+                public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+                    return changedRow;
+                }
+
+                @Override
+                public Boolean transactionOpen(Connection connection) {
+                    return false;
+                }
+            };
+
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, gone, ACCT, List.of(ONE_ROW), true, HOOK);
+
+            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(ran.outcome().message()).startsWith("The transaction Apply began was ended").endsWith(CANNOT_TELL);
+            assertThat(ended).as("rolled back, never committed").containsExactly("rollback");
+            assertThat(ran.connectionSuspect()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a transaction that need not be open yet, or that nobody can speak for, is not called lost")
+    void aTransactionNobodyCanSpeakForIsNotCalledLost(@TempDir Path dir) throws SQLException {
+        JdbcApply.Probe silent = new JdbcApply.Probe() {
+            @Override
+            public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+                return true;
+            }
+
+            @Override
+            public Boolean transactionOpen(Connection connection) {
+                return null; // neither server nor driver says
+            }
+        };
+        JdbcApply.Probe notYet = new JdbcApply.Probe() {
+            @Override
+            public Boolean transactionOpen(Connection connection) {
+                return false; // but mustBeOpen is the default: never
+            }
+        };
+        try (Connection c = seeded(dir)) {
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, silent, ACCT, List.of(ONE_ROW), true, HOOK)
+                    .outcome().applied()).isTrue();
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, notYet, ACCT,
+                    List.of("UPDATE acct SET body = 'again' WHERE id = 2;"), true, HOOK).outcome().applied()).isTrue();
+            assertThat(committed(dir)).contains(List.of("2", "again"));
+        }
+    }
+
+    @Test
+    @DisplayName("each engine says when its transaction has to be open: PostgreSQL from the first answer, MySQL once a transactional table was written")
+    void eachEngineSaysWhenItsTransactionMustBeOpen() {
+        JdbcCore.TableEngine innodb = new JdbcCore.TableEngine("InnoDB", true);
+        JdbcCore.TableEngine myisam = new JdbcCore.TableEngine("MyISAM", false);
+
+        assertThat(JdbcApply.Probe.POSTGRES.mustBeOpen(true, false, null)).isTrue();
+        assertThat(JdbcApply.Probe.POSTGRES.mustBeOpen(false, false, null)).isFalse();
+
+        assertThat(JdbcApply.Probe.MYSQL_FAMILY.mustBeOpen(true, true, innodb)).isTrue();
+        assertThat(JdbcApply.Probe.MYSQL_FAMILY.mustBeOpen(true, false, innodb))
+                .as("measured: autocommit off alone opens nothing").isFalse();
+        assertThat(JdbcApply.Probe.MYSQL_FAMILY.mustBeOpen(true, true, myisam))
+                .as("measured on MariaDB: a MyISAM write opens none").isFalse();
+        assertThat(JdbcApply.Probe.MYSQL_FAMILY.mustBeOpen(true, true, null))
+                .as("an engine the server would not name (a view) is not held to it").isFalse();
+
+        assertThat(JdbcApply.Probe.NONE.mustBeOpen(true, true, innodb)).isFalse();
+    }
+
+    // ---- Cancel -----------------------------------------------------
+
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("a Cancel that lands between two statements stops the rest, and everything is rolled back")
+    void cancelBetweenStatementsRollsBack(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+        try (Connection real = seeded(dir)) {
+            List<String> executed = new ArrayList<>();
+            Connection c = faulty(real, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) {
+                    if (method.getName().equals("execute") && args[0].toString().startsWith("UPDATE")) {
+                        executed.add(args[0].toString());
+                    }
+                    if (method.getName().equals("close") && executed.size() == 1) {
+                        hook.cancel(); // pressed as the first statement finishes: nothing is in flight
+                    }
+                    return PASS;
+                }
+            });
+
+            JdbcApply.Ran ran = JdbcApply.run(c, tx, JdbcApply.Probe.NONE, ACCT,
+                    List.of(ONE_ROW, "UPDATE acct SET body = 'one' WHERE body = 'first';"), true, hook);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Apply was cancelled at statement 2 of 2. " + ROLLED_BACK));
+            assertThat(executed).as("the second statement was never sent").hasSize(1);
+            assertThat(committed(dir)).as("and the first went back").isEqualTo(SEEDED);
+            assertThat(ran.connectionSuspect()).isFalse();
+            assertBackInAutocommit(real, dir);
+        }
+    }
+
+    @Test
+    @DisplayName("a statement interrupted by Cancel is said as a Cancel, not as the driver's error, and a Cancel from before this Apply is forgotten")
+    void aCancelledStatementIsSaidAsCancelled(@TempDir Path dir) throws SQLException {
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+        try (Connection real = seeded(dir)) {
+            Connection c = faulty(real, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) throws SQLException {
+                    if (method.getName().equals("execute") && args[0].toString().startsWith("UPDATE")) {
+                        hook.cancel();
+                        throw new SQLException("canceling statement due to user request", "57014");
+                    }
+                    return PASS;
+                }
+            });
+
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, JdbcApply.Probe.NONE, ACCT, List.of(ONE_ROW), true, hook)
+                    .outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Apply was cancelled at statement 1 of 1. " + ROLLED_BACK));
+
+            // the hook is the backend's, and outlives one Apply: that Cancel must not stop the next
+            assertThat(hook.cancelRequested()).isTrue();
+            assertThat(JdbcApply.run(real, JdbcApply.Tx.JDBC, JdbcApply.Probe.NONE, ACCT, List.of(ONE_ROW), true, hook)
+                    .outcome().applied()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a Cancel that lands after the last statement and before the commit still rolls back")
+    void cancelBeforeTheCommitRollsBack(@TempDir Path dir) throws SQLException {
+        JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
+        try (Connection real = seeded(dir)) {
+            Connection c = faulty(real, new Fault() {
+                @Override
+                public Object statement(Method method, Object[] args) {
+                    if (method.getName().equals("close")) {
+                        hook.cancel();
+                    }
+                    return PASS;
+                }
+            });
+
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, JdbcApply.Probe.NONE, ACCT, List.of(ONE_ROW), true, hook);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Apply was cancelled at statement 1 of 1. " + ROLLED_BACK));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
         }
     }
 
@@ -346,7 +666,10 @@ class JdbcApplyTest {
 
             JdbcApply.Ran ran = apply(c, JdbcApply.Tx.JDBC, ONE_ROW);
 
-            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(IN_TRANSACTION));
+            assertThat(ran.outcome()).as("the remedy is not COMMIT: that leaves autocommit off")
+                    .isEqualTo(ApplyOutcome.nothingChanged("This connection has autocommit off, so whatever Apply"
+                            + " ran would join a transaction it did not start. Nothing was run. Reconnect it,"
+                            + " then press Apply again."));
             assertThat(c.getAutoCommit()).as("left as it was found").isFalse();
             assertThat(committed(dir)).as("the pending work was not committed").isEqualTo(SEEDED);
             assertThat(rows(c)).as("and not rolled back").contains(List.of("2", "pending"));
@@ -387,6 +710,41 @@ class JdbcApplyTest {
 
             assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(IN_TRANSACTION));
             assertThat(real.getAutoCommit()).as("autocommit was not touched").isTrue();
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+        }
+    }
+
+    @Test
+    @DisplayName("a MySQL or MariaDB session is refused by what the SERVER says: autocommit off names SET autocommit=1, an open transaction names COMMIT")
+    void theServersStandingDecidesAndEachRefusalNamesItsRemedy(@TempDir Path dir) throws SQLException {
+        try (Connection c = seeded(dir)) {
+            // the two answers a driver with a flag of its own never shows (Oracle's Connector/J, traced)
+            JdbcApply.Probe autocommitOff = new JdbcApply.Probe() {
+                @Override
+                public JdbcApply.Standing standing(Connection connection) {
+                    return JdbcApply.Standing.AUTOCOMMIT_OFF;
+                }
+
+                @Override
+                public String autocommitOff() {
+                    return JdbcApply.Probe.MYSQL_FAMILY.autocommitOff();
+                }
+            };
+            JdbcApply.Ran off = JdbcApply.run(c, JdbcApply.Tx.JDBC, autocommitOff, ACCT, List.of(ONE_ROW), true, HOOK);
+            assertThat(off.outcome()).isEqualTo(ApplyOutcome.nothingChanged("This session has autocommit off, so"
+                    + " whatever Apply ran would join a transaction it did not start. Nothing was run."
+                    + " Run SET autocommit=1 in the console (it commits what is pending), then press Apply again."));
+
+            JdbcApply.Probe typedStart = new JdbcApply.Probe() {
+                @Override
+                public JdbcApply.Standing standing(Connection connection) {
+                    return JdbcApply.Standing.IN_TRANSACTION;
+                }
+            };
+            assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, typedStart, ACCT, List.of(ONE_ROW), true, HOOK).outcome())
+                    .isEqualTo(ApplyOutcome.nothingChanged(IN_TRANSACTION));
+
+            assertThat(c.getAutoCommit()).as("neither refusal touched the connection").isTrue();
             assertThat(committed(dir)).isEqualTo(SEEDED);
         }
     }
@@ -451,11 +809,9 @@ class JdbcApplyTest {
             JdbcApply.Ran ran = apply(c, JdbcApply.Tx.JDBC, TWO_ROWS);
 
             assertThat(ran.outcome().state()).as("never NOTHING_CHANGED: that is not known")
-                    .isEqualTo(ApplyOutcome.State.NOT_UNDONE);
+                    .isEqualTo(ApplyOutcome.State.CANNOT_TELL);
             assertThat(ran.outcome().message()).isEqualTo("Statement 1 of 1 would have changed 2 rows."
-                    + " An edit may change exactly one. The rollback failed (the link went down)."
-                    + " DB Studio cannot tell whether anything was changed."
-                    + " Re-run the query to see the table as it is.");
+                    + " An edit may change exactly one. The rollback failed (the link went down). " + CANNOT_TELL);
             assertThat(ran.outcome().message()).doesNotContain("Nothing was changed");
             assertThat(ran.connectionSuspect()).as("the owner of the connection is told to close it").isTrue();
             assertThat(autocommitCalls).as("turning autocommit on would have committed both rows")
@@ -480,14 +836,52 @@ class JdbcApplyTest {
 
             JdbcApply.Ran ran = apply(c, JdbcApply.Tx.SQLITE, TWO_ROWS);
 
-            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
+            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
             assertThat(ran.outcome().message()).contains("The rollback failed (disk I/O error).")
-                    .endsWith("DB Studio cannot tell whether anything was changed."
-                            + " Re-run the query to see the table as it is.")
+                    .endsWith(CANNOT_TELL)
                     .doesNotContain("Nothing was changed");
             assertThat(ran.connectionSuspect()).isTrue();
+
+            // a statement that FAILED, and then a ROLLBACK that fails while the transaction is
+            // still open: SQLite is asked, says one is, and it is the same answer
+            try (Statement st = real.createStatement()) {
+                st.execute("ROLLBACK");
+            }
+            JdbcApply.Ran afterFailure = apply(c, JdbcApply.Tx.SQLITE, ONE_ROW, "UPDATE nowhere SET body = 'x' WHERE id = 1;");
+            assertThat(afterFailure.outcome().state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(afterFailure.outcome().message()).contains("The rollback failed (disk I/O error).");
+            assertThat(afterFailure.connectionSuspect()).isTrue();
         }
         assertThat(committed(dir)).isEqualTo(SEEDED);
+    }
+
+    @Test
+    @DisplayName("SQLite: a statement that takes the transaction down with it (RAISE(ROLLBACK), ON CONFLICT ROLLBACK) is a rollback, and is said as one")
+    void sqliteRollingBackItselfIsARollback(@TempDir Path dir) throws SQLException {
+        try (Connection c = seeded(dir)) {
+            try (Statement st = c.createStatement()) {
+                st.execute("CREATE TABLE guard (id INTEGER PRIMARY KEY, body TEXT)");
+                st.execute("INSERT INTO guard VALUES (1, 'g')");
+                st.execute("CREATE TRIGGER guarded BEFORE UPDATE ON guard BEGIN SELECT RAISE(ROLLBACK, 'guarded'); END");
+                st.execute("CREATE TABLE u (id INTEGER PRIMARY KEY, code TEXT UNIQUE ON CONFLICT ROLLBACK)");
+                st.execute("INSERT INTO u VALUES (1, 'a'), (2, 'b')");
+            }
+            for (String takesItDown : List.of("UPDATE guard SET body = 'x' WHERE id = 1;",
+                    "UPDATE u SET code = 'a' WHERE id = 2;")) {
+                // measured (3.14 review): SQLite has rolled back, Apply's own ROLLBACK then fails with
+                // "cannot rollback - no transaction is active", and before this that was reported as a
+                // failed rollback over a connection that was then dropped
+                JdbcApply.Ran ran = apply(c, JdbcApply.Tx.SQLITE, ONE_ROW, takesItDown);
+
+                assertThat(ran.outcome().state()).as(takesItDown).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+                assertThat(ran.outcome().message()).startsWith("Statement 2 of 2 failed (")
+                        .endsWith("). Nothing was changed: the database rolled the transaction back itself.")
+                        .doesNotContain("The rollback failed");
+                assertThat(ran.connectionSuspect()).as("nothing is wrong with the connection").isFalse();
+                assertThat(committed(dir)).as("the first statement went back with it").isEqualTo(SEEDED);
+                assertBackInAutocommit(c, dir);
+            }
+        }
     }
 
     @Test
@@ -572,17 +966,30 @@ class JdbcApplyTest {
     void aTableWithoutTransactionsIsNotCalledUnchanged(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
         JdbcApply.Probe myIsam = new JdbcApply.Probe() {
             @Override
-            public String engineWithoutTransactions(Connection c, TableInfo table) {
-                return "MyISAM";
+            public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+                return new JdbcCore.TableEngine("MyISAM", false);
+            }
+        };
+        JdbcApply.Probe innoDb = new JdbcApply.Probe() {
+            @Override
+            public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+                return new JdbcCore.TableEngine("InnoDB", true);
             }
         };
         try (Connection c = seeded(dir)) {
             JdbcApply.Ran ran = JdbcApply.run(c, tx, myIsam, ACCT, List.of(TWO_ROWS), true, HOOK);
 
             assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-            assertThat(ran.outcome().message()).isEqualTo("Statement 1 of 1 would have changed 2 rows."
+            assertThat(ran.outcome().message()).as("not 'would have changed': on this engine it did")
+                    .isEqualTo("Statement 1 of 1 changed 2 rows."
                     + " An edit may change exactly one. What had already run could not be undone: acct is stored"
                     + " by the MyISAM engine, which has no transactions. Re-run the query to see the table as it is.");
+            assertThat(ran.connectionSuspect()).as("the connection itself is fine").isFalse();
+
+            assertThat(JdbcApply.run(c, tx, innoDb, ACCT, List.of(TWO_ROWS), true, HOOK).outcome())
+                    .as("an engine WITH transactions keeps the words and the promise it always had")
+                    .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
+                            + " An edit may change exactly one. " + ROLLED_BACK));
 
             JdbcApply.Ran noRow = JdbcApply.run(c, tx, myIsam, ACCT, List.of(NO_ROW), true, HOOK);
             assertThat(noRow.outcome().state()).as("a statement that matched nothing changed nothing, on any engine")
@@ -605,13 +1012,96 @@ class JdbcApplyTest {
         try (Connection c = seeded(dir)) {
             JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(TWO_ROWS), true, HOOK);
 
-            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
+            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
             assertThat(ran.outcome().message()).isEqualTo("Statement 1 of 1 would have changed 2 rows."
                     + " An edit may change exactly one. The rollback failed (Some non-transactional changed tables"
-                    + " couldn't be rolled back). DB Studio cannot tell whether anything was changed."
-                    + " Re-run the query to see the table as it is.");
+                    + " couldn't be rolled back). " + CANNOT_TELL);
             assertThat(ran.connectionSuspect()).as("the rollback call itself returned: the transaction is over").isFalse();
             assertThat(c.getAutoCommit()).isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(JdbcApply.Tx.class)
+    @DisplayName("a count of 0 on a connection that counts only changed rows is not blamed on a changed row alone")
+    void zeroRowsOnAConnectionThatCountsOnlyChangesSaysSo(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+        JdbcApply.Probe affectedRows = new JdbcApply.Probe() {
+            @Override
+            public boolean countsChangedRowsOnly(Connection c) {
+                return true;
+            }
+        };
+        try (Connection c = seeded(dir)) {
+            assertThat(JdbcApply.run(c, tx, affectedRows, ACCT, List.of(NO_ROW), true, HOOK).outcome())
+                    .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 changed 0 rows. This connection counts"
+                            + " only the rows whose values change (useAffectedRows=true), so either the row has"
+                            + " changed since the grid loaded, or it already holds this value. Re-run the query"
+                            + " and try again. " + ROLLED_BACK));
+        }
+    }
+
+    @Test
+    @DisplayName("a connection that died before anything ran is said as that: nothing was run, no failed rollback, and its owner is told")
+    void aConnectionThatDiedWhileIdleRanNothing(@TempDir Path dir) throws SQLException {
+        try (Connection real = seeded(dir)) {
+            // pgJDBC's shape, measured: the server ended the session while it was idle, autocommit
+            // goes off without a round trip, and the first thing asked fails
+            List<String> called = new ArrayList<>();
+            Connection dead = faulty(real, new Fault() {
+                @Override
+                public Object connection(Method method, Object[] args) throws SQLException {
+                    called.add(method.getName());
+                    if (method.getName().equals("isValid")) {
+                        return Boolean.FALSE;
+                    }
+                    if (method.getName().equals("rollback") || method.getName().equals("createStatement")) {
+                        throw new SQLException("This connection has been closed.");
+                    }
+                    return PASS;
+                }
+            });
+            JdbcApply.Probe unanswered = new JdbcApply.Probe() {
+                @Override
+                public JdbcApply.Literals literals(Connection c) {
+                    return new JdbcApply.Literals(false, Boolean.TRUE,
+                            List.of(OneUpdate.Reading.postgres(true), OneUpdate.Reading.postgres(false)));
+                }
+            };
+
+            JdbcApply.Ran ran = JdbcApply.run(dead, JdbcApply.Tx.JDBC, unanswered, ACCT, List.of(TWO_ROWS), true, HOOK);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "This connection stopped answering before anything was run. Nothing was changed."));
+            assertThat(ran.connectionSuspect()).as("so that its owner opens another").isTrue();
+            assertThat(called).as("nothing is rolled back on a connection that does not answer")
+                    .doesNotContain("rollback", "commit");
+        }
+        assertThat(committed(dir)).isEqualTo(SEEDED);
+    }
+
+    @Test
+    @DisplayName("a connection that is found dead when Apply tries to begin is the same answer")
+    void aConnectionDeadAtBeginRanNothing(@TempDir Path dir) throws SQLException {
+        try (Connection real = seeded(dir)) {
+            // MariaDB Connector/J's shape, measured: setAutoCommit(false) is a round trip, and fails
+            Connection dead = faulty(real, new Fault() {
+                @Override
+                public Object connection(Method method, Object[] args) throws SQLException {
+                    if (method.getName().equals("isValid")) {
+                        return Boolean.FALSE;
+                    }
+                    if (method.getName().equals("setAutoCommit")) {
+                        throw new SQLException("Socket error");
+                    }
+                    return PASS;
+                }
+            });
+
+            JdbcApply.Ran ran = apply(dead, JdbcApply.Tx.JDBC, TWO_ROWS);
+
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
+                    "This connection stopped answering before anything was run. Nothing was changed."));
+            assertThat(ran.connectionSuspect()).isTrue();
         }
     }
 
@@ -624,13 +1114,13 @@ class JdbcApplyTest {
         List<Boolean> autocommitWhenAsked = new ArrayList<>();
         JdbcApply.Probe noEscapesNow = new JdbcApply.Probe() {
             @Override
-            public boolean backslashEscapes(Connection c) {
+            public JdbcApply.Literals literals(Connection c) {
                 try {
                     autocommitWhenAsked.add(c.getAutoCommit());
                 } catch (SQLException e) {
                     throw new IllegalStateException(e);
                 }
-                return false;
+                return new JdbcApply.Literals(true, Boolean.FALSE, List.of(OneUpdate.Reading.mySql(false, false)));
             }
         };
         String withBackslash = "UPDATE acct SET body = 'C:\\\\' WHERE id = 2;";
@@ -648,14 +1138,14 @@ class JdbcApplyTest {
             assertThat(committed(dir)).as("not even the statement without a backslash ran").isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
 
-            // written for "no escapes": right under either reading, so the mode is not asked
-            autocommitWhenAsked.clear();
+            // written for "no escapes": right for this session, so it runs
             assertThat(JdbcApply.run(c, tx, noEscapesNow, ACCT, List.of(withBackslash), false, HOOK)
                     .outcome().applied()).isTrue();
             // no backslash anywhere: both ways of writing give the same text
             assertThat(JdbcApply.run(c, tx, noEscapesNow, ACCT,
                     List.of("UPDATE acct SET body = 'plain' WHERE id = 2;"), true, HOOK).outcome().applied()).isTrue();
-            assertThat(autocommitWhenAsked).as("neither asked the session anything").isEmpty();
+            assertThat(autocommitWhenAsked).as("the session is asked how it reads its quotes on every Apply:"
+                    + " the answer is also what each statement is read with before it runs").hasSize(3);
         }
     }
 

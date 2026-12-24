@@ -47,6 +47,8 @@ import org.openide.util.NbBundle.Messages;
 @Messages({
     // chrome (shift-2970): the one reason this client speaks to the user.
     "DbClient_couldNotOpen=Could not open connection: {0}",
+    // 3.14: joined on behind an Apply outcome, when the connection it ran on was closed
+    "DbClient_connectionDropped=DB Studio closed this connection, because it could not vouch for the state it was left in. The next query opens a new one, without anything that was SET in the old session.",
     // the refusal for a host or database name that is really a piece of a
     // driver URL (review of 3.9.0); no argument, the text it is about is a
     // stranger’s and stays out of the sentence
@@ -230,9 +232,13 @@ public final class DbClient implements DbBackend {
      * own: {@link #open()} makes it, nothing outside DB Studio holds it,
      * and this monitor keeps the tree, the console and Apply off it at
      * the same time. So the transaction Apply opens cannot take in
-     * anyone else's statement. When Apply reports that the connection may
-     * still hold a transaction (a rollback failed), it is closed here,
-     * which is the one sure way to end one; the next call opens a new one.
+     * anyone else's statement. When Apply reports a connection it cannot
+     * vouch for (it stopped answering, a rollback failed, or the
+     * transaction it ended may not have been the one it began), the
+     * connection is closed here, which is the one sure way to end a
+     * transaction, and the outcome says so: the next call opens a new one,
+     * and whatever was SET in the old session is gone with it (measured: a
+     * typed {@code search_path}).
      */
     @Override
     public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
@@ -243,10 +249,20 @@ public final class DbClient implements DbBackend {
         }
         JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements,
                 writtenForBackslashEscapes, cancelHook);
-        if (ran.connectionSuspect()) {
-            dropConnection();
+        if (!ran.connectionSuspect()) {
+            return ran.outcome();
         }
-        return ran.outcome();
+        dropConnection();
+        return new ApplyOutcome(ran.outcome().state(),
+                ran.outcome().message() + " " + Bundle.DbClient_connectionDropped());
+    }
+
+    /** See {@link DbBackend#engineWithoutTransactions}: MySQL and MariaDB only, null when it will not open. */
+    @Override
+    public synchronized String engineWithoutTransactions(TableInfo table) {
+        boolean mySqlFamily = spec.engine() == DbEngine.MYSQL || spec.engine() == DbEngine.MARIADB;
+        return mySqlFamily && table != null && open() == null
+                ? JdbcCore.engineWithoutTransactions(connection, table) : null;
     }
 
     /** Closes the held connection and keeps the password, so the next {@link #open()} dials again. */

@@ -417,29 +417,55 @@ class DbClientSqliteTest {
     }
 
     @Test
-    @DisplayName("when the rollback itself fails, Apply says it cannot tell, and the client drops the connection instead of reusing one it cannot vouch for")
+    @DisplayName("when Apply cannot vouch for the connection it says so, the client drops it instead of reusing it, and the next use dials a new one")
     void applyDropsAConnectionItCannotVouchFor(@TempDir Path dir) {
         try (DbClient client = new DbClient(sqliteSpec(dir.resolve("apply.db")), null)) {
             client.runScript("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);"
                     + " INSERT INTO users VALUES (1, 'ada'), (2, 'grace');", 10);
 
-            // SQLite's own way for a statement to end the transaction it runs in: OR ROLLBACK
-            // on a conflict. Apply's ROLLBACK then has no transaction to end, and fails.
+            // a statement the database answers with rows did not run as the one UPDATE it was
+            // handed; what else it did is not known, so neither is what the rollback undid
             ApplyOutcome outcome = client.applyEdits(new TableInfo("", "", "users", "TABLE"),
-                    List.of("UPDATE OR ROLLBACK \"users\" SET \"id\" = 1 WHERE \"id\" = 2;"), true);
+                    List.of("UPDATE \"users\" SET \"name\" = 'x' WHERE \"id\" = 2 RETURNING \"id\";"), true);
 
-            assertThat(outcome.state()).as("never NOTHING_CHANGED: Apply was not the one that undid it")
-                    .isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-            assertThat(outcome.message()).startsWith("Statement 1 of 1 failed (")
-                    .contains("). The rollback failed (")
-                    .endsWith(" DB Studio cannot tell whether anything was changed."
-                            + " Re-run the query to see the table as it is.")
+            assertThat(outcome.state()).as("never NOTHING_CHANGED").isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(outcome.message()).startsWith("Statement 1 of 1 did not run as one UPDATE")
+                    .contains(" DB Studio cannot tell whether anything was changed.")
+                    .endsWith(" DB Studio closed this connection, because it could not vouch for the state it"
+                            + " was left in. The next query opens a new one, without anything that was SET in"
+                            + " the old session.")
                     .doesNotContain("Nothing was changed");
             assertThat(client.isOpen()).as("the connection is closed, not kept").isFalse();
             assertThat(rows(client, "SELECT id, name FROM users ORDER BY id;"))
                     .as("and the next use dials a fresh one")
                     .containsExactly(List.of("1", "ada"), List.of("2", "grace"));
             assertThat(client.isOpen()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a statement that makes SQLite roll back by itself is reported as rolled back, and the connection is kept")
+    void applyKeepsAConnectionSqliteRolledBackItself(@TempDir Path dir) {
+        try (DbClient client = new DbClient(sqliteSpec(dir.resolve("apply.db")), null)) {
+            client.runScript("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);"
+                    + " INSERT INTO users VALUES (1, 'ada'), (2, 'grace');", 10);
+
+            // SQLite's own way for a statement to end the transaction it runs in: OR ROLLBACK
+            // on a conflict. Apply's ROLLBACK then has no transaction to end, and fails. Before
+            // the 3.14 review that was "the rollback failed" over a dropped connection.
+            ApplyOutcome outcome = client.applyEdits(new TableInfo("", "", "users", "TABLE"),
+                    List.of("UPDATE \"users\" SET \"name\" = 'kept?' WHERE \"id\" = 1;",
+                            "UPDATE OR ROLLBACK \"users\" SET \"id\" = 1 WHERE \"id\" = 2;"), true);
+
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(outcome.message()).startsWith("Statement 2 of 2 failed (")
+                    .endsWith("). Nothing was changed: the database rolled the transaction back itself.");
+            assertThat(client.isOpen()).as("nothing is wrong with this connection").isTrue();
+            assertThat(rows(client, "SELECT id, name FROM users ORDER BY id;"))
+                    .containsExactly(List.of("1", "ada"), List.of("2", "grace"));
+            assertThat(client.applyEdits(new TableInfo("", "", "users", "TABLE"),
+                    List.of("UPDATE \"users\" SET \"name\" = 'lovelace' WHERE \"id\" = 1;"), true).applied())
+                    .as("and the next Apply on it goes through").isTrue();
         }
     }
 
@@ -451,6 +477,8 @@ class DbClientSqliteTest {
                 List.of("UPDATE \"users\" SET \"name\" = 'x' WHERE \"id\" = 1;"), true);
         assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
         assertThat(outcome.message()).startsWith("Could not open connection:");
+        assertThat(broken.engineWithoutTransactions(new TableInfo("", "", "users", "TABLE")))
+                .as("SQLite is never asked MySQL's question").isNull();
 
         DbBackend mongo = DbBackend.create(new ConnectionSpec("m", "m", DbEngine.MONGODB,
                 "localhost", 27017, "db", "", ""), null);

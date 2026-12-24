@@ -11,10 +11,12 @@ import java.util.Objects;
  * that rewrote two rows was reported as applied (ledger 146). The states
  * here are the ones a person needs to tell apart after pressing Apply:
  * the rows are changed as shown; nothing is changed; nothing is changed
- * and the statements need writing again; or something may be changed
- * that should not be.
+ * and the statements need writing again; rows are changed that could
+ * not be changed back; or DB Studio cannot tell. The window gives each
+ * its own title and its own advice ({@code ApplyReport}), and after the
+ * last two the grid is out of date ({@link EditSession#stale()}).
  *
- * @param state   which of the four it was
+ * @param state   which of the five it was
  * @param message the sentence for the status line. When
  *                {@link State#APPLIED} it is empty, except for the one
  *                thing that can go wrong after a commit: the connection
@@ -22,7 +24,7 @@ import java.util.Objects;
  */
 public record ApplyOutcome(State state, String message) {
 
-    /** The four things an Apply can have done. */
+    /** The five things an Apply can have done. */
     public enum State {
         /** Every statement changed exactly one row, and the transaction was committed. */
         APPLIED,
@@ -38,11 +40,24 @@ public record ApplyOutcome(State state, String message) {
          */
         REWRITE_NEEDED,
         /**
-         * Rows were changed, or may have been, and could not be changed
-         * back: the table's engine has no transactions, or the rollback
-         * itself failed. The message says which.
+         * Rows were changed and could not be changed back: the table's
+         * engine has no transactions, so what ran before the refusal is
+         * kept.
          */
-        NOT_UNDONE
+        NOT_UNDONE,
+        /**
+         * DB Studio cannot tell what was changed: the rollback failed, or
+         * the database ran more than the one UPDATE it was handed, or the
+         * transaction Apply began was ended by something else before
+         * Apply ended it. Never reported as "nothing was changed" (3.14,
+         * measured: a {@code COMMIT} inside the text kept every change).
+         */
+        CANNOT_TELL
+    }
+
+    /** True when the table may no longer be what the grid shows. */
+    public boolean tableMayHaveChanged() {
+        return state == State.NOT_UNDONE || state == State.CANNOT_TELL;
     }
 
     public ApplyOutcome {

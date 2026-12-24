@@ -68,11 +68,30 @@ final class JdbcCore {
         private volatile Statement inFlight;
 
         /**
+         * True from a {@link #cancel()} until the next {@link #arm()}.
+         * Apply runs several statements inside one transaction, and a
+         * Cancel that lands between two of them finds nothing in flight;
+         * this is how it still stops the ones that have not run (3.14).
+         */
+        private volatile boolean cancelRequested;
+
+        /** Forgets an earlier Cancel: called by {@link JdbcApply} as an Apply starts. */
+        void arm() {
+            cancelRequested = false;
+        }
+
+        /** Whether Cancel was pressed since {@link #arm()}. */
+        boolean cancelRequested() {
+            return cancelRequested;
+        }
+
+        /**
          * Cancels the statement currently executing, if any; a no-op
          * otherwise. Deliberately lock-free so it can fire while the
          * backend's monitor is held by the running script.
          */
         void cancel() {
+            cancelRequested = true;
             Statement running = inFlight;
             if (running != null) {
                 try {
@@ -362,11 +381,29 @@ final class JdbcCore {
      * <p>The engine comes from the DDL {@link #isTemporaryNow} already
      * reads, because a temporary table is in no catalog; whether it has
      * transactions comes from {@code information_schema.ENGINES}, which
-     * both servers answer for every account. Two round trips, asked once
-     * per Apply, of MySQL and MariaDB only. Written from both servers'
-     * documentation; not yet run against either (3.14).
+     * both servers answer for every account. Two round trips, of MySQL
+     * and MariaDB only. Ran green on 2026-12-23 against MariaDB 11.8 and
+     * MySQL 8.4 ({@code MySqlFamilyLive}): MyISAM, MEMORY and CSV are
+     * named on both, Aria on MariaDB and ARCHIVE on MySQL (each server has
+     * only one of those two), InnoDB is not, and an {@code ENGINE=} after
+     * a line break inside a column or table comment is not taken for the
+     * table's: both servers print that line break as {@code \n}.
      */
     static String engineWithoutTransactions(Connection connection, TableInfo table) {
+        TableEngine engine = tableEngine(connection, table);
+        return engine != null && !engine.transactional() ? engine.name() : null;
+    }
+
+    /** A MySQL or MariaDB table's storage engine, and what the server says of it. */
+    record TableEngine(String name, boolean transactional) {
+    }
+
+    /**
+     * The table's storage engine and whether the server says it has
+     * transactions; null when the DDL names no engine (a view), or the
+     * server would not say, or says neither YES nor NO.
+     */
+    static TableEngine tableEngine(Connection connection, TableInfo table) {
         String engine = ddlEngine(showCreateTable(connection, table));
         if (engine == null) {
             return null;
@@ -375,7 +412,11 @@ final class JdbcCore {
                 "SELECT TRANSACTIONS FROM information_schema.ENGINES WHERE ENGINE = ?")) {
             ps.setString(1, engine);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() && "NO".equalsIgnoreCase(nz(rs.getString(1)).trim()) ? engine : null;
+                String says = rs.next() ? nz(rs.getString(1)).trim() : "";
+                if ("YES".equalsIgnoreCase(says)) {
+                    return new TableEngine(engine, true);
+                }
+                return "NO".equalsIgnoreCase(says) ? new TableEngine(engine, false) : null;
             }
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "information_schema.ENGINES was not readable", e);
@@ -425,22 +466,205 @@ final class JdbcCore {
      * {@code getContext().getServerStatus()} carries the protocol's
      * in-transaction bit, for MariaDB and MySQL servers alike. A driver
      * that says neither reads as "not known to be", which is what Oracle's
-     * own Connector/J is until someone runs it (ledger 146).
-     * {@code DriverTransactionStateTest} holds both names against the
-     * shipped jars.
+     * own Connector/J is (traced, never run here: no jar). That is why a
+     * MySQL or MariaDB session is asked of the SERVER first
+     * ({@link #mySqlInTransaction}, {@link #mySqlAutocommit}) and the
+     * driver is the second opinion; PostgreSQL has no such question to
+     * ask a server, and pgJDBC's state is the server's own word, sent
+     * with every answer. {@code DriverTransactionStateTest} holds both
+     * names against the shipped jars.
      */
     static boolean driverSaysInTransaction(Connection connection) {
+        return Boolean.TRUE.equals(driverTransactionOpen(connection));
+    }
+
+    /**
+     * The same answer in three values: TRUE inside a transaction, FALSE
+     * outside one, null when the driver is neither of the two that say.
+     * FALSE matters as much as TRUE: it is how Apply learns that the
+     * transaction it began has been ended by someone else.
+     */
+    static Boolean driverTransactionOpen(Connection connection) {
         Object state = call(connection, "getTransactionState");
         if (state != null) {
             return !"IDLE".equals(state.toString());
         }
         Object context = call(connection, "getContext");
         Object status = context == null ? null : call(context, "getServerStatus");
-        return status instanceof Number n && (n.intValue() & SERVER_STATUS_IN_TRANSACTION) != 0;
+        return status instanceof Number n ? (n.intValue() & SERVER_STATUS_IN_TRANSACTION) != 0 : null;
     }
 
     /** The MySQL protocol's SERVER_STATUS_IN_TRANS. */
     static final int SERVER_STATUS_IN_TRANSACTION = 1;
+
+    /** MySQL's and MariaDB's ER_UNKNOWN_SYSTEM_VARIABLE. */
+    private static final int UNKNOWN_SYSTEM_VARIABLE = 1193;
+
+    /** MySQL's and MariaDB's ER_CANT_CHANGE_TX_CHARACTERISTICS. */
+    private static final int TRANSACTION_IN_PROGRESS = 1568;
+
+    /**
+     * Whether a MySQL or MariaDB SERVER has autocommit on for this
+     * session; null when it would not say. Asked of the server because a
+     * driver's {@code getAutoCommit()} can be a flag the driver keeps for
+     * itself, which a {@code SET autocommit=0} typed into a console never
+     * reaches.
+     */
+    static Boolean mySqlAutocommit(Connection connection) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT @@autocommit")) {
+            return rs.next() ? rs.getInt(1) != 0 : null;
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "@@autocommit was not readable", e);
+            return null;
+        }
+    }
+
+    /**
+     * Whether a MySQL or MariaDB SERVER says this session is inside a
+     * transaction; null when it would not say.
+     *
+     * <p>Measured on 2026-12-23 (MariaDB 11.8, MySQL 8.4, as root and as
+     * an account holding SELECT and UPDATE on one database). MariaDB has
+     * {@code @@in_transaction}, for every account. MySQL has no such
+     * variable (error 1193), and the two tables that would say
+     * ({@code performance_schema.events_transactions_current},
+     * {@code information_schema.innodb_trx}) are closed to an ordinary
+     * account on both servers. What MySQL does answer, to every account, is
+     * {@code SET TRANSACTION ISOLATION LEVEL}: inside a transaction it is
+     * refused with error 1568, "Transaction characteristics can't be
+     * changed while a transaction is in progress", and outside one it is
+     * accepted. It is asked with the level the session already has, so an
+     * accepted one changes nothing: it sets the next transaction's level
+     * to the level that transaction would have had. In every state tried
+     * it agreed with the protocol's in-transaction bit, a MyISAM write
+     * under {@code autocommit=0} included (in a transaction on MySQL, not
+     * on MariaDB).
+     */
+    static Boolean mySqlInTransaction(Connection connection) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT @@in_transaction")) {
+            return rs.next() ? rs.getInt(1) != 0 : null;
+        } catch (SQLException e) {
+            if (e.getErrorCode() != UNKNOWN_SYSTEM_VARIABLE) {
+                LOG.log(Level.FINE, "@@in_transaction was not readable", e);
+                return null;
+            }
+        } catch (RuntimeException e) {
+            LOG.log(Level.FINE, "@@in_transaction was not readable", e);
+            return null;
+        }
+        String sameLevel = sameIsolationLevel(connection);
+        if (sameLevel == null) {
+            return null;
+        }
+        try (Statement st = connection.createStatement()) {
+            st.execute(sameLevel);
+            return false;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == TRANSACTION_IN_PROGRESS) {
+                return true;
+            }
+            LOG.log(Level.FINE, "SET TRANSACTION was refused for another reason", e);
+            return null;
+        } catch (RuntimeException e) {
+            LOG.log(Level.FINE, "SET TRANSACTION would not answer", e);
+            return null;
+        }
+    }
+
+    /** The statement that sets the next transaction to the isolation level the session already has. */
+    private static String sameIsolationLevel(Connection connection) {
+        String level;
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT @@transaction_isolation")) {
+            level = rs.next() ? nz(rs.getString(1)).trim().toUpperCase(Locale.ROOT) : "";
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "@@transaction_isolation was not readable", e);
+            return null;
+        }
+        return switch (level) {
+            case "READ-UNCOMMITTED" -> "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED";
+            case "READ-COMMITTED" -> "SET TRANSACTION ISOLATION LEVEL READ COMMITTED";
+            case "REPEATABLE-READ" -> "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ";
+            case "SERIALIZABLE" -> "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE";
+            default -> null;
+        };
+    }
+
+    /**
+     * A MySQL or MariaDB session's {@code sql_mode}, or null when the
+     * server would not say.
+     */
+    static String sqlMode(Connection connection) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT @@SESSION.sql_mode")) {
+            return rs.next() ? nz(rs.getString(1)) : null;
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "sql_mode was not readable", e);
+            return null;
+        }
+    }
+
+    /** Whether one mode is among those a {@code sql_mode} lists. */
+    static boolean hasMode(String sqlMode, String mode) {
+        for (String each : sqlMode.split(",")) {
+            if (each.trim().equalsIgnoreCase(mode)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A PostgreSQL session's {@code standard_conforming_strings}: TRUE
+     * when a backslash in an ordinary literal is itself, FALSE when it
+     * escapes, null when the server would not say.
+     */
+    static Boolean standardConformingStrings(Connection connection) {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SHOW standard_conforming_strings")) {
+            if (!rs.next()) {
+                return null;
+            }
+            String says = nz(rs.getString(1)).trim();
+            return "on".equalsIgnoreCase(says) ? Boolean.TRUE
+                    : "off".equalsIgnoreCase(says) ? Boolean.FALSE : null;
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "standard_conforming_strings was not readable", e);
+            return null;
+        }
+    }
+
+    /**
+     * Whether the connection still answers, asked with the driver's own
+     * bounded ping. False is "closed, or would not say in three seconds".
+     */
+    static boolean alive(Connection connection) {
+        try {
+            return !connection.isClosed() && connection.isValid(3);
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the connection would not say whether it is alive", e);
+            return false;
+        }
+    }
+
+    /**
+     * Whether this connection reports only the rows an UPDATE CHANGED,
+     * where the default is the rows it matched: {@code useAffectedRows=true}
+     * on a MySQL or MariaDB URL. A count of 0 then also means "the row
+     * already holds this value". The URL is read and never kept or
+     * logged: MariaDB Connector/J writes the password into it (measured).
+     */
+    static boolean countsChangedRowsOnly(Connection connection) {
+        try {
+            String url = connection.getMetaData().getURL();
+            return url != null && url.toLowerCase(Locale.ROOT).contains("useaffectedrows=true");
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the connection would not give its URL");
+            return false;
+        }
+    }
 
     /**
      * A public no-argument method by name, or null when the object has

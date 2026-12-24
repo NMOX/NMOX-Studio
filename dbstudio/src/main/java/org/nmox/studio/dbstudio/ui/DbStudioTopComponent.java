@@ -204,7 +204,8 @@ import org.openide.windows.TopComponent;
     // 3.14: Apply is all or nothing, so "stopped after 2 of 5" has nothing
     // left to count; the sentences themselves are JdbcApply's
     "DbStudioTopComponent_applyDidNotGoThrough=Apply did not go through",
-    "DbStudioTopComponent_editsKept={0} — your edits are kept; fix and retry.",
+    // {0} is the outcome's own sentences, which end in a full stop
+    "DbStudioTopComponent_editsKept={0} Your edits are kept in the grid.",
     "DbStudioTopComponent_appliedRefreshed=Applied {0,number,0} update(s) — grid refreshed",
     "DbStudioTopComponent_appliedTo=Applied {0,number,0} update(s) to {1}",
     "DbStudioTopComponent_headerMs=   ·   {0,number,0} ms",
@@ -408,6 +409,8 @@ public final class DbStudioTopComponent extends TopComponent {
     private String activeSpecId;
     /** True while a console run is in flight; gates RUN and re-entry. */
     private boolean running;
+    /** The connection the run or Apply in flight is on; what Cancel cancels. EDT only. */
+    private ConnectionSpec runningSpec;
     private String consoleMime = "";
     /** What an empty console currently shows; never runnable (v1.266.0). */
     private String consolePlaceholder = "SELECT \u2026;";
@@ -723,6 +726,7 @@ public final class DbStudioTopComponent extends TopComponent {
         }
         int limit = (Integer) limitSpinner.getValue();
         running = true;
+        runningSpec = spec;
         refreshActions();
         cancelButton.setEnabled(true);
         status(Bundle.DbStudioTopComponent_running(), Color.GRAY);
@@ -744,6 +748,7 @@ public final class DbStudioTopComponent extends TopComponent {
             long totalMs = System.currentTimeMillis() - started;
             SwingUtilities.invokeLater(() -> {
                 running = false;
+                runningSpec = null;
                 cancelButton.setEnabled(false);
                 history.add(text, engineLabel(spec), System.currentTimeMillis());
                 recordRun(text, engineLabel(spec));
@@ -775,6 +780,12 @@ public final class DbStudioTopComponent extends TopComponent {
                         containerCache.getOrDefault(spec.id(), List.of());
                 decision = EditGate.decide(spec.engine(), backend.kind(), result,
                         containers, backend::columns, backend::backslashEscapes);
+                if (decision.editable()) {
+                    // asked now, off the EDT, so the preview can say before
+                    // Apply is pressed what Apply cannot undo on this table
+                    EditSession armed = decision.session();
+                    armed.engineWithoutTransactions(backend.engineWithoutTransactions(armed.table()));
+                }
             }
             tabs.add(new TabContent(result, decision));
         }
@@ -782,7 +793,9 @@ public final class DbStudioTopComponent extends TopComponent {
     }
 
     private void cancel() {
-        ConnectionSpec spec = activeSpec();
+        // the connection the run or the Apply is ON, which need not be the
+        // one selected in the tree by the time Cancel is pressed
+        ConnectionSpec spec = runningSpec != null ? runningSpec : activeSpec();
         DbBackend backend = spec == null ? null : backends.get(spec.id());
         if (backend != null) {
             RP.post(backend::cancel); // RP has spare threads while a run blocks one
@@ -913,6 +926,15 @@ public final class DbStudioTopComponent extends TopComponent {
         revertButton.setEnabled(false);
         revertButton.setToolTipText(Bundle.DbStudioTopComponent_revertTooltip());
         EditableResultsModel model = new EditableResultsModel(session, () -> {
+            if (session.stale()) {
+                // an Apply may have changed the table under this grid: it is
+                // shown for reading, and says what to do about it
+                chip.setText(PlainText.plain(Bundle.ApplyReport_staleChip()));
+                chip.setForeground(FAIL_RED);
+                applyButton.setEnabled(false);
+                revertButton.setEnabled(false);
+                return;
+            }
             int dirty = session.dirtyCount();
             chip.setText(PlainText.plain(dirty == 0 ? Bundle.DbStudioTopComponent_noPendingEdits()
                     : Bundle.DbStudioTopComponent_editsPending(dirty)));
@@ -1013,10 +1035,12 @@ public final class DbStudioTopComponent extends TopComponent {
      * modal dialog, then hand exactly those statements to the backend,
      * which runs them as one transaction and keeps them only when every
      * one changed exactly one row ({@link EditSession#applyTo}). Anything
-     * else is a refusal in the status bar, nothing is changed, and the
-     * dirty state is kept for retry. On success the original query
-     * re-runs and the tab refills with fresh truth; the session is gone
-     * with the old grid.
+     * else is a refusal in the status bar, in the words of the outcome it
+     * was ({@link ApplyReport}): when nothing was changed the dirty state
+     * is kept for retry, and when the table may have been changed the grid
+     * is marked out of date instead. Cancel is live while it runs. On
+     * success the original query re-runs and the tab refills with fresh
+     * truth; the session is gone with the old grid.
      */
     private void applyEdits(JPanel tabPanel, ConnectionSpec spec, TabContent content,
             EditableResultsModel model) {
@@ -1025,6 +1049,10 @@ public final class DbStudioTopComponent extends TopComponent {
             return;
         }
         EditSession session = model.session();
+        if (session.stale()) {
+            status(Bundle.ApplyReport_staleChip(), FAIL_RED); // Apply is disabled then; belt and braces
+            return;
+        }
         List<String> statements;
         try {
             statements = session.statements(spec.engine());
@@ -1036,66 +1064,70 @@ public final class DbStudioTopComponent extends TopComponent {
             return; // Apply is disabled when clean; belt and braces
         }
         if (!ApplyPreviewDialog.confirm(statements, session.dirtyRowCount(),
-                session.table().name())) {
+                session.table().name(), session.engineWithoutTransactions())) {
             return;
         }
         int limit = (Integer) limitSpinner.getValue();
         running = true;
+        runningSpec = spec;
         refreshActions();
+        // Apply holds a transaction, and a statement of its own can wait on
+        // a lock someone else holds: Cancel is the way out (3.14 review,
+        // measured on PostgreSQL: Run and Apply disabled, nothing to press)
+        cancelButton.setEnabled(true);
         status(Bundle.DbStudioTopComponent_applying(statements.size()), Color.GRAY);
+        int count = statements.size();
+        String tableName = session.table().name();
         RP.post(() -> {
             DbBackend backend = backendFor(spec);
-            String failure = null;
-            String afterword = null;
+            ApplyOutcome outcome;
             if (backend == null) {
-                failure = Bundle.DbStudioTopComponent_connectionGone();
+                outcome = ApplyOutcome.nothingChanged(Bundle.DbStudioTopComponent_connectionGone());
             } else {
                 String openError = backend.isOpen() ? null : backend.open();
-                if (openError != null) {
-                    failure = openError;
-                } else {
-                    // Every statement changes exactly one row, or nothing
-                    // is changed: one transaction, counted and committed or
-                    // rolled back by the backend (JdbcApply). The window
-                    // only reports what came back. A count of 0, a count
-                    // of 2, a statement that failed and a session whose
-                    // sql_mode moved are all refusals with their own words.
-                    ApplyOutcome outcome = session.applyTo(backend, statements);
-                    if (outcome.applied()) {
-                        afterword = outcome.message().isEmpty() ? null : outcome.message();
-                    } else {
-                        failure = outcome.message();
-                    }
-                }
+                // Every statement changes exactly one row, or nothing is
+                // changed: one transaction, counted and committed or rolled
+                // back by the backend (JdbcApply). The window only reports
+                // what came back, and reads WHICH of the five outcomes it
+                // was: each has its own title and its own advice
+                // (ApplyReport), and two of them leave this grid out of date.
+                outcome = openError != null ? ApplyOutcome.nothingChanged(openError)
+                        : session.applyTo(backend, statements);
             }
-            if (failure != null) {
-                String reason = failure;
+            if (!outcome.applied()) {
+                ApplyOutcome stopped = outcome;
                 SwingUtilities.invokeLater(() -> {
                     running = false;
+                    runningSpec = null;
+                    cancelButton.setEnabled(false);
                     refreshActions();
-                    status(Bundle.DbStudioTopComponent_applyStopped(reason), FAIL_RED);
-                    balloon(Bundle.DbStudioTopComponent_applyDidNotGoThrough(),
-                            Bundle.DbStudioTopComponent_editsKept(reason),
+                    status(ApplyReport.status(stopped), FAIL_RED);
+                    balloon(ApplyReport.title(stopped, count, tableName), ApplyReport.detail(stopped),
                             false);
+                    if (session.stale()) {
+                        model.staleChanged(); // the chip says so, Apply goes grey, no cell takes an edit
+                    }
                     recheckDeferredExternal();
                 });
                 return;
             }
-            String note = afterword;
+            ApplyOutcome applied = outcome;
             // fresh truth: re-run the original query, re-gate, refill the tab
             List<QueryResult> fresh = backend.runConsole(content.result().statement(), limit);
             QueryResult freshResult = fresh.isEmpty() ? content.result() : fresh.get(0);
             List<TabContent> regated = gateAll(backend, spec, List.of(freshResult));
             SwingUtilities.invokeLater(() -> {
                 running = false;
+                runningSpec = null;
+                cancelButton.setEnabled(false);
                 refreshActions();
                 fillResultPanel(tabPanel, spec, regated.get(0));
-                status(Bundle.DbStudioTopComponent_appliedRefreshed(statements.size()),
+                status(Bundle.DbStudioTopComponent_appliedRefreshed(count),
                         OK_GREEN);
                 // the one thing a committed Apply can still have to say: the
                 // connection would not go back to autocommit
-                balloon(Bundle.DbStudioTopComponent_appliedTo(statements.size(), session.table().name()), note,
-                        note == null);
+                String note = ApplyReport.detail(applied);
+                balloon(ApplyReport.title(applied, count, tableName), note, note == null);
                 recheckDeferredExternal();
             });
         });

@@ -84,6 +84,67 @@ class DbStudioSafetyGateTest {
         assertThat(english.getProperty("JdbcApply_manyRows", ""))
                 .as("as is the one for more than one row")
                 .contains("would have changed").contains("exactly one");
+        assertThat(english.getProperty("JdbcApply_manyRowsKept", ""))
+                .as("and on an engine with no transactions the rows WERE changed: no 'would have'")
+                .contains("changed {2,number,0} rows").doesNotContain("would have");
+    }
+
+    @Test
+    @DisplayName("Cancel is offered for as long as Apply runs: it holds a transaction, and a statement of its own can wait on someone else's lock")
+    void applyOffersCancel() throws Exception {
+        // measured on PostgreSQL 16 (3.14 review): statement 1 took its lock, statement 2 waited
+        // on a row another session held, Run and Apply were disabled, and nothing could be pressed
+        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        int m = src.indexOf("private void applyEdits(");
+        String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
+        int posted = gesture.indexOf("RP.post(");
+        assertThat(posted).isPositive();
+        String beforeTheWork = gesture.substring(0, posted);
+        assertThat(beforeTheWork).as("Cancel is enabled before the work is posted")
+                .contains("running = true;").contains("cancelButton.setEnabled(true);");
+        assertThat(beforeTheWork).as("and it is aimed at the connection the Apply is on")
+                .contains("runningSpec = spec;");
+        String work = gesture.substring(posted);
+        assertThat(count(work, "cancelButton.setEnabled(false);"))
+                .as("and disabled again on both ways out: stopped, and applied").isEqualTo(2);
+        assertThat(count(work, "runningSpec = null;")).isEqualTo(2);
+
+        int c = src.indexOf("private void cancel()");
+        String cancel = src.substring(c, src.indexOf("\n    }", c));
+        assertThat(cancel).as("Cancel reaches the backend that is running, whatever the tree now selects")
+                .contains("runningSpec != null ? runningSpec : activeSpec()").contains("backend::cancel");
+    }
+
+    @Test
+    @DisplayName("The window reads WHICH outcome an Apply had, and a grid over a table that may have changed is marked stale")
+    void theWindowReportsTheOutcomeItGot() throws Exception {
+        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        int m = src.indexOf("private void applyEdits(");
+        String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
+        String stopped = gesture.substring(gesture.indexOf("if (!outcome.applied())"),
+                gesture.indexOf("// fresh truth"));
+        assertThat(stopped).as("title and detail come from the outcome's state (ApplyReportTest holds the words)")
+                .contains("ApplyReport.title(stopped, count, tableName)")
+                .contains("ApplyReport.detail(stopped)")
+                .contains("ApplyReport.status(stopped)");
+        assertThat(stopped).as("and the grid is told when it no longer shows the table")
+                .contains("if (session.stale())").contains("model.staleChanged();");
+        assertThat(gesture).as("no outcome is reported with one fixed sentence any more")
+                .doesNotContain("Bundle.DbStudioTopComponent_applyDidNotGoThrough()")
+                .doesNotContain("Bundle.DbStudioTopComponent_editsKept(");
+        assertThat(gesture).as("the preview is told what this table's engine can promise")
+                .contains("session.engineWithoutTransactions())");
+        assertThat(gesture.indexOf("if (session.stale())"))
+                .as("a stale grid is refused before a preview is even shown")
+                .isBetween(0, gesture.indexOf("ApplyPreviewDialog.confirm("));
+    }
+
+    private static int count(String text, String part) {
+        int n = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length())) {
+            n++;
+        }
+        return n;
     }
 
     @Test

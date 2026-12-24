@@ -80,4 +80,15 @@ final class EditableResultsModel extends AbstractTableModel {
         fireTableDataChanged();
         dirtyChanged.run();
     }
+
+    /**
+     * Called on the EDT after an Apply left the session stale: any cell
+     * editor still open is over a cell that no longer takes edits, so the
+     * grid is repainted, and the strip is told so the chip and the
+     * buttons say it.
+     */
+    void staleChanged() {
+        fireTableDataChanged();
+        dirtyChanged.run();
+    }
 }

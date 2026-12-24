@@ -44,7 +44,10 @@ import org.openide.util.NbBundle.Messages;
     "ServicesBackend_servicesHint=connect \"{0}\" once in the Services window \u2014 NetBeans keeps its driver and credentials",
     "ServicesBackend_notConnected=Not connected: {0}",
     "ServicesBackend_causeWithHint={0} \u2014 {1}",
-    "ServicesBackend_couldNotOpen=Could not open connection: {0}"
+    "ServicesBackend_couldNotOpen=Could not open connection: {0}",
+    // 3.14: joined on behind an Apply outcome. The connection is the whole
+    // IDE's, so it is not closed from here; the remedy is one that works.
+    "ServicesBackend_connectionSuspect=This connection may have been left inside a transaction, or with autocommit off. Disconnect it and connect it again in the Services window before using it."
 })
 public final class ServicesBackend implements DbBackend {
 
@@ -221,13 +224,30 @@ public final class ServicesBackend implements DbBackend {
      * off it. Apply still runs in a transaction here, because that is how
      * the platform's own data grid writes to this connection (see
      * {@link JdbcApply}), and with the same care: a connection found with
-     * autocommit off, or inside a transaction the driver knows of, is
-     * someone's work in progress and gets nothing run. What cannot be
-     * ruled out is a statement from elsewhere in the IDE arriving in the
-     * few milliseconds Apply's transaction is open; it would be committed
-     * or rolled back with it. When a rollback fails the connection is left
-     * alone and the message says so: closing it is the Services window's
-     * to do.
+     * autocommit off, or inside a transaction the server or the driver
+     * knows of, is someone's work in progress and gets nothing run.
+     *
+     * <p>What this cannot rule out, and what it does about it. Apply's
+     * transaction stays open for as long as its statements take, which is
+     * as long as a lock they wait on is held: not "a few milliseconds", as
+     * this comment said before a real server was asked. A statement from
+     * elsewhere in the IDE that arrives in that time joins the
+     * transaction, and is committed or rolled back with it. A
+     * {@code commit()} or {@code rollback()} from elsewhere ENDS it, and
+     * that is caught: Apply asks whether its transaction is still open
+     * before each statement and before it ends it, and when it is not,
+     * the outcome is {@link ApplyOutcome.State#CANNOT_TELL}, never
+     * "nothing was changed". What stays open is the instant between that
+     * question and the next statement; nothing but a lock this class does
+     * not own could close it.
+     *
+     * <p>When Apply reports a connection it cannot vouch for (it stopped
+     * answering, a rollback failed, autocommit would not come back), the
+     * connection is NOT closed here: it is the whole IDE's. The outcome
+     * says so and names the remedy that works, which is to disconnect and
+     * connect it again in the Services window. Typing COMMIT in the
+     * console is not one: pgJDBC keeps autocommit as a flag of its own,
+     * which no statement reaches (measured).
      */
     @Override
     public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
@@ -239,8 +259,26 @@ public final class ServicesBackend implements DbBackend {
         if (openError != null) {
             return ApplyOutcome.nothingChanged(Bundle.ServicesBackend_couldNotOpen(openError));
         }
-        return JdbcApply.run(connection.getJDBCConnection(), spec.engine(), table, statements,
-                writtenForBackslashEscapes, cancelHook).outcome();
+        JdbcApply.Ran ran = JdbcApply.run(connection.getJDBCConnection(), spec.engine(), table, statements,
+                writtenForBackslashEscapes, cancelHook);
+        return said(ran);
+    }
+
+    /** The outcome, with the sentence about the connection joined on when Apply cannot vouch for it. */
+    static ApplyOutcome said(JdbcApply.Ran ran) {
+        if (!ran.connectionSuspect()) {
+            return ran.outcome();
+        }
+        return new ApplyOutcome(ran.outcome().state(),
+                ran.outcome().message() + " " + Bundle.ServicesBackend_connectionSuspect());
+    }
+
+    /** See {@link DbBackend#engineWithoutTransactions}: MySQL and MariaDB only, null when it will not open. */
+    @Override
+    public synchronized String engineWithoutTransactions(TableInfo table) {
+        boolean mySqlFamily = spec.engine() == DbEngine.MYSQL || spec.engine() == DbEngine.MARIADB;
+        return mySqlFamily && table != null && open() == null
+                ? JdbcCore.engineWithoutTransactions(connection.getJDBCConnection(), table) : null;
     }
 
     /**

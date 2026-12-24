@@ -118,6 +118,54 @@ class ServicesBackendTest {
         backend.cancel(); // idle cancel stays a no-op
     }
 
+    private static final String SUSPECT = " This connection may have been left inside a transaction, or with"
+            + " autocommit off. Disconnect it and connect it again in the Services window before using it.";
+
+    @Test
+    @DisplayName("a connection Apply cannot vouch for is SAID, with the remedy that works for a Services connection, and the state is not softened")
+    void aSuspectConnectionIsSaid() {
+        ApplyOutcome cannotTell = new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL, "The rollback failed (x).");
+
+        assertThat(ServicesBackend.said(new JdbcApply.Ran(cannotTell, true)))
+                .isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL, "The rollback failed (x)." + SUSPECT));
+        assertThat(ServicesBackend.said(new JdbcApply.Ran(cannotTell, false)))
+                .as("a connection that is fine gets no such sentence").isSameAs(cannotTell);
+        ApplyOutcome applied = new ApplyOutcome(ApplyOutcome.State.APPLIED, "Autocommit would not come back.");
+        assertThat(ServicesBackend.said(new JdbcApply.Ran(applied, true)))
+                .as("even a committed Apply says it").isEqualTo(
+                        new ApplyOutcome(ApplyOutcome.State.APPLIED, "Autocommit would not come back." + SUSPECT));
+    }
+
+    @Test
+    @DisplayName("Apply through a Services connection: one row is committed; an Apply it cannot vouch for says so and leaves the IDE's connection open")
+    void applyThroughTheAdapter(@TempDir Path dir) throws DatabaseException {
+        DatabaseConnection dbconn = sqliteServicesConnection(dir.resolve("apply.db"));
+        ConnectionManager.getDefault().addConnection(dbconn);
+        try {
+            ServicesBackend backend = new ServicesBackend(dbconn);
+            backend.runConsole("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT);"
+                    + " INSERT INTO books VALUES (1, 'dune'), (2, 'emma');", 10);
+            TableInfo books = new TableInfo("", "", "books", "TABLE");
+
+            assertThat(backend.applyEdits(books,
+                    List.of("UPDATE \"books\" SET \"title\" = 'Dune' WHERE \"id\" = 1;"), true))
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            assertThat(backend.engineWithoutTransactions(books)).as("MySQL's question, not asked of SQLite").isNull();
+
+            ApplyOutcome outcome = backend.applyEdits(books,
+                    List.of("UPDATE \"books\" SET \"title\" = 'x' WHERE \"id\" = 2 RETURNING \"id\";"), true);
+
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+            assertThat(outcome.message()).startsWith("Statement 1 of 1 did not run as one UPDATE").endsWith(SUSPECT);
+            assertThat(backend.isOpen()).as("it is the whole IDE's connection: never closed from here").isTrue();
+            assertThat(backend.runConsole("SELECT id, title FROM books ORDER BY id;", 10).get(0).rows())
+                    .containsExactly(List.of("1", "Dune"), List.of("2", "emma"));
+        } finally {
+            ConnectionManager.getDefault().disconnect(dbconn);
+            ConnectionManager.getDefault().removeConnection(dbconn);
+        }
+    }
+
     @Test
     @DisplayName("spec() is a display identity: nb:-prefixed id, inferred engine, no secrets")
     void specSynthesis(@TempDir Path dir) {

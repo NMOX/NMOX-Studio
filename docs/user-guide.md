@@ -1741,15 +1741,39 @@ nothing.** The statements you were shown run as one transaction. If one
 of them fails, matches no row (someone changed it since the grid
 loaded), or would change more than one row, all of them are rolled back,
 the status line says which statement and how many rows, and your edits
-stay in the grid. Apply never joins a transaction it did not start: if
-you typed `BEGIN` in the console, or the session has autocommit off, it
-runs nothing and asks you to commit or roll back first. If a MySQL or
+stay in the grid. The count is of this table's rows: rows that a trigger
+or a rule changes elsewhere are not counted. Before anything runs, every
+statement is read the way the session reads it (backslashes and quotes
+included), and one that does not read as a single UPDATE stops them all.
+**Cancel** works while Apply runs, a statement waiting on another
+session's lock included: the transaction is rolled back and nothing is
+changed.
+Apply does not join a transaction it did not start: if you typed `BEGIN`
+in the console it runs nothing and asks you to commit or roll back
+first, and if the session has autocommit off it asks for
+`SET autocommit=1`. How far that goes depends on who can be asked.
+PostgreSQL reports the state with every reply, and MySQL and MariaDB are
+asked themselves, with the driver as a second opinion. A connection from
+the Services window on any other database is known only by its driver's
+autocommit flag, so finish a transaction you typed there before you
+press Apply. (Oracle's own Connector/J has not been run through Services
+here; the MariaDB driver DB Studio bundles has.)
+If a MySQL or
 MariaDB session's `sql_mode` changed after the grid loaded, Apply runs
 nothing and the next Apply shows the statements rewritten for the mode
-the session is in now, so what you approve is always what runs. One case
-cannot be undone and Apply says so instead of claiming otherwise: a
-MySQL or MariaDB table on an engine without transactions (MyISAM, for
-one) keeps what a statement wrote before it was refused. In-grid editing
+the session is in now, so what you approve is always what runs.
+The window says which of five things happened. Applied. Nothing changed,
+with your edits kept. Preview again (the `sql_mode` case). Stopped after
+rows were changed: a MySQL or MariaDB table on an engine without
+transactions (MyISAM, for one) keeps what each statement wrote, and for
+such a table the preview says so before you press Apply. Or stopped
+without knowing what changed: the database ran more than the one UPDATE,
+the transaction was ended by something else on the connection, or a
+rollback failed. After either of the last two the grid is marked out of
+date and takes no more edits until you re-run the query, and DB Studio
+closes its own connection (the next query opens a new one); a Services
+connection is yours, so the message asks you to disconnect and reconnect
+it there. In-grid editing
 is for the SQL engines; a MongoDB or CouchDB grid is read-only.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so

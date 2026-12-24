@@ -117,6 +117,17 @@ public interface DbBackend extends AutoCloseable {
     }
 
     /**
+     * The name of the table's storage engine when it has no transactions
+     * (MySQL's and MariaDB's MyISAM, MEMORY, Aria …), else null. Apply
+     * cannot undo a statement on such a table, and the preview has to say
+     * so BEFORE the user presses Apply, so the window asks when it arms
+     * the grid. Off the EDT, like every backend call.
+     */
+    default String engineWithoutTransactions(TableInfo table) {
+        return null;
+    }
+
+    /**
      * Executes console input — a SQL script, a MongoDB command
      * document, or a Mango query — and returns one {@link QueryResult}
      * per executed statement (document backends always execute exactly

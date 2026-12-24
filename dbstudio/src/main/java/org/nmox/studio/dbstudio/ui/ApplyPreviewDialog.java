@@ -35,7 +35,12 @@ import org.openide.util.NbBundle.Messages;
     "ApplyPreviewDialog_summary={0,choice,0#{0,number,0} UPDATE statements|1#{0,number,0} UPDATE statement|1<{0,number,0} UPDATE statements} \u00b7 {1,choice,0#{1,number,0} rows|1#{1,number,0} row|1<{1,number,0} rows} of {2}",
     "ApplyPreviewDialog_sqlA11y=SQL to apply",
     // 3.14: what Apply promises, said before it runs (JdbcApply holds it)
-    "ApplyPreviewDialog_note=<html><small>The statements run as one transaction. If any of them fails, or would change anything other than exactly one row, none of them is kept and your edits stay in the grid.</small></html>",
+    // The count is of rows of THIS table that the statement itself changed:
+    // what a trigger or a rule does elsewhere is not in it (measured on
+    // PostgreSQL 16, a DO ALSO rule), so the note does not promise it.
+    "ApplyPreviewDialog_note=<html><small>The statements run as one transaction. Each must change exactly one row of this table: if one fails or does not, none of them is kept and your edits stay in the grid. Rows that a trigger or a rule changes elsewhere are not counted.</small></html>",
+    // a MySQL or MariaDB table whose engine has no transactions: {0} is the engine
+    "ApplyPreviewDialog_noteNoTransactions=<html><small>This table is stored by the {0} engine, which has no transactions: each statement is kept as soon as it runs. Apply stops at the first one that fails or does not change exactly one row, and what ran before it stays changed.</small></html>",
     "ApplyPreviewDialog_apply=Apply",
     "ApplyPreviewDialog_title=Apply Edits"
 })
@@ -45,9 +50,25 @@ final class ApplyPreviewDialog {
     }
 
     /**
-     * Shows the preview. Returns true only when the user chose Apply.
+     * What the preview promises, for a table whose engine has
+     * transactions (null) and for one whose engine has none: on such a
+     * table "none of them is kept" would be false, and the user is told
+     * before pressing Apply, not after. The engine's name comes from the
+     * server's DDL and is escaped: the note is markup.
      */
-    static boolean confirm(List<String> statements, int rowCount, String tableName) {
+    static String note(String engineWithoutTransactions) {
+        return engineWithoutTransactions == null ? Bundle.ApplyPreviewDialog_note()
+                : Bundle.ApplyPreviewDialog_noteNoTransactions(PlainText.escape(engineWithoutTransactions));
+    }
+
+    /**
+     * Shows the preview. Returns true only when the user chose Apply.
+     *
+     * @param engineWithoutTransactions the table's storage engine when it
+     *                                  has no transactions, else null
+     */
+    static boolean confirm(List<String> statements, int rowCount, String tableName,
+            String engineWithoutTransactions) {
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setBorder(BorderFactory.createEmptyBorder(10, 12, 8, 12));
 
@@ -66,7 +87,7 @@ final class ApplyPreviewDialog {
         scroll.setPreferredSize(new java.awt.Dimension(560, Math.min(300, 60 + statements.size() * 18)));
         panel.add(scroll, BorderLayout.CENTER);
 
-        panel.add(new JLabel(Bundle.ApplyPreviewDialog_note()), BorderLayout.SOUTH);
+        panel.add(new JLabel(note(engineWithoutTransactions)), BorderLayout.SOUTH);
 
         Object applyOption = Bundle.ApplyPreviewDialog_apply();
         // Cancel is the initialValue (the focused/default button), so a

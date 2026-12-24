@@ -48,6 +48,10 @@ public final class EditSession {
     private final List<List<String>> originalRows;
     /** How the statements' literals are written; Apply changes it when the session's mode has crossed. */
     private volatile boolean backslashEscapes;
+    /** True once an Apply may have changed the table and left this grid showing something else. */
+    private volatile boolean stale;
+    /** The table's storage engine when it has no transactions (MySQL, MariaDB), else null. */
+    private volatile String engineWithoutTransactions;
     private final Map<Cell, String> edits = new HashMap<>();
 
     /**
@@ -101,8 +105,8 @@ public final class EditSession {
      * refusals are unreachable from the UI — but still enforced.
      */
     public boolean editableColumn(int column) {
-        if (column < 0 || column >= columnNames.size()) {
-            return false;
+        if (stale || column < 0 || column >= columnNames.size()) {
+            return false; // a grid that no longer shows the table takes no more edits
         }
         ColumnInfo info = columnNamed(columnNames.get(column));
         return info != null && !info.primaryKey();
@@ -187,14 +191,57 @@ public final class EditSession {
      * armed), nothing ran, the edits stay, and this session from now on
      * writes its literals with no backslash in them: the next call to
      * {@link #statements}, which is the next preview, shows the statements
-     * as they will run. Off the EDT, like every backend call.
+     * as they will run. A mode that could not be READ is not that answer:
+     * nothing is rewritten for a session that may not have changed.
+     *
+     * <p>When the backend answers that the table may have been changed
+     * without the edits being applied as shown
+     * ({@link ApplyOutcome#tableMayHaveChanged}), this session is
+     * {@link #stale()} from then on: its original values are no longer
+     * known to be the table's, and every statement it could build
+     * addresses and compares against them. Off the EDT, like every
+     * backend call.
      */
     public ApplyOutcome applyTo(DbBackend backend, List<String> shown) {
+        if (stale) {
+            // nothing is run; what the earlier Apply left is still not known
+            return new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL, Bundle.JdbcApply_cannotTell());
+        }
         ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes);
         if (outcome.state() == ApplyOutcome.State.REWRITE_NEEDED) {
             backslashEscapes = false;
         }
+        if (outcome.tableMayHaveChanged()) {
+            stale = true;
+        }
         return outcome;
+    }
+
+    /**
+     * True once an Apply left the table in a state this grid does not
+     * show: rows were kept that the refusal could not undo, or DB Studio
+     * cannot tell what was changed. A stale session takes no edits
+     * ({@link #editableColumn}) and is not applied again; the query has
+     * to be re-run.
+     */
+    public boolean stale() {
+        return stale;
+    }
+
+    /**
+     * The table's storage engine when it has no transactions, as the
+     * backend said when the grid was armed
+     * ({@link DbBackend#engineWithoutTransactions}); null otherwise. The
+     * preview reads it, so that what Apply cannot promise is said before
+     * Apply is pressed.
+     */
+    public String engineWithoutTransactions() {
+        return engineWithoutTransactions;
+    }
+
+    /** Records what the backend said of the table's engine; null for "it has transactions, or would not say". */
+    public void engineWithoutTransactions(String engine) {
+        this.engineWithoutTransactions = engine;
     }
 
     private String originalText(int row, int column) {

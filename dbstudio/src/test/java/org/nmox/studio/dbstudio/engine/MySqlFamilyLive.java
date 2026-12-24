@@ -1,5 +1,9 @@
 package org.nmox.studio.dbstudio.engine;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,14 +86,416 @@ abstract class MySqlFamilyLive {
     }
 
     private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
+    private static final String IN_TRANSACTION = "This session is already inside a transaction."
+            + " Apply commits its own change or rolls it back, and will do neither to work it did not start."
+            + " Nothing was run. Commit or roll back in the console, then press Apply again.";
+    private static final String AUTOCOMMIT_OFF = "This session has autocommit off, so whatever Apply ran would join"
+            + " a transaction it did not start. Nothing was run. Run SET autocommit=1 in the console (it commits"
+            + " what is pending), then press Apply again.";
+    private static final String CANNOT_TELL = "DB Studio cannot tell whether anything was changed."
+            + " Re-run the query to see the table as it is.";
+    private static final String DROPPED = " DB Studio closed this connection, because it could not vouch for the"
+            + " state it was left in. The next query opens a new one, without anything that was SET in the old session.";
+    private static final TableInfo PLAIN = new TableInfo("nmox_live", "", "plain", "TABLE");
+    private static final List<List<String>> PLAIN_SEEDED = List.of(List.of("1", "one"), List.of("2", "two"));
+
+    /**
+     * The 3.14 review's statement for this family. In the default mode
+     * {@code '\''} is one literal holding a quote, so what follows it is
+     * SQL: the UPDATE has lost its WHERE, and a COMMIT and a DELETE come
+     * after. On a URL with {@code allowMultiQueries=true} (a Services
+     * connection can carry one) the driver sends all of it.
+     */
+    private static final String SMUGGLED = "UPDATE `nmox_live`.`plain` SET `body` = '\\''; COMMIT;"
+            + " DELETE FROM nmox_live.plain WHERE id = 2; -- ' WHERE `id` = 1;";
+
+    /** A connection of this test's own, on the URL DbClient writes plus {@code extra}. */
+    private Connection raw(String extra) throws SQLException {
+        String[] hostPort = System.getProperty(property()).split(":");
+        java.util.Properties sign = new java.util.Properties();
+        sign.setProperty("user", "root");
+        sign.setProperty("password", System.getProperty(property() + ".password", ""));
+        return DriverManager.getConnection("jdbc:mariadb://" + hostPort[0] + ":" + hostPort[1]
+                + "/nmox_live?sslMode=disable&allowPublicKeyRetrieval=true" + extra, sign);
+    }
+
+    private static void exec(Connection c, String... statements) throws SQLException {
+        try (Statement st = c.createStatement()) {
+            for (String sql : statements) {
+                st.execute(sql);
+            }
+        }
+    }
+
+    /** {@link JdbcApply.Probe#MYSQL_FAMILY} with one answer changed: how the session is said to read its quotes. */
+    private static final class Misreading implements JdbcApply.Probe {
+        private static final JdbcApply.Probe REAL = JdbcApply.Probe.MYSQL_FAMILY;
+
+        @Override
+        public JdbcApply.Literals literals(Connection c) {
+            return new JdbcApply.Literals(true, Boolean.TRUE, List.of(OneUpdate.Reading.mySql(false, false)));
+        }
+
+        @Override
+        public JdbcApply.Standing standing(Connection c) {
+            return REAL.standing(c);
+        }
+
+        @Override
+        public String autocommitOff() {
+            return REAL.autocommitOff();
+        }
+
+        @Override
+        public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+            return REAL.engine(c, table);
+        }
+
+        @Override
+        public boolean mustBeOpen(boolean answered, boolean changedRow, JdbcCore.TableEngine engine) {
+            return REAL.mustBeOpen(answered, changedRow, engine);
+        }
+
+        @Override
+        public Boolean transactionOpen(Connection c) {
+            return REAL.transactionOpen(c);
+        }
+
+        @Override
+        public String incompleteRollback(Connection c) {
+            return REAL.incompleteRollback(c);
+        }
+
+        @Override
+        public boolean countsChangedRowsOnly(Connection c) {
+            return REAL.countsChangedRowsOnly(c);
+        }
+    }
+
+    /**
+     * A {@code java.sql.Connection} and nothing more: no
+     * {@code getContext()}, and an autocommit flag that is the wrapper's
+     * own. That is the shape of Oracle's Connector/J as the 3.14 review
+     * traced it (no jar here to run): a typed {@code START TRANSACTION} or
+     * {@code SET autocommit=0} never reaches anything the driver reports.
+     */
+    private static Connection silentDriver(Connection real) {
+        boolean[] autocommit = {true};
+        return (Connection) java.lang.reflect.Proxy.newProxyInstance(MySqlFamilyLive.class.getClassLoader(),
+                new Class<?>[]{Connection.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getAutoCommit")) {
+                        return autocommit[0];
+                    }
+                    if (method.getName().equals("setAutoCommit")) {
+                        autocommit[0] = (Boolean) args[0];
+                    }
+                    return JdbcApplyTest.invoke(real, method, args);
+                });
+    }
+
+    /** Leaves the server as it was handed over: the one database the container was started with, empty. */
+    @org.junit.jupiter.api.AfterEach
+    void leaveNothingBehind() {
+        try (DbClient client = client()) {
+            if (client.open() == null) {
+                client.runConsole("DROP DATABASE IF EXISTS nmox_live_other; DROP DATABASE IF EXISTS nmox_live;"
+                        + " CREATE DATABASE nmox_live;", 10);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("live: a COMMIT smuggled past the console's reading is refused before it runs, on a connection that would have sent all of it")
+    void aSmuggledCommitIsRefusedBeforeItRuns() throws SQLException {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            assertThat(SqlSplitter.split(SMUGGLED)).as("the console's reading: one statement").hasSize(1);
+
+            try (Connection c = raw("&allowMultiQueries=true")) {
+                JdbcApply.Ran ran = JdbcApply.run(c, engine(), PLAIN, List.of(SMUGGLED), true, new JdbcCore.CancelHook());
+
+                System.out.println("[live] " + ran);
+                assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 does not read as"
+                        + " one UPDATE in this session, so none of the statements was run. " + ROLLED_BACK));
+                assertThat(ran.connectionSuspect()).isFalse();
+                assertThat(c.getAutoCommit()).isTrue();
+                assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                        .as("and it is true: every row is as it was").isEqualTo(PLAIN_SEEDED);
+
+                // under NO_BACKSLASH_ESCAPES the same text is one UPDATE of one row, and runs as one
+                exec(c, "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'");
+                assertThat(JdbcApply.run(c, engine(), PLAIN, List.of(SMUGGLED), false, new JdbcCore.CancelHook())
+                        .outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+                assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;")).containsExactly(
+                        List.of("1", "\\'; COMMIT; DELETE FROM nmox_live.plain WHERE id = 2; -- "), List.of("2", "two"));
+            }
+            // and through DB Studio's own connection, which does not allow multi-queries
+            run(client, "UPDATE plain SET body = 'one' WHERE id = 1;");
+            assertThat(client.applyEdits(PLAIN, List.of(SMUGGLED), true).message())
+                    .startsWith("Statement 1 of 1 does not read as one UPDATE in this session");
+            assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
+        }
+    }
+
+    /**
+     * The second net, held against the real server by taking the first
+     * one away: a probe that says the session does not escape when it
+     * does. The driver then sends all three statements.
+     */
+    @Test
+    @DisplayName("live: when the server did run more than one statement, Apply says it cannot tell, never that nothing was changed")
+    void whenMoreThanOneStatementRanNobodyClaimsARollback() throws SQLException {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            try (Connection c = raw("&allowMultiQueries=true")) {
+                JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, new Misreading(), PLAIN, List.of(SMUGGLED),
+                        true, new JdbcCore.CancelHook());
+
+                System.out.println("[live] " + ran);
+                assertThat(ran.outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.CANNOT_TELL,
+                        "Statement 1 of 1 did not run as one UPDATE: the database ran more than one statement,"
+                        + " or answered with rows. " + CANNOT_TELL));
+                assertThat(ran.connectionSuspect()).isTrue();
+            }
+            List<List<String>> after = rows(client, "SELECT id, body FROM plain ORDER BY id;");
+            System.out.println("[live] the table after it: " + after);
+            assertThat(after).as("the measured damage, the same on both servers: the UPDATE that lost its WHERE"
+                    + " was committed by the COMMIT that followed it (the DELETE fell into a new transaction, which"
+                    + " Apply's rollback did undo). That is why 'nothing was changed' may never be said here")
+                    .containsExactly(List.of("1", "'"), List.of("2", "'"));
+        }
+    }
+
+    /**
+     * Item 3 of the 3.14 review. MariaDB answers {@code @@in_transaction};
+     * MySQL 8.4 has no such variable and answers by refusing
+     * {@code SET TRANSACTION}; both answer {@code @@autocommit}. The last
+     * block is a driver that reports nothing, in front of the real server.
+     */
+    @Test
+    @DisplayName("live: the SERVER says whether the session is in a transaction or has autocommit off, to a driver that reports neither")
+    void theServerIsAskedNotOnlyTheDriver() throws SQLException {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            try (Connection c = raw("")) {
+                assertThat(JdbcCore.mySqlAutocommit(c)).isTrue();
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("idle").isEqualTo(Boolean.FALSE);
+                String isolation = rows(client, "SELECT @@transaction_isolation;").get(0).get(0);
+
+                exec(c, "START TRANSACTION");
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("after a typed START TRANSACTION").isEqualTo(Boolean.TRUE);
+                assertThat(JdbcCore.driverTransactionOpen(c)).as("the driver's bit agrees").isEqualTo(Boolean.TRUE);
+                exec(c, "COMMIT");
+                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Boolean.FALSE);
+
+                exec(c, "SET autocommit=0");
+                assertThat(JdbcCore.mySqlAutocommit(c)).isFalse();
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("autocommit off alone opens nothing").isEqualTo(Boolean.FALSE);
+                exec(c, "UPDATE plain SET body = 'pending' WHERE id = 2");
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("a write to InnoDB does").isEqualTo(Boolean.TRUE);
+                assertThat(JdbcCore.driverTransactionOpen(c)).isEqualTo(Boolean.TRUE);
+                exec(c, "ROLLBACK", "SET autocommit=1");
+                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Boolean.FALSE);
+                exec(c, "START TRANSACTION");
+                assertThat(JdbcCore.mySqlInTransaction(c)).isEqualTo(Boolean.TRUE);
+                exec(c, "ROLLBACK");
+                try (Statement st = c.createStatement();
+                     java.sql.ResultSet rs = st.executeQuery("SELECT @@transaction_isolation")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).as("asking changed nothing about the session").isEqualTo(isolation);
+                }
+
+                // the driver that says nothing
+                Connection silent = silentDriver(c);
+                List<String> edit = List.of("UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;");
+                assertThat(JdbcCore.driverTransactionOpen(silent)).as("this driver has no answer").isNull();
+
+                exec(c, "START TRANSACTION", "UPDATE plain SET body = 'typed' WHERE id = 2");
+                assertThat(silent.getAutoCommit()).as("and its flag still says autocommit").isTrue();
+                assertThat(JdbcApply.run(silent, engine(), PLAIN, edit, true, new JdbcCore.CancelHook()).outcome())
+                        .isEqualTo(ApplyOutcome.nothingChanged(IN_TRANSACTION));
+                assertThat(JdbcCore.mySqlInTransaction(c)).as("the typed transaction is still open").isEqualTo(Boolean.TRUE);
+                assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                        .as("neither committed nor joined").isEqualTo(PLAIN_SEEDED);
+                exec(c, "ROLLBACK");
+
+                exec(c, "SET autocommit=0");
+                assertThat(silent.getAutoCommit()).isTrue();
+                assertThat(JdbcApply.run(silent, engine(), PLAIN, edit, true, new JdbcCore.CancelHook()).outcome())
+                        .isEqualTo(ApplyOutcome.nothingChanged(AUTOCOMMIT_OFF));
+                exec(c, "SET autocommit=1");
+
+                assertThat(JdbcApply.run(silent, engine(), PLAIN, edit, true, new JdbcCore.CancelHook()).outcome())
+                        .as("and through that driver a clear session is edited, the server being asked instead")
+                        .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+                assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                        .containsExactly(List.of("1", "EDITED"), List.of("2", "two"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("live: Cancel while a statement of Apply's waits on someone else's lock stops it, rolls back, and says that it was a Cancel")
+    void cancelDuringALockWaitRollsBack() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (DbClient client = client(); DbClient holder = client(); DbClient watcher = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            assertThat(holder.open()).isNull();
+            assertThat(watcher.open()).isNull();
+            run(holder, "START TRANSACTION; UPDATE plain SET body = 'held' WHERE id = 2;");
+            try {
+                java.util.concurrent.Future<ApplyOutcome> applying = pool.submit(() -> client.applyEdits(PLAIN, List.of(
+                        "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED 1' WHERE `id` = 1;",
+                        "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED 2' WHERE `id` = 2;"), true));
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+                while (!rows(watcher, "SELECT count(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT';")
+                        .equals(List.of(List.of("1")))) {
+                    if (applying.isDone()) {
+                        org.junit.jupiter.api.Assertions.fail("Apply came back without waiting: " + applying.get());
+                    }
+                    if (System.nanoTime() > deadline) {
+                        org.junit.jupiter.api.Assertions.fail("statement 2 never came to wait on the lock: " + rows(watcher,
+                                "SELECT trx_state, trx_query FROM information_schema.innodb_trx;"));
+                    }
+                    // not faster: InnoDB serves innodb_trx from a cache it refreshes only when
+                    // the table has not been READ for 100 ms, so a 50 ms poll never sees a change
+                    // (measured on both servers, 2026-12-23: fifteen seconds of [RUNNING] alone)
+                    Thread.sleep(300);
+                }
+                assertThat(applying.isDone()).as("Apply is waiting, inside its transaction").isFalse();
+
+                client.cancel(); // what the Cancel button does, from another thread, without the monitor
+
+                ApplyOutcome outcome = applying.get(15, java.util.concurrent.TimeUnit.SECONDS);
+                System.out.println("[live] " + outcome);
+                assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(
+                        "Apply was cancelled at statement 2 of 2. " + ROLLED_BACK));
+            } finally {
+                holder.runConsole("ROLLBACK;", 10);
+            }
+            assertThat(rows(watcher, "SELECT id, body FROM plain ORDER BY id;"))
+                    .as("statement 1 went back too").isEqualTo(PLAIN_SEEDED);
+            assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));
+            assertThat(client.applyEdits(PLAIN, List.of(
+                    "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;"), true).applied())
+                    .as("and the same connection applies the next edit: that Cancel is not remembered").isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("live: a connection the server killed while it was idle ran nothing and says so; the next Apply dials a new one")
+    void aConnectionThatDiedWhileIdleRanNothing() {
+        try (DbClient client = client(); DbClient other = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            assertThat(other.open()).isNull();
+            String id = rows(client, "SELECT CONNECTION_ID();").get(0).get(0);
+            other.runConsole("KILL CONNECTION " + Long.parseLong(id) + ";", 10);
+            List<String> edit = List.of("UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;");
+
+            ApplyOutcome outcome = client.applyEdits(PLAIN, edit, true);
+
+            System.out.println("[live] " + outcome);
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("This connection stopped answering before"
+                    + " anything was run. Nothing was changed." + DROPPED));
+            assertThat(rows(other, "SELECT id, body FROM plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
+            assertThat(client.applyEdits(PLAIN, edit, true))
+                    .as("pressing Apply again works: the dead connection was dropped, not kept")
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+        }
+    }
+
+    /**
+     * What {@code JdbcCore.tableEngine} reads, asked of every engine this
+     * server has that it calls non-transactional, and of DDL written to
+     * mislead a reader that looked for {@code ENGINE=} anywhere.
+     */
+    @Test
+    @DisplayName("live: every engine the server says has no transactions is named for its table, and an ENGINE= inside a comment is not taken for the table's")
+    void theServerNamesEveryEngineWithoutTransactions() {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            List<String> without = rows(client, "SELECT ENGINE FROM information_schema.ENGINES"
+                    + " WHERE SUPPORT IN ('YES', 'DEFAULT') AND TRANSACTIONS = 'NO' ORDER BY ENGINE;").stream()
+                    .map(r -> r.get(0)).toList();
+            System.out.println("[live] engines without transactions here: " + without);
+            assertThat(without).contains("MyISAM", "MEMORY", "CSV");
+
+            int tried = 0;
+            for (String engine : List.of("MyISAM", "MEMORY", "Aria", "CSV", "ARCHIVE")) {
+                if (!without.contains(engine)) {
+                    System.out.println("[live] " + engine + " is not an engine of this server: not tried");
+                    continue;
+                }
+                String table = "e_" + engine.toLowerCase(java.util.Locale.ROOT);
+                run(client, "CREATE TABLE " + table + " (id int not null, body varchar(20) not null) ENGINE=" + engine + ";");
+                assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", table, "TABLE")))
+                        .as(engine).isEqualToIgnoringCase(engine);
+                tried++;
+            }
+            assertThat(tried).isGreaterThanOrEqualTo(3);
+
+            // a comment that holds a line break and then what the table options line looks like
+            run(client, "CREATE TABLE says_myisam (id int primary key,"
+                    + " body text COMMENT 'x\n) ENGINE=MyISAM DEFAULT CHARSET=latin1') ENGINE=InnoDB"
+                    + " COMMENT='y\n) ENGINE=MyISAM';"
+                    + " CREATE TABLE says_innodb (id int primary key,"
+                    + " body text COMMENT 'x\n) ENGINE=InnoDB') ENGINE=MyISAM COMMENT='y\n) ENGINE=InnoDB';");
+            System.out.println("[live] " + rows(client, "SHOW CREATE TABLE says_innodb;").get(0).get(1));
+            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "says_myisam", "TABLE")))
+                    .as("InnoDB, whatever its comments say").isNull();
+            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "says_innodb", "TABLE")))
+                    .as("MyISAM, whatever its comments say").isEqualTo("MyISAM");
+            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "plain_view", "VIEW")))
+                    .as("a view has no engine").isNull();
+            assertThat(client.engineWithoutTransactions(PLAIN)).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("live: on a connection that counts only changed rows, an unchanged value's count of 0 is not blamed on a changed row alone")
+    void aConnectionThatCountsOnlyChangedRowsSaysSo() throws SQLException {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            String sameValue = "UPDATE `nmox_live`.`plain` SET `body` = 'one' WHERE `id` = 1;";
+            assertThat(client.applyEdits(PLAIN, List.of(sameValue), true).applied())
+                    .as("DB Studio's own connection counts the rows a statement FOUND: the same value is one row").isTrue();
+
+            try (Connection c = raw("&useAffectedRows=true")) {
+                assertThat(JdbcCore.countsChangedRowsOnly(c)).as("the driver's URL says so").isTrue();
+
+                JdbcApply.Ran ran = JdbcApply.run(c, engine(), PLAIN, List.of(sameValue), true, new JdbcCore.CancelHook());
+
+                System.out.println("[live] " + ran);
+                assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 changed 0 rows."
+                        + " This connection counts only the rows whose values change (useAffectedRows=true), so"
+                        + " either the row has changed since the grid loaded, or it already holds this value."
+                        + " Re-run the query and try again. " + ROLLED_BACK));
+                assertThat(JdbcApply.run(c, engine(), PLAIN, List.of(
+                        "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;"), true,
+                        new JdbcCore.CancelHook()).outcome().applied()).isTrue();
+            }
+            try (Connection c = raw("")) {
+                assertThat(JdbcCore.countsChangedRowsOnly(c)).isFalse();
+            }
+        }
+    }
 
     /**
      * Ledger 146's second paragraph, closed in 3.14. Every wrong-table edit
      * 3.13.4 fixed rewrote two rows and Apply called it done. This is the
      * same statement shape, handed to Apply as it is: a key that is not
-     * this table's key. WRITTEN FOR 3.14 AND NOT YET RUN against a server
-     * when it was committed; the same rule is run for real against SQLite
-     * in {@code JdbcApplyTest}.
+     * this table's key. Ran green on 2026-12-23 against MariaDB 11.8 and
+     * MySQL 8.4; the same rule is also run for real against SQLite in
+     * {@code JdbcApplyTest}.
      */
     @Test
     @DisplayName("live: a statement that would change two rows is refused, both rows stand, and the session is back in autocommit holding no lock")
@@ -145,12 +551,13 @@ abstract class MySqlFamilyLive {
 
     /**
      * Apply commits or rolls back its own transaction, so it must never
-     * find itself inside someone else's. NOT YET RUN (3.14): what is asked
-     * of the driver here is held against the shipped jar by
-     * {@code DriverTransactionStateTest}, and against a server by this.
+     * find itself inside someone else's. Ran green on 2026-12-23 against
+     * MariaDB 11.8 and MySQL 8.4. What is asked of the driver here is held
+     * against the shipped jar by {@code DriverTransactionStateTest}; what
+     * is asked of the SERVER, by {@link #theServerIsAskedNotOnlyTheDriver}.
      */
     @Test
-    @DisplayName("live: inside a typed START TRANSACTION, or with autocommit off, Apply runs nothing and the typed work is still the user's to end")
+    @DisplayName("live: inside a typed START TRANSACTION, or with autocommit off, Apply runs nothing, names the remedy that works, and the typed work is still the user's to end")
     void aTypedTransactionIsNotApplysToEnd() {
         try (DbClient client = client(); DbClient other = client()) {
             assertThat(client.open()).isNull();
@@ -159,14 +566,24 @@ abstract class MySqlFamilyLive {
             List<String> edit = List.of("UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;");
             assertThat(other.open()).isNull();
 
+            // autocommit off and nothing pending: COMMIT would not cure it, and the refusal does not say COMMIT
+            run(client, "SET autocommit = 0;");
+            assertThat(client.applyEdits(plain, edit, true)).isEqualTo(ApplyOutcome.nothingChanged(AUTOCOMMIT_OFF));
+            run(client, "COMMIT;");
+            assertThat(client.applyEdits(plain, edit, true)).as("measured: a COMMIT leaves autocommit off")
+                    .isEqualTo(ApplyOutcome.nothingChanged(AUTOCOMMIT_OFF));
+            run(client, "SET autocommit=1;");
+            assertThat(client.applyEdits(plain, edit, true).applied()).as("the remedy the refusal names works").isTrue();
+            run(client, "UPDATE plain SET body = 'one' WHERE id = 1;");
+
             for (String opened : List.of("START TRANSACTION;", "BEGIN;", "SET autocommit = 0;")) {
                 run(client, opened + " UPDATE plain SET body = 'typed' WHERE id = 2;");
 
                 ApplyOutcome outcome = client.applyEdits(plain, edit, true);
 
                 System.out.println("[live] " + opened + " " + outcome);
-                assertThat(outcome.state()).as(opened).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-                assertThat(outcome.message()).as(opened).startsWith("This session is already inside a transaction");
+                assertThat(outcome).as(opened).isEqualTo(ApplyOutcome.nothingChanged(
+                        opened.startsWith("SET") ? AUTOCOMMIT_OFF : IN_TRANSACTION));
                 assertThat(rows(other, "SELECT id, body FROM plain ORDER BY id;"))
                         .as("%s the typed work was not committed, and the edit did not run", opened)
                         .containsExactly(List.of("1", "one"), List.of("2", "two"));
@@ -183,9 +600,11 @@ abstract class MySqlFamilyLive {
     /**
      * A MyISAM table ignores ROLLBACK. Apply still edits it, as it always
      * did, and a statement it has to refuse there is reported as what it
-     * is. NOT YET RUN (3.14): the DDL's engine line and
-     * {@code information_schema.ENGINES} are read as both servers document
-     * them.
+     * is: "changed", not "would have changed". Ran green on 2026-12-23
+     * against MariaDB 11.8 and MySQL 8.4: the DDL's engine line and
+     * {@code information_schema.ENGINES} are read as both servers answer
+     * them ({@link #theServerNamesEveryEngineWithoutTransactions} asks about
+     * the other engines).
      */
     @Test
     @DisplayName("live: on a MyISAM table a refused statement is reported as changed and not undone, which is what happened")
@@ -203,14 +622,36 @@ abstract class MySqlFamilyLive {
                     List.of("UPDATE `nmox_live`.`flat` SET `body` = 'EDITED' WHERE `id` = 1;"), true);
 
             System.out.println("[live] " + outcome);
-            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-            assertThat(outcome.message()).startsWith("Statement 1 of 1 would have changed 2 rows.")
-                    .contains("could not be undone: flat is stored by the MyISAM engine, which has no transactions")
-                    .doesNotContain("Nothing was changed");
+            assertThat(outcome).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
+                    "Statement 1 of 1 changed 2 rows. An edit may change exactly one. What had already run could"
+                    + " not be undone: flat is stored by the MyISAM engine, which has no transactions."
+                    + " Re-run the query to see the table as it is."));
             assertThat(rows(client, "SELECT id, body FROM flat ORDER BY id, body;"))
                     .as("the message is true: MyISAM kept both rows")
                     .containsExactly(List.of("1", "EDITED"), List.of("1", "EDITED"), List.of("2", "c"));
             assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));
+            assertThat(client.isOpen()).as("the connection itself is fine, and is kept").isTrue();
+
+            // what the preview is told before Apply is pressed
+            assertThat(client.engineWithoutTransactions(flat)).isEqualTo("MyISAM");
+            assertThat(client.engineWithoutTransactions(new TableInfo("nmox_live", "", "plain", "TABLE"))).isNull();
+
+            // a batch: statement 1 is kept the moment it runs, and statement 2's refusal says so
+            // (the 3.14 review: the window then said "your edits are kept; fix and retry")
+            run(client, "INSERT INTO keyed_flat VALUES (2, 'b');");
+            TableInfo keyedFlat = new TableInfo("nmox_live", "", "keyed_flat", "TABLE");
+            ApplyOutcome batch = client.applyEdits(keyedFlat, List.of(
+                    "UPDATE `nmox_live`.`keyed_flat` SET `body` = 'KEPT' WHERE `id` = 1;",
+                    "UPDATE `nmox_live`.`keyed_flat` SET `body` = 'never' WHERE `id` = 99;"), true);
+            System.out.println("[live] " + batch);
+            assertThat(batch.state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
+            assertThat(batch.tableMayHaveChanged()).isTrue();
+            assertThat(batch.message()).startsWith("Statement 2 of 2 matched 0 rows")
+                    .endsWith("What had already run could not be undone: keyed_flat is stored by the MyISAM engine,"
+                            + " which has no transactions. Re-run the query to see the table as it is.");
+            assertThat(rows(client, "SELECT id, body FROM keyed_flat ORDER BY id;"))
+                    .containsExactly(List.of("1", "KEPT"), List.of("2", "b"));
+            run(client, "UPDATE keyed_flat SET body = 'a' WHERE id = 1; DELETE FROM keyed_flat WHERE id = 2;");
 
             assertThat(editFirstRow(client, "SELECT * FROM keyed_flat;", 1, "edited"))
                     .as("a keyed MyISAM table is edited as before").hasSize(1);
@@ -326,10 +767,10 @@ abstract class MySqlFamilyLive {
      * value was kept with its backslash doubled (ledger 146). Since 3.14
      * Apply reads the mode again inside its transaction: that statement is
      * not run, the session's edits are kept, and the next preview shows the
-     * statement rewritten for the mode the session is in. The assertions
-     * on Apply here were WRITTEN FOR 3.14 AND NOT YET RUN against a server
-     * when they were committed; the last block is the old measurement,
-     * kept, of what the console path still does with that statement.
+     * statement rewritten for the mode the session is in. Ran green on
+     * 2026-12-23 against MariaDB 11.8 and MySQL 8.4; the last block is the
+     * old measurement, kept, of what the console path still does with that
+     * statement.
      */
     @Test
     @DisplayName("live: when the backslash mode changes between the grid and Apply, nothing runs until the statement has been rewritten and shown")
