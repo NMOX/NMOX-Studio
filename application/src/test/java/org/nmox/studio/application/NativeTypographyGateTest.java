@@ -390,6 +390,37 @@ class NativeTypographyGateTest {
                 && !inner.contains(CODE);
     }
 
+    /**
+     * French elides with the typographic apostrophe: l’erreur, n’est,
+     * aujourd’hui. Half the French bundles did and half wrote the
+     * typewriter's {@code '}, sometimes in one dialog, and in a formatted
+     * value the typewriter's has to be doubled for MessageFormat, which is
+     * how "d''entrée" reached a status line that nothing formats. U+2019
+     * needs no doubling anywhere. An elision is an apostrophe with a letter
+     * on both sides; one that quotes a brace for MessageFormat, or an HTML
+     * attribute, has none and is not read here.
+     */
+    private static final Pattern FR_TYPEWRITER_ELISION = Pattern.compile("(?<=\\p{L})'{1,2}(?=\\p{L})");
+
+    @Test
+    @DisplayName("French elides with the typographic apostrophe, never the typewriter's")
+    void frenchElidesWithTheTypographicApostrophe() throws IOException {
+        List<String> wrong = new ArrayList<>();
+        int elided = 0;
+        for (Value v : values()) {
+            if (!v.lang().equals("fr")) {
+                continue;
+            }
+            if (FR_TYPEWRITER_ELISION.matcher(v.text()).find()) {
+                wrong.add(v.name());
+            } else if (v.text().matches("(?s).*\\p{L}\u2019\\p{L}.*")) {
+                elided++;
+            }
+        }
+        assertThat(elided).as("French values that elide: the rule has something to read").isGreaterThan(500);
+        assertThat(wrong).as("' or '' between two letters where French writes \u2019 (U+2019)").isEmpty();
+    }
+
     private static List<String> shippedLanguages() {
         List<String> langs = new ArrayList<>();
         for (UiLocale.Choice c : UiLocale.SUPPORTED) {

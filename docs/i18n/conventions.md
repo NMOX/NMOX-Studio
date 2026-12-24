@@ -69,6 +69,10 @@ Three rules hold for every language:
   before `;` `!` `?`. We use U+00A0 everywhere because not every Swing
   font carries U+202F, and a box in place of a space is worse than a space
   slightly too wide.
+- Elision is written with `’` (U+2019): l’erreur, n’est, aujourd’hui. The
+  typewriter's `'` has to be doubled in a formatted value and must not be
+  doubled in any other, and `’` is right in both. An apostrophe that quotes
+  a brace for MessageFormat (`'{'`) is not an elision and stays as it is.
 
 ## de — Deutsch
 
