@@ -71,7 +71,7 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
         LABELS,
         /** The same day and time, however many of its parts were typed. */
         DATE_TIME,
-        /** The same time of day or span, typed with at least hours and minutes. */
+        /** The same time of day or span, read from the hours down. */
         TIME,
         /** The same bytes, the text taken as UTF-8. */
         BYTES,
@@ -373,30 +373,33 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
         if (day.length != 3 || !digits(day[0], 4, 4) || !digits(day[1], 1, 2) || !digits(day[2], 1, 2)) {
             return null;
         }
-        String time = clock(clock, 1, 2);
+        String time = clock(clock, 2);
         return time == null ? null : day[0] + "-" + two(day[1]) + "-" + two(day[2]) + " " + time;
     }
 
-    /** Hours and minutes at least: {@code 10} alone is ten seconds to the server. */
+    /**
+     * A time read from the hours down. {@code 10} alone is ten hours here
+     * and ten seconds to the server, so the two differ and the edit is
+     * refused, as it should be: nobody can know which was meant.
+     */
     private static String time(String text) {
         String s = text.trim();
         if (s.length() > MAX_TIME_TEXT) {
             return null;
         }
         boolean negative = s.startsWith("-");
-        String clock = clock(negative ? s.substring(1) : s, 2, 3);
+        String clock = clock(negative ? s.substring(1) : s, 3);
         return clock == null ? null : (negative ? "-" : "") + clock;
     }
 
     /**
      * {@code 9:5:07.500} as {@code 9:05:07.5}.
      *
-     * @param least how many of hours, minutes and seconds must be there
      * @param hourDigits how many digits the hours may have
      */
-    private static String clock(String text, int least, int hourDigits) {
+    private static String clock(String text, int hourDigits) {
         String[] parts = text.split(":", -1);
-        if (parts.length < least || parts.length > 3 || !digits(parts[0], 1, hourDigits)
+        if (parts.length > 3 || !digits(parts[0], 1, hourDigits)
                 || parts.length > 1 && !digits(parts[1], 1, 2)) {
             return null;
         }

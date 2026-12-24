@@ -73,6 +73,9 @@ class ReadBackTest {
         assertThat(same(How.TIME, "10:30", "10:30:00")).isTrue();
         assertThat(same(How.TIME, "-1:02:03", "-01:02:03")).isTrue();
         assertThat(same(How.TIME, "10", "00:00:10")).as("TIME 10").isFalse();
+        assertThat(same(How.TIME, "0", "00:00:00")).as("nothing is nothing, in hours or in seconds").isTrue();
+        assertThat(same(How.TIME, "10:11:12.9", "10:11:12")).as("a fraction the column drops").isFalse();
+        assertThat(same(How.TIME, "-1:02:03", "01:02:03")).isFalse();
         assertThat(same(How.BYTES, "\u00e9", "C3A9")).isTrue();
         assertThat(same(How.BYTES, "ab", "616200")).as("the padding of a BINARY(3)").isFalse();
         assertThat(same(How.AFFINITY, "1.50", "1.5")).isTrue();
