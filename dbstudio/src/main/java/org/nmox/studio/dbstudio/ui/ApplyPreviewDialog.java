@@ -87,6 +87,9 @@ final class ApplyPreviewDialog {
         scroll.setPreferredSize(new java.awt.Dimension(560, Math.min(300, 60 + statements.size() * 18)));
         panel.add(scroll, BorderLayout.CENTER);
 
+        // PLAIN-LABEL-EXEMPT: the note means its markup (small text that wraps). The one
+        // value spliced into it, the engine's name as the server gave it, is escaped in
+        // note() before it gets here, and ApplyReportTest holds that.
         panel.add(new JLabel(note(engineWithoutTransactions)), BorderLayout.SOUTH);
 
         Object applyOption = Bundle.ApplyPreviewDialog_apply();

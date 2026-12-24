@@ -68,7 +68,11 @@ class SearchSurfaceLedgerTest {
             + "matching what a program printed, not what a person typed"),
             Map.entry("HeaderGrader.java",
                     "an HTTP header value checked for a policy token; the wire says "
-            + "\"unsafe-url\" or it does not, and a near miss is not a match")
+            + "\"unsafe-url\" or it does not, and a near miss is not a match"),
+            Map.entry("JdbcCore.java",
+                    "a JDBC URL asked whether it carries the driver parameter "
+            + "useAffectedRows=true, to word an update count of 0 truthfully — "
+            + "a parameter the driver reads, not a search a person typed (3.14)")
     );
 
     private static final List<String> MODULES = List.of("core", "editor", "tools", "project",
