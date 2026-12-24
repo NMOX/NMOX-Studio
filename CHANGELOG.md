@@ -13,7 +13,7 @@ rebuilds that path. The statements run as one transaction, each must
 change exactly one row, every edited cell is read back before the commit,
 and a grid whose names or connection could have come to mean something
 else stops taking edits. The unit was held out of 3.15.0 after its third
-hostile review. Four more rounds followed. The fourth and fifth reviews
+hostile review. Five more rounds followed. The fourth and fifth reviews
 found that every release until now can write to the wrong table; the
 sixth, that Cancel did nothing while a silent server was being asked
 anything but a statement.
@@ -56,7 +56,7 @@ anything but a statement.
   did nothing, Disconnect waited behind it, and Run and Apply stayed off
   for every connection. Cancel and Disconnect now end whatever holds the
   connection within about eleven seconds, and one stuck connection holds
-  up no other. A PostgreSQL login has a limit of ten seconds.
+  up no other. A PostgreSQL login has a limit of thirty seconds.
 - **DB Studio: a Cancel pressed while Run was still connecting was
   forgotten**, and the statement ran. Nothing is run now.
 - **DB Studio: a long notification ran off the window.** Its text was one

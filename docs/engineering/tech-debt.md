@@ -47,6 +47,14 @@ in main by its reading. Fixed in 3.16.0, with a Cancel forgotten while
 Run connects, a PostgreSQL login without a limit, and an abort that could
 hang over TLS.
 
+The seventh review found two blockers in the new code, never released:
+an ordinary Cancel on a healthy MySQL or MariaDB could close the
+connection and lose the open transaction (15 of 60 in the window), and
+every Apply was refused on a MySQL without `@@transaction_isolation`
+(before 5.7.20, simulated). Both were fixed, each with a test. **No
+eighth review read those fixes:** the owner chose to publish. Whoever
+touches `CancelHook` or `driverTransactionOpen` next starts there.
+
 Open, by what is known:
 - **A key that moves is followed.** When the same script gives a row's key
   to another row after the SELECT, or another connection renames tables,
