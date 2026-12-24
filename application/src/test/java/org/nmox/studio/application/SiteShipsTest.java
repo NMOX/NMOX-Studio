@@ -296,9 +296,9 @@ class SiteShipsTest {
                 }
             }
         }
+        assertThat(wrong).as("words a screen reader says that no catalog can replace").isEmpty();
         assertThat(pictures).as("every picture on the page has a keyed description")
                 .isEqualTo(count(html, "<img ")).isPositive();
-        assertThat(wrong).as("words a screen reader says that no catalog can replace").isEmpty();
     }
 
     /**
