@@ -53,6 +53,7 @@ import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import org.netbeans.api.db.explorer.ConnectionManager;
 import org.netbeans.api.db.explorer.DatabaseConnection;
+import org.nmox.studio.dbstudio.engine.ApplyOutcome;
 import org.nmox.studio.dbstudio.engine.DbBackend;
 import org.nmox.studio.dbstudio.engine.EditGate;
 import org.nmox.studio.dbstudio.engine.EditSession;
@@ -199,10 +200,10 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_exportFailed=Export failed",
     "DbStudioTopComponent_runInFlightRetry=A run is in flight — try again when it finishes",
     "DbStudioTopComponent_applying=Applying {0,number,0} update(s)…",
-    "DbStudioTopComponent_statementDidNotExecute=The statement did not execute",
-    "DbStudioTopComponent_zeroRowsMatched=0 rows matched — the row may have changed since the grid loaded. Re-run the query and try again.",
     "DbStudioTopComponent_applyStopped=Apply stopped: {0}",
-    "DbStudioTopComponent_applyStoppedAfter=Apply stopped after {0,number,0} of {1,number,0} update(s)",
+    // 3.14: Apply is all or nothing, so "stopped after 2 of 5" has nothing
+    // left to count; the sentences themselves are JdbcApply's
+    "DbStudioTopComponent_applyDidNotGoThrough=Apply did not go through",
     "DbStudioTopComponent_editsKept={0} — your edits are kept; fix and retry.",
     "DbStudioTopComponent_appliedRefreshed=Applied {0,number,0} update(s) — grid refreshed",
     "DbStudioTopComponent_appliedTo=Applied {0,number,0} update(s) to {1}",
@@ -1009,11 +1010,13 @@ public final class DbStudioTopComponent extends TopComponent {
     /**
      * The Apply gesture: build the UPDATEs (any {@link UpdateBuilder}
      * refusal lands verbatim in the status bar), preview them in a
-     * modal dialog, then run them one at a time through the backend's
-     * normal console path — on the first failure the rest stay unrun
-     * and the dirty state is kept for retry. On success the original
-     * query re-runs and the tab refills with fresh truth; the session
-     * is gone with the old grid.
+     * modal dialog, then hand exactly those statements to the backend,
+     * which runs them as one transaction and keeps them only when every
+     * one changed exactly one row ({@link EditSession#applyTo}). Anything
+     * else is a refusal in the status bar, nothing is changed, and the
+     * dirty state is kept for retry. On success the original query
+     * re-runs and the tab refills with fresh truth; the session is gone
+     * with the old grid.
      */
     private void applyEdits(JPanel tabPanel, ConnectionSpec spec, TabContent content,
             EditableResultsModel model) {
@@ -1043,7 +1046,7 @@ public final class DbStudioTopComponent extends TopComponent {
         RP.post(() -> {
             DbBackend backend = backendFor(spec);
             String failure = null;
-            int applied = 0;
+            String afterword = null;
             if (backend == null) {
                 failure = Bundle.DbStudioTopComponent_connectionGone();
             } else {
@@ -1051,41 +1054,34 @@ public final class DbStudioTopComponent extends TopComponent {
                 if (openError != null) {
                     failure = openError;
                 } else {
-                    for (String statement : statements) {
-                        List<QueryResult> outcome = backend.runConsole(statement, 1);
-                        QueryResult first = outcome.isEmpty() ? null : outcome.get(0);
-                        if (first == null || first.isError()) {
-                            failure = first == null
-                                    ? Bundle.DbStudioTopComponent_statementDidNotExecute() : first.error();
-                            break;
-                        }
-                        // Each UPDATE is PK-scoped to exactly one row; a
-                        // count of 0 means the row changed/vanished under
-                        // the grid since it loaded. Counting that as
-                        // "applied" would report a success the DB never
-                        // performed — the edit is silently lost.
-                        if (first.updateCount() == 0) {
-                            failure = Bundle.DbStudioTopComponent_zeroRowsMatched();
-                            break;
-                        }
-                        applied++;
+                    // Every statement changes exactly one row, or nothing
+                    // is changed: one transaction, counted and committed or
+                    // rolled back by the backend (JdbcApply). The window
+                    // only reports what came back. A count of 0, a count
+                    // of 2, a statement that failed and a session whose
+                    // sql_mode moved are all refusals with their own words.
+                    ApplyOutcome outcome = session.applyTo(backend, statements);
+                    if (outcome.applied()) {
+                        afterword = outcome.message().isEmpty() ? null : outcome.message();
+                    } else {
+                        failure = outcome.message();
                     }
                 }
             }
             if (failure != null) {
                 String reason = failure;
-                int done = applied;
                 SwingUtilities.invokeLater(() -> {
                     running = false;
                     refreshActions();
                     status(Bundle.DbStudioTopComponent_applyStopped(reason), FAIL_RED);
-                    balloon(Bundle.DbStudioTopComponent_applyStoppedAfter(done, statements.size()),
+                    balloon(Bundle.DbStudioTopComponent_applyDidNotGoThrough(),
                             Bundle.DbStudioTopComponent_editsKept(reason),
                             false);
                     recheckDeferredExternal();
                 });
                 return;
             }
+            String note = afterword;
             // fresh truth: re-run the original query, re-gate, refill the tab
             List<QueryResult> fresh = backend.runConsole(content.result().statement(), limit);
             QueryResult freshResult = fresh.isEmpty() ? content.result() : fresh.get(0);
@@ -1096,7 +1092,10 @@ public final class DbStudioTopComponent extends TopComponent {
                 fillResultPanel(tabPanel, spec, regated.get(0));
                 status(Bundle.DbStudioTopComponent_appliedRefreshed(statements.size()),
                         OK_GREEN);
-                balloon(Bundle.DbStudioTopComponent_appliedTo(statements.size(), session.table().name()), null, true);
+                // the one thing a committed Apply can still have to say: the
+                // connection would not go back to autocommit
+                balloon(Bundle.DbStudioTopComponent_appliedTo(statements.size(), session.table().name()), note,
+                        note == null);
                 recheckDeferredExternal();
             });
         });

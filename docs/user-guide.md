@@ -1736,6 +1736,21 @@ AS id …`, or PostgreSQL's `length(body)` beside a column called
 longer tell which value belongs to the table. A backslash you type is
 stored as one backslash,
 whichever way a MySQL or MariaDB session is set to read them.
+**Apply changes exactly one row for each edited row, or it changes
+nothing.** The statements you were shown run as one transaction. If one
+of them fails, matches no row (someone changed it since the grid
+loaded), or would change more than one row, all of them are rolled back,
+the status line says which statement and how many rows, and your edits
+stay in the grid. Apply never joins a transaction it did not start: if
+you typed `BEGIN` in the console, or the session has autocommit off, it
+runs nothing and asks you to commit or roll back first. If a MySQL or
+MariaDB session's `sql_mode` changed after the grid loaded, Apply runs
+nothing and the next Apply shows the statements rewritten for the mode
+the session is in now, so what you approve is always what runs. One case
+cannot be undone and Apply says so instead of claiming otherwise: a
+MySQL or MariaDB table on an engine without transactions (MyISAM, for
+one) keeps what a statement wrote before it was refused. In-grid editing
+is for the SQL engines; a MongoDB or CouchDB grid is read-only.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
 the connection is ready for the next one.

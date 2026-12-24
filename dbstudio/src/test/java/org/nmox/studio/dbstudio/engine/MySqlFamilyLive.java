@@ -72,13 +72,150 @@ abstract class MySqlFamilyLive {
         assertThat(decision.reason()).as(select).isNull();
         decision.session().edit(0, column, typed);
         List<String> statements = decision.session().statements(engine());
-        for (String sql : statements) {
-            System.out.println("[live] " + sql);
-            QueryResult ran = client.runConsole(sql, 10).get(0);
-            assertThat(ran.error()).as(sql).isNull();
-            assertThat(ran.updateCount()).as("one cell edited, one row written: %s", sql).isEqualTo(1);
-        }
+        statements.forEach(sql -> System.out.println("[live] " + sql));
+        assertThat(decision.session().applyTo(client, statements))
+                .as("one cell edited, one row written and committed: %s", statements)
+                .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+        assertThat(rows(client, "SELECT @@autocommit;")).as("and the session is back in autocommit")
+                .containsExactly(List.of("1"));
         return statements;
+    }
+
+    private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
+
+    /**
+     * Ledger 146's second paragraph, closed in 3.14. Every wrong-table edit
+     * 3.13.4 fixed rewrote two rows and Apply called it done. This is the
+     * same statement shape, handed to Apply as it is: a key that is not
+     * this table's key. WRITTEN FOR 3.14 AND NOT YET RUN against a server
+     * when it was committed; the same rule is run for real against SQLite
+     * in {@code JdbcApplyTest}.
+     */
+    @Test
+    @DisplayName("live: a statement that would change two rows is refused, both rows stand, and the session is back in autocommit holding no lock")
+    void aStatementThatWouldChangeTwoRowsChangesNone() {
+        try (DbClient client = client(); DbClient other = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            run(client, "CREATE TABLE nmox_live_other.acct (code varchar(5), id int, body text);"
+                    + " INSERT INTO nmox_live_other.acct VALUES ('a', 1, 'other a'), ('b', 1, 'other b');");
+            TableInfo acct = new TableInfo("nmox_live_other", "", "acct", "TABLE");
+            String twoRows = "UPDATE `nmox_live_other`.`acct` SET `body` = 'EDITED' WHERE `id` = 1;";
+            List<List<String>> asSeeded = List.of(List.of("a", "other a"), List.of("b", "other b"));
+
+            ApplyOutcome outcome = client.applyEdits(acct, List.of(twoRows), true);
+
+            System.out.println("[live] " + outcome);
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
+                    + " An edit may change exactly one. " + ROLLED_BACK));
+            assertThat(rows(client, "SELECT code, body FROM nmox_live_other.acct ORDER BY code;")).isEqualTo(asSeeded);
+            assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));
+            assertThat(other.open()).isNull();
+            assertThat(rows(other, "SELECT code, body FROM nmox_live_other.acct ORDER BY code;"))
+                    .as("a second session reads both rows as they were").isEqualTo(asSeeded);
+            run(other, "SET SESSION innodb_lock_wait_timeout = 2;"
+                    + " UPDATE nmox_live_other.acct SET body = 'theirs' WHERE code = 'b';"
+                    + " UPDATE nmox_live_other.acct SET body = 'other b' WHERE code = 'b';");
+
+            // a batch is all or nothing: the good statement before the bad one is undone with it
+            String good = "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;";
+            assertThat(client.applyEdits(acct, List.of(good, twoRows), true)).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Statement 2 of 2 would have changed 2 rows. An edit may change exactly one. " + ROLLED_BACK));
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .containsExactly(List.of("1", "one"), List.of("2", "two"));
+
+            // a row that is gone
+            assertThat(client.applyEdits(acct, List.of(
+                    "UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 99;"), true).message())
+                    .startsWith("Statement 1 of 1 matched 0 rows").endsWith(ROLLED_BACK);
+
+            // the server's own refusal of a value
+            run(client, "CREATE TABLE narrow (id int primary key, code varchar(3));"
+                    + " INSERT INTO narrow VALUES (1, 'abc'); SET SESSION sql_mode = 'STRICT_ALL_TABLES';");
+            ApplyOutcome tooLong = client.applyEdits(new TableInfo("nmox_live", "", "narrow", "TABLE"), List.of(good,
+                    "UPDATE `nmox_live`.`narrow` SET `code` = 'too long' WHERE `id` = 1;"), true);
+            System.out.println("[live] " + tooLong);
+            assertThat(tooLong.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(tooLong.message()).startsWith("Statement 2 of 2 failed: ").endsWith(ROLLED_BACK);
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .containsExactly(List.of("1", "one"), List.of("2", "two"));
+            assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));
+        }
+    }
+
+    /**
+     * Apply commits or rolls back its own transaction, so it must never
+     * find itself inside someone else's. NOT YET RUN (3.14): what is asked
+     * of the driver here is held against the shipped jar by
+     * {@code DriverTransactionStateTest}, and against a server by this.
+     */
+    @Test
+    @DisplayName("live: inside a typed START TRANSACTION, or with autocommit off, Apply runs nothing and the typed work is still the user's to end")
+    void aTypedTransactionIsNotApplysToEnd() {
+        try (DbClient client = client(); DbClient other = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            TableInfo plain = new TableInfo("nmox_live", "", "plain", "TABLE");
+            List<String> edit = List.of("UPDATE `nmox_live`.`plain` SET `body` = 'EDITED' WHERE `id` = 1;");
+            assertThat(other.open()).isNull();
+
+            for (String opened : List.of("START TRANSACTION;", "BEGIN;", "SET autocommit = 0;")) {
+                run(client, opened + " UPDATE plain SET body = 'typed' WHERE id = 2;");
+
+                ApplyOutcome outcome = client.applyEdits(plain, edit, true);
+
+                System.out.println("[live] " + opened + " " + outcome);
+                assertThat(outcome.state()).as(opened).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+                assertThat(outcome.message()).as(opened).startsWith("This session is already inside a transaction");
+                assertThat(rows(other, "SELECT id, body FROM plain ORDER BY id;"))
+                        .as("%s the typed work was not committed, and the edit did not run", opened)
+                        .containsExactly(List.of("1", "one"), List.of("2", "two"));
+                assertThat(rows(client, "SELECT body FROM plain WHERE id = 2;"))
+                        .as("%s and not rolled back", opened).containsExactly(List.of("typed"));
+                run(client, "ROLLBACK; SET autocommit = 1;");
+                assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                        .containsExactly(List.of("1", "one"), List.of("2", "two"));
+            }
+            assertThat(client.applyEdits(plain, edit, true).applied()).as("and afterwards Apply goes through").isTrue();
+        }
+    }
+
+    /**
+     * A MyISAM table ignores ROLLBACK. Apply still edits it, as it always
+     * did, and a statement it has to refuse there is reported as what it
+     * is. NOT YET RUN (3.14): the DDL's engine line and
+     * {@code information_schema.ENGINES} are read as both servers document
+     * them.
+     */
+    @Test
+    @DisplayName("live: on a MyISAM table a refused statement is reported as changed and not undone, which is what happened")
+    void aTableWithoutTransactionsIsNotCalledUnchanged() {
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            run(client, "CREATE TABLE flat (id int, body text) ENGINE=MyISAM;"
+                    + " INSERT INTO flat VALUES (1, 'a'), (1, 'b'), (2, 'c');"
+                    + " CREATE TABLE keyed_flat (id int primary key, body text) ENGINE=MyISAM;"
+                    + " INSERT INTO keyed_flat VALUES (1, 'a');");
+            TableInfo flat = new TableInfo("nmox_live", "", "flat", "TABLE");
+
+            ApplyOutcome outcome = client.applyEdits(flat,
+                    List.of("UPDATE `nmox_live`.`flat` SET `body` = 'EDITED' WHERE `id` = 1;"), true);
+
+            System.out.println("[live] " + outcome);
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
+            assertThat(outcome.message()).startsWith("Statement 1 of 1 would have changed 2 rows.")
+                    .contains("could not be undone: flat is stored by the MyISAM engine, which has no transactions")
+                    .doesNotContain("Nothing was changed");
+            assertThat(rows(client, "SELECT id, body FROM flat ORDER BY id, body;"))
+                    .as("the message is true: MyISAM kept both rows")
+                    .containsExactly(List.of("1", "EDITED"), List.of("1", "EDITED"), List.of("2", "c"));
+            assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));
+
+            assertThat(editFirstRow(client, "SELECT * FROM keyed_flat;", 1, "edited"))
+                    .as("a keyed MyISAM table is edited as before").hasSize(1);
+            assertThat(rows(client, "SELECT body FROM keyed_flat;")).containsExactly(List.of("edited"));
+        }
     }
 
     /**
@@ -182,15 +319,20 @@ abstract class MySqlFamilyLive {
 
     /**
      * The mode is read when the grid loads and Apply runs later. If the
-     * session's mode is different by then (a reconnect falls back to the
-     * server's default), a statement written for "no escapes" is still
-     * right, because it holds no backslash. The other crossing is the one
-     * 3.13.3 measured: the value is kept with its backslash doubled, one
-     * row, nothing else run. It is visible at once, since Apply reloads
-     * the grid.
+     * session's mode is different by then (a {@code SET} in the console, a
+     * reconnect onto the server's default), a statement written for "no
+     * escapes" is still right, because it holds no backslash. The other
+     * crossing is the one 3.13.3 and 3.13.4 measured: run as written, the
+     * value was kept with its backslash doubled (ledger 146). Since 3.14
+     * Apply reads the mode again inside its transaction: that statement is
+     * not run, the session's edits are kept, and the next preview shows the
+     * statement rewritten for the mode the session is in. The assertions
+     * on Apply here were WRITTEN FOR 3.14 AND NOT YET RUN against a server
+     * when they were committed; the last block is the old measurement,
+     * kept, of what the console path still does with that statement.
      */
     @Test
-    @DisplayName("live: a statement written for one backslash mode and run in the other never breaks out")
+    @DisplayName("live: when the backslash mode changes between the grid and Apply, nothing runs until the statement has been rewritten and shown")
     void aModeThatChangedBeforeApply() {
         try (DbClient client = client()) {
             assertThat(client.open()).isNull();
@@ -198,25 +340,62 @@ abstract class MySqlFamilyLive {
             TableInfo plain = new TableInfo("nmox_live", "", "plain", "TABLE");
             List<ColumnInfo> columns = client.columns(plain);
             String hostile = "x\\'; DELETE FROM plain WHERE id = 2; --";
+            List<List<String>> asSeeded = List.of(List.of("1", "one"), List.of("2", "two"));
 
+            // written for no escapes, applied in the default mode: right as it is, and not asked about
             String forNoEscapes = UpdateBuilder.update(engine(), plain, columns, List.of("id", "body"),
                     List.of("1", "one"), java.util.Map.of(1, hostile), false);
             run(client, "SET SESSION sql_mode = '';");
-            assertThat(client.runConsole(forNoEscapes, 10)).hasSize(1).first()
-                    .extracting(QueryResult::updateCount).isEqualTo(1);
+            assertThat(client.applyEdits(plain, List.of(forNoEscapes), false).applied()).isTrue();
             assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
                     .as("written for no escapes, run in the default mode: stored as typed")
                     .containsExactly(List.of("1", hostile), List.of("2", "two"));
+            run(client, "UPDATE plain SET body = 'one' WHERE id = 1;");
 
+            // the crossing: armed in the default mode, the mode moves, then Apply
+            EditGate.Decision armed = gate(client, "SELECT id, body FROM plain ORDER BY id;");
+            assertThat(armed.reason()).isNull();
+            armed.session().edit(0, 1, hostile);
+            List<String> shown = armed.session().statements(engine());
+            assertThat(shown).hasSize(1);
+            assertThat(shown.get(0)).as("written for the default mode: the backslash is doubled inside a literal")
+                    .contains("'x\\\\''; DELETE");
+            run(client, "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES';");
+
+            ApplyOutcome refused = armed.session().applyTo(client, shown);
+
+            System.out.println("[live] " + refused);
+            assertThat(refused.state()).isEqualTo(ApplyOutcome.State.REWRITE_NEEDED);
+            assertThat(refused.message()).startsWith("The session's sql_mode changed after this grid was loaded")
+                    .contains("Nothing was run.");
+            assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;")).as("nothing ran").isEqualTo(asSeeded);
+            assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));
+            assertThat(armed.session().dirtyCount()).as("the edit is kept").isEqualTo(1);
+
+            List<String> rewritten = armed.session().statements(engine());
+            System.out.println("[live] " + rewritten);
+            assertThat(rewritten).as("the next preview shows a different statement").isNotEqualTo(shown);
+            assertThat(rewritten.get(0)).as("with no backslash inside a literal").doesNotContain("\\");
+            assertThat(armed.session().applyTo(client, rewritten).applied()).isTrue();
+            assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                    .as("and that one stores the value as typed, in the mode the session is in")
+                    .containsExactly(List.of("1", hostile), List.of("2", "two"));
+
+            // back the other way: the session escapes again, and the rewritten statement is still right
+            run(client, "UPDATE plain SET body = 'one' WHERE id = 1; SET SESSION sql_mode = '';");
+            assertThat(armed.session().applyTo(client, rewritten).applied()).isTrue();
+            assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
+                    .containsExactly(List.of("1", hostile), List.of("2", "two"));
+
+            // what Apply no longer does (measured in 3.13.3 and 3.13.4): the statement written for
+            // the default mode, run without escapes through the console, keeps the backslash twice
             run(client, "UPDATE plain SET body = 'one' WHERE id = 1; SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES';");
-            String forDefault = UpdateBuilder.update(engine(), plain, columns, List.of("id", "body"),
-                    List.of("1", "one"), java.util.Map.of(1, hostile), true);
-            List<QueryResult> ran = client.runConsole(forDefault, 10);
+            List<QueryResult> ran = client.runConsole(shown.get(0), 10);
             assertThat(ran).as("one statement reached the server").hasSize(1);
             assertThat(ran.get(0).error()).isNull();
             assertThat(ran.get(0).updateCount()).isEqualTo(1);
             assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
-                    .as("written for the default mode, run without escapes: the backslash is kept twice, row 2 stands")
+                    .as("the console path: the backslash is kept twice, row 2 stands")
                     .containsExactly(List.of("1", "x\\\\'; DELETE FROM plain WHERE id = 2; --"), List.of("2", "two"));
         }
     }

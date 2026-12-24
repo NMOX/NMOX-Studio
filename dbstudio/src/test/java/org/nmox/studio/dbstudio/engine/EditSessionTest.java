@@ -217,6 +217,117 @@ class EditSessionTest {
                 .isFalse(); // not a real table column
     }
 
+    /** A backend that records what Apply handed it and answers as told. */
+    private static final class Recording implements DbBackend {
+        final java.util.List<String> log = new java.util.ArrayList<>();
+        ApplyOutcome answer;
+
+        @Override
+        public ApplyOutcome applyEdits(TableInfo table, List<String> statements, boolean writtenForBackslashEscapes) {
+            log.add(table.name() + " | " + writtenForBackslashEscapes + " | " + String.join(" ", statements));
+            return answer;
+        }
+
+        @Override
+        public org.nmox.studio.dbstudio.model.ConnectionSpec spec() {
+            return null;
+        }
+
+        @Override
+        public String test() {
+            return null;
+        }
+
+        @Override
+        public String open() {
+            return null;
+        }
+
+        @Override
+        public boolean isOpen() {
+            return true;
+        }
+
+        @Override
+        public void close() {
+        }
+
+        @Override
+        public List<TableInfo> listContainers() {
+            return List.of();
+        }
+
+        @Override
+        public List<ColumnInfo> columns(TableInfo container) {
+            return List.of();
+        }
+
+        @Override
+        public List<QueryResult> runConsole(String text, int rowLimit) {
+            throw new AssertionError("Apply never goes through the console path");
+        }
+
+        @Override
+        public void cancel() {
+        }
+    }
+
+    @Test
+    @DisplayName("Apply hands the backend exactly the statements that were shown, with the table and the mode they were written for")
+    void applyRunsWhatWasShown() {
+        EditSession session = session();
+        session.edit(0, 1, "C:\\ada");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        Recording backend = new Recording();
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+
+        assertThat(session.applyTo(backend, shown).applied()).isTrue();
+
+        assertThat(backend.log).containsExactly(
+                "users | true | UPDATE `users` SET `name` = 'C:\\\\ada' WHERE `id` = 1;");
+        assertThat(session.statements(DbEngine.MARIADB)).as("an Apply that went through rewrites nothing")
+                .isEqualTo(shown);
+    }
+
+    @Test
+    @DisplayName("after a backslash mode that crossed, the edits are kept and the next preview shows the statement rewritten with no backslash in a literal")
+    void aModeCrossingRewritesTheNextPreview() {
+        EditSession session = session();
+        session.edit(0, 1, "C:\\ada");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        assertThat(shown).containsExactly("UPDATE `users` SET `name` = 'C:\\\\ada' WHERE `id` = 1;");
+        Recording backend = new Recording();
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.REWRITE_NEEDED, "the mode changed");
+
+        ApplyOutcome refused = session.applyTo(backend, shown);
+
+        assertThat(refused.applied()).isFalse();
+        assertThat(session.dirtyCount()).as("the edit is kept").isEqualTo(1);
+        List<String> rewritten = session.statements(DbEngine.MARIADB);
+        assertThat(rewritten).as("what the next preview shows, and what the next Apply runs").containsExactly(
+                "UPDATE `users` SET `name` = CONCAT('C:', CHAR(92 USING utf8mb4), 'ada') WHERE `id` = 1;");
+
+        backend.answer = new ApplyOutcome(ApplyOutcome.State.APPLIED, "");
+        session.applyTo(backend, rewritten);
+        assertThat(backend.log.get(1)).as("and it is handed over as written for no escapes")
+                .isEqualTo("users | false | " + rewritten.get(0));
+    }
+
+    @Test
+    @DisplayName("a refusal that is not about the mode leaves the statements as they were")
+    void anOrdinaryRefusalRewritesNothing() {
+        EditSession session = session();
+        session.edit(0, 1, "C:\\ada");
+        List<String> shown = session.statements(DbEngine.MARIADB);
+        Recording backend = new Recording();
+        backend.answer = ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows.");
+
+        session.applyTo(backend, shown);
+
+        assertThat(session.statements(DbEngine.MARIADB)).isEqualTo(shown);
+        assertThat(session.dirtyCount()).isEqualTo(1);
+    }
+
     @Test
     @DisplayName("Grid accessors mirror the result")
     void accessors() {

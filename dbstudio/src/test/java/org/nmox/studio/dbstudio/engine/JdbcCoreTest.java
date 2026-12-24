@@ -63,6 +63,37 @@ class JdbcCoreTest {
     }
 
     @Test
+    @DisplayName("the table's storage engine is read from the line that closes the column list, not from a comment or a partition")
+    void theDdlNamesTheTablesEngine() {
+        // as MariaDB 11.8 and MySQL 8.4 print SHOW CREATE TABLE
+        assertThat(JdbcCore.ddlEngine("CREATE TABLE `m` (\n  `id` int(11) DEFAULT NULL,\n  `v` varchar(10) DEFAULT NULL\n"
+                + ") ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci")).isEqualTo("MyISAM");
+        assertThat(JdbcCore.ddlEngine("CREATE TEMPORARY TABLE `scratch` (\n  `id` int NOT NULL,\n  PRIMARY KEY (`id`)\n"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci")).isEqualTo("InnoDB");
+        assertThat(JdbcCore.ddlEngine("CREATE TABLE `c` (\n"
+                + "  `note` text DEFAULT NULL COMMENT ') ENGINE=MyISAM'\n"
+                + ") ENGINE=Aria AUTO_INCREMENT=7 DEFAULT CHARSET=latin1 COMMENT='ENGINE=InnoDB'"))
+                .as("a comment that quotes an engine is not the table's").isEqualTo("Aria");
+        assertThat(JdbcCore.ddlEngine("CREATE TABLE `p` (\n  `id` int(11) NOT NULL\n"
+                + ") ENGINE=MEMORY DEFAULT CHARSET=latin1\n"
+                + " PARTITION BY RANGE (`id`)\n(PARTITION `p0` VALUES LESS THAN (10) ENGINE = InnoDB,\n"
+                + " PARTITION `p1` VALUES LESS THAN MAXVALUE ENGINE = InnoDB)"))
+                .as("the table's own line, not a partition's").isEqualTo("MEMORY");
+        assertThat(JdbcCore.ddlEngine("CREATE VIEW `v` AS select 1 AS `one`")).isNull();
+        assertThat(JdbcCore.ddlEngine(null)).isNull();
+    }
+
+    @Test
+    @DisplayName("on a database that is not MySQL, the questions only MySQL answers come back as \"would not say\", never as a throw")
+    void theMySqlQuestionsAreQuietElsewhere(@TempDir Path dir) throws SQLException {
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("quiet.db"))) {
+            assertThat(JdbcCore.engineWithoutTransactions(c, new TableInfo("", "", "t", "TABLE"))).isNull();
+            assertThat(JdbcCore.incompleteRollback(c)).isNull();
+            assertThat(c.getAutoCommit()).isTrue();
+        }
+    }
+
+    @Test
     @DisplayName("A huge cell is truncated with an honest marker — never fully materialized (ledger 54 M4)")
     void oversizedCellIsCapped(@TempDir Path dir) throws SQLException {
         try (Connection c = DriverManager.getConnection(

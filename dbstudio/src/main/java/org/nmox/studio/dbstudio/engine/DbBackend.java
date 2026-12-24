@@ -90,6 +90,33 @@ public interface DbBackend extends AutoCloseable {
     }
 
     /**
+     * Runs the statements of one in-grid Apply so that every one of them
+     * changes exactly one row, or nothing is changed: one transaction for
+     * all of them, committed only when each came back with a count of 1,
+     * otherwise rolled back and refused in words (see {@link JdbcApply},
+     * which holds the rule and its limits). The connection is left as it
+     * was found. Like every method here it throws nothing; never call it
+     * from the EDT.
+     *
+     * <p>Only the JDBC backends have in-grid edits. The edit gate arms no
+     * grid for a document engine, so the default refuses; MongoDB and
+     * CouchDB have no cell edit to hold to this rule.
+     *
+     * @param table                      the table the statements write to
+     *                                   ({@link EditSession#table})
+     * @param statements                 exactly the statements the preview
+     *                                   showed, in order
+     * @param writtenForBackslashEscapes how the statements' string literals
+     *                                   were written: the answer
+     *                                   {@link #backslashEscapes()} gave
+     *                                   when the grid was armed
+     */
+    default ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes) {
+        return ApplyOutcome.nothingChanged(Bundle.EditGate_documentEngine());
+    }
+
+    /**
      * Executes console input — a SQL script, a MongoDB command
      * document, or a Mango query — and returns one {@link QueryResult}
      * per executed statement (document backends always execute exactly

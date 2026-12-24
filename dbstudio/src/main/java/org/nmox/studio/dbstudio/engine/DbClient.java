@@ -226,6 +226,44 @@ public final class DbClient implements DbBackend {
     }
 
     /**
+     * See {@link DbBackend#applyEdits}. The connection is this client's
+     * own: {@link #open()} makes it, nothing outside DB Studio holds it,
+     * and this monitor keeps the tree, the console and Apply off it at
+     * the same time. So the transaction Apply opens cannot take in
+     * anyone else's statement. When Apply reports that the connection may
+     * still hold a transaction (a rollback failed), it is closed here,
+     * which is the one sure way to end one; the next call opens a new one.
+     */
+    @Override
+    public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes) {
+        String openError = open();
+        if (openError != null) {
+            return ApplyOutcome.nothingChanged(Bundle.DbClient_couldNotOpen(openError));
+        }
+        JdbcApply.Ran ran = JdbcApply.run(connection, spec.engine(), table, statements,
+                writtenForBackslashEscapes, cancelHook);
+        if (ran.connectionSuspect()) {
+            dropConnection();
+        }
+        return ran.outcome();
+    }
+
+    /** Closes the held connection and keeps the password, so the next {@link #open()} dials again. */
+    private void dropConnection() {
+        Connection dropped = connection;
+        connection = null;
+        liveConnection = null;
+        if (dropped != null) {
+            try {
+                dropped.close();
+            } catch (SQLException | RuntimeException e) {
+                LOG.log(Level.FINE, "close failed for " + spec.name(), e);
+            }
+        }
+    }
+
+    /**
      * Splits the script with {@link SqlSplitter} and executes every
      * statement in order on the held connection (opening it first if
      * needed). A failing statement records its error in ITS result and

@@ -215,6 +215,35 @@ public final class ServicesBackend implements DbBackend {
     }
 
     /**
+     * See {@link DbBackend#applyEdits}. This connection is NOT DB Studio's
+     * own: the Services tree and the platform's SQL editor hold the same
+     * {@code java.sql.Connection}, and this monitor does not keep them
+     * off it. Apply still runs in a transaction here, because that is how
+     * the platform's own data grid writes to this connection (see
+     * {@link JdbcApply}), and with the same care: a connection found with
+     * autocommit off, or inside a transaction the driver knows of, is
+     * someone's work in progress and gets nothing run. What cannot be
+     * ruled out is a statement from elsewhere in the IDE arriving in the
+     * few milliseconds Apply's transaction is open; it would be committed
+     * or rolled back with it. When a rollback fails the connection is left
+     * alone and the message says so: closing it is the Services window's
+     * to do.
+     */
+    @Override
+    public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
+            boolean writtenForBackslashEscapes) {
+        if (spec.engine() == null) {
+            return ApplyOutcome.nothingChanged(Bundle.EditGate_dialectNotModeled());
+        }
+        String openError = open();
+        if (openError != null) {
+            return ApplyOutcome.nothingChanged(Bundle.ServicesBackend_couldNotOpen(openError));
+        }
+        return JdbcApply.run(connection.getJDBCConnection(), spec.engine(), table, statements,
+                writtenForBackslashEscapes, cancelHook).outcome();
+    }
+
+    /**
      * Runs the console SQL through the shared connection — statement
      * splitting, error-and-continue, row limits and truncation exactly
      * as {@link DbClient#runScript} (both delegate to

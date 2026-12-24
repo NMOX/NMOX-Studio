@@ -1,0 +1,113 @@
+package org.nmox.studio.dbstudio.engine;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.Arrays;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * {@link JdbcCore#driverSaysInTransaction}: how Apply learns that someone
+ * typed {@code BEGIN} into a console, which JDBC's own
+ * {@code getAutoCommit()} does not show.
+ *
+ * <p>The two drivers are asked by method NAME, so a driver release that
+ * renames one would turn the question into a silent "no" and Apply would
+ * go back to committing a typed transaction along with its own. The first
+ * two tests read the names off the jars this build ships, so that release
+ * fails here instead. The rest hold the decision against connections
+ * shaped like each driver's.
+ */
+public class DriverTransactionStateTest {
+
+    /** pgJDBC's shape: the state the server reported with its last answer. */
+    public interface PgShaped extends Connection {
+        Object getTransactionState();
+    }
+
+    /** MariaDB Connector/J's shape: a context that holds the protocol's status bits. */
+    public interface MariaShaped extends Connection {
+        Object getContext();
+    }
+
+    /** What {@code getContext()} hands back there. */
+    public record Context(int getServerStatus) {
+    }
+
+    static Connection pgShaped(Connection real, String state) {
+        return shaped(real, PgShaped.class, "getTransactionState", new Object() {
+            @Override
+            public String toString() {
+                return state;
+            }
+        });
+    }
+
+    static Connection mariaShaped(Connection real, int serverStatus) {
+        return shaped(real, MariaShaped.class, "getContext", new Context(serverStatus));
+    }
+
+    private static Connection shaped(Connection real, Class<? extends Connection> shape, String extra, Object answer) {
+        return (Connection) Proxy.newProxyInstance(DriverTransactionStateTest.class.getClassLoader(),
+                new Class<?>[]{shape}, (proxy, method, args) ->
+                        method.getName().equals(extra) ? answer : JdbcApplyTest.invoke(real, method, args));
+    }
+
+    @Test
+    @DisplayName("the shipped pgJDBC still answers getTransactionState() with an IDLE that means outside a transaction")
+    void theShippedPostgresDriverHasTheName() throws Exception {
+        Method state = Class.forName("org.postgresql.jdbc.PgConnection").getMethod("getTransactionState");
+
+        assertThat(state.getReturnType().isEnum()).isTrue();
+        assertThat(Arrays.stream(state.getReturnType().getEnumConstants()).map(Object::toString))
+                .containsExactlyInAnyOrder("IDLE", "OPEN", "FAILED");
+    }
+
+    @Test
+    @DisplayName("the shipped MariaDB Connector/J still answers getContext().getServerStatus(), and bit 1 is still in-transaction")
+    void theShippedMariaDbDriverHasTheNames() throws Exception {
+        Method context = Class.forName("org.mariadb.jdbc.Connection").getMethod("getContext");
+        Method status = context.getReturnType().getMethod("getServerStatus");
+
+        assertThat(status.getReturnType()).isEqualTo(int.class);
+        assertThat(Class.forName("org.mariadb.jdbc.util.constants.ServerStatus").getField("IN_TRANSACTION").getInt(null))
+                .isEqualTo(JdbcCore.SERVER_STATUS_IN_TRANSACTION);
+    }
+
+    @Test
+    @DisplayName("a pgJDBC-shaped connection is inside a transaction whenever its state is not IDLE, a failed one included")
+    void postgresStateIsRead(@TempDir Path dir) throws SQLException {
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
+            assertThat(JdbcCore.driverSaysInTransaction(pgShaped(real, "IDLE"))).isFalse();
+            assertThat(JdbcCore.driverSaysInTransaction(pgShaped(real, "OPEN"))).isTrue();
+            assertThat(JdbcCore.driverSaysInTransaction(pgShaped(real, "FAILED"))).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a MariaDB-shaped connection is inside a transaction when the status carries bit 1, whatever else it carries")
+    void mariaDbStatusBitIsRead(@TempDir Path dir) throws SQLException {
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
+            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 2))).as("autocommit, idle").isFalse();
+            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 3))).as("autocommit, in a transaction").isTrue();
+            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 1))).isTrue();
+            assertThat(JdbcCore.driverSaysInTransaction(mariaShaped(real, 512 | 2))).as("NO_BACKSLASH_ESCAPES is not it")
+                    .isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("a driver that says neither is not known to be inside a transaction")
+    void aSilentDriverIsNotKnown(@TempDir Path dir) throws SQLException {
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("state.db"))) {
+            assertThat(JdbcCore.driverSaysInTransaction(real)).isFalse();
+        }
+    }
+}

@@ -46,7 +46,8 @@ public final class EditSession {
     private final List<ColumnInfo> columns;
     private final List<String> columnNames;
     private final List<List<String>> originalRows;
-    private final boolean backslashEscapes;
+    /** How the statements' literals are written; Apply changes it when the session's mode has crossed. */
+    private volatile boolean backslashEscapes;
     private final Map<Cell, String> edits = new HashMap<>();
 
     /**
@@ -171,6 +172,29 @@ public final class EditSession {
                 .map(rowEdits -> UpdateBuilder.update(engine, table, columns, columnNames,
                         originalRows.get(rowEdits.getKey()), rowEdits.getValue(), backslashEscapes))
                 .toList();
+    }
+
+    /**
+     * Apply: runs the statements the user was shown, under the backend's
+     * rule that each changes exactly one row or nothing is changed
+     * ({@link DbBackend#applyEdits}).
+     *
+     * <p>{@code shown} is what {@link #statements} returned for the
+     * preview; this never builds statements of its own, so what was shown
+     * is what runs. When the backend answers
+     * {@link ApplyOutcome.State#REWRITE_NEEDED} (a MySQL or MariaDB session
+     * that stopped reading a backslash as an escape after the grid was
+     * armed), nothing ran, the edits stay, and this session from now on
+     * writes its literals with no backslash in them: the next call to
+     * {@link #statements}, which is the next preview, shows the statements
+     * as they will run. Off the EDT, like every backend call.
+     */
+    public ApplyOutcome applyTo(DbBackend backend, List<String> shown) {
+        ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes);
+        if (outcome.state() == ApplyOutcome.State.REWRITE_NEEDED) {
+            backslashEscapes = false;
+        }
+        return outcome;
     }
 
     private String originalText(int row, int column) {

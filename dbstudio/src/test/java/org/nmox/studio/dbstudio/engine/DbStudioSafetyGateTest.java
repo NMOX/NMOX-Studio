@@ -56,21 +56,50 @@ class DbStudioSafetyGateTest {
     @Test
     @DisplayName("Apply treats a 0-row UPDATE as a failure, not a silent success")
     void applyGuardsZeroRowCount() throws Exception {
+        // 3.14: the count is judged in the engine, where a real database tests
+        // it (JdbcApplyTest.zeroRowsIsARefusal and its siblings). What is left
+        // to hold here is the window's wiring, which no test can click: the
+        // Apply gesture hands its statements to the rule and to nothing else.
         String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
-        int m = src.indexOf("for (String statement : statements) {");
-        assertThat(m).as("the apply loop exists").isPositive();
-        String loop = src.substring(m, src.indexOf("applied++;", m) + 20);
-        assertThat(loop)
-                .as("a 0-row match aborts with an honest message before counting applied")
-                .contains("first.updateCount() == 0")
-                .contains("Bundle.DbStudioTopComponent_zeroRowsMatched()");
+        int m = src.indexOf("private void applyEdits(");
+        assertThat(m).as("the Apply gesture exists").isPositive();
+        String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
+        String beforeTheReload = gesture.substring(0, gesture.indexOf("// fresh truth"));
+        assertThat(beforeTheReload)
+                .as("the statements the preview showed go to the exactly-one-row rule")
+                .contains("ApplyPreviewDialog.confirm(statements,")
+                .contains("session.applyTo(backend, statements)");
+        assertThat(beforeTheReload)
+                .as("and never to the console path, which commits each statement whatever its count")
+                .doesNotContain("runConsole(");
         java.util.Properties english = new java.util.Properties();
         try (java.io.InputStream in = java.nio.file.Files.newInputStream(
-                Path.of("target/classes/org/nmox/studio/dbstudio/ui/Bundle.properties"))) {
+                Path.of("target/classes/org/nmox/studio/dbstudio/engine/Bundle.properties"))) {
             english.load(in);
         }
-        assertThat(english.getProperty("DbStudioTopComponent_zeroRowsMatched", ""))
+        assertThat(english.getProperty("JdbcApply_zeroRows", ""))
                 .as("and the message is honest about what happened")
-                .contains("0 rows matched");
+                .contains("matched 0 rows");
+        assertThat(english.getProperty("JdbcApply_manyRows", ""))
+                .as("as is the one for more than one row")
+                .contains("would have changed").contains("exactly one");
+    }
+
+    @Test
+    @DisplayName("Only JdbcApply commits, rolls back or touches autocommit: a transaction has one owner")
+    void oneClassEndsTransactions() throws Exception {
+        // the engine package is the only one that holds a java.sql.Connection
+        try (java.util.stream.Stream<Path> sources = Files.walk(
+                Path.of("src/main/java/org/nmox/studio/dbstudio/engine"))) {
+            for (Path source : sources.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String name = source.getFileName().toString();
+                String text = Files.readString(source, StandardCharsets.UTF_8);
+                if (!name.equals("JdbcApply.java")) {
+                    assertThat(text).as("%s leaves commit, rollback and autocommit to JdbcApply", name)
+                            .doesNotContain(".commit()").doesNotContain(".rollback()")
+                            .doesNotContain(".setAutoCommit(");
+                }
+            }
+        }
     }
 }

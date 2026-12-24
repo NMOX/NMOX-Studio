@@ -18,7 +18,11 @@ import org.openide.util.NbBundle.Messages;
  * The modal "here is exactly what Apply will run" preview: the UPDATE
  * statements verbatim in a read-only monospaced area, a one-line
  * summary, and Apply/Cancel. Nothing executes unless the user chooses
- * Apply — the SQL shown is the SQL run, no rewriting in between.
+ * Apply — the SQL shown is the SQL run, no rewriting in between. When a
+ * session's backslash mode has moved since the grid was armed, Apply
+ * runs nothing and the NEXT preview shows the statements rewritten
+ * ({@code EditSession.applyTo}); they are never rewritten behind this
+ * dialog.
  *
  * <p>Thin by design (JaCoCo-excluded as a *Dialog): the statements
  * were built and validated by the tested {@code EditSession}/
@@ -30,7 +34,8 @@ import org.openide.util.NbBundle.Messages;
     // digits where the old concatenation printed them bare.
     "ApplyPreviewDialog_summary={0,choice,0#{0,number,0} UPDATE statements|1#{0,number,0} UPDATE statement|1<{0,number,0} UPDATE statements} \u00b7 {1,choice,0#{1,number,0} rows|1#{1,number,0} row|1<{1,number,0} rows} of {2}",
     "ApplyPreviewDialog_sqlA11y=SQL to apply",
-    "ApplyPreviewDialog_note=<html><small>Statements run in order; on the first failure the rest stay unrun and your edits are kept.</small></html>",
+    // 3.14: what Apply promises, said before it runs (JdbcApply holds it)
+    "ApplyPreviewDialog_note=<html><small>The statements run as one transaction. If any of them fails, or would change anything other than exactly one row, none of them is kept and your edits stay in the grid.</small></html>",
     "ApplyPreviewDialog_apply=Apply",
     "ApplyPreviewDialog_title=Apply Edits"
 })

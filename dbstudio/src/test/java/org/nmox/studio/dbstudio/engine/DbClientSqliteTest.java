@@ -327,6 +327,112 @@ class DbClientSqliteTest {
         assertThat(results.get(0).error()).startsWith("Could not open connection:");
     }
 
+    // ---- Apply: exactly one row, or nothing changed (ledger 146) ----
+
+    private static List<List<String>> rows(DbClient client, String select) {
+        QueryResult r = client.runScript(select, 100).get(0);
+        assertThat(r.error()).as(select).isNull();
+        return r.rows();
+    }
+
+    @Test
+    @DisplayName("Apply, end to end: the gate arms the grid, one cell is edited, and exactly that row is committed")
+    void applyEditsOneRowThroughTheGate(@TempDir Path dir) {
+        Path file = dir.resolve("apply.db");
+        try (DbClient client = new DbClient(sqliteSpec(file), null)) {
+            client.runScript("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);"
+                    + " INSERT INTO users VALUES (1, 'ada'), (2, 'grace');", 10);
+            QueryResult grid = client.runScript("SELECT * FROM users ORDER BY id;", 10).get(0);
+            EditGate.Decision decision = EditGate.decide(DbEngine.SQLITE, DbEngine.Kind.SQL, grid,
+                    client.listTables(), client::columns, client::backslashEscapes);
+            assertThat(decision.reason()).isNull();
+            decision.session().edit(0, 1, "lovelace");
+            List<String> shown = decision.session().statements(DbEngine.SQLITE);
+            assertThat(shown).containsExactly("UPDATE \"users\" SET \"name\" = 'lovelace' WHERE \"id\" = 1;");
+
+            ApplyOutcome outcome = decision.session().applyTo(client, shown);
+
+            assertThat(outcome).isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            try (DbClient other = new DbClient(sqliteSpec(file), null)) {
+                assertThat(rows(other, "SELECT id, name FROM users ORDER BY id;"))
+                        .as("a second connection reads the committed edit")
+                        .containsExactly(List.of("1", "lovelace"), List.of("2", "grace"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Apply refuses a statement that would change two rows: both rows stand, the words say so, and the client is usable")
+    void applyRefusesTwoRows(@TempDir Path dir) {
+        Path file = dir.resolve("apply.db");
+        try (DbClient client = new DbClient(sqliteSpec(file), null)) {
+            // the shape 3.13.4 measured: a statement armed with a key that is not this table's key
+            client.runScript("CREATE TABLE acct (code TEXT, id INTEGER, body TEXT);"
+                    + " INSERT INTO acct VALUES ('a', 1, 'other a'), ('b', 1, 'other b');", 10);
+            TableInfo acct = new TableInfo("", "", "acct", "TABLE");
+
+            ApplyOutcome outcome = client.applyEdits(acct,
+                    List.of("UPDATE \"acct\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;"), true);
+
+            assertThat(outcome.applied()).isFalse();
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(outcome.message()).isEqualTo("Statement 1 of 1 would have changed 2 rows. An edit may"
+                    + " change exactly one. Nothing was changed: the transaction was rolled back.");
+            assertThat(rows(client, "SELECT code, body FROM acct ORDER BY code;"))
+                    .containsExactly(List.of("a", "other a"), List.of("b", "other b"));
+            try (DbClient other = new DbClient(sqliteSpec(file), null)) {
+                assertThat(rows(other, "SELECT code, body FROM acct ORDER BY code;"))
+                        .as("and a second connection reads both rows as they were")
+                        .containsExactly(List.of("a", "other a"), List.of("b", "other b"));
+                assertThat(other.runScript("UPDATE acct SET body = 'theirs' WHERE code = 'b';", 10).get(0).error())
+                        .as("the first client holds no transaction: another connection can write").isNull();
+            }
+            assertThat(client.isOpen()).isTrue();
+            assertThat(client.applyEdits(acct,
+                    List.of("UPDATE \"acct\" SET \"body\" = 'EDITED' WHERE \"code\" = 'a';"), true).applied())
+                    .as("and the same client applies the next, good, edit").isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("Apply after a BEGIN typed into the console runs nothing, and the typed transaction is still the user's to end")
+    void applyInsideATypedTransactionIsRefused(@TempDir Path dir) {
+        try (DbClient client = new DbClient(sqliteSpec(dir.resolve("apply.db")), null)) {
+            client.runScript("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);"
+                    + " INSERT INTO users VALUES (1, 'ada');"
+                    + " BEGIN; UPDATE users SET name = 'typed' WHERE id = 1;", 10);
+
+            ApplyOutcome outcome = client.applyEdits(new TableInfo("", "", "users", "TABLE"),
+                    List.of("UPDATE \"users\" SET \"name\" = 'edited' WHERE \"id\" = 1;"), true);
+
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(outcome.message()).startsWith("This session is already inside a transaction")
+                    .contains("Nothing was run.");
+            assertThat(rows(client, "SELECT name FROM users;")).as("the typed work is still pending")
+                    .containsExactly(List.of("typed"));
+            assertThat(client.runScript("ROLLBACK;", 10).get(0).error())
+                    .as("and still open: Apply neither committed it nor rolled it back").isNull();
+            assertThat(rows(client, "SELECT name FROM users;")).containsExactly(List.of("ada"));
+        }
+    }
+
+    @Test
+    @DisplayName("Apply on a connection that will not open says so and runs nothing; a document backend has no Apply")
+    void applyWithoutAConnection(@TempDir Path dir) {
+        DbClient broken = new DbClient(sqliteSpec(dir.resolve("no/such/subdir/x.db")), null);
+        ApplyOutcome outcome = broken.applyEdits(new TableInfo("", "", "users", "TABLE"),
+                List.of("UPDATE \"users\" SET \"name\" = 'x' WHERE \"id\" = 1;"), true);
+        assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+        assertThat(outcome.message()).startsWith("Could not open connection:");
+
+        DbBackend mongo = DbBackend.create(new ConnectionSpec("m", "m", DbEngine.MONGODB,
+                "localhost", 27017, "db", "", ""), null);
+        assertThat(mongo.applyEdits(new TableInfo("", "", "c", "TABLE"), List.of("{}"), true))
+                .as("no in-grid edit exists for a document engine, and the default refuses")
+                .isEqualTo(ApplyOutcome.nothingChanged("Read-only \u2014 document engine"));
+        mongo.close();
+    }
+
     @Test
     @DisplayName("An empty or comment-only script executes nothing")
     void emptyScriptRunsNothing(@TempDir Path dir) {

@@ -314,18 +314,196 @@ final class JdbcCore {
      * is in no catalog. Any refusal reads as "no".
      */
     private static boolean isTemporaryNow(Connection connection, TableInfo table) {
+        return isTemporaryDdl(showCreateTable(connection, table));
+    }
+
+    /** The server's own DDL for a MySQL or MariaDB table; null when it would not say. */
+    private static String showCreateTable(Connection connection, TableInfo table) {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SHOW CREATE TABLE " + mySqlName(table))) {
-            return rs.next() && rs.getMetaData().getColumnCount() >= 2 && isTemporaryDdl(rs.getString(2));
+            return rs.next() && rs.getMetaData().getColumnCount() >= 2 ? rs.getString(2) : null;
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "SHOW CREATE TABLE refused for " + table.name(), e);
-            return false;
+            return null;
         }
     }
 
     /** True for the DDL both servers print for a temporary table. */
     static boolean isTemporaryDdl(String ddl) {
         return ddl != null && ddl.stripLeading().toUpperCase(Locale.ROOT).startsWith("CREATE TEMPORARY TABLE");
+    }
+
+    /** The table options line of the DDL both servers print: {@code ) ENGINE=InnoDB DEFAULT CHARSET=…}. */
+    private static final java.util.regex.Pattern DDL_ENGINE = java.util.regex.Pattern.compile(
+            "^\\)\\s*ENGINE\\s*=\\s*([A-Za-z0-9_]{1,64})", java.util.regex.Pattern.MULTILINE);
+
+    /**
+     * The storage engine a MySQL or MariaDB table's DDL names, or null
+     * when it names none. Only the line that closes the column list is
+     * read, so {@code ENGINE=} inside a column's comment, or the
+     * per-partition {@code ENGINE = …} both servers print further down,
+     * is not taken for the table's.
+     */
+    static String ddlEngine(String ddl) {
+        if (ddl == null) {
+            return null;
+        }
+        java.util.regex.Matcher m = DDL_ENGINE.matcher(ddl);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /**
+     * The name of the table's storage engine when the SERVER says that
+     * engine has no transactions (MyISAM, MEMORY, Aria, CSV, ARCHIVE …),
+     * else null: the engine is transactional, or the server would not say.
+     * A rollback does nothing to such a table, so Apply cannot promise
+     * that a refused statement changed nothing ({@link JdbcApply}).
+     *
+     * <p>The engine comes from the DDL {@link #isTemporaryNow} already
+     * reads, because a temporary table is in no catalog; whether it has
+     * transactions comes from {@code information_schema.ENGINES}, which
+     * both servers answer for every account. Two round trips, asked once
+     * per Apply, of MySQL and MariaDB only. Written from both servers'
+     * documentation; not yet run against either (3.14).
+     */
+    static String engineWithoutTransactions(Connection connection, TableInfo table) {
+        String engine = ddlEngine(showCreateTable(connection, table));
+        if (engine == null) {
+            return null;
+        }
+        try (java.sql.PreparedStatement ps = connection.prepareStatement(
+                "SELECT TRANSACTIONS FROM information_schema.ENGINES WHERE ENGINE = ?")) {
+            ps.setString(1, engine);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && "NO".equalsIgnoreCase(nz(rs.getString(1)).trim()) ? engine : null;
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "information_schema.ENGINES was not readable", e);
+            return null;
+        }
+    }
+
+    /** MySQL's and MariaDB's ER_WARNING_NOT_COMPLETE_ROLLBACK. */
+    private static final int NOT_COMPLETE_ROLLBACK = 1196;
+
+    /**
+     * The server's own words when the ROLLBACK just run left something
+     * behind ("Some non-transactional changed tables couldn't be rolled
+     * back", warning 1196 on MySQL and MariaDB), else null. The second net
+     * under {@link #engineWithoutTransactions}: that one reads the table
+     * before the statement, this one reads what the server said after the
+     * rollback, and it holds when the DDL could not be read. Call
+     * {@link Connection#clearWarnings()} before the rollback.
+     */
+    static String incompleteRollback(Connection connection) {
+        try {
+            int seen = 0;
+            for (java.sql.SQLWarning w = connection.getWarnings(); w != null && seen < 64;
+                    w = w.getNextWarning(), seen++) {
+                if (w.getErrorCode() == NOT_COMPLETE_ROLLBACK) {
+                    return message(w);
+                }
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.log(Level.FINE, "the warnings after a rollback were not readable", e);
+        }
+        return null;
+    }
+
+    /**
+     * Whether the DRIVER knows the session to be inside a transaction it
+     * was not asked for through JDBC: someone typed {@code BEGIN} or
+     * {@code START TRANSACTION} into a console. {@code getAutoCommit()}
+     * still answers true then, and a {@code commit()} or {@code rollback()}
+     * of Apply's own would end that person's transaction with it.
+     *
+     * <p>Two drivers say, each from what the server reported with its last
+     * answer, and each is asked by name so that a Services connection,
+     * whose driver lives in another class loader, answers the same way:
+     * pgJDBC's {@code getTransactionState()} is {@code IDLE} outside a
+     * transaction, and MariaDB Connector/J's
+     * {@code getContext().getServerStatus()} carries the protocol's
+     * in-transaction bit, for MariaDB and MySQL servers alike. A driver
+     * that says neither reads as "not known to be", which is what Oracle's
+     * own Connector/J is until someone runs it (ledger 146).
+     * {@code DriverTransactionStateTest} holds both names against the
+     * shipped jars.
+     */
+    static boolean driverSaysInTransaction(Connection connection) {
+        Object state = call(connection, "getTransactionState");
+        if (state != null) {
+            return !"IDLE".equals(state.toString());
+        }
+        Object context = call(connection, "getContext");
+        Object status = context == null ? null : call(context, "getServerStatus");
+        return status instanceof Number n && (n.intValue() & SERVER_STATUS_IN_TRANSACTION) != 0;
+    }
+
+    /** The MySQL protocol's SERVER_STATUS_IN_TRANS. */
+    static final int SERVER_STATUS_IN_TRANSACTION = 1;
+
+    /**
+     * A public no-argument method by name, or null when the object has
+     * none or it would not answer. Looked up on the public types the
+     * object's class implements, since a driver's own class can be one
+     * reflection may not open.
+     */
+    private static Object call(Object target, String method) {
+        java.util.ArrayDeque<Class<?>> pending = new java.util.ArrayDeque<>();
+        Set<Class<?>> seen = new HashSet<>();
+        pending.add(target.getClass());
+        while (!pending.isEmpty() && seen.size() < 256) {
+            Class<?> type = pending.poll();
+            if (!seen.add(type)) {
+                continue;
+            }
+            if (java.lang.reflect.Modifier.isPublic(type.getModifiers())) {
+                try {
+                    return type.getMethod(method).invoke(target);
+                } catch (NoSuchMethodException | IllegalAccessException e) {
+                    // not on this type, or declared by one that is closed; a wider one may have it
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    LOG.log(Level.FINE, method + " would not answer", e);
+                    return null;
+                }
+            }
+            if (type.getSuperclass() != null) {
+                pending.add(type.getSuperclass());
+            }
+            pending.addAll(List.of(type.getInterfaces()));
+        }
+        return null;
+    }
+
+    /** What one statement of an in-grid edit came back with. */
+    record EditRun(boolean answeredWithRows, int count, boolean more) {
+    }
+
+    /**
+     * Runs one statement of an in-grid edit for {@link JdbcApply}, here
+     * because this is the one class that hands SQL text to a driver (see
+     * the class comment), and reports all of what came back.
+     *
+     * <p>{@code execute} and {@code getUpdateCount}, never
+     * {@code executeUpdate}: measured on sqlite-jdbc 3.55 (3.14), an UPDATE
+     * of one row on a table whose trigger writes two audit rows answers 1
+     * to the first and 3 to the second, which counts what triggers did.
+     * {@code more} is true when the driver holds a second result: the text
+     * ran as more than one statement, which is how the value that closed
+     * its own quote ran a DELETE (3.13.3).
+     */
+    static EditRun executeEdit(Connection connection, String sql, CancelHook hook) throws SQLException {
+        try (Statement st = connection.createStatement()) {
+            hook.inFlight = st;
+            if (st.execute(sql)) {
+                return new EditRun(true, -1, false);
+            }
+            int count = st.getUpdateCount();
+            boolean more = st.getMoreResults() || st.getUpdateCount() != -1;
+            return new EditRun(false, count, more);
+        } finally {
+            hook.inFlight = null;
+        }
     }
 
     /** The columns a query on the name sees, from {@code SHOW COLUMNS}. */

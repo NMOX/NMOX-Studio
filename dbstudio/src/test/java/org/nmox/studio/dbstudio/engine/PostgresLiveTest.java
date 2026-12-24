@@ -167,13 +167,112 @@ class PostgresLiveTest {
         assertThat(decision.reason()).as(select).isNull();
         decision.session().edit(0, column, typed);
         List<String> statements = decision.session().statements(DbEngine.POSTGRES);
-        for (String sql : statements) {
-            System.out.println("[live] " + sql);
-            QueryResult ran = client.runConsole(sql, 10).get(0);
-            assertThat(ran.error()).as(sql).isNull();
-            assertThat(ran.updateCount()).as("one cell edited, one row written: %s", sql).isEqualTo(1);
-        }
+        statements.forEach(sql -> System.out.println("[live] " + sql));
+        assertThat(decision.session().applyTo(client, statements))
+                .as("one cell edited, one row written and committed: %s", statements)
+                .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
         return statements;
+    }
+
+    private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
+
+    /**
+     * Ledger 146's second paragraph, closed in 3.14: "exactly one row or
+     * roll back". The statement shapes are the measured ones. A key that
+     * is not the table's own is what every wrong-table edit of 3.13.4
+     * came to. The plain-literal statement is the one 3.13.3 measured
+     * with {@code standard_conforming_strings} off: it ran as an UPDATE
+     * without its WHERE and then a DELETE. WRITTEN FOR 3.14 AND NOT YET
+     * RUN against a server when it was committed; the rule itself is run
+     * for real against SQLite in {@code JdbcApplyTest}.
+     */
+    @Test
+    @DisplayName("live: a statement that would change two rows, or that reads as two statements, is refused and nothing is changed")
+    void aStatementThatWouldChangeTwoRowsChangesNone() {
+        try (DbClient client = client(); DbClient other = client()) {
+            assertThat(client.open()).isNull();
+            assertThat(other.open()).isNull();
+            run(client, "CREATE TABLE nmox_live.loose (code text, id int, body text);"
+                    + " INSERT INTO nmox_live.loose VALUES ('a', 1, 'loose a'), ('b', 1, 'loose b');");
+            TableInfo loose = new TableInfo("", "nmox_live", "loose", "TABLE");
+            String twoRows = "UPDATE \"nmox_live\".\"loose\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;";
+            String good = "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;";
+            List<List<String>> looseSeeded = List.of(List.of("a", "loose a"), List.of("b", "loose b"));
+            List<List<String>> plainSeeded = List.of(List.of("1", "one"), List.of("2", "two"));
+
+            ApplyOutcome outcome = client.applyEdits(loose, List.of(twoRows), true);
+
+            System.out.println("[live] " + outcome);
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
+                    + " An edit may change exactly one. " + ROLLED_BACK));
+            assertThat(rows(client, "SELECT code, body FROM nmox_live.loose ORDER BY code;")).isEqualTo(looseSeeded);
+            assertThat(rows(other, "SELECT code, body FROM nmox_live.loose ORDER BY code;"))
+                    .as("a second session reads both rows as they were").isEqualTo(looseSeeded);
+            run(other, "SET lock_timeout = '2s'; UPDATE nmox_live.loose SET body = 'loose b' WHERE code = 'b';");
+
+            // all or nothing, and a statement the server rejects ends the batch the same way
+            assertThat(client.applyEdits(loose, List.of(good, twoRows), true)).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Statement 2 of 2 would have changed 2 rows. An edit may change exactly one. " + ROLLED_BACK));
+            ApplyOutcome rejected = client.applyEdits(loose, List.of(good,
+                    "UPDATE \"nmox_live\".\"plain\" SET \"id\" = 2 WHERE \"id\" = 1;"), true);
+            System.out.println("[live] " + rejected);
+            assertThat(rejected.message()).startsWith("Statement 2 of 2 failed: ").endsWith(ROLLED_BACK);
+            assertThat(client.applyEdits(loose, List.of(
+                    "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 99;"), true).message())
+                    .startsWith("Statement 1 of 1 matched 0 rows").endsWith(ROLLED_BACK);
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(plainSeeded);
+
+            // 3.13.3's statement, as it was written before that release's fix
+            run(client, "SET standard_conforming_strings = off;");
+            ApplyOutcome brokeOut = client.applyEdits(new TableInfo("", "nmox_live", "plain", "TABLE"), List.of(
+                    "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'x\\''; DELETE FROM nmox_live.plain WHERE id = 2; --'"
+                    + " WHERE \"id\" = 1;"), true);
+            System.out.println("[live] " + brokeOut);
+            assertThat(brokeOut.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .as("neither the UPDATE that lost its WHERE nor the DELETE is kept").isEqualTo(plainSeeded);
+
+            assertThat(client.applyEdits(loose, List.of(good), true).applied())
+                    .as("and the same connection applies a good edit afterwards").isTrue();
+            assertThat(rows(other, "SELECT body FROM nmox_live.plain WHERE id = 1;")).containsExactly(List.of("EDITED"));
+        }
+    }
+
+    /**
+     * Apply commits or rolls back its own transaction, so it must not find
+     * itself inside a {@code BEGIN} someone typed. pgJDBC knows the
+     * session's state from the server's last answer. NOT YET RUN (3.14).
+     */
+    @Test
+    @DisplayName("live: inside a typed BEGIN, Apply runs nothing and the typed transaction is still the user's to end")
+    void aTypedTransactionIsNotApplysToEnd() {
+        try (DbClient client = client(); DbClient other = client()) {
+            assertThat(client.open()).isNull();
+            assertThat(other.open()).isNull();
+            TableInfo plain = new TableInfo("", "nmox_live", "plain", "TABLE");
+            List<String> edit = List.of("UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;");
+            List<List<String>> seeded = List.of(List.of("1", "one"), List.of("2", "two"));
+            run(client, "BEGIN; UPDATE nmox_live.plain SET body = 'typed' WHERE id = 2;");
+
+            ApplyOutcome outcome = client.applyEdits(plain, edit, true);
+
+            System.out.println("[live] " + outcome);
+            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(outcome.message()).startsWith("This session is already inside a transaction");
+            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                    .as("the typed work was not committed, and the edit did not run").isEqualTo(seeded);
+            assertThat(rows(client, "SELECT body FROM nmox_live.plain WHERE id = 2;"))
+                    .as("and not rolled back").containsExactly(List.of("typed"));
+            run(client, "ROLLBACK;");
+            assertThat(rows(client, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(seeded);
+
+            // a transaction that has failed is still open, and still not Apply's
+            client.runConsole("BEGIN; SELECT 1/0;", 10);
+            assertThat(client.applyEdits(plain, edit, true).message())
+                    .startsWith("This session is already inside a transaction");
+            run(client, "ROLLBACK;");
+            assertThat(client.applyEdits(plain, edit, true).applied()).as("and afterwards Apply goes through").isTrue();
+        }
     }
 
     /**
@@ -332,9 +431,26 @@ class PostgresLiveTest {
             List<String> statements = decision.session().statements(DbEngine.POSTGRES);
             assertThat(statements).containsExactly(
                     "UPDATE \"nmox_live\".\"plain\" SET \"body\" = E'C:\\\\services' WHERE \"id\" = 1;");
-            assertThat(backend.runConsole(statements.get(0), 10).get(0).updateCount()).isEqualTo(1);
+            // 3.14, NOT YET RUN: Apply's transaction on the connection the whole IDE shares.
+            // If the platform hands this connection over with autocommit off, the first
+            // assertion fails with "already inside a transaction", and that is the finding.
+            assertThat(dbconn.getJDBCConnection().getAutoCommit()).as("the explorer's connection is in autocommit").isTrue();
+            assertThat(decision.session().applyTo(backend, statements))
+                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
             assertThat(backend.runConsole("SELECT id, body FROM nmox_live.plain ORDER BY id;", 10).get(0).rows())
                     .containsExactly(List.of("1", "C:\\services"), List.of("2", "two"));
+            assertThat(dbconn.getJDBCConnection().getAutoCommit()).as("and is handed back in autocommit").isTrue();
+
+            assertThat(backend.runConsole("CREATE TABLE nmox_live.loose (id int, body text);"
+                    + " INSERT INTO nmox_live.loose VALUES (1, 'a'), (1, 'b');", 10))
+                    .allSatisfy(r -> assertThat(r.error()).isNull());
+            ApplyOutcome twoRows = backend.applyEdits(new TableInfo("", "nmox_live", "loose", "TABLE"),
+                    List.of("UPDATE \"nmox_live\".\"loose\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;"), true);
+            assertThat(twoRows).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
+                    + " An edit may change exactly one. " + ROLLED_BACK));
+            assertThat(backend.runConsole("SELECT body FROM nmox_live.loose ORDER BY body;", 10).get(0).rows())
+                    .containsExactly(List.of("a"), List.of("b"));
+            assertThat(dbconn.getJDBCConnection().getAutoCommit()).isTrue();
 
             QueryResult totals = backend.runConsole("SELECT * FROM nmox_live.plain_totals;", 10).get(0);
             assertThat(EditGate.decide(backend.spec().engine(), backend.kind(), totals,
