@@ -50,6 +50,7 @@ class RackAtRestNoticeTest {
     private Predicate<File> trustedBefore;
     private Predicate<File> gitBefore;
     private Function<File, List<String>> alsoBefore;
+    private Predicate<File> homeBefore;
     private RackTrustNotice.Notice noticeBefore;
 
     private final RackTrustNotice.Notice recorder = (folder, off, waiting, click) -> {
@@ -68,6 +69,7 @@ class RackAtRestNoticeTest {
         gitBefore = RackTrustNotice.gitNoticeCovers;
         alsoBefore = RackTrustNotice.alsoWaiting;
         noticeBefore = RackService.atRestNotice;
+        homeBefore = RackTrustNotice.ownHome;
         RackTrustNotice.gitNoticeCovers = folder -> false;
         RackTrustNotice.alsoWaiting = folder -> {
             lookedIn.add(folder);
@@ -81,6 +83,7 @@ class RackAtRestNoticeTest {
         RackService.trusted = trustedBefore;
         RackTrustNotice.gitNoticeCovers = gitBefore;
         RackTrustNotice.alsoWaiting = alsoBefore;
+        RackTrustNotice.ownHome = homeBefore;
         RackService.atRestNotice = noticeBefore;
         System.clearProperty("nmox.shots.dir");
         TrustNotices.forgetForTest();
@@ -135,6 +138,21 @@ class RackAtRestNoticeTest {
         assertThat(announce(repo, 3)).isFalse();
         assertThat(shown).isEmpty();
         assertThat(TrustNotices.firstFor(repo)).as("git's notice can still be the first for this folder").isTrue();
+    }
+
+    @Test
+    @DisplayName("the home folder is never offered for trust: a yes there would cover every clone beneath it")
+    void homeIsNeverOffered() throws Exception {
+        File home = Files.createDirectory(tmp.resolve("home")).toFile();
+        File below = Files.createDirectory(home.toPath().resolve("download")).toFile();
+        RackTrustNotice.ownHome = folder -> folder.equals(home);
+
+        assertThat(announce(home, 2)).isFalse();
+        assertThat(shown).isEmpty();
+        assertThat(announce(below, 2)).as("a folder beneath home is an ordinary folder").isTrue();
+
+        assertThat(homeBefore.test(new File(System.getProperty("user.home")))).as("production reads the real home").isTrue();
+        assertThat(homeBefore.test(below)).isFalse();
     }
 
     @Test

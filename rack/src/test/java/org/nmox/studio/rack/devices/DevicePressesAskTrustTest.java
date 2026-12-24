@@ -135,6 +135,26 @@ class DevicePressesAskTrustTest {
         protected void onFinished(int code) {
             finished.countDown();
         }
+
+        void sequence(File dir) {
+            launchSequence(List.of(new Step(List.of("echo", "one"), dir), new Step(List.of("echo", "two"), dir)));
+        }
+    }
+
+    @Test
+    @DisplayName("a sequence asks before its first step, not once per step as each is refused")
+    void aSequenceAsksBeforeItsFirstStep() throws Exception {
+        Path dir = Files.createDirectory(tmp.resolve("plain"));
+        NoManifestEcho device = new NoManifestEcho();
+        aimed(dir).addDevice(device);
+
+        device.sequence(dir.toFile());
+        flushEdt();
+
+        assertThat(asked).containsExactly(dir.toFile());
+        assertThat(device.statusLcd.getText()).as("a refusal, not '1/2 echo one' and a failed step")
+                .isEqualTo(RackDevice.UNTRUSTED);
+        assertThat(device.finished.await(400, TimeUnit.MILLISECONDS)).isFalse();
     }
 
     @Test

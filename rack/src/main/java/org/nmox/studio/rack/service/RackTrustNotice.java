@@ -30,7 +30,8 @@ import org.openide.util.NbBundle;
  * for the folder ({@link TrustWaiters}), whose own notice is not shown
  * once this one has been. It is never shown where git's notice covers the
  * folder (a repository that waits for trust: that notice is the folder's
- * one notice, and its grant covers the rack), and never in a
+ * one notice, and its grant covers the rack), never for the home folder
+ * itself (a yes there trusts every clone beneath it), and never in a
  * documentation run, whose pictures show the product and not this
  * machine's trust store.
  *
@@ -71,6 +72,9 @@ final class RackTrustNotice {
     static volatile Predicate<File> gitNoticeCovers =
             folder -> GitFacts.repoRoot(folder) != null && !WorkspaceTrust.gitMayRun(folder);
 
+    /** Whether the folder is the person's home folder or one above it. Tests replace it. */
+    static volatile Predicate<File> ownHome = WorkspaceTrust::isHomeOrAbove;
+
     /** What else waits in the folder: the editor's answer, through {@link TrustWaiters}. Tests replace it. */
     static volatile Function<File, List<String>> alsoWaiting = folder -> TrustWaiters.all(folder);
 
@@ -88,6 +92,10 @@ final class RackTrustNotice {
             return false;
         }
         if (trusted.test(folder) || gitNoticeCovers.test(folder)) {
+            return false;
+        }
+        // never an offer to trust the home folder: a yes covers every clone beneath it
+        if (ownHome.test(folder)) {
             return false;
         }
         if (!TrustNotices.firstFor(folder)) {
