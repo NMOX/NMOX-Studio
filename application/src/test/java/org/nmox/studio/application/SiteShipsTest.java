@@ -470,6 +470,43 @@ class SiteShipsTest {
     }
 
     /**
+     * What the token law cannot see: a sentence with no numeral and no name
+     * in it. The abridged catalogs had neither "A failing test can trigger
+     * its own explanation." nor "A green build can gate a ship.", and no
+     * token would have said so. A translation may split a sentence and may
+     * not lose one, so it ends at least as many as its English value does.
+     * (It may still say less inside a sentence; that is read, not gated.)
+     */
+    @Test
+    @DisplayName("a translation ends no fewer sentences than its English value")
+    void aTranslationSaysNoFewerSentences() throws Exception {
+        JSONObject english = new JSONObject(source("locales/en.json"));
+        List<String> shorter = new java.util.ArrayList<>();
+        int sentences = 0;
+        for (String locale : locales()) {
+            JSONObject catalog = new JSONObject(source("locales/" + locale + ".json"));
+            for (String key : new java.util.TreeSet<>(english.keySet())) {
+                long wanted = SENTENCE_END.matcher(english.getString(key)).results().count();
+                long said = SENTENCE_END.matcher(catalog.getString(key)).results().count();
+                sentences += locale.equals("en") ? (int) wanted : 0;
+                if (said < wanted) {
+                    shorter.add(locale + " " + key + " ends " + said + " of " + wanted + ": " + catalog.getString(key));
+                }
+            }
+        }
+        assertThat(sentences).as("sentences the English catalog ends: the law has something to hold").isGreaterThan(30);
+        assertThat(shorter).as("a translation that ends fewer sentences than its English value").isEmpty();
+    }
+
+    /**
+     * Where a sentence ends: a full-width mark anywhere, or a full stop,
+     * question mark, exclamation mark, danda or Arabic question mark before
+     * a space, a closing quote or the end. The dot in 2.0 ends nothing.
+     */
+    private static final Pattern SENTENCE_END =
+            Pattern.compile("[\u3002\uff01\uff1f]|[.!?\u0964\u061f](?=$|\\s|[\u201d\u00bb\"\uff09)])");
+
+    /**
      * The captions were written before the product had its translated
      * names, so the Spanish page showed "El Task Board" above a picture
      * whose alt said "Tablero de tareas", and the German one a board the
