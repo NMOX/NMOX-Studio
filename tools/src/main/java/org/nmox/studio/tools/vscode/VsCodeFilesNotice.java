@@ -122,7 +122,50 @@ public final class VsCodeFilesNotice implements Runnable {
         }
         shown.put(key, dir.getAbsolutePath());
         sink.tell(title(dir),
-                detail(found, Utilities.isMac()), found.extensions() > 0 ? dir : null);
+                withKeymapOffer(detail(found, Utilities.isMac())), found.extensions() > 0 ? dir : null);
+    }
+
+    /** The preference that records the keymap was told about; a seam so a test never touches the user's. */
+    static volatile Supplier<Preferences> keymapStore = () -> NbPreferences.forModule(VsCodeFilesNotice.class);
+
+    static final String KEYMAP_OFFERED = "vscodeKeymapOffered";
+
+    /**
+     * Whether there is a VS Code keymap to tell about: the profile is
+     * installed, its menu row exists, and it is not the profile in use.
+     * Read from the configuration filesystem the way the ui module's
+     * {@code KeymapProfiles} reads it, with no dependency on that module.
+     */
+    static volatile java.util.function.BooleanSupplier keymapToOffer = () -> {
+        org.openide.filesystems.FileObject keymaps = org.openide.filesystems.FileUtil.getConfigFile("Keymaps");
+        return keymaps != null && keymaps.getFileObject("VSCode") != null
+                && !"VSCode".equals(keymaps.getAttribute("currentKeymap"))
+                && org.openide.filesystems.FileUtil.getConfigFile(
+                        "Menu/Tools/org-nmox-studio-ui-keymap-UseVsCodeKeymapAction.shadow") != null;
+    };
+
+    /**
+     * The balloon's sentences with, the first time only, one more: where
+     * the VS Code keymap is. A repository with a {@code .vscode} folder
+     * was probably worked on in VS Code, and this is the one moment the
+     * product knows that; the keymap had no other mention outside the
+     * Options dialog and a Quick Search title. Once for the person, not
+     * once per project: said again in every repository it would be
+     * nagging about a choice that is theirs. The sentence names the menu
+     * row and the click stays what it was, so nothing changes a keymap
+     * but the person choosing the row.
+     */
+    static String withKeymapOffer(String detail) {
+        if (!keymapToOffer.getAsBoolean()) {
+            return detail; // nothing to tell about; and not "told", so it is said when there is
+        }
+        Preferences told = keymapStore.get();
+        if (told.getBoolean(KEYMAP_OFFERED, false)) {
+            return detail;
+        }
+        told.putBoolean(KEYMAP_OFFERED, true);
+        String offer = NbBundle.getMessage(VsCodeFilesNotice.class, "VsCodeFilesNotice_keymap");
+        return detail.isEmpty() ? offer : detail + ' ' + offer;
     }
 
     /**
