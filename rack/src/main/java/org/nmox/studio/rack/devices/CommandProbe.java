@@ -48,8 +48,12 @@ final class CommandProbe {
     /** The exit code of a probe that never ran: its folder is not trusted. No process answers this. */
     static final int NOT_TRUSTED = -2;
 
-    /** What a version read-out says while its probe waits for trust. */
-    static final String WAITS_FOR_TRUST = "trust to check";
+    /**
+     * What a version read-out says while its probe waits for trust. Short on
+     * purpose: the read-out shows about 24 characters, and "trust to check"
+     * after "vite 7.0.0 → " was cut to "trust to ch…" (seen in the walk).
+     */
+    static final String WAITS_FOR_TRUST = "needs trust";
 
     /** Whether a tool may be started in a folder without asking. Tests replace these. */
     static volatile Predicate<File> trusted = WorkspaceTrust::isTrusted;

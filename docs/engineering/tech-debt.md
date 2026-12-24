@@ -51,12 +51,29 @@ it did not run. The ranked product reading of the same list is
 
 **Seen and not seen.**
 - After the fix the three hostile fixtures left no marker in the
-  assembled app, and the log said the rack was mounted at rest. The
-  status-line sentence and the **trust to check** faceplate text were
-  **not seen on screen**; unit tests hold them.
+  assembled app. On the folded build, two of them were opened untrusted
+  and read on screen: the status line said "this folder is not trusted
+  yet, so nothing in its rack was started. Switches left off: 1. Press
+  one to start it.", TEMPO stood at HALT, the git device said WAITS FOR
+  TRUST, and the listener saw no request. The version read-out said
+  "vite 7.0.0 → trust to ch…", cut by its own width; the text is now
+  **needs trust**, which fits. The shorter text was **not seen on
+  screen**; a unit test holds it.
+- Seen in the same walk: Help ▸ Ask a Question… between Report a Problem…
+  and Keyboard Shortcuts…, Tools ▸ Use the VS Code Keymap, API Studio's
+  Environments… button, Project Studio in front after a folder is opened.
+  **Not pressed:** Ask a Question… (it opens a browser).
+- **Not seen:** F5 in any of its four states, the import report dialog,
+  the joined TypeScript and ESLint notice, the trust notice that names a
+  language (the fixture had git and no TypeScript of its own, and the
+  notice read "Git is waiting for a trusted workspace"), Run Focused Test
+  by its chord. A background walk cannot press F5, drive a file chooser
+  or select a row of the Notifications window. Unit tests and the
+  packaged keymap gates hold each.
+- Debug ▸ Continue has probably lost its F5 label in the default keymap,
+  since F5 now belongs to start-or-continue. Not looked at.
 - The Intel Mac sentence was run through the launcher with a stand-in
   for `file` and `uname`. **No Intel Mac was used.**
-- Help ▸ Ask a Question… was not pressed in the assembled app.
 
 **The front door.**
 - The README's first picture is an idle rack over a Grunt and jQuery

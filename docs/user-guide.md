@@ -2162,7 +2162,7 @@ keeps a chord in that profile too.
   were. The
   file is not changed, and pressing a switch asks the trust question
   like any other run. Devices that show "installed → latest" wait as
-  well, and say **trust to check** where the version would be, because
+  well, and say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the
   folder's own configuration first. Trust the folder once and all of it
   wakes up.

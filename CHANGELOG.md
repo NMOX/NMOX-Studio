@@ -61,7 +61,7 @@ to run on a machine that has none. Ours ran on a build server.*
   arguments were fixed and the folder was not.
   - Every device probe waits for Workspace Trust (`CommandProbe.mayRun`),
     and git is asked git's own question. A device that is waiting says
-    **trust to check** on its faceplate; GIT says **WAITS FOR TRUST**.
+    **needs trust** on its faceplate; GIT says **WAITS FOR TRUST**.
   - An untrusted folder's own rack mounts **at rest**: every switch that
     starts something by itself is left off, and the status line says how
     many (`RackShare.rested`, `RackService.asMountedHere`). The file is
@@ -213,6 +213,14 @@ to run on a machine that has none. Ours ran on a build server.*
 - Mutants by name, each caught by the test that exists for it: 57 in the
   launcher, funnel, trust, launch-folder, telemetry and Help work, and 33
   in the import work, nine of those run a second time by a second hand.
+- Walked in the assembled app, in two folders nobody had trusted: the
+  status line said the rack was not started and how many switches were
+  left off, the clock stood at HALT, the git device and the version
+  read-out said they wait, and a listener on the address the saved rack
+  would have called saw nothing. The walk found the read-out cut to
+  "trust to ch…"; it says **needs trust** now.
+- The released 3.13.4 installer was run on a Linux runner with every Java
+  removed and refused to start, as reported.
 - Not seen, not run and not fixed are in ledger 147.
 
 ## [3.13.4] - 2026-12-20

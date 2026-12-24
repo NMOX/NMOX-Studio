@@ -183,10 +183,10 @@ class CommandProbeTrustTest {
     void theReadOutSaysWhich() {
         File clone = tmp.resolve("clone").toFile();
         CommandProbe.trusted = dir -> false;
-        assertThat(CommandProbe.pending(clone)).isEqualTo("trust to check");
+        assertThat(CommandProbe.pending(clone)).isEqualTo("needs trust");
         CommandProbe.trusted = dir -> true;
         assertThat(CommandProbe.pending(clone)).isEqualTo("checking\u2026");
-        assertThat(CommandProbe.pending(null)).as("no folder: nothing is on its way").isEqualTo("trust to check");
+        assertThat(CommandProbe.pending(null)).as("no folder: nothing is on its way").isEqualTo("needs trust");
     }
 
     @Test
