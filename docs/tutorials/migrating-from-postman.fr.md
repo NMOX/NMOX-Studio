@@ -24,15 +24,14 @@ rapport d’import qui reste ouvert jusqu’à ce que vous le fermiez.
 n’est pas déjà fait : une minute, sous macOS, Windows ou Linux.
 
 Exportez votre collection depuis Postman : collection ▸ … ▸ Export ▸
-**Collection v2.1**. (Un export v1 est refusé avec la correction écrite
-noir sur blanc — réexportez en v2.1.) Les environnements s’exportent à
-part et s’importent par **Importer… ▸ Environnement Postman…** — les
-valeurs simples arrivent, l’environnement est sélectionné dès son arrivée,
-un import de même nom fusionne sans écraser ce que vous avez déjà défini,
-et les valeurs que Postman marque *secrètes* restent dehors avec une note
-qui désigne le champ Auth adossé au trousseau, parce que les
-environnements du Studio d’API vivent dans le `.nmoxapi.json`
-versionnable.
+**Collection v2.1**. (Un export v1 est refusé avec la correction écrite noir
+sur blanc — réexportez en v2.1.) Les environnements s’exportent à part et
+s’importent par **Importer… ▸ Environnement Postman…** — les valeurs simples
+arrivent, l’environnement est sélectionné dès son arrivée, un import de même
+nom fusionne sans écraser ce que vous avez déjà défini, et une valeur que
+Postman marque *secrète*, ou dont le nom ressemble à un identifiant, devient
+une variable secrète : sa valeur va dans le trousseau de votre système, et
+le `.nmoxapi.json` versionnable ne garde que son nom.
 
 ## Étapes
 
@@ -67,15 +66,17 @@ versionnable.
 
 5. **Regardez l’onglet Auth d’une requête qui avait un jeton bearer.** Le
    jeton est *là* — mais il est arrivé par le champ Auth adossé au
-   trousseau, pas par une ligne d’en-tête, que Postman l’ait gardé dans
-   son onglet Authorization ou dans un en-tête `Authorization: Bearer …`
-   ou `Basic …`. Ce jeton n’est pas dans `.nmoxapi.json`. Deux sortes
-   d’identifiants y sont encore, et le rapport nomme chacun : une clé
-   d’API, ou un en-tête `Authorization` d’un autre schéma, reste une
-   simple ligne ; et une variable est du texte en clair dans le fichier,
-   le rapport liste donc chaque variable dont le nom ressemble à un
-   identifiant (`api_key`, `authToken`). Lisez cette liste avant de
-   versionner le fichier.
+   trousseau, pas par une ligne d’en-tête, que Postman l’ait gardé dans son
+   onglet Authorization ou dans un en-tête `Authorization: Bearer …` ou
+   `Basic …`. Ce jeton n’est pas dans `.nmoxapi.json`. Une sorte
+   d’identifiant y est encore, et le rapport la nomme : une clé d’API, ou un
+   en-tête `Authorization` d’un autre schéma, reste une simple ligne. Une
+   variable dont le nom ressemble à un identifiant (`api_key`, `authToken`)
+   ne reste pas dans le fichier : elle devient une variable secrète, sa
+   valeur dans le trousseau et son nom seul dans `.nmoxapi.json`, et le
+   rapport les liste aussi. **Variables…** les montre masquées, avec une
+   case **Secrète** sur chaque ligne. Lisez le rapport avant de versionner
+   le fichier.
 
 6. **Regardez l’onglet Tests.** Les vérifications prédéfinies de
    Postman — le code de statut vaut N, le temps de réponse est inférieur
@@ -109,10 +110,10 @@ versionnable.
 
 - La migration tient dans un seul menu : curl / `.http` / OpenAPI /
   Postman / Insomnia / HAR en entrée, `.http` en sortie.
-- Un identifiant Bearer ou Basic va dans le trousseau dès l’import. Une
-  ligne de clé d’API et la valeur d’une variable sont dans
-  `.nmoxapi.json`, et le rapport d’import les nomme : à vous de décider
-  avant de versionner.
+- Un identifiant Bearer ou Basic va dans le trousseau dès l’import, tout
+  comme la valeur d’une variable dont le nom ressemble à un identifiant. Une
+  ligne de clé d’API est dans `.nmoxapi.json`, et le rapport d’import la
+  nomme : à vous de décider avant de versionner.
 - Refusé, et dit : les corps multipart form-data et de type fichier ;
   OAuth 2.0 et tout type d’authentification autre que Bearer, Basic et clé
   d’API ; tout script au-delà des vérifications prédéfinies. Les exemples

@@ -288,7 +288,7 @@ README 是在 GitHub 上读的，里面一个哪儿也去不了的链接，会�
 
 ### API 工作室（⌥⌘8）
 
-集合、请求、带 `{{变量}}` 的环境和测试，保存在 `.nmoxapi.json` 中 — 请求的 Bearer 或 Basic 凭据保存在钥匙串里，不在那个文件中；变量的值则在文件里。每个响应都会依据自己的响应头得到一个安全评分。可从 curl、`.http`、OpenAPI、Postman、Insomnia 和 HAR 导入；可导出为 `.http`，也可复制为 curl 或 `fetch`，变量都已解析好。
+集合、请求、带 `{{变量}}` 的环境和测试，保存在 `.nmoxapi.json` 中 — 请求的 Bearer 或 Basic 凭据保存在钥匙串里，不在那个文件中；变量的值则在文件里，除非你在“变量…”中为它勾选“机密”：这时它的值也保存在钥匙串里，文件只留名称，复制出的 curl 或 `fetch` 会原样保留 `{{name}}`。每个响应都会依据自己的响应头得到一个安全评分。可从 curl、`.http`、OpenAPI、Postman、Insomnia 和 HAR 导入；可导出为 `.http`，也可复制为 curl 或 `fetch`，变量都已解析好。
 
 ### 数据库工作室（⌥⌘7）
 

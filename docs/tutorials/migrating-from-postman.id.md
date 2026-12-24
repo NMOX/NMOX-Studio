@@ -21,14 +21,14 @@ yang tetap terbuka sampai Anda menutupnya.
 [Pasang NMOX Studio](../quickstart.id.md#1-install-one-minute) bila belum: satu
 menit, di macOS, Windows, atau Linux.
 
-Ekspor koleksi Anda dari Postman: collection ▸ … ▸ Export ▸
-**Collection v2.1**. (Ekspor v1 ditolak dengan perbaikannya dijelaskan —
-ekspor ulang sebagai v2.1.) Lingkungan diekspor terpisah dan diimpor lewat
-**Impor… ▸ Lingkungan Postman…** — nilai biasa ikut masuk, lingkungan itu
-langsung dipilih begitu masuk, impor dengan nama yang sama digabung tanpa menimpa
-apa yang sudah Anda setel, dan nilai yang ditandai Postman sebagai *secret* tetap
-di luar dengan catatan yang menunjuk ke medan Auth yang didukung gantungan kunci,
-karena lingkungan Studio API tinggal di `.nmoxapi.json` yang bisa dikomit.
+Ekspor koleksi Anda dari Postman: collection ▸ … ▸ Export ▸ **Collection v2.1**.
+(Ekspor v1 ditolak dengan perbaikannya dijelaskan — ekspor ulang sebagai v2.1.)
+Lingkungan diekspor terpisah dan diimpor lewat **Impor… ▸ Lingkungan Postman…**
+— nilai biasa ikut masuk, lingkungan itu langsung dipilih begitu masuk, impor
+dengan nama yang sama digabung tanpa menimpa apa yang sudah Anda setel, dan
+nilai yang ditandai Postman sebagai *secret*, atau yang namanya tampak seperti
+kredensial, menjadi variabel rahasia: nilainya masuk ke gantungan kunci sistem
+Anda, dan `.nmoxapi.json` yang bisa dikomit hanya menyimpan namanya.
 
 ## Langkah-langkah
 
@@ -61,12 +61,14 @@ karena lingkungan Studio API tinggal di `.nmoxapi.json` yang bisa dikomit.
    *ada* — tetapi ia masuk lewat medan Auth yang didukung gantungan kunci, bukan
    baris tajuk, entah Postman menyimpannya di tab Authorization miliknya atau
    sebagai tajuk `Authorization: Bearer …` atau `Basic …`. Token itu tidak ada
-   di `.nmoxapi.json`. Dua jenis kredensial tetap ada di sana, dan laporan
-   menyebut masing-masing: kunci API, atau tajuk `Authorization` dengan skema
-   lain apa pun, tetap menjadi baris biasa; dan variabel adalah teks biasa di
-   dalam berkas, jadi laporan mendaftar setiap variabel yang namanya tampak
-   seperti kredensial (`api_key`, `authToken`). Baca daftar itu sebelum Anda
-   mengomit berkasnya.
+   di `.nmoxapi.json`. Satu jenis kredensial tetap ada di sana, dan laporan
+   menyebutnya: kunci API, atau tajuk `Authorization` dengan skema lain apa pun,
+   tetap menjadi baris biasa. Variabel yang namanya tampak seperti kredensial
+   (`api_key`, `authToken`) tidak tinggal di berkas: ia menjadi variabel
+   rahasia, nilainya di gantungan kunci dan hanya namanya di `.nmoxapi.json`,
+   dan laporan mendaftar yang ini juga. **Variabel…** menampilkannya tersamar,
+   dengan kotak centang **Rahasia** di setiap baris. Baca laporan itu sebelum
+   Anda mengomit berkasnya.
 
 6. **Lihat tab Pengujian.** Pemeriksaan bawaan Postman — kode status adalah N,
    waktu tanggapan di bawah N, sebuah tajuk ada, badan memuat sebuah string —
@@ -96,9 +98,10 @@ karena lingkungan Studio API tinggal di `.nmoxapi.json` yang bisa dikomit.
 
 - Pindah cukup lewat satu menu: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR masuk, `.http` keluar.
-- Kredensial Bearer atau Basic masuk ke gantungan kunci saat impor. Baris kunci
-  API dan nilai sebuah variabel ada di `.nmoxapi.json`, dan laporan impor
-  menyebutnya, sehingga Anda memutuskan sebelum mengomit.
+- Kredensial Bearer atau Basic masuk ke gantungan kunci saat impor, begitu juga
+  nilai variabel yang namanya tampak seperti kredensial. Baris kunci API ada di
+  `.nmoxapi.json`, dan laporan impor menyebutnya, sehingga Anda memutuskan
+  sebelum mengomit.
 - Ditolak, dan dikatakan: badan multipart form-data dan badan berkas; OAuth 2.0
   dan setiap tipe auth selain Bearer, Basic, dan kunci API; skrip apa pun di luar
   pemeriksaan bawaan. Contoh tanggapan tersimpan dan deskripsi tidak diimpor, dan

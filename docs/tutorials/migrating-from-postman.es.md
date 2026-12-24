@@ -24,15 +24,14 @@ hasta que lo cierras.
 lo has hecho: un minuto, en macOS, Windows o Linux.
 
 Exporta tu colección desde Postman: colección ▸ … ▸ Export ▸
-**Collection v2.1**. (Una exportación v1 se rechaza explicando la
-solución: vuelve a exportar como v2.1.) Los entornos se exportan por
-separado y se importan con **Importar… ▸ Entorno de Postman…**: los
-valores normales entran, el entorno queda seleccionado en cuanto llega,
-las importaciones con el mismo nombre se fusionan sin pisar lo que ya
-habías puesto, y los valores que Postman marca como *secret* se quedan
-fuera con una nota que remite al campo Auth respaldado por el llavero,
-porque los entornos del Estudio de API viven en el `.nmoxapi.json`
-versionable.
+**Collection v2.1**. (Una exportación v1 se rechaza explicando la solución:
+vuelve a exportar como v2.1.) Los entornos se exportan por separado y se
+importan con **Importar… ▸ Entorno de Postman…**: los valores normales
+entran, el entorno queda seleccionado en cuanto llega, las importaciones con
+el mismo nombre se fusionan sin pisar lo que ya habías puesto, y un valor
+que Postman marca como *secret*, o cuyo nombre parece una credencial, se
+convierte en una variable secreta: su valor va al llavero de tu sistema, y
+el `.nmoxapi.json` versionable solo conserva el nombre.
 
 ## Pasos
 
@@ -64,16 +63,18 @@ versionable.
    `:id` se convierten en `{{id}}`, con el valor que Postman guardaba
    para ellas.
 
-5. **Mira la pestaña Auth de una petición que llevaba un token bearer.**
-   El token *está ahí*, pero entró por el campo Auth respaldado por el
-   llavero, no como fila de cabecera, tanto si Postman lo tenía en su
-   pestaña Authorization como en una cabecera `Authorization: Bearer …`
-   o `Basic …`. Ese token no está en `.nmoxapi.json`. Dos tipos de
-   credencial sí lo están, y el informe nombra cada una: una API key, o
-   una cabecera `Authorization` con cualquier otro esquema, se queda como
-   fila normal; y una variable es texto plano en el archivo, así que el
-   informe enumera todas las variables cuyo nombre parece una credencial
-   (`api_key`, `authToken`). Lee esa lista antes de versionar el archivo.
+5. **Mira la pestaña Auth de una petición que llevaba un token bearer.** El
+   token *está ahí*, pero entró por el campo Auth respaldado por el llavero,
+   no como fila de cabecera, tanto si Postman lo tenía en su pestaña
+   Authorization como en una cabecera `Authorization: Bearer …` o `Basic …`.
+   Ese token no está en `.nmoxapi.json`. Un tipo de credencial sí lo está, y
+   el informe lo nombra: una API key, o una cabecera `Authorization` con
+   cualquier otro esquema, se queda como fila normal. Una variable cuyo
+   nombre parece una credencial (`api_key`, `authToken`) no se queda en el
+   archivo: se convierte en una variable secreta, con su valor en el llavero
+   y solo su nombre en `.nmoxapi.json`, y el informe también las enumera.
+   **Variables…** las muestra enmascaradas, con una casilla **Secreta** en
+   cada fila. Lee el informe antes de versionar el archivo.
 
 6. **Mira la pestaña Tests.** Las comprobaciones predefinidas de Postman
    (el código de estado es N, el tiempo de respuesta está por debajo de
@@ -106,9 +107,10 @@ versionable.
 
 - Migrar es un solo menú: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR para entrar, `.http` para salir.
-- Una credencial Bearer o Basic va al llavero al importar. Una fila de
-  API key y el valor de una variable están en `.nmoxapi.json`, y el
-  informe de importación los nombra, para que decidas antes de versionar.
+- Una credencial Bearer o Basic va al llavero al importar, igual que el
+  valor de una variable cuyo nombre parece una credencial. Una fila de API
+  key está en `.nmoxapi.json`, y el informe de importación la nombra, para
+  que decidas antes de versionar.
 - Rechazado, y dicho: los cuerpos multipart form-data y de archivo;
   OAuth 2.0 y todo tipo de autenticación salvo Bearer, Basic y API key;
   cualquier script más allá de las comprobaciones predefinidas. Los
