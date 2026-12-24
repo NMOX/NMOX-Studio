@@ -137,4 +137,33 @@ class DocsShotsTest {
         assertThat(closeAll).as("every dialog goes through the close box")
                 .contains("closeAsItsCloseBoxDoes(d)");
     }
+
+    /**
+     * Every main-window picture carried a black band along its top edge: the
+     * frame's own paint covers the native title bar's rectangle, which Swing
+     * does not draw. The root pane is what the product draws.
+     */
+    @Test
+    @DisplayName("a window is painted by its root pane, so no picture carries the title bar's black band")
+    void aWindowIsPaintedByItsRootPane() throws Exception {
+        // an internal frame is the one root-pane holder a headless test may make
+        javax.swing.JInternalFrame holder = new javax.swing.JInternalFrame("shot");
+        assertThat(DocsShots.Session.paintable(holder))
+                .as("a root-pane holder hands over its root pane")
+                .isSameAs(holder.getRootPane());
+        javax.swing.JPanel plain = new javax.swing.JPanel();
+        assertThat(DocsShots.Session.paintable(plain)).as("anything else is painted as it is").isSameAs(plain);
+
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src", "main", "java", "org", "nmox", "studio", "ui", "DocsShots.java")).replace("\r\n", "\n");
+        String code = src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
+        String capture = code.substring(code.indexOf("private void captureComponent("));
+        capture = capture.substring(0, capture.indexOf("ImageIO.write"));
+        assertThat(capture).as("every picture goes through the one choice of what to paint")
+                .contains("java.awt.Component window = paintable(asked);")
+                .contains("window.paint(g);")
+                .doesNotContain("asked.paint(").doesNotContain("asked.getWidth()");
+        assertThat(code.split("\\.paint\\(g\\)", -1).length - 1)
+                .as("and nothing else in the forge paints a window to an image").isEqualTo(1);
+    }
 }
