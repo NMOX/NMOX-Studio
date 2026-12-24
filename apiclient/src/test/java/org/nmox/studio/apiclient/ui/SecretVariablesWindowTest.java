@@ -130,7 +130,7 @@ class SecretVariablesWindowTest {
         assertThat(window.armedResponse().body()).as("the server's answer is the user's to read").contains(MARKER);
         String[] disclosure = window.explainDisclosure();
         assertThat(disclosure[0]).as("the consent line: by default the response's values and body stay here")
-                .startsWith("the request's method and URL as written").contains("NOT their values and NOT the body");
+                .startsWith("the request's method and URL as written").contains("NOT header values and NOT the body");
         assertThat(disclosure[1]).doesNotContain("you sent").doesNotContain("Body:").doesNotContain(MARKER);
         assertThat(window.explainIncluded()[1]).as("what the person would be shown to include")
                 .contains("{\"you sent\":\"{{api_key}}\"}").doesNotContain(MARKER);
@@ -157,28 +157,25 @@ class SecretVariablesWindowTest {
         assertThat(fx.explainAsked).as("its own question, each time: KVASIR's consent is given once and for all")
                 .hasSize(2);
         assertThat(fx.explainAsked.get(0)).isEqualTo("Explain sends the request's method and URL as written"
-                + " (variables not filled in, query values masked), the response status, and the names of the"
-                + " response headers. NOT their values and NOT the body: this request used a secret variable, and a"
-                + " server can send a secret back in a form that cannot be recognised. | include offered: true");
+                + " (variables not filled in, query values masked), the response status, and which of the usual"
+                + " response headers are present (their names, and a count of any others). NOT header values and NOT"
+                + " the body: this request sent a secret, and a server can send a secret back in a form that cannot"
+                + " be recognised. | include offered: true");
         assertThat(fx.previewed).as("the default shows no preview: there is nothing of the response in it").isEmpty();
         assertThat(fx.explained).hasSize(2);
         org.nmox.studio.core.spi.KvasirAsk.Disclosure left = fx.explained.get(0);
         assertThat(left.body()).isEqualTo("An HTTP response I need explained.\n\n"
                 + "Request: GET {{base_url}}/echo?key=…\n"
                 + "Status: 200\n"
-                + "Response header names: " + headerNames(window) + "\n"
+                + "Response header names: Content-Length, Content-Type, Date (and 1 other header)\n"
                 + "[The response header values and the body are not included: the request used a secret, and a"
                 + " server can send a secret back in a form that cannot be recognised.]\n\n"
                 + "What does this response mean, and what should I check first?");
+        assertThat(window.armedResponse().headers().keySet()).as("the one that is counted, not named: the server's own")
+                .anyMatch("x-echo"::equalsIgnoreCase);
         assertThat(left.body() + left.what() + left.title()).doesNotContain(MARKER).doesNotContain("you sent")
-                .doesNotContain("127.0.0.1");
-        assertThat(left.what()).contains("NOT their values and NOT the body");
-    }
-
-    private static String headerNames(ApiClientTopComponent window) {
-        List<String> names = new ArrayList<>(window.armedResponse().headers().keySet());
-        names.sort(String.CASE_INSENSITIVE_ORDER);
-        return String.join(", ", names);
+                .doesNotContain("127.0.0.1").doesNotContainIgnoringCase("x-echo");
+        assertThat(left.what()).contains("NOT header values and NOT the body");
     }
 
     @Test
@@ -208,6 +205,25 @@ class SecretVariablesWindowTest {
         fx.explainAnswer = ApiClientTopComponent.ExplainChoice.CANCEL;
         fx.explain(window);
         assertThat(fx.explained).as("Cancel at the first question").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("the preview tells the reader what was taken out and what to look for; neither it nor the consent lines claim the search is complete")
+    void thePreviewSaysWhatToLookFor() {
+        String lead = Bundle.ApiClientTopComponent_explainPreviewLead();
+        assertThat(lead).isEqualTo("This is exactly what would be sent. Taken out of it: this request’s secrets as"
+                + " written, in any letter case, and their percent-encoded, escaped, hex and base64 forms. A server"
+                + " can still send a secret back changed in a way that cannot be recognised (cut short, masked,"
+                + " reversed, encoded twice). Read it before sending.");
+        for (String said : List.of(lead, org.nmox.studio.apiclient.api.ResponseDisclosure.whatIncluded(),
+                org.nmox.studio.apiclient.api.ResponseDisclosure.what(SecretRedaction.Withheld.BY_DEFAULT))) {
+            assertThat(said.toLowerCase(java.util.Locale.ROOT)).as(said)
+                    .doesNotContain("all forms").doesNotContain("every form").doesNotContain("any form")
+                    .doesNotContain("guarantee").doesNotContain("safe to").doesNotContain("known forms")
+                    .doesNotContain("removed completely").doesNotContain("cannot leak");
+        }
+        assertThat(org.nmox.studio.apiclient.api.ResponseDisclosure.whatIncluded())
+                .contains("with the forms of this request's secrets that can be recognised taken out");
     }
 
     @Test
@@ -301,8 +317,8 @@ class SecretVariablesWindowTest {
         fx.explainAnswer = ApiClientTopComponent.ExplainChoice.WITHOUT;
         fx.explain(window);
 
-        assertThat(fx.explainAsked.get(0)).endsWith("\n\nThe response cannot be included: this request used a secret"
-                + " variable shorter than 8 characters, which cannot be told from ordinary text."
+        assertThat(fx.explainAsked.get(0)).endsWith("\n\nThe response cannot be included: this request sent a secret"
+                + " shorter than 8 characters, which cannot be told from ordinary text."
                 + " | include offered: false");
         assertThat(fx.explained).hasSize(1);
         assertThat(fx.explained.get(0).body()).doesNotContain("you sent").doesNotContain("Body:")

@@ -81,6 +81,9 @@ class TeamWorkspaceWindowTest {
                     throw new IllegalStateException(e);
                 }
             });
+            // a load notes the file's request ids in this person's state, off the EDT:
+            // wait for it, or it writes into the @TempDir while JUnit is deleting it
+            made[0].awaitSecrets();
             return made[0];
         } finally {
             System.setProperty("user.home", home);

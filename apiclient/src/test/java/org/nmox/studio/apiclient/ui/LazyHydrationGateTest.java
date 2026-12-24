@@ -55,10 +55,22 @@ class LazyHydrationGateTest {
         String send = method(src, "private void send()");
         assertThat(send)
                 .as("a send loads the token on the send lane, off the EDT")
-                .contains("hydrateAuthNow(live, snapshot.workspaceDir())");
-        assertThat(send.indexOf("hydrateAuthNow(live, snapshot.workspaceDir())"))
-                .as("and only after the question of where it would go has been answered")
+                .contains("File dir = snapshot.workspaceDir();")
+                .contains("request.authToken = hydrateAuthNow(live, dir);");
+        // This folder's OWN slot is read before the question: its text may name a {{variable}}
+        // (the Auth tab says they resolve), and a secret one has to be IN the question. What an
+        // older release kept under the bare id, which any folder's file can name, is read only
+        // after a yes; before it, only whether one is there.
+        assertThat(send.indexOf("request.authToken = hydrateAuthNow(live, dir);"))
+                .as("before the question, so the variables the token names are asked about")
+                .isBetween(0, send.indexOf("hosts.refusalBeforeKeychain("));
+        assertThat(send.indexOf("adoptOlderToken(live, dir)"))
+                .as("the older release's token: only after the question of where it would go has been answered")
                 .isGreaterThan(send.indexOf("hosts.refusalBeforeKeychain("));
+        assertThat(send.indexOf("olderTokenWaits(dir, request.id)"))
+                .as("and before it, a yes or a no").isBetween(0, send.indexOf("hosts.refusalBeforeKeychain("));
+        assertThat(send).as("the send reaches the keychain through those doors only")
+                .doesNotContain("ApiSecrets.read").doesNotContain("adoptLegacyToken(");
         assertThat(method(src, "private void duplicateSelected("))
                 .as("duplicating an untouched request must still carry its secret")
                 .contains("hydrateAuthNow(source, dir)");

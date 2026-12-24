@@ -35,9 +35,20 @@ public final class StoredSecrets {
         return SecretLedger.hosts(dir, environmentId, name);
     }
 
-    /** As if the user had said yes to this host before. */
+    /** As if the user had said yes to this host before, for the secret in any place of a request. */
     public static void allow(File dir, String environmentId, String name, String host) {
-        SecretLedger.allow(dir, environmentId, name, host);
+        SecretLedger.allow(dir, environmentId, name, host, java.util.EnumSet.allOf(SecretLedger.Place.class));
+    }
+
+    /** As if the user had said yes to this host before, for the secret in these places only. */
+    public static void allow(File dir, String environmentId, String name, String host,
+            SecretLedger.Place first, SecretLedger.Place... more) {
+        SecretLedger.allow(dir, environmentId, name, host, java.util.EnumSet.of(first, more));
+    }
+
+    /** The places the secret has been sent in at this origin: empty when it has not been there. */
+    public static java.util.Set<SecretLedger.Place> places(File dir, String environmentId, String name, String host) {
+        return SecretLedger.places(dir, environmentId, name).getOrDefault(host, java.util.Set.of());
     }
 
     /** Moves {@link SecretVariables#reconcile}'s clock; null puts the real one back. */

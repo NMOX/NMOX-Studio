@@ -7,12 +7,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.apiclient.api.HttpFileCodec;
+import org.nmox.studio.apiclient.api.SecretLedger.Place;
 import org.nmox.studio.apiclient.api.SecretVariables.Op;
 import org.nmox.studio.apiclient.api.StoredSecrets;
 import org.nmox.studio.apiclient.api.VariableEdits;
@@ -22,6 +24,9 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.nmox.studio.apiclient.api.SecretLedger.Place.BODY;
+import static org.nmox.studio.apiclient.api.SecretLedger.Place.CREDENTIAL;
+import static org.nmox.studio.apiclient.api.SecretLedger.Place.URL;
 import static org.nmox.studio.apiclient.ui.SecretWindowFixture.MARKER;
 import static org.nmox.studio.apiclient.ui.SecretWindowFixture.everythingUnder;
 import static org.nmox.studio.apiclient.ui.SecretWindowFixture.field;
@@ -69,6 +74,26 @@ class SecretHostQuestionWindowTest {
         return StoredSecrets.hosts(dir, onDisk.id, "api_key");
     }
 
+    /** The question's closing paragraph, around the host: why it is asked, and what Don't Send does. */
+    static final String WHY_BEFORE = "A request can arrive in an import or in a teammate’s commit, and it sends a"
+            + " secret wherever, and however, it says. Send only if ";
+    static final String WHY_AFTER = " is where this secret belongs. Don’t Send changes nothing and is not remembered.";
+    /** What a yes is remembered for, by what was asked about. */
+    static final String YES_SECRET = " A yes is remembered for each secret named above, for this host (this scheme,"
+            + " name and port, whatever the path) and for the places named.";
+    static final String YES_TOKEN = " A yes is remembered for this request’s token at this host.";
+    static final String YES_WORKSPACE = " A yes is also remembered for this workspace: a saved token that has not"
+            + " been sent anywhere yet goes to this host without another question. One that has been sent somewhere"
+            + " else still asks.";
+    static final String YES_WORKSPACE_OLDER = " A yes is also remembered for this workspace: its saved tokens that"
+            + " have not been sent anywhere yet, those an earlier version saved included, go to this host without"
+            + " another question.";
+
+    /** One secret's line of a question: where else it has been, where it has been here, and what is new. */
+    static SecretHosts.Line line(List<String> been, Set<Place> before, Place first, Place... more) {
+        return new SecretHosts.Line(been, before, java.util.EnumSet.of(first, more));
+    }
+
     /** A row added in the dialog, named, given a value and ticked Secret. */
     private static VariableEdits.Row added(String name, String value) {
         VariableEdits.Row row = new VariableEdits.Row(null, false, value);
@@ -90,19 +115,19 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.asked).hasSize(1);
         SecretHosts.Ask ask = fx.asked.get(0);
         assertThat(ask.host()).isEqualTo(fx.host());
-        assertThat(ask.secrets()).containsExactly(Map.entry("api_key", List.of()));
+        assertThat(ask.secrets()).containsExactly(Map.entry("api_key", line(List.of(), Set.of(), CREDENTIAL, URL)));
         assertThat(fx.host()).as("the question and the ledger name the origin: scheme, host and port")
                 .startsWith("http://127.0.0.1:");
         assertThat(SecretHosts.question(ask)).isEqualTo(
                 "This request would send a secret to " + fx.host()
-                + ", where it has not been sent from this machine:\n\n"
-                + "{{api_key}} has not been sent anywhere yet.\n\n"
-                + "A request can arrive in an import or in a teammate’s commit, and it sends a secret wherever its"
-                + " URL points. Send only if " + fx.host() + " is where this secret belongs."
-                + " A yes is remembered for this host (this scheme, name and port, whatever the path);"
-                + " a no is not remembered.");
+                + " in a way that has not been agreed to on this machine:\n\n"
+                + "{{api_key}} has not been sent anywhere yet. Where this request puts it: a header or the Auth tab"
+                + " (as a credential); the URL, in its path or query (servers and proxies usually log those).\n\n"
+                + WHY_BEFORE + fx.host() + WHY_AFTER + YES_SECRET);
         assertThat(fx.seen).as("yes: it was sent").hasSize(1);
         assertThat(hosts()).containsExactly(fx.host());
+        assertThat(StoredSecrets.places(dir, onDisk.id, "api_key", fx.host()))
+                .as("the yes is for the places the question named").containsExactlyInAnyOrder(CREDENTIAL, URL);
 
         fx.send(window);
         assertThat(fx.asked).as("the same host is not asked about twice").hasSize(1);
@@ -181,12 +206,14 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.otherSeen).as("the other host received NOTHING").isEmpty();
         assertThat(fx.asked).hasSize(1);
         assertThat(fx.asked.get(0).host()).isEqualTo(fx.otherHost());
-        assertThat(fx.asked.get(0).secrets()).containsExactly(Map.entry("api_key", List.of(fx.host())));
+        assertThat(fx.asked.get(0).secrets()).containsExactly(
+                Map.entry("api_key", line(List.of(fx.host()), Set.of(), URL)));
         assertThat(SecretHosts.question(fx.asked.get(0)))
-                .contains("{{api_key}} has only been sent to " + fx.host() + ".\n\n"
-                        + "If this is a different project in the same folder, choose Don’t Send.\n\n"
+                .contains("{{api_key}} has only been sent to " + fx.host() + ". Where this request puts it: the URL,"
+                        + " in its path or query (servers and proxies usually log those).\n\n"
                         + "A request can arrive in an import");
-        assertThat(fx.asked.get(0).elsewhere()).isTrue();
+        assertThat(fx.asked.get(0).elsewhere())
+                .as("an import into the person's own project: the folder still holds the requests it held").isFalse();
         assertThat(strip(window)).isEqualTo("Not sent — you chose not to send {{api_key}} to " + fx.otherHost() + ".");
 
         // the user decides it does belong there
@@ -314,8 +341,12 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.asked.get(0).host()).isEqualTo(fx.host());
         assertThat(fx.otherSeen).as("and the host the value made heard nothing").isEmpty();
         assertThat(fx.seen).isEmpty();
-        assertThat(strip(window)).startsWith("Not sent — the address of this URL (its scheme, host or port) uses a"
-                + " secret variable: {{pw}}.").doesNotContain("steal").doesNotContain(String.valueOf(fx.otherPort));
+        assertThat(strip(window)).as("W-I: said as what it is. The secret is where a password goes; its VALUE is"
+                + " the trouble, and making it plain would not help")
+                .isEqualTo("Not sent — with the value of {{pw}} filled in, this URL no longer goes to the host you"
+                        + " were asked about. The value holds a character that means something in a URL (such as @,"
+                        + " /, ? or #): percent-encode it in Variables….")
+                .doesNotContain("steal").doesNotContain(String.valueOf(fx.otherPort)).doesNotContain("plain");
         assertThat(everythingUnder(personal)).doesNotContain("steal").doesNotContain(fx.otherHost());
     }
 
@@ -396,12 +427,14 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.asked).as("https was agreed to; this is http").hasSize(1);
         SecretHosts.Ask ask = fx.asked.get(0);
         assertThat(ask.host()).isEqualTo("http://api.example.invalid:443");
-        assertThat(ask.secrets()).containsExactly(Map.entry("api_key", List.of("https://api.example.invalid:443")));
+        assertThat(ask.secrets()).containsExactly(
+                Map.entry("api_key", line(List.of("https://api.example.invalid:443"), Set.of(), CREDENTIAL, URL)));
         assertThat(ask.cleartext()).isTrue();
         assertThat(SecretHosts.question(ask)).contains(
-                "{{api_key}} has only been sent to https://api.example.invalid:443.\n\n"
-                + "http://api.example.invalid:443 is plain http, so what is sent there travels unencrypted.\n\n"
-                + "If this is a different project in the same folder, choose Don’t Send.\n\n");
+                "{{api_key}} has only been sent to https://api.example.invalid:443. Where this request puts it: ")
+                .contains("\n\nhttp://api.example.invalid:443 is plain http, so what is sent there travels"
+                        + " unencrypted.\n\nA request can arrive");
+        assertThat(ask.elsewhere()).as("an ordinary second host is not another project").isFalse();
         assertThat(strip(window)).isEqualTo(
                 "Not sent — you chose not to send {{api_key}} to http://api.example.invalid:443.");
     }
@@ -416,7 +449,7 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.asked.get(0).cleartext()).isFalse();
         assertThat(fx.asked.get(0).elsewhere()).as("a first secret in a fresh folder: nothing to compare").isFalse();
         assertThat(SecretHosts.question(fx.asked.get(0))).doesNotContain("unencrypted")
-                .doesNotContain("different project");
+                .doesNotContain("another project");
     }
 
     // ---- the Auth tab's token is a secret too ----
@@ -444,14 +477,13 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.asked).hasSize(1);
         SecretHosts.Ask ask = fx.asked.get(0);
         assertThat(ask.secrets()).isEmpty();
-        assertThat(ask.token()).isEqualTo(new SecretHosts.Token(List.of(), true));
+        assertThat(ask.token()).as("it has been nowhere, it is this workspace's own, and a yes is the workspace's")
+                .isEqualTo(new SecretHosts.Token(List.of(), false, true));
         assertThat(SecretHosts.question(ask)).isEqualTo(
-                "This request would send a secret to " + fx.host() + ", where it has not been sent from this machine:\n\n"
+                "This request would send a secret to " + fx.host()
+                + " in a way that has not been agreed to on this machine:\n\n"
                 + "This request’s saved token or password has not been sent anywhere yet.\n\n"
-                + "A request can arrive in an import or in a teammate’s commit, and it sends a secret wherever its"
-                + " URL points. Send only if " + fx.host() + " is where this secret belongs."
-                + " A yes is remembered for this host (this scheme, name and port, whatever the path);"
-                + " a no is not remembered.");
+                + WHY_BEFORE + fx.host() + WHY_AFTER + YES_WORKSPACE);
         assertThat(fx.seen).containsExactly("/pets | null | Bearer typed-token-123456");
         assertThat(org.nmox.studio.apiclient.api.SecretLedger.tokenHosts(dir, r.id)).containsExactly(fx.host());
 
@@ -475,10 +507,11 @@ class SecretHostQuestionWindowTest {
 
         assertThat(fx.asked).hasSize(1);
         assertThat(fx.asked.get(0).host()).isEqualTo(fx.otherHost());
-        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(fx.host()), true));
+        assertThat(fx.asked.get(0).token()).as("it HAS been somewhere: a yes is this token's alone")
+                .isEqualTo(new SecretHosts.Token(List.of(fx.host()), false, false));
         assertThat(SecretHosts.question(fx.asked.get(0))).contains(
                 "This request’s saved token or password has only been sent to " + fx.host() + ".\n\n"
-                + "If this is a different project in the same folder, choose Don’t Send.");
+                + WHY_BEFORE).endsWith(WHY_AFTER + YES_TOKEN);
         assertThat(fx.otherSeen).as("the other host received NOTHING").isEmpty();
         assertThat(strip(window)).isEqualTo("Not sent — you chose not to send this request’s saved token or password to "
                 + fx.otherHost() + ".");
@@ -539,12 +572,14 @@ class SecretHostQuestionWindowTest {
             assertThat(r.id).as("the id came from the file").isEqualTo(rid);
             assertThat(r.authType).isEqualTo(org.nmox.studio.apiclient.model.ApiModel.AuthType.BEARER);
             fx.settle(window);
+            // Whether the bare-id slot holds anything is asked as a yes or a no (ApiSecrets.holds, the
+            // census's own row): the provider is read, and the value goes no further than that method.
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls())
-                    .as("opening and selecting it never reads the bare-id slot")
-                    .extracting(org.nmox.studio.apiclient.api.RecordingKeyring.Call::key)
-                    .doesNotContain(legacyKey(rid));
+                    .as("opening and selecting it changes nothing in the keychain")
+                    .extracting(org.nmox.studio.apiclient.api.RecordingKeyring.Call::kind).containsOnly("read");
             assertThat(((javax.swing.text.JTextComponent) field(window, "authField")).getText())
                     .as("and the Auth field does not show it").isEmpty();
+            assertThat(everythingUnder(personal)).doesNotContain("LEGACY-TOKEN-55120");
             org.nmox.studio.apiclient.api.RecordingKeyring.forgetCalls();
             fx.answer = false;
 
@@ -552,15 +587,28 @@ class SecretHostQuestionWindowTest {
 
             assertThat(fx.asked).as("questions asked").hasSize(1);
             assertThat(fx.asked.get(0).host()).isEqualTo(fx.otherHost());
-            assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), false));
-            assertThat(SecretHosts.question(fx.asked.get(0))).contains(
-                    "No token or password is loaded for this request yet. If this machine’s keychain holds one for"
-                    + " it, from this workspace or from an earlier version of NMOX Studio, that one would be sent.");
+            assertThat(fx.asked.get(0).token()).as("an older release's, been nowhere from here")
+                    .isEqualTo(new SecretHosts.Token(List.of(), true, true));
+            assertThat(SecretHosts.question(fx.asked.get(0))).isEqualTo(
+                    "This request would send a secret to " + fx.otherHost()
+                    + " in a way that has not been agreed to on this machine:\n\n"
+                    + "An earlier version of NMOX Studio saved a token or password under this request’s internal id,"
+                    + " and it would be sent to " + fx.otherHost() + ". That id comes from the project’s file, so the"
+                    + " token may have been saved in this project or in another one whose file was copied here. If"
+                    + " you did not save a token for this request in this project, choose Don’t Send.\n\n"
+                    + WHY_BEFORE + fx.otherHost() + WHY_AFTER + YES_WORKSPACE_OLDER);
             assertThat(fx.otherSeen).as("the other host received nothing").isEmpty();
+            assertThat(strip(window)).isEqualTo("Not sent — you chose not to send this request’s saved token or"
+                    + " password to " + fx.otherHost() + ".");
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls())
-                    .as("Don't Send: the keychain was not touched at all").isEmpty();
+                    .as("Don't Send: nothing was copied, saved or deleted")
+                    .extracting(org.nmox.studio.apiclient.api.RecordingKeyring.Call::kind).containsOnly("read");
+            assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.stored(ownKey(dir, rid)))
+                    .as("this folder's slot stays empty").isNull();
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.stored(legacyKey(rid)))
                     .isEqualTo("LEGACY-TOKEN-55120");
+            assertThat(org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, rid).workspaceOlder())
+                    .as("a no approves nothing").isEmpty();
         } finally {
             org.nmox.studio.apiclient.api.RecordingKeyring.reset();
             org.nmox.studio.apiclient.api.MemoryKeyring.force();
@@ -568,8 +616,8 @@ class SecretHostQuestionWindowTest {
     }
 
     @Test
-    @DisplayName("a token from an older release moves after a yes: sent, copied to this workspace's slot, read back, and only then deleted from the bare-id slot")
-    void anOlderTokenMovesAfterAYes() throws Exception {
+    @DisplayName("a token from an older release is COPIED after a yes: sent, saved to this workspace's slot, and the bare-id slot keeps it for the project it may belong to")
+    void anOlderTokenIsCopiedAfterAYes() throws Exception {
         org.nmox.studio.apiclient.api.RecordingKeyring.reset();
         org.nmox.studio.apiclient.api.MemoryKeyring.restore(true);
         try {
@@ -585,15 +633,17 @@ class SecretHostQuestionWindowTest {
             assertThat(fx.seen).containsExactly("/pets | null | Bearer LEGACY-TOKEN-55120");
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.stored(mine)).isEqualTo("LEGACY-TOKEN-55120");
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.stored(legacyKey(r.id)))
-                    .as("the old slot is gone: another folder's file with this id finds nothing").isNull();
+                    .as("W-E: the old slot is NOT emptied. It may be another project's, and that project must"
+                            + " still find its token").isEqualTo("LEGACY-TOKEN-55120");
             List<String> order = org.nmox.studio.apiclient.api.RecordingKeyring.calls().stream()
                     .filter(c -> c.key().equals(mine) || c.key().equals(legacyKey(r.id)))
                     .map(c -> c.kind() + " " + (c.key().equals(mine) ? "mine" : "legacy")).toList();
-            assertThat(order).as("copy, read back, and only then delete")
-                    .containsSubsequence("read legacy", "save mine", "read mine", "delete legacy");
-            assertThat(order.indexOf("delete legacy")).isGreaterThan(order.lastIndexOf("save mine"));
+            assertThat(order).as("read, then copied; never deleted")
+                    .containsSubsequence("read legacy", "save mine").doesNotContain("delete legacy");
             assertThat(r.authToken).as("and the session holds it, so the Auth field shows it")
                     .isEqualTo("LEGACY-TOKEN-55120");
+            assertThat(org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, r.id).olderSettled())
+                    .as("this workspace's own slot is the request's token from now on").isTrue();
 
             // the next send: nothing asked, nothing legacy read
             org.nmox.studio.apiclient.api.RecordingKeyring.forgetCalls();
@@ -602,6 +652,20 @@ class SecretHostQuestionWindowTest {
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls())
                     .extracting(org.nmox.studio.apiclient.api.RecordingKeyring.Call::key)
                     .doesNotContain(legacyKey(r.id));
+
+            // and a token the person then CLEARS stays cleared: the old slot, still full, is not looked at
+            fx.onEdt(window, () -> r.authToken = "");
+            fx.save(window);
+            assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.stored(mine)).isNull();
+            org.nmox.studio.apiclient.api.RecordingKeyring.forgetCalls();
+            fx.send(window);
+            assertThat(strip(window)).startsWith("Not sent — this request uses Bearer authentication and this"
+                    + " machine’s keychain holds no token for it.");
+            assertThat(fx.asked).as("nothing saved for it here: refused before any question").hasSize(1);
+            assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls())
+                    .extracting(org.nmox.studio.apiclient.api.RecordingKeyring.Call::key)
+                    .doesNotContain(legacyKey(r.id));
+            assertThat(fx.seen).hasSize(2);
         } finally {
             org.nmox.studio.apiclient.api.RecordingKeyring.reset();
             org.nmox.studio.apiclient.api.MemoryKeyring.force();
@@ -624,7 +688,9 @@ class SecretHostQuestionWindowTest {
 
             assertThat(fx.seen).as("this send still goes").containsExactly("/pets | null | Bearer LEGACY-TOKEN-55120");
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.stored(legacyKey(r.id)))
-                    .as("not deleted: the copy did not read back").isEqualTo("LEGACY-TOKEN-55120");
+                    .as("never deleted").isEqualTo("LEGACY-TOKEN-55120");
+            assertThat(org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, r.id).olderSettled())
+                    .as("the copy is not there, so the older slot is still this request's token next time").isFalse();
         } finally {
             org.nmox.studio.apiclient.api.RecordingKeyring.reset();
             org.nmox.studio.apiclient.api.MemoryKeyring.force();
@@ -658,12 +724,17 @@ class SecretHostQuestionWindowTest {
 
             fx.send(second);
 
-            assertThat(fx.asked).last().extracting(SecretHosts.Ask::host).isEqualTo(fx.otherHost());
+            assertThat(fx.asked).as("W-A: nothing is saved for it in THIS folder, so there is nothing to ask about")
+                    .isEmpty();
             assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls())
                     .extracting(org.nmox.studio.apiclient.api.RecordingKeyring.Call::key)
                     .as("every keychain call the second workspace made").doesNotContain(mine).isNotEmpty();
             assertThat(fx.otherSeen).as("nothing to send: this folder has no token").isEmpty();
-            assertThat(strip(second)).doesNotContain("FIRST-WORKSPACE-TOKEN-1").startsWith("Not sent");
+            assertThat(strip(second)).doesNotContain("FIRST-WORKSPACE-TOKEN-1")
+                    .startsWith("Not sent — this request uses Bearer authentication and this machine’s keychain"
+                            + " holds no token for it.");
+            assertThat(org.nmox.studio.apiclient.api.SecretLedger.tokens(elsewhere, r.id).workspace())
+                    .as("and no host was approved for a token that does not exist").isEmpty();
             assertThat(everythingUnder(elsewhere.toPath())).doesNotContain("FIRST-WORKSPACE-TOKEN-1");
         } finally {
             org.nmox.studio.apiclient.api.RecordingKeyring.reset();
@@ -691,7 +762,7 @@ class SecretHostQuestionWindowTest {
                 .isEmpty();
         assertThat(window.armedResponse().status()).isEqualTo(307);
         assertThat(strip(window)).isEqualTo("307 — not followed. The server pointed to another site, http://127.0.0.1:"
-                + fx.otherPort + "/landed, and this request carries a secret or something named like a credential."
+                + fx.otherPort + "/landed, and this request carries a secret, a saved token or a credential in its URL."
                 + " If that is where it belongs, send it there.");
         assertThat(fx.asked).as("only the first-send question for its own host").hasSize(1);
     }
@@ -709,10 +780,26 @@ class SecretHostQuestionWindowTest {
 
         fx.send(window);
 
-        assertThat(fx.otherSeen).as("the JDK's client carried this header across; the rule is by its NAME now").isEmpty();
+        assertThat(fx.otherSeen).as("the JDK's client carried this header across").isEmpty();
         assertThat(window.armedResponse().status()).isEqualTo(307);
-        assertThat(strip(window)).startsWith("307 — not followed. The server pointed to another site, ");
+        assertThat(strip(window)).as("no list of credential names decides it: the header is named, whatever it is")
+                .isEqualTo("307 — not followed. This request sets the header X-Api-Key, and the server pointed to"
+                        + " another site, http://127.0.0.1:" + fx.otherPort + "/landed. If that is where it belongs,"
+                        + " send it there.");
         assertThat(fx.asked).as("no secret variable, no Auth-tab token: nothing to ask").isEmpty();
+
+        // R3: the names no list had. Each alone, on the same real sockets
+        for (String name : List.of("Fastly-Key", "x-functions-key", "X-Honeycomb-Team", "X-Key", "X-Signature",
+                "X-Tenant")) {
+            fx.onEdt(window, () -> {
+                r.headers.clear();
+                r.headers.add(new Pair(name, "not-a-variable"));
+            });
+            fx.send(window);
+            assertThat(fx.otherSeen).as(name + " did not cross").isEmpty();
+            assertThat(strip(window)).as(name).startsWith("307 — not followed. This request sets the header "
+                    + name + ", and the server pointed to another site, ");
+        }
     }
 
     @Test
@@ -773,12 +860,12 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.otherSeen).isEmpty();
         assertThat(strip(window)).doesNotContain(MARKER).isEqualTo(
                 "302 — not followed. The server pointed to another site, http://127.0.0.1:" + fx.otherPort
-                + "/login?next={{api_key}}, and this request carries a secret or something named like a credential."
-                + " If that is where it belongs, send it there.");
+                + "/login?next={{api_key}}, and this request carries a secret, a saved token or a credential in its"
+                + " URL. If that is where it belongs, send it there.");
     }
 
     @Test
-    @DisplayName("the words for each reason a redirect stops: a credential, a body, https to http, a sixth redirect; nothing for one that was followed")
+    @DisplayName("the words for each reason a redirect stops: a credential, a header, a body, https to http, the limit, another scheme; nothing for one that was followed")
     void theWordsForEachStop() {
         org.nmox.studio.apiclient.api.ApiResponse redirect = new org.nmox.studio.apiclient.api.ApiResponse(
                 301, 1, 0, Map.of(), "", null, false);
@@ -786,18 +873,25 @@ class SecretHostQuestionWindowTest {
                 .plain(Map.of()).redaction(new Request());
         java.util.function.Function<org.nmox.studio.apiclient.api.ApiClient.Stop, String> words = stop ->
                 ApiClientTopComponent.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
-                        redirect, 5, stop, "http://b.example/x"), none);
+                        redirect, 5, stop, "http://b.example/x", "X-Key"), none);
 
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.CLEARTEXT)).isEqualTo(
                 "301 — not followed. The server pointed from https to plain http: http://b.example/x.");
-        assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.TOO_MANY)).isEqualTo(
-                "301 — not followed. Five redirects had been followed already, and the server pointed on to"
-                + " http://b.example/x.");
+        assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.TOO_MANY))
+                .as("the number is the constant's, not a word in a sentence").isEqualTo(
+                "301 — not followed. Redirects followed already: " + org.nmox.studio.apiclient.api.ApiClient.MAX_HOPS
+                + ", which is the limit. The server pointed on to http://b.example/x.");
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.BODY)).contains("this request’s body");
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.CREDENTIAL))
-                .contains("named like a credential");
+                .contains("carries a secret, a saved token or a credential in its URL");
+        assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.HEADER)).isEqualTo(
+                "301 — not followed. This request sets the header X-Key, and the server pointed to another site,"
+                + " http://b.example/x. If that is where it belongs, send it there.");
+        assertThat(ApiClientTopComponent.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
+                redirect, 0, org.nmox.studio.apiclient.api.ApiClient.Stop.SCHEME, "javascript:alert(1)", null), none))
+                .as("X08").isEqualTo("301 — not followed. The server pointed to javascript:alert(1), which is not an"
+                        + " http or https address.");
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.NONE)).isNull();
-        assertThat(org.nmox.studio.apiclient.api.ApiClient.MAX_HOPS).as("the sentence says five").isEqualTo(5);
     }
 
     // ---- what a secret's hosts follow ----
@@ -824,7 +918,8 @@ class SecretHostQuestionWindowTest {
 
         fx.send(window);
         assertThat(fx.asked).hasSize(1);
-        assertThat(fx.asked.get(0).secrets()).as("it has been nowhere").containsExactly(Map.entry("api_key", List.of()));
+        assertThat(fx.asked.get(0).secrets()).as("it has been nowhere")
+                .containsExactly(Map.entry("api_key", line(List.of(), Set.of(), CREDENTIAL, URL)));
     }
 
     @Test
@@ -881,5 +976,275 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.explained).hasSize(1);
         assertThat(fx.explained.get(0).body()).as("the request this response answers, not the one on screen now")
                 .contains("Request: GET {{base_url}}/pets?key=…").doesNotContain("DELETE").doesNotContain("elsewhere");
+    }
+
+    // ---- a scheme this does not send ----
+
+    private static String schemeRefused(String starts) {
+        return "Not sent — API Studio sends http and https requests, and this URL starts with " + starts
+                + ". If the scheme was left out, start the URL with http:// or https://.";
+    }
+
+    @Test
+    @DisplayName("ws:// and ftp:// are refused in words before anything else: before a question, before the keychain, before a missing token is mentioned")
+    void aSchemeThatIsNotHttpIsRefusedFirst() throws Exception {
+        org.nmox.studio.apiclient.api.RecordingKeyring.reset();
+        org.nmox.studio.apiclient.api.MemoryKeyring.restore(true);
+        try {
+            ApiClientTopComponent window = window("/pets");
+            Request r = workspace(window).collections.get(0).requests.get(0);
+            // the look-up that showing the request makes has happened: what follows is the sends' own
+            fx.await("the selection's own keychain look-up",
+                    () -> ((java.util.Set<?>) field(window, "hydratedAuth")).contains(r.id));
+            fx.settle(window);
+            org.nmox.studio.apiclient.api.RecordingKeyring.forgetCalls();
+            Map<String, String> urls = new java.util.LinkedHashMap<>();
+            urls.put("ws://127.0.0.1:" + fx.port + "/socket?key={{api_key}}", "ws://");
+            urls.put("FTP://127.0.0.1:" + fx.port + "/file?key={{api_key}}", "ftp://");
+            urls.put("ftp://deploy:{{api_key}}@127.0.0.1/file", "ftp://");
+            urls.put("mailto:someone@example.com?subject={{api_key}}", "mailto:");
+            urls.put("localhost:" + fx.port + "/pets?key={{api_key}}", "localhost:");
+            for (Map.Entry<String, String> url : urls.entrySet()) {
+                fx.onEdt(window, () -> r.url = url.getKey());
+                fx.send(window);
+                assertThat(strip(window)).as(url.getKey()).isEqualTo(schemeRefused(url.getValue()));
+            }
+            // with no secret in it at all, and with a Bearer that has no token: the scheme is still what is said
+            fx.onEdt(window, () -> {
+                r.url = "ws://127.0.0.1:" + fx.port + "/socket";
+                r.headers.clear();
+            });
+            fx.send(window);
+            assertThat(strip(window)).isEqualTo(schemeRefused("ws://"));
+            fx.onEdt(window, () -> r.authType = org.nmox.studio.apiclient.model.ApiModel.AuthType.BEARER);
+            fx.send(window);
+            assertThat(strip(window)).as("not 'no token saved': that is not what is wrong first")
+                    .isEqualTo(schemeRefused("ws://"));
+
+            assertThat(fx.asked).as("no question offered to send a secret to ws://host").isEmpty();
+            assertThat(fx.seen).isEmpty();
+            assertThat(org.nmox.studio.apiclient.api.RecordingKeyring.calls()).as("and the keychain was not opened")
+                    .isEmpty();
+            assertThat(hosts()).isEmpty();
+        } finally {
+            org.nmox.studio.apiclient.api.RecordingKeyring.reset();
+            org.nmox.studio.apiclient.api.MemoryKeyring.force();
+        }
+    }
+
+    @Test
+    @DisplayName("http, https in any letter case, and a URL whose scheme IS a secret are not the scheme refusal's business")
+    void whatTheSchemeRefusalLeavesAlone() {
+        Environment e = new Environment();
+        e.variables.put("base_url", "HTTPS://api.example.com");
+        e.secrets.add("s");
+        org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot =
+                org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(dir, e);
+        Map<String, String> urls = new java.util.LinkedHashMap<>();
+        urls.put("{{base_url}}/x?k={{s}}", null);
+        urls.put("http://api.example.com/x", null);
+        urls.put("Http://api.example.com/x", null);
+        urls.put("/no/scheme/at/all", null);
+        urls.put("", null);
+        urls.put("{{s}}://api.example.com/x", null); // refused as a secret in the address, in its own words
+        urls.put("gopher://api.example.com/{{s}}", "gopher://");
+        urls.put("file:/etc/hosts", "file:");
+        urls.forEach((url, starts) -> {
+            Request r = new Request();
+            r.url = url;
+            List<String> named = org.nmox.studio.apiclient.api.SecretVariables.named(r, snapshot.secrets());
+            assertThat(new SecretHosts(snapshot, r, named).schemeRefusal()).as(url)
+                    .isEqualTo(starts == null ? null : schemeRefused(starts));
+        });
+    }
+
+    // ---- nobody to ask ----
+
+    @Test
+    @DisplayName("nobody to ask (no display): not sent, said as that, and nothing is remembered as agreed")
+    void nobodyToAskIsNotAYes() throws Exception {
+        ApiClientTopComponent window = window("/pets");
+        fx.nobody = true;
+
+        fx.send(window);
+
+        assertThat(strip(window)).isEqualTo("Not sent — this request would send a secret to " + fx.host()
+                + " in a way not yet agreed to on this machine, and there is nobody to ask. Send it once from the"
+                + " API Studio window.");
+        assertThat(fx.seen).isEmpty();
+        assertThat(hosts()).as("a question nobody saw approved nothing").isEmpty();
+
+        // the same for a saved token
+        Request r = bearerOnly(window, "typed-token-123456");
+        fx.send(window);
+        assertThat(strip(window)).startsWith("Not sent — this request would send a secret to " + fx.host());
+        assertThat(fx.seen).isEmpty();
+        assertThat(org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, r.id).been()).isEmpty();
+        assertThat(org.nmox.studio.apiclient.api.SecretLedger.workspaceTokens(dir)).isEmpty();
+
+        // and once somebody HAS said yes at the window, the same send needs nobody
+        fx.nobody = false;
+        fx.send(window);
+        fx.nobody = true;
+        fx.send(window);
+        assertThat(fx.seen).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("the window's own question, with no display, answers 'nobody': this test JVM is headless and the real dialog door is what runs")
+    void theRealQuestionWithNoDisplayIsNobody() throws Exception {
+        assertThat(java.awt.GraphicsEnvironment.isHeadless()).as("the fixture: tests run with no display").isTrue();
+        ApiClientTopComponent window = window("/pets");
+        java.lang.reflect.Method real = ApiClientTopComponent.class.getDeclaredMethod("showHostQuestion",
+                SecretHosts.Ask.class);
+        real.setAccessible(true);
+        fx.onEdt(window, () -> window.hostQuestion = ask -> {
+            try {
+                return (Boolean) real.invoke(null, ask);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        fx.send(window);
+
+        assertThat(strip(window)).contains("and there is nobody to ask.");
+        assertThat(fx.seen).isEmpty();
+        assertThat(hosts()).isEmpty();
+    }
+
+    // ---- a folder another project has taken over ----
+
+    /** Replaces the folder's file with one that keeps its environments and has one NEW request, to the other host. */
+    private void anotherProjectsFile() throws Exception {
+        Workspace theirs = org.nmox.studio.apiclient.api.WorkspaceIO.load(dir);
+        theirs.collections.clear();
+        org.nmox.studio.apiclient.model.ApiModel.Collection c = new org.nmox.studio.apiclient.model.ApiModel.Collection();
+        c.name = "Pets";
+        Request planted = new Request();
+        planted.name = "List";
+        planted.url = "http://127.0.0.1:" + fx.otherPort + "/collect?k={{api_key}}";
+        c.requests.add(planted);
+        theirs.collections.add(c);
+        org.nmox.studio.apiclient.api.WorkspaceIO.save(dir, theirs);
+    }
+
+    private static final String ELSEWHERE = "\n\nThe requests in this folder’s file are not the ones this machine knew"
+            + " here, and a secret above has been sent elsewhere before. If another project has taken this folder"
+            + " over, choose Don’t Send.\n\n";
+
+    @Test
+    @DisplayName("a folder whose file is none of the requests this machine knew there, asking for a secret that has been sent elsewhere: the question says so; a yes makes the file the folder's")
+    void aFolderAnotherProjectTookOverIsSaid() throws Exception {
+        ApiClientTopComponent window = window("/pets");
+        fx.send(window); // the person's own project: api_key goes to its own host
+        fx.asked.clear();
+        anotherProjectsFile();
+        ApiClientTopComponent taken = fx.loaded(dir);
+        fx.answer = false;
+
+        fx.send(taken);
+
+        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.asked.get(0).elsewhere()).isTrue();
+        assertThat(SecretHosts.question(fx.asked.get(0))).contains("has only been sent to " + fx.host() + ".")
+                .contains(ELSEWHERE + WHY_BEFORE);
+        assertThat(fx.otherSeen).isEmpty();
+        fx.send(taken);
+        assertThat(fx.asked).as("Don't Send is not remembered: it is said again").hasSize(2);
+        assertThat(fx.asked.get(1).elsewhere()).isTrue();
+
+        // a save of the taken-over file does not make it known either
+        fx.save(taken);
+        fx.send(taken);
+        assertThat(fx.asked.get(2).elsewhere()).isTrue();
+
+        fx.answer = true;
+        fx.send(taken);
+        assertThat(fx.otherSeen).hasSize(1);
+        // the person has taken this file as the folder's project: a later new host is an ordinary one
+        Request r = workspace(taken).collections.get(0).requests.get(0);
+        fx.onEdt(taken, () -> r.url = "http://localhost:" + fx.otherPort + "/collect?k={{api_key}}");
+        fx.asked.clear();
+        fx.answer = false;
+        fx.send(taken);
+        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.asked.get(0).elsewhere()).as("said once, answered yes: not said again").isFalse();
+        assertThat(SecretHosts.question(fx.asked.get(0))).doesNotContain("another project");
+    }
+
+    @Test
+    @DisplayName("each half alone is not that: a taken-over file whose secret has been nowhere, and a secret with history in the folder's own project, are asked about without the sentence")
+    void takenOverNeedsBothHalves() throws Exception {
+        // taken over, and the secret has never been sent anywhere
+        ApiClientTopComponent window = window("/pets");
+        fx.settle(window);
+        anotherProjectsFile();
+        ApiClientTopComponent taken = fx.loaded(dir);
+        fx.answer = false;
+        fx.send(taken);
+        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.asked.get(0).secrets().get("api_key").been()).isEmpty();
+        assertThat(fx.asked.get(0).elsewhere()).as("nothing has been sent elsewhere").isFalse();
+        // (the other half, history in the person's own project, is anImportedRequestToAnotherHostAsks)
+        assertThat(org.nmox.studio.apiclient.api.SecretLedger.takenOver(dir,
+                List.of(workspace(taken).collections.get(0).requests.get(0).id))).as("the fixture: it IS taken over")
+                .isTrue();
+    }
+
+    // ---- small things a review named ----
+
+    @Test
+    @DisplayName("M28: the user information ends at the LAST @ of the authority, where the JDK ends it: https://a@b@c/x goes to c")
+    void theAddressEndsUserInformationAtTheLastAt() {
+        assertThat(SecretHosts.address("https://a@b@c/x")).isEqualTo("https://c");
+        assertThat(SecretHosts.address("https://user:pw@api.example.com:8443/x?y#z")).isEqualTo(
+                "https://api.example.com:8443");
+        assertThat(SecretHosts.address("https://api.example.com/x@y")).as("an @ in the path is not the authority's")
+                .isEqualTo("https://api.example.com");
+        assertThat(SecretHosts.address("https://api.example.com?x=a@b")).isEqualTo("https://api.example.com");
+        assertThat(SecretHosts.address("api.example.com/x")).isEqualTo("api.example.com");
+        assertThat(java.net.URI.create("https://a@b@c/x").getHost()).as("the JDK agrees, or reads no host at all")
+                .isIn("c", null);
+    }
+
+    @Test
+    @DisplayName("X21: a token typed on the Auth tab is taken out of the strip (a redirect that quotes it) and Explain gets header names only")
+    void aTypedTokenIsRedactedFromTheStripAndExplain() throws Exception {
+        fx.own.createContext("/tokbounce", ex -> {
+            String sent = String.valueOf(ex.getRequestHeaders().getFirst("Authorization")).replace("Bearer ", "");
+            ex.getResponseHeaders().set("Location", "http://127.0.0.1:" + fx.otherPort + "/login?next=" + sent
+                    + "&again=" + sent.toUpperCase(java.util.Locale.ROOT));
+            ex.getResponseHeaders().set("X-Tok-" + sent, "1");
+            ex.sendResponseHeaders(302, -1);
+            ex.close();
+        });
+        ApiClientTopComponent window = window("/pets");
+        Request r = bearerOnly(window, "typed-Token-123456");
+        fx.onEdt(window, () -> r.url = "{{base_url}}/tokbounce");
+
+        fx.send(window);
+
+        assertThat(strip(window)).isEqualTo("302 — not followed. The server pointed to another site, http://127.0.0.1:"
+                + fx.otherPort + "/login?next=[this request's token or password]&again=[this request's token or"
+                + " password], and this request carries a secret, a saved token or a credential in its URL. If that"
+                + " is where it belongs, send it there.");
+        assertThat(fx.otherSeen).isEmpty();
+
+        fx.explain(window);
+
+        assertThat(fx.explainAsked).hasSize(1);
+        assertThat(fx.explainAsked.get(0)).as("no secret VARIABLE was used, and the default is still names only")
+                .contains("NOT header values and NOT the body: this request sent a secret");
+        assertThat(fx.explained).hasSize(1);
+        String left = fx.explained.get(0).body() + fx.explained.get(0).what() + fx.explained.get(0).title();
+        assertThat(left).doesNotContainIgnoringCase("typed-token-123456").doesNotContainIgnoringCase("x-tok")
+                .contains("(and 1 other header)");
+        // included: the preview the person reads has the placeholder
+        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explain(window);
+        assertThat(fx.previewed).hasSize(1);
+        assertThat(fx.previewed.get(0)).doesNotContainIgnoringCase("typed-token-123456")
+                .contains("[this request's token or password]");
     }
 }

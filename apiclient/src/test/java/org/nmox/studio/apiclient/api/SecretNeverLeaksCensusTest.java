@@ -183,6 +183,11 @@ class SecretNeverLeaksCensusTest {
         PROBES.put("ApiClient.redirectTarget(String,ApiResponse)", Probe.excused(
                 "a Location header resolved against the URL that was asked; the window shows it only after"
                 + " SecretRedaction.text, because a server can put a key in it"));
+        PROBES.put("ApiClient.unlistedHeader(Request,Map)", Probe.excused(
+                "the NAME of a header the request sets, for the redirect verdict's sentence. A header name built"
+                + " from a secret variable never gets this far (refused before the send:"
+                + " SecretPlaceWindowTest.aSecretInAHeaderNameIsRefused), and the window shows it only after"
+                + " SecretRedaction.text"));
         PROBES.put("BaseUrlOffer.keyFor(Environment)", Probe.excused("returns a variable's NAME"));
         PROBES.put("BaseUrlOffer.shouldOffer(List,File,Workspace,Set)", Probe.excused(
                 "decides whether to offer a running server's URL: reads variable NAMES and plain base URLs,"
@@ -299,17 +304,22 @@ class SecretNeverLeaksCensusTest {
                 "a secret variable's value; its callers are the SecretVariables rows below");
         row("api/ApiSecrets.readToken(Ljava/io/File;" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 1,
                 "a request's Auth-tab token from THIS workspace folder's own slot; never the bare-id slot");
-        row("api/ApiSecrets.adoptLegacyToken(Ljava/io/File;" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 2,
-                "moves an older release's token to this workspace's slot: reads it, stores it, and reads the copy"
-                + " BACK before the old slot is removed. Keychain to keychain");
+        row("api/ApiSecrets.adoptLegacyToken(Ljava/io/File;" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 1,
+                "COPIES an older release's token to this workspace's slot: one read, one store, and the bare-id"
+                + " slot is left as it was (ApiSecretsTest.anOlderTokenIsAdopted). Keychain to keychain");
+        row("api/ApiSecrets.holds(" + STRING + ")Z", "api/ApiSecrets.fetch", 1,
+                "THE yes-or-no: reads a slot, compares it with nothing and returns a boolean. The platform keyring"
+                + " has no exists-query, so this is the one place a value is read to learn only that there is"
+                + " one; it is private, and its two doors (holdsToken, holdsOlderToken) pick the slot and return"
+                + " the same boolean (ApiSecretsTest.holdsIsAYesOrANo)");
         row(WINDOW + "hydrateAuthNow(" + REQUEST + "Ljava/io/File;)" + STRING, "api/ApiSecrets.readToken", 1,
-                "a request's own token into its own Auth field, off the EDT: the selection, a Copy or Duplicate"
-                + " the user asked for, and a Send after its host question was answered");
-        row(WINDOW + "adoptOlderToken(" + REQUEST + "Ljava/io/File;)" + STRING, "api/ApiSecrets.read", 1,
-                "the bare-id slot, read in this ONE place: a Send the person said yes to"
-                + " (SecretHostQuestionWindowTest.aReusedRequestIdElsewhereIsAskedAndReadsNothing)");
+                "a request's own token, from THIS folder's slot, into its own Auth field, off the EDT: the"
+                + " selection, a Copy or Duplicate the user asked for, and a Send (before its question, so the"
+                + " variables the token names are asked about; LazyHydrationGateTest)");
         row(WINDOW + "adoptOlderToken(" + REQUEST + "Ljava/io/File;)" + STRING, "api/ApiSecrets.adoptLegacyToken", 1,
-                "then the move to this workspace's slot; the returned token is not used here");
+                "the bare-id slot's VALUE, read in this ONE place: a Send the person said yes to"
+                + " (SecretHostQuestionWindowTest.aReusedRequestIdElsewhereIsAskedAndReadsNothing). It goes to"
+                + " this workspace's slot, the request's own Auth field and that send");
         // ---- the readers of a variable's slot ----
         row("api/SecretVariables.resolve(" + M + "api/SecretVariables$Snapshot;" + REQUEST + ")" + RESOLVED,
                 "api/ApiSecrets.readVariable", 1,
@@ -345,17 +355,30 @@ class SecretNeverLeaksCensusTest {
         row("api/ApiClient.carriesCredential(" + REQUEST + RESOLVED + STRING + ")Z",
                 "api/SecretVariables$Resolved.secretValues", 1,
                 "asks only whether the map is empty: a request with any secret is not redirected off its origin");
-        row("api/ApiClient.carriesCredential(" + REQUEST + RESOLVED + STRING + ")Z",
+        row("api/ApiClient.stop(" + REQUEST + RESOLVED + STRING + STRING + "IZI)" + M + "api/ApiClient$Stop;",
                 "api/SecretVariables$Resolved.vars", 1,
-                "resolves each header's NAME, to ask whether the name says credential; returns a boolean");
+                "hands the map to unlistedHeader, which resolves each header's NAME to ask whether it is on the"
+                + " safe list; an enum comes back");
+        row("api/SecretRedaction.sentToken(" + REQUEST + RESOLVED + ")" + STRING,
+                "api/SecretVariables$Resolved.vars", 1,
+                "the Auth tab's credential as it was sent, to know that one WAS sent and how long it is: what"
+                + " makes Explain's default names-only. Returned to SecretRedaction.of and no further");
         row(WINDOW + "send()V", "api/SecretVariables$Resolved.vars", 1,
                 "for the credential refusal (a boolean and fixed words come back) and nothing else: the sender"
                 + " takes the Resolved itself");
         row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/SecretVariables$Resolved.vars", 1,
                 "resolves the URL as it will be dialled, to compare its ORIGIN with the one that was approved");
-        row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/ApiClient.resolvedUrl", 1,
+        row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/ApiClient.resolvedUrl", 2,
                 "that URL: read for its origin and dropped. A mismatch is refused in fixed words, and the origin"
-                + " a value made is neither shown nor stored (SecretHostQuestionWindowTest.aValueThatMovesTheHostIsRefused)");
+                + " a value made is neither shown nor stored (SecretHostQuestionWindowTest.aValueThatMovesTheHostIsRefused)."
+                + " The second: the URL with ONE secret's real value, to say which secret's value it was");
+        row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING,
+                "api/SecretVariables$Resolved.secretValues", 1,
+                "each secret's value, one at a time, into that second URL: asked only whether it parses and where"
+                + " it goes. The refusal names the VARIABLE (SecretValueInUrlWindowTest)");
+        row("ui/SecretHosts.schemeRefusal()" + STRING, "api/ApiClient.resolvedUrl", 1,
+                "the URL with a stand-in letter for every secret, before anything is read: its scheme's own text"
+                + " (ws, ftp) is what the refusal quotes");
         row("ui/SecretHosts.refusalBeforeKeychain(" + M + "ui/SecretHosts$Asker;)" + STRING,
                 "api/ApiClient.resolvedUrl", 1,
                 "the URL with a stand-in letter for every secret: no value has been read yet. Its origin is what"

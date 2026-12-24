@@ -55,6 +55,10 @@ final class SecretWindowFixture implements AutoCloseable {
     final List<SecretHosts.Ask> asked = Collections.synchronizedList(new ArrayList<>());
     /** What the user answers to a host question: true is "Send to host". */
     volatile boolean answer = true;
+    /** True when there is nobody to answer it (no display): the question's own answer for that. */
+    volatile boolean nobody;
+    /** {@code method uri | X-Api-Key | Authorization | body} of every request the request's own host received under {@code /store}. */
+    final List<String> stored = Collections.synchronizedList(new ArrayList<>());
     /** {@code title | detail} of each notice about secret variables. */
     final List<String> noticed = Collections.synchronizedList(new ArrayList<>());
     /** {@code title | detail} of the plain-credentials notice. */
@@ -151,6 +155,18 @@ final class SecretWindowFixture implements AutoCloseable {
                 ex.sendResponseHeaders(200, body.length);
                 ex.getResponseBody().write(body);
             }
+            ex.close();
+        });
+        // an endpoint that KEEPS what it is sent (a mail API, a paste, a webhook relay): its body is the point
+        own.createContext("/store", ex -> {
+            stored.add(ex.getRequestMethod() + " " + ex.getRequestURI() + " | "
+                    + ex.getRequestHeaders().getFirst("X-Api-Key") + " | "
+                    + ex.getRequestHeaders().getFirst("Authorization") + " | "
+                    + new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = "{\"queued\":true}".getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "application/json");
+            ex.sendResponseHeaders(202, body.length);
+            ex.getResponseBody().write(body);
             ex.close();
         });
         // a login bounce that writes the key it was sent into where it points
@@ -268,7 +284,7 @@ final class SecretWindowFixture implements AutoCloseable {
                 made[0].reportDialog = (summary, notes) -> reported.add(List.copyOf(notes));
                 made[0].hostQuestion = ask -> {
                     asked.add(ask);
-                    return answer;
+                    return nobody ? null : answer;
                 };
                 made[0].explainQuestion = (text, mayInclude) -> {
                     explainAsked.add(text + " | include offered: " + mayInclude);
@@ -346,6 +362,26 @@ final class SecretWindowFixture implements AutoCloseable {
         assertThat(task.waitFinished(45_000)).as("the send finished").isTrue();
         SwingUtilities.invokeAndWait(() -> { });
         settle(window);
+    }
+
+    /**
+     * Waits, briefly, for something a background task of the window's own
+     * pool does (a duplicate's token copy, the line under the Auth field):
+     * that pool has no lane to drain. The condition is the task's RESULT,
+     * and the caller asserts it again afterwards.
+     */
+    void await(String what, java.util.concurrent.Callable<Boolean> done) throws Exception {
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!done.call()) {
+            assertThat(System.nanoTime()).as("still waiting for: %s", what).isLessThan(until);
+            Thread.sleep(10);
+            SwingUtilities.invokeAndWait(() -> { });
+        }
+    }
+
+    /** The first request of the first collection: the fixture's one. */
+    static Request first(ApiClientTopComponent window) throws Exception {
+        return workspace(window).collections.get(0).requests.get(0);
     }
 
     static String strip(ApiClientTopComponent window) throws Exception {

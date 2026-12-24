@@ -43,8 +43,15 @@ class DeleteHygieneGateTest {
         String body = method(source(), "deleteSelected");
         assertThat(body)
                 .as("deleted ids must be forgotten from the keychain — "
-                        + "removing this recreates the orphaned-secret leak")
-                .contains("ApiSecrets::delete");
+                        + "removing this recreates the orphaned-secret leak. The slot is the "
+                        + "workspace folder's own for the request, taken on the EDT")
+                .contains("File forgetIn = boundDir();")
+                .contains("ApiSecrets.deleteToken(forgetIn, id)");
+        assertThat(body)
+                .as("never the bare-id slot an older release used: that one is nobody's "
+                        + "provably, and deleting it left this folder's own token behind "
+                        + "(OlderTokenWindowTest drives the real delete)")
+                .doesNotContain("ApiSecrets::delete").doesNotContain("ApiSecrets.delete(");
         assertThat(body)
                 .as("the collection branch must forget EVERY member request's "
                         + "secret, not only a single-request delete")

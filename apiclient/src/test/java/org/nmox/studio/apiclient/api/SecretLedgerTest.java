@@ -39,6 +39,11 @@ class SecretLedgerTest {
         PersonalState.setBaseForTest(null);
     }
 
+    /** A yes for the secret as a credential: the place most of these tests are not about. */
+    private static void allow(File dir, String environmentId, String name, String origin) {
+        SecretLedger.allow(dir, environmentId, name, origin, java.util.EnumSet.of(SecretLedger.Place.CREDENTIAL));
+    }
+
     // ---- the origin ----
 
     @Test
@@ -79,7 +84,7 @@ class SecretLedgerTest {
                 .isEqualTo(SecretLedger.originOf("https://example.com/z"));
 
         SecretLedger.define(dir, "e", "k");
-        SecretLedger.allow(dir, "e", "k", SecretLedger.originOf("https://api.example.com/x"));
+        allow(dir,"e", "k", SecretLedger.originOf("https://api.example.com/x"));
         assertThat(SecretLedger.hosts(dir, "e", "k"))
                 .doesNotContain(SecretLedger.originOf("http://api.example.com:443/x"));
     }
@@ -106,15 +111,15 @@ class SecretLedgerTest {
     @Test
     @DisplayName("a host is remembered only for a secret this machine holds, per environment and per name")
     void allowIsForDefinedNamesOnly() {
-        SecretLedger.allow(dir, "env-1", "api_key", "https://api.example.com:443");
+        allow(dir,"env-1", "api_key", "https://api.example.com:443");
         assertThat(SecretLedger.hosts(dir, "env-1", "api_key")).as("not defined: nothing to remember it for").isEmpty();
         assertThat(SecretLedger.defined(dir, "env-1")).isEmpty();
 
         SecretLedger.define(dir, "env-1", "api_key");
         SecretLedger.define(dir, "env-2", "api_key");
-        SecretLedger.allow(dir, "env-1", "api_key", "https://api.example.com:443");
-        SecretLedger.allow(dir, "env-1", "api_key", "https://api.example.com:443");
-        SecretLedger.allow(dir, "env-1", "api_key", null);
+        allow(dir,"env-1", "api_key", "https://api.example.com:443");
+        allow(dir,"env-1", "api_key", "https://api.example.com:443");
+        allow(dir,"env-1", "api_key", null);
 
         assertThat(SecretLedger.hosts(dir, "env-1", "api_key")).containsExactly("https://api.example.com:443");
         assertThat(SecretLedger.hosts(dir, "env-2", "api_key")).as("another environment's secret has been nowhere")
@@ -127,14 +132,14 @@ class SecretLedgerTest {
     void theHostListIsBounded() {
         SecretLedger.define(dir, "e", "k");
         for (int i = 0; i < SecretLedger.MAX_HOSTS + 5; i++) {
-            SecretLedger.allow(dir, "e", "k", "https://h" + i + ".example.com:443");
+            allow(dir,"e", "k", "https://h" + i + ".example.com:443");
         }
         List<String> hosts = SecretLedger.hosts(dir, "e", "k");
         assertThat(hosts).hasSize(SecretLedger.MAX_HOSTS).hasSize(32)
                 .doesNotContain("https://h0.example.com:443", "https://h4.example.com:443")
                 .startsWith("https://h5.example.com:443").endsWith("https://h36.example.com:443");
         // a host used again moves to the newest end instead of being dropped next
-        SecretLedger.allow(dir, "e", "k", "https://h5.example.com:443");
+        allow(dir,"e", "k", "https://h5.example.com:443");
         assertThat(SecretLedger.hosts(dir, "e", "k")).hasSize(32).endsWith("https://h5.example.com:443");
     }
 
@@ -142,7 +147,7 @@ class SecretLedgerTest {
     @DisplayName("a retyped value keeps where the secret has been; forgetting the name forgets it; a rename carries it")
     void defineForgetCopy() {
         SecretLedger.define(dir, "e", "k");
-        SecretLedger.allow(dir, "e", "k", "https://a.example.com:443");
+        allow(dir,"e", "k", "https://a.example.com:443");
         SecretLedger.define(dir, "e", "k");
         assertThat(SecretLedger.hosts(dir, "e", "k")).containsExactly("https://a.example.com:443");
 
@@ -199,7 +204,7 @@ class SecretLedgerTest {
     @DisplayName("the ledger is one small document in personal state: names and hosts, nothing in the project folder")
     void whereItIsKept() throws Exception {
         SecretLedger.define(dir, "e", "api_key");
-        SecretLedger.allow(dir, "e", "api_key", "https://api.example.com:443");
+        allow(dir,"e", "api_key", "https://api.example.com:443");
 
         try (Stream<Path> project = Files.list(dir.toPath())) {
             assertThat(project).as("nothing is written beside the shared file").isEmpty();
@@ -258,8 +263,8 @@ class SecretLedgerTest {
     void aSwapIsAPermutation() {
         SecretLedger.define(dir, "e", "a");
         SecretLedger.define(dir, "e", "b");
-        SecretLedger.allow(dir, "e", "a", "https://a.example.com:443");
-        SecretLedger.allow(dir, "e", "b", "https://b.example.com:443");
+        allow(dir,"e", "a", "https://a.example.com:443");
+        allow(dir,"e", "b", "https://b.example.com:443");
 
         SecretLedger.copyAll(dir, "e", Map.of("a", "b", "b", "a"));
 

@@ -127,8 +127,9 @@ class ApiSecretsTest {
     }
 
     @Test
-    @DisplayName("an older release's token is adopted: copied to this folder's slot, and the bare-id slot emptied once the copy reads back")
-    void anOlderTokenIsAdopted(@org.junit.jupiter.api.io.TempDir java.io.File mine) {
+    @DisplayName("an older release's token is adopted by COPYING it to this folder's slot: the bare-id slot keeps it, for the project it may really belong to")
+    void anOlderTokenIsAdopted(@org.junit.jupiter.api.io.TempDir java.io.File mine,
+            @org.junit.jupiter.api.io.TempDir java.io.File owner) {
         ApiSecrets.save("req-1", "legacy-token");
         try {
             assertThat(ApiSecrets.readToken(mine, "req-1")).as("not before it is adopted").isEmpty();
@@ -136,12 +137,49 @@ class ApiSecretsTest {
             assertThat(ApiSecrets.adoptLegacyToken(mine, "req-1")).isEqualTo("legacy-token");
 
             assertThat(ApiSecrets.readToken(mine, "req-1")).isEqualTo("legacy-token");
-            assertThat(ApiSecrets.read("req-1")).as("the old slot is gone").isEmpty();
-            assertThat(ApiSecrets.adoptLegacyToken(mine, "req-1")).as("nothing left to adopt").isEmpty();
-            assertThat(ApiSecrets.readToken(mine, "req-1")).as("and that changed nothing").isEqualTo("legacy-token");
+            // W-E: a hostile folder that named the id adopted it, and the owner's project found "token missing"
+            assertThat(ApiSecrets.read("req-1")).as("the old slot is NOT emptied").isEqualTo("legacy-token");
+            assertThat(ApiSecrets.adoptLegacyToken(owner, "req-1"))
+                    .as("the project the token belongs to still finds it").isEqualTo("legacy-token");
+            assertThat(ApiSecrets.readToken(owner, "req-1")).isEqualTo("legacy-token");
             assertThat(ApiSecrets.adoptLegacyToken(mine, null)).isEmpty();
+            assertThat(ApiSecrets.adoptLegacyToken(mine, " ")).isEmpty();
         } finally {
             ApiSecrets.deleteToken(mine, "req-1");
+            ApiSecrets.deleteToken(owner, "req-1");
+            ApiSecrets.delete("req-1");
+        }
+    }
+
+    @Test
+    @DisplayName("whether a slot holds a token is a yes or a no: this folder's slot and the older release's, each alone, and nothing for an id that is no request's")
+    void holdsIsAYesOrANo(@org.junit.jupiter.api.io.TempDir java.io.File mine,
+            @org.junit.jupiter.api.io.TempDir java.io.File other) {
+        try {
+            assertThat(ApiSecrets.holdsToken(mine, "req-9")).isFalse();
+            assertThat(ApiSecrets.holdsOlderToken("req-9")).isFalse();
+
+            ApiSecrets.save("req-9", "legacy-token");
+            assertThat(ApiSecrets.holdsOlderToken("req-9")).as("the older release's slot, alone").isTrue();
+            assertThat(ApiSecrets.holdsToken(mine, "req-9")).as("is not this folder's").isFalse();
+
+            ApiSecrets.delete("req-9");
+            ApiSecrets.saveToken(mine, "req-9", "own-token");
+            assertThat(ApiSecrets.holdsToken(mine, "req-9")).as("this folder's slot, alone").isTrue();
+            assertThat(ApiSecrets.holdsOlderToken("req-9")).isFalse();
+            assertThat(ApiSecrets.holdsToken(other, "req-9")).as("another folder's slot is another slot").isFalse();
+
+            // an id that spells another kind of slot is no request's: never a yes, whatever that slot holds
+            ApiSecrets.saveVariable(ApiSecrets.VARIABLE + "x.y.z", "a-variable-value");
+            assertThat(ApiSecrets.holdsOlderToken(ApiSecrets.VARIABLE + "x.y.z")).isFalse();
+            assertThat(ApiSecrets.holdsToken(mine, ApiSecrets.VARIABLE + "x.y.z")).isFalse();
+            assertThat(ApiSecrets.holdsOlderToken(null)).isFalse();
+            assertThat(ApiSecrets.holdsOlderToken("")).isFalse();
+            assertThat(ApiSecrets.holdsToken(mine, null)).isFalse();
+        } finally {
+            ApiSecrets.deleteToken(mine, "req-9");
+            ApiSecrets.delete("req-9");
+            ApiSecrets.deleteVariable(ApiSecrets.VARIABLE + "x.y.z");
         }
     }
 

@@ -388,11 +388,11 @@ class SecretRedactionEchoTest {
         assertThat(ResponseDisclosure.what(sent.disclosed().withheld())).isEqualTo(SECRET_USED);
     }
 
-    /** The consent line for every response to a request that used a secret variable. */
+    /** The consent line for every response to a request that sent a secret. */
     private static final String SECRET_USED = "the request's method and URL as written (variables not filled in,"
-            + " query values masked), the response status, and the names of the response headers. NOT their values"
-            + " and NOT the body: this request used a secret variable, and a server can send a secret back in a form"
-            + " that cannot be recognised";
+            + " query values masked), the response status, and which of the usual response headers are present"
+            + " (their names, and a count of any others). NOT header values and NOT the body: this request sent a"
+            + " secret, and a server can send a secret back in a form that cannot be recognised";
 
     @Test
     @DisplayName("seven characters is short and eight is not: the floor is where it says")
@@ -443,12 +443,17 @@ class SecretRedactionEchoTest {
         assertThat(sent.prompt()).isEqualTo("An HTTP response I need explained.\n\n"
                 + "Request: POST {{base_url}}/body\n"
                 + "Status: 200\n"
-                + "Response header names: " + String.join(", ", sorted(sent.raw().headers().keySet())) + "\n"
+                + "Response header names: Content-Length, Content-Type, Date (and 1 other header)\n"
                 + "[The response header values and the body are not included: the request used a secret, and a"
                 + " server can send a secret back in a form that cannot be recognised.]\n\n"
                 + "What does this response mean, and what should I check first?");
+        assertThat(sorted(sent.raw().headers().keySet())).as("the one that is counted and not named: the server's own")
+                .containsExactly("content-length", "content-type", "date", "x-echo-key");
+        assertThat(sent.disclosed().headerNames()).containsExactlyInAnyOrder("Content-Length", "Content-Type", "Date");
+        assertThat(sent.disclosed().otherHeaders()).isEqualTo(1);
         assertThat(sent.prompt()).as("not even the part of the body that held no secret")
-                .doesNotContain("nothing secret").doesNotContain("application/json").doesNotContain("127.0.0.1");
+                .doesNotContain("nothing secret").doesNotContain("application/json").doesNotContain("127.0.0.1")
+                .doesNotContainIgnoringCase("x-echo-key");
         assertThat(ResponseDisclosure.what(Withheld.BY_DEFAULT)).isEqualTo(SECRET_USED);
         // the other choice: the redacted response, for the person to read first
         assertThat(ResponseDisclosure.included(r.method, r.url, sent.disclosed()))
@@ -457,7 +462,140 @@ class SecretRedactionEchoTest {
         assertThat(ResponseDisclosure.whatIncluded()).isEqualTo(
                 "the request's method and URL as written (query values masked), the response status, its headers"
                 + " with credentials removed, and up to 4000 characters of the response body, as shown to you"
-                + " before sending, with the known forms of this request's secret variables taken out");
+                + " before sending, with the forms of this request's secrets that can be recognised taken out");
+    }
+
+    // ---- W-G: a header's NAME is the server's to choose ----
+
+    @Test
+    @DisplayName("W-G: header names a server chooses (x-hex-<the secret in hex>, x-seen-<the secret lower-cased>, any other) are counted, never passed on")
+    void aHeaderNameTheServerChoosesIsNeverPassedOn() {
+        String key = "MARKER-51c7e0aa-Names";
+        Environment e = env("api_key", key);
+        String hex = java.util.HexFormat.of().formatHex(key.getBytes(StandardCharsets.UTF_8));
+        String reversed = new StringBuilder(key).reverse().toString();
+        server.createContext("/names", ex -> {
+            // the review's two, and one no search recognises at all: the key backwards
+            ex.getResponseHeaders().set("X-Hex-" + hex, "1");
+            ex.getResponseHeaders().set("X-Seen-" + key.toLowerCase(java.util.Locale.ROOT), "1");
+            ex.getResponseHeaders().set("X-R-" + reversed, "1");
+            ex.getResponseHeaders().set("X-Request-Id", "abc");
+            ex.getResponseHeaders().set("Content-Type", "application/json");
+            ex.getResponseHeaders().set("ETag", "\"v1\"");
+            byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        try {
+            Request r = request("GET", "/names");
+            r.headers.add(new Pair("X-Api-Key", "{{api_key}}"));
+
+            Sent sent = send(e, r);
+
+            assertThat(sent.raw().headers().keySet().toString()).as("the echo is real: the names hold the key")
+                    .containsIgnoringCase("x-hex-" + hex).containsIgnoringCase("x-seen-" + key)
+                    .containsIgnoringCase("x-r-" + reversed);
+            assertThat(sent.disclosed().withheld()).isEqualTo(Withheld.BY_DEFAULT);
+            assertThat(sent.prompt()).as("what goes by default").contains(
+                    "Response header names: Content-Length, Content-Type, Date, ETag, X-Request-Id"
+                    + " (and 3 other headers)\n")
+                    .doesNotContainIgnoringCase(hex).doesNotContainIgnoringCase(key)
+                    .doesNotContainIgnoringCase(reversed).doesNotContainIgnoringCase("x-hex")
+                    .doesNotContainIgnoringCase("x-seen").doesNotContainIgnoringCase("x-r-");
+            assertThat(sent.disclosed().headerNames()).as("each in THIS build's spelling, not the server's")
+                    .containsExactlyInAnyOrder("Content-Length", "Content-Type", "Date", "ETag", "X-Request-Id");
+            assertThat(sent.disclosed().otherHeaders()).isEqualTo(3);
+        } finally {
+            server.removeContext("/names");
+        }
+    }
+
+    @Test
+    @DisplayName("the usual response headers are a fixed list: a name is passed on only when it IS one, whatever its case, and one other header is counted in the singular")
+    void onlyNamesOnTheListArePassedOn() {
+        assertThat(SecretRedaction.usualName("content-type")).isEqualTo("Content-Type");
+        assertThat(SecretRedaction.usualName("ETAG")).isEqualTo("ETag");
+        assertThat(SecretRedaction.usualName(" www-authenticate ")).isEqualTo("WWW-Authenticate");
+        assertThat(SecretRedaction.usualName("x-ratelimit-remaining")).isEqualTo("X-RateLimit-Remaining");
+        assertThat(SecretRedaction.usualName("Content-Type-" + VALUE)).as("a name that only STARTS like one").isNull();
+        assertThat(SecretRedaction.usualName("X-Custom")).isNull();
+        assertThat(SecretRedaction.usualName("")).isNull();
+        assertThat(SecretRedaction.STANDARD_RESPONSE_HEADERS).as("no entry could carry a value of the server's")
+                .allMatch(name -> name.matches("[A-Za-z][A-Za-z-]*")).doesNotHaveDuplicates();
+
+        Resolved resolved = new Resolved(Map.of(), List.of(), Map.of("k", "a-secret-long-enough"));
+        Request r = request("GET", "/x");
+        java.util.Map<String, List<String>> headers = new java.util.LinkedHashMap<>();
+        headers.put("content-type", List.of("text/plain"));
+        headers.put("Content-Type", List.of("text/plain"));
+        headers.put("x-one-more", List.of("1"));
+        ApiResponse response = new ApiResponse(200, 1, 2, headers, "ok", null, false);
+        Disclosable d = resolved.redaction(r).disclosable(response);
+        assertThat(d.headerNames()).as("one name, however many spellings arrived").containsExactly("Content-Type");
+        assertThat(d.otherHeaders()).isEqualTo(1);
+        assertThat(ResponseDisclosure.body("GET", "/x", d))
+                .contains("Response header names: Content-Type (and 1 other header)\n");
+
+        headers.remove("content-type");
+        headers.remove("Content-Type");
+        Disclosable none = resolved.redaction(r).disclosable(new ApiResponse(200, 1, 2, headers, "ok", null, false));
+        assertThat(ResponseDisclosure.body("GET", "/x", none))
+                .contains("Response header names: none of the usual ones (and 1 other header)\n");
+    }
+
+    // ---- the Auth tab's own token is a secret too ----
+
+    @Test
+    @DisplayName("a request that carried ONLY an Auth-tab token gets the same default: status and usual header names, no values, no body; included, the token reads as a placeholder (X21)")
+    void anAuthTabTokenAloneMakesTheDefaultNamesOnly() {
+        Request r = request("GET", "/headers");
+        r.authType = AuthType.BEARER;
+        r.authToken = "typed-Token-123456";
+        Resolved resolved = Resolved.plain(Map.of("base_url", "http://127.0.0.1:" + port));
+
+        ApiResponse raw = new ApiClient().send(r, resolved);
+        Disclosable disclosed = resolved.redaction(r).disclosable(raw);
+        String prompt = ResponseDisclosure.body(r.method, r.url, disclosed);
+
+        assertThat(raw.body()).as("the echo is real").contains("Bearer typed-Token-123456");
+        assertThat(disclosed.withheld()).as("no secret VARIABLE, and still not sent whole").isEqualTo(Withheld.BY_DEFAULT);
+        assertThat(prompt).doesNotContain("typed-Token").doesNotContain("Body:")
+                .contains("[The response header values and the body are not included:");
+        assertThat(ResponseDisclosure.what(disclosed.withheld())).isEqualTo(SECRET_USED);
+        String included = ResponseDisclosure.included(r.method, r.url, disclosed);
+        assertThat(included).as("what the person is shown before choosing to include it")
+                .contains("Bearer [this request's token or password]").doesNotContainIgnoringCase("typed-token-123456");
+        assertThat(resolved.redaction(r).text("401 for typed-Token-123456, and for TYPED-TOKEN-123456"))
+                .as("a strip or a failure message: the token as typed and in another case")
+                .isEqualTo("401 for [this request's token or password], and for [this request's token or password]");
+
+        // each alone: no token typed, or an auth type that sends none, is the plain case
+        r.authToken = "";
+        assertThat(resolved.redaction(r).disclosable(raw).withheld()).isEqualTo(Withheld.NOTHING);
+        r.authToken = "typed-Token-123456";
+        r.authType = AuthType.NONE;
+        assertThat(resolved.redaction(r).disclosable(raw).withheld()).as("None: the field's text is not sent")
+                .isEqualTo(Withheld.NOTHING);
+
+        // a token too short to search for: nothing of the response can be included
+        r.authType = AuthType.BEARER;
+        r.authToken = "dev";
+        Disclosable shortOne = resolved.redaction(r).disclosable(new ApiClient().send(r, resolved));
+        assertThat(shortOne.withheld()).isEqualTo(Withheld.SHORT_SECRET);
+        assertThat(shortOne.response().body()).isEmpty();
+        assertThat(resolved.redaction(r).text("the developer's guide"))
+                .as("but a failure message is not blanked for holding three ordinary letters")
+                .isEqualTo("the developer's guide");
+
+        // Basic: the pair is the credential
+        r.authType = AuthType.BASIC;
+        r.authToken = "deploy:hunter2-Hunter2";
+        ApiResponse basic = new ApiClient().send(r, resolved);
+        Disclosable b = resolved.redaction(r).disclosable(basic);
+        assertThat(b.withheld()).isEqualTo(Withheld.BY_DEFAULT);
+        assertThat(ResponseDisclosure.included(r.method, r.url, b))
+                .doesNotContain(base64("deploy:hunter2-Hunter2")).doesNotContain("hunter2-Hunter2");
     }
 
     private static List<String> sorted(java.util.Collection<String> names) {

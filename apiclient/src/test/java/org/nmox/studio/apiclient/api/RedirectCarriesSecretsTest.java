@@ -36,21 +36,37 @@ import static org.assertj.core.api.Assertions.assertThat;
  * key typed into a header row was no variable, so it still went wherever
  * a server said.
  *
+ * <p>The second rule went by a header's NAME ({@link CredentialNames}),
+ * and a third review measured that too: {@code Fastly-Key},
+ * {@code x-functions-key}, {@code X-Honeycomb-Team}, {@code X-Key} and
+ * {@code X-Signature} crossed on real sockets, and 26 of 94 real credential
+ * header names were not on the list. A list of credential names cannot be
+ * complete; the list of headers that are NOT credentials is seven long.
+ *
  * <p>The rule now ({@link ApiClient#exchange}; the client follows nothing
  * by itself):
  * <pre>
  *   same origin                         followed (301/302/303: GET without
  *                                       a body unless GET or HEAD; 307/308:
  *                                       method and body kept)
- *   another origin, nothing that could  followed, except a 307/308 that
- *   be a credential                     would carry a body
- *   another origin, a credential        not followed
- *   https to http                       never followed
+ *   http to https on the same host      followed the same way, whatever the
+ *                                       two ports
+ *   another origin: no secret, no       followed, except a 307/308 that
+ *   credential, no header outside the   would carry a body
+ *   safe list
+ *   another origin, a secret or a       not followed
+ *   credential
+ *   another origin, a header outside    not followed, and the header named
+ *   the safe list
+ *   https to http                       never followed, the same host included
+ *   something that is not http(s)       not followed, and said as that
  *   a sixth redirect                    not followed
  * </pre>
- * An origin is {@code scheme://host:port}. "Could be a credential" is a
- * secret variable, an Auth-tab credential, user information in the URL,
- * or a header or query parameter whose NAME {@link CredentialNames} flags.
+ * An origin is {@code scheme://host:port}. "A secret or a credential" is a
+ * secret variable, an Auth-tab credential, a plain variable named like a
+ * credential, user information in the URL, or a query parameter whose NAME
+ * {@link CredentialNames} flags. The safe list is
+ * {@link ApiClient#SAFE_ACROSS_ORIGINS}.
  */
 class RedirectCarriesSecretsTest {
 
@@ -343,26 +359,122 @@ class RedirectCarriesSecretsTest {
         assertThat(ApiClient.carriesCredential(foreign, NONE, here() + "/x")).isTrue();
     }
 
+    /**
+     * R3: the names the review sent across, and more of the kind no list
+     * had. None is on {@link CredentialNames}' mind for the rule now; what
+     * stops each is that it is not one of the seven.
+     */
+    private static final String[] NOT_ON_ANY_LIST = {
+        "X-Api-Key", "Cookie", "Authorization", "X-Auth-Token", "Proxy-Authorization",
+        "Fastly-Key", "x-functions-key", "X-Honeycomb-Team", "X-Key", "X-Signature",
+        "X-Tenant", "DD-API-KEY", "X-Shopify-Access-Token", "Ocp-Apim-Subscription-Key", "PRIVATE-TOKEN",
+        "X-Vault-Token", "CF-Access-Client-Secret", "X-Request-Id", "Referer", "Origin", "If-None-Match"};
+
     @Test
-    @DisplayName("another origin, a key typed into an X-Api-Key row (no variable at all): not followed. The JDK forwarded it")
-    void aLiteralCredentialHeaderDoesNotCrossOrigins() {
-        for (String name : new String[] {"X-Api-Key", "Cookie", "Authorization", "X-Auth-Token", "Proxy-Authorization"}) {
+    @DisplayName("another origin, ANY header outside the safe list (typed in, no variable at all): not followed, and the header is named. The JDK forwarded each")
+    void aHeaderOutsideTheSafeListDoesNotCrossOrigins() {
+        for (String name : NOT_ON_ANY_LIST) {
             Request r = plain("GET", "/go/301/other");
             r.headers.add(new Pair(name, "typed-in-9931"));
 
             Outcome got = send(r, NONE);
 
-            assertThat(got.stop()).as(name).isEqualTo(Stop.CREDENTIAL);
-            assertThat(otherHeard).as(name).isEmpty();
+            assertThat(got.stop()).as(name).isEqualTo(Stop.HEADER);
+            assertThat(got.header()).as("the sentence names it as the request spells it").isEqualTo(name);
+            assertThat(otherHeard).as(name + " did not cross").isEmpty();
             assertThat(got.response().status()).isEqualTo(301);
+            assertThat(got.pointedTo()).isEqualTo(there());
         }
         // a row that is switched off is not sent, so it stops nothing
         Request off = plain("GET", "/go/301/other");
         Pair row = new Pair("X-Api-Key", "typed-in-9931");
         row.enabled = false;
         off.headers.add(row);
-        assertThat(send(off, NONE).stop()).isEqualTo(Stop.NONE);
+        Outcome followed = send(off, NONE);
+        assertThat(followed.stop()).isEqualTo(Stop.NONE);
+        assertThat(followed.header()).isNull();
         assertThat(otherHeard).containsExactly("GET /landed X-Api-Key=null Authorization=null body=");
+        // a header whose NAME is a plain variable is judged by what the name comes to
+        Request named = plain("GET", "/go/301/other");
+        named.headers.add(new Pair("{{h}}", "v"));
+        Outcome byName = send(named, Resolved.plain(Map.of("h", "X-Team")));
+        assertThat(byName.stop()).isEqualTo(Stop.HEADER);
+        assertThat(byName.header()).isEqualTo("X-Team");
+        assertThat(send(named, Resolved.plain(Map.of("h", "accept-language"))).stop())
+                .as("and one that comes to a safe name is followed").isEqualTo(Stop.NONE);
+    }
+
+    @Test
+    @DisplayName("another origin: each of the seven safe headers, alone and in any letter case, is followed and arrives; the list is exactly those seven")
+    void eachSafeHeaderAloneIsFollowed() {
+        assertThat(ApiClient.SAFE_ACROSS_ORIGINS).containsExactlyInAnyOrder("accept", "accept-language",
+                "accept-encoding", "content-type", "user-agent", "cache-control", "pragma");
+        other.createContext("/landed", ex -> {
+            StringBuilder all = new StringBuilder("GET /landed");
+            for (String name : new String[] {"Accept", "Accept-Language", "Accept-Encoding", "Content-Type",
+                "User-Agent", "Cache-Control", "Pragma"}) {
+                String value = ex.getRequestHeaders().getFirst(name);
+                if ("sent-7".equals(value)) {
+                    all.append(' ').append(name).append('=').append(value);
+                }
+            }
+            otherHeard.add(all.toString());
+            ex.sendResponseHeaders(204, -1);
+            ex.close();
+        });
+        Map<String, String> spelled = new java.util.LinkedHashMap<>();
+        spelled.put("Accept", "Accept");
+        spelled.put("accept-language", "Accept-Language");
+        spelled.put("ACCEPT-ENCODING", "Accept-Encoding");
+        spelled.put("Content-Type", "Content-Type");
+        spelled.put("user-agent", "User-Agent");
+        spelled.put("Cache-control", "Cache-Control");
+        spelled.put("pRAGMA", "Pragma");
+        spelled.forEach((typed, canonical) -> {
+            Request r = new Request();
+            r.method = "GET";
+            r.url = here() + "/go/302/other";
+            r.headers.add(new Pair(typed, "sent-7"));
+
+            Outcome got = send(r, NONE);
+
+            assertThat(got.stop()).as(typed).isEqualTo(Stop.NONE);
+            assertThat(got.hops()).as(typed).isEqualTo(1);
+            assertThat(otherHeard).as(typed).containsExactly("GET /landed " + canonical + "=sent-7");
+        });
+    }
+
+    @Test
+    @DisplayName("R8: a PLAIN variable named like a credential, wherever the request uses it: not followed to another origin, under a safe header too")
+    void aPlainVariableNamedLikeACredentialDoesNotCross() {
+        // an import or an older workspace leaves {{api_key}} plain: in the file, and no secret by the model's rule
+        Resolved plainKey = Resolved.plain(Map.of("api_key", "plain-but-a-key-5512", "page", "2"));
+        java.util.function.Consumer<Request> stops = r -> {
+            Outcome got = send(r, plainKey);
+            assertThat(got.stop()).as(r.url + " " + r.headers.size()).isEqualTo(Stop.CREDENTIAL);
+            assertThat(otherHeard).isEmpty();
+        };
+        Request header = plain("GET", "/go/302/other");
+        header.headers.add(new Pair("Accept-Language", "{{api_key}}"));
+        stops.accept(header);
+
+        stops.accept(plain("GET", "/go/302/other?note={{api_key}}"));
+
+        Request param = plain("GET", "/go/302/other");
+        param.params.add(new Pair("note", "{{api_key}}"));
+        stops.accept(param);
+
+        Request body = plain("POST", "/go/302/other");
+        body.body = "{\"k\":\"{{api_key}}\"}";
+        stops.accept(body);
+
+        // an ordinary plain variable, and a credential-named one in a row that is switched off: followed
+        Request ordinary = plain("GET", "/go/302/other?page={{page}}");
+        Pair off = new Pair("Accept-Language", "{{api_key}}");
+        off.enabled = false;
+        ordinary.headers.add(off);
+        assertThat(send(ordinary, plainKey).stop()).isEqualTo(Stop.NONE);
+        assertThat(otherHeard).hasSize(1);
     }
 
     @Test
@@ -391,10 +503,10 @@ class RedirectCarriesSecretsTest {
     // ---- https to http, and too many ----
 
     @Test
-    @DisplayName("https to http is never followed: not on the same host, not without a credential; http to https is another origin")
+    @DisplayName("the decision, row by row: https to http is never followed; http to https on the SAME host is, with a secret and whatever the ports; to another host it is not")
     void httpsToHttpIsNeverFollowed() {
         Request r = plain("GET", "/x");
-        // the decision, row by row: a TLS server is more than this test stands up
+        // the table itself; the same rows are sent over real TLS sockets in RedirectOverTlsTest
         assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://api.example.com/x", 301, false, 0))
                 .as("the same name, the lock taken off").isEqualTo(Stop.CLEARTEXT);
         assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://api.example.com:443/x", 302, false, 0))
@@ -403,12 +515,33 @@ class RedirectCarriesSecretsTest {
                 .isEqualTo(Stop.CLEARTEXT);
         assertThat(ApiClient.stop(r, NONE, "http://api.example.com/x", "https://api.example.com/x", 301, false, 0))
                 .as("up to https, nothing to carry: followed").isEqualTo(Stop.NONE);
-        assertThat(ApiClient.stop(secret("GET", "/x"), WITH_SECRET, "http://api.example.com/x",
-                "https://api.example.com/x", 301, false, 0))
-                .as("up to https with a secret: another origin, and nobody was asked about it").isEqualTo(Stop.CREDENTIAL);
-        assertThat(ApiClient.stop(secret("GET", "/x"), WITH_SECRET, "https://api.example.com/x",
+        Request s = secret("POST", "/x");
+        assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "https://api.example.com/x", 301,
+                false, 0)).as("up to https on the same host with a secret: the party that received it in clear"
+                        + " is the one sending the person on").isEqualTo(Stop.NONE);
+        assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com:8080/x", "https://API.example.com:8443/x",
+                308, true, 0)).as("the ports may differ, the name's case too, and a 308 keeps its body")
+                .isEqualTo(Stop.NONE);
+        assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "https://api.example.com.evil.test/x",
+                301, false, 0)).as("another host, up to https: another site").isEqualTo(Stop.CREDENTIAL);
+        assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "https://example.com/x",
+                301, false, 0)).as("the parent domain is another host").isEqualTo(Stop.CREDENTIAL);
+        assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "http://api.example.com:8080/x",
+                301, false, 0)).as("http to http on another port is another origin: only the upgrade is excused")
+                .isEqualTo(Stop.CREDENTIAL);
+        assertThat(ApiClient.stop(s, WITH_SECRET, "https://api.example.com/x", "https://api.example.com:8443/x",
+                301, false, 0)).as("https to https on another port: another origin").isEqualTo(Stop.CREDENTIAL);
+        assertThat(ApiClient.stop(s, WITH_SECRET, "https://api.example.com/x", "http://api.example.com/x",
+                301, false, 0)).as("never the reverse").isEqualTo(Stop.CLEARTEXT);
+        assertThat(ApiClient.stop(s, WITH_SECRET, "https://api.example.com/x",
                 "https://api.example.com:443/y", 308, true, 0))
                 .as("443 written out is the same origin").isEqualTo(Stop.NONE);
+        assertThat(ApiClient.upgradeOnTheSameHost("http://a.example/x", "https://a.example/y")).isTrue();
+        assertThat(ApiClient.upgradeOnTheSameHost("https://a.example/x", "https://a.example:8443/y")).isFalse();
+        assertThat(ApiClient.upgradeOnTheSameHost("http://a.example/x", "http://a.example:81/y")).isFalse();
+        assertThat(ApiClient.upgradeOnTheSameHost("http://a.example/x", "https://b.example/y")).isFalse();
+        assertThat(ApiClient.upgradeOnTheSameHost("http://a.example/x", "https:///y")).as("no host").isFalse();
+        assertThat(ApiClient.upgradeOnTheSameHost("http://a.example/x", "https://a b/y")).as("unreadable").isFalse();
     }
 
     @Test
@@ -441,14 +574,32 @@ class RedirectCarriesSecretsTest {
     }
 
     @Test
-    @DisplayName("a 302 that names no place, or a place that is not http: it is the answer, and nothing is called refused")
+    @DisplayName("a 302 that names no place is the answer, and nothing is called refused; one that names a place that is not http(s) says so (X08)")
     void aRedirectToNowhereIsTheAnswer() {
-        for (String path : new String[] {"/nowhere", "/mail"}) {
-            Outcome got = send(plain("GET", path), NONE);
-            assertThat(got.response().status()).as(path).isEqualTo(302);
-            assertThat(got.stop()).as(path).isEqualTo(Stop.NONE);
-            assertThat(got.hops()).isZero();
-            assertThat(got.pointedTo()).isNull();
+        Outcome nowhere = send(plain("GET", "/nowhere"), NONE);
+        assertThat(nowhere.response().status()).isEqualTo(302);
+        assertThat(nowhere.stop()).isEqualTo(Stop.NONE);
+        assertThat(nowhere.hops()).isZero();
+        assertThat(nowhere.pointedTo()).isNull();
+
+        Outcome mail = send(plain("GET", "/mail"), NONE);
+        assertThat(mail.response().status()).as("the redirect is the response shown").isEqualTo(302);
+        assertThat(mail.stop()).as("it named a place, and not one this client goes to").isEqualTo(Stop.SCHEME);
+        assertThat(mail.pointedTo()).isEqualTo("mailto:someone@example.com");
+        assertThat(mail.hops()).isZero();
+        assertThat(firstHeard).as("nothing more was dialled").hasSize(1);
+
+        for (String location : new String[] {"file:///etc/hosts", "javascript:alert(1)", "ws://127.0.0.1:1/x",
+            "ftp://127.0.0.1/x"}) {
+            first.createContext("/to-" + Integer.toHexString(location.hashCode()), ex -> {
+                ex.getResponseHeaders().add("Location", location);
+                ex.sendResponseHeaders(307, -1);
+                ex.close();
+            });
+            Outcome got = send(secret("POST", "/to-" + Integer.toHexString(location.hashCode())), WITH_SECRET);
+            assertThat(got.stop()).as(location).isEqualTo(Stop.SCHEME);
+            assertThat(got.pointedTo()).as(location).isEqualTo(location);
+            assertThat(otherHeard).isEmpty();
         }
     }
 

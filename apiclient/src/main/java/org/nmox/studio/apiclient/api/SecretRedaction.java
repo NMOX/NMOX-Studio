@@ -42,15 +42,24 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
  * <li>an HTML numeric entity, decimal or hex, and {@code &amp; &lt; &gt;
  *     &quot; &apos;}.</li>
  * </ul>
+ * A letter matches in either case (a server that lower-cases a header it
+ * echoes is common, and a third review got an upper-cased key through).
  * What is searched for is the value, the value trimmed, the value
  * percent-decoded and form-decoded (what a server holds after reading it
- * from a query or a form), each of those in the four base64 alphabets, and
- * every text of the request a secret was substituted into, as it went on
- * the wire.
+ * from a query or a form), each of those in the four base64 alphabets and
+ * as the hex of its bytes, and every text of the request a secret was
+ * substituted into, as it went on the wire.
  *
- * <p><b>What it still cannot do</b>, and says: a form made by encoding twice
- * ({@code %252B}), a value split across lines, a value inside a larger
- * base64 blob, a hash of it, or anything a server derives. A value shorter
+ * <p><b>What it cannot do, and it is not a short list.</b> The third review
+ * left these in a body: a value encoded twice ({@code %252B}, JSON inside
+ * JSON), base64 of the value with anything before or after it
+ * ({@code Bearer }, a colon, a newline), base64 wrapped across lines, octal
+ * and quoted-printable escapes, named entities beyond the five, the value
+ * cut short or masked to its last four characters, split by a newline or a
+ * zero-width character, reversed, or in another character set. A hash, or
+ * anything else a server derives, is not a form at all. So nothing here
+ * says a response is clean: the preview tells the reader what was taken
+ * out and what to look for, and the default sends no body. A value shorter
  * than {@link #MIN_LENGTH} characters, in any of its decoded forms, cannot
  * be told from ordinary text; a response that is not text cannot be
  * searched. In those two cases the body cannot be included at all.
@@ -71,12 +80,13 @@ public final class SecretRedaction {
 
     /** What {@link #disclosable} holds back, and whether the person may add it. */
     public enum Withheld {
-        /** No secret variable was used: the response goes as it always did. */
+        /** The request sent no secret: the response goes as it always did. */
         NOTHING,
         /**
-         * A secret variable was used. By default only the status and the
-         * header names go; the response carried here is the redacted one
-         * the person may read and choose to include.
+         * The request sent a secret: a secret variable, or the Auth tab's
+         * token or password. By default only the status and which of the
+         * usual headers are present go; the response carried here is the
+         * redacted one the person may read and choose to include.
          */
         BY_DEFAULT,
         /** A secret this send used is shorter than {@link #MIN_LENGTH}: the response cannot be included. */
@@ -97,15 +107,47 @@ public final class SecretRedaction {
      *        Withheld#BY_DEFAULT} the response with every recognised form of
      *        a secret put back to its name; otherwise one with no headers
      *        and no body
-     * @param headerNames the response's header names (never their values),
-     *        which is all of the headers that goes by default
+     * @param headerNames which of the usual response headers
+     *        ({@link #STANDARD_RESPONSE_HEADERS}) the response has, in this
+     *        class's own spelling of each: all of the headers that goes by
+     *        default
+     * @param otherHeaders how many headers it has besides those. A server
+     *        chooses a header's NAME, so a name that is not on the list is
+     *        counted and never passed on
      */
-    public record Disclosable(ApiResponse response, Withheld withheld, List<String> headerNames) {
+    public record Disclosable(ApiResponse response, Withheld withheld, List<String> headerNames,
+            int otherHeaders) {
 
         public Disclosable(ApiResponse response, Withheld withheld) {
-            this(response, withheld, response == null ? List.of() : List.copyOf(response.headers().keySet()));
+            this(response, withheld, List.of(), 0);
         }
     }
+
+    /**
+     * The response header names that may be passed on when nothing else of
+     * a response is. A server chooses the names of its headers: the first
+     * rule passed on every name the search did not recognise, and a review
+     * sent back {@code x-hex-<the secret in hex>} and
+     * {@code x-seen-<the secret, lower-cased>}. No search decides this now.
+     * A name is passed on only when it IS one of these, compared without
+     * case and written the way it is written here, so not even its
+     * capitals are the server's.
+     */
+    static final List<String> STANDARD_RESPONSE_HEADERS = List.of(
+            "Accept-Ranges", "Access-Control-Allow-Credentials", "Access-Control-Allow-Headers",
+            "Access-Control-Allow-Methods", "Access-Control-Allow-Origin", "Access-Control-Expose-Headers",
+            "Access-Control-Max-Age", "Age", "Allow", "Alt-Svc", "Cache-Control", "Connection",
+            "Content-Disposition", "Content-Encoding", "Content-Language", "Content-Length",
+            "Content-Location", "Content-Range", "Content-Security-Policy",
+            "Content-Security-Policy-Report-Only", "Content-Type", "Cross-Origin-Embedder-Policy",
+            "Cross-Origin-Opener-Policy", "Cross-Origin-Resource-Policy", "Date", "ETag", "Expires",
+            "Keep-Alive", "Last-Modified", "Link", "Location", "Permissions-Policy", "Pragma",
+            "Proxy-Authenticate", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset",
+            "Referrer-Policy", "Retry-After", "Server", "Server-Timing", "Set-Cookie",
+            "Strict-Transport-Security", "Trailer", "Transfer-Encoding", "Upgrade", "Vary", "Via",
+            "WWW-Authenticate", "X-Content-Type-Options", "X-Frame-Options", "X-Powered-By",
+            "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "X-Request-Id",
+            "X-XSS-Protection");
 
     /** One thing to look for, as code points, and what it is replaced by. */
     private record Needle(int[] points, String with) {
@@ -114,8 +156,20 @@ public final class SecretRedaction {
     /** Longest first. */
     private final List<Needle> needles = new ArrayList<>();
     private final List<String> shortValues = new ArrayList<>();
-    /** True when a secret VARIABLE was used: what makes a response names-only by default. */
+    /**
+     * True when the request sent a secret: a secret variable, or the Auth
+     * tab's own token or password. What makes a response names-only by
+     * default. (Until a review asked why, only a variable did: a request
+     * with a typed Bearer token sent its whole response on.)
+     */
     private final boolean secrets;
+    /**
+     * The Auth tab's token is too short to search for. The response cannot
+     * be included then; unlike a short secret VARIABLE it does not withhold
+     * failure messages whole, because a token is never in a URL the JDK
+     * quotes and "dev" would blank every message with those three letters.
+     */
+    private boolean shortToken;
     /** Characters a match can start with, below 128; {@code other} holds the rest. */
     private final boolean[] first = new boolean[128];
     private final Set<Integer> firstOther = new HashSet<>();
@@ -124,13 +178,24 @@ public final class SecretRedaction {
         this.secrets = secrets;
     }
 
+    /** The Auth tab's credential as it is sent, or {@code ""} when the request sends none of its own. */
+    private static String sentToken(Request request, SecretVariables.Resolved resolved) {
+        if (request == null || resolved == null || request.authToken == null
+                || (request.authType != AuthType.BEARER && request.authType != AuthType.BASIC)) {
+            return "";
+        }
+        return Variables.resolve(request.authToken, resolved.vars()).trim();
+    }
+
     /**
      * @param request the request as it was sent, or null when only the
      *        values' own forms are wanted (a refusal before anything was built)
      */
     public static SecretRedaction of(SecretVariables.Resolved resolved, Request request) {
         Map<String, String> values = resolved == null ? Map.of() : resolved.secretValues();
-        SecretRedaction r = new SecretRedaction(!values.isEmpty());
+        String token = sentToken(request, resolved);
+        SecretRedaction r = new SecretRedaction(!values.isEmpty() || !token.isEmpty());
+        r.shortToken = !token.isEmpty() && token.length() < MIN_LENGTH;
         Map<String, String> found = new LinkedHashMap<>();
         values.forEach((name, value) -> {
             if (value == null || value.isEmpty()) {
@@ -164,11 +229,13 @@ public final class SecretRedaction {
         });
         r.needles.sort((a, b) -> Integer.compare(b.points().length, a.points().length));
         for (Needle n : r.needles) {
-            int cp = n.points()[0];
-            if (cp < 128) {
-                r.first[cp] = true;
-            } else {
-                r.firstOther.add(cp);
+            // either case of the first letter starts a match
+            for (int cp : new int[]{n.points()[0], otherCase(n.points()[0])}) {
+                if (cp < 128) {
+                    r.first[cp] = true;
+                } else {
+                    r.firstOther.add(cp);
+                }
             }
         }
         if (!r.needles.isEmpty()) {
@@ -183,7 +250,12 @@ public final class SecretRedaction {
 
     /** True when this send used a secret too short to search for, as typed or as a server would decode it. */
     public boolean hasShortSecret() {
-        return !shortValues.isEmpty();
+        return !shortValues.isEmpty() || shortToken;
+    }
+
+    /** The same letter in the other case, or the character itself when it has none. */
+    private static int otherCase(int cp) {
+        return Character.isUpperCase(cp) ? Character.toLowerCase(cp) : Character.toUpperCase(cp);
     }
 
     // ---- what is looked for ----
@@ -240,10 +312,11 @@ public final class SecretRedaction {
                 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
     }
 
-    /** One text and its four base64 spellings. */
+    /** One text, its four base64 spellings, and the hex of its bytes (either case: every letter matches in both). */
     private static void addValue(Map<String, String> found, String text, String with) {
         found.putIfAbsent(text, with);
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        found.putIfAbsent(java.util.HexFormat.of().formatHex(bytes), with);
         found.putIfAbsent(Base64.getEncoder().encodeToString(bytes), with);
         found.putIfAbsent(Base64.getEncoder().withoutPadding().encodeToString(bytes), with);
         found.putIfAbsent(Base64.getUrlEncoder().encodeToString(bytes), with);
@@ -302,9 +375,9 @@ public final class SecretRedaction {
     /**
      * The Auth tab's own credential, when it is typed there and not a
      * variable: a server that echoes the Authorization header has it in its
-     * body. It has no name to be put back to, and one too short to search
-     * for is left alone (it does not make the response names-only: that
-     * rule is about secret variables).
+     * body. It has no name to be put back to. One too short to search for
+     * is not searched for, and the response cannot be included then
+     * ({@link #shortToken}).
      */
     private static void tokenForms(Request request, SecretVariables.Resolved resolved, Map<String, String> found) {
         if (request.authType == AuthType.NONE || request.authToken == null
@@ -400,20 +473,29 @@ public final class SecretRedaction {
         char c = text.charAt(p);
         int here = Character.isHighSurrogate(c) && p + 1 < length && Character.isLowSurrogate(text.charAt(p + 1))
                 ? Character.toCodePoint(c, text.charAt(p + 1)) : c;
-        if (here == cp) {
-            alt[n++] = p + Character.charCount(cp);
+        int other = otherCase(cp);
+        if (here == cp || here == other) {
+            alt[n++] = p + Character.charCount(here);
         }
-        int end = switch (c) {
+        int end = escaped(text, p, c, cp);
+        if (end <= 0 && other != cp) {
+            end = escaped(text, p, c, other); // %4d for an M: the letter's other case, escaped
+        }
+        if (end > 0) {
+            alt[n++] = end;
+        }
+        return n;
+    }
+
+    /** Where an escape at {@code p} that spells {@code cp} ends, or -1. */
+    private static int escaped(CharSequence text, int p, char c, int cp) {
+        return switch (c) {
             case '\\' -> backslash(text, p, cp);
             case '%' -> percent(text, p, cp);
             case '&' -> entity(text, p, cp);
             case '+' -> cp == ' ' ? p + 1 : -1;
             default -> -1;
         };
-        if (end > 0) {
-            alt[n++] = end;
-        }
-        return n;
     }
 
     /** {@code \n}, {@code \/}, {@code \}{@code uXXXX} (a pair of them beyond the BMP), {@code \xHH}. */
@@ -614,18 +696,24 @@ public final class SecretRedaction {
         if (r == null || (needles.isEmpty() && shortValues.isEmpty() && !secrets)) {
             return new Disclosable(r, Withheld.NOTHING);
         }
+        // a name is not a value, but a server chose it: only a name that IS a
+        // usual one is passed on, in this class's spelling; the rest are counted
         List<String> names = new ArrayList<>();
+        int others = 0;
         for (String name : r.headers().keySet()) {
-            // a name is not a value, but a server chose it: one that reads as a secret is not passed on
-            if (name != null && name.equals(text(name))) {
-                names.add(name);
+            String usual = name == null ? null : usualName(name);
+            if (usual == null) {
+                others++;
+            } else if (!names.contains(usual)) {
+                names.add(usual);
             }
         }
         Withheld why = !secrets ? Withheld.NOTHING : hasShortSecret() ? Withheld.SHORT_SECRET
                 : !isText(r) ? Withheld.NOT_TEXT : Withheld.BY_DEFAULT;
         if (why == Withheld.SHORT_SECRET || why == Withheld.NOT_TEXT) {
             return new Disclosable(new ApiResponse(r.status(), r.millis(), r.bytes(), Map.of(), "",
-                    r.error() == null ? null : text(r.error()), r.truncated(), r.headStatus()), why, names);
+                    r.error() == null ? null : text(r.error()), r.truncated(), r.headStatus()), why, names,
+                    others);
         }
         Map<String, List<String>> headers = new LinkedHashMap<>();
         r.headers().forEach((name, values) -> {
@@ -638,7 +726,17 @@ public final class SecretRedaction {
         ApiResponse clean = new ApiResponse(r.status(), r.millis(), r.bytes(), headers, text(r.body()),
                 text(r.error()), r.truncated(), r.headStatus());
         // nothing found: the response itself, so "no secret, same instance" stays true of a plain send
-        return new Disclosable(clean.equals(r) ? r : clean, why, names);
+        return new Disclosable(clean.equals(r) ? r : clean, why, names, others);
+    }
+
+    /** This class's spelling of a usual response header, or null for any other name. */
+    static String usualName(String name) {
+        for (String usual : STANDARD_RESPONSE_HEADERS) {
+            if (usual.equalsIgnoreCase(name.trim())) {
+                return usual;
+            }
+        }
+        return null;
     }
 
     /**

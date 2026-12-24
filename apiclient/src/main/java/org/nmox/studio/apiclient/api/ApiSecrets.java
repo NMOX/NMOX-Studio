@@ -67,12 +67,13 @@ public final class ApiSecrets {
      * value however it came by the id.
      */
     private static boolean notARequest(String requestId) {
-        return requestId == null || requestId.startsWith(VARIABLE) || requestId.startsWith(REQUEST);
+        return requestId == null || requestId.isBlank()
+                || requestId.startsWith(VARIABLE) || requestId.startsWith(REQUEST);
     }
 
     /**
-     * What a request's Auth-tab credential's slot starts with since 3.14:
-     * {@code req.<workspace folder's key>.<request id>}. Until then the slot
+     * What a request's Auth-tab credential's slot starts with:
+     * {@code req.<workspace folder's key>.<request id>}. Through 3.14.0 the slot
      * was the bare request id, which the shared file supplies: a file in
      * ANOTHER folder that reused an id was sent this person's token (a
      * review measured it). A request id that starts like this is re-minted
@@ -84,7 +85,7 @@ public final class ApiSecrets {
     private static final String TOKEN = "NMOX Studio API Studio auth token";
 
     /**
-     * The bare-id slot, as releases before 3.14 wrote it. Nothing in this
+     * The bare-id slot, as releases through 3.14.0 wrote it. Nothing in this
      * release stores there: the window saves through {@link #saveToken}.
      * It stays for the tests that stand in for an older release.
      */
@@ -119,12 +120,17 @@ public final class ApiSecrets {
     }
 
     /**
-     * Off the EDT, and only AFTER the person said yes to sending this
-     * request's saved credential from this workspace (the caller's law; see
-     * {@code SecretHosts}): a token an older release kept under the bare
-     * request id is copied to this workspace's slot, and the bare-id slot is
-     * emptied once the copy reads back. Until that yes the bare-id slot is
-     * not read at all, because any file anywhere can name it.
+     * Off the EDT, and only AFTER the person said yes to sending a token an
+     * older release kept, from this workspace, to this origin (the caller's
+     * law; see {@code SecretHosts}): the token under the bare request id is
+     * COPIED to this workspace's slot. Until that yes its value is not read
+     * at all, because any file anywhere can name the slot.
+     *
+     * <p>The bare-id slot is never emptied. It belongs to nobody provably:
+     * the first cut moved the token, and a review measured what that did
+     * when a file in another folder reused the id. The other folder took the
+     * token, and the project it was typed in was left with "no token saved".
+     * A copy leaves the owner's project able to find it.
      *
      * @return the token, or {@code ""} when the bare-id slot holds none
      */
@@ -133,15 +139,41 @@ public final class ApiSecrets {
             return "";
         }
         String old = fetch(requestId);
-        if (old.isEmpty()) {
-            return "";
-        }
-        String slot = tokenSlot(workspaceDir, requestId);
-        store(slot, old, TOKEN);
-        if (old.equals(fetch(slot))) {
-            remove(requestId);
+        if (!old.isEmpty()) {
+            store(tokenSlot(workspaceDir, requestId), old, TOKEN);
         }
         return old;
+    }
+
+    /**
+     * Off the EDT. Does this workspace folder's own slot hold a token for
+     * the request? Yes or no: the value is not returned
+     * ({@link #holds}).
+     */
+    public static boolean holdsToken(java.io.File workspaceDir, String requestId) {
+        return !notARequest(requestId) && holds(tokenSlot(workspaceDir, requestId));
+    }
+
+    /**
+     * Off the EDT. Does the bare-id slot, where releases through 3.14.0 kept a
+     * request's token, hold one for this id? Yes or no. Whose it is cannot
+     * be known (any file can carry the id), which is why nothing more than
+     * this is learned before the person has answered a question.
+     */
+    public static boolean holdsOlderToken(String requestId) {
+        return !notARequest(requestId) && holds(requestId);
+    }
+
+    /**
+     * THE yes-or-no: whether a slot holds anything. The platform keyring
+     * has no such question (its {@code read} hands back the value or
+     * null), so the value is read, compared with nothing and dropped here:
+     * it does not leave this method, and this method is its own row in the
+     * census for that reason. On macOS the read may bring up the system's
+     * keychain prompt, exactly as showing the request does.
+     */
+    private static boolean holds(String slot) {
+        return !fetch(slot).isEmpty();
     }
 
     /**
@@ -221,7 +253,14 @@ public final class ApiSecrets {
         return fromMemory == null ? "" : new String(fromMemory);
     }
 
-    /** Removes the stored secret for a request, if any. */
+    /**
+     * Removes what is under the BARE request id, where releases through
+     * 3.14.0 kept a token. Nothing in this release calls it: that slot is
+     * nobody's provably, so the window never empties it (a deleted request
+     * empties its workspace folder's own slot, {@link #deleteToken}). It
+     * stays for the tests that stand in for an older release, and for a
+     * later release that offers to clear those slots on purpose.
+     */
     public static void delete(String requestId) {
         if (!notARequest(requestId)) {
             remove(requestId);

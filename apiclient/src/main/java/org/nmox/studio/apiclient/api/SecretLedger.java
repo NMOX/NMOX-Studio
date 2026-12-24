@@ -40,6 +40,25 @@ import org.nmox.studio.core.util.PersonalState;
  * also covered {@code http://api.example.com:443}, so a secret went out in
  * cleartext unasked. The path is not part of the key.
  *
+ * <p><b>A yes is for a secret, an origin and a PLACE.</b> A third review
+ * measured what a yes to an origin alone let through: a secret approved as
+ * a header to an API was moved, by a teammate's commit, into the BODY of a
+ * POST to the same origin, and the API relayed it to a third party with no
+ * question. So each origin a secret has been sent to carries the places it
+ * was sent in ({@link Place}): as a credential, in the URL, in the body. A
+ * secret in a place it has not been in at that origin is asked about again.
+ * An origin recorded with no place (the shape before this) covers none.
+ *
+ * <p><b>Saved tokens are asked about once per origin, not once per
+ * request.</b> The same review counted three questions for three requests
+ * to one API. Each request's token still keeps its own list of origins, and
+ * the workspace keeps the origins the person has approved for saved tokens
+ * at all ({@link #workspaceTokens}): a token that has been nowhere goes to
+ * such an origin unasked; a token that HAS been somewhere asks before it
+ * goes anywhere else, whatever the workspace approved for the others. A
+ * token an older release kept under the bare request id belongs to nobody
+ * provably, so the origins approved for those are a list of their own.
+ *
  * <p><b>A name the file stops listing</b> is not removed at once. The file
  * changes under a {@code git checkout}: a secret added on one branch is
  * absent on another, and deleting its value on the way out would destroy
@@ -73,8 +92,39 @@ public final class SecretLedger {
     /** How long a name the file no longer lists keeps its value. */
     public static final int RETENTION_DAYS = 30;
 
+    /** Origins a workspace may have approved for its saved tokens; the oldest go first. */
+    static final int MAX_WORKSPACE_HOSTS = 256;
+
+    /** Where in a request a secret variable is put. A yes covers one origin and the places it named. */
+    public enum Place {
+        /** A header's value, or the Auth tab: what a server treats as a credential. */
+        CREDENTIAL,
+        /** The path or the query of the URL: what servers and proxies write to their logs. */
+        URL,
+        /** The body: what a server may store, show or pass on. */
+        BODY;
+
+        String code() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        static Place of(Object code) {
+            for (Place p : values()) {
+                if (p.code().equals(code)) {
+                    return p;
+                }
+            }
+            return null;
+        }
+    }
+
     private static final String ENVIRONMENTS = "environments";
     private static final String REQUESTS = "requests";
+    private static final String TOKENS = "tokens";
+    private static final String FILE = "file";
+    private static final String IDS = "ids";
+    private static final String OLDER = "older";
+    private static final String PLACES = "places";
     private static final String TICK = "tick";
     private static final String HOSTS = "hosts";
     private static final String GONE = "gone";
@@ -104,16 +154,60 @@ public final class SecretLedger {
     }
 
     private static List<String> hosts(JSONObject entry) {
+        return strings(entry == null ? null : entry.optJSONArray(HOSTS));
+    }
+
+    private static List<String> strings(JSONArray array) {
         List<String> out = new ArrayList<>();
-        JSONArray hosts = entry == null ? null : entry.optJSONArray(HOSTS);
-        if (hosts != null) {
-            for (int i = 0; i < hosts.length(); i++) {
-                if (hosts.opt(i) instanceof String s && !s.isBlank()) {
+        if (array != null) {
+            for (int i = 0; i < array.length(); i++) {
+                if (array.opt(i) instanceof String s && !s.isBlank()) {
                     out.add(s);
                 }
             }
         }
         return out;
+    }
+
+    /**
+     * Each origin this secret has been sent to, oldest first, with the
+     * places it was sent in there. An origin with no place is one an
+     * earlier shape of this file recorded: it covers nothing.
+     */
+    public static Map<String, Set<Place>> places(File dir, String environmentId, String name) {
+        synchronized (LOCK) {
+            JSONObject env = environments(load(dir)).optJSONObject(environmentId);
+            return places(env == null ? null : env.optJSONObject(name));
+        }
+    }
+
+    private static Map<String, Set<Place>> places(JSONObject entry) {
+        Map<String, Set<Place>> out = new LinkedHashMap<>();
+        JSONObject places = entry == null ? null : entry.optJSONObject(PLACES);
+        for (String origin : hosts(entry)) {
+            Set<Place> at = java.util.EnumSet.noneOf(Place.class);
+            for (String code : strings(places == null ? null : places.optJSONArray(origin))) {
+                Place place = Place.of(code);
+                if (place != null) {
+                    at.add(place);
+                }
+            }
+            out.put(origin, at);
+        }
+        return out;
+    }
+
+    /** One entry's origins and places, as the document keeps them. */
+    private static JSONObject entry(Map<String, Set<Place>> been, long used) {
+        JSONObject places = new JSONObject();
+        been.forEach((origin, at) -> {
+            if (!at.isEmpty()) {
+                JSONArray codes = new JSONArray();
+                at.forEach(place -> codes.put(place.code()));
+                places.put(origin, codes);
+            }
+        });
+        return new JSONObject().put(HOSTS, new JSONArray(been.keySet())).put(PLACES, places).put(USED, used);
     }
 
     /** A value was stored under this name. Origins it already had stay: a retyped value is the same secret. */
@@ -166,35 +260,48 @@ public final class SecretLedger {
         }
         change(dir, doc -> {
             JSONObject env = environment(doc, environmentId);
-            Map<String, List<String>> been = new LinkedHashMap<>();
-            fromTo.keySet().forEach(from -> been.put(from, hosts(env.optJSONObject(from))));
-            fromTo.forEach((from, to) -> env.put(to, new JSONObject()
-                    .put(HOSTS, new JSONArray(been.get(from))).put(USED, tick(doc))));
+            Map<String, Map<String, Set<Place>>> been = new LinkedHashMap<>();
+            fromTo.keySet().forEach(from -> been.put(from, places(env.optJSONObject(from))));
+            fromTo.forEach((from, to) -> env.put(to, entry(been.get(from), tick(doc))));
             trim(env);
         });
     }
 
-    /** A refused edit: each of these names gets back the origins it had before the edit renamed another secret over it. */
-    static void restoreHosts(File dir, String environmentId, Map<String, List<String>> hostsBefore) {
+    /**
+     * A refused edit: each of these names gets back the origins, and the
+     * places at each, that it had before the edit renamed another secret
+     * over it.
+     */
+    static void restoreHosts(File dir, String environmentId, Map<String, Map<String, Set<Place>>> hostsBefore) {
         if (hostsBefore.isEmpty()) {
             return;
         }
         change(dir, doc -> {
             JSONObject env = environment(doc, environmentId);
-            hostsBefore.forEach((name, been) -> env.put(name, new JSONObject()
-                    .put(HOSTS, new JSONArray(been)).put(USED, tick(doc))));
+            hostsBefore.forEach((name, been) -> env.put(name, entry(been, tick(doc))));
         });
     }
 
-    /** The user said this secret may go to this origin. */
-    public static void allow(File dir, String environmentId, String name, String origin) {
+    /** The user said this secret may go to this origin, in these places of a request. */
+    public static void allow(File dir, String environmentId, String name, String origin, Set<Place> in) {
         change(dir, doc -> {
             JSONObject env = environments(doc).optJSONObject(environmentId);
             JSONObject entry = env == null ? null : env.optJSONObject(name);
             if (entry == null || origin == null) {
                 return; // not a secret this machine holds: nothing to remember it for
             }
-            remember(doc, entry, origin);
+            Map<String, Set<Place>> been = places(entry);
+            Set<Place> at = java.util.EnumSet.noneOf(Place.class);
+            if (been.containsKey(origin)) {
+                at.addAll(been.remove(origin));
+            }
+            at.addAll(in);
+            been.put(origin, at); // the newest is last
+            while (been.size() > MAX_HOSTS) {
+                been.remove(been.keySet().iterator().next());
+            }
+            JSONObject fresh = entry(been, tick(doc));
+            entry.put(HOSTS, fresh.get(HOSTS)).put(PLACES, fresh.get(PLACES)).put(USED, fresh.get(USED));
         });
     }
 
@@ -259,20 +366,198 @@ public final class SecretLedger {
                 entry = new JSONObject().put(HOSTS, new JSONArray());
                 all.put(requestId, entry);
             }
-            remember(doc, entry, origin);
+            entry.put(HOSTS, new JSONArray(newest(hosts(entry), origin, MAX_HOSTS)));
+            entry.put(USED, tick(doc));
             trim(all);
         });
     }
 
-    private static void remember(JSONObject doc, JSONObject entry, String origin) {
-        List<String> kept = hosts(entry);
+    private static List<String> newest(List<String> kept, String origin, int max) {
         kept.remove(origin);
         kept.add(origin);
-        while (kept.size() > MAX_HOSTS) {
+        while (kept.size() > max) {
             kept.remove(0);
         }
-        entry.put(HOSTS, new JSONArray(kept));
-        entry.put(USED, tick(doc));
+        return kept;
+    }
+
+    /**
+     * What a send needs to know about one request's saved token, in one read.
+     *
+     * @param been the origins THIS token has been sent to
+     * @param workspace the origins the person approved for this workspace's
+     *        saved tokens
+     * @param workspaceOlder the origins approved for tokens an older release
+     *        kept under the bare request id
+     * @param olderSettled true when the older release's token for this
+     *        request is not to be looked at again here: it was adopted, or
+     *        this workspace has had a token of its own for the request since
+     */
+    public record Tokens(List<String> been, Set<String> workspace, Set<String> workspaceOlder,
+            boolean olderSettled) {
+    }
+
+    public static Tokens tokens(File dir, String requestId) {
+        synchronized (LOCK) {
+            JSONObject doc = load(dir);
+            JSONObject entry = requestId == null ? null : requests(doc).optJSONObject(requestId);
+            JSONObject all = section(doc, TOKENS);
+            return new Tokens(hosts(entry), new LinkedHashSet<>(hosts(all)),
+                    new LinkedHashSet<>(strings(all.optJSONArray(OLDER))),
+                    entry != null && entry.optBoolean(OLDER, false));
+        }
+    }
+
+    /** The origins the person approved for this workspace's saved tokens. */
+    public static Set<String> workspaceTokens(File dir) {
+        return tokens(dir, null).workspace();
+    }
+
+    /**
+     * The user said a saved token of this workspace may go to this origin:
+     * the next one that has been nowhere goes there unasked.
+     *
+     * @param older the yes was to the question about a token an older
+     *        release kept. That question says more than the other one (the
+     *        token may be another project's), so its yes covers both lists;
+     *        a yes to the other one does not cover this.
+     */
+    public static void allowWorkspaceTokens(File dir, String origin, boolean older) {
+        if (origin == null) {
+            return;
+        }
+        change(dir, doc -> {
+            JSONObject all = section(doc, TOKENS);
+            all.put(HOSTS, new JSONArray(newest(hosts(all), origin, MAX_WORKSPACE_HOSTS)));
+            if (older) {
+                all.put(OLDER, new JSONArray(newest(strings(all.optJSONArray(OLDER)), origin, MAX_WORKSPACE_HOSTS)));
+            }
+        });
+    }
+
+    /** A request was duplicated with its token: where the token has been goes with the copy. */
+    public static void copyToken(File dir, String fromRequestId, String toRequestId) {
+        if (fromRequestId == null || toRequestId == null) {
+            return;
+        }
+        change(dir, doc -> {
+            JSONObject all = requests(doc);
+            List<String> been = hosts(all.optJSONObject(fromRequestId));
+            if (!been.isEmpty()) {
+                all.put(toRequestId, new JSONObject().put(HOSTS, new JSONArray(been)).put(USED, tick(doc)));
+                trim(all);
+            }
+        });
+    }
+
+    /**
+     * For each of these requests, the token an older release kept under the
+     * bare id is not looked at again in this workspace: it was adopted, or
+     * the person saved a token of their own here. Without this a token the
+     * person CLEARED would come back from the older slot, which is never
+     * emptied ({@code ApiSecrets.adoptLegacyToken}). One write, and none
+     * when nothing changes.
+     */
+    public static void settleOlder(File dir, java.util.Collection<String> requestIds) {
+        if (requestIds.isEmpty()) {
+            return;
+        }
+        synchronized (LOCK) {
+            JSONObject doc = load(dir);
+            JSONObject all = requests(doc);
+            boolean changed = false;
+            for (String id : requestIds) {
+                JSONObject entry = id == null ? null : all.optJSONObject(id);
+                if (id == null || (entry != null && entry.optBoolean(OLDER, false))) {
+                    continue;
+                }
+                if (entry == null) {
+                    entry = new JSONObject().put(HOSTS, new JSONArray()).put(USED, tick(doc));
+                    all.put(id, entry);
+                }
+                entry.put(OLDER, true);
+                changed = true;
+            }
+            if (changed) {
+                trim(all);
+                write(dir, doc);
+            }
+        }
+    }
+
+    /**
+     * Those of these requests that are not settled yet ({@link
+     * #settleOlder}): the ones a save still has to check, once, for a token
+     * that really reached the keychain. One read.
+     */
+    public static List<String> unsettled(File dir, java.util.Collection<String> requestIds) {
+        List<String> out = new ArrayList<>();
+        if (requestIds.isEmpty()) {
+            return out;
+        }
+        synchronized (LOCK) {
+            JSONObject all = requests(load(dir));
+            for (String id : requestIds) {
+                JSONObject entry = id == null ? null : all.optJSONObject(id);
+                if (id != null && (entry == null || !entry.optBoolean(OLDER, false))) {
+                    out.add(id);
+                }
+            }
+        }
+        return out;
+    }
+
+    // ---- which file this is ----
+
+    /**
+     * True when this folder's file is, by its request ids, not the one this
+     * machine knew here: ids are known and none of the file's is among
+     * them. A folder taken over by another project looks like that, and so
+     * does nothing else a person does in passing (a new request is one new
+     * id among the known). False for a folder with no known ids yet.
+     */
+    public static boolean takenOver(File dir, java.util.Collection<String> fileIds) {
+        synchronized (LOCK) {
+            List<String> known = strings(section(load(dir), FILE).optJSONArray(IDS));
+            return !known.isEmpty() && !fileIds.isEmpty() && java.util.Collections.disjoint(known, fileIds);
+        }
+    }
+
+    /**
+     * A load or a save of this folder's file: when it is still the project
+     * this machine knew here (or the first one it sees here), its ids join
+     * the known ones. A file that is none of them is left out until the
+     * person has said yes to a question that told them so ({@link #knownIds}).
+     *
+     * @return false when the folder looks taken over
+     */
+    public static boolean sameProject(File dir, java.util.Collection<String> fileIds) {
+        synchronized (LOCK) {
+            if (takenOver(dir, fileIds)) {
+                return false;
+            }
+            knownIds(dir, fileIds);
+            return true;
+        }
+    }
+
+    /** These request ids are this folder's project: after a load that found it the same, a save, or a yes. */
+    public static void knownIds(File dir, java.util.Collection<String> fileIds) {
+        synchronized (LOCK) {
+            JSONObject doc = load(dir);
+            JSONObject file = section(doc, FILE);
+            Set<String> known = new LinkedHashSet<>(strings(file.optJSONArray(IDS)));
+            if (known.containsAll(fileIds)) {
+                return;
+            }
+            known.addAll(fileIds);
+            List<String> kept = new ArrayList<>(known);
+            if (kept.size() > MAX_NAMES) {
+                kept = kept.subList(kept.size() - MAX_NAMES, kept.size());
+            }
+            file.put(IDS, new JSONArray(kept));
+            write(dir, doc);
+        }
     }
 
     // ---- reconcile ----
@@ -394,7 +679,7 @@ public final class SecretLedger {
     }
 
     private static void write(File dir, JSONObject doc) {
-        doc.put("version", 2);
+        doc.put("version", 3);
         try {
             PersonalState.write(dir, STUDIO, doc.toString(2));
         } catch (IOException ex) {

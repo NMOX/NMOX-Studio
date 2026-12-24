@@ -49,9 +49,17 @@ public final class SecretVariables {
     private SecretVariables() {
     }
 
-    /** The keychain slot of one secret variable of one environment of one workspace folder. Disk work. */
+    /**
+     * The keychain slot of one secret variable of one environment of one
+     * workspace folder. Disk work. The parts are joined by dots and a name
+     * may hold dots, so the environment id's own are written {@code %2E}:
+     * environment {@code A} with the name {@code B.C} and environment
+     * {@code A.B} with the name {@code C} were one slot (a review measured
+     * it). An id the window mints has no dot, so no stored value moves.
+     */
     public static String slot(File workspaceDir, String environmentId, String name) {
-        return ApiSecrets.VARIABLE + PersonalState.key(workspaceDir) + "." + environmentId + "." + name;
+        String id = environmentId == null ? "" : environmentId.replace("%", "%25").replace(".", "%2E");
+        return ApiSecrets.VARIABLE + PersonalState.key(workspaceDir) + "." + id + "." + name;
     }
 
     /**
@@ -178,6 +186,77 @@ public final class SecretVariables {
         return names;
     }
 
+    /**
+     * Where each secret would be PUT by a send of this request: what the
+     * person is asked about, because a yes to a secret as a header is not a
+     * yes to the same secret in a body the server stores or passes on.
+     * Unlike {@link #named} this follows {@link ApiClient#build} exactly (a
+     * switched-off row and a body the method does not send put nothing
+     * anywhere), and {@code SecretPlacesFollowTheWireTest} sends a marker
+     * from every field to hold the two together: a place this missed would
+     * be a secret sent somewhere nobody was asked about.
+     *
+     * <p>A header's NAME is not a place a secret may go at all
+     * ({@link #inHeaderNames}); it is not in this map.
+     */
+    public static Map<String, Set<SecretLedger.Place>> places(Request request, Set<String> secrets) {
+        Map<String, Set<SecretLedger.Place>> out = new LinkedHashMap<>();
+        if (request == null || secrets == null || secrets.isEmpty()) {
+            return out;
+        }
+        put(out, secrets, request.url, SecretLedger.Place.URL);
+        for (Pair p : request.params) {
+            if (sent(p)) {
+                put(out, secrets, p.name, SecretLedger.Place.URL);
+                put(out, secrets, p.value, SecretLedger.Place.URL);
+            }
+        }
+        for (Pair h : request.headers) {
+            if (sent(h)) {
+                put(out, secrets, h.value, SecretLedger.Place.CREDENTIAL);
+            }
+        }
+        if (ApiClient.sendsBody(request.method) && request.body != null && !request.body.isBlank()) {
+            put(out, secrets, request.body, SecretLedger.Place.BODY);
+        }
+        if (request.authType == AuthType.BEARER || request.authType == AuthType.BASIC) {
+            put(out, secrets, request.authToken, SecretLedger.Place.CREDENTIAL);
+        }
+        return out;
+    }
+
+    /** The secrets a header row that would be sent names in its NAME. */
+    public static List<String> inHeaderNames(Request request, Set<String> secrets) {
+        List<String> out = new ArrayList<>();
+        if (request == null || secrets == null) {
+            return out;
+        }
+        for (Pair h : request.headers) {
+            if (sent(h)) {
+                for (String name : Variables.referenced(h.name)) {
+                    if (secrets.contains(name) && !out.contains(name)) {
+                        out.add(name);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A Params or Headers row {@link ApiClient#build} puts on the wire. */
+    private static boolean sent(Pair row) {
+        return row != null && row.enabled && row.name != null && !row.name.isBlank();
+    }
+
+    private static void put(Map<String, Set<SecretLedger.Place>> out, Set<String> secrets, String text,
+            SecretLedger.Place place) {
+        for (String name : Variables.referenced(text)) {
+            if (secrets.contains(name)) {
+                out.computeIfAbsent(name, k -> java.util.EnumSet.noneOf(SecretLedger.Place.class)).add(place);
+            }
+        }
+    }
+
     /** {@code {{a}}, {{b}}}: the names as the user typed them in a request. */
     public static String braced(List<String> names) {
         List<String> out = new ArrayList<>();
@@ -264,7 +343,8 @@ public final class SecretVariables {
      * secret's.
      */
     public record Pending(File workspaceDir, String environmentId, List<String> leaving,
-            Map<String, String> overwritten, List<String> stored, Map<String, List<String>> hostsBefore) {
+            Map<String, String> overwritten, List<String> stored,
+            Map<String, Map<String, Set<SecretLedger.Place>>> hostsBefore) {
 
         /** True when nothing waits on the file write. */
         public boolean isEmpty() {
@@ -341,12 +421,12 @@ public final class SecretVariables {
         // after another, two secrets that swapped names both ended with the
         // first one's approvals.
         Map<String, String> renames = new LinkedHashMap<>();
-        Map<String, List<String>> hostsBefore = new LinkedHashMap<>();
+        Map<String, Map<String, Set<SecretLedger.Place>>> hostsBefore = new LinkedHashMap<>();
         for (Op op : ops) {
             if (op.kind() == Op.Kind.MOVE) {
                 renames.put(op.name(), op.to());
                 if (defined.contains(op.to())) {
-                    hostsBefore.put(op.to(), SecretLedger.hosts(workspaceDir, environmentId, op.to()));
+                    hostsBefore.put(op.to(), SecretLedger.places(workspaceDir, environmentId, op.to()));
                 }
             }
         }

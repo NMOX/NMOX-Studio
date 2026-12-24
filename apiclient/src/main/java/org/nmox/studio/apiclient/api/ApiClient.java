@@ -24,7 +24,20 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
 public final class ApiClient {
 
     /** Follows no redirect on its own: {@link #exchange} decides each one. */
-    private final HttpClient client = org.nmox.studio.core.http.HttpClientFactory.sharedNoRedirects();
+    private final HttpClient client;
+
+    public ApiClient() {
+        this(org.nmox.studio.core.http.HttpClientFactory.sharedNoRedirects());
+    }
+
+    /**
+     * For a test that needs a client of its own: one that trusts a
+     * certificate made for the test, so the https side of the redirect rule
+     * is measured on a real TLS socket. It must follow no redirect itself.
+     */
+    ApiClient(HttpClient client) {
+        this.client = client;
+    }
 
     /** Builds the wire request from a saved request + resolved variables. */
     public static HttpRequest build(Request request, Map<String, String> vars) {
@@ -33,6 +46,11 @@ public final class ApiClient {
 
     private static boolean bodyMethod(String method) {
         return method.equals("POST") || method.equals("PUT") || method.equals("PATCH");
+    }
+
+    /** True for a method whose body {@link #build} puts on the wire (when there is one). */
+    public static boolean sendsBody(String method) {
+        return method != null && bodyMethod(method);
     }
 
     /** True when {@link #build} puts a body on the wire for this method. */
@@ -260,11 +278,13 @@ public final class ApiClient {
      * @param pointedTo where that redirect pointed, absolute; null unless
      *        {@code stop} says one was refused. A server wrote it: redact
      *        it before it is shown
+     * @param header for {@link Stop#HEADER}, the name of the header that
+     *        stopped it, as it would have gone on the wire; else null
      */
-    public record Outcome(ApiResponse response, int hops, Stop stop, String pointedTo) {
+    public record Outcome(ApiResponse response, int hops, Stop stop, String pointedTo, String header) {
 
         Outcome(ApiResponse response) {
-            this(response, 0, Stop.NONE, null);
+            this(response, 0, Stop.NONE, null, null);
         }
     }
 
@@ -272,15 +292,59 @@ public final class ApiClient {
     public enum Stop {
         /** Nothing was refused. */
         NONE,
-        /** It led to another origin and the request carries something that could be a credential. */
+        /**
+         * It led to another origin and the request carries a secret
+         * variable, an Auth-tab credential, user information or a
+         * credential-named parameter in its URL, or a plain variable whose
+         * name says credential.
+         */
         CREDENTIAL,
+        /** It led to another origin and the request sets a header that is not on {@link #SAFE_ACROSS_ORIGINS}. */
+        HEADER,
         /** It led to another origin and asked for the request's body again (307, 308). */
         BODY,
         /** It led from https to plain http. */
         CLEARTEXT,
         /** {@link #MAX_HOPS} were followed already. */
-        TOO_MANY
+        TOO_MANY,
+        /** It pointed at something that is not an http or https address ({@code file:}, {@code javascript:}, {@code ws:}). */
+        SCHEME
     }
+
+    /**
+     * The only request headers that go with a redirect to ANOTHER origin.
+     * A request that sets any other header is not followed there at all.
+     *
+     * <p>The first rule went by the header's NAME ({@link CredentialNames}),
+     * and a review measured what a list of credential names is worth: 26 of
+     * 94 real ones were not on it, and {@code Fastly-Key},
+     * {@code x-functions-key}, {@code X-Honeycomb-Team}, {@code X-Key} and
+     * {@code X-Signature} crossed to another site on real sockets. The
+     * names of credentials cannot be listed; the names of headers that are
+     * NOT credentials can. Each of these says how to read or produce a
+     * representation and nothing about who is asking:
+     * <ul>
+     * <li>{@code Accept}, {@code Accept-Language}, {@code Accept-Encoding}:
+     *     what the client can read. A browser sends them to every site.</li>
+     * <li>{@code Content-Type}: what the body is. Across origins the body
+     *     itself is not sent (see {@link Stop#BODY}), so this describes
+     *     nothing.</li>
+     * <li>{@code User-Agent}: the client's name, sent to every site.</li>
+     * <li>{@code Cache-Control}, {@code Pragma}: whether a cache may
+     *     answer.</li>
+     * </ul>
+     * Not here, on purpose: {@code Referer} and {@code Origin} (a URL the
+     * author typed, which may hold a key), {@code If-None-Match} and
+     * {@code If-Match} (an opaque tag a server issued to this client),
+     * {@code Range} (harmless, and of no use at an address the author
+     * never named). A VALUE is not judged: one that names a secret
+     * variable, or a plain variable called like a credential, has stopped
+     * the redirect already ({@link #carriesCredential}); a literal is the
+     * author's own text under a name that says what it is for.
+     */
+    static final java.util.Set<String> SAFE_ACROSS_ORIGINS = java.util.Set.of(
+            "accept", "accept-language", "accept-encoding", "content-type", "user-agent",
+            "cache-control", "pragma");
 
     /**
      * The send, following redirects itself by ONE rule for every request.
@@ -297,11 +361,19 @@ public final class ApiClient {
      *     {@link SecretLedger#originOf}) is followed: 301, 302 and 303 as
      *     a GET without a body unless the method was GET or HEAD; 307 and
      *     308 with the method and the body kept.</li>
-     * <li>A redirect to ANOTHER origin is followed only when the request
-     *     carries nothing that could be a credential ({@link
-     *     #carriesCredential}), and a 307 or 308 only when it has no
+     * <li>http to https on the SAME host is followed the same way, whatever
+     *     the two ports: the party that received the request is the one
+     *     sending the person on, and everything in the request has already
+     *     gone to it in clear.</li>
+     * <li>A redirect to ANOTHER origin carries nothing the author added.
+     *     It is followed only when the request carries no secret variable,
+     *     no Auth-tab credential, no credential in its URL ({@link
+     *     #carriesCredential}), no header outside a short fixed list
+     *     ({@link #SAFE_ACROSS_ORIGINS}), and, for a 307 or 308, no
      *     body.</li>
-     * <li>https to http is never followed.</li>
+     * <li>https to http is never followed, the same host included.</li>
+     * <li>A redirect to something that is not http or https is not
+     *     followed, and is said as that.</li>
      * <li>At most {@link #MAX_HOPS}; each hop has the first one's timeout,
      *     and only the last response's body is read, under the first
      *     one's cap.</li>
@@ -317,17 +389,18 @@ public final class ApiClient {
         Outcome out = follow(request, resolved);
         // a failure that quotes the resolved URL: each secret back to its {{name}}
         return new Outcome(resolved.redaction(request).failure(out.response()),
-                out.hops(), out.stop(), out.pointedTo());
+                out.hops(), out.stop(), out.pointedTo(), out.header());
     }
 
     /**
      * True when the request carries something that must not follow a
-     * redirect to another origin: a secret variable, an Auth-tab
-     * credential, user information in the URL, or a header or query
-     * parameter whose NAME says credential ({@link CredentialNames}: that
-     * covers {@code Authorization}, {@code Cookie}, {@code X-Api-Key},
-     * {@code ?access_token=}). By name, because a literal value typed into
-     * a row is not a variable this class could know the secrecy of.
+     * redirect to another origin whatever its headers are: a secret
+     * variable, an Auth-tab credential, a plain variable whose NAME says
+     * credential ({@link CredentialNames}; a review sent a plain
+     * {@code {{api_key}}} across in a header called {@code X-Tenant}), user
+     * information in the URL, or a query parameter named like a
+     * credential ({@code ?access_token=}). The headers themselves are
+     * {@link #unlistedHeader}'s: a name list could never be complete.
      *
      * @param url the URL of the hop about to be left, as dialled
      */
@@ -339,11 +412,8 @@ public final class ApiClient {
                 && request.authToken != null && !request.authToken.isBlank())) {
             return true;
         }
-        for (Pair h : request.headers) {
-            if (h != null && h.enabled && h.name != null
-                    && CredentialNames.looksLikeCredential(Variables.resolve(h.name, resolved.vars()))) {
-                return true;
-            }
+        if (namesAPlainCredential(request)) {
+            return true;
         }
         try {
             URI uri = URI.create(url);
@@ -365,11 +435,60 @@ public final class ApiClient {
         return false;
     }
 
+    /**
+     * True when any text of the request that {@link #build} sends names a
+     * variable called like a credential. A secret variable has stopped the
+     * redirect before this is asked; this is the PLAIN one, which an import
+     * or an older workspace may have left in the file.
+     */
+    private static boolean namesAPlainCredential(Request request) {
+        java.util.List<String> texts = new java.util.ArrayList<>();
+        texts.add(request.url);
+        texts.add(request.body);
+        for (Pair p : request.params) {
+            if (p != null && p.enabled) {
+                texts.add(p.name);
+                texts.add(p.value);
+            }
+        }
+        for (Pair h : request.headers) {
+            if (h != null && h.enabled) {
+                texts.add(h.name);
+                texts.add(h.value);
+            }
+        }
+        for (String text : texts) {
+            for (String name : Variables.referenced(text)) {
+                if (CredentialNames.looksLikeCredential(name)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The first header this request sets whose name is not on
+     * {@link #SAFE_ACROSS_ORIGINS}, as it would go on the wire; null when
+     * every header is on the list.
+     */
+    static String unlistedHeader(Request request, Map<String, String> vars) {
+        for (Pair h : request.headers) {
+            if (h != null && h.enabled && h.name != null && !h.name.isBlank()) {
+                String name = Variables.resolve(h.name, vars).trim();
+                if (!SAFE_ACROSS_ORIGINS.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+                    return name;
+                }
+            }
+        }
+        return null;
+    }
+
     private static boolean redirect(int status) {
         return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
     }
 
-    /** Where a redirect points, absolute, or null when it names no http(s) place. */
+    /** Where a redirect points, absolute; null when the response is no redirect or names no place that can be read. */
     private static String target(String askedUrl, HttpResponse<?> response) {
         if (!redirect(response.statusCode())) {
             return null;
@@ -379,12 +498,41 @@ public final class ApiClient {
             return null;
         }
         try {
-            String absolute = URI.create(askedUrl.trim()).resolve(location.trim()).toString();
-            String origin = SecretLedger.originOf(absolute);
-            return origin != null && (origin.startsWith("http://") || origin.startsWith("https://"))
-                    ? absolute : null;
+            return URI.create(askedUrl.trim()).resolve(location.trim()).toString();
         } catch (IllegalArgumentException malformed) {
             return null;
+        }
+    }
+
+    /** True for an absolute URL this client dials: http or https, with a host. */
+    private static boolean dialable(String absolute) {
+        String origin = SecretLedger.originOf(absolute);
+        return origin != null && (origin.startsWith("http://") || origin.startsWith("https://"));
+    }
+
+    /** True for a target that names a scheme, and not one this client dials: {@code file:}, {@code javascript:}, {@code ws:}. */
+    private static boolean otherScheme(String absolute) {
+        try {
+            String scheme = URI.create(absolute).getScheme();
+            return scheme != null && !scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https");
+        } catch (IllegalArgumentException malformed) {
+            return false;
+        }
+    }
+
+    /**
+     * http to https on one host, whatever the ports: the same party, now
+     * encrypted. By the host's text as the two URLs spell it; nothing is
+     * looked up.
+     */
+    static boolean upgradeOnTheSameHost(String from, String to) {
+        try {
+            URI a = URI.create(from.trim());
+            URI b = URI.create(to.trim());
+            return "http".equalsIgnoreCase(a.getScheme()) && "https".equalsIgnoreCase(b.getScheme())
+                    && a.getHost() != null && a.getHost().equalsIgnoreCase(b.getHost());
+        } catch (IllegalArgumentException malformed) {
+            return false;
         }
     }
 
@@ -402,11 +550,14 @@ public final class ApiClient {
         if (hops >= MAX_HOPS) {
             return Stop.TOO_MANY;
         }
-        if (there.equals(here)) {
+        if (there.equals(here) || upgradeOnTheSameHost(from, to)) {
             return Stop.NONE;
         }
         if (carriesCredential(request, resolved, from)) {
             return Stop.CREDENTIAL;
+        }
+        if (unlistedHeader(request, resolved.vars()) != null) {
+            return Stop.HEADER;
         }
         return body && (status == 307 || status == 308) ? Stop.BODY : Stop.NONE;
     }
@@ -460,6 +611,7 @@ public final class ApiClient {
         int hops = 0;
         Stop stop = Stop.NONE;
         String pointedTo = null;
+        String header = null;
         try {
             String url = resolvedUrl(request, vars);
             String method = request.method;
@@ -471,10 +623,18 @@ public final class ApiClient {
                 if (to == null) {
                     break;
                 }
+                if (!dialable(to)) {
+                    if (otherScheme(to)) {
+                        stop = Stop.SCHEME;
+                        pointedTo = to;
+                    }
+                    break; // nowhere this client goes: the redirect is the answer
+                }
                 int status = response.statusCode();
                 stop = stop(request, resolved, url, to, status, hasBody(request, vars, method), hops);
                 if (stop != Stop.NONE) {
                     pointedTo = to;
+                    header = stop == Stop.HEADER ? unlistedHeader(request, vars) : null;
                     break;
                 }
                 // not read: closing it lets go of the rest of a redirect's body
@@ -486,7 +646,7 @@ public final class ApiClient {
                 }
             }
             ApiResponse last = read(response, start);
-            return new Outcome(last, hops, stop, pointedTo);
+            return new Outcome(last, hops, stop, pointedTo, header);
         } catch (InterruptedException cancelled) {
             // a Cancel press interrupts the send worker (the RP is
             // created interruptible) — this is a user verdict, not a
@@ -494,12 +654,12 @@ public final class ApiClient {
             // pool thread
             Thread.currentThread().interrupt();
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return new Outcome(ApiResponse.failure(ms, "cancelled"), hops, Stop.NONE, null);
+            return new Outcome(ApiResponse.failure(ms, "cancelled"), hops, Stop.NONE, null, null);
         } catch (Exception ex) {
             long ms = (System.nanoTime() - start) / 1_000_000;
             return new Outcome(ApiResponse.failure(ms,
                     ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()),
-                    hops, Stop.NONE, null);
+                    hops, Stop.NONE, null, null);
         }
     }
 

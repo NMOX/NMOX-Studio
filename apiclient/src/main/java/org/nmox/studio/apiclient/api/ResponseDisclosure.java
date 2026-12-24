@@ -30,8 +30,8 @@ import java.util.TreeMap;
  */
 @org.openide.util.NbBundle.Messages({
     "ResponseDisclosure_what=the request''s method and URL (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body",
-    "ResponseDisclosure_whatSecretUsed=the request's method and URL as written (variables not filled in, query values masked), the response status, and the names of the response headers. NOT their values and NOT the body: this request used a secret variable, and a server can send a secret back in a form that cannot be recognised",
-    "ResponseDisclosure_whatIncluded=the request''s method and URL as written (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body, as shown to you before sending, with the known forms of this request''s secret variables taken out"
+    "ResponseDisclosure_whatSecretUsed=the request's method and URL as written (variables not filled in, query values masked), the response status, and which of the usual response headers are present (their names, and a count of any others). NOT header values and NOT the body: this request sent a secret, and a server can send a secret back in a form that cannot be recognised",
+    "ResponseDisclosure_whatIncluded=the request''s method and URL as written (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body, as shown to you before sending, with the forms of this request''s secrets that can be recognised taken out"
 })
 public final class ResponseDisclosure {
 
@@ -140,10 +140,19 @@ public final class ResponseDisclosure {
             sb.append("Result: no route — ").append(r == null ? "unknown error" : String.valueOf(r.error()));
         } else {
             sb.append("Status: ").append(r.status()).append('\n');
-            if (!disclosable.headerNames().isEmpty()) {
-                List<String> names = new java.util.ArrayList<>(disclosable.headerNames());
-                names.sort(String.CASE_INSENSITIVE_ORDER);
-                sb.append("Response header names: ").append(String.join(", ", names)).append('\n');
+            // only names from a fixed list, in this build's own spelling; a
+            // server chooses its header names, so any other is a count
+            List<String> names = new java.util.ArrayList<>(disclosable.headerNames());
+            names.sort(String.CASE_INSENSITIVE_ORDER);
+            int others = disclosable.otherHeaders();
+            if (!names.isEmpty() || others > 0) {
+                sb.append("Response header names: ").append(names.isEmpty() ? "none of the usual ones"
+                        : String.join(", ", names));
+                if (others > 0) {
+                    sb.append(" (and ").append(others).append(others == 1 ? " other header" : " other headers")
+                            .append(')');
+                }
+                sb.append('\n');
             }
             sb.append("[The response header values and the body are not included: the request used a secret,"
                     + " and a server can send a secret back in a form that cannot be recognised.]");

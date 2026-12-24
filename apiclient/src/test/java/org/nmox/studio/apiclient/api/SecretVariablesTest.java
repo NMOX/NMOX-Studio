@@ -100,6 +100,25 @@ class SecretVariablesTest {
     }
 
     @Test
+    @DisplayName("the separator is encoded: environment A with the name B.C and environment A.B with the name C are two slots, and two values")
+    void aDotInAnEnvironmentIdIsNotASeparator(@TempDir File dir) {
+        assertThat(SecretVariables.slot(dir, "A", "B.C")).isNotEqualTo(SecretVariables.slot(dir, "A.B", "C"));
+        assertThat(SecretVariables.slot(dir, "A.B", "C")).endsWith(".A%2EB.C");
+        assertThat(SecretVariables.slot(dir, "A%2EB", "C")).as("an id that already holds the escape is not the dotted one")
+                .isNotEqualTo(SecretVariables.slot(dir, "A.B", "C")).endsWith(".A%252EB.C");
+        assertThat(SecretVariables.slot(dir, null, "C")).as("no id: the empty one").endsWith("..C");
+        // the values, not only the keys
+        ApiSecrets.saveVariable(SecretVariables.slot(dir, "A", "B.C"), "first-value-123");
+        ApiSecrets.saveVariable(SecretVariables.slot(dir, "A.B", "C"), "second-value-456");
+        assertThat(ApiSecrets.readVariable(SecretVariables.slot(dir, "A", "B.C"))).isEqualTo("first-value-123");
+        assertThat(ApiSecrets.readVariable(SecretVariables.slot(dir, "A.B", "C"))).isEqualTo("second-value-456");
+        // an id this build mints has no dot and no percent: nothing stored before moves
+        Environment e = env("Local", "k");
+        assertThat(e.id).doesNotContain(".").doesNotContain("%");
+        assertThat(SecretVariables.slot(dir, e.id, "k")).endsWith("." + e.id + ".k");
+    }
+
+    @Test
     @DisplayName("renaming an environment moves nothing and strands nothing: the value is filed under its id")
     void renamedEnvironmentKeepsItsValues(@TempDir File dir) {
         Workspace w = new Workspace();
@@ -377,6 +396,33 @@ class SecretVariablesTest {
 
         SecretVariables.undo(pending);
         assertThat(stored(dir, e, "a")).as("the file still says a, and a has its value").isEqualTo("old-a");
+    }
+
+    @Test
+    @DisplayName("a refused rename over another secret: that one gets back its value AND where it had been agreed to, places included; nothing is left under a third name")
+    void aRefusedRenameGivesBackThePlaces(@TempDir File dir) {
+        Environment e = env("Local", "a", "b");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("a", "value-of-a"), Op.save("b", "value-of-b")));
+        StoredSecrets.allow(dir, e.id, "a", "https://a.example.com:443", SecretLedger.Place.BODY);
+        StoredSecrets.allow(dir, e.id, "b", "https://b.example.com:443", SecretLedger.Place.CREDENTIAL);
+
+        // one edit: b is removed and a is renamed to b
+        SecretVariables.Pending pending = SecretVariables.store(dir, e.id,
+                List.of(Op.delete("b"), Op.move("a", "b")));
+        assertThat(stored(dir, e, "b")).as("mid-edit: b holds what a held").isEqualTo("value-of-a");
+        assertThat(SecretLedger.places(dir, e.id, "b")).as("and a's approvals").containsOnlyKeys("https://a.example.com:443");
+
+        SecretVariables.undo(pending); // the file write was refused: the file still lists a and b as they were
+
+        assertThat(stored(dir, e, "a")).isEqualTo("value-of-a");
+        assertThat(stored(dir, e, "b")).isEqualTo("value-of-b");
+        assertThat(SecretLedger.places(dir, e.id, "b")).as("b is b again: its own origin, in its own place")
+                .containsOnlyKeys("https://b.example.com:443");
+        assertThat(SecretLedger.places(dir, e.id, "b").get("https://b.example.com:443"))
+                .containsExactly(SecretLedger.Place.CREDENTIAL);
+        assertThat(SecretLedger.places(dir, e.id, "a").get("https://a.example.com:443"))
+                .containsExactly(SecretLedger.Place.BODY);
+        assertThat(SecretLedger.defined(dir, e.id)).containsExactlyInAnyOrder("a", "b");
     }
 
     // ---- a name this machine did not define ----
