@@ -72,6 +72,9 @@ it did not run. The ranked product reading of the same list is
   packaged keymap gates hold each.
 - Debug ▸ Continue has probably lost its F5 label in the default keymap,
   since F5 now belongs to start-or-continue. Not looked at.
+- The user guide's debugging section still gives ⇧⌘F5 as the way to
+  start a debug run. True, and no longer the short answer; the quickstart
+  and the VS Code page name F5. Fifteen guides to change, not changed.
 - The Intel Mac sentence was run through the launcher with a stand-in
   for `file` and `uname`. **No Intel Mac was used.**
 
