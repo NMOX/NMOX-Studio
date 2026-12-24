@@ -60,6 +60,29 @@ class I18nKitTest {
                 .contains("I18N.messages[key] ?? key");
     }
 
+    /**
+     * The helper set {@code textContent} and nothing else, so a page it
+     * translated kept every {@code alt} and {@code aria-label} in the
+     * language it was written in: the words a screen reader says were the
+     * ones no catalog could reach. An attribute is keyed by its own name,
+     * and the helper sets it with the same lookup, so a missing key shows
+     * there as it does in text.
+     */
+    @Test
+    @DisplayName("the helper translates the attributes a person reads or hears, each by its own name")
+    void helperTranslatesAttributes() {
+        String js = I18nKit.helper();
+        assertThat(js).contains("attributes: ['alt', 'aria-label', 'title', 'placeholder'],");
+        assertThat(js)
+                .as("each named attribute is selected by data-i18n-<name> and set from the catalog")
+                .contains("for (const name of I18N.attributes) {")
+                .contains("document.querySelectorAll(`[data-i18n-${name}]`)")
+                .contains("el.setAttribute(name, t(el.getAttribute(`data-i18n-${name}`)));");
+        assertThat(I18nKit.notes("demo"))
+                .as("the notes show the attribute form, or nobody finds it")
+                .contains("data-i18n-alt=\"hero.alt\"");
+    }
+
     @Test
     @DisplayName("never-clobber: existing files are untouched; wiring reports honestly")
     void neverClobber(@TempDir Path work) throws IOException {

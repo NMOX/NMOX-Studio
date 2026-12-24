@@ -4,12 +4,16 @@
    data-i18n="key". Own this file: the kit never rewrites it.
 
    Markup:   <h1 data-i18n="app.title"></h1>
+   Heard:    <img alt="" data-i18n-alt="hero.alt">
    Switch:   setLocale('es')
    Add one:  copy locales/en.json, translate the values. */
 
 const I18N = {
   locale: 'en',
   messages: {},
+  // words in an attribute are read and heard too: an element
+  // carrying data-i18n-<name>="key" gets that attribute set
+  attributes: ['alt', 'aria-label', 'title', 'placeholder'],
 };
 
 async function setLocale(tag) {
@@ -39,6 +43,11 @@ function t(key) {
 function applyTranslations() {
   for (const el of document.querySelectorAll('[data-i18n]')) {
     el.textContent = t(el.getAttribute('data-i18n'));
+  }
+  for (const name of I18N.attributes) {
+    for (const el of document.querySelectorAll(`[data-i18n-${name}]`)) {
+      el.setAttribute(name, t(el.getAttribute(`data-i18n-${name}`)));
+    }
   }
 }
 

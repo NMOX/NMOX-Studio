@@ -93,7 +93,7 @@ public final class I18nUsage {
     /** The longest dynamic argument recorded, so a prefix stays readable. */
     private static final int DYNAMIC_CHARS = 40;
     private static final Pattern ATTRIBUTE = Pattern.compile(
-            "\\b(?:i18nKey|data-i18n|keypath)\\s*=\\s*([\"'])([^\"']+)\\1");
+            "\\b(?:i18nKey|data-i18n(?:-[a-z][a-z-]*)?|keypath)\\s*=\\s*([\"'])([^\"']+)\\1");
     private static final Pattern V_T = Pattern.compile("\\bv-t\\s*=\\s*\"'([^']+)'\"");
     private static final Pattern FORMATTED_MESSAGE = Pattern.compile(
             "<FormattedMessage\\b[^>]*?\\bid\\s*=\\s*([\"'])([^\"']+)\\1");

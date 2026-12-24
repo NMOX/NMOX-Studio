@@ -36,6 +36,13 @@ public final class I18nKeys {
             Set.of("data-i18n", "i18nKey", "keypath");
 
     /**
+     * The I18n Kit's attribute form: {@code data-i18n-alt="key"} keys the
+     * element's {@code alt}, and so on for any attribute name on the end.
+     */
+    private static final java.util.regex.Pattern KIT_ATTRIBUTE =
+            java.util.regex.Pattern.compile("(?:^|[^\\w$-])data-i18n-[a-z][a-z-]*$");
+
+    /**
      * The partial key typed so far when the caret sits in a key position
      * (empty right after the opening quote or after {@code m.}); null
      * anywhere else.
@@ -84,6 +91,9 @@ public final class I18nKeys {
                     int at = name.length() - attr.length();
                     return at == 0 || !isIdentChar(name.charAt(at - 1));
                 }
+            }
+            if (KIT_ATTRIBUTE.matcher(name).find()) {
+                return true;
             }
             if (name.endsWith("id")) {
                 int lt = head.lastIndexOf('<');
