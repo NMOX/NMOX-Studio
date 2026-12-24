@@ -149,6 +149,7 @@ class OwnRackIsVouchedTest {
         RackService service = new RackService();
         Rack rack = aimedAt(service, home);
 
+        SpokenRefusal.say("something said since the rack arrived"); // the arrival's own sentence would pass for this one
         loadPatch(service, rack, patch);
         assertThat(rack.cablesCarry()).as("read again by the person's own gesture: still a file somebody put there").isFalse();
         assertThat(statusLine()).isEqualTo(".nmoxrack.json was not saved by this copy of NMOX Studio, so the cables in its"
@@ -160,10 +161,11 @@ class OwnRackIsVouchedTest {
 
         File elsewhere = tmp.resolve("downloaded.nmoxrack.json").toFile();
         Files.writeString(elsewhere.toPath(), CABLED.replace("127.0.0.1:9", "127.0.0.1:10"), StandardCharsets.UTF_8);
-        StatusDisplayer.getDefault().setStatusText("");
+        SpokenRefusal.say("something said since");
         loadPatch(service, rack, elsewhere);
         assertThat(rack.cablesCarry()).as("another file's rack is on screen, in a folder nobody is asked about").isFalse();
-        assertThat(statusLine()).contains("carry nothing. Save the rack to wake them.");
+        assertThat(statusLine()).isEqualTo(".nmoxrack.json was not saved by this copy of NMOX Studio, so the cables in its"
+                + " rack carry nothing. Save the rack to wake them.");
 
         service.writePatch(patch, snapshot(rack));
         assertThat(rack.cablesCarry()).as("saved here: the person's").isTrue();
