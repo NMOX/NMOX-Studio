@@ -79,14 +79,16 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_modeChanged=The session's sql_mode changed after this grid was loaded, and the statements were written for the old one. Nothing was run. Press Apply again to see them rewritten for the session as it is now.",
     "JdbcApply_manyRows=Statement {0,number,0} of {1,number,0} would have changed {2,number,0} rows. An edit may change exactly one.",
     "JdbcApply_zeroRows=Statement {0,number,0} of {1,number,0} matched 0 rows: the row may have changed since the grid loaded. Re-run the query and try again.",
-    "JdbcApply_failed=Statement {0,number,0} of {1,number,0} failed: {2}",
+    // the four that carry the driver's own words close after them, so the
+    // sentence joined on behind does not read as more of what the driver said
+    "JdbcApply_failed=Statement {0,number,0} of {1,number,0} failed ({2}).",
     "JdbcApply_notOneUpdate=Statement {0,number,0} of {1,number,0} is not one UPDATE: it reads as more than one statement, or the database answered it with rows.",
-    "JdbcApply_commitFailed=The commit failed: {0}",
+    "JdbcApply_commitFailed=The commit failed ({0}).",
     "JdbcApply_rolledBack=Nothing was changed: the transaction was rolled back.",
     "JdbcApply_notUndone=What had already run could not be undone: {0} is stored by the {1} engine, which has no transactions. Re-run the query to see the table as it is.",
-    "JdbcApply_rollbackFailed=The rollback failed: {0}",
+    "JdbcApply_rollbackFailed=The rollback failed ({0}).",
     "JdbcApply_cannotTell=DB Studio cannot tell whether anything was changed. Re-run the query to see the table as it is.",
-    "JdbcApply_notRestored=The connection could not be put back into autocommit: {0}"
+    "JdbcApply_notRestored=The connection could not be put back into autocommit ({0})."
 })
 final class JdbcApply {
 

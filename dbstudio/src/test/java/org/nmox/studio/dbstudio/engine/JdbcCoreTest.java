@@ -101,7 +101,7 @@ class JdbcCoreTest {
      * {@code MySqlFamilyLive.aTableWithoutTransactionsIsNotCalledUnchanged}
      * asks real servers.
      */
-    private static Connection answeringAsMySql(Connection sqlite, String ddl, String transactions, List<String> asked) {
+    static Connection answeringAsMySql(Connection sqlite, String ddl, String transactions, List<String> asked) {
         java.lang.reflect.InvocationHandler handler = (proxy, method, args) -> {
             if (method.getName().equals("createStatement")) {
                 java.sql.Statement real = sqlite.createStatement();

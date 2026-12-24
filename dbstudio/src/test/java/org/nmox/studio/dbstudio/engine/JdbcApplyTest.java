@@ -140,6 +140,37 @@ class JdbcApplyTest {
         }
     }
 
+    @Test
+    @DisplayName("what a MySQL-family session answers about the table's engine, and about its rollback, reaches the refusal")
+    void mySqlsAnswersReachTheRule(@TempDir Path dir) throws SQLException {
+        String myisam = "CREATE TABLE `acct` (\n  `id` int(11) DEFAULT NULL\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4";
+        try (Connection sqlite = seeded(dir)) {
+            // statements written for "no escapes", so the mode is not asked of a SQLite that has none
+            Connection saysMyIsam = JdbcCoreTest.answeringAsMySql(sqlite, myisam, "NO", new ArrayList<>());
+            ApplyOutcome onMyIsam = JdbcApply.run(saysMyIsam, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
+                    ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
+            assertThat(onMyIsam).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
+                    "Statement 1 of 1 would have changed 2 rows. An edit may change exactly one."
+                    + " What had already run could not be undone: acct is stored by the MyISAM engine, which has"
+                    + " no transactions. Re-run the query to see the table as it is."));
+
+            Connection warns = faulty(sqlite, new Fault() {
+                @Override
+                public Object connection(Method method, Object[] args) {
+                    return method.getName().equals("getWarnings") ? new java.sql.SQLWarning(
+                            "Some non-transactional changed tables couldn't be rolled back", "HY000", 1196) : PASS;
+                }
+            });
+            ApplyOutcome warned = JdbcApply.run(warns, JdbcApply.Tx.SQLITE, JdbcApply.Probe.MYSQL_FAMILY,
+                    ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
+            assertThat(warned).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
+                    "Statement 1 of 1 would have changed 2 rows. An edit may change exactly one."
+                    + " The rollback failed (Some non-transactional changed tables couldn't be rolled back)."
+                    + " DB Studio cannot tell whether anything was changed."
+                    + " Re-run the query to see the table as it is."));
+        }
+    }
+
     // ---- the rule ---------------------------------------------------
 
     @ParameterizedTest
@@ -199,8 +230,8 @@ class JdbcApplyTest {
             JdbcApply.Ran ran = apply(c, tx, ONE_ROW, "UPDATE nowhere SET body = 'x' WHERE id = 1;");
 
             assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(ran.outcome().message()).startsWith("Statement 2 of 2 failed: ")
-                    .contains("nowhere").endsWith(" " + ROLLED_BACK);
+            assertThat(ran.outcome().message()).startsWith("Statement 2 of 2 failed (")
+                    .contains("nowhere").endsWith("). " + ROLLED_BACK);
             assertThat(committed(dir)).as("the first statement's row went back with it").isEqualTo(SEEDED);
             assertBackInAutocommit(c, dir);
         }
@@ -422,7 +453,7 @@ class JdbcApplyTest {
             assertThat(ran.outcome().state()).as("never NOTHING_CHANGED: that is not known")
                     .isEqualTo(ApplyOutcome.State.NOT_UNDONE);
             assertThat(ran.outcome().message()).isEqualTo("Statement 1 of 1 would have changed 2 rows."
-                    + " An edit may change exactly one. The rollback failed: the link went down"
+                    + " An edit may change exactly one. The rollback failed (the link went down)."
                     + " DB Studio cannot tell whether anything was changed."
                     + " Re-run the query to see the table as it is.");
             assertThat(ran.outcome().message()).doesNotContain("Nothing was changed");
@@ -450,7 +481,7 @@ class JdbcApplyTest {
             JdbcApply.Ran ran = apply(c, JdbcApply.Tx.SQLITE, TWO_ROWS);
 
             assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-            assertThat(ran.outcome().message()).contains("The rollback failed: disk I/O error")
+            assertThat(ran.outcome().message()).contains("The rollback failed (disk I/O error).")
                     .endsWith("DB Studio cannot tell whether anything was changed."
                             + " Re-run the query to see the table as it is.")
                     .doesNotContain("Nothing was changed");
@@ -477,7 +508,7 @@ class JdbcApplyTest {
 
             assertThat(ran.outcome().state()).as("nothing was sent, so nothing was changed")
                     .isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(ran.outcome().message()).endsWith("The rollback failed: the link went down");
+            assertThat(ran.outcome().message()).endsWith("The rollback failed (the link went down).");
             assertThat(ran.connectionSuspect()).isTrue();
         }
     }
@@ -500,13 +531,13 @@ class JdbcApplyTest {
             assertThat(refused.outcome().state()).as("the rollback itself went through")
                     .isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
             assertThat(refused.outcome().message()).endsWith(ROLLED_BACK
-                    + " The connection could not be put back into autocommit: server has gone away");
+                    + " The connection could not be put back into autocommit (server has gone away).");
             assertThat(refused.connectionSuspect()).isTrue();
             real.setAutoCommit(true);
 
             JdbcApply.Ran applied = apply(c, JdbcApply.Tx.JDBC, ONE_ROW);
             assertThat(applied.outcome()).isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED,
-                    "The connection could not be put back into autocommit: server has gone away"));
+                    "The connection could not be put back into autocommit (server has gone away)."));
             assertThat(applied.connectionSuspect()).isTrue();
         }
         assertThat(committed(dir)).contains(List.of("2", "edited"));
@@ -529,7 +560,7 @@ class JdbcApplyTest {
             JdbcApply.Ran ran = apply(c, JdbcApply.Tx.JDBC, ONE_ROW);
 
             assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
-                    "The commit failed: could not serialize access " + ROLLED_BACK));
+                    "The commit failed (could not serialize access). " + ROLLED_BACK));
             assertThat(committed(dir)).isEqualTo(SEEDED);
             assertBackInAutocommit(real, dir);
         }
@@ -576,8 +607,8 @@ class JdbcApplyTest {
 
             assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
             assertThat(ran.outcome().message()).isEqualTo("Statement 1 of 1 would have changed 2 rows."
-                    + " An edit may change exactly one. The rollback failed: Some non-transactional changed tables"
-                    + " couldn't be rolled back DB Studio cannot tell whether anything was changed."
+                    + " An edit may change exactly one. The rollback failed (Some non-transactional changed tables"
+                    + " couldn't be rolled back). DB Studio cannot tell whether anything was changed."
                     + " Re-run the query to see the table as it is.");
             assertThat(ran.connectionSuspect()).as("the rollback call itself returned: the transaction is over").isFalse();
             assertThat(c.getAutoCommit()).isTrue();

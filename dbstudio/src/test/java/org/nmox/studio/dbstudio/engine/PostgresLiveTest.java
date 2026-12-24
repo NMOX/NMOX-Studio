@@ -216,7 +216,7 @@ class PostgresLiveTest {
             ApplyOutcome rejected = client.applyEdits(loose, List.of(good,
                     "UPDATE \"nmox_live\".\"plain\" SET \"id\" = 2 WHERE \"id\" = 1;"), true);
             System.out.println("[live] " + rejected);
-            assertThat(rejected.message()).startsWith("Statement 2 of 2 failed: ").endsWith(ROLLED_BACK);
+            assertThat(rejected.message()).startsWith("Statement 2 of 2 failed (").endsWith("). " + ROLLED_BACK);
             assertThat(client.applyEdits(loose, List.of(
                     "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 99;"), true).message())
                     .startsWith("Statement 1 of 1 matched 0 rows").endsWith(ROLLED_BACK);

@@ -136,7 +136,7 @@ abstract class MySqlFamilyLive {
                     "UPDATE `nmox_live`.`narrow` SET `code` = 'too long' WHERE `id` = 1;"), true);
             System.out.println("[live] " + tooLong);
             assertThat(tooLong.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-            assertThat(tooLong.message()).startsWith("Statement 2 of 2 failed: ").endsWith(ROLLED_BACK);
+            assertThat(tooLong.message()).startsWith("Statement 2 of 2 failed (").endsWith("). " + ROLLED_BACK);
             assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
                     .containsExactly(List.of("1", "one"), List.of("2", "two"));
             assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));

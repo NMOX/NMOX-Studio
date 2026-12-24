@@ -430,8 +430,8 @@ class DbClientSqliteTest {
 
             assertThat(outcome.state()).as("never NOTHING_CHANGED: Apply was not the one that undid it")
                     .isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-            assertThat(outcome.message()).startsWith("Statement 1 of 1 failed: ")
-                    .contains(" The rollback failed: ")
+            assertThat(outcome.message()).startsWith("Statement 1 of 1 failed (")
+                    .contains("). The rollback failed (")
                     .endsWith(" DB Studio cannot tell whether anything was changed."
                             + " Re-run the query to see the table as it is.")
                     .doesNotContain("Nothing was changed");
