@@ -58,6 +58,29 @@ class ApiSecretsTest {
     }
 
     @Test
+    @DisplayName("the request door refuses a variable's slot: read answers nothing, save and delete change nothing; the variable door refuses a request's id")
+    void theRequestDoorRefusesAVariableSlot() {
+        String slot = ApiSecrets.VARIABLE + "folder.env.api_key";
+        ApiSecrets.saveVariable(slot, "the-variable-value");
+        try {
+            assertThat(ApiSecrets.read(slot)).as("a request id that names a variable's slot gets no value").isEmpty();
+            ApiSecrets.save(slot, "overwritten-through-the-request-door");
+            assertThat(ApiSecrets.readVariable(slot)).isEqualTo("the-variable-value");
+            ApiSecrets.delete(slot);
+            assertThat(ApiSecrets.readVariable(slot)).isEqualTo("the-variable-value");
+
+            ApiSecrets.save("req-1", "a-request-token");
+            assertThat(ApiSecrets.readVariable("req-1")).as("and a variable read of a request's id gets none").isEmpty();
+            ApiSecrets.saveVariable("req-1", "x");
+            ApiSecrets.deleteVariable("req-1");
+            assertThat(ApiSecrets.read("req-1")).isEqualTo("a-request-token");
+        } finally {
+            ApiSecrets.deleteVariable(slot);
+        }
+        assertThat(ApiSecrets.readVariable(slot)).isEmpty();
+    }
+
+    @Test
     @DisplayName("null request ids are ignored everywhere, never a crash")
     void nullIdsSafe() {
         ApiSecrets.save(null, "tok");

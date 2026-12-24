@@ -31,7 +31,7 @@ import java.util.TreeMap;
 @org.openide.util.NbBundle.Messages({
     "ResponseDisclosure_what=the request''s method and URL (query values masked), the response status, its headers with credentials removed, and up to {0,number,0} characters of the response body",
     "ResponseDisclosure_whatShortSecret=the request''s method and URL (query values masked) and the response status. NOT the headers and NOT the body: this request used a secret variable shorter than {0,number,0} characters, which cannot be told from ordinary text, so it could not be taken out of them",
-    "ResponseDisclosure_whatNotText=the request''s method and URL (query values masked) and the response status. NOT the headers and NOT the body: this request used a secret variable and the response is not text, so the secret could not be searched for in it"
+    "ResponseDisclosure_whatNotText=the request's method and URL (query values masked) and the response status. NOT the headers and NOT the body: this request used a secret variable and the response is not text, so the secret could not be searched for in it"
 })
 public final class ResponseDisclosure {
 

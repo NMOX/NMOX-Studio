@@ -40,6 +40,12 @@ public final class HttpFileCodec {
     public record Imported(List<ApiModel.Request> requests,
                            Map<String, String> variables,
                            List<String> notes) {
+
+        /** Names, never values: a file-level variable can be a key. */
+        @Override
+        public String toString() {
+            return "Imported[requests=" + requests.size() + ", variables=" + variables.keySet() + "]";
+        }
     }
 
     private static final java.util.Set<String> METHODS = java.util.Set.of(

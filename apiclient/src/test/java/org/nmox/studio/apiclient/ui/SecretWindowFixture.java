@@ -1,0 +1,303 @@
+package org.nmox.studio.apiclient.ui;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import org.nmox.studio.apiclient.api.MemoryKeyring;
+import org.nmox.studio.apiclient.api.WorkspaceIO;
+import org.nmox.studio.apiclient.model.ApiModel.Collection;
+import org.nmox.studio.apiclient.model.ApiModel.Environment;
+import org.nmox.studio.apiclient.model.ApiModel.Pair;
+import org.nmox.studio.apiclient.model.ApiModel.Request;
+import org.nmox.studio.apiclient.model.ApiModel.Workspace;
+import org.nmox.studio.core.util.PersonalState;
+import org.nmox.studio.core.util.SaveLane;
+import org.openide.util.RequestProcessor;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * What the secret-variable window tests share: two real in-JVM servers
+ * (the request's own host, and ANOTHER host a secret must not reach
+ * unasked), the REAL window bound to a temp folder, the in-memory keychain
+ * ({@link MemoryKeyring}; no test touches the OS keychain), this person's
+ * state in the test's own folder, and stand-ins that record what the
+ * window would have put in front of the user: the host question, the
+ * notices, the import report.
+ */
+final class SecretWindowFixture implements AutoCloseable {
+
+    static final String MARKER = "MARKER-51c7e0aa-window";
+
+    final HttpServer own;
+    final int port;
+    /** {@code uri | X-Api-Key | Authorization} of every request the request's own host received. */
+    final List<String> seen = Collections.synchronizedList(new ArrayList<>());
+    final HttpServer other;
+    final int otherPort;
+    /** Everything the OTHER host received: its uri, its headers that matter and its body. */
+    final List<String> otherSeen = Collections.synchronizedList(new ArrayList<>());
+
+    /** Each host question the window put, in order. */
+    final List<SecretHosts.Ask> asked = Collections.synchronizedList(new ArrayList<>());
+    /** What the user answers to a host question: true is "Send to host". */
+    volatile boolean answer = true;
+    /** {@code title | detail} of each notice about secret variables. */
+    final List<String> noticed = Collections.synchronizedList(new ArrayList<>());
+    /** {@code title | detail} of the plain-credentials notice. */
+    final List<String> said = Collections.synchronizedList(new ArrayList<>());
+    /** Each import report's notes. */
+    final List<List<String>> reported = Collections.synchronizedList(new ArrayList<>());
+
+    private final Path personal;
+    private final boolean keyringWas;
+
+    SecretWindowFixture(Path personal) throws Exception {
+        this.personal = personal;
+        own = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        other = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        own.createContext("/", ex -> {
+            seen.add(ex.getRequestURI() + " | " + ex.getRequestHeaders().getFirst("X-Api-Key")
+                    + " | " + ex.getRequestHeaders().getFirst("Authorization"));
+            byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "application/json");
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        // a debug endpoint: sends the request's key straight back
+        own.createContext("/echo", ex -> {
+            byte[] body = ("{\"you sent\":\"" + ex.getRequestHeaders().getFirst("X-Api-Key") + "\"}")
+                    .getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "application/json");
+            ex.getResponseHeaders().set("X-Echo", String.valueOf(ex.getRequestHeaders().getFirst("X-Api-Key")));
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        // every request header, as it arrived
+        own.createContext("/headers", ex -> {
+            StringBuilder all = new StringBuilder();
+            ex.getRequestHeaders().forEach((name, values) -> all.append(name).append(": ")
+                    .append(String.join(", ", values)).append('\n'));
+            byte[] body = all.toString().getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "text/plain");
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        other.createContext("/", ex -> {
+            otherSeen.add(ex.getRequestURI() + " | " + ex.getRequestHeaders().getFirst("X-Api-Key")
+                    + " | " + new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            ex.sendResponseHeaders(200, 2);
+            ex.getResponseBody().write("{}".getBytes(StandardCharsets.UTF_8));
+            ex.close();
+        });
+        own.start();
+        other.start();
+        port = own.getAddress().getPort();
+        otherPort = other.getAddress().getPort();
+        // a 307 keeps the method and the body: the redirect that carries the most
+        own.createContext("/moved", ex -> {
+            seen.add(ex.getRequestURI() + " | " + ex.getRequestHeaders().getFirst("X-Api-Key") + " | redirecting");
+            ex.getRequestBody().readAllBytes();
+            ex.getResponseHeaders().set("Location", "http://127.0.0.1:" + otherPort + "/landed");
+            ex.sendResponseHeaders(307, -1);
+            ex.close();
+        });
+        PersonalState.setBaseForTest(personal);
+        keyringWas = MemoryKeyring.force();
+    }
+
+    @Override
+    public void close() {
+        own.stop(0);
+        other.stop(0);
+        PersonalState.setBaseForTest(null);
+        MemoryKeyring.restore(keyringWas);
+    }
+
+    String host() {
+        return "127.0.0.1:" + port;
+    }
+
+    String otherHost() {
+        return "127.0.0.1:" + otherPort;
+    }
+
+    // ---- the workspace ----
+
+    /** A workspace file with one request that names a secret in its URL and a header. */
+    Environment workspaceOnDisk(File dir, String path) throws Exception {
+        return workspaceOnDisk(dir, path, WorkspaceIO.FORMAT_VERSION);
+    }
+
+    /** ... written as {@code version}: one above this build's makes the window bind it read-only. */
+    Environment workspaceOnDisk(File dir, String path, int version) throws Exception {
+        Workspace w = new Workspace();
+        Collection c = new Collection();
+        c.name = "Pets";
+        Request r = new Request();
+        r.name = "List";
+        r.method = "GET";
+        r.url = "{{base_url}}" + path + "?key={{api_key}}";
+        r.headers.add(new Pair("X-Api-Key", "{{api_key}}"));
+        c.requests.add(r);
+        w.collections.add(c);
+        Environment e = new Environment();
+        e.name = "Local";
+        e.variables.put("base_url", "http://127.0.0.1:" + port);
+        e.secrets.add("api_key");
+        w.environments.add(e);
+        WorkspaceIO.save(dir, w);
+        if (version != WorkspaceIO.FORMAT_VERSION) {
+            Path file = file(dir);
+            String json = Files.readString(file, StandardCharsets.UTF_8);
+            String stamped = json.replaceFirst("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION,
+                    "\"version\": " + version);
+            assertThat(stamped).as("the fixture restamped the version").isNotEqualTo(json);
+            Files.writeString(file, stamped, StandardCharsets.UTF_8);
+        }
+        return e;
+    }
+
+    static Path file(File dir) {
+        return new File(dir, WorkspaceIO.FILENAME).toPath();
+    }
+
+    // ---- the window ----
+
+    static Object field(Object target, String name) throws Exception {
+        Field f = ApiClientTopComponent.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(target);
+    }
+
+    static void call(Object target, String name) throws Exception {
+        Method m = ApiClientTopComponent.class.getDeclaredMethod(name);
+        m.setAccessible(true);
+        m.invoke(target);
+    }
+
+    static Workspace workspace(ApiClientTopComponent window) throws Exception {
+        return (Workspace) field(window, "workspace");
+    }
+
+    private static void flushSaveLane() throws Exception {
+        ((SaveLane) field(null, "SAVES")).flush(10, TimeUnit.SECONDS);
+    }
+
+    /** The window bound to {@code dir} and loaded, with this fixture answering for the user. */
+    ApiClientTopComponent loaded(File dir) throws Exception {
+        String home = System.getProperty("user.home");
+        System.setProperty("user.home", dir.getAbsolutePath());
+        try {
+            ApiClientTopComponent[] made = new ApiClientTopComponent[1];
+            SwingUtilities.invokeAndWait(() -> {
+                made[0] = new ApiClientTopComponent();
+                made[0].credentialsNotice = (title, detail) -> said.add(title + " | " + detail);
+                made[0].secretNotice = (title, detail) -> noticed.add(title + " | " + detail);
+                made[0].reportDialog = (summary, notes) -> reported.add(List.copyOf(notes));
+                made[0].hostQuestion = ask -> {
+                    asked.add(ask);
+                    return answer;
+                };
+                try {
+                    call(made[0], "loadWorkspace");
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            settle(made[0]);
+            return made[0];
+        } finally {
+            System.setProperty("user.home", home);
+        }
+    }
+
+    /** Runs {@code body} on the event thread; the debounce is stopped so only what the body asked for is written. */
+    void onEdt(ApiClientTopComponent window, Runnable body) throws Exception {
+        SwingUtilities.invokeAndWait(body);
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                ((Timer) field(window, "saveDebounce")).stop();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    /**
+     * Returns when nothing the window started is still under way: the
+     * keychain lane (which waits for its own file write), the save lane,
+     * and whatever either handed back to the event thread.
+     */
+    void settle(ApiClientTopComponent window) throws Exception {
+        for (int round = 0; round < 3; round++) {
+            window.awaitSecrets();
+            SwingUtilities.invokeAndWait(() -> { });
+            flushSaveLane();
+            SwingUtilities.invokeAndWait(() -> { });
+        }
+    }
+
+    /** The ordinary save: the debounce's, asked for now. */
+    void save(ApiClientTopComponent window) throws Exception {
+        onEdt(window, () -> {
+            try {
+                call(window, "save");
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+        settle(window);
+    }
+
+    /** Presses Send and waits for the worker and the EDT delivery behind it. */
+    void send(ApiClientTopComponent window) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                call(window, "send");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        RequestProcessor.Task task = (RequestProcessor.Task) field(window, "inFlight");
+        assertThat(task.waitFinished(45_000)).as("the send finished").isTrue();
+        SwingUtilities.invokeAndWait(() -> { });
+        settle(window);
+    }
+
+    static String strip(ApiClientTopComponent window) throws Exception {
+        return ((JLabel) field(window, "statusLabel")).getText();
+    }
+
+    /** Every byte under a folder, as text: what a commit, a backup or a support bundle would carry. */
+    static String everythingUnder(Path root) throws Exception {
+        StringBuilder all = new StringBuilder();
+        try (Stream<Path> walk = Files.walk(root)) {
+            for (Path p : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+                all.append(p.getFileName()).append('\n')
+                        .append(new String(Files.readAllBytes(p), StandardCharsets.UTF_8)).append('\n');
+            }
+        }
+        return all.toString();
+    }
+
+    Path personal() {
+        return personal;
+    }
+}

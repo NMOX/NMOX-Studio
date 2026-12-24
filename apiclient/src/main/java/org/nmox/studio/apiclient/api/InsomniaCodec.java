@@ -41,6 +41,12 @@ public final class InsomniaCodec {
 
     public record Imported(String name, List<ApiModel.Request> requests,
                            Map<String, String> variables, List<String> notes) {
+
+        /** Names, never values: an exported environment can hold a key. */
+        @Override
+        public String toString() {
+            return "Imported[" + name + ", requests=" + requests.size() + ", variables=" + variables.keySet() + "]";
+        }
     }
 
     public static Imported parse(String text) {

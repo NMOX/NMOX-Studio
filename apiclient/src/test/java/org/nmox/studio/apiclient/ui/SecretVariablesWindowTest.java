@@ -1,221 +1,71 @@
 package org.nmox.studio.apiclient.ui;
 
-import com.sun.net.httpserver.HttpServer;
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
-import javax.swing.JLabel;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.nmox.studio.apiclient.api.MemoryKeyring;
+import org.nmox.studio.apiclient.api.SecretRedaction;
 import org.nmox.studio.apiclient.api.SecretVariables;
 import org.nmox.studio.apiclient.api.SecretVariables.Op;
+import org.nmox.studio.apiclient.api.StoredSecrets;
 import org.nmox.studio.apiclient.api.VariableEdits;
 import org.nmox.studio.apiclient.api.WorkspaceIO;
 import org.nmox.studio.apiclient.model.ApiModel.AuthType;
-import org.nmox.studio.apiclient.model.ApiModel.Collection;
 import org.nmox.studio.apiclient.model.ApiModel.Environment;
-import org.nmox.studio.apiclient.model.ApiModel.Pair;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
-import org.nmox.studio.core.util.PersonalState;
-import org.nmox.studio.core.util.SaveLane;
-import org.openide.util.RequestProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.nmox.studio.apiclient.ui.SecretWindowFixture.MARKER;
+import static org.nmox.studio.apiclient.ui.SecretWindowFixture.call;
+import static org.nmox.studio.apiclient.ui.SecretWindowFixture.everythingUnder;
+import static org.nmox.studio.apiclient.ui.SecretWindowFixture.field;
+import static org.nmox.studio.apiclient.ui.SecretWindowFixture.strip;
+import static org.nmox.studio.apiclient.ui.SecretWindowFixture.workspace;
 
 /**
  * Secret variables, driven through the REAL window against a real in-JVM
- * server: Send, the refusal, Copy as cURL, the Variables dialog's OK, an
- * environment's delete, and what a load says about an older workspace.
+ * server: Send, the refusal, what Explain would be given, Copy as cURL,
+ * the Variables dialog's OK, an environment's delete, and what a load says
+ * about an older workspace.
  *
  * <p>Every test plants one unmistakable value in the in-memory keychain
- * ({@link MemoryKeyring}; no test touches the OS keychain) and then reads
- * everything the window wrote or showed for it: the project folder, the
- * personal state folder, the strip, the panes, the clipboard text.
+ * and then reads everything the window wrote or showed for it: the project
+ * folder, the personal state folder, the strip, the panes, the clipboard
+ * text, the log. The order of an edit's keychain and file halves is {@link
+ * SecretEditsWindowTest}'s; where a secret may be sent is {@link
+ * SecretHostQuestionWindowTest}'s.
  */
 class SecretVariablesWindowTest {
-
-    private static final String MARKER = "MARKER-51c7e0aa-window";
-
-    private static HttpServer server;
-    private static int port;
-    private static final List<String> SEEN = new ArrayList<>();
 
     @TempDir
     Path personal;
 
-    private boolean keyringWas;
-
-    @BeforeAll
-    static void serve() throws Exception {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/", ex -> {
-            synchronized (SEEN) {
-                SEEN.add(ex.getRequestURI() + " | " + ex.getRequestHeaders().getFirst("X-Api-Key"));
-            }
-            byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
-            ex.getResponseHeaders().set("Content-Type", "application/json");
-            ex.sendResponseHeaders(200, body.length);
-            ex.getResponseBody().write(body);
-            ex.close();
-        });
-        // a debug endpoint: sends the request's key straight back
-        server.createContext("/echo", ex -> {
-            byte[] body = ("{\"you sent\":\"" + ex.getRequestHeaders().getFirst("X-Api-Key") + "\"}")
-                    .getBytes(StandardCharsets.UTF_8);
-            ex.getResponseHeaders().set("X-Echo", ex.getRequestHeaders().getFirst("X-Api-Key"));
-            ex.sendResponseHeaders(200, body.length);
-            ex.getResponseBody().write(body);
-            ex.close();
-        });
-        server.start();
-        port = server.getAddress().getPort();
-    }
-
-    @AfterAll
-    static void stop() {
-        server.stop(0);
-    }
+    private SecretWindowFixture fx;
 
     @BeforeEach
-    void isolate() {
-        PersonalState.setBaseForTest(personal);
-        keyringWas = MemoryKeyring.force();
-        synchronized (SEEN) {
-            SEEN.clear();
-        }
+    void isolate() throws Exception {
+        fx = new SecretWindowFixture(personal);
     }
 
     @AfterEach
     void restore() {
-        PersonalState.setBaseForTest(null);
-        MemoryKeyring.restore(keyringWas);
-    }
-
-    // ---- the fixture ----
-
-    /** A workspace file with one request that names a secret in its URL and a header. */
-    private static Environment workspaceOnDisk(File dir, String path) throws Exception {
-        Workspace w = new Workspace();
-        Collection c = new Collection();
-        c.name = "Pets";
-        Request r = new Request();
-        r.name = "List";
-        r.method = "GET";
-        r.url = "{{base_url}}" + path + "?key={{api_key}}";
-        r.headers.add(new Pair("X-Api-Key", "{{api_key}}"));
-        c.requests.add(r);
-        w.collections.add(c);
-        Environment e = new Environment();
-        e.name = "Local";
-        e.variables.put("base_url", "http://127.0.0.1:" + port);
-        e.secrets.add("api_key");
-        w.environments.add(e);
-        WorkspaceIO.save(dir, w);
-        return e;
-    }
-
-    private static Object field(Object target, String name) throws Exception {
-        Field f = ApiClientTopComponent.class.getDeclaredField(name);
-        f.setAccessible(true);
-        return f.get(target);
-    }
-
-    private static void call(Object target, String name) throws Exception {
-        Method m = ApiClientTopComponent.class.getDeclaredMethod(name);
-        m.setAccessible(true);
-        m.invoke(target);
-    }
-
-    private static void flushSaveLane() throws Exception {
-        ((SaveLane) field(null, "SAVES")).flush(5, TimeUnit.SECONDS);
-    }
-
-    /** The window bound to {@code dir} and loaded; what the plain-credentials notice said lands in {@code said}. */
-    private static ApiClientTopComponent loaded(File dir, List<String> said) throws Exception {
-        String home = System.getProperty("user.home");
-        System.setProperty("user.home", dir.getAbsolutePath());
-        try {
-            ApiClientTopComponent[] made = new ApiClientTopComponent[1];
-            SwingUtilities.invokeAndWait(() -> {
-                made[0] = new ApiClientTopComponent();
-                made[0].credentialsNotice = (title, detail) -> said.add(title + " | " + detail);
-                try {
-                    call(made[0], "loadWorkspace");
-                } catch (Exception e) {
-                    throw new IllegalStateException(e);
-                }
-            });
-            flushSaveLane();
-            return made[0];
-        } finally {
-            System.setProperty("user.home", home);
-        }
-    }
-
-    private static void onEdt(ApiClientTopComponent window, Runnable body) throws Exception {
-        SwingUtilities.invokeAndWait(body);
-        SwingUtilities.invokeAndWait(() -> {
-            try {
-                ((Timer) field(window, "saveDebounce")).stop();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        });
-    }
-
-    /** Presses Send and waits for the worker and the EDT delivery behind it. */
-    private static void send(ApiClientTopComponent window) throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            try {
-                call(window, "send");
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        });
-        RequestProcessor.Task task = (RequestProcessor.Task) field(window, "inFlight");
-        assertThat(task.waitFinished(15_000)).as("the send finished").isTrue();
-        SwingUtilities.invokeAndWait(() -> { });
-        flushSaveLane();
-    }
-
-    private static String strip(ApiClientTopComponent window) throws Exception {
-        return ((JLabel) field(window, "statusLabel")).getText();
-    }
-
-    private static List<String> seen() {
-        synchronized (SEEN) {
-            return new ArrayList<>(SEEN);
-        }
-    }
-
-    /** Every byte under a folder, as text: what a commit, a backup or a support bundle would carry. */
-    private static String everythingUnder(Path root) throws Exception {
-        StringBuilder all = new StringBuilder();
-        try (Stream<Path> walk = Files.walk(root)) {
-            for (Path p : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
-                all.append(p.getFileName()).append('\n')
-                        .append(new String(Files.readAllBytes(p), StandardCharsets.UTF_8)).append('\n');
-            }
-        }
-        return all.toString();
+        fx.close();
     }
 
     // ---- Send ----
@@ -223,25 +73,18 @@ class SecretVariablesWindowTest {
     @Test
     @DisplayName("Send reads the secret from the keychain, the server gets it, and nothing the window wrote or shows holds it")
     void sendResolvesAndLeavesNoTrace(@TempDir File dir) throws Exception {
-        Environment e = workspaceOnDisk(dir, "/pets");
-        SecretVariables.run(dir, e.id, List.of(Op.save("api_key", MARKER)));
-        ApiClientTopComponent window = loaded(dir, new ArrayList<>());
+        Environment e = fx.workspaceOnDisk(dir, "/pets");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
 
-        send(window);
-        onEdt(window, () -> {
-            try {
-                call(window, "save");
-            } catch (Exception ex) {
-                throw new IllegalStateException(ex);
-            }
-        });
-        flushSaveLane();
+        fx.send(window);
+        fx.save(window);
 
-        assertThat(seen()).as("the value arrived where {{api_key}} was typed")
-                .containsExactly("/pets?key=" + MARKER + " | " + MARKER);
+        assertThat(fx.seen).as("the value arrived where {{api_key}} was typed")
+                .containsExactly("/pets?key=" + MARKER + " | " + MARKER + " | null");
         assertThat(strip(window)).contains("200").doesNotContain(MARKER);
 
-        Workspace w = (Workspace) field(window, "workspace");
+        Workspace w = workspace(window);
         assertThat(w.history).as("the send was recorded").hasSize(1);
         assertThat(w.history.get(0).url).as("as authored").contains("{{api_key}}").doesNotContain(MARKER);
         assertThat(w.history.get(0).headers.get(0).value).isEqualTo("{{api_key}}");
@@ -249,8 +92,8 @@ class SecretVariablesWindowTest {
 
         assertThat(everythingUnder(dir.toPath())).as("the project folder: the file, any .bak, any temp")
                 .contains("\"secrets\"").doesNotContain(MARKER);
-        assertThat(everythingUnder(personal)).as("this person's state: the history")
-                .contains("{{api_key}}").doesNotContain(MARKER);
+        assertThat(everythingUnder(personal)).as("this person's state: the history, and where the secret has been")
+                .contains("{{api_key}}").contains(fx.host()).doesNotContain(MARKER);
         for (String pane : new String[] {"responseBody", "responseHeaders", "urlField"}) {
             assertThat(((javax.swing.text.JTextComponent) field(window, pane)).getText()).as(pane)
                     .doesNotContain(MARKER);
@@ -258,38 +101,156 @@ class SecretVariablesWindowTest {
     }
 
     @Test
-    @DisplayName("a secret with no value on this machine: Send is refused in words, nothing reaches the server, nothing is recorded")
+    @DisplayName("a secret with no value on this machine: Send is refused in words, nothing reaches the server, nothing is recorded, nothing is asked")
     void aMissingSecretIsRefused(@TempDir File dir) throws Exception {
-        workspaceOnDisk(dir, "/pets"); // a teammate's clone: the name, and no value
-        ApiClientTopComponent window = loaded(dir, new ArrayList<>());
+        fx.workspaceOnDisk(dir, "/pets"); // a teammate's clone: the name, and no value
+        ApiClientTopComponent window = fx.loaded(dir);
 
-        send(window);
+        fx.send(window);
 
         assertThat(strip(window)).isEqualTo("Not sent — no value on this machine for {{api_key}}."
                 + " A secret variable’s value is kept in each person’s own keychain, never in the shared file:"
                 + " set yours in Variables…");
-        assertThat(seen()).as("not as an empty string, not as {{api_key}}: not at all").isEmpty();
-        assertThat(((Workspace) field(window, "workspace")).history).as("nothing was sent").isEmpty();
+        assertThat(fx.seen).as("not as an empty string, not as {{api_key}}: not at all").isEmpty();
+        assertThat(workspace(window).history).as("nothing was sent").isEmpty();
+        assertThat(fx.asked).as("there is nothing to send, so there is nothing to ask").isEmpty();
     }
+
+    // ---- what Explain would be given ----
 
     @Test
     @DisplayName("a server that echoes the key: the pane shows its answer, and what Explain would send says {{api_key}}")
     void anEchoIsRedactedForExplain(@TempDir File dir) throws Exception {
-        Environment e = workspaceOnDisk(dir, "/echo");
-        SecretVariables.run(dir, e.id, List.of(Op.save("api_key", MARKER)));
-        ApiClientTopComponent window = loaded(dir, new ArrayList<>());
+        Environment e = fx.workspaceOnDisk(dir, "/echo");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
 
-        send(window);
+        fx.send(window);
 
         assertThat(window.armedResponse().body()).as("the server's answer is the user's to read").contains(MARKER);
-        String disclosed = org.nmox.studio.apiclient.api.ResponseDisclosure.body(
-                "GET", "{{base_url}}/echo?key={{api_key}}", window.explainable());
-        assertThat(disclosed).contains("{{api_key}}").doesNotContain(MARKER);
-        assertThat(window.explainable().headers().entrySet().stream()
+        String[] disclosure = window.explainDisclosure();
+        assertThat(disclosure[0]).as("the consent line: nothing is withheld")
+                .startsWith("the request's method and URL (query values masked), the response status, its headers");
+        assertThat(disclosure[1]).contains("{\"you sent\":\"{{api_key}}\"}").doesNotContain(MARKER);
+        assertThat(window.disclosable().response().headers().entrySet().stream()
                 .filter(h -> "x-echo".equalsIgnoreCase(h.getKey())).findFirst().orElseThrow().getValue())
                 .containsExactly("{{api_key}}");
         SwingUtilities.invokeAndWait(window::clearResponse);
-        assertThat(window.explainable()).as("a re-aim forgets it with the response").isNull();
+        assertThat(window.disclosable()).as("a re-aim forgets it with the response").isNull();
+        assertThat(window.explainDisclosure()).isNull();
+    }
+
+    @Test
+    @DisplayName("Basic auth made from a secret, a server that echoes request headers: Explain gets neither base64(user:value) nor the value")
+    void basicAuthEchoedAsBase64IsNotDisclosed(@TempDir File dir) throws Exception {
+        Environment e = fx.workspaceOnDisk(dir, "/headers");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        Request r = workspace(window).collections.get(0).requests.get(0);
+        fx.onEdt(window, () -> {
+            r.url = "{{base_url}}/headers";
+            r.headers.clear();
+            r.authType = AuthType.BASIC;
+            r.authToken = "deploy:{{api_key}}";
+        });
+
+        fx.send(window);
+
+        String wire = Base64.getEncoder().encodeToString(("deploy:" + MARKER).getBytes(StandardCharsets.UTF_8));
+        assertThat(window.armedResponse().body()).as("the echo is real: the pane holds the header as sent")
+                .contains("Basic " + wire);
+        String[] disclosure = window.explainDisclosure();
+        assertThat(disclosure[1]).doesNotContain(wire).doesNotContain(wire.replace("=", ""))
+                .doesNotContain(MARKER).contains("Basic deploy:{{api_key}}");
+        assertThat(strip(window)).doesNotContain(MARKER).doesNotContain(wire);
+    }
+
+    @Test
+    @DisplayName("a secret shorter than eight characters: Explain's consent line and prompt say the headers and body are withheld, and why")
+    void aShortSecretWithholdsWhatExplainSends(@TempDir File dir) throws Exception {
+        Environment e = fx.workspaceOnDisk(dir, "/echo");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "ok")));
+        ApiClientTopComponent window = fx.loaded(dir);
+
+        fx.send(window);
+
+        assertThat(window.armedResponse().body()).as("on screen, the answer is whole").contains("{\"you sent\":\"ok\"}");
+        assertThat(window.disclosable().withheld()).isEqualTo(SecretRedaction.Withheld.SHORT_SECRET);
+        String[] disclosure = window.explainDisclosure();
+        assertThat(disclosure[0]).contains("NOT the headers and NOT the body")
+                .contains("a secret variable shorter than 8 characters");
+        assertThat(disclosure[1]).doesNotContain("you sent").doesNotContain("Body:")
+                .contains("[The response headers and body are withheld: the request used a secret variable shorter than 8");
+    }
+
+    // ---- the log ----
+
+    /** Collects what the window's logger was given while a test ran. */
+    private static final class Records extends Handler implements AutoCloseable {
+        final List<LogRecord> seen = java.util.Collections.synchronizedList(new ArrayList<>());
+        private final Logger logger = Logger.getLogger(ApiClientTopComponent.class.getName());
+        private final boolean parentWas = logger.getUseParentHandlers();
+
+        Records() {
+            setLevel(Level.ALL);
+            logger.addHandler(this);
+            logger.setUseParentHandlers(false); // the stack trace is the test's to read, not the console's
+        }
+
+        @Override
+        public void publish(LogRecord record) {
+            seen.add(record);
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+            logger.removeHandler(this);
+            logger.setUseParentHandlers(parentWas);
+        }
+
+        /** Everything a record would print: its message, its parameters, its exception and that exception's causes. */
+        static String text(LogRecord r) {
+            StringBuilder all = new StringBuilder(String.valueOf(r.getMessage()));
+            if (r.getParameters() != null) {
+                all.append(java.util.Arrays.toString(r.getParameters()));
+            }
+            for (Throwable t = r.getThrown(); t != null; t = t.getCause()) {
+                all.append('\n').append(t);
+            }
+            return all.toString();
+        }
+    }
+
+    @Test
+    @DisplayName("a send that throws with the secret in its message: the log gets a record, the record and the strip say {{api_key}}")
+    void aThrowingSendLogsNoValue(@TempDir File dir) throws Exception {
+        Environment e = fx.workspaceOnDisk(dir, "/pets");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        // the HTTP client quoting the resolved URL in an exception it throws
+        window.sender = (request, resolved) -> {
+            throw new IllegalStateException("cannot dial http://x/?key=" + resolved.vars().get("api_key"),
+                    new RuntimeException("cause: " + resolved.vars().get("api_key")));
+        };
+
+        try (Records records = new Records()) {
+            fx.send(window);
+
+            assertThat(records.seen).as("the worker's failure path logged: this test saw it").isNotEmpty();
+            LogRecord failure = records.seen.stream()
+                    .filter(r -> "API send worker failed".equals(r.getMessage())).findFirst().orElseThrow();
+            assertThat(failure.getLevel()).isEqualTo(Level.WARNING);
+            assertThat(failure.getThrown()).as("the stack is kept").isNotNull();
+            assertThat(Records.text(failure)).contains("{{api_key}}");
+            for (LogRecord r : records.seen) {
+                assertThat(Records.text(r)).as("no record holds the value").doesNotContain(MARKER);
+            }
+        }
+        assertThat(strip(window)).contains("cannot dial http://x/?key={{api_key}}").doesNotContain(MARKER);
     }
 
     // ---- Copy ----
@@ -297,11 +258,15 @@ class SecretVariablesWindowTest {
     @Test
     @DisplayName("Copy as cURL and Copy as fetch keep {{api_key}} as written, and the strip says which secrets were left")
     void copyKeepsThePlaceholder(@TempDir File dir) throws Exception {
-        Environment e = workspaceOnDisk(dir, "/pets");
-        SecretVariables.run(dir, e.id, List.of(Op.save("api_key", MARKER)));
-        ApiClientTopComponent window = loaded(dir, new ArrayList<>());
+        Environment e = fx.workspaceOnDisk(dir, "/pets");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
         List<String> copied = java.util.Collections.synchronizedList(new ArrayList<>());
         window.clipboard = copied::add;
+        Request r = workspace(window).collections.get(0).requests.get(0);
+        // a Params row is encoded onto the URL: the reference in it must stay readable
+        fx.onEdt(window, () -> r.params.add(
+                new org.nmox.studio.apiclient.model.ApiModel.Pair("sig", "v1 {{api_key}}")));
 
         int expected = 0;
         for (String gesture : new String[] {"copyAsCurl", "copyAsFetch"}) {
@@ -324,9 +289,11 @@ class SecretVariablesWindowTest {
 
         assertThat(copied).hasSize(2);
         assertThat(copied.get(0)).startsWith("curl ")
-                .contains("http://127.0.0.1:" + port + "/pets?key={{api_key}}")
-                .contains("X-Api-Key: {{api_key}}").doesNotContain(MARKER);
-        assertThat(copied.get(1)).contains("fetch(").contains("{{api_key}}").doesNotContain(MARKER);
+                .contains("http://127.0.0.1:" + fx.port + "/pets?key={{api_key}}&sig=v1+{{api_key}}")
+                .contains("X-Api-Key: {{api_key}}").doesNotContain(MARKER).doesNotContain("%7B%7B");
+        assertThat(copied.get(1)).contains("fetch(").contains("sig=v1+{{api_key}}")
+                .doesNotContain(MARKER).doesNotContain("%7B%7B");
+        assertThat(fx.asked).as("a copy sends nothing and asks nothing").isEmpty();
     }
 
     @Test
@@ -353,93 +320,106 @@ class SecretVariablesWindowTest {
     // ---- the Variables dialog's OK ----
 
     @Test
-    @DisplayName("marking a plain variable secret: the keychain has the value before the file loses it, and the next Send still works")
+    @DisplayName("marking a plain variable secret: the keychain has the value, the file loses it AT ONCE (no debounce), and the next Send works")
     void markingMovesTheValue(@TempDir File dir) throws Exception {
-        Environment onDisk = workspaceOnDisk(dir, "/pets");
-        ApiClientTopComponent window = loaded(dir, new ArrayList<>());
-        Workspace w = (Workspace) field(window, "workspace");
-        Environment env = w.active();
+        Environment onDisk = fx.workspaceOnDisk(dir, "/pets");
+        ApiClientTopComponent window = fx.loaded(dir);
+        Environment env = workspace(window).active();
         assertThat(env.id).isEqualTo(onDisk.id);
 
         // "token" starts plain, in the file
-        onEdt(window, () -> {
-            env.variables.put("token", MARKER);
-            try {
-                call(window, "save");
-            } catch (Exception ex) {
-                throw new IllegalStateException(ex);
-            }
-        });
-        flushSaveLane();
+        fx.onEdt(window, () -> env.variables.put("token", MARKER));
+        fx.save(window);
         assertThat(everythingUnder(dir.toPath())).contains(MARKER);
 
         // the dialog: tick Secret on it, and give api_key a value
         List<VariableEdits.Row> rows = VariableEdits.rows(env);
         rows.stream().filter(r -> "token".equals(r.name)).findFirst().orElseThrow().secret = true;
         rows.stream().filter(r -> "api_key".equals(r.name)).findFirst().orElseThrow().value = "typed-in-dialog";
-        onEdt(window, () -> {
-            window.applyVariableEdits(env, VariableEdits.plan(env, rows));
-            try {
-                call(window, "save");
-            } catch (Exception ex) {
-                throw new IllegalStateException(ex);
-            }
-        });
-        flushSaveLane();
+        // onEdt stops the debounce: whatever reaches the file now was written by the edit itself
+        fx.onEdt(window, () -> window.applyVariableEdits(env, VariableEdits.plan(env, rows)));
+        fx.settle(window);
 
         assertThat(env.secrets).containsExactlyInAnyOrder("api_key", "token");
         assertThat(SecretVariables.read(dir, env.id, List.of("token", "api_key")))
                 .containsExactly(Map.entry("token", MARKER), Map.entry("api_key", "typed-in-dialog"));
-        assertThat(Files.readString(new File(dir, WorkspaceIO.FILENAME).toPath()))
-                .as("removed from the file at the next save").doesNotContain(MARKER).contains("\"token\"");
+        assertThat(Files.readString(SecretWindowFixture.file(dir)))
+                .as("a secret's edit does not wait for the debounce").doesNotContain(MARKER).contains("\"token\"");
 
-        send(window);
-        assertThat(seen()).containsExactly("/pets?key=typed-in-dialog | typed-in-dialog");
+        fx.send(window);
+        assertThat(fx.seen).containsExactly("/pets?key=typed-in-dialog | typed-in-dialog | null");
     }
 
     @Test
-    @DisplayName("unmarking writes the value back to the file and empties the keychain slot")
+    @DisplayName("unticking Secret in the real dialog panel: the window's own reader fetches the value off the EDT, OK waits for it, the file gets it and the keychain slot is emptied")
     void unmarkingMovesItBack(@TempDir File dir) throws Exception {
-        Environment onDisk = workspaceOnDisk(dir, "/pets");
-        SecretVariables.run(dir, onDisk.id, List.of(Op.save("api_key", MARKER)));
-        ApiClientTopComponent window = loaded(dir, new ArrayList<>());
-        Environment env = ((Workspace) field(window, "workspace")).active();
+        Environment onDisk = fx.workspaceOnDisk(dir, "/pets");
+        StoredSecrets.written(dir, onDisk.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        Workspace opened = workspace(window);
+        Environment env = opened.active();
 
-        List<VariableEdits.Row> rows = VariableEdits.rows(env);
-        VariableEdits.Row row = rows.get(rows.size() - 1);
-        row.secret = false; // the panel does this only after the confirmation
-        row.value = MARKER; // ... and after fetching it
-        onEdt(window, () -> {
-            window.applyVariableEdits(env, VariableEdits.plan(env, rows));
-            try {
-                call(window, "save");
-            } catch (Exception ex) {
-                throw new IllegalStateException(ex);
+        // the dialog's panel, wired as editVariables wires it; the question answers yes
+        VariablesPanel[] panel = new VariablesPanel[1];
+        Thread[] answeredOn = new Thread[1];
+        boolean[] okRan = {false};
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0] = new VariablesPanel(VariableEdits.rows(env), window.secretReader(env), name -> true);
+            VariablesTableModel model = panel[0].model();
+            int row = -1;
+            for (int i = 0; i < model.getRowCount(); i++) {
+                if ("api_key".equals(model.getValueAt(i, VariablesTableModel.NAME))) {
+                    row = i;
+                }
             }
+            model.setValueAt(false, row, VariablesTableModel.SECRET);
         });
-        flushSaveLane();
+        // OK is pressed as soon as the EDT is free again: before or after the keychain answered
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0].commitEdit();
+            panel[0].whenAnswered(() -> {
+                answeredOn[0] = Thread.currentThread();
+                okRan[0] = true;
+                window.closeVariables(opened, env, panel[0].model().plan(env));
+            });
+        });
+        for (long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); System.nanoTime() < until;) {
+            boolean[] done = new boolean[1];
+            SwingUtilities.invokeAndWait(() -> done[0] = okRan[0]);
+            if (done[0]) {
+                break;
+            }
+            Thread.sleep(10);
+        }
+        fx.settle(window);
 
-        assertThat(env.secrets).isEmpty();
-        assertThat(Files.readString(new File(dir, WorkspaceIO.FILENAME).toPath())).contains(MARKER);
-        assertThat(SecretVariables.read(dir, env.id, List.of("api_key"))).containsEntry("api_key", "");
+        assertThat(okRan[0]).as("OK ran once the keychain had answered").isTrue();
+        assertThat(env.secrets).as("the untick was not dropped").isEmpty();
+        assertThat(env.variables).containsEntry("api_key", MARKER);
+        assertThat(Files.readString(SecretWindowFixture.file(dir))).contains(MARKER);
+        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).as("emptied once the file had the value").isEmpty();
+        assertThat(fx.noticed).isEmpty();
     }
 
     // ---- an environment's delete ----
 
     @Test
-    @DisplayName("deleting an environment takes its secrets out of the keychain")
+    @DisplayName("deleting an environment takes its secrets out of the keychain, once the file is written without it")
     void deletingAnEnvironmentForgetsItsSecrets(@TempDir File dir) throws Exception {
-        Environment onDisk = workspaceOnDisk(dir, "/pets");
-        SecretVariables.run(dir, onDisk.id, List.of(Op.save("api_key", MARKER)));
-        ApiClientTopComponent window = loaded(dir, new ArrayList<>());
-        Workspace w = (Workspace) field(window, "workspace");
+        Environment onDisk = fx.workspaceOnDisk(dir, "/pets");
+        StoredSecrets.written(dir, onDisk.id, List.of(Op.save("api_key", MARKER)));
+        StoredSecrets.allow(dir, onDisk.id, "api_key", fx.host());
+        ApiClientTopComponent window = fx.loaded(dir);
+        Workspace w = workspace(window);
         Environment env = w.active();
 
-        onEdt(window, () -> window.removeEnvironment(env));
-        flushSaveLane();
+        fx.onEdt(window, () -> window.removeEnvironment(env));
+        fx.settle(window);
 
         assertThat(w.environments).isEmpty();
-        assertThat(SecretVariables.read(dir, onDisk.id, List.of("api_key"))).containsEntry("api_key", "");
+        assertThat(Files.readString(SecretWindowFixture.file(dir))).doesNotContain("\"Local\"");
+        assertThat(StoredSecrets.slot(dir, onDisk.id, "api_key")).isEmpty();
+        assertThat(StoredSecrets.hosts(dir, onDisk.id, "api_key")).as("its hosts are forgotten with it").isEmpty();
     }
 
     // ---- an older workspace ----
@@ -454,25 +434,23 @@ class SecretVariablesWindowTest {
     void anOlderWorkspaceIsSaidNotMoved(@TempDir File dir) throws Exception {
         File file = new File(dir, WorkspaceIO.FILENAME);
         Files.writeString(file.toPath(), OLD, StandardCharsets.UTF_8);
-        List<String> said = new ArrayList<>();
 
-        ApiClientTopComponent window = loaded(dir, said);
+        ApiClientTopComponent window = fx.loaded(dir);
 
-        assertThat(said).containsExactly(
+        assertThat(fx.said).containsExactly(
                 "Variables that look like credentials are in .nmoxapi.json as plain text"
                 + " | Click to open Variables… and tick Secret to move a value to this machine’s keychain:"
                 + " api_key, auth_url.");
-        Environment env = ((Workspace) field(window, "workspace")).active();
+        Environment env = workspace(window).active();
         assertThat(env.variables).as("still plain, still there").containsEntry("api_key", "old-plain-key");
         assertThat(env.secrets).isEmpty();
         assertThat(Files.readString(file.toPath())).as("a load writes nothing to the file").isEqualTo(OLD);
-        assertThat(SecretVariables.read(dir, env.id, List.of("api_key")))
-                .as("and nothing to a keychain").containsEntry("api_key", "");
+        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).as("and nothing to a keychain").isEmpty();
 
         // once per name, per person: the next launch does not raise it again
-        List<String> again = new ArrayList<>();
-        loaded(dir, again);
-        assertThat(again).isEmpty();
+        fx.said.clear();
+        fx.loaded(dir);
+        assertThat(fx.said).isEmpty();
     }
 
     @Test
@@ -481,9 +459,29 @@ class SecretVariablesWindowTest {
         Files.writeString(new File(dir, WorkspaceIO.FILENAME).toPath(),
                 OLD.replace("\"version\":1", "\"version\":" + (WorkspaceIO.FORMAT_VERSION + 1)),
                 StandardCharsets.UTF_8);
-        List<String> said = new ArrayList<>();
-        ApiClientTopComponent window = loaded(dir, said);
+        ApiClientTopComponent window = fx.loaded(dir);
         assertThat((boolean) field(window, "workspaceReadOnly")).isTrue();
-        assertThat(said).isEmpty();
+        assertThat(fx.said).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a git merge that left version 1 beside a secrets list: the names are read as secrets and the file is written back as version 2")
+    void aMergedVersionOneWithSecretsIsHealed(@TempDir File dir) throws Exception {
+        Environment e = fx.workspaceOnDisk(dir, "/pets");
+        Path file = SecretWindowFixture.file(dir);
+        String json = Files.readString(file, StandardCharsets.UTF_8);
+        String merged = json.replaceFirst("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION, "\"version\": 1");
+        assertThat(merged).isNotEqualTo(json).contains("\"secrets\"");
+        Files.writeString(file, merged, StandardCharsets.UTF_8);
+
+        ApiClientTopComponent window = fx.loaded(dir);
+
+        Environment env = workspace(window).active();
+        assertThat(env.secrets).as("read as a secret whatever the version says").containsExactly("api_key");
+        assertThat(env.id).isEqualTo(e.id);
+        assertThat((boolean) field(window, "workspaceReadOnly")).isFalse();
+        String now = Files.readString(file, StandardCharsets.UTF_8);
+        assertThat(now).as("written back at once, as this build's version")
+                .containsPattern("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION).contains("\"secrets\"");
     }
 }

@@ -63,8 +63,9 @@ class SecretSendTest {
     }
 
     @BeforeEach
-    void memoryKeyring() {
+    void memoryKeyring(@TempDir java.nio.file.Path personal) {
         was = MemoryKeyring.force();
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(personal);
         synchronized (SEEN) {
             SEEN.clear();
         }
@@ -72,6 +73,7 @@ class SecretSendTest {
 
     @AfterEach
     void restore() {
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(null);
         MemoryKeyring.restore(was);
     }
 
@@ -93,7 +95,7 @@ class SecretSendTest {
     @DisplayName("a secret's value reaches the server in the query, a header, the body and the Bearer token")
     void theValueIsSent(@TempDir File dir) {
         Environment e = env("api_key", "token");
-        SecretVariables.run(dir, e.id, List.of(Op.save("api_key", "k-123"), Op.save("token", "t-456")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "k-123"), Op.save("token", "t-456")));
         Request r = new Request();
         r.method = "POST";
         r.url = "{{base_url}}/pets?key={{api_key}}";
@@ -145,7 +147,7 @@ class SecretSendTest {
     void aFailureDoesNotQuoteTheValue(@TempDir File dir) {
         Environment e = env("api_key");
         // a space is not legal in a URL: URI.create quotes its whole input
-        SecretVariables.run(dir, e.id, List.of(Op.save("api_key", "MARKER 9c1e")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "MARKER 9c1e")));
         Request r = new Request();
         r.method = "GET";
         r.url = "{{base_url}}/pets/{{api_key}}/x";

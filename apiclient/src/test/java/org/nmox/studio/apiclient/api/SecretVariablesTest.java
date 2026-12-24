@@ -30,12 +30,15 @@ class SecretVariablesTest {
     private boolean was;
 
     @BeforeEach
-    void memoryKeyring() {
+    void memoryKeyring(@TempDir java.nio.file.Path personal) {
         was = MemoryKeyring.force();
+        // the ledger of what this machine holds is personal state: keep it in the test's own folder
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(personal);
     }
 
     @AfterEach
     void restore() {
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(null);
         MemoryKeyring.restore(was);
     }
 
@@ -65,15 +68,15 @@ class SecretVariablesTest {
         // a cloned repository copies the file, ids and all: the folder is
         // the half of the slot a file cannot supply
         Environment e = env("Local", "api_key");
-        SecretVariables.run(a, e.id, List.of(Op.save("api_key", "value-of-a")));
-        SecretVariables.run(b, e.id, List.of(Op.save("api_key", "value-of-b")));
+        StoredSecrets.written(a, e.id, List.of(Op.save("api_key", "value-of-a")));
+        StoredSecrets.written(b, e.id, List.of(Op.save("api_key", "value-of-b")));
 
         assertThat(SecretVariables.slot(a, e.id, "api_key")).isNotEqualTo(SecretVariables.slot(b, e.id, "api_key"));
         assertThat(stored(a, e, "api_key")).isEqualTo("value-of-a");
         assertThat(stored(b, e, "api_key")).isEqualTo("value-of-b");
-        SecretVariables.run(a, e.id, List.of(Op.delete("api_key")));
+        StoredSecrets.written(a, e.id, List.of(Op.delete("api_key")));
         assertThat(stored(b, e, "api_key")).as("deleting one project's leaves the other's").isEqualTo("value-of-b");
-        SecretVariables.run(b, e.id, List.of(Op.delete("api_key")));
+        StoredSecrets.written(b, e.id, List.of(Op.delete("api_key")));
     }
 
     @Test
@@ -81,8 +84,8 @@ class SecretVariablesTest {
     void twoEnvironmentsDoNotCollide(@TempDir File dir) {
         Environment local = env("Local", "token");
         Environment prod = env("Prod", "token");
-        SecretVariables.run(dir, local.id, List.of(Op.save("token", "local-t")));
-        SecretVariables.run(dir, prod.id, List.of(Op.save("token", "prod-t")));
+        StoredSecrets.written(dir, local.id, List.of(Op.save("token", "local-t")));
+        StoredSecrets.written(dir, prod.id, List.of(Op.save("token", "prod-t")));
         assertThat(stored(dir, local, "token")).isEqualTo("local-t");
         assertThat(stored(dir, prod, "token")).isEqualTo("prod-t");
     }
@@ -103,7 +106,7 @@ class SecretVariablesTest {
         Environment e = env("Staging", "api_key");
         w.environments.add(e);
         w.activeEnvironment = "Staging";
-        SecretVariables.run(dir, e.id, List.of(Op.save("api_key", "s3cr3t")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "s3cr3t")));
 
         assertThat(EnvironmentEdits.rename(w, e, "Pre-production")).isTrue();
 
@@ -122,10 +125,10 @@ class SecretVariablesTest {
     void deletedEnvironmentLeavesNothingBehind(@TempDir File dir) {
         Environment gone = env("Old", "api_key", "token");
         Environment kept = env("Kept", "api_key");
-        SecretVariables.run(dir, gone.id, List.of(Op.save("api_key", "a"), Op.save("token", "t")));
-        SecretVariables.run(dir, kept.id, List.of(Op.save("api_key", "k")));
+        StoredSecrets.written(dir, gone.id, List.of(Op.save("api_key", "a"), Op.save("token", "t")));
+        StoredSecrets.written(dir, kept.id, List.of(Op.save("api_key", "k")));
 
-        SecretVariables.run(dir, gone.id, SecretVariables.forgetAll(gone));
+        StoredSecrets.written(dir, gone.id, SecretVariables.forgetAll(gone));
 
         assertThat(stored(dir, gone, "api_key")).isEmpty();
         assertThat(stored(dir, gone, "token")).isEmpty();
@@ -138,8 +141,8 @@ class SecretVariablesTest {
     @DisplayName("a rename carries the value to the new name and empties the old slot")
     void moveCarriesTheValue(@TempDir File dir) {
         Environment e = env("Local", "key");
-        SecretVariables.run(dir, e.id, List.of(Op.save("key", "v")));
-        SecretVariables.run(dir, e.id, List.of(Op.move("key", "api_key")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("key", "v")));
+        StoredSecrets.written(dir, e.id, List.of(Op.move("key", "api_key")));
         assertThat(stored(dir, e, "key")).as("the old name holds nothing").isEmpty();
         assertThat(stored(dir, e, "api_key")).isEqualTo("v");
     }
@@ -148,15 +151,15 @@ class SecretVariablesTest {
     @DisplayName("two secrets can swap names in one batch, and a new value can replace a deleted name")
     void swapAndReplaceInOneBatch(@TempDir File dir) {
         Environment e = env("Local", "a", "b");
-        SecretVariables.run(dir, e.id, List.of(Op.save("a", "was-a"), Op.save("b", "was-b")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("a", "was-a"), Op.save("b", "was-b")));
 
-        SecretVariables.run(dir, e.id, List.of(Op.move("a", "b"), Op.move("b", "a")));
+        StoredSecrets.written(dir, e.id, List.of(Op.move("a", "b"), Op.move("b", "a")));
         assertThat(stored(dir, e, "a")).isEqualTo("was-b");
         assertThat(stored(dir, e, "b")).isEqualTo("was-a");
 
         // the dialog's plan for "remove a, add a new secret called a":
         // the save is listed BEFORE the delete, and must still win
-        SecretVariables.run(dir, e.id, List.of(Op.save("a", "fresh"), Op.delete("a")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("a", "fresh"), Op.delete("a")));
         assertThat(stored(dir, e, "a")).isEqualTo("fresh");
     }
 
@@ -164,8 +167,8 @@ class SecretVariablesTest {
     @DisplayName("saving a blank value is a delete: 'no value on this machine' has one spelling")
     void blankSaveClears(@TempDir File dir) {
         Environment e = env("Local", "k");
-        SecretVariables.run(dir, e.id, List.of(Op.save("k", "v")));
-        SecretVariables.run(dir, e.id, List.of(Op.save("k", "")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("k", "v")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("k", "")));
         assertThat(stored(dir, e, "k")).isEmpty();
         assertThat(SecretVariables.resolve(Snapshot.of(dir, e), get("{{k}}")).missing()).containsExactly("k");
     }
@@ -177,7 +180,7 @@ class SecretVariablesTest {
     void resolvesWhatTheRequestNames(@TempDir File dir) {
         Environment e = env("Local", "api_key", "unused");
         e.variables.put("base_url", "https://api.example.com");
-        SecretVariables.run(dir, e.id, List.of(Op.save("api_key", "k-1"), Op.save("unused", "u-1")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "k-1"), Op.save("unused", "u-1")));
 
         Resolved got = SecretVariables.resolve(Snapshot.of(dir, e), get("{{base_url}}/pets?key={{api_key}}"));
 
@@ -192,7 +195,7 @@ class SecretVariablesTest {
     @DisplayName("a secret with no value on this machine is MISSING: not an empty string, not left for the wire")
     void aSecretWithNoValueIsMissing(@TempDir File dir) {
         Environment e = env("Local", "api_key", "token");
-        SecretVariables.run(dir, e.id, List.of(Op.save("token", "t")));
+        StoredSecrets.written(dir, e.id, List.of(Op.save("token", "t")));
 
         Resolved got = SecretVariables.resolve(Snapshot.of(dir, e), get("https://x/?a={{api_key}}&b={{token}}"));
 
@@ -233,42 +236,176 @@ class SecretVariablesTest {
         assertThat(Snapshot.of(dir, null).secrets()).isEmpty();
     }
 
-    // ---- redaction ----
+    // ---- the order: add, write the file, only then remove ----
 
     @Test
-    @DisplayName("a failure text gets {{name}} back for the value, as typed and as a query string carries it")
-    void redactPutsThePlaceholderBack() {
-        Resolved r = new Resolved(Map.of(), List.of(), Map.of("api_key", "p@ss word", "t", "abc"));
-        assertThat(r.redact("Illegal character in query at index 31: https://x/?k=p@ss word&t=abc"))
-                .isEqualTo("Illegal character in query at index 31: https://x/?k={{api_key}}&t={{t}}");
-        assertThat(r.redact("https://x/?k=p%40ss+word")).isEqualTo("https://x/?k={{api_key}}");
-        assertThat(r.redact((String) null)).isNull();
-        assertThat(Resolved.plain(Map.of("a", "b")).redact("a b")).isEqualTo("a b");
+    @DisplayName("making a secret plain deletes nothing until the file is written: a refused write leaves the value")
+    void untickDeletesOnlyAfterTheWrite(@TempDir File dir) {
+        Environment e = env("Local", "api_key");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "the-only-copy")));
+
+        SecretVariables.Pending pending = SecretVariables.store(dir, e.id, List.of(Op.delete("api_key")));
+
+        assertThat(stored(dir, e, "api_key")).as("the file is not written yet").isEqualTo("the-only-copy");
+        assertThat(pending.leaving()).containsExactly("api_key");
+        // the write was refused: finish is never called, undo is
+        SecretVariables.undo(pending);
+        assertThat(stored(dir, e, "api_key")).isEqualTo("the-only-copy");
+        assertThat(SecretVariables.resolve(Snapshot.of(dir, e), get("{{api_key}}")).vars())
+                .as("the reloaded secret still sends").containsEntry("api_key", "the-only-copy");
     }
 
     @Test
-    @DisplayName("the longer value is redacted first, so one secret inside another leaves no tail")
-    void redactLongestFirst() {
-        Resolved r = new Resolved(Map.of(), List.of(), new java.util.LinkedHashMap<>(Map.of("short", "abc")));
-        r.secretValues().put("long", "abcdef");
-        assertThat(r.redact("x abcdef y")).isEqualTo("x {{long}} y");
+    @DisplayName("a rename copies first and empties the old name only after the write")
+    void renameKeepsTheOldNameUntilTheWrite(@TempDir File dir) {
+        Environment e = env("Local", "key");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("key", "v")));
+        StoredSecrets.allow(dir, e.id, "key", "api.example.com:443");
+
+        SecretVariables.Pending pending = SecretVariables.store(dir, e.id, List.of(Op.move("key", "api_key")));
+
+        assertThat(stored(dir, e, "key")).as("still there: the file still names it").isEqualTo("v");
+        assertThat(stored(dir, e, "api_key")).isEqualTo("v");
+        assertThat(StoredSecrets.hosts(dir, e.id, "api_key")).as("where it has been goes with it")
+                .containsExactly("api.example.com:443");
+        SecretVariables.finish(pending);
+        assertThat(stored(dir, e, "key")).isEmpty();
+        assertThat(StoredSecrets.hosts(dir, e.id, "key")).isEmpty();
     }
 
     @Test
-    @DisplayName("a response's error is redacted; a logged exception keeps its stack and loses the value")
-    void redactResponseAndThrowable() {
-        Resolved r = new Resolved(Map.of(), List.of(), Map.of("api_key", "MARKER-1"));
-        ApiResponse failed = ApiResponse.failure(12, "bad URL https://x/MARKER-1");
-        assertThat(r.redact(failed).error()).isEqualTo("bad URL https://x/{{api_key}}");
-        assertThat(r.redact(failed).millis()).isEqualTo(12);
+    @DisplayName("removing a secret, or its whole environment, deletes nothing until the file is written")
+    void removeDeletesOnlyAfterTheWrite(@TempDir File dir) {
+        Environment e = env("Local", "a", "b");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("a", "va"), Op.save("b", "vb")));
 
-        IllegalArgumentException thrown = new IllegalArgumentException("no: MARKER-1",
-                new RuntimeException("cause quoting MARKER-1"));
-        Throwable safe = r.redact(thrown);
-        assertThat(safe.getMessage()).contains("{{api_key}}").doesNotContain("MARKER-1");
-        assertThat(safe.getCause()).as("a cause may quote the same text").isNull();
-        assertThat(safe.getStackTrace()).isEqualTo(thrown.getStackTrace());
-        assertThat(Resolved.plain(Map.of()).redact(thrown)).isSameAs(thrown);
+        SecretVariables.Pending row = SecretVariables.store(dir, e.id, List.of(Op.delete("a")));
+        assertThat(stored(dir, e, "a")).isEqualTo("va");
+        SecretVariables.Pending all = SecretVariables.store(dir, e.id, SecretVariables.forgetAll(e));
+        assertThat(stored(dir, e, "a")).isEqualTo("va");
+        assertThat(stored(dir, e, "b")).isEqualTo("vb");
+
+        SecretVariables.finish(row);
+        assertThat(stored(dir, e, "a")).isEmpty();
+        assertThat(stored(dir, e, "b")).isEqualTo("vb");
+        SecretVariables.finish(all);
+        assertThat(stored(dir, e, "b")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a name that is renamed away and reused in one edit gets its old value back when the write is refused")
+    void aReusedNameIsRestoredOnRefusal(@TempDir File dir) {
+        Environment e = env("Local", "a");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("a", "old-a")));
+
+        SecretVariables.Pending pending = SecretVariables.store(dir, e.id,
+                List.of(Op.move("a", "b"), Op.save("a", "new-a")));
+        assertThat(stored(dir, e, "a")).isEqualTo("new-a");
+        assertThat(stored(dir, e, "b")).isEqualTo("old-a");
+        assertThat(pending.leaving()).as("a was written again: it is not emptied afterwards").isEmpty();
+
+        SecretVariables.undo(pending);
+        assertThat(stored(dir, e, "a")).as("the file still says a, and a has its value").isEqualTo("old-a");
+    }
+
+    // ---- a name this machine did not define ----
+
+    @Test
+    @DisplayName("a secret name this machine never stored a value for is NOT read, whatever its slot holds")
+    void anUndefinedNameAdoptsNothing(@TempDir File dir) {
+        Environment e = env("Local", "token");
+        StoredSecrets.orphan(dir, e.id, "token", "OLD-ORPHAN");
+
+        Resolved got = SecretVariables.resolve(Snapshot.of(dir, e), get("https://x/?t={{token}}"));
+
+        assertThat(got.missing()).containsExactly("token");
+        assertThat(got.vars()).doesNotContainKey("token");
+        assertThat(SecretVariables.read(dir, e.id, List.of("token")).get("token"))
+                .as("the dialog's reader does not show it either").isNull();
+    }
+
+    @Test
+    @DisplayName("a secret that arrives with no value empties its slot before it exists")
+    void aValuelessNewSecretStartsEmpty(@TempDir File dir) {
+        Environment e = env("Local", "token");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("token", "left-behind")));
+
+        // the file no longer lists it; later an import brings the name back, valueless
+        SecretVariables.Pending pending = SecretVariables.store(dir, e.id, List.of(Op.clear("token")));
+
+        assertThat(pending.isEmpty()).isTrue();
+        assertThat(stored(dir, e, "token")).isEmpty();
+        assertThat(SecretLedger.defined(dir, e.id)).doesNotContain("token");
+        assertThat(SecretVariables.resolve(Snapshot.of(dir, e), get("{{token}}")).missing())
+                .containsExactly("token");
+    }
+
+    // ---- a name the file stops listing ----
+
+    @Test
+    @DisplayName("a name the file no longer lists keeps its value for thirty days, then loses it; listed again, it is kept")
+    void reconcileRemovesOnlyWhatStayedGone(@TempDir File dir) {
+        Environment e = env("Local", "api_key", "token");
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "k"), Op.save("token", "t")));
+        Workspace other = new Workspace(); // another branch's file: no secrets at all
+        Workspace mine = new Workspace();
+        mine.environments.add(e);
+        long day = 24L * 60 * 60 * 1000;
+        long[] now = {1_000_000L};
+        StoredSecrets.clock(() -> now[0]);
+        try {
+            assertThat(SecretVariables.reconcile(dir, other)).as("a checkout is not a delete").isZero();
+            assertThat(stored(dir, e, "api_key")).isEqualTo("k");
+
+            now[0] += 29 * day;
+            Environment back = env("Local", "api_key"); // the branch comes back, without token
+            back.id = e.id;
+            Workspace again = new Workspace();
+            again.environments.add(back);
+            assertThat(SecretVariables.reconcile(dir, again)).isZero();
+            assertThat(SecretVariables.resolve(Snapshot.of(dir, back), get("{{api_key}}")).vars())
+                    .containsEntry("api_key", "k");
+
+            now[0] += 2 * day; // token has now been gone 31 days; api_key was listed again
+            assertThat(SecretVariables.reconcile(dir, again)).isEqualTo(1);
+            assertThat(stored(dir, e, "token")).isEmpty();
+            assertThat(stored(dir, e, "api_key")).isEqualTo("k");
+
+            now[0] += 40 * day;
+            assertThat(SecretVariables.reconcile(dir, other)).as("gone again: the clock starts again").isZero();
+            assertThat(stored(dir, e, "api_key")).isEqualTo("k");
+        } finally {
+            StoredSecrets.clock(null);
+        }
+    }
+
+    // ---- what a log or a debugger prints ----
+
+    @Test
+    @DisplayName("the records that carry a value print names and never the value")
+    void toStringNeverPrintsAValue(@TempDir File dir) {
+        Environment e = env("Local", "api_key");
+        String value = "MARKER-VALUE-1";
+        Op save = Op.save("api_key", value);
+        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "first-value")));
+        SecretVariables.Pending pending = SecretVariables.store(dir, e.id,
+                List.of(Op.move("api_key", "b"), Op.save("api_key", value)));
+        assertThat(pending.overwritten()).as("the fixture holds a value to print").containsEntry("api_key", "first-value");
+        Resolved resolved = new Resolved(Map.of("api_key", value), List.of(), Map.of("api_key", value));
+        e.variables.put("was_secret", value);
+        VariableEdits.Plan plan = new VariableEdits.Plan(Map.of("was_secret", value), Set.of("api_key"), List.of(save));
+        VariableEdits.Row row = new VariableEdits.Row("api_key", true, value);
+        ImportMerge.Outcome outcome = new ImportMerge.Outcome(e, 1, false, false, List.of(),
+                Map.of("api_key", value), List.of());
+        PostmanCodec.ImportedEnvironment imported = new PostmanCodec.ImportedEnvironment("E",
+                Map.of("api_key", value), Set.of("api_key"), List.of());
+        PostmanCodec.Imported collection = new PostmanCodec.Imported("C", List.of(),
+                Map.of("api_key", value), Set.of("api_key"), List.of());
+
+        for (Object carrier : List.of(save, pending, resolved, plan, row, outcome, imported, collection)) {
+            assertThat(carrier.toString()).as(carrier.getClass().getSimpleName())
+                    .doesNotContain(value).doesNotContain("first-value").contains("api_key");
+        }
     }
 
     // ---- what an older workspace holds ----

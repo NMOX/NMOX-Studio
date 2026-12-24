@@ -256,7 +256,9 @@ import org.openide.windows.TopComponent;
     // {1} is a list of variable names
     "ApiClientTopComponent_importReadOnly=Not imported. This import brings secret variables ({1}), and they cannot be stored while {0} is read-only here: that file keeps their names.",
     "ApiClientTopComponent_secretsFileFailed={0} could not be written, so the change to the secret variables is on screen only.",
+    "ApiClientTopComponent_secretsFileRefused={0} had changed on disk, so the change to the secret variables was not written. The file was read again as it is now.",
     "ApiClientTopComponent_secretsStillThere=Nothing was removed from this machine’s keychain. These secret variables still have their values there: {0}.",
+    "ApiClientTopComponent_secretsStoredAnyway=The values set in this edit are in this machine’s keychain: {0}.",
     "ApiClientTopComponent_secretsKeychainFailed=The change to the secret variables could not be stored on this machine, so it was not applied and the file was not written.",
     "ApiClientTopComponent_variablesStale=These edits were not applied: the workspace was reloaded while the dialog was open. Open Variables… again.",
     "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
@@ -1122,8 +1124,10 @@ public final class ApiClientTopComponent extends TopComponent {
                 org.nmox.studio.apiclient.api.SecretVariables.undo(pending);
             }
             java.util.List<String> kept = pending.leaving();
+            java.util.List<String> set = org.nmox.studio.apiclient.api.SecretVariables.storedAnyway(
+                    pending, outcome == Written.REFUSED);
             Written how = outcome;
-            SwingUtilities.invokeLater(() -> secretsNotWritten(how, kept));
+            SwingUtilities.invokeLater(() -> secretsNotWritten(how, kept, set));
         });
     }
 
@@ -1157,17 +1161,21 @@ public final class ApiClientTopComponent extends TopComponent {
      * EDT. A secret edit's file write did not happen, so nothing was
      * removed from the keychain; this says so, and names the secrets whose
      * values are therefore still there (the ones the edit removed, renamed
-     * or made plain).
+     * or made plain) and the ones it gave a value, which the keychain
+     * holds whatever became of the file.
      */
-    private void secretsNotWritten(Written outcome, java.util.List<String> kept) {
-        if (outcome == Written.REFUSED && kept.isEmpty()) {
+    private void secretsNotWritten(Written outcome, java.util.List<String> kept, java.util.List<String> set) {
+        if (outcome == Written.REFUSED && kept.isEmpty() && set.isEmpty()) {
             return; // writeRefused has said the edit was not written, and nothing else is true
         }
         StringBuilder text = new StringBuilder(outcome == Written.REFUSED
-                ? Bundle.ApiClientTopComponent_notWrittenReloaded()
+                ? Bundle.ApiClientTopComponent_secretsFileRefused(WorkspaceIO.FILENAME)
                 : Bundle.ApiClientTopComponent_secretsFileFailed(WorkspaceIO.FILENAME));
         if (!kept.isEmpty()) {
             text.append(' ').append(Bundle.ApiClientTopComponent_secretsStillThere(String.join(", ", kept)));
+        }
+        if (!set.isEmpty()) {
+            text.append(' ').append(Bundle.ApiClientTopComponent_secretsStoredAnyway(String.join(", ", set)));
         }
         verdict(text.toString(), FAIL_RED);
         secretNotice.accept(Bundle.ApiClientTopComponent_cannotSave(), text.toString());

@@ -257,9 +257,11 @@ public final class SecretVariables {
      * written: the slots to empty ({@code leaving}), and, for the rare edit
      * that reuses a name it is also leaving, the values those slots held
      * ({@code overwritten}) so a refused write can put them back.
+     * {@code stored} names the slots that were given a value, so a write
+     * that did not happen can say where those values are.
      */
     public record Pending(File workspaceDir, String environmentId, List<String> leaving,
-            Map<String, String> overwritten) {
+            Map<String, String> overwritten, List<String> stored) {
 
         /** True when nothing waits on the file write. */
         public boolean isEmpty() {
@@ -269,7 +271,8 @@ public final class SecretVariables {
         /** Names, never values. */
         @Override
         public String toString() {
-            return "Pending[leaving=" + leaving + ", overwritten=" + overwritten.keySet() + "]";
+            return "Pending[leaving=" + leaving + ", overwritten=" + overwritten.keySet()
+                    + ", stored=" + stored + "]";
         }
     }
 
@@ -328,6 +331,7 @@ public final class SecretVariables {
             }
         }
         Map<String, String> overwritten = new LinkedHashMap<>();
+        List<String> stored = new ArrayList<>();
         for (Op op : ops) {
             String target = op.kind() == Op.Kind.MOVE ? op.to() : op.name();
             String value = op.kind() == Op.Kind.MOVE ? before.get(op.name()) : op.value();
@@ -345,6 +349,9 @@ public final class SecretVariables {
                 SecretLedger.define(workspaceDir, environmentId, target);
             }
             ApiSecrets.saveVariable(slot(workspaceDir, environmentId, target), value == null ? "" : value);
+            if (!stored.contains(target)) {
+                stored.add(target);
+            }
         }
         List<String> leaving = new ArrayList<>();
         for (String name : left) {
@@ -352,7 +359,7 @@ public final class SecretVariables {
                 leaving.add(name);
             }
         }
-        return new Pending(workspaceDir, environmentId, leaving, overwritten);
+        return new Pending(workspaceDir, environmentId, leaving, overwritten, stored);
     }
 
     /**
@@ -377,6 +384,18 @@ public final class SecretVariables {
     public static void undo(Pending pending) {
         pending.overwritten().forEach((name, value) -> ApiSecrets.saveVariable(
                 slot(pending.workspaceDir(), pending.environmentId(), name), value));
+    }
+
+    /**
+     * The names whose values a not-written edit put in the keychain and
+     * left there: what it stored, less what {@link #undo} put back.
+     */
+    public static List<String> storedAnyway(Pending pending, boolean undone) {
+        List<String> names = new ArrayList<>(pending.stored());
+        if (undone) {
+            names.removeAll(pending.overwritten().keySet());
+        }
+        return names;
     }
 
     /**

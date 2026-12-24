@@ -59,9 +59,22 @@ public final class ApiSecrets {
      */
     public static final String VARIABLE = "var.";
 
+    /**
+     * True for an id the request doors refuse: none at all, or one that
+     * names a secret variable's slot. The parse-time re-mint keeps such an
+     * id out of every workspace; this is the floor under it, at the door
+     * itself, so that no caller of {@link #read} can be handed a variable's
+     * value however it came by the id.
+     */
+    private static boolean notARequest(String requestId) {
+        return requestId == null || requestId.startsWith(VARIABLE);
+    }
+
     /** Stores (or, for a blank/null token, deletes) the secret for a request. */
     public static void save(String requestId, String token) {
-        store(requestId, token, "NMOX Studio API Studio auth token");
+        if (!notARequest(requestId)) {
+            store(requestId, token, "NMOX Studio API Studio auth token");
+        }
     }
 
     /**
@@ -70,17 +83,26 @@ public final class ApiSecrets {
      * "no value on this machine" has exactly one spelling in the keychain.
      */
     public static void saveVariable(String slot, String value) {
-        store(slot, value, "NMOX Studio API Studio secret variable");
+        if (isVariable(slot)) {
+            store(slot, value, "NMOX Studio API Studio secret variable");
+        }
     }
 
     /** A secret variable's value on this machine, or {@code ""} when it has none. */
     public static String readVariable(String slot) {
-        return read(slot);
+        return isVariable(slot) ? fetch(slot) : "";
     }
 
     /** Removes a secret variable's value from this machine. */
     public static void deleteVariable(String slot) {
-        delete(slot);
+        if (isVariable(slot)) {
+            remove(slot);
+        }
+    }
+
+    /** The variable doors take a variable's slot and nothing else: never a request's token. */
+    private static boolean isVariable(String slot) {
+        return slot != null && slot.startsWith(VARIABLE);
     }
 
     private static void store(String requestId, String token, String description) {
@@ -88,7 +110,7 @@ public final class ApiSecrets {
             return;
         }
         if (token == null || token.isEmpty()) {
-            delete(requestId);
+            remove(requestId);
             return;
         }
         String key = PREFIX + requestId;
@@ -104,11 +126,17 @@ public final class ApiSecrets {
         MEMORY.put(key, token.toCharArray());
     }
 
-    /** Reads the secret for a request, or {@code ""} when none is stored. */
+    /**
+     * Reads the secret for a request, or {@code ""} when none is stored.
+     * A secret variable's slot is not a request: asked for one, this
+     * answers {@code ""} ({@link #readVariable} is that door, and {@code
+     * SecretNeverLeaksCensusTest} lists everything that calls it).
+     */
     public static String read(String requestId) {
-        if (requestId == null) {
-            return "";
-        }
+        return notARequest(requestId) ? "" : fetch(requestId);
+    }
+
+    private static String fetch(String requestId) {
         String key = PREFIX + requestId;
         if (keyringUsable) {
             try {
@@ -128,9 +156,12 @@ public final class ApiSecrets {
 
     /** Removes the stored secret for a request, if any. */
     public static void delete(String requestId) {
-        if (requestId == null) {
-            return;
+        if (!notARequest(requestId)) {
+            remove(requestId);
         }
+    }
+
+    private static void remove(String requestId) {
         String key = PREFIX + requestId;
         if (keyringUsable) {
             try {
