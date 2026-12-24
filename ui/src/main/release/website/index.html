@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="site.title">NMOX Studio — the web studio with a rack</title>
-  <meta name="description" content="A free, open-source desktop IDE for web developers: editor, debugger, browser, database and API clients, and a task rack you wire like studio hardware. No account, no telemetry. macOS, Windows and Linux.">
+  <meta name="description" content="A free, open-source desktop IDE for web developers: editor, debugger, browser, database and API clients, and a task rack of 53 devices you wire like studio hardware. 93 learning spaces. No account, no telemetry. macOS, Windows and Linux.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="NMOX Studio — the web studio with a rack">
-  <meta property="og:description" content="A free, open-source desktop IDE for web developers. Editor, debugger, browser, database and API clients, and a task rack you wire like studio hardware. No account, no telemetry.">
+  <meta property="og:description" content="A free, open-source desktop IDE for web developers: editor, debugger, browser, database and API clients, and a task rack of 53 devices you wire like studio hardware. 93 learning spaces. No account, no telemetry. macOS, Windows and Linux.">
   <meta property="og:image" content="https://nmox.github.io/NMOX-Studio/shots/rack.png">
   <meta property="og:url" content="https://nmox.github.io/NMOX-Studio/">
   <meta name="twitter:card" content="summary_large_image">
@@ -27,6 +27,7 @@
       <code id="install-line" dir="ltr">brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio</code>
       <button id="copy-install" aria-label="Copy both install commands" data-i18n-aria-label="site.copy.label"><span id="copy-ready" data-i18n="site.copy">copy</span><span id="copy-done" hidden data-i18n="site.copy.done">copied</span><span id="copy-failed" hidden data-i18n="site.copy.failed">select it</span></button>
+      <span id="copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
     </div>
     <p class="hero-note"><span id="note-local" data-i18n="site.hero.note">Two lines: one trusts the tap, one installs. The runtime is bundled. This page is being served
        to you by the app itself — look for the ⇄ chip on its status line.</span><span id="note-web" hidden data-i18n="site.hero.note.web">Two lines: one trusts the tap, one installs. The runtime is bundled. Open this same page from inside
@@ -77,7 +78,7 @@ brew install nmox/nmox-studio/nmox-studio</code>
       <p data-i18n="site.learn.p">Learning spaces for languages, frameworks, and libraries — each
          with sample code, a walked tutorial, a live REPL, and
          checkpoints that verify what you built. Teachers export their
-         own spaces as one file; students drop it in and press Check.</p>
+         own spaces as one file; students drop it in and press Check My Work.</p>
     </section>
 
     <section aria-labelledby="shown-h">

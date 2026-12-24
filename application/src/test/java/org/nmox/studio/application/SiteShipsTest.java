@@ -309,7 +309,8 @@ class SiteShipsTest {
      * catalog loaded. The script shows one and writes nothing; held two ways,
      * because either alone can be walked around: every literal in it is an
      * id on the page, an attribute on the page, an event or a loopback host,
-     * and it never assigns text.
+     * and the only text it assigns is a state's own, copied into the one
+     * polite live region so that the state is heard as well as seen.
      */
     @Test
     @DisplayName("site.js shows a visitor no word of its own: the copy button's states are keyed markup, and the script only reveals one")
@@ -344,8 +345,44 @@ class SiteShipsTest {
             assertThat(literals).as("site.js can show the copy button's state %s", state.group(1)).contains(state.group(1));
         }
         assertThat(js).as("site.js assigns text to the page")
-                .doesNotContainPattern("\\.(textContent|innerText|innerHTML|outerHTML|title|alt|placeholder|ariaLabel|value)\\s*=(?!=)")
+                .doesNotContainPattern("\\.(innerText|innerHTML|outerHTML|title|alt|placeholder|ariaLabel|value)\\s*=(?!=)")
                 .doesNotContainPattern("\\b(setAttribute|insertAdjacent\\w+|createTextNode|append|prepend|write|alert|confirm|prompt)\\s*\\(");
+
+        // The one text it may set is the live region's, and only to a
+        // state's own text: a screen reader says the button's label, never
+        // the state inside it, so a click that changed nothing it can hear
+        // has told it nothing.
+        Matcher live = TAG.matcher(html);
+        java.util.Map<String, String> region = java.util.Map.of();
+        int regions = 0;
+        while (live.find()) {
+            java.util.Map<String, String> has = attributes(live.group(2));
+            if (has.containsKey("aria-live") || "status".equals(has.get("role"))) {
+                region = has;
+                regions++;
+            }
+        }
+        assertThat(regions).as("live regions on the page: the copy button's, and no other").isEqualTo(1);
+        assertThat(region.get("aria-live")).as("the region waits its turn").isEqualTo("polite");
+        assertThat(region.get("role")).as("the region is a status").isEqualTo("status");
+        String regionId = region.get("id");
+        assertThat(button).as("the region is beside the button, not one of its states").doesNotContain("aria-live");
+        assertThat(html).as("the region is empty until a click: it has no word of its own either")
+                .containsPattern("<span\\b[^>]*\\bid=\"" + Pattern.quote(regionId) + "\"[^>]*></span>");
+        assertThat(source("a11y.css")).as("the region is heard and not seen: its class is the kit's")
+                .contains("." + region.get("class") + " {");
+        Matcher bound = Pattern.compile("const (\\w+) = document\\.getElementById\\('" + Pattern.quote(regionId) + "'\\)")
+                .matcher(js);
+        assertThat(bound.find()).as("site.js reaches the live region %s", regionId).isTrue();
+        Matcher assigned = Pattern.compile("(\\w+)\\.textContent\\s*=(?!=)([^;]*);").matcher(js);
+        int feeds = 0;
+        while (assigned.find()) {
+            feeds++;
+            assertThat(assigned.group(1)).as("the only element site.js sets the text of").isEqualTo(bound.group(1));
+            assertThat(assigned.group(2)).as("what site.js says in the live region: a state's own text, or nothing")
+                    .contains(".textContent").doesNotContainPattern("['\"`+]");
+        }
+        assertThat(feeds).as("times site.js feeds the live region").isEqualTo(1);
     }
 
     /**
@@ -368,6 +405,275 @@ class SiteShipsTest {
                 .contains(" dir=\"ltr\"");
         assertThat(source("site.css")).as("the stylesheet keeps the line break between the two commands")
                 .containsPattern("\\.install code \\{[^}]*\\bwhite-space: pre(-line|-wrap)?;");
+    }
+
+    /**
+     * Eleven catalogs told a visitor less than the English one: the three
+     * long paragraphs had been translated from an older, shorter English,
+     * so a German or Chinese reader never met KVASIR, ChatGPT, the JSON
+     * drop-in or the live REPL. A length ratio cannot be a law (Chinese is
+     * short when it is complete), so the law is what a short translation
+     * loses first: every numeral and every name the English value writes
+     * in Latin script is in the translation too. The tokens are derived
+     * from the English value, not listed, so a new count or a new product
+     * name is held the day it is written. A language that says a name in
+     * its own words has a ledger entry that names those words, and they are
+     * held instead; a count has no such entry, because a count written as a
+     * word is the one a numeral gate cannot see ({@link #countsAreTrue}).
+     */
+    @Test
+    @DisplayName("a translation keeps every numeral and every name its English value writes, or the ledger names what it says instead")
+    void aTranslationKeepsEveryNumberAndName() throws Exception {
+        JSONObject english = new JSONObject(source("locales/en.json"));
+        List<String> unclassified = new java.util.ArrayList<>();
+        java.util.Map<String, java.util.Set<String>> held = new java.util.TreeMap<>();
+        for (String key : english.keySet()) {
+            held.put(key, tokens(key, english.getString(key), unclassified));
+        }
+        assertThat(unclassified).as("a capitalised word inside an English sentence that is neither a name every "
+                + "language keeps (KEPT) nor a word of a window, button or title the product translates (TRANSLATED)")
+                .isEmpty();
+        assertThat(held.values().stream().flatMap(java.util.Set::stream).distinct())
+                .as("the kinds of token the English catalog holds a translation to")
+                .contains("53", "93", "2x", "2.0", "KVASIR", "ChatGPT", "JSON", "REPL", "README", "macOS", "Claude", "curl");
+
+        List<String> lost = new java.util.ArrayList<>();
+        java.util.Set<Instead> used = new java.util.HashSet<>();
+        for (String locale : locales()) {
+            if (locale.equals("en")) {
+                continue;
+            }
+            JSONObject catalog = new JSONObject(source("locales/" + locale + ".json"));
+            for (java.util.Map.Entry<String, java.util.Set<String>> e : held.entrySet()) {
+                String said = catalog.getString(e.getKey());
+                for (String token : e.getValue()) {
+                    if (writes(said, token)) {
+                        continue;
+                    }
+                    Instead instead = INSTEAD.stream()
+                            .filter(i -> i.language().equals(locale) && i.token().equals(token)).findFirst().orElse(null);
+                    if (instead != null && said.contains(instead.says())) {
+                        used.add(instead);
+                        continue;
+                    }
+                    lost.add(locale + " " + e.getKey() + " lost " + token
+                            + (instead == null ? "" : " (and does not say " + instead.says() + " instead)"));
+                }
+            }
+        }
+        assertThat(lost).as("a numeral or a name the English value writes and the translation does not").isEmpty();
+        assertThat(INSTEAD).as("a ledger entry no translation needs any more").allMatch(used::contains);
+        assertThat(INSTEAD).as("a count is a numeral in every language: the ledger excuses names only")
+                .noneMatch(i -> NUMERAL.matcher(i.token()).find());
+        assertThat(INSTEAD.stream().map(i -> i.language() + " " + i.token()))
+                .as("two ledger entries for one name in one language").doesNotHaveDuplicates();
+    }
+
+    /**
+     * The captions were written before the product had its translated
+     * names, so the Spanish page showed "El Task Board" above a picture
+     * whose alt said "Tablero de tareas", and the German one a board the
+     * window itself calls something else. One name per window per language,
+     * the one the window shows: the glossary the user guides are held to
+     * ({@code TranslatedGuideGateTest.wordsMatchTheApp}) for the studios and
+     * the rack, and the window's own bundle for the two the glossary does
+     * not carry.
+     */
+    @Test
+    @DisplayName("a caption or an alt that names a window uses the name the window shows in that language")
+    void aCaptionCallsAWindowWhatItCallsItself() throws Exception {
+        JSONObject glossary = new JSONObject(Files.readString(Path.of("..", "docs", "i18n", "glossary.json")));
+        JSONObject english = new JSONObject(source("locales/en.json"));
+        // the English names are the windows' own, read where they are declared
+        for (String[] window : BUNDLE_NAMED) {
+            assertThat(Files.readString(Path.of("..", window[1])))
+                    .as("the window is still called %s in English", window[0])
+                    .contains("\"" + window[3] + "=" + window[0] + "\"");
+        }
+        List<String> wrong = new java.util.ArrayList<>();
+        java.util.Set<String> named = new java.util.TreeSet<>();
+        for (String locale : locales()) {
+            JSONObject catalog = new JSONObject(source("locales/" + locale + ".json"));
+            java.util.Map<String, String> shown = new java.util.LinkedHashMap<>();
+            for (String window : GLOSSARY_NAMED) {
+                shown.put(window, locale.equals("en") ? window : glossary.getJSONObject(locale).getString(window));
+            }
+            for (String[] window : BUNDLE_NAMED) {
+                String word = window[0];
+                if (!locale.equals("en")) {
+                    java.util.Properties bundle = new java.util.Properties();
+                    try (java.io.Reader in = Files.newBufferedReader(
+                            Path.of("..", window[2], "Bundle_" + locale + ".properties"))) {
+                        bundle.load(in);
+                    }
+                    word = bundle.getProperty(window[3]);
+                }
+                assertThat(word).as("%s has a name in %s", window[0], locale).isNotBlank();
+                shown.put(window[0], word);
+            }
+            for (String key : new java.util.TreeSet<>(english.keySet())) {
+                if (!key.startsWith("site.see.")) {
+                    continue;
+                }
+                for (java.util.Map.Entry<String, String> window : shown.entrySet()) {
+                    if (!writes(english.getString(key), window.getKey())) {
+                        continue;
+                    }
+                    named.add(window.getKey());
+                    if (!catalog.getString(key).contains(window.getValue())) {
+                        wrong.add(locale + " " + key + " does not say " + window.getValue()
+                                + ": " + catalog.getString(key));
+                    }
+                }
+            }
+        }
+        assertThat(named).as("the windows the English captions and alts name")
+                .contains("Task Rack", "Task Board", "Contract Studio", "Browser");
+        assertThat(wrong).as("a caption or an alt that calls a window something the window does not").isEmpty();
+    }
+
+    /**
+     * What a crawler and a link preview read is never painted, so no reader
+     * of the page checks it: the title is the catalog's, the picture is one
+     * the site ships, and the address is the one the README gives. The
+     * counts in the two descriptions are held with the body's, in
+     * {@link #countsAreTrue}.
+     */
+    @Test
+    @DisplayName("the head's title, picture and address are the page's own")
+    void whatACrawlerReadsIsThePage() throws Exception {
+        java.util.Map<String, String> meta = meta(source("index.html"));
+        JSONObject english = new JSONObject(source("locales/en.json"));
+        assertThat(meta.get("og:title")).as("the preview's title is the page's").isEqualTo(english.getString("site.title"));
+        String address = meta.get("og:url");
+        assertThat(Files.readString(Path.of("..", "README.md"))).as("the address the README gives").contains("<" + address + ">");
+        assertThat(meta.get("og:image")).as("the preview's picture is under the site's address").startsWith(address);
+        assertThat(SITE.resolve(meta.get("og:image").substring(address.length())))
+                .as("the preview's picture ships with the site").isRegularFile();
+        assertThat(meta.get("og:description")).as("the preview says what the search result says")
+                .isNotBlank().isEqualTo(meta.get("description"));
+        assertThat(meta.get("description")).as("the description names the platforms the page names")
+                .endsWith(" macOS, Windows and Linux.");
+        assertThat(english.getString("site.what")).as("the page names the platforms the description names")
+                .endsWith(" macOS, Windows and Linux.");
+    }
+
+    /** The head's meta tags by name or property. */
+    private static java.util.Map<String, String> meta(String html) {
+        java.util.Map<String, String> meta = new java.util.LinkedHashMap<>();
+        Matcher tag = TAG.matcher(html);
+        while (tag.find()) {
+            java.util.Map<String, String> has = attributes(tag.group(2));
+            if (tag.group(1).equals("meta") && has.containsKey("content")) {
+                meta.put(has.getOrDefault("name", has.get("property")), has.get("content"));
+            }
+        }
+        return meta;
+    }
+
+    /** A count or a size as the site writes one: 53, 2x, 2.0. */
+    private static final Pattern NUMERAL = Pattern.compile("(?<![A-Za-z0-9.])\\d+(?:\\.\\d+)?x?(?![A-Za-z0-9])");
+
+    /** A run of Latin letters. */
+    private static final Pattern LATIN = Pattern.compile("[A-Za-z][A-Za-z\u2019]*");
+
+    /**
+     * Names every language writes as English does, wherever they stand:
+     * other people's products, the things a visitor types, and this
+     * product's own that no bundle translates (the Agent Port, the Kitchen
+     * Sink, Meridian). A word with two capitals (KVASIR, ChatGPT, macOS)
+     * needs no entry: its shape says it is a name.
+     */
+    private static final java.util.Set<String> KEPT = java.util.Set.of(
+            "Agent", "Apache", "Claude", "Components", "Gemini", "Homebrew", "Kitchen", "Linux", "Mac",
+            "Meridian", "Port", "Sink", "Windows", "curl", "tap");
+
+    /**
+     * Capitalised words inside an English sentence that are a word of a
+     * window, a button, a menu row or a title the product shows translated
+     * (Task Board, Check My Work, Open Source, Edit Style, Watch, Oversight,
+     * Standup, the Output window, the Terminal, NMOX Studio Website, A Day
+     * at Meridian). The translation says them as the product does, which
+     * {@link #aCaptionCallsAWindowWhatItCallsItself} holds for the windows.
+     * A word in neither set fails the build until someone decides.
+     */
+    private static final java.util.Set<String> TRANSLATED = java.util.Set.of(
+            "Board", "Browser", "Check", "Day", "Edit", "My", "Open", "Output", "Oversight", "Rack", "Source",
+            "Standup", "Studio", "Style", "Task", "Terminal", "Watch", "Website", "Work");
+
+    /** One name one language says in its own words: which, what it says instead, and why. */
+    private record Instead(String language, String token, String says, String why) {
+    }
+
+    private static final List<Instead> INSTEAD = List.of(
+            new Instead("ar", "AI", "الذكاء الاصطناعي", "the device is described in words; the FAQ line keeps AI"),
+            new Instead("de", "AI", "KI", "German writes the abbreviation KI"),
+            new Instead("es", "AI", "IA", "Spanish writes the abbreviation IA"),
+            new Instead("fr", "AI", "IA", "French writes the abbreviation IA"),
+            new Instead("pt", "AI", "IA", "Portuguese writes the abbreviation IA"),
+            new Instead("ru", "AI", "ИИ", "Russian writes the abbreviation ИИ"),
+            new Instead("uk", "AI", "ШІ", "Ukrainian writes the abbreviation ШІ"),
+            new Instead("ar", "IDE", "بيئة تطوير", "Arabic names the thing; the abbreviation is not read"),
+            new Instead("he", "IDE", "סביבת פיתוח", "Hebrew names the thing; the abbreviation is not read"),
+            new Instead("ar", "DevTools", "أدوات المطورين", "the panel's own name in the Arabic bundle"),
+            new Instead("he", "DevTools", "כלי פיתוח", "the panel's own name in the Hebrew bundle"),
+            new Instead("ru", "LED", "светодиод", "Russian has the word"),
+            new Instead("uk", "LED", "світлодіод", "Ukrainian has the word"),
+            new Instead("ru", "LCD", "ЖК", "Russian writes the abbreviation ЖК"),
+            new Instead("uk", "LCD", "РК", "Ukrainian writes the abbreviation РК"),
+            new Instead("zh", "LCD", "液晶", "Chinese has the word"),
+            new Instead("ru", "Components", "компоненты", "the standard's Russian name, веб-компоненты"),
+            new Instead("uk", "Components", "компоненти", "the standard's Ukrainian name, вебкомпоненти"),
+            new Instead("pl", "Mac", "Maca", "Polish declines the name"),
+            new Instead("pl", "tap", "tapowi", "Polish declines the word"),
+            new Instead("de", "tap", "Tap", "German capitalises a noun"));
+
+    /** The windows the glossary names in every language. */
+    private static final List<String> GLOSSARY_NAMED = List.of("Task Rack", "Contract Studio", "DB Studio", "API Studio");
+
+    /**
+     * The windows the glossary does not carry: the English name, the file
+     * that declares it, the folder of its bundles, and its key.
+     */
+    private static final String[][] BUNDLE_NAMED = {
+        {"Task Board", "ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java",
+            "ui/src/main/resources/org/nmox/studio/ui/tasks", "CTL_TasksTopComponent"},
+        {"Browser", "ui/src/main/java/org/nmox/studio/ui/browser/WebBrowserTopComponent.java",
+            "ui/src/main/resources/org/nmox/studio/ui/browser", "CTL_WebBrowserTopComponent"},
+    };
+
+    /**
+     * The numerals and names of one English value. A word a translation
+     * must keep is one with two capitals, or one of {@link #KEPT}; a
+     * capitalised word that does not open a sentence must be classified.
+     */
+    private static java.util.Set<String> tokens(String key, String value, List<String> unclassified) {
+        java.util.Set<String> tokens = new java.util.LinkedHashSet<>();
+        Matcher numeral = NUMERAL.matcher(value);
+        while (numeral.find()) {
+            tokens.add(numeral.group());
+        }
+        Matcher word = LATIN.matcher(value);
+        while (word.find()) {
+            String w = word.group();
+            long capitals = w.chars().filter(Character::isUpperCase).count();
+            if (capitals >= 2) {
+                tokens.add(w.replaceFirst("(?<=[A-Z])s$", ""));
+            } else if (KEPT.contains(w)) {
+                tokens.add(w);
+            } else if (capitals == 1 && Character.isUpperCase(w.charAt(0)) && !TRANSLATED.contains(w)) {
+                String before = value.substring(0, word.start()).strip();
+                if (!before.isEmpty() && ".\u2014:;?!".indexOf(before.charAt(before.length() - 1)) < 0) {
+                    unclassified.add(key + ": " + w);
+                }
+            }
+        }
+        return tokens;
+    }
+
+    /** Whether a value writes a token as a word of its own (LEDs writes LED; MISLED does not). */
+    private static boolean writes(String value, String token) {
+        return Pattern.compile("(?<![A-Za-z0-9])" + Pattern.quote(token) + "s?(?![A-Za-z0-9])").matcher(value).find();
     }
 
     /** The DOM events site.js listens for. */
@@ -510,5 +816,16 @@ class SiteShipsTest {
         }
         String html = java.nio.file.Files.readString(SITE.resolve("index.html"));
         org.assertj.core.api.Assertions.assertThat(html).contains(devices + " devices").contains(spaces + " ways in");
+        // What a crawler reads is painted nowhere, so nobody reading the
+        // page would see it go stale: the two descriptions state the counts
+        // and are held to them, and state no other number.
+        java.util.Map<String, String> meta = meta(html);
+        for (String name : new String[] {"description", "og:description"}) {
+            org.assertj.core.api.Assertions.assertThat(meta.get(name)).as("the head's " + name)
+                    .contains(" " + devices + " devices ").contains(" " + spaces + " learning spaces.");
+            org.assertj.core.api.Assertions.assertThat(NUMERAL.matcher(meta.get(name)).results().map(r -> r.group()))
+                    .as("the numbers in the head's " + name)
+                    .containsExactlyInAnyOrder(Long.toString(devices), Long.toString(spaces));
+        }
     }
 }
