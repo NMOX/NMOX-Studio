@@ -692,16 +692,15 @@ public final class KvasirClient {
         if (model.isEmpty()) {
             return new LocalProbe(false, KvasirLocal.refusal(typedUrl, typedModel, "").orElse(""));
         }
-        // before anything is sent, and said as itself: a key a header cannot
-        // carry used to surface here as "answered, but not the way…" about a
-        // server that had been sent nothing
-        java.util.Optional<String> badKey = KvasirLocal.keyRefusal(apiKey);
-        if (badKey.isPresent()) {
-            return new LocalProbe(false, badKey.get());
-        }
         String where = v.endpoint().authority();
         String answer;
         try {
+            // a key a header cannot carry is refused inside localPost, before
+            // anything is sent, and its sentence comes back through the catch
+            // below: it used to surface here as "answered, but not the way…"
+            // about a server that had been sent nothing. ONE guard, in the
+            // one place every local send passes (a second one here was the
+            // same sentence twice, and no test could tell them apart)
             String body = KvasirProvider.localBody(model.get(),
                     List.of(new Turn("user", "Say OK.")), TEST_OUTPUT_TOKENS);
             answer = localPost(v.endpoint().chatCompletionsUrl(), body, apiKey,

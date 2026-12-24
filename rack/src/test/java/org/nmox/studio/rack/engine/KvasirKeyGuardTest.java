@@ -187,11 +187,16 @@ class KvasirKeyGuardTest {
     @Test
     @DisplayName("TEST CONNECTION says the key is the problem (it used to blame the server's answer, having sent nothing)")
     void testConnectionNamesTheKey() {
-        KvasirClient.LocalProbe probe = KvasirClient.testLocal(base(), "m", INVISIBLE.toCharArray());
-        assertThat(probe.ok()).isFalse();
-        assertThat(probe.sentence()).isEqualTo(SENTENCE);
-        assertThat(auths).isEmpty();
-        nothingHeldTheKey(probe.sentence());
+        // the second key is one the JDK would SEND (it allows a space inside a
+        // header value): only our own guard stands between it and the wire,
+        // and the wire here is this test's own loopback server
+        for (String bad : List.of(INVISIBLE, "sk-SECRET KEY")) {
+            KvasirClient.LocalProbe probe = KvasirClient.testLocal(base(), "m", bad.toCharArray());
+            assertThat(probe.ok()).as(bad).isFalse();
+            assertThat(probe.sentence()).isEqualTo(SENTENCE);
+            assertThat(auths).as("nothing was sent, with or without a header").isEmpty();
+            nothingHeldTheKey(probe.sentence());
+        }
     }
 
     @Test
