@@ -108,6 +108,16 @@ class KvasirEndpointTest {
         assertThat(KvasirEndpoint.isLoopbackLiteral("[::1]")).isTrue();
         assertThat(KvasirEndpoint.isLoopbackLiteral("::1")).as("a v6 literal comes bracketed").isFalse();
         assertThat(KvasirEndpoint.isLoopbackLiteral(null)).isFalse();
+        // asked of the check itself, not of parse(): today's URI never hands
+        // back a host with an octet above 255 (it reads 127.0.0.256 as no
+        // host at all), so through parse() the octet range cannot be seen to
+        // matter. The law must not lean on that
+        assertThat(KvasirEndpoint.isLoopbackLiteral("127.0.0.256")).isFalse();
+        assertThat(KvasirEndpoint.isLoopbackLiteral("127.999.0.1")).isFalse();
+        assertThat(KvasirEndpoint.isLoopbackLiteral("[::ffff:127.0.0.256]")).isFalse();
+        assertThat(KvasirEndpoint.isLoopbackLiteral("127.255.255.255")).isTrue();
+        assertThat(KvasirEndpoint.isLoopbackLiteral("128.0.0.1")).isFalse();
+        assertThat(KvasirEndpoint.isLoopbackLiteral("[::ffff:127.0.0.1]")).isTrue();
     }
 
     @Test
