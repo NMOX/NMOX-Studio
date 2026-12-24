@@ -4,6 +4,68 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.16.0] - 2026-12-24
+
+**Apply writes what you were shown, or it writes nothing.** DB Studio has
+let you edit a query's rows in the grid since early on, and its Apply ran
+the UPDATE statements one at a time with no transaction. This release
+rebuilds that path. The statements run as one transaction, each must
+change exactly one row, every edited cell is read back before the commit,
+and a grid whose names or connection could have come to mean something
+else stops taking edits. The unit was held out of 3.15.0 after its third
+hostile review. Two more rounds followed, and the fourth review found
+that every release until now can write to the wrong table.
+
+### Fixed
+
+- **DB Studio: an edit could be written to another table.** A script that
+  reads a table and then creates, drops or renames a table of the same
+  name left the grid armed under a name that now meant the other table.
+  Apply wrote there: six times out of six, on 3.15.0's code. A grid is
+  now read-only as soon as a statement that could change what its names
+  mean has run on its connection. The list is of what is known to be
+  harmless (`SELECT` without `INTO`, `SHOW`, `EXPLAIN`, `INSERT`,
+  `UPDATE`, `DELETE` and a few more); anything else ends the grid.
+- **DB Studio: a failed Apply left its first statements behind.** They
+  now run in one transaction and are rolled back together, on SQLite,
+  PostgreSQL, MySQL and MariaDB. On a MySQL or MariaDB table whose engine
+  has no transactions the preview says so before you press Apply.
+- **DB Studio: a grid stayed editable after its connection was replaced.**
+  Edits read from one database could be applied to another. A grid
+  belongs to the connection it was read on, and ends with it.
+- **DB Studio: the database could store something other than what you
+  typed and Apply called it done.** `1.5` in an `INT` column became 2.
+  Each edited cell is read back before the commit; if it differs,
+  nothing is kept and the message says what the column would have held.
+- **DB Studio: keys the grid does not show exactly.** A binary or
+  shortened key, a `FLOAT`, `REAL` or `BIT` key, or a MySQL `TIMESTAMP`
+  key could address another row. Such rows, or the whole grid, are now
+  read-only and say which column is the reason.
+- **DB Studio: a MySQL or MariaDB session that is not `utf8mb4`** shows
+  and sends an emoji as `?`, which can be another row's key. The grid is
+  read-only, names the setting, and gives the statement that puts it
+  back.
+- **The debugger: a debug adapter that hangs up without a word** left the
+  editor with a closed connection and no end to the session. The session
+  is now ended for you. Found by a test that failed once on the macOS
+  build machine.
+
+### Changed
+
+- **DB Studio: grids read through a Services connection are read-only.**
+  That connection is shared with the SQL editor, which could end or join
+  a transaction between two of Apply's statements. Add the same database
+  as a connection in DB Studio to edit it there.
+- **DB Studio: Cancel works during an Apply**, a statement waiting on
+  another session's lock included. A server that does not answer the
+  Cancel is waited for about ten seconds; then the connection is closed
+  and the window says so.
+- **DB Studio: Apply does not join a transaction you started.** It runs
+  nothing and says how to finish yours first.
+- The guide says what Apply does not do: it finds a row by its key alone,
+  so a value someone else stored in the same cell after your grid loaded
+  is replaced without a word.
+
 ## [3.15.0] - 2026-12-24
 
 **A model of your own, and a front door that says what is behind it.**
@@ -27524,6 +27586,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.16.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.15.0...v3.16.0
 [3.15.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.4...v3.14.0
 [3.13.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.3...v3.13.4

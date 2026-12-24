@@ -20,6 +20,49 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.16.0 (2026-12-24)
+
+### 149. What the rebuilt Apply does not promise
+
+**In 3.15.0 and every earlier release with in-grid editing**, a script
+that reads a table and then creates, drops or renames one of the same
+name made Apply write the wrong table. **Measured** by the fourth review,
+six of six. Fixed in 3.16.0; written here because the older releases are
+still installed.
+
+Open, by what is known:
+- **Another person's edit is replaced silently.** A row is found by its
+  key alone. **Measured** in the assembled app on SQLite: a cell changed
+  by another program after the grid loaded was overwritten and reported
+  as applied. The guide says so. To close it: read the edited cells
+  inside the transaction before the UPDATE and compare them with what the
+  grid loaded, and offer the choice. The hard part is the same as the
+  read-back's: one value has many spellings.
+- `JdbcApply_zeroRows` says "the row has changed since the grid loaded".
+  It appears only when no row was found, so the truth is narrower: the
+  row was deleted or given another key.
+- The read-back does not compare JSON, nor PostgreSQL's `uuid`, `inet`,
+  `money`, `bit`, arrays, geometry and domains.
+- A `FLOAT` that keeps fewer digits than were typed, and a session with
+  `sql_notes=0`, change a value without a warning. The read-back is the
+  only guard there.
+- A function called inside a `SELECT`, or a trigger, can change tables or
+  settings unseen; the grid stays editable.
+- InnoDB is the only MySQL or MariaDB engine proved to roll back. Any
+  other gets the "may not be undone" preview.
+- `COMMIT` ends a grid on PostgreSQL and on no other server.
+- After a Cancel the server never answers, a connection from the Services
+  window is not closed.
+- The fourteen translated guides describe the older Apply.
+- **Not run:** Apply in the assembled app against PostgreSQL, MySQL or
+  MariaDB (the walk used SQLite; the servers were driven by the tests).
+
+**The debug proxy.** The macOS lane (Node 24.24) once left the client
+with no reply to `disconnect` and no end. It did not repeat in 100 local
+runs on Node 22.9 and 24.24. The proxy now says the end itself when a
+link drops; that this was the cause on the runner is **read, not
+measured**.
+
 ## Open — added by 3.15.0 (2026-12-24)
 
 ### 148. What the night after 3.14.0 reviewed, measured and left
@@ -74,29 +117,10 @@ as in every release since 1.97.0:
 - There are no secret variables: an environment's values are in the
   file.
 
-**DB Studio's in-grid Apply: reviewed three times, not shipped.** The
-unit puts Apply in one transaction with a one-row guard and survived
-about 48,500 two-thread rounds on three live servers with no false
-report; its third review still found three blockers, so 3.15.0 runs the
-3.14.0 Apply. In that Apply, by the reviewers' measurements and reading:
-- The statements run one at a time with no transaction. A failure at
-  the third leaves the first two written, and the report says how many
-  were applied.
-- A grid stays armed after the connection it was read on is replaced.
-  **Measured** on the unit branch, same shape in main: a grid read on
-  one SQLite file, the connection edited to name another, and Apply
-  wrote to the second.
-- A key the grid does not show exactly is still used as an address: a
-  binary key shown as a byte count, a long key cut short, a FLOAT key
-  (1 and 1.0000001 both show `1`), a MySQL TIMESTAMP key across a
-  session time-zone change.
-- A session whose character set is not UTF-8, or whose `sql_mode` is not
-  strict, can store a value other than the one typed and call it
-  applied.
-- A grid read through a Services connection shares that connection with
-  the SQL editor.
-- Live-test flags put the throwaway server password into Surefire's
-  report files under `target/`.
+**DB Studio's in-grid Apply: CLOSED in 3.16.0.** Every item that stood
+here is fixed and tested on live servers, the live-test password in
+Surefire's reports included (it is read from a file now). What the
+rebuilt Apply leaves open is item 149.
 
 **KVASIR's own model server: what is open.**
 - Never run against a real Ollama or LM Studio. The Options panel and
