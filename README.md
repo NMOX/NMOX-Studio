@@ -42,85 +42,62 @@ in **[the questions page](docs/faq.md)**.
 
 `53 RACK DEVICES` · `90 LANGUAGE GRAMMARS` · `93 LEARNING SPACES` · `5 STUDIOS` · `11 CONTRACT CHAINS`
 
-![NMOX Studio — the Task Rack](docs/images/task-rack.png)
+![An Angular app started from the IDE: the project tree on the left, the app itself in the built-in Browser, the dev server's own output underneath, and the serving chip in the status line](docs/images/angular-serving.png)
+
+*Press Run. The dev server starts, its output scrolls underneath, and the
+app opens in the built-in Browser, whose DevTools take you from an
+element to its line of source.*
+
+## What it is
+
+| | |
+|---|---|
+| ![The editor on an Angular template: colour swatches on every oklch value, the file's outline in the Navigator, the running dev server's output below](ui/src/main/release/website/shots/editor.png) | ![The Task Rack on the same project: MAESTRO, REFLEX, CRATE, SURGE and SCOPE as hardware-styled devices with knobs, LEDs and LCDs](ui/src/main/release/website/shots/rack.png) |
+| ***An editor to work in.** 90 language grammars, language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***A task runner you can see.** Install, build, test, serve and deploy are devices on a rack. Cable one device's FAIL jack to another's trigger and the pipeline runs itself; the patch is a file beside your project.* |
 
 ## Why this and not another IDE
 
-**Your tooling is hardware.** Every task — install, build, test, serve,
-lint, deploy — is a device on a Reason-style **Task Rack**: knobs, LEDs,
-LCDs, patch cables. Wire a FAIL jack to a trigger and your lanes
-coordinate themselves; one keypress runs install → build → test with the
-output scrolling on a phosphor monitor. Patches persist per project, ship
-as presets, export to GitHub Actions, and resurrect after a `kill -9`. The
-fleet is not fixed: a JSON file in `~/.nmox/devices.d/` is a real device
-on the shelf, no Java, no restart.
+**Your tooling is hardware.** Every task is a device on the **Task
+Rack**, with knobs, LEDs, LCDs and patch cables. One keypress runs
+install, build and test with the output on a phosphor monitor. A rack
+starts wired for the kind of project it is aimed at, persists per
+project, exports to GitHub Actions, and comes back after a `kill -9`. A
+JSON file in `~/.nmox/devices.d/` is a new device on the shelf, with no
+Java and no restart.
 
 **The laws are tests, not intentions.** Private keys never touch the
 IDE. A cloned repo's code never runs without your yes. Every read is
 bounded. Secrets are keychain-only. Quitting leaves zero orphan
-processes. Destructive dialogs default to the safe button. Each law was
-paid for by a shipped bug and is enforced by a build-failing gate — and
-every refusal speaks, so nothing fails silently.
+processes. Each law was paid for by a shipped bug and is held by a gate
+that fails the build, and every refusal says why.
 
-**Five studios, one window.** Project Studio starts a project from a
-template and edits its manifest; Block Studio composes real Web
-Components from typed pieces; API Studio is Postman-shaped with
-security-header grades; DB Studio speaks six engines with bundled
-drivers; Contract Studio drives eleven smart-contract chains with no key
-fields anywhere. Beside them: the **Infra Designer** draws DigitalOcean,
-Hetzner and Cloudflare on a Node-RED-style canvas; the **Ops Hub** is a
-DevOps HUD where a server you create materialises on a living topology, a
-click opens mosh or ssh in the IDE's Terminal, a deploy builds your
-Dockerfile on it (and can be rolled back to the image before), a
-container's logs and shell are a button each, the picture zooms and pans,
-and every link says whether it was observed, inferred or declared; a
-per-project **Task Board** with sprints; a **source-aware Browser** whose
-DevTools open the element's source line; and a **Tests window** that
-lists every test before anything runs.
+**Five studios, one window.** Project Studio, Block Studio, API Studio
+(Postman-shaped, and it imports your Postman collections), DB Studio
+(six engines, drivers included) and Contract Studio (eleven chains, no
+key fields anywhere). Beside them: an Infra Designer, the Ops Hub, a
+Task Board, the source-aware Browser and a Tests window.
 
-**AI with a consent gate, not a keylogger.** **Ask KVASIR** holds a
-conversation about any selection in any language; **Edit with KVASIR**
-turns an instruction into a before/after preview you approve; **Complete
-with KVASIR** (⌥⌘G) paints a completion as ghost text, Tab inserts;
-**Draft Commit Message** writes from your staged diff; and the rack's
-KVASIR device explains a failed run, API response, SQL error or page
-error. Every flow earns its own consent naming exactly what leaves;
-nothing is sent without a gesture; keys live in the OS keychain. **Works
-with Claude, ChatGPT or Gemini** — your key, your pick, one switch for
-every face.
-
-**A polyglot editor that came to work.** 90 TextMate grammars through
-NetBeans CSL, LSP with ordered fallbacks, project-wide Go to Symbol
-(⌥⇧⌘O), a minimap and sticky scroll on every editor, zero-setup
-JavaScript/TypeScript/Chrome debugging, color swatches that resolve
-through `var()` tokens, Emmet, and Angular as the framework it is
-deliberately excellent at.
-
-**A place to learn.** 93 learning spaces generate a real project, a walked
-tutorial and a rack pre-wired with a live REPL; **Check My Work** verifies
-the exercises for real and offers a tutor when they fail. An 11-chain
-**Contract Kit** scaffolds starters proven against their real toolchains.
+**AI you switch on, with your own key.** KVASIR explains a failed run,
+answers questions about a selection, proposes an edit as a before and
+after you approve, and drafts a commit message from your staged diff.
+It is off until you add a key for Claude, ChatGPT or Gemini. Each kind
+of content asks its own consent and names what leaves the machine.
 
 **Your VS Code habits come along.** ⇧⌘P, ⇧⌘E, ⇧⌘X, ⌃\` and ⌘D do what
-your hands expect, and the **VS Code** keymap profile brings the rest of
-VS Code's chords; Tools ▸ Import VS Code Settings… brings your own
-`settings.json` across once, when you ask; `nmox .` and
-`nmox src/app.js:42` work from a terminal;
-Quick Search answers to VS Code's command names; and your repository's
-`.vscode/tasks.json`, `launch.json`, `settings.json`, `extensions.json`
-and `*.code-snippets` are read as they are — tasks with their
-`dependsOn`, inputs and problem matchers, launch configurations with
-their `preLaunchTask`,
-your team's snippets in completion — with whatever cannot run as written
-refused by name
+your hands expect, F5 starts or continues, and the **VS Code** keymap
+brings the rest. Your repository's `.vscode/tasks.json`, `launch.json`,
+`settings.json`, `extensions.json` and snippets are read as they are,
+and whatever cannot run as written is refused by name. `nmox .` works
+from a terminal. VS Code extensions do not run here
 ([coming from VS Code](docs/coming-from-vscode.md)).
 
-Built on the NetBeans Rich Client Platform, shipped through a gated
-pipeline: tests, SpotBugs, find-sec-bugs and per-module coverage floors
-on every commit, three-OS CI, and an update center that has upgraded
-itself across every release since v1.51.
+**A place to learn.** 93 learning spaces each generate a real project, a
+walked tutorial and a rack with a live REPL; **Check My Work** runs the
+exercises for real.
 
-## See it
+The one list of everything is [Features](#features), below.
+
+## See more
 
 ![The Ops Hub — this machine on the left, a real host and two simulated servers fanned out to the right, a deploy just read back as a service, the inspector naming every link's evidence](docs/images/ops-hub.png)
 
@@ -131,37 +108,9 @@ itself across every release since v1.51.
 | ![Ask KVASIR](docs/images/kvasir-explain.png) | ![Contract Studio](docs/images/contract-studio.png) |
 | ***Ask KVASIR*** *— right-click any selection, or press EXPLAIN on a failed run, and keep asking follow-ups* | ***Contract Studio + Kit*** *(⌥⌘6) — eleven chains, ABI-driven Interact, live watch, no keys ever* |
 | ![Block Studio](docs/images/tabs/block-studio.png) | ![DB Studio](docs/images/db-studio.png) |
-| ***Block Studio*** *(⌥⌘5) — compose real Web Components from typed blocks; generate(parse(code)) is byte-exact* | ***DB Studio*** *(⌥⌘7) — six engines, bundled drivers, in-grid editing with previewed UPDATEs · **Task Board** (⌥⌘1) — per-project kanban: columns, drag/keyboard moves, WIP limits, `.nmoxtasks.json` beside the project* |
-
-| | |
-|---|---|
-| ![Welcome screen](docs/images/tabs/workbench.png) | ![Rack rear — patch cables](docs/images/rack-rear.png) |
-| *The Welcome launchpad — start actions, recent projects, First Steps* | *Flip the rack (Tab) and patch task pipelines by cable* |
-| ![Editor](docs/images/editor.png) | ![API Studio](docs/images/api-studio.png) |
-| *A script in the editor — its outline in the Navigator, the project tree beside it, and the page it belongs to being served (the ⇄ chip)* | *API Studio — a live response, graded on its security headers* |
-
-**The go-to studio, by audience.** *Web developers*: Emmet expansion
-(⌥⌘E) in HTML, Angular templates, and stylesheets; `class="…"`
-completion from the project's real stylesheets with ⌘-click between a
-class and its rule — both directions — and project-wide Rename Class;
-your translation catalogs read the same way (Tools ▸ Check
-Translations… reports missing, copied and mis-placeholdered keys across
-i18next, vue-i18n, Angular XLIFF, Lingui, Paraglide and react-intl, with
-key completion inside `t('…')` and ⌘-click to the source catalog);
-TypeScript intelligence for 5, 6 and 7 (the Go port's own server),
-eslint and Prettier out of the box; breakpoints in Node and Chrome;
-a Task Board (⌥⌘1) beside the code. *Designers*: color swatches on every
-literal **and through `var()` tokens**, project-wide token completion
-with swatch icons, ⌘-click from usage to declaration, a click-to-pick
-color chooser, live viewport presets, save-to-reload. *Engineers*: a
-53-device task rack that starts wired for the project's own kind — or,
-for a folder with no project file, for the one script it holds — and
-travels as a file (Share…/Import… — what a rack holds is shown before it
-mounts, and it arrives at rest), PREFLIGHT ship gates, CI export, pull
-requests on the git chip (list, review threads, checkout — through your own
-`gh`),
-six-engine DB Studio, multi-cloud infra designer, and an update center
-that has upgraded itself across every release since v1.51.
+| ***Block Studio*** *(⌥⌘5) — compose real Web Components from typed blocks; generate(parse(code)) is byte-exact* | ***DB Studio*** *(⌥⌘7) — six engines, bundled drivers, in-grid editing with previewed UPDATEs* |
+| ![Rack rear — patch cables](docs/images/rack-rear.png) | ![API Studio](docs/images/api-studio.png) |
+| *Flip the rack (Tab) and patch task pipelines by cable* | *API Studio — a live response, graded on its security headers* |
 
 Every screenshot is the real product. The whole thing on one page is
 **[the visual tour](docs/tour.md)**; the same tour with the product's
