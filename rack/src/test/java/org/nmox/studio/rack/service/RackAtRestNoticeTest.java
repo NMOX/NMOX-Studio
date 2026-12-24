@@ -350,8 +350,8 @@ class RackAtRestNoticeTest {
     @DisplayName("a grant for another folder withdraws nothing, and one for a folder above withdraws what it covers")
     void onlyACoveringGrantWithdraws() throws Exception {
         File parent = Files.createDirectory(tmp.resolve("work")).toFile();
-        File folder = Files.createDirectory(parent.toPath().resolve("clone")).toFile();
-        File sibling = Files.createDirectory(parent.toPath().resolve("clone-other")).toFile();
+        File folder = Files.createDirectory(parent.toPath().resolve("clone-other")).toFile();
+        File sibling = Files.createDirectory(parent.toPath().resolve("clone")).toFile();   // a name the folder's begins with
         assertThat(announce(folder, 1)).isTrue();
 
         RackTrustNotice.granted(sibling);

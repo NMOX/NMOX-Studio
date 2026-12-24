@@ -764,15 +764,14 @@ public abstract class RackDevice extends JPanel {
     /**
      * Whether the decision made for a start in {@code workingDir} also
      * covered {@code root}, the aimed folder: it is one of the person's own
-     * two folders, or it is the working folder, or the folder that was asked
-     * about holds it.
+     * two folders, or the folder that was asked about holds it (the working
+     * folder itself included), or the trust store already vouches for it.
      */
     private boolean decisionCovers(File workingDir, File root) {
-        if (org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(root)
-                || workingDir == null || workingDir.equals(root)) {
+        if (org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(root)) {
             return true;
         }
-        File asked = folderToAsk(workingDir);
+        File asked = folderToAsk(workingDir != null ? workingDir : root);
         return (asked != null && within(root, asked))
                 || org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(root);
     }

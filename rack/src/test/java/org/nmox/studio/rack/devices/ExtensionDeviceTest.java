@@ -236,6 +236,43 @@ class ExtensionDeviceTest {
     }
 
     @Test
+    @DisplayName("a drop-in device asks wherever it is aimed, the home folder included: the home pass is not a stranger's")
+    void anExtensionAsksAtHomeToo(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        String homeBefore = System.getProperty("user.home");
+        java.nio.file.Path home = java.nio.file.Files.createDirectory(tmp.resolve("home"));
+        System.setProperty("user.home", home.toString());
+        org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
+        try {
+            DeviceServices[] svc = new DeviceServices[1];
+            ExtensionDevice device = new ExtensionDevice(ext(descriptor(1, List.of()), (face, services) -> {
+                svc[0] = services;
+                return new DeviceLogic() {
+                };
+            }));
+            rack.setProjectDir(home.toFile());
+            rack.addDevice(device);
+            List<java.io.File> asked = new CopyOnWriteArrayList<>();
+            ExtensionDevice.trustGate = f -> {
+                asked.add(f);
+                return false;
+            };
+            List<String> lines = new CopyOnWriteArrayList<>();
+            int[] code = new int[]{Integer.MIN_VALUE};
+
+            svc[0].exec(List.of("echo", "must-not-run"), lines::add, c -> code[0] = c);
+
+            assertThat(asked).containsExactly(home.toFile());
+            assertThat(code[0]).isEqualTo(-1);
+            assertThat(lines).containsExactly("UNTRUSTED WORKSPACE \u2014 EXECUTION REFUSED");
+            assertThat(svc[0].isRunning()).isFalse();
+        } finally {
+            rack.shutdown();
+            org.nmox.studio.rack.service.TrustAnswers.forgetForTest();
+            System.setProperty("user.home", homeBefore);
+        }
+    }
+
+    @Test
     @DisplayName("dispose tells the logic, and a throwing plugin cannot block the rack's teardown")
     void disposeReachesLogic() {
         boolean[] disposed = new boolean[1];

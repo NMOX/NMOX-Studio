@@ -364,9 +364,10 @@ public final class WorkspaceTrust {
 
     /** The home folder as an absolute file, or null when {@code user.home} cannot be believed. */
     static File usableHome(String home) {
-        if (home == null || home.isBlank() || home.trim().equals("?")) {
+        if (home == null) {
             return null;
         }
+        // blank, "?" and every other relative name fail the one test: absolute or not a home
         File h = new File(home);
         return h.isAbsolute() ? h : null;
     }

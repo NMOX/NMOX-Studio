@@ -244,6 +244,28 @@ class ExecAsksTrustTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("a rack aimed at the home folder: home's own .env reaches a start in a folder beneath it that was approved")
+    void theHomeFoldersEnvIsThePersonsOwn() throws Exception {
+        RackDevice.resetExecLane();
+        Files.writeString(home.resolve(".env"), "MARK=from-home\n");
+        Path clone = Files.createDirectory(home.resolve("clone"));
+        Bare device = mounted(home);
+        RackDevice.trustQuestion = folder -> {
+            asked.add(folder);
+            return true;
+        };
+
+        List<String> lines = new CopyOnWriteArrayList<>();
+        CountDownLatch done = new CountDownLatch(1);
+        device.print(clone.toFile(), lines, done);
+
+        assertThat(done.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(asked).containsExactly(clone.toFile());
+        assertThat(lines).containsExactly("MARK=from-home OVR=");
+    }
+
+    @Test
     @DisplayName("production's question is Workspace Trust's own: no for nothing, yes for a trusted folder, and the headless yes that grants nothing")
     void theDefaultIsWorkspaceTrust() throws Exception {
         RackDevice.resetTrustQuestion();
