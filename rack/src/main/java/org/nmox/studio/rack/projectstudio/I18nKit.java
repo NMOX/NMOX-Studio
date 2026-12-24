@@ -83,15 +83,25 @@ public final class I18nKit {
               // words in an attribute are read and heard too: an element
               // carrying data-i18n-<name>="key" gets that attribute set
               attributes: ['alt', 'aria-label', 'title', 'placeholder'],
+              // how many times a language has been asked for: the newest
+              // call wins, however late an older catalog arrives
+              asked: 0,
             };
 
             async function setLocale(tag) {
+              const mine = ++I18N.asked;
               const res = await fetch(`locales/${tag}.json`);
+              // two calls can overlap (the first load, then a click; two
+              // quick clicks) and the network answers in its own order:
+              // a call that is no longer the newest changes nothing
+              if (mine !== I18N.asked) return;
               if (!res.ok) {
                 console.warn(`i18n: no catalog for "${tag}", staying on "${I18N.locale}"`);
                 return;
               }
-              I18N.messages = await res.json();
+              const messages = await res.json();
+              if (mine !== I18N.asked) return;
+              I18N.messages = messages;
               I18N.locale = tag;
               // keep the document's language claim TRUE — screen readers
               // pick pronunciation from it, and CSS/:lang() keys off it
