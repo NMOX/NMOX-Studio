@@ -39,10 +39,15 @@ bezpieczeństwa w sieci.
    stojaku działa serwer deweloperski, Studio API proponuje nawet jego adres
    jako `{{baseUrl}}`.
 
-5. **Dodaj uwierzytelnianie bezpiecznie.** Na karcie **Auth** wybierz
-   Bearer albo Basic i wpisz token. Token **nigdy** nie trafia do
-   wersjonowanego `.nmoxapi.json` — mieszka w pęku kluczy systemu,
-   przypisany do żądania.
+5. **Dodaj uwierzytelnianie bezpiecznie.** Na karcie **Auth** wybierz Bearer
+   albo Basic i wpisz token. Token **nigdy** nie trafia do wersjonowanego
+   `.nmoxapi.json` — mieszka w pęku kluczy systemu, przypisany do żądania.
+   Zmienną można przechować tak samo: w oknie **Zmienne…** zaznacz w wierszu
+   pole **Tajna**, a jej wartość trafi do pęku kluczy, podczas gdy
+   `.nmoxapi.json` zachowa tylko nazwę. Gdy żądanie po raz pierwszy miałoby
+   wysłać tajną zmienną do jakiegoś hosta, Studio API pyta, czy to dla niej
+   właściwe miejsce, i zapamiętuje odpowiedź; a żądanie, które niesie taką
+   zmienną, samo nie podąża za przekierowaniem pod inny adres.
 
 6. **Zaimportuj to, co już masz.** Przycisk **Importuj…** czyta wklejone
    polecenie curl („Copy as cURL” z narzędzi deweloperskich przeglądarki),

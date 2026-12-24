@@ -43,7 +43,13 @@ Bem-vindo.
 5. **Acrescente autenticação com segurança.** Na aba **Auth**, escolha
    Bearer ou Basic e digite um token. O token **nunca** é gravado no
    `.nmoxapi.json` versionável — ele mora no chaveiro do sistema
-   operacional, associado à requisição.
+   operacional, associado à requisição. Uma variável pode ser guardada do
+   mesmo jeito: em **Variáveis…**, marque **Secreta** em uma linha e o valor
+   passa para o chaveiro, enquanto o `.nmoxapi.json` guarda só o nome. Na
+   primeira vez que uma requisição for enviar uma variável secreta a um
+   host, o Estúdio de API pergunta se é ali o lugar dela e lembra a
+   resposta; e uma requisição que leva uma não segue sozinha um
+   redirecionamento para outro endereço.
 
 6. **Importe o que você já tem.** O botão **Importar…** lê um comando curl
    colado (o “Copy as cURL” das ferramentas de desenvolvedor do navegador),

@@ -41,9 +41,14 @@ Bienvenida.
    ofrece su URL como `{{baseUrl}}`.
 
 5. **Añade autenticación con seguridad.** En la pestaña **Auth**, elige
-   Bearer o Basic e introduce un token. El token **nunca** se escribe en
-   el `.nmoxapi.json` versionable: vive en el llavero del sistema
-   operativo, asociado a la petición.
+   Bearer o Basic e introduce un token. El token **nunca** se escribe en el
+   `.nmoxapi.json` versionable: vive en el llavero del sistema operativo,
+   asociado a la petición. Una variable se puede guardar igual: en
+   **Variables…**, marca **Secreta** en una fila y su valor pasa al llavero,
+   mientras `.nmoxapi.json` solo conserva el nombre. La primera vez que una
+   petición vaya a enviar una variable secreta a un host, Estudio de API
+   pregunta si ese es su sitio y recuerda la respuesta; y una petición que
+   lleva una no sigue por sí sola una redirección a otra dirección.
 
 6. **Importa lo que ya tienes.** El botón **Importar…** lee un comando
    curl pegado («Copy as cURL» de las devtools del navegador), un archivo

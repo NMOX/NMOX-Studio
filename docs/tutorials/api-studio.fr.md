@@ -43,7 +43,13 @@ en-têtes de sécurité du web.
 5. **Ajoutez l’authentification en toute sûreté.** Dans l’onglet **Auth**,
    choisissez Bearer ou Basic et saisissez un jeton. Le jeton n’est
    **jamais** écrit dans le `.nmoxapi.json` versionnable — il vit dans le
-   trousseau du système, rattaché à la requête.
+   trousseau du système, rattaché à la requête. Une variable se garde de la
+   même façon : dans **Variables…**, cochez **Secrète** sur une ligne et sa
+   valeur passe dans le trousseau, tandis que `.nmoxapi.json` ne garde que
+   son nom. La première fois qu’une requête enverrait une variable secrète à
+   un hôte, Studio d’API demande si c’est bien sa destination et retient la
+   réponse ; et une requête qui en porte une ne suit pas d’elle-même une
+   redirection vers une autre adresse.
 
 6. **Importez ce que vous avez déjà.** Le bouton **Importer…** lit une
    commande curl collée (le « Copy as cURL » des outils de développement du

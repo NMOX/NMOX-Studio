@@ -60,14 +60,18 @@ bí mật: giá trị của nó vào chùm khóa của hệ thống, và `.nmoxa
    nhưng nó vào qua trường Auth dùng chùm khóa, không phải một hàng tiêu đề,
    dù Postman giữ nó ở thẻ Authorization hay dưới dạng tiêu đề
    `Authorization: Bearer …` hoặc `Basic …`. Token ấy không nằm trong
-   `.nmoxapi.json`. Vẫn còn một loại thông tin xác thực nằm trong đó, và báo
-   cáo gọi tên nó: một API key, hoặc một tiêu đề `Authorization` theo bất kỳ
-   lược đồ nào khác, vẫn là một hàng thông thường. Biến có tên trông giống
-   thông tin xác thực (`api_key`, `authToken`) thì không nằm lại trong tệp: nó
-   trở thành biến bí mật, giá trị nằm trong chùm khóa và chỉ có tên trong
-   `.nmoxapi.json`, và báo cáo cũng liệt kê những biến này. **Biến…** hiển thị
-   chúng ở dạng che, với ô đánh dấu **Bí mật** trên mỗi hàng. Hãy đọc báo cáo
-   trước khi đưa tệp vào kho.
+   `.nmoxapi.json`. API key cũng không nằm trong đó: xác thực bằng API key của
+   Postman đi vào dưới dạng một hàng tiêu đề hoặc truy vấn gửi một biến bí
+   mật, còn bản thân khóa nằm trong chùm khóa. Vẫn còn một loại thông tin xác
+   thực nằm trong tệp, và báo cáo gọi tên nó: một tiêu đề `Authorization` theo
+   lược đồ không phải Bearer hay Basic vẫn là một hàng thông thường. Biến có
+   tên trông giống thông tin xác thực (`api_key`, `authToken`) thì không nằm
+   lại trong tệp: nó trở thành biến bí mật, giá trị nằm trong chùm khóa và chỉ
+   có tên trong `.nmoxapi.json`, và báo cáo cũng liệt kê những biến này.
+   **Biến…** hiển thị chúng ở dạng che, với ô đánh dấu **Bí mật** trên mỗi
+   hàng. Hãy đọc báo cáo trước khi đưa tệp vào kho. Lần đầu một yêu cầu sắp
+   gửi biến bí mật đến một máy chủ, Studio API hỏi xem đó có đúng là nơi dành
+   cho nó không, và ghi nhớ câu trả lời cho máy chủ đó.
 
 6. **Nhìn thẻ Kiểm thử.** Các phép kiểm tra có sẵn của Postman — mã trạng
    thái là N, thời gian phản hồi dưới N, có một tiêu đề, nội dung chứa một
@@ -98,9 +102,10 @@ bí mật: giá trị của nó vào chùm khóa của hệ thống, và `.nmoxa
 - Việc chuyển đổi chỉ gói trong một trình đơn: curl / `.http` / OpenAPI /
   Postman / Insomnia / HAR vào, `.http` ra.
 - Thông tin xác thực Bearer hoặc Basic vào chùm khóa ngay lúc nhập, và giá trị
-  của biến có tên trông giống thông tin xác thực cũng vậy. Hàng API key thì
-  nằm trong `.nmoxapi.json`, và báo cáo nhập gọi tên nó, để bạn quyết định
-  trước khi đưa vào kho.
+  của biến có tên trông giống thông tin xác thực cũng vậy. API key cũng trở
+  thành biến bí mật. Một tiêu đề `Authorization` theo bất kỳ lược đồ nào khác
+  vẫn là một hàng trong `.nmoxapi.json`, và báo cáo nhập gọi tên nó, để bạn
+  quyết định trước khi đưa vào kho.
 - Bị từ chối, và được nói rõ: nội dung multipart form-data và nội dung dạng
   tệp; OAuth 2.0 và mọi loại xác thực trừ Bearer, Basic và API key; mọi script
   ngoài các phép kiểm tra có sẵn. Ví dụ phản hồi đã lưu và mô tả không được

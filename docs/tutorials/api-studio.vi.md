@@ -40,6 +40,12 @@ web.
 5. **Thêm xác thực một cách an toàn.** Ở thẻ **Auth**, chọn Bearer hoặc Basic
    rồi nhập token. Token **không bao giờ** được ghi vào `.nmoxapi.json` vốn để
    đưa vào kho — nó sống trong chùm khóa của hệ điều hành, gắn với yêu cầu đó.
+   Một biến cũng có thể được giữ theo cách đó: trong **Biến…**, đánh dấu
+   **Bí mật** trên một hàng và giá trị của nó chuyển vào chùm khóa, còn
+   `.nmoxapi.json` chỉ giữ tên. Lần đầu một yêu cầu sắp gửi biến bí mật đến
+   một máy chủ, Studio API hỏi xem đó có đúng là nơi dành cho nó không và ghi
+   nhớ câu trả lời; và một yêu cầu mang biến như vậy không tự đi theo chuyển
+   hướng sang địa chỉ khác.
 
 6. **Nhập những gì bạn đã có.** Nút **Nhập…** đọc một lệnh curl được dán vào
    (“Copy as cURL” của devtools trình duyệt), một tệp yêu cầu `.http`/`.rest`,

@@ -1679,17 +1679,42 @@ in from the keychain when you press **Send**; a secret with no value on
 this machine stops the send and names what is missing, rather than
 sending an empty string. Copy curl, Copy fetch, the `.http` export and
 History keep `{{name}}` as written. An imported variable whose name
-looks like a credential (`api_key`, `authToken`), or that Postman marks
-*secret*, is stored as a secret and the import report lists it; a secret
-you already have is never overwritten by an import. Unticking **Secret**
-asks first, because the value goes back into a file you may commit. A
-workspace from an earlier version is not changed when it opens: API
-Studio says once which plain variables look like credentials, and you
-decide. The keychain entry belongs to this project folder on this
-machine, so a second checkout of the same repository asks for the value
-again; and a workspace that has a secret variable opens read-only in
-releases before this one. A server that echoes a secret back shows it
-in the response, as any client would.
+looks like a credential (`api_key`, `authToken`, `DB_PASS`,
+`session_id`), or that Postman marks *secret*, is stored as a secret and
+the import report lists it, and so is a Postman API key; a secret you
+already have is never overwritten by an import, and one that arrives
+with no value starts empty here whatever the keychain held under that
+name. Unticking **Secret** asks first, because the value goes back into
+a file you may commit. A workspace from an earlier version is not
+changed when it opens: API Studio says once which plain variables look
+like credentials, and you decide. The keychain entry belongs to this
+project folder on this machine, so a second checkout of the same
+repository asks for the value again; and a workspace that has a secret
+variable opens read-only in releases before this one.
+
+**A secret goes only where you said it may.** `.nmoxapi.json` is a
+shared file, so a request can arrive in an import or a teammate's commit
+and name a secret you already hold. The first time a request would send
+a secret variable to a host (`host:port`, read from the URL after its
+variables are filled in), API Studio stops and asks, naming the
+variable, the host, and the hosts it has been sent to before. **Don't
+Send** is the default; **Send to** *host* remembers that host for that
+secret on this machine. A request that carries a secret variable does
+not follow a redirect on its own: the 3xx comes back, and the status
+line says where the server pointed. The order of an edit is keychain
+first, then the file, and nothing leaves the keychain until the file is
+written: if `.nmoxapi.json` changed on disk or cannot be written, the
+status line says the edit was not written and where each value is. A
+workspace that is read-only here (a merge conflict in the file, a file
+from a newer version) refuses a secret edit or an import that brings
+secrets, in words, before anything is dropped. A name that leaves the
+file (another branch, a teammate's removal) keeps its keychain value for
+thirty days, so switching back does not lose it. A server that echoes a
+secret back shows it in the response, as any client would; **Explain…**
+is different: what it sends has the secret taken out in every form it
+was sent in (as typed, percent-encoded, JSON-escaped, base64, the whole
+`Basic …` token), and when a secret is shorter than eight characters or
+the response is not text, it sends no headers and no body and says why.
 
 And when a `.http` file from your repo is already open in the editor,
 right-click it → **Open in API Studio** — it lands as a collection

@@ -41,10 +41,17 @@ Maligayang Pagdating.
    lugar. Kung may buhay na dev server ang rack, inaalok pati ng Studio ng
    API ang URL nito bilang `{{baseUrl}}`.
 
-5. **Magdagdag ng auth nang ligtas.** Sa tab na **Auth**, pumili ng Bearer
-   o Basic at ilagay ang token. **Hindi kailanman** isinusulat ang token sa
+5. **Magdagdag ng auth nang ligtas.** Sa tab na **Auth**, pumili ng Bearer o
+   Basic at ilagay ang token. **Hindi kailanman** isinusulat ang token sa
    `.nmoxapi.json` na maii-commit — nakatira ito sa keychain ng OS,
-   nakaugnay sa request.
+   nakaugnay sa request. Maitatago rin nang ganito ang isang variable: sa
+   **Mga Variable…**, i-tick ang **Sikreto** sa isang hilera at lilipat ang
+   halaga nito sa keychain, habang pangalan lang ang itinatago ng
+   `.nmoxapi.json`. Sa unang pagkakataong magpapadala ang isang kahilingan
+   ng sikretong variable sa isang host, itinatanong ng Studio ng API kung
+   doon nga ito nararapat, at tinatandaan ang sagot; at ang kahilingang may
+   dalang ganitong variable ay hindi kusang sumusunod sa redirect papunta sa
+   ibang address.
 
 6. **I-import ang mga bagay na mayroon mo.** Binabasa ng pindutang
    **Mag-import…** ang idinikit na curl command (“Copy as cURL” ng browser

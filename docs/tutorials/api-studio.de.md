@@ -44,7 +44,14 @@ Willkommensseite.
 5. **Fügen Sie Authentifizierung sicher hinzu.** Wählen Sie im Tab **Auth**
    Bearer oder Basic und geben Sie ein Token ein. Das Token wird **nie** in
    die einzucheckende `.nmoxapi.json` geschrieben — es liegt im
-   Schlüsselbund des Systems, zugeordnet zur Anfrage.
+   Schlüsselbund des Systems, zugeordnet zur Anfrage. Eine Variable lässt
+   sich genauso aufbewahren: Setzen Sie unter **Variablen…** in einer Zeile
+   den Haken bei **Geheim**, dann wandert ihr Wert in den Schlüsselbund, und
+   `.nmoxapi.json` behält nur den Namen. Wenn eine Anfrage eine geheime
+   Variable zum ersten Mal an einen Host senden würde, fragt API-Studio, ob
+   sie dorthin gehört, und merkt sich die Antwort; und eine Anfrage, die
+   eine solche Variable trägt, folgt einer Weiterleitung an eine andere
+   Adresse nicht von selbst.
 
 6. **Importieren Sie, was Sie schon haben.** Der Knopf **Importieren…**
    liest einen eingefügten curl-Befehl („Copy as cURL“ aus den DevTools des

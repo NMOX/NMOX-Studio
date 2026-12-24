@@ -36,10 +36,16 @@ dimiliki alat lain — setiap tanggapan dinilai terhadap standar tajuk keamanan 
    punya server pengembangan yang hidup, Studio API bahkan menawarkan URL-nya
    sebagai `{{baseUrl}}`.
 
-5. **Tambahkan autentikasi dengan aman.** Di tab **Auth** pilih Bearer atau Basic
-   dan masukkan token. Token itu **tidak pernah** ditulis ke `.nmoxapi.json` yang
-   bisa dikomit — ia tinggal di gantungan kunci sistem operasi, terikat pada
-   permintaannya.
+5. **Tambahkan autentikasi dengan aman.** Di tab **Auth** pilih Bearer atau
+   Basic dan masukkan token. Token itu **tidak pernah** ditulis ke
+   `.nmoxapi.json` yang bisa dikomit — ia tinggal di gantungan kunci sistem
+   operasi, terikat pada permintaannya. Variabel bisa disimpan dengan cara yang
+   sama: di **Variabel…**, centang **Rahasia** pada sebuah baris dan nilainya
+   pindah ke gantungan kunci, sementara `.nmoxapi.json` hanya menyimpan namanya.
+   Saat sebuah permintaan untuk pertama kalinya akan mengirim variabel rahasia
+   ke suatu host, Studio API bertanya apakah memang ke sana tempatnya, lalu
+   mengingat jawabannya; dan permintaan yang membawa variabel seperti itu tidak
+   mengikuti pengalihan ke alamat lain dengan sendirinya.
 
 6. **Impor yang sudah Anda punya.** Tombol **Impor…** membaca perintah curl yang
    ditempel (“Copy as cURL” dari devtools peramban), berkas permintaan

@@ -61,14 +61,19 @@ Anda, dan `.nmoxapi.json` yang bisa dikomit hanya menyimpan namanya.
    *ada* — tetapi ia masuk lewat medan Auth yang didukung gantungan kunci, bukan
    baris tajuk, entah Postman menyimpannya di tab Authorization miliknya atau
    sebagai tajuk `Authorization: Bearer …` atau `Basic …`. Token itu tidak ada
-   di `.nmoxapi.json`. Satu jenis kredensial tetap ada di sana, dan laporan
-   menyebutnya: kunci API, atau tajuk `Authorization` dengan skema lain apa pun,
-   tetap menjadi baris biasa. Variabel yang namanya tampak seperti kredensial
-   (`api_key`, `authToken`) tidak tinggal di berkas: ia menjadi variabel
-   rahasia, nilainya di gantungan kunci dan hanya namanya di `.nmoxapi.json`,
-   dan laporan mendaftar yang ini juga. **Variabel…** menampilkannya tersamar,
-   dengan kotak centang **Rahasia** di setiap baris. Baca laporan itu sebelum
-   Anda mengomit berkasnya.
+   di `.nmoxapi.json`. Kunci API pun tidak ada di sana: auth kunci API dari
+   Postman masuk sebagai baris tajuk atau kueri yang mengirim variabel rahasia,
+   sedangkan kuncinya sendiri ada di gantungan kunci. Satu jenis kredensial
+   tetap ada di berkas, dan laporan menyebutnya: tajuk `Authorization` dengan
+   skema selain Bearer atau Basic tetap menjadi baris biasa. Variabel yang
+   namanya tampak seperti kredensial (`api_key`, `authToken`) tidak tinggal di
+   berkas: ia menjadi variabel rahasia, nilainya di gantungan kunci dan hanya
+   namanya di `.nmoxapi.json`, dan laporan mendaftar yang ini juga.
+   **Variabel…** menampilkannya tersamar, dengan kotak centang **Rahasia** di
+   setiap baris. Baca laporan itu sebelum Anda mengomit berkasnya. Saat sebuah
+   permintaan untuk pertama kalinya akan mengirim variabel rahasia ke suatu
+   host, Studio API bertanya apakah memang ke sana tempatnya, lalu mengingat
+   jawabannya untuk host itu.
 
 6. **Lihat tab Pengujian.** Pemeriksaan bawaan Postman — kode status adalah N,
    waktu tanggapan di bawah N, sebuah tajuk ada, badan memuat sebuah string —
@@ -99,9 +104,10 @@ Anda, dan `.nmoxapi.json` yang bisa dikomit hanya menyimpan namanya.
 - Pindah cukup lewat satu menu: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR masuk, `.http` keluar.
 - Kredensial Bearer atau Basic masuk ke gantungan kunci saat impor, begitu juga
-  nilai variabel yang namanya tampak seperti kredensial. Baris kunci API ada di
-  `.nmoxapi.json`, dan laporan impor menyebutnya, sehingga Anda memutuskan
-  sebelum mengomit.
+  nilai variabel yang namanya tampak seperti kredensial. Kunci API juga menjadi
+  variabel rahasia. Tajuk `Authorization` dengan skema lain apa pun tetap
+  menjadi baris di `.nmoxapi.json`, dan laporan impor menyebutnya, sehingga Anda
+  memutuskan sebelum mengomit.
 - Ditolak, dan dikatakan: badan multipart form-data dan badan berkas; OAuth 2.0
   dan setiap tipe auth selain Bearer, Basic, dan kunci API; skrip apa pun di luar
   pemeriksaan bawaan. Contoh tanggapan tersimpan dan deskripsi tidak diimpor, dan

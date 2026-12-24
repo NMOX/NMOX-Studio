@@ -63,14 +63,19 @@ variable: its value goes to your OS keychain, and the committable
    token is *there* — but it came in through the keychain-backed Auth
    field, not a header row, whether Postman kept it on its
    Authorization tab or as an `Authorization: Bearer …` or `Basic …`
-   header. That token is not in `.nmoxapi.json`. One kind of
-   credential still is, and the report names it: an API key, or an
-   `Authorization` header in any other scheme, stays a plain row. A
-   variable whose name looks like a credential (`api_key`, `authToken`)
-   does not stay in the file: it becomes a secret variable, its value
-   in the keychain and only its name in `.nmoxapi.json`, and the report
-   lists those too. **Variables…** shows them masked, with a **Secret**
-   checkbox on each row. Read the report before you commit the file.
+   header. That token is not in `.nmoxapi.json`. An API key is not in
+   it either: Postman's API-key auth comes in as a header or query row
+   that sends a secret variable, with the key itself in the keychain.
+   One kind of credential still is in the file, and the report names
+   it: an `Authorization` header in a scheme other than Bearer or Basic
+   stays a plain row. A variable whose name looks like a credential
+   (`api_key`, `authToken`) does not stay in the file: it becomes a
+   secret variable, its value in the keychain and only its name in
+   `.nmoxapi.json`, and the report lists those too. **Variables…**
+   shows them masked, with a **Secret** checkbox on each row. Read the
+   report before you commit the file. The first time a request would
+   send a secret variable to a host, API Studio asks whether it belongs
+   there, and remembers the answer for that host.
 
 6. **Look at the Tests tab.** Postman's stock checks — the status code
    is N, the response time is below N, a header is present, the body
@@ -103,8 +108,9 @@ variable: its value goes to your OS keychain, and the committable
   HAR in, `.http` out.
 - A Bearer or Basic credential goes to the keychain at import, and so
   does the value of a variable whose name looks like a credential. An
-  API key row is in `.nmoxapi.json`, and the import report names it, so
-  you decide before you commit.
+  API key becomes a secret variable as well. An `Authorization` header
+  in any other scheme stays a row in `.nmoxapi.json`, and the import
+  report names it, so you decide before you commit.
 - Refused, and said: multipart form-data and file bodies; OAuth 2.0 and
   every auth type except Bearer, Basic and API key; any script beyond
   the stock checks. Saved response examples and descriptions do not

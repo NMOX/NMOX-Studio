@@ -39,6 +39,12 @@ every response is graded against the web's security-header standards.
 5. **Add auth safely.** On the **Auth** tab pick Bearer or Basic and
    enter a token. The token is **never** written to the committable
    `.nmoxapi.json` — it lives in the OS keychain, keyed to the request.
+   A variable can be kept the same way: in **Variables…**, tick
+   **Secret** on a row and its value moves to the keychain, while
+   `.nmoxapi.json` keeps the name only. The first time a request would
+   send a secret variable to a host, API Studio asks whether it belongs
+   there and remembers the answer; and a request that carries one does
+   not follow a redirect to another address on its own.
 
 6. **Import what you already have.** The **Import…** button reads a
    pasted curl command (browser devtools' "Copy as cURL"), a

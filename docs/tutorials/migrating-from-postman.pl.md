@@ -65,15 +65,19 @@ pęku kluczy systemu, a wersjonowany `.nmoxapi.json` zachowuje tylko nazwę.
    — ale przyszedł przez pole Auth oparte na pęku kluczy, a nie jako wiersz
    nagłówka, niezależnie od tego, czy Postman trzymał go na swojej karcie
    Authorization, czy jako nagłówek `Authorization: Bearer …` albo
-   `Basic …`. Tego tokenu nie ma w `.nmoxapi.json`. Jeden rodzaj poświadczeń
-   jednak tam jest, a raport go wymienia: klucz API albo nagłówek
-   `Authorization` w dowolnym innym schemacie zostaje zwykłym wierszem.
-   Zmienna, której nazwa wygląda na poświadczenie (`api_key`, `authToken`),
-   nie zostaje w pliku: staje się tajną zmienną, jej wartość jest w pęku
-   kluczy, a w `.nmoxapi.json` tylko nazwa, i raport wypisuje także takie
-   zmienne. Okno **Zmienne…** pokazuje je zamaskowane, z polem wyboru
-   **Tajna** w każdym wierszu. Przeczytaj raport, zanim wrzucisz plik do
-   repozytorium.
+   `Basic …`. Tego tokenu nie ma w `.nmoxapi.json`. Klucza API też tam nie
+   ma: uwierzytelnianie kluczem API z Postmana trafia jako wiersz nagłówka
+   albo zapytania, który wysyła tajną zmienną, a sam klucz jest w pęku
+   kluczy. Jeden rodzaj poświadczeń jednak zostaje w pliku, a raport go
+   wymienia: nagłówek `Authorization` w schemacie innym niż Bearer i Basic
+   zostaje zwykłym wierszem. Zmienna, której nazwa wygląda na poświadczenie
+   (`api_key`, `authToken`), nie zostaje w pliku: staje się tajną zmienną,
+   jej wartość jest w pęku kluczy, a w `.nmoxapi.json` tylko nazwa, i raport
+   wypisuje także takie zmienne. Okno **Zmienne…** pokazuje je zamaskowane,
+   z polem wyboru **Tajna** w każdym wierszu. Przeczytaj raport, zanim
+   wrzucisz plik do repozytorium. Gdy żądanie po raz pierwszy miałoby wysłać
+   tajną zmienną do jakiegoś hosta, Studio API pyta, czy to dla niej
+   właściwe miejsce, i zapamiętuje odpowiedź dla tego hosta.
 
 6. **Zajrzyj na kartę Testy.** Gotowe sprawdzenia Postmana — kod statusu
    to N, czas odpowiedzi jest poniżej N, nagłówek jest obecny, treść
@@ -108,9 +112,10 @@ pęku kluczy systemu, a wersjonowany `.nmoxapi.json` zachowuje tylko nazwę.
 - Przesiadka to jedno menu: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR na wejściu, `.http` na wyjściu.
 - Poświadczenie Bearer albo Basic trafia przy imporcie do pęku kluczy, tak
-  samo jak wartość zmiennej, której nazwa wygląda na poświadczenie. Wiersz
-  klucza API jest w `.nmoxapi.json`, a raport z importu go wymienia, więc
-  decydujesz, zanim wrzucisz plik do repozytorium.
+  samo jak wartość zmiennej, której nazwa wygląda na poświadczenie. Klucz
+  API także staje się tajną zmienną. Nagłówek `Authorization` w dowolnym
+  innym schemacie zostaje wierszem w `.nmoxapi.json`, a raport z importu go
+  wymienia, więc decydujesz, zanim wrzucisz plik do repozytorium.
 - Odrzucone, i powiedziane: treści multipart form-data i treści z pliku;
   OAuth 2.0 i każdy typ uwierzytelniania poza Bearer, Basic i kluczem API;
   każdy skrypt wykraczający poza gotowe sprawdzenia. Zapisane przykłady

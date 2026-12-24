@@ -67,14 +67,19 @@ variável secreta: o valor vai para o chaveiro do seu sistema, e o
    *está lá* — mas chegou pelo campo Auth guardado no chaveiro, não como uma
    linha de cabeçalho, quer o Postman o mantivesse na aba Authorization
    dele, quer em um cabeçalho `Authorization: Bearer …` ou `Basic …`. Esse
-   token não está no `.nmoxapi.json`. Um tipo de credencial ainda está, e o
-   relatório o nomeia: uma chave de API, ou um cabeçalho `Authorization` em
-   qualquer outro esquema, continua como uma linha comum. Uma variável cujo
+   token não está no `.nmoxapi.json`. Uma chave de API também não está: a
+   autenticação por chave de API do Postman entra como uma linha de
+   cabeçalho ou de consulta que envia uma variável secreta, e a chave em si
+   fica no chaveiro. Um tipo de credencial ainda está no arquivo, e o
+   relatório o nomeia: um cabeçalho `Authorization` em um esquema que não
+   seja Bearer nem Basic continua como uma linha comum. Uma variável cujo
    nome parece uma credencial (`api_key`, `authToken`) não fica no arquivo:
    ela vira uma variável secreta, com o valor no chaveiro e só o nome no
    `.nmoxapi.json`, e o relatório lista essas também. **Variáveis…** mostra
    cada uma mascarada, com uma caixa **Secreta** em cada linha. Leia o
-   relatório antes de versionar o arquivo.
+   relatório antes de versionar o arquivo. Na primeira vez que uma
+   requisição for enviar uma variável secreta a um host, o Estúdio de API
+   pergunta se é ali o lugar dela, e lembra a resposta para esse host.
 
 6. **Olhe a aba Testes.** As verificações prontas do Postman — o código de
    status é N, o tempo de resposta está abaixo de N, um cabeçalho está
@@ -108,9 +113,10 @@ variável secreta: o valor vai para o chaveiro do seu sistema, e o
 - A migração é um menu só: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR para dentro, `.http` para fora.
 - Uma credencial Bearer ou Basic vai para o chaveiro na importação, assim
-  como o valor de uma variável cujo nome parece uma credencial. Uma linha de
-  chave de API fica no `.nmoxapi.json`, e o relatório de importação a
-  nomeia, para você decidir antes de versionar.
+  como o valor de uma variável cujo nome parece uma credencial. Uma chave de
+  API também vira uma variável secreta. Um cabeçalho `Authorization` em
+  qualquer outro esquema continua como uma linha no `.nmoxapi.json`, e o
+  relatório de importação o nomeia, para você decidir antes de versionar.
 - Recusado, e dito: corpos multipart form-data e de arquivo; OAuth 2.0 e
   todo tipo de autenticação exceto Bearer, Basic e chave de API; qualquer
   script além das verificações prontas. Exemplos de resposta salvos e

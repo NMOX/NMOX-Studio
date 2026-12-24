@@ -67,14 +67,19 @@ el `.nmoxapi.json` versionable solo conserva el nombre.
    token *está ahí*, pero entró por el campo Auth respaldado por el llavero,
    no como fila de cabecera, tanto si Postman lo tenía en su pestaña
    Authorization como en una cabecera `Authorization: Bearer …` o `Basic …`.
-   Ese token no está en `.nmoxapi.json`. Un tipo de credencial sí lo está, y
-   el informe lo nombra: una API key, o una cabecera `Authorization` con
-   cualquier otro esquema, se queda como fila normal. Una variable cuyo
-   nombre parece una credencial (`api_key`, `authToken`) no se queda en el
-   archivo: se convierte en una variable secreta, con su valor en el llavero
-   y solo su nombre en `.nmoxapi.json`, y el informe también las enumera.
+   Ese token no está en `.nmoxapi.json`. Tampoco está una API key: la
+   autenticación por API key de Postman entra como una fila de cabecera o de
+   consulta que envía una variable secreta, y la clave en sí queda en el
+   llavero. Un tipo de credencial sí sigue en el archivo, y el informe lo
+   nombra: una cabecera `Authorization` con un esquema distinto de Bearer o
+   Basic se queda como fila normal. Una variable cuyo nombre parece una
+   credencial (`api_key`, `authToken`) no se queda en el archivo: se
+   convierte en una variable secreta, con su valor en el llavero y solo su
+   nombre en `.nmoxapi.json`, y el informe también las enumera.
    **Variables…** las muestra enmascaradas, con una casilla **Secreta** en
-   cada fila. Lee el informe antes de versionar el archivo.
+   cada fila. Lee el informe antes de versionar el archivo. La primera vez
+   que una petición vaya a enviar una variable secreta a un host, Estudio de
+   API pregunta si ese es su sitio, y recuerda la respuesta para ese host.
 
 6. **Mira la pestaña Tests.** Las comprobaciones predefinidas de Postman
    (el código de estado es N, el tiempo de respuesta está por debajo de
@@ -108,9 +113,10 @@ el `.nmoxapi.json` versionable solo conserva el nombre.
 - Migrar es un solo menú: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR para entrar, `.http` para salir.
 - Una credencial Bearer o Basic va al llavero al importar, igual que el
-  valor de una variable cuyo nombre parece una credencial. Una fila de API
-  key está en `.nmoxapi.json`, y el informe de importación la nombra, para
-  que decidas antes de versionar.
+  valor de una variable cuyo nombre parece una credencial. Una API key
+  también se convierte en una variable secreta. Una cabecera `Authorization`
+  con cualquier otro esquema se queda como fila en `.nmoxapi.json`, y el
+  informe de importación la nombra, para que decidas antes de versionar.
 - Rechazado, y dicho: los cuerpos multipart form-data y de archivo;
   OAuth 2.0 y todo tipo de autenticación salvo Bearer, Basic y API key;
   cualquier script más allá de las comprobaciones predefinidas. Los

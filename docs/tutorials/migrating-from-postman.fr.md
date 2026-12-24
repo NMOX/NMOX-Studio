@@ -68,15 +68,20 @@ le `.nmoxapi.json` versionnable ne garde que son nom.
    jeton est *là* — mais il est arrivé par le champ Auth adossé au
    trousseau, pas par une ligne d’en-tête, que Postman l’ait gardé dans son
    onglet Authorization ou dans un en-tête `Authorization: Bearer …` ou
-   `Basic …`. Ce jeton n’est pas dans `.nmoxapi.json`. Une sorte
-   d’identifiant y est encore, et le rapport la nomme : une clé d’API, ou un
-   en-tête `Authorization` d’un autre schéma, reste une simple ligne. Une
-   variable dont le nom ressemble à un identifiant (`api_key`, `authToken`)
-   ne reste pas dans le fichier : elle devient une variable secrète, sa
-   valeur dans le trousseau et son nom seul dans `.nmoxapi.json`, et le
-   rapport les liste aussi. **Variables…** les montre masquées, avec une
-   case **Secrète** sur chaque ligne. Lisez le rapport avant de versionner
-   le fichier.
+   `Basic …`. Ce jeton n’est pas dans `.nmoxapi.json`. Une clé d’API n’y est
+   pas non plus : l’authentification par clé d’API de Postman arrive comme
+   une ligne d’en-tête ou de requête qui envoie une variable secrète, la clé
+   elle-même étant dans le trousseau. Une sorte d’identifiant reste pourtant
+   dans le fichier, et le rapport la nomme : un en-tête `Authorization` d’un
+   autre schéma que Bearer ou Basic reste une simple ligne. Une variable
+   dont le nom ressemble à un identifiant (`api_key`, `authToken`) ne reste
+   pas dans le fichier : elle devient une variable secrète, sa valeur dans
+   le trousseau et son nom seul dans `.nmoxapi.json`, et le rapport les
+   liste aussi. **Variables…** les montre masquées, avec une case
+   **Secrète** sur chaque ligne. Lisez le rapport avant de versionner le
+   fichier. La première fois qu’une requête enverrait une variable secrète à
+   un hôte, Studio d’API demande si c’est bien sa destination, et retient la
+   réponse pour cet hôte.
 
 6. **Regardez l’onglet Tests.** Les vérifications prédéfinies de
    Postman — le code de statut vaut N, le temps de réponse est inférieur
@@ -112,8 +117,9 @@ le `.nmoxapi.json` versionnable ne garde que son nom.
   Postman / Insomnia / HAR en entrée, `.http` en sortie.
 - Un identifiant Bearer ou Basic va dans le trousseau dès l’import, tout
   comme la valeur d’une variable dont le nom ressemble à un identifiant. Une
-  ligne de clé d’API est dans `.nmoxapi.json`, et le rapport d’import la
-  nomme : à vous de décider avant de versionner.
+  clé d’API devient elle aussi une variable secrète. Un en-tête
+  `Authorization` d’un autre schéma reste une ligne dans `.nmoxapi.json`, et
+  le rapport d’import le nomme : à vous de décider avant de versionner.
 - Refusé, et dit : les corps multipart form-data et de type fichier ;
   OAuth 2.0 et tout type d’authentification autre que Bearer, Basic et clé
   d’API ; tout script au-delà des vérifications prédéfinies. Les exemples

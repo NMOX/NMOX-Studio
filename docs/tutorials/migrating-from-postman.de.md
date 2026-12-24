@@ -66,21 +66,25 @@ Namen.
    und ausgewählt ist, und der Bericht sagt das. Pfadvariablen `:id`
    werden zu `{{id}}`, mit dem Wert, den Postman für sie hatte.
 
-5.
-   **Sehen Sie sich den Tab Auth einer Anfrage an, die ein Bearer-Token hatte.**
-   Das Token ist *da* — aber es kam über das Auth-Feld mit
+5. **Sehen Sie sich den Tab Auth einer Anfrage an, die ein Bearer-Token
+   hatte.** Das Token ist *da* — aber es kam über das Auth-Feld mit
    Schlüsselbund-Anbindung herein, nicht als Header-Zeile, gleich ob Postman
    es auf seinem Tab Authorization hielt oder als Header
    `Authorization: Bearer …` oder `Basic …`. Dieses Token steht nicht in
-   `.nmoxapi.json`. Eine Art von Zugangsdaten steht dennoch darin, und der
-   Bericht nennt sie: Ein API-Key oder ein `Authorization`-Header in jedem
-   anderen Schema bleibt eine einfache Zeile. Eine Variable, deren Name nach
+   `.nmoxapi.json`. Auch ein API-Key steht nicht darin: Postmans
+   API-Key-Auth kommt als Header- oder Query-Zeile herein, die eine geheime
+   Variable sendet, und der Schlüssel selbst liegt im Schlüsselbund. Eine
+   Art von Zugangsdaten steht dennoch in der Datei, und der Bericht nennt
+   sie: Ein `Authorization`-Header in einem anderen Schema als Bearer oder
+   Basic bleibt eine einfache Zeile. Eine Variable, deren Name nach
    Zugangsdaten aussieht (`api_key`, `authToken`), bleibt nicht in der
    Datei: Sie wird zu einer geheimen Variable, ihr Wert liegt im
    Schlüsselbund und nur ihr Name in `.nmoxapi.json`, und der Bericht führt
    auch diese auf. **Variablen…** zeigt sie maskiert, mit einem
    Kontrollkästchen **Geheim** in jeder Zeile. Lesen Sie den Bericht, bevor
-   Sie die Datei einchecken.
+   Sie die Datei einchecken. Wenn eine Anfrage eine geheime Variable zum
+   ersten Mal an einen Host senden würde, fragt API-Studio, ob sie dorthin
+   gehört, und merkt sich die Antwort für diesen Host.
 
 6. **Sehen Sie sich den Tab Tests an.** Die vorgefertigten Prüfungen von
    Postman — der Statuscode ist N, die Antwortzeit liegt unter N, ein
@@ -117,8 +121,10 @@ Namen.
   Insomnia / HAR hinein, `.http` hinaus.
 - Bearer- oder Basic-Zugangsdaten kommen beim Import in den Schlüsselbund,
   ebenso der Wert einer Variable, deren Name nach Zugangsdaten aussieht.
-  Eine API-Key-Zeile steht in `.nmoxapi.json`, und der Importbericht nennt
-  sie, sodass Sie entscheiden, bevor Sie einchecken.
+  Auch ein API-Key wird zu einer geheimen Variable. Ein
+  `Authorization`-Header in einem anderen Schema bleibt eine Zeile in
+  `.nmoxapi.json`, und der Importbericht nennt ihn, sodass Sie entscheiden,
+  bevor Sie einchecken.
 - Abgelehnt, und gesagt: multipart/form-data- und Datei-Bodies; OAuth 2.0
   und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits
   der vorgefertigten Prüfungen. Gespeicherte Antwortbeispiele und
