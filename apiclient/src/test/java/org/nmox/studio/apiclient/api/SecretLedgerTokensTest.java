@@ -262,6 +262,27 @@ class SecretLedgerTokensTest {
         now = new org.json.JSONObject(PersonalState.read(dir, SecretLedger.STUDIO));
         assertThat(now.getJSONObject("requests").length()).isEqualTo(SecretLedger.MAX_NAMES);
         assertThat(SecretLedger.tokenHosts(dir, "r0-copy")).containsExactly(X);
-        assertThat(SecretLedger.tokens(dir, "settled-new").olderSettled()).isTrue();
+        assertThat(SecretLedger.tokens(dir, "settled-new").olderSettled())
+                .as("two thousand others have been somewhere: the one that has not gives way").isFalse();
+    }
+
+    @Test
+    @DisplayName("past the bound, entries that have been nowhere go first: two thousand tokens a file brought cannot make this machine forget where a token has been")
+    void historyOutlivesEntriesThatHaveBeenNowhere() throws Exception {
+        SecretLedger.allowToken(dir, "mine", X); // the oldest entry there is
+        SecretLedger.allowWorkspaceTokens(dir, Y, false);
+        List<String> planted = new ArrayList<>();
+        for (int i = 0; i < SecretLedger.MAX_NAMES + 5; i++) {
+            planted.add("planted" + i);
+        }
+
+        SecretLedger.settleOlder(dir, planted); // what a save does once the file's tokens were adopted
+
+        org.json.JSONObject now = new org.json.JSONObject(PersonalState.read(dir, SecretLedger.STUDIO));
+        assertThat(now.getJSONObject("requests").length()).as("still bounded").isEqualTo(SecretLedger.MAX_NAMES);
+        assertThat(SecretLedger.tokens(dir, "mine").been())
+                .as("forgotten, it would go unasked to %s, which the workspace approved for others", Y)
+                .containsExactly(X);
+        assertThat(SecretLedger.tokens(dir, "planted0").olderSettled()).as("the oldest of the others went").isFalse();
     }
 }

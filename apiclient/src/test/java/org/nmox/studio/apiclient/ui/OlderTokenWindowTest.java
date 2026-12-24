@@ -106,6 +106,8 @@ class OlderTokenWindowTest {
 
             assertThat(new String(authField(window).getPassword())).as("not read, so not shown").isEmpty();
             assertThat(note(window).getText()).isEqualTo("<html><small>" + NOTE + "</small></html>");
+            assertThat(note(window).getAccessibleContext().getAccessibleName())
+                    .as("the line's own name is its words, not its markup").isEqualTo(NOTE);
             assertThat(authField(window).getAccessibleContext().getAccessibleDescription())
                     .as("a screen reader hears it with the field, without the markup").isEqualTo(NOTE);
             assertThat(RecordingKeyring.calls()).as("a yes or a no was asked of the keychain; nothing was written")

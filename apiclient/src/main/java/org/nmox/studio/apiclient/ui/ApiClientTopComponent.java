@@ -1950,6 +1950,7 @@ public final class ApiClientTopComponent extends TopComponent {
         }));
         panel.add(authField);
         olderNote.setVisible(false);
+        olderNote.getAccessibleContext().setAccessibleName(olderNoteWords());
         panel.add(olderNote);
         panel.add(new JLabel(Bundle.ApiClientTopComponent_keychainNote()));
         return panel;
@@ -2702,9 +2703,13 @@ public final class ApiClientTopComponent extends TopComponent {
 
     private void showOlderNote(boolean show) {
         olderNote.setVisible(show);
-        // a screen reader hears it with the field it is about (the label's text carries its small-print markup)
-        authField.getAccessibleContext().setAccessibleDescription(
-                show ? Bundle.ApiClientTopComponent_olderTokenNote().replaceAll("<[^>]+>", "") : null);
+        // a screen reader hears it with the field it is about
+        authField.getAccessibleContext().setAccessibleDescription(show ? olderNoteWords() : null);
+    }
+
+    /** The line without its small-print markup: what a screen reader is given. */
+    private static String olderNoteWords() {
+        return Bundle.ApiClientTopComponent_olderTokenNote().replaceAll("<[^>]+>", "");
     }
 
     /** EDT: every request id of a workspace, in file order. */

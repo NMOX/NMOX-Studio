@@ -731,13 +731,22 @@ public final class SecretLedger {
         return next;
     }
 
-    /** Past the cap, the least recently used entries go. */
+    /**
+     * Past the cap, entries that have been nowhere go first, then the least
+     * recently used. The order matters for a request's token: one with no
+     * history goes unasked to an origin the workspace approved, so to forget
+     * where a token has been is to stop asking when it is re-aimed. A shared
+     * file can add two thousand entries on its own (a token written into each
+     * of two thousand requests is adopted and settled); none of those has
+     * been anywhere, so they push out each other and never a token's history.
+     */
     private static void trim(JSONObject entries) {
         if (entries.length() <= MAX_NAMES) {
             return;
         }
         List<String> names = new ArrayList<>(entries.keySet());
-        names.sort((a, b) -> Long.compare(stamp(entries, a), stamp(entries, b)));
+        names.sort(java.util.Comparator.comparing((String name) -> !hosts(entries.optJSONObject(name)).isEmpty())
+                .thenComparing(name -> stamp(entries, name)));
         for (int i = 0; i < names.size() - MAX_NAMES; i++) {
             entries.remove(names.get(i));
         }
