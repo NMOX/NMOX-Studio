@@ -233,8 +233,17 @@ public final class CouchBackend implements DbBackend {
      */
     @Override
     public List<QueryResult> runConsole(String text, int rowLimit) {
+        return runConsole(text, rowLimit, () -> false);
+    }
+
+    /** See {@link DbBackend#runConsole(String, int, java.util.function.BooleanSupplier)}. */
+    @Override
+    public List<QueryResult> runConsole(String text, int rowLimit, java.util.function.BooleanSupplier cancelled) {
         cancelRequested = false; // a Cancel belongs to the run it was pressed during
         consoleRunning = true;
+        if (cancelled.getAsBoolean()) {
+            cancelRequested = true; // pressed for this run before cancel() could see it running
+        }
         try {
             long readOn = session();
             return runConsoleNow(text, rowLimit).stream().map(r -> r.onSession(readOn)).toList();

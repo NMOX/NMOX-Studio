@@ -234,12 +234,54 @@ public interface DbBackend extends AutoCloseable {
     List<QueryResult> runConsole(String text, int rowLimit);
 
     /**
+     * The same for a caller that remembers its Cancel
+     * ({@link ApplyTicket#cancelled}): pressed while the connection was
+     * still being opened, {@link #cancel()} finds no statement, and the
+     * statement then ran all the same (sixth review of 3.14: an UPDATE).
+     * Once {@code cancelled} answers true nothing more is sent, and the
+     * last result says so.
+     */
+    default List<QueryResult> runConsole(String text, int rowLimit, java.util.function.BooleanSupplier cancelled) {
+        return cancelled.getAsBoolean()
+                ? List.of(JdbcCore.errorResult(text, 0, Bundle.JdbcCore_cancelledBefore())) : runConsole(text, rowLimit);
+    }
+
+    /**
      * Best-effort cancellation of the statement currently executing in
      * {@link #runConsole}; a no-op when idle (and on backends that
      * cannot cancel — see their javadoc). Safe to call from any thread
-     * while runConsole is blocked.
+     * while runConsole is blocked. On DB Studio's own JDBC connections it
+     * ends a connect, a listing and a question of the edit gate as well,
+     * at the latest ten seconds after the press. A Services connection is
+     * not DB Studio's to abort, and a document engine's reads end by their
+     * driver's limits: the window offers no Cancel for those.
      */
     void cancel();
+
+    /** Several calls that are one piece of work to whoever presses Cancel; see {@link #working()}. */
+    interface Work extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    /**
+     * Begins such a piece: a Run and the edit gate's questions after it,
+     * a connect and the listing after it. A {@link #cancel()} pressed at
+     * any moment until it is closed holds for all of it.
+     */
+    default Work working() {
+        return () -> { };
+    }
+
+    /**
+     * Why this backend gave up its connection when it was no statement of
+     * the user's that could say so: a listing or a question that was not
+     * answered within the limit of a Cancel. Null when it did not; asked
+     * once.
+     */
+    default String gaveUp() {
+        return null;
+    }
 
     /**
      * The one place engine dispatch happens: SQL engines get the JDBC

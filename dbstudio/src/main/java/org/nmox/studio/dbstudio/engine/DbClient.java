@@ -25,10 +25,11 @@ import org.openide.util.NbBundle.Messages;
  * layer can call from any worker thread and simply render what it gets.
  *
  * <p><b>Threading contract:</b> connection state is guarded by this
- * object's monitor; a long-running {@link #runScript} holds it, so a
- * concurrent {@link #close()} waits for the script (call
- * {@link #cancel()} first — it is deliberately unsynchronized and
- * interrupts the in-flight statement). Never call from the EDT.
+ * object's monitor, and whatever talks to the server holds it, inside
+ * {@link #busy}. {@link #cancel()} is deliberately unsynchronized: it
+ * interrupts the statement in flight and gives everything else ten
+ * seconds, and {@link #close()} does the same before it waits for the
+ * monitor. Never call from the EDT.
  *
  * <p><b>Deliberate design:</b> the console executes exactly the SQL the
  * user typed via {@code Statement.execute} — that is the product (a SQL
@@ -50,7 +51,9 @@ import org.openide.util.NbBundle.Messages;
     // 3.14: joined on behind an Apply outcome, when the connection it ran on was closed
     "DbClient_connectionDropped=DB Studio closed this connection, because it could not vouch for the state it was left in. The next query opens a new one, without anything that was SET in the old session.",
     // 3.14, fifth review: behind an Apply outcome and before the sentence above, when a Cancel missed its limit
-    "DbClient_cancelTooLate=The server did not answer the Cancel in time, or the statement did not stop.",
+    "DbClient_cancelTooLate=The server did not answer the Cancel, or did not stop in time.",
+    // sixth review: Cancel or Disconnect pressed during a connect, which is let go of at once
+    "DbClient_cancelledConnecting=Cancelled while connecting.",
     // the refusal for a host or database name that is really a piece of a
     // driver URL (review of 3.9.0); no argument, the text it is about is a
     // stranger’s and stays out of the sentence
@@ -62,6 +65,9 @@ public final class DbClient implements DbBackend {
 
     /** Connect-phase timeout applied to every open/test. */
     private static final int CONNECT_TIMEOUT_SECONDS = 5;
+
+    /** What a PostgreSQL connect may take in all, its login included. */
+    private static final int LOGIN_TIMEOUT_SECONDS = 10;
 
     private final ConnectionSpec spec;
     private final char[] password;
@@ -104,6 +110,10 @@ public final class DbClient implements DbBackend {
     private Answer transaction = Answer.UNKNOWN;
     /** Cancellation seam shared with {@link JdbcCore}; fired by {@link #cancel()}. */
     private final JdbcCore.CancelHook cancelHook = new JdbcCore.CancelHook();
+    /** The same for {@link #test()}, whose connection is another one than {@link #connection}. */
+    private final JdbcCore.CancelHook probeHook = new JdbcCore.CancelHook();
+    /** How many {@link #close()} calls are waiting for the monitor. */
+    private final java.util.concurrent.atomic.AtomicInteger closing = new java.util.concurrent.atomic.AtomicInteger();
 
     /**
      * @param spec     the connection to speak to
@@ -141,17 +151,85 @@ public final class DbClient implements DbBackend {
         if (carriesDriverOptions(spec)) {
             return Bundle.DbClient_carriesOptions();
         }
+        long work = probeHook.begin();
+        Connection probe = null;
         try {
-            Class.forName(spec.engine().driverClass());
-            try (Connection probe = DriverManager.getConnection(urlWithConnectTimeout(), credentials());
-                 Statement st = probe.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT 1")) {
+            probe = dial(probeHook);
+            probeHook.owns(probe);
+            try (Statement st = probe.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT 1")) { // held to the URL's limits, which open() takes off
                 rs.next();
                 return null;
             }
+        } catch (JdbcCore.CancelHook.DialCancelled e) {
+            return Bundle.DbClient_cancelledConnecting();
         } catch (Exception e) {
-            return MissingPassword.explain(spec, password, humanize(e));
+            return probeHook.pressed() ? Bundle.DbClient_cancelledConnecting()
+                    : MissingPassword.explain(spec, password, humanize(e));
+        } finally {
+            probeHook.end(work);
+            probeHook.takeUnanswered(); // nothing else will run on this one
+            probeHook.owns(null);
+            if (probe != null) {
+                JdbcCore.close(probe);
+            }
         }
+    }
+
+    /** One connect of the driver's, which a Cancel on that hook lets go of. */
+    private Connection dial(JdbcCore.CancelHook hook) throws Exception {
+        Class.forName(spec.engine().driverClass());
+        String url = urlWithConnectTimeout();
+        Properties credentials = credentials(); // here: close() wipes the password, and may not wait for the driver
+        return hook.dial(() -> DriverManager.getConnection(url, credentials));
+    }
+
+    /**
+     * One piece of work that may talk to the server, under the monitor,
+     * and known to Cancel from before the monitor is waited for: a press
+     * finds it ({@link JdbcCore.CancelHook#begin}), and a connection that
+     * was given up under it is let go of when it returns.
+     */
+    private <T> T busy(java.util.function.Supplier<T> work) {
+        long number = cancelHook.begin();
+        synchronized (this) {
+            try {
+                return work.get();
+            } finally {
+                over(number);
+            }
+        }
+    }
+
+    /** The end of a piece of work; under the monitor. */
+    private void over(long number) {
+        cancelHook.end(number);
+        if (cancelHook.takeUnanswered()) {
+            dropConnection(true);
+            gaveUp = Bundle.DbClient_cancelTooLate() + " " + Bundle.DbClient_connectionDropped();
+        }
+    }
+
+    /** See {@link DbBackend#working()}. */
+    @Override
+    public Work working() {
+        long number = cancelHook.begin();
+        return () -> {
+            synchronized (this) {
+                over(number);
+            }
+        };
+    }
+
+    /** The sentence {@link #gaveUp()} has to say, or null. */
+    private volatile String gaveUp;
+
+    /** See {@link DbBackend#gaveUp()}. */
+    @Override
+    public String gaveUp() {
+        String said = gaveUp;
+        gaveUp = null;
+        return said;
     }
 
     /**
@@ -159,21 +237,36 @@ public final class DbClient implements DbBackend {
      * success (including "was already open"), else a human-readable
      * reason. Surfacing this string is how the UI learns why the
      * schema tree is empty — call it before {@link #listTables()}.
+     *
+     * <p>A Cancel pressed while it connects lets the connecting go at
+     * once, and nothing dials for work that has been cancelled, or for
+     * work a {@link #close()} is waiting for.
      */
     @Override
-    public synchronized String open() {
+    public String open() {
+        return busy(this::openNow);
+    }
+
+    /**
+     * The same within a piece of work that is under way: whatever is
+     * asked next finds the connection there, because nothing but the end
+     * of that work ({@link #over}) takes one away that a Cancel gave up.
+     */
+    private String openNow() {
         if (isOpenLocked()) {
             return null;
         }
         if (carriesDriverOptions(spec)) {
             return Bundle.DbClient_carriesOptions();
         }
+        if (cancelHook.pressed() || closing.get() > 0) {
+            return Bundle.DbClient_cancelledConnecting();
+        }
         try {
-            Class.forName(spec.engine().driverClass());
-            connection = DriverManager.getConnection(urlWithConnectTimeout(), credentials());
-            if (isMySqlFamily()) {
-                // the limit in the URL is for the connection a Cancel opens (connectionUrl);
-                // a statement of the user's own may take as long as it takes
+            connection = dial(cancelHook);
+            if (spec.engine() != DbEngine.SQLITE) {
+                // the limits in the URL are for the login, and for the connection a Cancel
+                // opens (connectionUrl); a statement of the user's own may take as long as it takes
                 connection.setNetworkTimeout(Runnable::run, 0);
             }
             liveConnection = connection;
@@ -182,6 +275,9 @@ public final class DbClient implements DbBackend {
             movedOnFrom.clear();
             session = SessionIds.next(); // another dial is another session, whatever it is called
             return null;
+        } catch (JdbcCore.CancelHook.DialCancelled e) {
+            dropConnection(false);
+            return Bundle.DbClient_cancelledConnecting();
         } catch (Exception e) {
             dropConnection(false);
             return MissingPassword.explain(spec, password, humanize(e));
@@ -216,22 +312,25 @@ public final class DbClient implements DbBackend {
     }
 
     /**
-     * Closes the held connection; safe to call when already closed.
-     * Blocks while a script is running — {@link #cancel()} first.
+     * Closes the held connection; safe to call when already closed. What
+     * is running on it is cancelled first ({@link #cancel()}), and given
+     * up at the Cancel's limit like any other: a Disconnect used to wait
+     * for ever behind a listing the server never answered (sixth review
+     * of 3.14).
      */
     @Override // both DbBackend and AutoCloseable
-    public synchronized void close() {
-        if (connection != null) {
-            liveConnection = null;
-            cancelHook.owns(null);
-            session = SessionIds.NONE;
-            try {
-                connection.close();
-            } catch (SQLException e) {
-                LOG.log(Level.FINE, "close failed for " + spec.name(), e);
-            }
-            connection = null;
+    public void close() {
+        closing.incrementAndGet();
+        try {
+            cancel();
+            closeNow();
+        } finally {
+            closing.decrementAndGet();
         }
+    }
+
+    private synchronized void closeNow() {
+        dropConnection(false);
         // zero the secret's in-memory copy (ledger 54 L5): the char[] is our
         // own clone, so wiping it can't disturb the keyring source. Hygiene —
         // shrinks the window a heap dump can recover the password. close()
@@ -249,8 +348,12 @@ public final class DbClient implements DbBackend {
      * needed; on any failure returns an empty list and logs — the
      * connection error itself is the return value of {@link #open()}.
      */
-    public synchronized List<TableInfo> listTables() {
-        String openError = open();
+    public List<TableInfo> listTables() {
+        return busy(this::listTablesNow);
+    }
+
+    private List<TableInfo> listTablesNow() {
+        String openError = openNow();
         if (openError != null) {
             LOG.log(Level.WARNING, "listTables: cannot open {0}: {1}",
                     new Object[]{spec.name(), openError});
@@ -271,17 +374,14 @@ public final class DbClient implements DbBackend {
      * {@link #listTables()}.
      */
     @Override
-    public synchronized List<ColumnInfo> columns(TableInfo table) {
-        if (table == null || open() != null) {
-            return new ArrayList<>();
-        }
-        return JdbcCore.columns(connection, table);
+    public List<ColumnInfo> columns(TableInfo table) {
+        return busy(() -> table == null || openNow() != null ? new ArrayList<>() : JdbcCore.columns(connection, table));
     }
 
     /** See {@link DbBackend#backslashEscapes()}; "no" when the connection will not open. */
     @Override
-    public synchronized boolean backslashEscapes() {
-        return open() == null && JdbcCore.backslashEscapes(connection);
+    public boolean backslashEscapes() {
+        return busy(() -> openNow() == null && JdbcCore.backslashEscapes(connection));
     }
 
     /**
@@ -309,7 +409,12 @@ public final class DbClient implements DbBackend {
      * {@link ApplyOutcome#sessionEnded}, and the grid is done with too.
      */
     @Override
-    public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
+    public ApplyOutcome applyEdits(TableInfo table, List<String> statements, List<ReadBack> readBacks,
+            boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
+        return busy(() -> applyNow(table, statements, readBacks, writtenForBackslashEscapes, cancelled, readOn));
+    }
+
+    private ApplyOutcome applyNow(TableInfo table, List<String> statements, List<ReadBack> readBacks,
             boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
         if (movedOnFrom(readOn)) {
             return new ApplyOutcome(ApplyOutcome.State.LATER_STATEMENT, Bundle.EditSession_laterStatement());
@@ -357,11 +462,11 @@ public final class DbClient implements DbBackend {
 
     /** See {@link DbBackend#insteadOfUpdateRule}: PostgreSQL only, null when it will not open. */
     @Override
-    public synchronized String insteadOfUpdateRule(TableInfo table) {
+    public String insteadOfUpdateRule(TableInfo table) {
         if (spec.engine() != DbEngine.POSTGRES) {
             return "";
         }
-        return open() == null ? JdbcCore.insteadOfUpdateRule(connection, table) : null;
+        return busy(() -> openNow() == null ? JdbcCore.insteadOfUpdateRule(connection, table) : null);
     }
 
     private boolean isMySqlFamily() {
@@ -370,12 +475,12 @@ public final class DbClient implements DbBackend {
 
     /** See {@link DbBackend#charsetReason()}: MySQL and MariaDB only. */
     @Override
-    public synchronized String charsetReason() {
+    public String charsetReason() {
         if (!isMySqlFamily()) {
             return null;
         }
-        return EditGate.charsetReason(open() == null ? SessionCharset.problem(connection, true)
-                : new SessionCharset("character_set_results", ""));
+        return busy(() -> EditGate.charsetReason(openNow() == null ? SessionCharset.problem(connection, true)
+                : new SessionCharset("character_set_results", "")));
     }
 
     /** Which session {@link #tableNamesExact} was read on; guarded by this. */
@@ -384,8 +489,12 @@ public final class DbClient implements DbBackend {
 
     /** See {@link DbBackend#tableNamesAreExact()}: MySQL and MariaDB only, asked once per session. */
     @Override
-    public synchronized boolean tableNamesAreExact() {
-        if (!isMySqlFamily() || open() != null) {
+    public boolean tableNamesAreExact() {
+        return !isMySqlFamily() || busy(this::tableNamesAreExactNow);
+    }
+
+    private boolean tableNamesAreExactNow() {
+        if (openNow() != null) {
             return true;
         }
         if (tableNamesAskedOn != session) {
@@ -397,11 +506,11 @@ public final class DbClient implements DbBackend {
 
     /** See {@link DbBackend#storedKinds}: SQLite only. */
     @Override
-    public synchronized String storedKinds(TableInfo table, String column) {
+    public String storedKinds(TableInfo table, String column) {
         if (spec.engine() != DbEngine.SQLITE) {
             return "";
         }
-        return open() == null ? JdbcCore.storedKinds(connection, table, column) : null;
+        return busy(() -> openNow() == null ? JdbcCore.storedKinds(connection, table, column) : null);
     }
 
     /**
@@ -410,12 +519,12 @@ public final class DbClient implements DbBackend {
      * so: UNKNOWN, not "whole".
      */
     @Override
-    public synchronized Undo undo(TableInfo table) {
+    public Undo undo(TableInfo table) {
         if (!isMySqlFamily() || table == null) {
             return Undo.WHOLE;
         }
-        return open() == null ? Undo.of(JdbcCore.tableEngine(connection, table))
-                : new Undo(Undo.Promise.UNKNOWN, "");
+        return busy(() -> openNow() == null ? Undo.of(JdbcCore.tableEngine(connection, table))
+                : new Undo(Undo.Promise.UNKNOWN, ""));
     }
 
     /**
@@ -434,11 +543,7 @@ public final class DbClient implements DbBackend {
         if (dropped != null && silent) {
             JdbcCore.abort(dropped); // it may have been already; a second one does nothing
         } else if (dropped != null) {
-            try {
-                dropped.close();
-            } catch (SQLException | RuntimeException e) {
-                LOG.log(Level.FINE, "close failed for " + spec.name(), e);
-            }
+            JdbcCore.close(dropped);
         }
     }
 
@@ -449,15 +554,28 @@ public final class DbClient implements DbBackend {
      * the script keeps going — a DBA expects the rest of the file to
      * run. Result sets are read up to {@code rowLimit} rows
      * ({@code <= 0} means unlimited) and marked {@code truncated} when
-     * more remained.
+     * more remained. A Cancel is the exception to "keeps going": it stops
+     * the script where it finds it.
      */
-    public synchronized List<QueryResult> runScript(String sql, int rowLimit) {
+    public List<QueryResult> runScript(String sql, int rowLimit) {
+        return runScript(sql, rowLimit, () -> false);
+    }
+
+    private List<QueryResult> runScript(String sql, int rowLimit, java.util.function.BooleanSupplier cancelled) {
+        return busy(() -> runNow(sql, rowLimit, () -> cancelled.getAsBoolean() || cancelHook.pressed()));
+    }
+
+    private List<QueryResult> runNow(String sql, int rowLimit, java.util.function.BooleanSupplier cancelled) {
         List<QueryResult> results = new ArrayList<>();
         List<String> statements = SqlSplitter.split(sql);
         if (statements.isEmpty()) {
             return results;
         }
-        String openError = open();
+        String openError = cancelled.getAsBoolean() ? null : openNow(); // cancelled already: nothing is dialled for it
+        if (cancelled.getAsBoolean()) {
+            results.add(JdbcCore.errorResult(statements.get(0), 0, Bundle.JdbcCore_cancelledBefore()));
+            return results;
+        }
         if (openError != null) {
             results.add(JdbcCore.errorResult(statements.get(0), 0,
                     Bundle.DbClient_couldNotOpen(openError)));
@@ -466,8 +584,12 @@ public final class DbClient implements DbBackend {
         // every result says which dial read it, and since which statement: a
         // grid is edited on that dial only, and only while its names still
         // mean what they meant (LaterStatements)
-        results = JdbcCore.runStatements(connection, spec.engine(), statements, rowLimit, cancelHook, sessionNumber);
-        if (cancelHook.takeUnanswered()) {
+        results = JdbcCore.runStatements(connection, spec.engine(), statements, rowLimit, cancelHook, cancelled,
+                sessionNumber);
+        // only what the script has said is answered for here: a limit missed since
+        // then is over(...)'s, and has a sentence of its own
+        if (Bundle.JdbcCore_cancelTooLate().equals(results.get(results.size() - 1).error())
+                && cancelHook.takeUnanswered()) {
             dropConnection(true);
             QueryResult last = results.remove(results.size() - 1); // the sentence that says the script stopped here
             results.add(JdbcCore.errorResult(last.statement(), 0,
@@ -482,15 +604,23 @@ public final class DbClient implements DbBackend {
         return runScript(text, rowLimit);
     }
 
+    /** See {@link DbBackend#runConsole(String, int, java.util.function.BooleanSupplier)}. */
+    @Override
+    public List<QueryResult> runConsole(String text, int rowLimit, java.util.function.BooleanSupplier cancelled) {
+        return runScript(text, rowLimit, cancelled);
+    }
+
     /**
-     * Cancels the statement currently executing inside
-     * {@link #runScript}, if any; a no-op otherwise. Deliberately NOT
-     * synchronized so it can fire while runScript holds the monitor.
-     * The cancelled statement surfaces as an error in its own result.
+     * Cancels what this client is doing, a statement or anything else
+     * that waits for the server, within {@link JdbcCore.CancelHook}'s
+     * limit; a no-op when it does nothing. Deliberately NOT synchronized
+     * so it can fire while runScript holds the monitor. The cancelled
+     * statement surfaces as an error in its own result.
      */
     @Override
     public void cancel() {
         cancelHook.cancel();
+        probeHook.cancel();
     }
 
     // ---- internals ------------------------------------------------
@@ -555,7 +685,12 @@ public final class DbClient implements DbBackend {
             // end after ours, or that silence is taken for an answer; and not long after, since
             // the driver holds the statement back for as long as its Cancel is under way
             // (measured: a connection aborted at 10 seconds, the statement back at 12, with it).
+            // connectTimeout ends with the TCP connection. After it a server that accepts and never
+            // speaks was waited for without end (sixth review: 40 seconds and still there), so the
+            // login as a whole has loginTimeout, and each answer in it socketTimeout, which is what
+            // ends the thread loginTimeout leaves behind. open() takes the second one off again.
             case POSTGRES -> url + "?connectTimeout=" + CONNECT_TIMEOUT_SECONDS
+                    + "&loginTimeout=" + LOGIN_TIMEOUT_SECONDS + "&socketTimeout=" + LOGIN_TIMEOUT_SECONDS
                     + "&cancelSignalTimeout=" + (JdbcCore.CancelHook.WAIT_MILLIS / 1000 + 1);
             case SQLITE -> url;
             // unreachable: the constructor rejects non-SQL engines

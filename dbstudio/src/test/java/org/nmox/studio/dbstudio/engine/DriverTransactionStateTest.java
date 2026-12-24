@@ -101,6 +101,15 @@ public class DriverTransactionStateTest {
     }
 
     @Test
+    @DisplayName("and so does the shipped pgJDBC, whose socket is asked for by name too")
+    void theShippedPostgresDriverHasTheSocket() throws Exception {
+        assertThat(Class.forName("org.postgresql.jdbc.PgConnection").getMethod("getQueryExecutor").getReturnType())
+                .isAssignableFrom(Class.forName("org.postgresql.core.v3.QueryExecutorImpl"));
+        java.lang.reflect.Field stream = Class.forName("org.postgresql.core.QueryExecutorBase").getDeclaredField("pgStream");
+        assertThat(stream.getType().getMethod("getSocket").getReturnType()).isEqualTo(java.net.Socket.class);
+    }
+
+    @Test
     @DisplayName("the shipped pgJDBC still answers getTransactionState() with an IDLE that means outside a transaction")
     void theShippedPostgresDriverHasTheName() throws Exception {
         Method state = Class.forName("org.postgresql.jdbc.PgConnection").getMethod("getTransactionState");

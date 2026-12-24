@@ -294,20 +294,31 @@ public final class ServicesBackend implements DbBackend {
      * {@link JdbcCore}).
      */
     @Override
-    public synchronized List<QueryResult> runConsole(String text, int rowLimit) {
+    public List<QueryResult> runConsole(String text, int rowLimit) {
+        return runConsole(text, rowLimit, () -> false);
+    }
+
+    /** See {@link DbBackend#runConsole(String, int, java.util.function.BooleanSupplier)}. */
+    @Override
+    public synchronized List<QueryResult> runConsole(String text, int rowLimit,
+            java.util.function.BooleanSupplier cancelled) {
         List<QueryResult> results = new ArrayList<>();
         List<String> statements = SqlSplitter.split(text);
         if (statements.isEmpty()) {
             return results;
         }
-        String openError = open();
+        String openError = cancelled.getAsBoolean() ? null : open();
+        if (cancelled.getAsBoolean()) {
+            results.add(JdbcCore.errorResult(statements.get(0), 0, Bundle.JdbcCore_cancelledBefore()));
+            return results;
+        }
         if (openError != null) {
             results.add(JdbcCore.errorResult(statements.get(0), 0,
                     Bundle.ServicesBackend_couldNotOpen(openError)));
             return results;
         }
         results = JdbcCore.runStatements(connection.getJDBCConnection(),
-                statements, rowLimit, cancelHook, session());
+                statements, rowLimit, cancelHook, cancelled, session());
         cancelHook.takeUnanswered(); // the script has said it; the connection is not DB Studio's to close
         return results;
     }

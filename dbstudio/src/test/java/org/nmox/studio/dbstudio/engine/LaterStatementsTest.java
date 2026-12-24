@@ -295,7 +295,7 @@ class LaterStatementsTest {
                 throw new LinkageError("the driver, after the server");
             });
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> JdbcCore.runStatements(throwing, DbEngine.SQLITE,
-                    List.of("UPDATE t SET v = 'b'"), 10, new JdbcCore.CancelHook(), numbers))
+                    List.of("UPDATE t SET v = 'b'"), 10, new JdbcCore.CancelHook(), () -> false, numbers))
                     .isInstanceOf(LinkageError.class);
             try (ResultSet rs = st.executeQuery("SELECT v FROM t")) {
                 assertThat(rs.getString(1)).as("it took effect").isEqualTo("b");
@@ -304,10 +304,10 @@ class LaterStatementsTest {
 
             JdbcCore.CancelHook hook = new JdbcCore.CancelHook();
             Connection cancelled = thenDoing(real, hook::cancel);
-            assertThat(JdbcCore.runStatements(cancelled, DbEngine.SQLITE, List.of("SELECT 1"), 10, hook, numbers))
+            assertThat(JdbcCore.runStatements(cancelled, DbEngine.SQLITE, List.of("SELECT 1"), 10, hook, () -> false, numbers))
                     .extracting(QueryResult::error).containsOnlyNulls();
             assertThat(numbers.moved).as("cancelled, and it answered: SLEEP does that on MySQL").isEqualTo(2);
-            JdbcCore.runStatements(real, DbEngine.SQLITE, List.of("SELECT 1"), 10, hook, numbers);
+            JdbcCore.runStatements(real, DbEngine.SQLITE, List.of("SELECT 1"), 10, hook, () -> false, numbers);
             assertThat(numbers.moved).as("the next one was not").isEqualTo(2);
         }
     }

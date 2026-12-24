@@ -670,11 +670,18 @@ abstract class MySqlFamilyLive {
             ApplyOutcome outcome = applying.get(40, java.util.concurrent.TimeUnit.SECONDS);
             long waited = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - pressed);
             System.out.println("[live] after " + waited + " ms: " + outcome);
-            // aborted at the limit, so the rollback could not be asked for: the server does it, and cannot say so
-            assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
-            assertThat(outcome.message()).startsWith("Apply was cancelled at statement 2 of 2. The rollback failed (")
-                    .endsWith(CANNOT_TELL + " The server did not answer the Cancel in time, or the statement did not"
-                            + " stop." + DROPPED);
+            String tooLate = " The server did not answer the Cancel, or did not stop in time." + DROPPED;
+            if (outcome.state() == ApplyOutcome.State.NOTHING_CHANGED) {
+                // on a busy machine the abort can be given up on before the socket is closed: the
+                // rollback was then asked for, and answered (sixth review: this test alone, under load)
+                assertThat(outcome.message()).isEqualTo(
+                        "Apply was cancelled at statement 2 of 2. " + ROLLED_BACK + tooLate);
+            } else {
+                // aborted at the limit, so the rollback could not be asked for: the server does it, and cannot say so
+                assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.CANNOT_TELL);
+                assertThat(outcome.message()).startsWith("Apply was cancelled at statement 2 of 2. The rollback failed (")
+                        .endsWith(CANNOT_TELL + tooLate);
+            }
             assertThat(outcome.sessionEnded()).isTrue();
             assertThat(waited).isBetween(9_000L, 15_000L);
             assertThat(client.isOpen()).isFalse();

@@ -106,8 +106,9 @@ import org.openide.windows.TopComponent;
  * the tab is open.
  *
  * <p>Threading: every engine call ({@code open/close/test/
- * listContainers/columns/runConsole}) happens on the module's
- * {@link RequestProcessor}; results are marshalled back with
+ * listContainers/columns/runConsole}) happens off the EDT, on a lane
+ * per connection; Cancel and Disconnect on a pool of their own, so that
+ * neither waits for what it ends. Results are marshalled back with
  * {@code SwingUtilities.invokeLater}, mirroring the engine's "never on
  * the EDT" contract.
  */
@@ -160,7 +161,7 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_runTooltip=Execute the console against the active connection",
     "DbStudioTopComponent_limitLabel= Limit: ",
     "DbStudioTopComponent_limitTooltip=Fetch at most this many rows per result set",
-    "DbStudioTopComponent_cancelTooltip=Best-effort cancel of the running statement",
+    "DbStudioTopComponent_cancelTooltip=Cancel what is running: a statement, an Apply, a connect or a listing",
     "DbStudioTopComponent_saveQueryTooltip=Save the console text as a named query (.nmoxdb.json)",
     "DbStudioTopComponent_savedComboTooltip=Saved queries — selecting one loads it into the console",
     "DbStudioTopComponent_historyTooltip=Double-click an entry, or press Enter, to load it back into the console",
@@ -176,6 +177,8 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_connectionReplaced=This connection was edited or removed before it could be used. Nothing was run on it. Try again.",
     "DbStudioTopComponent_connectionReplacedMeanwhile=This connection was edited, disconnected or removed while it was in use.",
     "DbStudioTopComponent_cancelRequested=Cancel requested…",
+    // {0} the connection whose tables, or the table whose columns, were being read, or the connection under Test
+    "DbStudioTopComponent_notRead=Cancelled before \"{0}\" was read.",
     "DbStudioTopComponent_statements={0,choice,0#{0,number,0} statements|1#{0,number,0} statement|1<{0,number,0} statements}",
     "DbStudioTopComponent_failedCount= · {0,number,0} failed",
     "DbStudioTopComponent_totalMs= · {0,number,0} ms",
@@ -296,8 +299,29 @@ import org.openide.windows.TopComponent;
 })
 public final class DbStudioTopComponent extends TopComponent {
 
-    /** The module's worker pool — all engine calls run here, never on the EDT. */
+    /** The module's worker pool, for what holds no connection of the tree: files, the keychain, a Test. */
     static final RequestProcessor RP = new RequestProcessor("DB Studio", 3);
+
+    /**
+     * Cancel and Disconnect, which wait for nobody: each press has a
+     * thread. They used to share {@link #RP}'s three with what they were
+     * to end, and three calls a silent server had not answered were
+     * enough to queue the press behind them for good (sixth review of
+     * 3.14).
+     */
+    private static final RequestProcessor CANCELS = new RequestProcessor("DB Studio Cancel", Integer.MAX_VALUE);
+
+    /**
+     * What talks to a connection of the tree, one lane per connection id,
+     * so that one that is stuck holds up no other. A connection that
+     * leaves takes its lane along ({@link #retire}): the next Connect
+     * does not queue behind what the old one is still ending.
+     */
+    private final Map<String, RequestProcessor> lanes = new ConcurrentHashMap<>();
+
+    private RequestProcessor lane(ConnectionSpec spec) {
+        return lanes.computeIfAbsent(spec.id(), id -> new RequestProcessor("DB Studio connection", 1));
+    }
 
     /**
      * Workspace writes ride their own single-throughput lane, NOT
@@ -329,7 +353,8 @@ public final class DbStudioTopComponent extends TopComponent {
     private final Map<String, DbBackend> backends = new ConcurrentHashMap<>();
     /** Containers the tree has fetched, by spec id — feeds Quick Search, never re-fetched there. */
     private final Map<String, List<TableInfo>> containerCache = new ConcurrentHashMap<>();
-    private final Set<String> connecting = ConcurrentHashMap.newKeySet();
+    /** The connects on their way, by spec id. EDT only. */
+    private final Map<String, ApplyTicket> connecting = new HashMap<>();
     private final Set<Object> loadingNodes = ConcurrentHashMap.newKeySet();
     private final ConsoleHistory history = new ConsoleHistory();
 
@@ -418,14 +443,14 @@ public final class DbStudioTopComponent extends TopComponent {
     private String activeSpecId;
     /** True while a console run is in flight; gates RUN and re-entry. */
     private boolean running;
-    /** The connection the run or Apply in flight is on; what Cancel cancels. EDT only. */
-    private ConnectionSpec runningSpec;
     /**
-     * The Apply in flight, from the moment Cancel is enabled for it until
-     * it reports; null otherwise. EDT only. Cancel is asked of the
+     * The run or Apply in flight, from the moment Cancel is enabled for it
+     * until it reports; null otherwise. EDT only. Cancel is asked of the
      * ticket, where it cannot be lost, as well as of the backend.
      */
     private ApplyTicket applyTicket;
+    /** The connects, listings and Tests in flight that Cancel can end. EDT only. */
+    private final Set<ApplyTicket> reading = new java.util.LinkedHashSet<>();
     private String consoleMime = "";
     /** What an empty console currently shows; never runnable (v1.266.0). */
     private String consolePlaceholder = "SELECT \u2026;";
@@ -741,30 +766,45 @@ public final class DbStudioTopComponent extends TopComponent {
         }
         int limit = (Integer) limitSpinner.getValue();
         running = true;
-        runningSpec = spec;
+        // this run's own Cancel, made before the button is lit: pressed
+        // while the connection is still being opened it used to find nothing
+        // to cancel, and the statement ran (sixth review of 3.14)
+        ApplyTicket ticket = new ApplyTicket(spec.id());
+        applyTicket = ticket;
         refreshActions();
-        cancelButton.setEnabled(true);
         status(Bundle.DbStudioTopComponent_running(), Color.GRAY);
         long started = System.currentTimeMillis();
-        RP.post(() -> {
-            DbBackend backend = backendFor(spec);
-            List<QueryResult> results;
-            if (backend == null) { // it just left the explorer, or this window
-                results = List.of(new QueryResult(List.of(), List.of(), 0, -1, false, 0,
-                        noBackend(spec), text));
-            } else {
-                String openError = backend.isOpen() ? null : backend.open();
-                results = openError == null
-                        ? backend.runConsole(text, limit)
-                        : List.of(new QueryResult(List.of(), List.of(), 0, -1, false, 0,
-                                openError, text));
+        lane(spec).post(() -> {
+            DbBackend backend;
+            List<TabContent> tabs;
+            String gaveUp = null;
+            try {
+                backend = backendFor(spec);
+                if (backend == null) { // it just left the explorer, or this window
+                    tabs = gateAll(null, spec, List.of(failed(noBackend(spec), text)));
+                } else {
+                    // the run and the gate's questions after it are one piece of work to Cancel
+                    try (DbBackend.Work whole = backend.working()) {
+                        ticket.runningOn(backend);
+                        String openError = null;
+                        if (!backend.isOpen() && !ticket.cancelled()) {
+                            openError = backend.open();
+                            SwingUtilities.invokeLater(this::refreshActions); // Disconnect, from here on
+                        }
+                        tabs = gateAll(backend, spec, openError != null && !ticket.cancelled()
+                                ? List.of(failed(openError, text))
+                                : backend.runConsole(text, limit, ticket::cancelled));
+                    }
+                    gaveUp = backend.gaveUp();
+                }
+            } finally {
+                ticket.reported(); // a close may be waiting on it
             }
-            List<TabContent> tabs = gateAll(backend, spec, results);
+            String gone = gaveUp;
             long totalMs = System.currentTimeMillis() - started;
             SwingUtilities.invokeLater(() -> {
                 running = false;
-                runningSpec = null;
-                cancelButton.setEnabled(false);
+                clearTicket(ticket);
                 history.add(text, engineLabel(spec), System.currentTimeMillis());
                 recordRun(text, engineLabel(spec));
                 refreshHistory();
@@ -773,12 +813,21 @@ public final class DbStudioTopComponent extends TopComponent {
                     // edited, disconnected or removed while it ran: what it
                     // read is shown, and is edited on no other connection
                     connectionGone(spec.id());
+                } else if (gone != null) {
+                    // the statements had ended; what was given up is a question of the edit gate's
+                    connectionGone(spec.id());
+                    status(gone, FAIL_RED);
                 }
                 refreshActions(); // the run may have opened the connection
                 tree.repaint();
                 recheckDeferredExternal(); // a foreign .nmoxdb.json may have waited on us
             });
         });
+    }
+
+    /** The one result of a run that never reached its first statement. */
+    private static QueryResult failed(String why, String text) {
+        return new QueryResult(List.of(), List.of(), 0, -1, false, 0, why, text);
     }
 
     /** One result plus its editability verdict — what a results tab shows. */
@@ -816,33 +865,60 @@ public final class DbStudioTopComponent extends TopComponent {
     }
 
     private void cancel() {
-        // the connection the run or the Apply is ON, which need not be the
-        // one selected in the tree by the time Cancel is pressed
-        ConnectionSpec spec = runningSpec != null ? runningSpec : activeSpec();
-        DbBackend backend = spec == null ? null : backends.get(spec.id());
-        // An Apply's Cancel is kept on its ticket first: the worker may not
-        // have reached the backend yet, or the map may no longer hold it,
-        // and "Cancel requested" below must not be said of a Cancel that
-        // is then forgotten (3.14 second review: Apply committed after it)
+        // The run or the Apply first, on whatever connection it is, which
+        // need not be the one selected in the tree by now; and what is being
+        // read on that connection, which it may be waiting behind. With
+        // neither, everything that is being read.
         ApplyTicket ticket = applyTicket;
+        List<ApplyTicket> pressedFor = new ArrayList<>(reading);
         if (ticket != null) {
-            ticket.cancel();
+            pressedFor.removeIf(read -> !read.specId().equals(ticket.specId()));
+            pressedFor.add(0, ticket);
         }
-        if (backend != null) {
-            RP.post(backend::cancel); // RP has spare threads while a run blocks one
+        if (pressedFor.isEmpty()) {
+            return;
         }
-        if (backend != null || ticket != null) {
-            status(Bundle.DbStudioTopComponent_cancelRequested(), Color.GRAY);
+        // A Cancel is kept on its ticket first: the worker may not have
+        // reached the backend yet, or the map may no longer hold it, and
+        // "Cancel requested" below must not be said of a Cancel that is
+        // then forgotten (3.14 second review: Apply committed after it)
+        pressedFor.forEach(ApplyTicket::cancel);
+        CANCELS.post(() -> pressedFor.forEach(ApplyTicket::stop));
+        status(Bundle.DbStudioTopComponent_cancelRequested(), Color.GRAY);
+    }
+
+    /**
+     * EDT: something is about to be read on a connection. The ticket is
+     * what Cancel speaks to, and lights the button, when Cancel can end
+     * it: on DB Studio's own SQL connections, and not on a Services
+     * connection, which is not DB Studio's to abort, nor on a document
+     * engine, whose reads end by their driver's limits.
+     */
+    private ApplyTicket beginReading(ConnectionSpec spec) {
+        ApplyTicket ticket = new ApplyTicket(spec.id());
+        if (!isServicesSpec(spec) && spec.engine() != null
+                && spec.engine().kind() == org.nmox.studio.dbstudio.model.DbEngine.Kind.SQL) {
+            reading.add(ticket);
         }
+        refreshActions();
+        return ticket;
+    }
+
+    /** EDT: and it is over. */
+    private void endReading(ApplyTicket ticket) {
+        reading.remove(ticket);
+        refreshActions();
     }
 
     /**
      * EDT: backends leave the window (a re-aim, a closed tab, a
-     * connection disconnected, edited or removed). An Apply still
-     * running on one of them is cancelled here and now, and the close,
-     * off the EDT, waits for its report first ({@link ApplyTicket#retire}):
-     * closed under it, the Apply used to commit when its lock wait ended.
-     * Every grid read through them is done with, here and now as well.
+     * connection disconnected, edited or removed). A run or an Apply
+     * still under way on one of them is cancelled here and now, and the
+     * close, off the EDT, waits for its report first
+     * ({@link ApplyTicket#retire}): closed under it, the Apply used to
+     * commit when its lock wait ended. What is being read on them is
+     * cancelled too, and every grid read through them is done with, here
+     * and now as well.
      *
      * @param specId the one connection leaving, or null when all are
      */
@@ -852,8 +928,16 @@ public final class DbStudioTopComponent extends TopComponent {
         if (running != null) {
             running.cancel();
         }
+        reading.stream().filter(read -> ApplyTicket.runsOn(read, specId) != null).forEach(ApplyTicket::cancel);
+        if (specId == null) {
+            lanes.clear();
+            connecting.clear();
+        } else {
+            lanes.remove(specId);
+            connecting.remove(specId); // a Connect pressed next is a new one
+        }
         if (!doomed.isEmpty()) {
-            RP.post(() -> ApplyTicket.retire(running, doomed,
+            CANCELS.post(() -> ApplyTicket.retire(running, doomed,
                     ApplyTicket.REPORT_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS));
         }
     }
@@ -914,7 +998,7 @@ public final class DbStudioTopComponent extends TopComponent {
             return false;
         }
         // retire() has already cancelled whatever Apply was running on it
-        RP.post(() -> ApplyTicket.retire(null, List.of(backend), 0, java.util.concurrent.TimeUnit.SECONDS));
+        CANCELS.post(() -> ApplyTicket.retire(null, List.of(backend), 0, java.util.concurrent.TimeUnit.SECONDS));
         return true;
     }
 
@@ -1194,8 +1278,6 @@ public final class DbStudioTopComponent extends TopComponent {
         }
         int limit = (Integer) limitSpinner.getValue();
         running = true;
-        runningSpec = spec;
-        refreshActions();
         // Apply holds a transaction, and a statement of its own can wait on
         // a lock someone else holds: Cancel is the way out (3.14 review,
         // measured on PostgreSQL: Run and Apply disabled, nothing to press)
@@ -1204,11 +1286,11 @@ public final class DbStudioTopComponent extends TopComponent {
         // is still on its way to the driver is not forgotten
         ApplyTicket ticket = new ApplyTicket(spec.id());
         applyTicket = ticket;
-        cancelButton.setEnabled(true);
+        refreshActions();
         status(Bundle.DbStudioTopComponent_applying(statements.size()), Color.GRAY);
         int count = statements.size();
         String tableName = session.table().name();
-        RP.post(() -> {
+        lane(spec).post(() -> {
             ApplyOutcome outcome;
             // The backend the window holds, or none: never made here, never
             // opened here. This road used to do both, from the settings the
@@ -1231,9 +1313,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 ApplyOutcome stopped = outcome;
                 SwingUtilities.invokeLater(() -> {
                     running = false;
-                    runningSpec = null;
                     clearTicket(ticket);
-                    cancelButton.setEnabled(false);
                     refreshActions();
                     status(ApplyReport.status(stopped), FAIL_RED);
                     balloon(ApplyReport.title(stopped, count, tableName), ApplyReport.detail(stopped),
@@ -1254,9 +1334,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 // meanwhile: there is nothing to read the rows again on
                 SwingUtilities.invokeLater(() -> {
                     running = false;
-                    runningSpec = null;
                     clearTicket(ticket);
-                    cancelButton.setEnabled(false);
                     refreshActions();
                     session.connectionGone();
                     model.staleChanged();
@@ -1268,35 +1346,41 @@ public final class DbStudioTopComponent extends TopComponent {
                 return;
             }
             // fresh truth: re-run the original query, re-gate, refill the tab
-            List<QueryResult> fresh = backend.runConsole(content.result().statement(), limit);
-            QueryResult freshResult = fresh.isEmpty() ? content.result() : fresh.get(0);
-            List<TabContent> regated = gateAll(backend, spec, List.of(freshResult));
+            boolean tooLate = ticket.cancelled(); // for the Apply, which it did not stop; the next one is for this
+            QueryResult freshResult;
+            List<TabContent> regated;
+            try (DbBackend.Work whole = backend.working()) {
+                List<QueryResult> fresh = backend.runConsole(content.result().statement(), limit,
+                        () -> !tooLate && ticket.cancelled());
+                freshResult = fresh.isEmpty() ? content.result() : fresh.get(0);
+                regated = gateAll(backend, spec, List.of(freshResult));
+            }
+            String gaveUp = backend.gaveUp();
             SwingUtilities.invokeLater(() -> {
                 running = false;
-                runningSpec = null;
                 clearTicket(ticket);
-                cancelButton.setEnabled(false);
                 refreshActions();
                 if (applied.sessionEnded()) {
                     connectionGone(spec.id()); // the other tabs; this one is refilled below
                 }
                 fillResultPanel(tabPanel, spec, regated.get(0));
                 ranOn(spec, backend);
-                if (leftTheWindow(spec, backend)) {
+                if (leftTheWindow(spec, backend) || gaveUp != null) {
                     connectionGone(spec.id());
                 }
-                status(Bundle.DbStudioTopComponent_appliedRefreshed(count),
-                        OK_GREEN);
-                // the one thing a committed Apply can still have to say: the
-                // connection would not go back to autocommit
-                String note = ApplyReport.detail(applied);
+                // refreshed only when it was: a Cancel or a lost connection leaves the error in the tab
+                status(freshResult.error() != null || gaveUp != null ? ApplyReport.title(applied, count, tableName)
+                        : Bundle.DbStudioTopComponent_appliedRefreshed(count), OK_GREEN);
+                // what a committed Apply can still have to say: the connection
+                // would not go back to autocommit, or was given up since
+                String note = gaveUp != null ? gaveUp : ApplyReport.detail(applied);
                 balloon(ApplyReport.title(applied, count, tableName), note, note == null);
                 recheckDeferredExternal();
             });
         });
     }
 
-    /** EDT: the Apply has reported; its ticket is no longer the one Cancel speaks to. */
+    /** EDT: the run or Apply has reported; its ticket is no longer the one Cancel speaks to. */
     private void clearTicket(ApplyTicket ticket) {
         if (applyTicket == ticket) {
             applyTicket = null;
@@ -1918,51 +2002,69 @@ public final class DbStudioTopComponent extends TopComponent {
      * tree node fills and (when {@code expand}) unfolds.
      */
     private void connect(ConnectionSpec spec, DefaultMutableTreeNode node, boolean expand) {
-        if (!connecting.add(spec.id())) {
+        if (connecting.containsKey(spec.id())) {
             return; // already on its way
         }
+        ApplyTicket ticket = beginReading(spec);
+        connecting.put(spec.id(), ticket);
         status(Bundle.DbStudioTopComponent_connectingTo(spec.name()), Color.GRAY);
-        RP.post(() -> {
+        lane(spec).post(() -> {
             // a remote engine can take seconds to answer: a real
             // ProgressHandle in the status line, not just label text
-            // (debt #34). No Cancellable — backend.cancel() aborts a
-            // running statement, not a connect in flight, so a cancel
-            // button here would be a lie.
+            // (debt #34). No Cancellable: the way out is the window's own
+            // Cancel, which knows what else is under way on the connection.
             org.netbeans.api.progress.ProgressHandle progress =
                     org.netbeans.api.progress.ProgressHandle.createHandle(
                             Bundle.DbStudioTopComponent_connectingTo(spec.name()));
             progress.start();
             DbBackend backend;
-            String error;
-            List<TableInfo> containers;
+            String error = null;
+            List<TableInfo> containers = List.of();
+            String gaveUp = null;
             try {
                 backend = backendFor(spec);
                 if (backend == null) { // it just left the explorer, or this window
                     error = noBackend(spec);
-                    containers = List.of();
                 } else {
-                    error = backend.open();
-                    containers = error == null ? backend.listContainers() : List.of();
+                    try (DbBackend.Work whole = backend.working()) {
+                        ticket.runningOn(backend);
+                        if (!ticket.cancelled()) {
+                            error = backend.open();
+                        }
+                        if (error == null && !ticket.cancelled()) {
+                            SwingUtilities.invokeLater(this::refreshActions); // Disconnect, from here on
+                            containers = backend.listContainers();
+                        }
+                    }
+                    gaveUp = backend.gaveUp();
                 }
             } finally {
+                ticket.reported();
                 progress.finish();
             }
+            String failure = error;
+            List<TableInfo> listed = containers;
+            String gone = gaveUp;
             SwingUtilities.invokeLater(() -> {
-                connecting.remove(spec.id());
+                connecting.remove(spec.id(), ticket);
+                endReading(ticket);
                 if (backend != null && leftTheWindow(spec, backend)) {
                     // its tables are the old settings' tables: not cached
                     // under a name that means something else now
                     status(Bundle.DbStudioTopComponent_connectionReplacedMeanwhile(), Color.GRAY);
-                } else if (error != null) {
-                    status(Bundle.DbStudioTopComponent_connectFailed(error), FAIL_RED);
-                    balloon(Bundle.DbStudioTopComponent_connectFailed(spec.name()), error, false);
+                } else if (ticket.cancelled() || gone != null) {
+                    // what was read may be none or some of the tables, and is not shown as all of them
+                    notRead(node, spec.name(), gone, spec);
+                } else if (failure != null) {
+                    status(Bundle.DbStudioTopComponent_connectFailed(failure), FAIL_RED);
+                    balloon(Bundle.DbStudioTopComponent_connectFailed(spec.name()), failure, false);
                     if (node != null) {
                         setPlaceholder(node, Bundle.DbStudioTopComponent_notConnected());
                     }
                 } else {
-                    containerCache.put(spec.id(), containers);
+                    containerCache.put(spec.id(), listed);
                     if (node != null) {
-                        fillContainers(node, containers);
+                        fillContainers(node, listed);
                         if (expand) {
                             tree.expandPath(new TreePath(node.getPath()));
                         }
@@ -1970,17 +2072,34 @@ public final class DbStudioTopComponent extends TopComponent {
                     // the engine's own noun, never the internal word
                     // "containers" — beside a Docker-sourced connection
                     // that word reads as a Docker statement (v1.274.0)
-                    status(Bundle.DbStudioTopComponent_connected(spec.name(), containers.size(),
+                    status(Bundle.DbStudioTopComponent_connected(spec.name(), listed.size(),
                             spec.engine() != null
-                                    ? spec.engine().containerNoun(containers.size())
-                                    : Bundle.DbStudioTopComponent_tableNoun(containers.size())),
+                                    ? spec.engine().containerNoun(listed.size())
+                                    : Bundle.DbStudioTopComponent_tableNoun(listed.size())),
                             OK_GREEN);
                     publishSearch();
                 }
-                refreshActions();
                 tree.repaint();
             });
         });
+    }
+
+    /**
+     * EDT: a connection's tables, or a table's columns, were not read
+     * because of a Cancel. The node is as before it was opened, so that
+     * opening it again reads them.
+     *
+     * @param gone what to say when the connection was given up with it, else null
+     */
+    private void notRead(DefaultMutableTreeNode node, String name, String gone, ConnectionSpec spec) {
+        if (gone != null) {
+            connectionGone(spec.id()); // the open grids were read on it too
+        }
+        status(gone != null ? gone : Bundle.DbStudioTopComponent_notRead(name), gone != null ? FAIL_RED : Color.GRAY);
+        if (node != null) {
+            setPlaceholder(node, Bundle.DbStudioTopComponent_loading());
+            tree.collapsePath(new TreePath(node.getPath()));
+        }
     }
 
     private void testSelected() {
@@ -1988,6 +2107,7 @@ public final class DbStudioTopComponent extends TopComponent {
         if (spec == null || isServicesSpec(spec)) {
             return; // Services entries: Test is disabled, NetBeans owns the probe
         }
+        ApplyTicket ticket = beginReading(spec);
         status(Bundle.DbStudioTopComponent_testing(spec.name()), Color.GRAY);
         File project = boundDir();
         RP.post(() -> {
@@ -1997,9 +2117,16 @@ public final class DbStudioTopComponent extends TopComponent {
             if (password != null) {
                 Arrays.fill(password, '\0');
             }
-            String error = backend.test();
+            ticket.runningOn(backend);
+            String error = ticket.cancelled() ? null : backend.test();
             backend.close();
+            ticket.reported();
             SwingUtilities.invokeLater(() -> {
+                endReading(ticket);
+                if (ticket.cancelled()) {
+                    status(Bundle.DbStudioTopComponent_notRead(spec.name()), Color.GRAY);
+                    return;
+                }
                 status(error == null
                         ? Bundle.DbStudioTopComponent_reachable(spec.name())
                         : Bundle.DbStudioTopComponent_testFailed(error), error == null ? OK_GREEN : FAIL_RED);
@@ -2191,17 +2318,37 @@ public final class DbStudioTopComponent extends TopComponent {
         if (!loadingNodes.add(node)) {
             return;
         }
-        RP.post(() -> {
+        ApplyTicket ticket = beginReading(spec);
+        lane(spec).post(() -> {
             DbBackend backend = backends.get(spec.id());
-            List<ColumnInfo> columns = backend != null && backend.isOpen()
-                    ? backend.columns(info) : List.<ColumnInfo>of();
+            List<ColumnInfo> columns = List.of();
+            String gaveUp = null;
+            if (backend != null) {
+                try (DbBackend.Work whole = backend.working()) {
+                    ticket.runningOn(backend);
+                    if (!ticket.cancelled() && backend.isOpen()) {
+                        columns = backend.columns(info);
+                    }
+                }
+                gaveUp = backend.gaveUp();
+            }
+            ticket.reported();
+            List<ColumnInfo> read = columns;
+            String gone = gaveUp;
             SwingUtilities.invokeLater(() -> {
                 loadingNodes.remove(node);
+                endReading(ticket);
+                if (ticket.cancelled() || gone != null) {
+                    if (backend != null && backends.get(spec.id()) == backend) { // else the tree shows another by now
+                        notRead(node, info.name(), gone, spec);
+                    }
+                    return;
+                }
                 node.removeAllChildren();
-                if (columns.isEmpty()) {
+                if (read.isEmpty()) {
                     node.add(new DefaultMutableTreeNode(Bundle.DbStudioTopComponent_noColumns()));
                 } else {
-                    columns.forEach(column -> node.add(new DefaultMutableTreeNode(column)));
+                    read.forEach(column -> node.add(new DefaultMutableTreeNode(column)));
                 }
                 ((DefaultTreeModel) tree.getModel()).nodeStructureChanged(node);
             });
@@ -2344,6 +2491,8 @@ public final class DbStudioTopComponent extends TopComponent {
         runButton.setToolTipText(PlainText.plain(runnable
                 ? Bundle.DbStudioTopComponent_runTooltip()
                 : running ? Bundle.DbStudioTopComponent_runInFlight() : Bundle.DbStudioTopComponent_selectConnectionFirst()));
+        // lit for as long as there is something it can end
+        cancelButton.setEnabled(running || !reading.isEmpty());
         refreshExplain(active);
     }
 
@@ -2727,7 +2876,6 @@ public final class DbStudioTopComponent extends TopComponent {
         specs.clear(); // before the backends go: backendFor makes none for a spec that is not here
         closeAllBackends(leaving);
         containerCache.clear();
-        connecting.clear();
         activeSpecId = null;
         // Results belong to the workspace that produced them. Leaving
         // them up was cosmetic until v1.174.0 put an Explain button on

@@ -37,7 +37,7 @@ class JdbcCoreTest {
                             INSERT INTO books (title) VALUES ('dune');
                             INSERT INTO no_such_table VALUES (1);
                             SELECT id, title FROM books;
-                            """), 10, hook, 7L);
+                            """), 10, hook, () -> false, 7L);
 
             assertThat(results).extracting(QueryResult::session).as("each says which session read it")
                     .containsOnly(7L);
@@ -590,14 +590,14 @@ class JdbcCoreTest {
             int huge = JdbcCore.MAX_CELL_CHARS * 3;
             JdbcCore.runStatements(c,
                     SqlSplitter.split("CREATE TABLE big (id INTEGER, blobtext TEXT);"),
-                    10, hook, SessionIds.NONE);
+                    10, hook, () -> false, SessionIds.NONE);
             // one row whose text cell is 3x the ceiling
             try (var st = c.prepareStatement("INSERT INTO big VALUES (1, ?)")) {
                 st.setString(1, "z".repeat(huge));
                 st.executeUpdate();
             }
             QueryResult r = JdbcCore.runStatements(c,
-                    SqlSplitter.split("SELECT blobtext FROM big;"), 10, hook, SessionIds.NONE).get(0);
+                    SqlSplitter.split("SELECT blobtext FROM big;"), 10, hook, () -> false, SessionIds.NONE).get(0);
             String cell = r.rows().get(0).get(0);
             assertThat(cell)
                     .hasSizeLessThan(huge)

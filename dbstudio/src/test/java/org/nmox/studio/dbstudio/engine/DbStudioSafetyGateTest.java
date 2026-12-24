@@ -100,31 +100,33 @@ class DbStudioSafetyGateTest {
         String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
         int m = src.indexOf("private void applyEdits(");
         String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
-        int posted = gesture.indexOf("RP.post(");
+        int posted = gesture.indexOf("lane(spec).post(");
         assertThat(posted).isPositive();
         String beforeTheWork = gesture.substring(0, posted);
         assertThat(beforeTheWork).as("Cancel is enabled before the work is posted")
-                .contains("running = true;").contains("cancelButton.setEnabled(true);");
+                .contains("running = true;").contains("refreshActions();");
         assertThat(beforeTheWork).as("and it is aimed at the connection the Apply is on")
-                .contains("runningSpec = spec;");
+                .contains("new ApplyTicket(spec.id())");
         String work = gesture.substring(posted);
-        assertThat(count(work, "cancelButton.setEnabled(false);"))
+        assertThat(count(work, "refreshActions();"))
                 .as("and disabled again on all three ways out: stopped, applied with its connection gone, and applied")
                 .isEqualTo(3);
-        assertThat(count(work, "runningSpec = null;")).isEqualTo(3);
         assertThat(count(work, "running = false;")).isEqualTo(3);
         assertThat(count(work, "SwingUtilities.invokeLater(")).as("and there is no fourth").isEqualTo(3);
+        assertThat(count(src, "cancelButton.setEnabled(")).as("lit and darkened in one place, for one reason")
+                .isEqualTo(2); // the other is where the button is made
+        assertThat(src).contains("cancelButton.setEnabled(running || !reading.isEmpty());");
 
         int c = src.indexOf("private void cancel()");
         String cancel = src.substring(c, src.indexOf("\n    }", c));
         assertThat(cancel).as("Cancel reaches the backend that is running, whatever the tree now selects")
-                .contains("runningSpec != null ? runningSpec : activeSpec()").contains("backend::cancel");
+                .contains("ApplyTicket ticket = applyTicket;").contains("ApplyTicket::stop").doesNotContain("activeSpec()");
 
         // and what the backend cancels is the hook Apply's statements are parked on: the three
         // live cancelDuringALockWaitRollsBack tests time out without it. The Cancel that belongs
         // to this Apply alone travels beside it (ApplyTicketTest, aCancelBeforeTheDriverIsKept).
         String client = read("src/main/java/org/nmox/studio/dbstudio/engine/DbClient.java");
-        int a = client.indexOf("public synchronized ApplyOutcome applyEdits(");
+        int a = client.indexOf("private ApplyOutcome applyNow(");
         assertThat(a).isPositive();
         assertThat(client.substring(a, client.indexOf("\n    }", a)))
                 .as("DbClient hands Apply the hook its own cancel() fires, and the Apply's own Cancel")
@@ -141,7 +143,7 @@ class DbStudioSafetyGateTest {
         String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
         assertThat(gesture.indexOf("applyTicket = ticket;"))
                 .as("the ticket exists before Cancel can be pressed")
-                .isBetween(0, gesture.indexOf("cancelButton.setEnabled(true);"));
+                .isBetween(0, gesture.indexOf("refreshActions();"));
         assertThat(gesture).as("it is told when there is an outcome, whichever way the worker leaves")
                 .contains("} finally {\n                ticket.reported();");
         assertThat(count(gesture, "clearTicket(ticket);")).as("and let go on every way out").isEqualTo(3);
@@ -149,8 +151,8 @@ class DbStudioSafetyGateTest {
         int c = src.indexOf("private void cancel()");
         String cancel = src.substring(c, src.indexOf("\n    }", c));
         assertThat(cancel).as("Cancel is kept on the ticket, not only fired at a backend that may not be there")
-                .contains("ticket.cancel();");
-        assertThat(cancel.indexOf("ticket.cancel();"))
+                .contains("pressedFor.forEach(ApplyTicket::cancel);");
+        assertThat(cancel.indexOf("pressedFor.forEach(ApplyTicket::cancel);"))
                 .as("before the status line says it was requested")
                 .isLessThan(cancel.indexOf("Bundle.DbStudioTopComponent_cancelRequested()"));
 

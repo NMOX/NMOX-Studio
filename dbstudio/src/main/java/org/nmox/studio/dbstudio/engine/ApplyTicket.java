@@ -7,6 +7,10 @@ import java.util.concurrent.TimeUnit;
 /**
  * One Apply, from the moment its Cancel button is enabled until it
  * reports: the Cancel that was asked for it, and the report that ends it.
+ * Since the sixth review a console run has one too, for the first of the
+ * two reasons below (an UPDATE ran after a Cancel pressed while Run was
+ * still connecting), and so has everything else the window's Cancel can
+ * end: a connect, a listing, a Test.
  *
  * <p>Before this, Cancel was a flag on the backend's cancel hook, and
  * Apply cleared that flag as it began, so that a Cancel pressed for an
@@ -55,6 +59,20 @@ public final class ApplyTicket {
         cancelled = true;
     }
 
+    /**
+     * {@link #cancel()}, and the backend told, off the EDT. Whoever works
+     * under this ticket names the backend first ({@link #runningOn}) and
+     * asks {@link #cancelled()} after: then either it is found here, or
+     * the Cancel is found there.
+     */
+    public void stop() {
+        cancel();
+        DbBackend on = backend;
+        if (on != null) {
+            on.cancel();
+        }
+    }
+
     /** Whether Cancel was asked for this Apply, at any moment since it was made. */
     public boolean cancelled() {
         return cancelled;
@@ -90,11 +108,9 @@ public final class ApplyTicket {
      */
     public static void retire(ApplyTicket running, List<DbBackend> doomed, long wait, TimeUnit unit) {
         if (running != null && !running.hasReported()) {
-            running.cancel();
-            DbBackend on = running.backend;
-            if (on != null) {
-                on.cancel();
-            }
+            running.stop();
+            // and whatever it is waiting behind: until that ends there is no report
+            doomed.stream().filter(leaving -> leaving != running.backend).forEach(DbBackend::cancel);
             try {
                 if (!running.reported.await(wait, unit)) {
                     // close() below still waits for the backend's monitor; the
