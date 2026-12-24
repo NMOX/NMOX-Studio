@@ -902,7 +902,9 @@ public final class ApiClientTopComponent extends TopComponent {
     private static boolean showExplainPreview(String text) {
         String title = Bundle.ApiClientTopComponent_explainPreviewTitle();
         String send = Bundle.ApiClientTopComponent_explainPreviewSend();
-        javax.swing.JTextArea area = new javax.swing.JTextArea(text, 24, 80);
+        // a request line, headers and a body: machine text, like the response body beside it
+        javax.swing.JTextArea area = org.nmox.studio.core.util.TextDirection.keepLeftToRight(
+                new javax.swing.JTextArea(text, 24, 80));
         area.setEditable(false);
         area.setFont(MONO);
         area.setCaretPosition(0);
