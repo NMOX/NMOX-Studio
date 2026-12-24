@@ -629,7 +629,10 @@ class StuckConnectionWindowTest {
             });
             until("both are over", () -> !lit());
             assertThat(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - left)).isLessThan(5);
-            assertThat(status()).as("neither reports to the project that came").startsWith("Cancelled before ");
+            // the Test and the listing end side by side, and the later one has the last word
+            assertThat(status()).as("neither reports to the project that came").isIn(
+                    "Cancelled before \"connection t\" was read.",
+                    "This connection was edited, disconnected or removed while it was in use.");
             assertThat((Map<?, ?>) field("containerCache")).as("nor leaves its tables there").isEmpty();
         }
     }
