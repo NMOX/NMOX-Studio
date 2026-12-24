@@ -313,6 +313,42 @@ class PostgresLiveTest {
                 "postgres", new String(password()));
     }
 
+    /**
+     * What the driver and the server say of a session, for a failure
+     * message: its transaction state on both sides, the statement the
+     * server ran on it last, and the threads that are on a database
+     * connection right now. A shared connection that is found inside a
+     * transaction nobody in the test began is only half a finding without
+     * who began it.
+     */
+    private static String sessionAsSeen(Connection shared, String pid) {
+        StringBuilder seen = new StringBuilder();
+        try {
+            seen.append("driver ").append(shared.getClass().getMethod("getTransactionState").invoke(shared))
+                    .append(", autocommit ").append(shared.getAutoCommit());
+        } catch (ReflectiveOperationException | SQLException e) {
+            seen.append("the driver would not say (").append(e).append(')');
+        }
+        try (Connection other = raw(); Statement st = other.createStatement();
+             java.sql.ResultSet rs = st.executeQuery("SELECT state, xact_start IS NOT NULL, query"
+                     + " FROM pg_stat_activity WHERE pid = " + Integer.parseInt(pid))) {
+            while (rs.next()) {
+                seen.append("; server ").append(rs.getString(1)).append(", transaction open ")
+                        .append(rs.getBoolean(2)).append(", last ran: ").append(rs.getString(3));
+            }
+        } catch (SQLException | RuntimeException e) {
+            seen.append("; the server would not say (").append(e).append(')');
+        }
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            if (thread != Thread.currentThread() && java.util.Arrays.stream(stack).anyMatch(frame ->
+                    frame.getClassName().startsWith("org.postgresql")
+                            || frame.getClassName().startsWith("org.netbeans.modules.db"))) {
+                seen.append("; thread ").append(thread.getName()).append(' ').append(java.util.Arrays.asList(stack));
+            }
+        });
+        return seen.toString();
+    }
+
     @Test
     @DisplayName("live: a COMMIT smuggled past the console's reading is refused before it runs, because the session is asked how it reads its quotes")
     void aSmuggledCommitIsRefusedBeforeItRuns() {
@@ -376,7 +412,7 @@ class PostgresLiveTest {
                 st.execute("SET standard_conforming_strings = off");
             }
 
-            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, misreads, PLAIN, List.of(SMUGGLED), true,
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.POSTGRES, misreads, PLAIN, List.of(SMUGGLED), true,
                     new JdbcCore.CancelHook());
 
             System.out.println("[live] " + ran);
@@ -396,9 +432,11 @@ class PostgresLiveTest {
 
     /**
      * The third net: the transaction Apply began is no longer open when it
-     * comes to use it. On a Services connection this is a {@code commit()}
-     * from the platform's SQL editor between two of Apply's statements;
-     * here the probe commits on the same connection, at that moment.
+     * comes to use it. On a Services connection this is a {@code COMMIT}
+     * run from the platform's SQL editor between two of Apply's statements;
+     * here the probe sends one on the same connection, at that moment. (A
+     * JDBC {@code commit()} from elsewhere no longer can: Apply leaves
+     * pgJDBC's autocommit flag on, and pgJDBC refuses to commit then.)
      * Before the review statement 1 was kept and Apply said "Nothing was
      * changed" on the strength of statement 2's rollback.
      */
@@ -426,8 +464,11 @@ class PostgresLiveTest {
                 @Override
                 public Answer transactionOpen(Connection connection) {
                     if (++asked[0] == 2) { // before statement 2: statement 1 has run
-                        try {
-                            connection.commit();
+                        try (Statement elsewhere = connection.createStatement()) {
+                            assertThat(org.assertj.core.api.Assertions.catchThrowable(connection::commit))
+                                    .as("pgJDBC's own commit() is refused while its flag says autocommit")
+                                    .isInstanceOf(SQLException.class);
+                            elsewhere.execute("COMMIT");
                         } catch (SQLException e) {
                             throw new IllegalStateException(e);
                         }
@@ -436,7 +477,7 @@ class PostgresLiveTest {
                 }
             };
 
-            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.JDBC, shared, PLAIN, List.of(
+            JdbcApply.Ran ran = JdbcApply.run(c, JdbcApply.Tx.POSTGRES, shared, PLAIN, List.of(
                     "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'KEPT' WHERE \"id\" = 1;",
                     "UPDATE \"nmox_live\".\"loose\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;"), true,
                     new JdbcCore.CancelHook());
@@ -452,6 +493,89 @@ class PostgresLiveTest {
                     .as("and statement 2 was never sent into a transaction that was not Apply's")
                     .containsExactly(List.of("a", "loose a"), List.of("b", "loose b"));
             assertThat(c.getAutoCommit()).isTrue();
+        }
+    }
+
+    /**
+     * A Services connection is one {@code java.sql.Connection} for the
+     * whole IDE, so a statement can arrive from another thread while Apply
+     * holds its transaction. Measured on 2026-12-23 (pgJDBC 42.7.15,
+     * PostgreSQL 16): when Apply turned pgJDBC's autocommit off and on
+     * again, such a statement was given a {@code BEGIN} of its own by the
+     * driver and nobody ended it; the connection came back in autocommit
+     * AND inside a transaction after 1892 of 2000 rounds, and whatever ran
+     * on it later stayed uncommitted. The ping is what makes that visible:
+     * it waits behind the statement in flight, and the server's answer to
+     * it carries the session's state. With {@code BEGIN} and
+     * {@code COMMIT} sent as statements the count is 0.
+     */
+    @Test
+    @DisplayName("live: a statement from another thread during Apply is never left a transaction of its own; the connection comes back in autocommit and outside any transaction")
+    void aStatementFromElsewhereIsNotLeftATransactionOfItsOwn() throws Exception {
+        try (Connection c = raw()) {
+            java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+            java.util.concurrent.atomic.AtomicInteger arrived = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicReference<Throwable> failed =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            Thread elsewhere = new Thread(() -> {
+                while (!stop.get()) {
+                    try (Statement st = c.createStatement()) {
+                        st.execute("SELECT 1");
+                        arrived.incrementAndGet();
+                    } catch (SQLException | RuntimeException e) {
+                        failed.compareAndSet(null, e);
+                        return;
+                    }
+                }
+            }, "elsewhere in the IDE");
+            elsewhere.start();
+            int rounds = 300;
+            int leftInATransaction = 0;
+            int notApplied = 0;
+            try {
+                for (int round = 0; round < rounds; round++) {
+                    JdbcApply.Ran ran = JdbcApply.run(c, DbEngine.POSTGRES, PLAIN, List.of(
+                            "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'round " + round + "' WHERE \"id\" = 1;"),
+                            true, new JdbcCore.CancelHook());
+                    if (!ran.outcome().applied() || ran.connectionSuspect()) {
+                        notApplied++;
+                    }
+                    assertThat(c.isValid(3)).isTrue();
+                    if (JdbcCore.driverTransactionOpen(c) != Answer.NO) {
+                        leftInATransaction++;
+                        try (Statement st = c.createStatement()) {
+                            st.execute("COMMIT"); // what a user would have had to type, had they known
+                        }
+                    }
+                }
+            } finally {
+                stop.set(true);
+                elsewhere.join(10_000);
+            }
+            System.out.println("[live] " + rounds + " rounds, " + arrived.get() + " statements from elsewhere, left in a"
+                    + " transaction " + leftInATransaction + ", not applied " + notApplied);
+            assertThat(failed.get()).as("the other thread's statements all ran").isNull();
+            assertThat(arrived.get()).as("and there were enough of them to arrive during an Apply").isGreaterThan(rounds);
+            assertThat(leftInATransaction).as("rounds after which the connection was in autocommit AND in a transaction")
+                    .isZero();
+            assertThat(notApplied).as("rounds that did not apply cleanly").isZero();
+            assertThat(c.getAutoCommit()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("live: Apply's BEGIN inside a transaction somebody else opened is a refusal, not a warning read past, and that transaction is left open")
+    void aBeginInsideSomeoneElsesTransactionIsRefused() throws SQLException {
+        try (Connection c = raw(); Statement st = c.createStatement()) {
+            st.execute("BEGIN");
+            st.execute("UPDATE nmox_live.plain SET body = 'typed' WHERE id = 2");
+
+            assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> JdbcApply.Tx.POSTGRES.begin(c)))
+                    .isInstanceOf(JdbcApply.AlreadyOpen.class);
+
+            assertThat(JdbcCore.driverTransactionOpen(c)).as("neither committed nor rolled back").isEqualTo(Answer.YES);
+            st.execute("ROLLBACK");
+            assertThat(JdbcCore.driverTransactionOpen(c)).isEqualTo(Answer.NO);
         }
     }
 
@@ -704,6 +828,7 @@ class PostgresLiveTest {
             ServicesBackend backend = new ServicesBackend(dbconn);
             assertThat(backend.spec().engine()).isEqualTo(DbEngine.POSTGRES);
             assertThat(backend.open()).as("the platform connects it").isNull();
+            String pid = backend.runConsole("SELECT pg_backend_pid();", 10).get(0).rows().get(0).get(0);
 
             // a Services connection lists its own schema; the name is not a pattern
             assertThat(backend.runConsole("DROP SCHEMA IF EXISTS \"nmoxXlive\" CASCADE;"
@@ -735,9 +860,21 @@ class PostgresLiveTest {
             // 2026-12-23 against PostgreSQL 16: the platform hands this connection over in
             // autocommit. Were it ever to hand one over with autocommit off, the first
             // assertion fails, and that is the finding.
+            //
+            // The same day this test failed ONCE in about sixteen runs, further down: the
+            // second Apply found the connection in autocommit and inside a transaction. Who
+            // ran a statement on it from another thread was not found (sixty repetitions in
+            // one JVM did not show it again); what such a statement does was measured, and
+            // is why Apply no longer turns pgJDBC's autocommit off (JdbcApply.Tx.POSTGRES,
+            // aStatementFromElsewhereIsNotLeftATransactionOfItsOwn). Each Apply here now
+            // says what the driver and the server see if it happens again.
             assertThat(dbconn.getJDBCConnection().getAutoCommit()).as("the explorer's connection is in autocommit").isTrue();
             assertThat(decision.session().applyTo(backend, statements))
+                    .as(() -> sessionAsSeen(dbconn.getJDBCConnection(), pid))
                     .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            assertThat(JdbcCore.driverTransactionOpen(dbconn.getJDBCConnection()))
+                    .as(() -> "after the first Apply: " + sessionAsSeen(dbconn.getJDBCConnection(), pid))
+                    .isEqualTo(Answer.NO);
             assertThat(backend.runConsole("SELECT id, body FROM nmox_live.plain ORDER BY id;", 10).get(0).rows())
                     .containsExactly(List.of("1", "C:\\services"), List.of("2", "two"));
             assertThat(dbconn.getJDBCConnection().getAutoCommit()).as("and is handed back in autocommit").isTrue();
@@ -747,8 +884,9 @@ class PostgresLiveTest {
                     .allSatisfy(r -> assertThat(r.error()).isNull());
             ApplyOutcome twoRows = backend.applyEdits(new TableInfo("", "nmox_live", "loose", "TABLE"),
                     List.of("UPDATE \"nmox_live\".\"loose\" SET \"body\" = 'EDITED' WHERE \"id\" = 1;"), true);
-            assertThat(twoRows).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
-                    + " An edit may change exactly one. " + ROLLED_BACK));
+            assertThat(twoRows).as(() -> sessionAsSeen(dbconn.getJDBCConnection(), pid))
+                    .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
+                            + " An edit may change exactly one. " + ROLLED_BACK));
             assertThat(backend.runConsole("SELECT body FROM nmox_live.loose ORDER BY body;", 10).get(0).rows())
                     .containsExactly(List.of("a"), List.of("b"));
             assertThat(dbconn.getJDBCConnection().getAutoCommit()).isTrue();

@@ -2,6 +2,7 @@ package org.nmox.studio.dbstudio.engine;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +45,12 @@ import org.openide.util.NbBundle.Messages;
  * from its bytecode for this change, {@code SQLStatementExecutor.run} in
  * {@code db.dataview} turns autocommit off, runs its row update, rolls
  * back when the count is not 1, and puts autocommit back. So this is how
- * that connection is already written to.
+ * that connection is already written to. On PostgreSQL Apply does NOT
+ * do it that way: pgJDBC's autocommit is a flag of the driver's own, and
+ * turning it off on a shared connection hands a transaction to whatever
+ * statement arrives next from elsewhere (measured; see {@link Tx#POSTGRES},
+ * which sends {@code BEGIN} and {@code COMMIT} itself and leaves the flag
+ * alone).
  *
  * <p><b>"Nothing was changed" is said only when it is known.</b> A
  * rollback proves nothing about a transaction that is no longer the one
@@ -170,8 +176,8 @@ final class JdbcApply {
     /** How a transaction of Apply's own is opened and ended on one kind of connection. */
     enum Tx {
         /**
-         * The JDBC way, for the servers: autocommit off, {@code commit()}
-         * or {@code rollback()}, autocommit on again.
+         * The JDBC way, for MySQL and MariaDB: autocommit off,
+         * {@code commit()} or {@code rollback()}, autocommit on again.
          */
         JDBC {
             @Override
@@ -206,6 +212,71 @@ final class JdbcApply {
             @Override
             void end(Connection c) throws SQLException {
                 c.setAutoCommit(true);
+            }
+
+            @Override
+            Answer openAfterFailedRollback(Connection c) {
+                return Answer.UNKNOWN; // a server whose rollback failed is not asked anything more
+            }
+        },
+
+        /**
+         * PostgreSQL's way: the statements {@code BEGIN}, {@code COMMIT}
+         * and {@code ROLLBACK}, and pgJDBC's autocommit flag never touched.
+         *
+         * <p>The flag is pgJDBC's own, not the server's: while it is off,
+         * the driver puts a {@code BEGIN} in front of the next statement
+         * that finds the session idle, whoever sent it. On a Services
+         * connection the whole IDE holds the same {@code Connection}, and
+         * a statement from elsewhere that read the flag while Apply had
+         * it off, and reached the server after Apply's commit, was given
+         * a transaction of its own that nobody ends: the connection came
+         * back in autocommit AND inside a transaction, and everything run
+         * on it afterwards stayed uncommitted until it was disconnected.
+         *
+         * <p>Measured on 2026-12-23, pgJDBC 42.7.15 against PostgreSQL 16,
+         * one connection and two threads, one doing what Apply does and
+         * one running {@code SELECT 1}: the JDBC way left the connection
+         * like that after 1892 of 2000 rounds (626 of 2000 with one
+         * foreign statement a millisecond), never visibly at the moment
+         * autocommit was turned back on. This way: 0 of 2000. A statement
+         * from elsewhere still JOINS Apply's transaction while it is
+         * open; it can no longer be left one of its own. MariaDB and
+         * MySQL need none of this: there the flag is the server's, and
+         * turning it back on commits (0 of 1000 on each, same day).
+         */
+        POSTGRES {
+            @Override
+            void begin(Connection c) throws SQLException {
+                try (Statement st = c.createStatement()) {
+                    st.execute("BEGIN");
+                    // inside a transaction BEGIN is no error, only a warning
+                    // (25001), and what follows would be done to that one
+                    for (SQLWarning w = st.getWarnings(); w != null; w = w.getNextWarning()) {
+                        if (ACTIVE_TRANSACTION.equals(w.getSQLState())) {
+                            throw new AlreadyOpen();
+                        }
+                    }
+                }
+            }
+
+            @Override
+            void commit(Connection c) throws SQLException {
+                try (Statement st = c.createStatement()) {
+                    st.execute("COMMIT");
+                }
+            }
+
+            @Override
+            void rollback(Connection c) throws SQLException {
+                try (Statement st = c.createStatement()) {
+                    st.execute("ROLLBACK");
+                }
+            }
+
+            @Override
+            void end(Connection c) {
+                // the flag was never changed
             }
 
             @Override
@@ -304,8 +375,14 @@ final class JdbcApply {
          */
         abstract Answer openAfterFailedRollback(Connection c);
 
+        /** PostgreSQL's SQLSTATE for "there is already a transaction in progress". */
+        private static final String ACTIVE_TRANSACTION = "25001";
+
         static Tx of(DbEngine engine) {
-            return engine == DbEngine.SQLITE ? SQLITE : JDBC;
+            if (engine == DbEngine.SQLITE) {
+                return SQLITE;
+            }
+            return engine == DbEngine.POSTGRES ? POSTGRES : JDBC;
         }
 
         private static boolean saysAlreadyOpen(SQLException e) {

@@ -110,11 +110,11 @@ class JdbcApplyTest {
     // ---- which engine gets what -------------------------------------
 
     @Test
-    @DisplayName("SQLite's transaction is opened in SQL and the servers' through JDBC; each engine is asked its own questions")
+    @DisplayName("SQLite's and PostgreSQL's transactions are opened in SQL, MySQL's and MariaDB's through JDBC; each engine is asked its own questions")
     void eachEngineGetsItsOwnTransactionAndQuestions() {
         assertThat(JdbcApply.Tx.of(DbEngine.SQLITE)).isSameAs(JdbcApply.Tx.SQLITE);
         assertThat(JdbcApply.Probe.of(DbEngine.SQLITE)).isSameAs(JdbcApply.Probe.NONE);
-        assertThat(JdbcApply.Tx.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Tx.JDBC);
+        assertThat(JdbcApply.Tx.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Tx.POSTGRES);
         assertThat(JdbcApply.Probe.of(DbEngine.POSTGRES)).isSameAs(JdbcApply.Probe.POSTGRES);
         for (DbEngine family : List.of(DbEngine.MYSQL, DbEngine.MARIADB)) {
             assertThat(JdbcApply.Tx.of(family)).isSameAs(JdbcApply.Tx.JDBC);

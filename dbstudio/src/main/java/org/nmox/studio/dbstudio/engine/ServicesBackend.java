@@ -232,8 +232,16 @@ public final class ServicesBackend implements DbBackend {
      * as long as a lock they wait on is held: not "a few milliseconds", as
      * this comment said before a real server was asked. A statement from
      * elsewhere in the IDE that arrives in that time joins the
-     * transaction, and is committed or rolled back with it. A
-     * {@code commit()} or {@code rollback()} from elsewhere ENDS it, and
+     * transaction, and is committed or rolled back with it. It is not
+     * left a transaction of its own behind Apply's: on PostgreSQL that
+     * happened in most rounds of a two-thread run while Apply turned
+     * pgJDBC's autocommit flag off and on, and the shared connection came
+     * back in autocommit and inside a transaction nobody ended, so
+     * {@link JdbcApply.Tx#POSTGRES} sends {@code BEGIN} and {@code COMMIT}
+     * itself and never touches the flag; on MariaDB and MySQL turning
+     * autocommit back on commits on the server (all measured, 2026-12-23).
+     * A {@code COMMIT} or {@code ROLLBACK} from elsewhere ENDS Apply's
+     * transaction, and
      * that is caught: Apply asks whether its transaction is still open
      * before each statement and before it ends it, and when it is not,
      * the outcome is {@link ApplyOutcome.State#CANNOT_TELL}, never
