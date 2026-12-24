@@ -157,8 +157,8 @@ class PostmanCodecTest {
     }
 
     @Test
-    @DisplayName("An apikey survives as a visible row, with the plaintext warning")
-    void apikeyIsVisibleAndNamed() {
+    @DisplayName("An apikey survives as a visible row that sends a SECRET variable: the key is not in the row, and the note says where it is")
+    void apikeyBecomesASecretVariable() {
         var got = PostmanCodec.parse(collection("""
                 {"name":"K","request":{"method":"GET","url":"https://x/k",
                   "auth":{"type":"apikey","apikey":[
@@ -167,8 +167,94 @@ class PostmanCodecTest {
                     {"key":"in","value":"header"}]}}}"""));
         ApiModel.Request r = got.requests().get(0);
         assertThat(r.headers).anyMatch(
-                h -> "X-Api-Key".equals(h.name) && "abc123".equals(h.value));
-        assertThat(got.notes()).anyMatch(n -> n.contains(".nmoxapi.json"));
+                h -> "X-Api-Key".equals(h.name) && "{{X-Api-Key}}".equals(h.value));
+        assertThat(r.headers).as("the key itself is in no row").noneMatch(h -> h.value.contains("abc123"));
+        assertThat(got.variables()).containsEntry("X-Api-Key", "abc123");
+        assertThat(got.secrets()).as("secret by its auth kind, whatever it is called").containsExactly("X-Api-Key");
+        assertThat(got.notes()).contains("API-key auth imported as a X-Api-Key row that sends the secret variable"
+                + " {{X-Api-Key}}: the key itself is kept in this machine's keychain, not in .nmoxapi.json.");
+        assertThat(got.toString()).contains("X-Api-Key").doesNotContain("abc123");
+        // and the merge routes it to the keychain's half, not the file's
+        ApiModel.Workspace w = new ApiModel.Workspace();
+        ImportMerge.Outcome merged = ImportMerge.variables(w, "K", got.variables(), got.secrets());
+        assertThat(merged.target().secrets).containsExactly("X-Api-Key");
+        assertThat(merged.target().variables).doesNotContainKey("X-Api-Key");
+        assertThat(merged.secretValues()).containsEntry("X-Api-Key", "abc123");
+        assertThat(WorkspaceIO.toJson(w)).doesNotContain("abc123");
+    }
+
+    @Test
+    @DisplayName("An apikey that is already a {{variable}} keeps it, and that variable is a secret whatever its name")
+    void apikeyThatIsAVariableMarksItSecret() {
+        var got = PostmanCodec.parse("""
+                {"info":{"name":"C","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+                 "variable":[{"key":"gateway","value":"kkkk-1111"}],
+                 "item":[{"name":"K","request":{"method":"GET","url":"https://x/k",
+                  "auth":{"type":"apikey","apikey":[
+                    {"key":"key","value":"X-Gateway"},
+                    {"key":"value","value":"{{gateway}}"},
+                    {"key":"in","value":"header"}]}}}]}""");
+        assertThat(got.requests().get(0).headers)
+                .anyMatch(h -> "X-Gateway".equals(h.name) && "{{gateway}}".equals(h.value));
+        assertThat(got.secrets()).containsExactly("gateway");
+        assertThat(CredentialNames.looksLikeCredential("gateway")).as("its name alone would not say so").isFalse();
+        ImportMerge.Outcome merged = ImportMerge.variables(new ApiModel.Workspace(), "C", got.variables(), got.secrets());
+        assertThat(merged.target().secrets).containsExactly("gateway");
+        assertThat(merged.secretValues()).containsEntry("gateway", "kkkk-1111");
+    }
+
+    @Test
+    @DisplayName("Two requests with two different keys under one header name each keep their own secret variable")
+    void twoApikeysDoNotShareAVariable() {
+        var got = PostmanCodec.parse("""
+                {"info":{"name":"C","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+                 "item":[
+                  {"name":"A","request":{"method":"GET","url":"https://a/k",
+                   "auth":{"type":"apikey","apikey":[{"key":"key","value":"X-Api-Key"},{"key":"value","value":"key-of-a"}]}}},
+                  {"name":"B","request":{"method":"GET","url":"https://b/k",
+                   "auth":{"type":"apikey","apikey":[{"key":"key","value":"X-Api-Key"},{"key":"value","value":"key-of-b"}]}}},
+                  {"name":"A2","request":{"method":"GET","url":"https://a/again",
+                   "auth":{"type":"apikey","apikey":[{"key":"key","value":"X-Api-Key"},{"key":"value","value":"key-of-a"}]}}}
+                 ]}""");
+        assertThat(got.requests().get(0).headers.get(0).value).isEqualTo("{{X-Api-Key}}");
+        assertThat(got.requests().get(1).headers.get(0).value).isEqualTo("{{X-Api-Key_2}}");
+        assertThat(got.requests().get(2).headers.get(0).value).as("the same key reuses its variable")
+                .isEqualTo("{{X-Api-Key}}");
+        assertThat(got.variables()).containsEntry("X-Api-Key", "key-of-a").containsEntry("X-Api-Key_2", "key-of-b");
+        assertThat(got.secrets()).containsExactlyInAnyOrder("X-Api-Key", "X-Api-Key_2");
+    }
+
+    @Test
+    @DisplayName("A credential-named path variable whose value differs is NOT written into the URL: it gets a secret variable of its own")
+    void aCredentialPathVariableIsNotInlined() {
+        var got = PostmanCodec.parse("""
+                {"info":{"name":"C","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+                 "item":[
+                  {"name":"One","request":{"method":"GET","url":{"raw":"https://x/hooks/:token/a",
+                    "variable":[{"key":"token","value":"tok-first-111"}]}}},
+                  {"name":"Two","request":{"method":"GET","url":{"raw":"https://x/hooks/:token/b",
+                    "variable":[{"key":"token","value":"tok-second-222"}]}}},
+                  {"name":"Three","request":{"method":"GET","url":{"raw":"https://x/users/:id",
+                    "variable":[{"key":"id","value":"7"}]}}},
+                  {"name":"Four","request":{"method":"GET","url":{"raw":"https://x/users/:id",
+                    "variable":[{"key":"id","value":"8"}]}}}
+                 ]}""");
+        assertThat(got.requests().get(0).url).isEqualTo("https://x/hooks/{{token}}/a");
+        assertThat(got.requests().get(1).url).as("not the bytes of the token").isEqualTo("https://x/hooks/{{token_2}}/b");
+        assertThat(got.variables()).containsEntry("token", "tok-first-111").containsEntry("token_2", "tok-second-222");
+        assertThat(got.secrets()).contains("token_2");
+        assertThat(got.notes()).contains("Two: path variable :token holds a different value here than {{token}} does"
+                + " elsewhere in this collection, and its name says credential, so it was imported as a secret"
+                + " variable of its own, {{token_2}}.");
+        // an ordinary path variable keeps the old rule: its own value, in its own URL
+        assertThat(got.requests().get(3).url).isEqualTo("https://x/users/8");
+        // and nothing a file would hold carries either token
+        ApiModel.Workspace w = new ApiModel.Workspace();
+        ApiModel.Collection c = new ApiModel.Collection();
+        c.requests.addAll(got.requests());
+        w.collections.add(c);
+        ImportMerge.variables(w, "C", got.variables(), got.secrets());
+        assertThat(WorkspaceIO.toJson(w)).doesNotContain("tok-first-111").doesNotContain("tok-second-222");
     }
 
     @Test

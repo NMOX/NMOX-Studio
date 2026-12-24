@@ -287,6 +287,72 @@ class VariablesPanelTest {
     }
 
     @Test
+    @DisplayName("OK pressed before the keychain answered an untick WAITS for it: the untick is in the plan, not dropped")
+    void okWaitsForTheKeychainsAnswer() throws Exception {
+        Environment env = env();
+        List<Consumer<Map<String, String>>> unanswered = new ArrayList<>();
+        VariablesPanel[] panel = new VariablesPanel[1];
+        List<VariableEdits.Plan> closedWith = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            // a keychain that has not answered yet: the answer is held
+            panel[0] = new VariablesPanel(VariableEdits.rows(env), (names, back) -> unanswered.add(back), name -> true);
+            VariablesTableModel model = panel[0].model();
+            model.setValueAt(false, 2, VariablesTableModel.SECRET);
+            assertThat(model.getValueAt(2, VariablesTableModel.NAME)).isEqualTo("token");
+        });
+        // the untick's question and its read are one event later (the panel
+        // defers them out of the table's own commit); OK is a later event still
+        SwingUtilities.invokeAndWait(() -> {
+            VariablesTableModel model = panel[0].model();
+            assertThat(model.getValueAt(2, VariablesTableModel.SECRET))
+                    .as("still ticked: the value is not here yet").isEqualTo(true);
+
+            // OK, now, before the answer
+            panel[0].commitEdit();
+            panel[0].whenAnswered(() -> closedWith.add(panel[0].model().plan(env)));
+            assertThat(closedWith).as("OK did not read the rows with the tick still on").isEmpty();
+
+            // the keychain answers
+            assertThat(unanswered).hasSize(1);
+            unanswered.get(0).accept(Map.of("token", VALUE));
+        });
+
+        assertThat(closedWith).hasSize(1);
+        VariableEdits.Plan plan = closedWith.get(0);
+        assertThat(plan.secrets()).as("the untick is in what OK applied").isEmpty();
+        assertThat(plan.plain()).containsEntry("token", VALUE);
+        assertThat(plan.ops()).containsExactly(Op.delete("token"));
+    }
+
+    @Test
+    @DisplayName("with nothing asked of the keychain, OK runs at once; with two reads out, it runs after the second")
+    void okRunsWhenEveryReadIsBack() throws Exception {
+        Environment env = env();
+        env.secrets.add("password");
+        List<Consumer<Map<String, String>>> unanswered = new ArrayList<>();
+        List<String> ran = new ArrayList<>();
+        VariablesPanel[] made = new VariablesPanel[1];
+        SwingUtilities.invokeAndWait(() -> {
+            made[0] = new VariablesPanel(VariableEdits.rows(env),
+                    (names, back) -> unanswered.add(back), name -> true);
+            made[0].whenAnswered(() -> ran.add("at once"));
+            assertThat(ran).containsExactly("at once");
+
+            made[0].model().setValueAt(false, 2, VariablesTableModel.SECRET);
+            made[0].model().setValueAt(false, 3, VariablesTableModel.SECRET);
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            VariablesPanel panel = made[0];
+            assertThat(unanswered).hasSize(2);
+            panel.whenAnswered(() -> ran.add("after both"));
+            unanswered.get(0).accept(Map.of("token", VALUE));
+            assertThat(ran).as("one answer of two").containsExactly("at once");
+            unanswered.get(1).accept(Map.of("password", "p"));
+            assertThat(ran).containsExactly("at once", "after both");
+        });
+    }
+
+    @Test
     @DisplayName("Add makes an empty plain row; Remove takes a row out, and a removed secret is planned out of the keychain")
     void addAndRemove() throws Exception {
         Fixture f = new Fixture();

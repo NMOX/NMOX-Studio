@@ -83,6 +83,7 @@ class ImportReportWiringTest {
             if (!(line.contains("reportImport(") || line.contains("notes.addAll(")
                     || line.contains("applyCollectionImport(")
                     || line.startsWith("got.variables(), got.notes(), ")
+                    || line.startsWith("got.variables(), got.secrets(), got.notes(), ")
                     || line.contains("new java.util.ArrayList<>(merged.notes())"))) {
                 wrong.add(line);
             }
@@ -122,9 +123,10 @@ class ImportReportWiringTest {
                 .as("the confirmed delete goes through the one method that also empties the keychain")
                 .contains("removeEnvironment(env);");
         assertThat(body(s, s.indexOf("void removeEnvironment(Environment env)")))
-                .as("a deleted environment's secrets leave the keychain with it")
-                .contains("keepSecrets(env, org.nmox.studio.apiclient.api.SecretVariables.forgetAll(env));");
-        String collection = body(s, s.indexOf("void applyCollectionImport("));
+                .as("a deleted environment's secrets leave the keychain with it, after the file is written")
+                .contains("commitSecrets(env, org.nmox.studio.apiclient.api.SecretVariables.forgetAll(env));");
+        // the second declaration: the first only fills in "no variable is marked secret by its source"
+        String collection = body(s, s.lastIndexOf("void applyCollectionImport("));
         assertThat(collection).contains("if (merged.environmentsChanged()) {\n            rebuildEnvironments();");
     }
 }

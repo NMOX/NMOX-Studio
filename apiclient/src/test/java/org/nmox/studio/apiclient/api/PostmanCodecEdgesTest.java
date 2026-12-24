@@ -252,7 +252,7 @@ class PostmanCodecEdgesTest {
     }
 
     @Test
-    @DisplayName("apikey auth: keyless is dropped, in=query lands in params with the plaintext note")
+    @DisplayName("apikey auth: keyless is dropped, in=query lands in params as a secret variable, with the note")
     void apikeyModes() {
         PostmanCodec.Imported imported = PostmanCodec.parse("""
                 {"info": {"name": "C"}, "item": [
@@ -271,10 +271,13 @@ class PostmanCodecEdgesTest {
         assertThat(imported.requests().get(1).params)
                 .anySatisfy(p -> {
                     assertThat(p.name).isEqualTo("api_key");
-                    assertThat(p.value).isEqualTo("12345");
+                    assertThat(p.value).isEqualTo("{{api_key}}");
                 });
+        assertThat(imported.variables()).containsEntry("api_key", "12345");
+        assertThat(imported.secrets()).containsExactly("api_key");
         assertThat(imported.notes()).anySatisfy(n ->
-                assertThat(n).contains("API-key auth imported as a plain api_key row"));
+                assertThat(n).contains("API-key auth imported as a api_key row that sends the secret variable"
+                        + " {{api_key}}"));
     }
 
     // ---- body modes ----

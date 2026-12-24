@@ -64,7 +64,9 @@ class LazyHydrationGateTest {
     @Test
     @DisplayName("save() skips never-hydrated requests — no keychain entry is wiped with an empty push")
     void saveSkipsUnhydrated() throws Exception {
-        String body = method(source(), "private void save()");
+        // save() and saveNow() both end in this one: the write a secret
+        // variable's edit waits on reports back through its argument
+        String body = method(source(), "private void save(java.util.concurrent.CompletableFuture<Written> written)");
         assertThat(body)
                 .as("pushing a never-hydrated request's blank token would "
                         + "overwrite its keychain entry with \"\" on the first "

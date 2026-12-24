@@ -161,7 +161,12 @@ class VariableEditsTest {
         Plan plan = VariableEdits.plan(e, rows);
 
         assertThat(plan.secrets()).containsExactly("token", "password", "client_secret", "later");
-        assertThat(plan.ops()).containsExactly(Op.save("client_secret", "v-new"), Op.delete("later"));
+        // a secret added with no value EMPTIES its slot: whatever an older
+        // variable of that name left there must not become this one's value
+        assertThat(plan.ops()).containsExactly(Op.save("client_secret", "v-new"), Op.clear("later"));
+        assertThat(plan.touchesSecrets(e)).isTrue();
+        assertThat(VariableEdits.plan(e, VariableEdits.rows(e)).touchesSecrets(e))
+                .as("an OK that changed nothing touches no secret").isFalse();
     }
 
     @Test
@@ -197,7 +202,8 @@ class VariableEditsTest {
         Plan plan = VariableEdits.plan(e, rows);
 
         assertThat(plan.ops()).containsExactlyInAnyOrder(Op.save("token", "second-life"), Op.delete("token"));
-        // and SecretVariables.run deletes before it saves, whatever the order
+        // and SecretVariables.store writes the new value and leaves the name
+        // out of what is emptied after the file write, whatever the order
         // (SecretVariablesTest.swapAndReplaceInOneBatch)
     }
 }

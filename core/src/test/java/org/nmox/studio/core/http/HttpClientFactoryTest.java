@@ -98,4 +98,16 @@ class HttpClientFactoryTest {
     void connectTimeoutIsSet() {
         assertThat(HttpClientFactory.shared().connectTimeout()).isPresent();
     }
+
+    @Test
+    @DisplayName("sharedNoRedirects() is a second single client that follows NO redirect, with the same connect timeout")
+    void theStayingClientFollowsNothing() {
+        HttpClient staying = HttpClientFactory.sharedNoRedirects();
+        assertThat(staying).isSameAs(HttpClientFactory.sharedNoRedirects()).isNotSameAs(HttpClientFactory.shared());
+        assertThat(staying.followRedirects()).isEqualTo(HttpClient.Redirect.NEVER);
+        assertThat(staying.connectTimeout()).isEqualTo(HttpClientFactory.shared().connectTimeout());
+        assertThat(HttpClientFactory.shared().followRedirects())
+                .as("the ordinary client still follows, as its consumers were written for")
+                .isEqualTo(HttpClient.Redirect.NORMAL);
+    }
 }

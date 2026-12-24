@@ -215,6 +215,47 @@ class SecretEditsWindowTest {
                 + " The values set in this edit are in this machine’s keychain: api_key.");
     }
 
+    @Test
+    @DisplayName("a keychain that did not keep the value: the file is NOT written without it, the variable is plain again, and the words say so")
+    void aKeychainThatKeptNothingLeavesTheFileAlone() throws Exception {
+        ApiClientTopComponent window = windowWithSecret();
+        Environment env = workspace(window).active();
+        fx.onEdt(window, () -> env.variables.put("token", "plain-token-value"));
+        fx.save(window);
+        assertThat(Files.readString(file(dir), StandardCharsets.UTF_8)).contains("plain-token-value");
+        // from here the platform's own Keyring, over a provider that takes a save and keeps nothing
+        org.nmox.studio.apiclient.api.RecordingKeyring.reset();
+        org.nmox.studio.apiclient.api.MemoryKeyring.restore(true);
+        org.nmox.studio.apiclient.api.RecordingKeyring.dropSaves = true;
+        try {
+            List<VariableEdits.Row> rows = VariableEdits.rows(env);
+            row(rows, "token").secret = true;
+
+            fx.onEdt(window, () -> {
+                window.applyVariableEdits(env, VariableEdits.plan(env, rows));
+                // and the debounce fires while the keychain is still being asked (a
+                // prompt can outlast its 800 ms): that save is held, and must be DROPPED
+                try {
+                    SecretWindowFixture.call(window, "save");
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+            });
+            fx.settle(window);
+
+            assertThat(Files.readString(file(dir), StandardCharsets.UTF_8))
+                    .as("the only copy of the value is still in the file").contains("plain-token-value");
+            Environment now = workspace(window).active();
+            assertThat(now.variables).containsEntry("token", "plain-token-value");
+            assertThat(now.secrets).as("not a secret with no value anywhere").doesNotContain("token");
+            assertThat(strip(window)).isEqualTo("The change to the secret variables could not be stored on this"
+                    + " machine, so it was not applied and the file was not written.");
+        } finally {
+            org.nmox.studio.apiclient.api.RecordingKeyring.reset();
+            org.nmox.studio.apiclient.api.MemoryKeyring.force();
+        }
+    }
+
     // ---- the order, seen from inside the write ----
 
     @Test

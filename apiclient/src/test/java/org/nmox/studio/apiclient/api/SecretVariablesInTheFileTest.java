@@ -129,6 +129,36 @@ class SecretVariablesInTheFileTest {
         assertThat(WorkspaceIO.loadGuarded(dir).readOnly()).isFalse();
     }
 
+    @Test
+    @DisplayName("a git merge can leave version 1 WITH secrets: they are read whatever the version says, and the file is marked for writing back as 2")
+    void versionOneWithSecretsIsReadAndMarked() {
+        String id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        Workspace merged = WorkspaceIO.fromJson("{\"version\":1,\"collections\":[],\"environments\":"
+                + "[{\"name\":\"Local\",\"id\":\"" + id + "\",\"variables\":{\"host\":\"h\"},\"secrets\":[\"api_key\"]}]}");
+        Environment env = merged.environments.get(0);
+        assertThat(env.secrets).as("not dropped because the number said 1").containsExactly("api_key");
+        assertThat(env.id).isEqualTo(id);
+        assertThat(merged.rewriteSecrets).as("the window writes it back").isTrue();
+        assertThat(new JSONObject(WorkspaceIO.toJson(merged)).getInt("version")).isEqualTo(2);
+
+        // the same file saying 2, with its id: nothing to heal, nothing to write
+        Workspace sound = WorkspaceIO.fromJson("{\"version\":2,\"collections\":[],\"environments\":"
+                + "[{\"name\":\"Local\",\"id\":\"" + id + "\",\"variables\":{},\"secrets\":[\"api_key\"]}]}");
+        assertThat(sound.rewriteSecrets).isFalse();
+        // version 2 with a secret but NO id: the id minted here must reach the file, or every load mints another
+        Workspace noId = WorkspaceIO.fromJson("{\"version\":2,\"collections\":[],\"environments\":"
+                + "[{\"name\":\"Local\",\"variables\":{},\"secrets\":[\"api_key\"]}]}");
+        assertThat(noId.rewriteSecrets).isTrue();
+        // and a plain version 1 file is left alone
+        Workspace plain = WorkspaceIO.fromJson("{\"version\":1,\"collections\":[],\"environments\":"
+                + "[{\"name\":\"Local\",\"variables\":{\"host\":\"h\"}}]}");
+        assertThat(plain.rewriteSecrets).isFalse();
+        // a NEWER file is never marked: it is read-only here, and writing it back is what that forbids
+        Workspace newer = WorkspaceIO.fromJson("{\"version\":3,\"collections\":[],\"environments\":"
+                + "[{\"name\":\"Local\",\"variables\":{},\"secrets\":[\"api_key\"]}]}");
+        assertThat(newer.rewriteSecrets).isFalse();
+    }
+
     // ---- parse-time heals ----
 
     private static Workspace parse(String environments) {

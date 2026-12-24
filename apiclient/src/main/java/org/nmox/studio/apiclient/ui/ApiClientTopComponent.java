@@ -1088,6 +1088,20 @@ public final class ApiClientTopComponent extends TopComponent {
             SwingUtilities.invokeLater(() -> {
                 try {
                     if (pending == null) {
+                        // The model says "secret" for a value the keychain
+                        // does not hold. Nothing of it may reach the file:
+                        // not the save the debounce wanted during the hold
+                        // (a keychain prompt can outlast 800 ms), and not
+                        // anything queued behind this edit. So the held
+                        // save is dropped and the reload goes FIRST.
+                        saveDebounce.stop();
+                        saveHeld = false;
+                        afterHold.add(0, () -> {
+                            if (workspace == edited) {
+                                loadWorkspace();
+                            }
+                            verdict(Bundle.ApiClientTopComponent_secretsKeychainFailed(), FAIL_RED);
+                        });
                         written.complete(Written.NOT_STORED);
                     } else if (workspace != edited || workspaceReadOnly) {
                         written.complete(Written.REFUSED); // cannot happen while the hold defers reloads; the floor
@@ -1108,13 +1122,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 outcome = Written.FAILED;
             }
             if (pending == null) {
-                SwingUtilities.invokeLater(() -> {
-                    if (workspace == edited) {
-                        loadWorkspace(); // the model must not show an edit the keychain does not hold
-                    }
-                    verdict(Bundle.ApiClientTopComponent_secretsKeychainFailed(), FAIL_RED);
-                });
-                return;
+                return; // said, and the workspace read again, on the EDT above
             }
             if (outcome == Written.WRITTEN) {
                 org.nmox.studio.apiclient.api.SecretVariables.finish(pending);

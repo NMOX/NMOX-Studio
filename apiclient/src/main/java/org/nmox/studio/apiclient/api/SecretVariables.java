@@ -332,6 +332,7 @@ public final class SecretVariables {
         }
         Map<String, String> overwritten = new LinkedHashMap<>();
         List<String> stored = new ArrayList<>();
+        Map<String, String> wrote = new LinkedHashMap<>();
         for (Op op : ops) {
             String target = op.kind() == Op.Kind.MOVE ? op.to() : op.name();
             String value = op.kind() == Op.Kind.MOVE ? before.get(op.name()) : op.value();
@@ -349,8 +350,23 @@ public final class SecretVariables {
                 SecretLedger.define(workspaceDir, environmentId, target);
             }
             ApiSecrets.saveVariable(slot(workspaceDir, environmentId, target), value == null ? "" : value);
+            wrote.put(target, value == null ? "" : value);
             if (!stored.contains(target)) {
                 stored.add(target);
+            }
+        }
+        // The platform's Keyring.save only QUEUES the write and reports
+        // nothing back (read from its bytecode: save and delete post to a
+        // private lane and return; read waits on that same lane). So each
+        // value is read back. The read waits for the write queued ahead of
+        // it, which makes "the keychain first, then the file" true and not
+        // merely the order of two calls; and a keychain that did not keep
+        // the value is known HERE, while the file still holds whatever it
+        // held, instead of at the next Send.
+        for (Map.Entry<String, String> e : wrote.entrySet()) {
+            if (!e.getValue().equals(ApiSecrets.readVariable(slot(workspaceDir, environmentId, e.getKey())))) {
+                // the name only: never what was being stored
+                throw new NotStoredException(e.getKey());
             }
         }
         List<String> leaving = new ArrayList<>();
@@ -360,6 +376,20 @@ public final class SecretVariables {
             }
         }
         return new Pending(workspaceDir, environmentId, leaving, overwritten, stored);
+    }
+
+    /**
+     * A value {@link #store} wrote did not read back: this machine's
+     * keychain did not keep it. The message carries the variable's NAME and
+     * nothing else.
+     */
+    public static final class NotStoredException extends IllegalStateException {
+
+        private static final long serialVersionUID = 1L;
+
+        NotStoredException(String name) {
+            super("secret variable not kept by the keychain: " + name);
+        }
     }
 
     /**

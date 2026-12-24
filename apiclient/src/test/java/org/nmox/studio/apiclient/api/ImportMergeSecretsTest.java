@@ -132,9 +132,46 @@ class ImportMergeSecretsTest {
         ImportMerge.Outcome got = ImportMerge.environment(w, "Prod", vars("api_key", "", "token", "t"));
         assertThat(got.target().secrets).containsExactly("api_key", "token");
         assertThat(got.secretValues()).containsOnlyKeys("token");
+        assertThat(got.valueless()).containsExactly("api_key");
         assertThat(got.notes()).containsExactly(
                 "Stored as secret variables: token. Their values are in this machine's keychain, not in"
                 + " .nmoxapi.json. The file records the names only: each teammate sets their own in Variables…",
-                "Secret variables the import had no value for: api_key. Before sending, set them in Variables…");
+                "Secret variables the import had no value for: api_key. They start empty here: nothing this"
+                + " machine's keychain already held under those names is used. Before sending, set them in"
+                + " Variables…");
+        assertThat(got.ops()).as("the keychain's half: store the one, and EMPTY the other's slot")
+                .containsExactly(SecretVariables.Op.save("token", "t"), SecretVariables.Op.clear("api_key"));
+    }
+
+    @Test
+    @DisplayName("a valueless imported secret does not adopt what an older variable left in its keychain slot: resolve says missing, as the report said")
+    void aValuelessImportedSecretAdoptsNothing(@org.junit.jupiter.api.io.TempDir java.io.File dir,
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path personal) {
+        boolean was = MemoryKeyring.force();
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(personal);
+        try {
+            Workspace w = new Workspace();
+            ImportMerge.Outcome got = ImportMerge.environment(w, "Prod", vars("token", ""));
+            Environment target = got.target();
+            // what a deleted variable of the same name, or anything else, left behind under this slot
+            StoredSecrets.orphan(dir, target.id, "token", "OLD-ORPHAN");
+            org.nmox.studio.apiclient.model.ApiModel.Request r = new org.nmox.studio.apiclient.model.ApiModel.Request();
+            r.method = "GET";
+            r.url = "https://api.example.com/?t={{token}}";
+
+            // even before the window has run the import's keychain half, the orphan is not read
+            assertThat(SecretVariables.resolve(SecretVariables.Snapshot.of(dir, target), r).missing())
+                    .containsExactly("token");
+            // and that half empties the slot: cleared, not re-keyed
+            StoredSecrets.written(dir, target.id, got.ops());
+            assertThat(StoredSecrets.slot(dir, target.id, "token")).isEmpty();
+            SecretVariables.Resolved resolved = SecretVariables.resolve(SecretVariables.Snapshot.of(dir, target), r);
+            assertThat(resolved.missing()).containsExactly("token");
+            assertThat(resolved.vars()).doesNotContainValue("OLD-ORPHAN");
+            assertThat(new ApiClient().send(r, resolved).error()).startsWith("not sent: secret variable with no value");
+        } finally {
+            org.nmox.studio.core.util.PersonalState.setBaseForTest(null);
+            MemoryKeyring.restore(was);
+        }
     }
 }
