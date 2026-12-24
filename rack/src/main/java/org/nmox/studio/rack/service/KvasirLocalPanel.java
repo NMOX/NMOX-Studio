@@ -72,6 +72,11 @@ public final class KvasirLocalPanel extends JPanel {
     private final JTextArea status;
     private final JButton test;
     private boolean active = true;
+    /** What {@link #load()} last put in the three fields, to tell an edit from a showing. */
+    private String loadedUrl = "";
+    private String loadedFast = "";
+    private String loadedDeep = "";
+    private boolean loading;
     private Supplier<char[]> typedKey = () -> new char[0];
     private Runnable onChange = () -> { };
     /** Paint-thread only: which test's answer may still be shown. */
@@ -89,14 +94,9 @@ public final class KvasirLocalPanel extends JPanel {
     /** Builds the panel showing what is stored now. Reads preferences only. */
     public KvasirLocalPanel() {
         super(new GridBagLayout());
-        String storedUrl = KvasirLocal.url();
-        // an empty address field teaches nothing; the commonest local
-        // server's address is a starting point the user can see and change,
-        // and it is saved only if they choose this provider and press OK
-        url = TextDirection.keepLeftToRight(
-                new JTextField(storedUrl.isEmpty() ? KvasirEndpoint.EXAMPLE : storedUrl, 32));
-        fast = TextDirection.keepLeftToRight(new JTextField(KvasirLocal.storedModel(Depth.FAST), 32));
-        deep = TextDirection.keepLeftToRight(new JTextField(KvasirLocal.storedModel(Depth.DEEP), 32));
+        url = TextDirection.keepLeftToRight(new JTextField(32));
+        fast = TextDirection.keepLeftToRight(new JTextField(32));
+        deep = TextDirection.keepLeftToRight(new JTextField(32));
         status = PlainDialogs.plain("", Bundle.KvasirLocalPanel_statusName());
         status.setColumns(48);
         status.setRows(3);
@@ -153,10 +153,52 @@ public final class KvasirLocalPanel extends JPanel {
                 edited();
             }
         };
+        load();
         url.getDocument().addDocumentListener(edits);
         fast.getDocument().addDocumentListener(edits);
         deep.getDocument().addDocumentListener(edits);
         describe();
+    }
+
+    /**
+     * Shows what is STORED NOW, dropping whatever was typed and not saved.
+     * A host that keeps this panel between showings (the Options dialog
+     * builds its panels once) calls it each time it shows, and to discard a
+     * cancelled edit. It must: a panel that kept the text it was built with
+     * wrote that text back on the next OK, over an address changed
+     * elsewhere in the meantime, and the consent and key given for the OLD
+     * server then covered every later ask without a word. Preferences only.
+     */
+    public final void load() {
+        loading = true;
+        try {
+            String storedUrl = KvasirLocal.url();
+            // an empty address field teaches nothing; the commonest local
+            // server's address is a starting point the user can see and
+            // change, and it is saved only if they choose this provider
+            // and press OK
+            loadedUrl = storedUrl.isEmpty() ? KvasirEndpoint.EXAMPLE : storedUrl;
+            loadedFast = KvasirLocal.storedModel(Depth.FAST);
+            loadedDeep = KvasirLocal.storedModel(Depth.DEEP);
+            url.setText(loadedUrl);
+            fast.setText(loadedFast);
+            deep.setText(loadedDeep);
+        } finally {
+            loading = false;
+        }
+        cancelRunning();
+        describe();
+    }
+
+    /**
+     * True when a field differs from what {@link #load()} last showed: the
+     * person changed something here. False right after a load, whatever is
+     * stored, so a host can tell "edited" from "merely open".
+     */
+    public boolean isEdited() {
+        return !url.getText().strip().equals(loadedUrl)
+                || !fast.getText().strip().equals(loadedFast)
+                || !deep.getText().strip().equals(loadedDeep);
     }
 
     private void row(GridBagConstraints c, JLabel label, JTextField field) {
@@ -183,7 +225,12 @@ public final class KvasirLocalPanel extends JPanel {
      * fields. Preferences only.
      */
     public boolean save() {
-        return KvasirLocal.save(url.getText(), fast.getText(), deep.getText()).isEmpty();
+        boolean saved = KvasirLocal.save(url.getText(), fast.getText(), deep.getText()).isEmpty();
+        if (saved) {
+            // what is stored is now what is shown (normalised): nothing is edited
+            load();
+        }
+        return saved;
     }
 
     /** {@code host:port} of the address as typed; empty while the law refuses it. */
@@ -218,6 +265,9 @@ public final class KvasirLocalPanel extends JPanel {
     }
 
     private void edited() {
+        if (loading) {
+            return; // load() is putting the stored values back; nobody edited anything
+        }
         // an answer about the old text must not land under the new text
         cancelRunning();
         describe();

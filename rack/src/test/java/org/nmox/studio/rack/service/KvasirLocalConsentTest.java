@@ -224,4 +224,59 @@ class KvasirLocalConsentTest {
             KvasirKeys.env = System::getenv;
         }
     }
+
+    @Test
+    @DisplayName("THE SERVER ON SCREEN AT OK: a key is stored for the host:port it was typed for, whatever address is stored by the time the save runs")
+    void aKeyIsStoredForTheServerItWasTypedFor() {
+        // the person typed a key for the gateway and pressed OK; the save
+        // runs later on its own lane, and by then the address is another one
+        pointAt("http://localhost:11434/v1");
+        KvasirKeys.saveLocalFor("gateway.example.com:443", "sk-gateway".toCharArray());
+
+        assertThat(KvasirLocal.keyHost()).isEqualTo("gateway.example.com:443");
+        assertThat(KvasirKeys.read(KvasirProvider.LOCAL))
+                .as("the server stored NOW is not the one the key was typed for: it gets no key").isNull();
+        assertThat(KvasirKeys.readLocalFor("gateway.example.com:443")).isEqualTo("sk-gateway".toCharArray());
+        pointAt("https://gateway.example.com/v1");
+        assertThat(KvasirKeys.read(KvasirProvider.LOCAL)).isEqualTo("sk-gateway".toCharArray());
+    }
+
+    @Test
+    @DisplayName("a new key for a new server never leaves the OLD server's key readable as the new server's, and nowhere is not a server")
+    void aNewKeyReplacesTheBindingWhole() {
+        pointAt("https://gateway.example.com/v1");
+        KvasirKeys.save(KvasirProvider.LOCAL, "sk-gateway".toCharArray());
+        KvasirKeys.saveLocalFor("localhost:11434", "sk-local".toCharArray());
+
+        assertThat(KvasirKeys.readLocalFor("gateway.example.com:443")).as("the old server's key is gone").isNull();
+        assertThat(KvasirKeys.readLocalFor("localhost:11434")).isEqualTo("sk-local".toCharArray());
+
+        KvasirKeys.saveLocalFor("", "sk-nowhere".toCharArray());
+        KvasirKeys.saveLocalFor(null, "sk-nowhere".toCharArray());
+        assertThat(KvasirKeys.readLocalFor("localhost:11434"))
+                .as("a save for nowhere stores nothing and disturbs nothing").isEqualTo("sk-local".toCharArray());
+        assertThat(KvasirLocal.keyHost()).isEqualTo("localhost:11434");
+    }
+
+    @Test
+    @DisplayName("a key no header can carry is not stored, for any provider; a key with stray space around it is stored trimmed")
+    void onlyASendableKeyIsKept() {
+        KvasirKeys.env = name -> null;
+        try {
+            pointAt("http://localhost:11434/v1");
+            for (KvasirProvider provider : KvasirProvider.values()) {
+                KvasirKeys.delete(provider);
+                KvasirKeys.save(provider, "sk-SECRET\u200BKEY".toCharArray());
+                assertThat(KvasirKeys.read(provider)).as("%s: an unsendable key", provider).isNull();
+                KvasirKeys.save(provider, "  sk-pasted\n".toCharArray());
+                assertThat(KvasirKeys.read(provider)).as("%s: trimmed", provider).isEqualTo("sk-pasted".toCharArray());
+                KvasirKeys.save(provider, "sk two words".toCharArray());
+                assertThat(KvasirKeys.read(provider)).as("%s: a refused key does not replace the good one", provider)
+                        .isEqualTo("sk-pasted".toCharArray());
+                KvasirKeys.delete(provider);
+            }
+        } finally {
+            KvasirKeys.env = System::getenv;
+        }
+    }
 }

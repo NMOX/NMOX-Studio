@@ -108,54 +108,93 @@ class OptionsControllersSpeakTest {
     }
 
     /**
+     * A control that sits in an Options panel and holds NO setting: named,
+     * one at a time, each with its reason.
+     *
+     * <p>The first cut of this exemption was by TYPE: every {@code JButton}
+     * and every read-only text component was skipped. That would have let a
+     * fifth panel ship a button that changes a setting, or a "read-only"
+     * field somebody later makes editable, without this gate ever driving
+     * it. So the exemption is a ledger: this panel, this accessible name,
+     * this reason. A push button or a read-only text component that is not
+     * on it FAILS the build, and so does a row that no longer matches a
+     * control (a renamed or removed control must take its row with it).
+     */
+    private record NotASetting(String controller, String accessibleName, String why) {
+    }
+
+    private static final List<NotASetting> NOT_SETTINGS = List.of(
+            new NotASetting("RackOptionsPanelController.java", "Test Connection",
+                    "a command: it asks the typed model server one fixed question and stores nothing. "
+                    + "Pressing it from a gate would open a connection; what it tests is held by "
+                    + "KvasirLocalPanelTest"),
+            new NotASetting("RackOptionsPanelController.java", "Model server check",
+                    "a line the panel writes and the person only reads: the refusal for the address as "
+                    + "typed, or the answer to Test Connection. There is nothing in it to change"));
+
+    private static NotASetting ledgered(String controller, java.awt.Component c) {
+        for (NotASetting row : NOT_SETTINGS) {
+            if (row.controller().equals(controller) && row.accessibleName().equals(name(c))) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    /** What the driver did with a control. */
+    private enum Driven {
+        /** A setting was moved: the fire must follow. */
+        MOVED,
+        /** A setting with nothing else to pick (a one-item combo). */
+        NOTHING_TO_PICK,
+        /** Not a setting this driver may move: a push button, a read-only line. It needs a ledger row. */
+        NOT_A_SETTING
+    }
+
+    /**
      * A control the user can move, and how to move it.
      *
      * <p>These are leaves: a {@code JSpinner} owns an editor that owns a text
      * field, and a {@code JComboBox} owns a button — moving those would be
      * moving the same control twice and calling it two.
      */
-    private static boolean drive(java.awt.Component c) {
+    private static Driven drive(java.awt.Component c) {
         if (c instanceof javax.swing.JComboBox<?> combo) {
             if (combo.getItemCount() < 2) {
-                return false; // nothing to pick that is not already picked
+                return Driven.NOTHING_TO_PICK; // nothing to pick that is not already picked
             }
             combo.setSelectedIndex((combo.getSelectedIndex() + 1) % combo.getItemCount());
-            return true;
+            return Driven.MOVED;
         }
         if (c instanceof javax.swing.JSpinner spinner) {
             Object next = spinner.getModel().getNextValue();
             spinner.setValue(next != null ? next : spinner.getModel().getPreviousValue());
-            return true;
+            return Driven.MOVED;
         }
         if (c instanceof javax.swing.JButton) {
-            // a push button is a command, not a setting: it holds no state a
-            // user can change (nobody can "select" one), and pressing an
-            // arbitrary command from a gate would RUN it. The first one in an
-            // Options panel is the rack's Test Connection, which posts to a
-            // model server. A command that changes a setting changes it
-            // through a control below, and that control is driven
-            return false;
+            // a push button holds no state a user can change (nobody can
+            // "select" one), and pressing an arbitrary command from a gate
+            // would RUN it. It is never pressed here; it must be on the ledger
+            return Driven.NOT_A_SETTING;
         }
         if (c instanceof javax.swing.AbstractButton button) {
             button.setSelected(!button.isSelected());
-            return true;
+            return Driven.MOVED;
         }
         if (c instanceof javax.swing.text.JTextComponent text) {
             if (!text.isEditable()) {
-                // a line the panel writes and the user only reads (the rack's
-                // model server check): there is nothing here to change
-                return false;
+                return Driven.NOT_A_SETTING;
             }
             text.setText(text.getText() + "x");
-            return true;
+            return Driven.MOVED;
         }
-        return false;
+        return Driven.NOT_A_SETTING;
     }
 
     @Test
-    @DisplayName("the driver moves what holds a setting and leaves alone what cannot: a command button, a read-only line")
+    @DisplayName("the driver moves what holds a setting, and never presses a command or writes into a read-only line")
     void theDriverKnowsASettingFromACommand() throws Exception {
-        boolean[] moved = new boolean[5];
+        Driven[] moved = new Driven[5];
         javax.swing.JCheckBox box = new javax.swing.JCheckBox("on");
         javax.swing.JTextField field = new javax.swing.JTextField("a");
         javax.swing.JTextArea readOnly = new javax.swing.JTextArea("said");
@@ -170,15 +209,36 @@ class OptionsControllersSpeakTest {
             moved[3] = drive(command);
             moved[4] = drive(new javax.swing.JToggleButton("t"));
         });
-        assertThat(moved[0]).as("a checkbox holds a setting").isTrue();
+        assertThat(moved[0]).as("a checkbox holds a setting").isEqualTo(Driven.MOVED);
         assertThat(box.isSelected()).isTrue();
-        assertThat(moved[1]).as("an editable field holds a setting").isTrue();
+        assertThat(moved[1]).as("an editable field holds a setting").isEqualTo(Driven.MOVED);
         assertThat(field.getText()).isEqualTo("ax");
-        assertThat(moved[2]).as("a read-only line is not the user's to change").isFalse();
+        assertThat(moved[2]).as("a read-only line is not the user's to change").isEqualTo(Driven.NOT_A_SETTING);
         assertThat(readOnly.getText()).isEqualTo("said");
-        assertThat(moved[3]).as("a command is not a setting").isFalse();
+        assertThat(moved[3]).as("a command is not a setting").isEqualTo(Driven.NOT_A_SETTING);
         assertThat(pressed[0]).as("and the gate never runs one").isZero();
-        assertThat(moved[4]).as("a toggle button holds a setting").isTrue();
+        assertThat(moved[4]).as("a toggle button holds a setting").isEqualTo(Driven.MOVED);
+    }
+
+    @Test
+    @DisplayName("the exemption is by NAME: the ledger matches its panel and accessible name exactly, and nothing else of the same type")
+    void theLedgerIsByNameNotByType() throws Exception {
+        javax.swing.JButton ledgered = new javax.swing.JButton("Test Connection");
+        javax.swing.JButton another = new javax.swing.JButton("Reset Everything");
+        javax.swing.JTextArea check = new javax.swing.JTextArea();
+        javax.swing.JTextArea otherLine = new javax.swing.JTextArea();
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            check.getAccessibleContext().setAccessibleName("Model server check");
+            otherLine.getAccessibleContext().setAccessibleName("Some other line");
+        });
+        assertThat(ledgered("RackOptionsPanelController.java", ledgered)).isNotNull();
+        assertThat(ledgered("RackOptionsPanelController.java", check)).isNotNull();
+        assertThat(ledgered("RackOptionsPanelController.java", another))
+                .as("another button in the same panel is not excused").isNull();
+        assertThat(ledgered("RackOptionsPanelController.java", otherLine)).isNull();
+        assertThat(ledgered("SomeOtherPanelController.java", ledgered))
+                .as("the same name in another panel is not excused").isNull();
+        assertThat(NOT_SETTINGS).allSatisfy(row -> assertThat(row.why()).as(row.accessibleName()).isNotBlank());
     }
 
     /** Every control a user can move, without descending into a control's own parts. */
@@ -205,8 +265,11 @@ class OptionsControllersSpeakTest {
         // not the mechanism). This drives the real controller, through the
         // real panel it hands the dialog, and listens the way the dialog does.
         List<String> silent = new ArrayList<>();
+        List<String> unexplained = new ArrayList<>();
+        List<NotASetting> rowsMet = new ArrayList<>();
         int moved = 0;
         for (Path p : controllers()) {
+            String file = p.getFileName().toString();
             Class<?> type = Class.forName(className(p));
             OptionsPanelController controller =
                     (OptionsPanelController) type.getDeclaredConstructor().newInstance();
@@ -226,19 +289,29 @@ class OptionsControllersSpeakTest {
             assertThat(found).as("%s builds a panel with no controls at all",
                     p.getFileName()).isNotEmpty();
             for (java.awt.Component c : found) {
+                // the index distinguishes controls that carry no name of
+                // their own, which is how three identical token fields
+                // would otherwise read as one complaint said three times
+                String described = file + " · #" + found.indexOf(c) + " "
+                        + c.getClass().getSimpleName() + " " + name(c);
+                NotASetting row = ledgered(file, c);
+                if (row != null) {
+                    rowsMet.add(row);
+                    continue; // named, with its reason: not driven, never pressed
+                }
                 int before = fires.get();
-                boolean[] driven = new boolean[1];
+                Driven[] driven = new Driven[1];
                 javax.swing.SwingUtilities.invokeAndWait(() -> driven[0] = drive(c));
-                if (!driven[0]) {
+                if (driven[0] == Driven.NOT_A_SETTING) {
+                    unexplained.add(described);
+                    continue;
+                }
+                if (driven[0] != Driven.MOVED) {
                     continue;
                 }
                 moved++;
                 if (fires.get() == before) {
-                    // the index distinguishes controls that carry no name of
-                    // their own, which is how three identical token fields
-                    // would otherwise read as one complaint said three times
-                    silent.add(p.getFileName() + " · #" + found.indexOf(c) + " "
-                            + c.getClass().getSimpleName() + " " + name(c));
+                    silent.add(described);
                 }
             }
         }
@@ -250,6 +323,16 @@ class OptionsControllersSpeakTest {
                 .as("moving these told the dialog nothing, so Apply stays grey for "
                         + "a user who changed only that")
                 .isEmpty();
+        assertThat(unexplained)
+                .as("these are in an Options panel and this gate cannot move them (a push button, "
+                        + "a read-only text). If one changes a setting, make it speak through a control "
+                        + "the gate drives; if it holds none, add it to NOT_SETTINGS by panel and "
+                        + "accessible name, with the reason")
+                .isEmpty();
+        assertThat(rowsMet)
+                .as("every ledger row names a control that is really there: a row left behind by a "
+                        + "renamed or removed control excuses nothing and must go")
+                .containsExactlyInAnyOrderElementsOf(NOT_SETTINGS);
     }
 
     /** Whatever names a control for a human — the accessible name, else its text. */

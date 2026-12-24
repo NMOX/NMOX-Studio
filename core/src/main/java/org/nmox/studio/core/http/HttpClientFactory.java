@@ -1,7 +1,13 @@
 package org.nmox.studio.core.http;
 
+import java.io.IOException;
+import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.SocketAddress;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * The IDE's one HTTP connection pool. Every subsystem that speaks HTTP
@@ -40,12 +46,67 @@ public final class HttpClientFactory {
         return Unredirected.CLIENT;
     }
 
+    /**
+     * {@link #unredirected()} that asks NO proxy selector: the connection
+     * is made to the address in the request and to nothing else. For a
+     * request to THIS MACHINE (a literal loopback address).
+     *
+     * <p>A client built without {@code proxy(...)} hands every request to
+     * the JVM's default {@link ProxySelector}, and the platform installs
+     * its own there at boot. Measured 2026-12-23 against a recording
+     * selector: a plain-http POST to {@code 127.0.0.1} went to the PROXY,
+     * body and {@code Authorization} header and all, and the server it was
+     * addressed to saw nothing. The platform's selector exempts
+     * {@code localhost} and {@code 127.0.0.1} by name and nothing else:
+     * {@code [::1]}, {@code 127.0.0.2} and the mapped form all go to a
+     * configured proxy. "Plain http is accepted only for this machine"
+     * means nothing if the bytes are then handed to another machine to
+     * deliver, so a loopback request never consults a selector at all.
+     */
+    public static HttpClient unredirectedDirect() {
+        return Direct.CLIENT;
+    }
+
+    /**
+     * The JVM's default selector, asked at REQUEST time. A client built
+     * with no {@code proxy(...)} captures whichever selector is the default
+     * when the client is BUILT; the platform installs its own during boot,
+     * and a client built a moment earlier would never hear of it. Asking
+     * late costs one static read per request.
+     */
+    private static final ProxySelector DEFAULT_AT_REQUEST = new ProxySelector() {
+        @Override
+        public List<Proxy> select(URI uri) {
+            ProxySelector now = ProxySelector.getDefault();
+            return now == null ? List.of(Proxy.NO_PROXY) : now.select(uri);
+        }
+
+        @Override
+        public void connectFailed(URI uri, SocketAddress address, IOException failure) {
+            ProxySelector now = ProxySelector.getDefault();
+            if (now != null) {
+                now.connectFailed(uri, address, failure);
+            }
+        }
+    };
+
     /** Lazy holder: no second pool, no second selector thread, at class load. */
     private static final class Unredirected {
 
         static final HttpClient CLIENT = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NEVER)
+                .proxy(DEFAULT_AT_REQUEST)
+                .build();
+    }
+
+    /** Lazy holder for the client that asks no selector. */
+    private static final class Direct {
+
+        static final HttpClient CLIENT = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .proxy(HttpClient.Builder.NO_PROXY)
                 .build();
     }
 }

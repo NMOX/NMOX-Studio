@@ -244,15 +244,46 @@ class KvasirLocalWireTest {
     @DisplayName("AN EMPTY ANSWER IS AN ERROR: 200 with blank content, with no choices, or with nothing but thinking")
     void emptyAnswerIsAnError() {
         configure("llama3.2");
-        for (String empty : List.of(chat(""), chat("  \n "), chat("<think>hmm</think>"),
+        for (String empty : List.of(chat(""), chat("  \n "),
                 new JSONObject().put("choices", new JSONArray()).toString())) {
             answer = empty;
             assertThatThrownBy(() -> client.converse(question(), "llama3.2", null)).as(empty)
                     .isInstanceOf(IOException.class).hasMessage("KVASIR returned no explanation.");
         }
+        answer = chat("<think>hmm</think>");
+        assertThatThrownBy(() -> client.converse(question(), "llama3.2", null))
+                .as("nothing but thinking says so").isInstanceOf(IOException.class)
+                .hasMessageStartingWith("The model spent its whole answer thinking and never answered.");
         answer = "";
         assertThatThrownBy(() -> client.converse(question(), "llama3.2", null))
                 .as("no body at all").isInstanceOf(IOException.class).hasMessageContaining("JSON");
+    }
+
+    @Test
+    @DisplayName("AN ERROR IN A 200 IS STILL THE SERVER'S REFUSAL: one path for its words, capped, on one line, the key taken out")
+    void anErrorInA200IsCappedAndKeyFree() throws IOException {
+        configure("llama3.2");
+        String echoed = "invalid credentials: Bearer sk-SECRET-KEY\\n" + "x".repeat(1200);
+        for (int code : new int[]{200, 201, 401, 500}) {
+            for (String body : List.of("{\"error\":\"" + echoed + "\"}", "{\"error\":{\"message\":\"" + echoed + "\"}}")) {
+                status = code;
+                answer = body;
+                assertThatThrownBy(() -> client.converse(question(), "llama3.2", "sk-SECRET-KEY".toCharArray()))
+                        .as("HTTP %d %s", code, body.substring(0, 20)).isInstanceOf(IOException.class)
+                        .satisfies(e -> {
+                            assertThat(e.getMessage()).doesNotContain("sk-SECRET-KEY").doesNotContain("\n");
+                            assertThat(e.getMessage().length()).as(e.getMessage()).isLessThan(700);
+                        });
+            }
+        }
+        status = 200;
+        answer = "{\"error\":\"model is loading\"}";
+        assertThatThrownBy(() -> client.converse(question(), "llama3.2", null))
+                .isInstanceOf(IOException.class)
+                .hasMessage("The server at " + where() + " answered HTTP 200. The server said: model is loading");
+        answer = "{\"error\":null,\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}";
+        assertThat(client.converse(question(), "llama3.2", null))
+                .as("a null error beside an answer is an answer").isEqualTo("ok");
     }
 
     @Test

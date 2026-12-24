@@ -5,7 +5,7 @@
 <!-- /languages -->
 
 KVASIR is a rack device that reads your last failed run and asks your
-AI — Claude, ChatGPT or Gemini — what went wrong. It's AI assistance through the rack's
+AI — Claude, ChatGPT, Gemini or a model server of your own — what went wrong. It's AI assistance through the rack's
 metaphor: one button, a clear consent gate, and an honest LCD — no
 project files or secrets are sent, only the bounded failure context.
 

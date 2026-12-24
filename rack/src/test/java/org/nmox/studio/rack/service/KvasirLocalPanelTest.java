@@ -202,6 +202,39 @@ class KvasirLocalPanelTest {
     }
 
     @Test
+    @DisplayName("LOAD shows what is stored NOW and is not an edit; typing is an edit; a load or a save ends it")
+    void loadShowsTheStoreAndIsNotAnEdit() throws Exception {
+        assertThat(KvasirLocal.save("https://gateway.example.com/v1", "corp-model", "big")).isEmpty();
+        KvasirLocalPanel panel = onEdt(KvasirLocalPanel::new);
+        List<String> told = new ArrayList<>();
+        edt(() -> panel.setOnChange(() -> told.add("changed")));
+        assertThat(onEdt(panel::isEdited)).as("a panel just built shows the store").isFalse();
+        assertThat(onEdt(panel::typedAuthority)).isEqualTo("gateway.example.com:443");
+
+        // the address is changed somewhere else while this panel exists
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        assertThat(onEdt(panel::typedAuthority)).as("the panel still shows what it was built with")
+                .isEqualTo("gateway.example.com:443");
+        edt(panel::load);
+        assertThat(onEdt(panel::typedAuthority)).as("load shows the store").isEqualTo("localhost:11434");
+        assertThat(onEdt(panel::statusText)).isEqualTo("KVASIR will post to http://localhost:11434/v1/chat/completions");
+        assertThat(onEdt(panel::isEdited)).isFalse();
+        assertThat(told).as("showing the store is not the person changing it").isEmpty();
+
+        edt(() -> panel.type("http://localhost:1234/v1", "llama3.2", ""));
+        assertThat(onEdt(panel::isEdited)).isTrue();
+        assertThat(told).isNotEmpty();
+        edt(panel::load);
+        assertThat(onEdt(panel::isEdited)).as("load discards what was typed").isFalse();
+        assertThat(onEdt(panel::typedAuthority)).isEqualTo("localhost:11434");
+
+        edt(() -> panel.type("http://localhost:1234/v1/", "qwen", ""));
+        assertThat(onEdt(panel::save)).isTrue();
+        assertThat(onEdt(panel::isEdited)).as("what was saved is what is stored").isFalse();
+        assertThat(KvasirLocal.url()).isEqualTo("http://localhost:1234/v1");
+    }
+
+    @Test
     @DisplayName("NEWEST WINS: an answer about an address the user has since changed is dropped, not shown under the new one")
     void aStaleAnswerIsDropped() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);

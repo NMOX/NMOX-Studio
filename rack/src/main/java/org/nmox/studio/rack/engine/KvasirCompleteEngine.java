@@ -37,6 +37,14 @@ public final class KvasirCompleteEngine {
 
     /** Asks for the insertion at the caret; {@code lineBeforeCaret} lets an echoed prefix be trimmed. */
     public Proposal propose(CompletionRequest r, String lineBeforeCaret, String model) {
+        // one reading of the provider and the address for the key, the
+        // consent and the send alike (KvasirPin)
+        try (KvasirPin pin = KvasirPin.open()) {
+            return proposePinned(r, lineBeforeCaret, model);
+        }
+    }
+
+    private Proposal proposePinned(CompletionRequest r, String lineBeforeCaret, String model) {
         char[] key = keySource.get();
         try {
             java.util.Optional<String> setup = client.setupRefusal(key);

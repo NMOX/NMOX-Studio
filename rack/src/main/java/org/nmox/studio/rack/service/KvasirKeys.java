@@ -112,33 +112,84 @@ public final class KvasirKeys {
 
     /** Stores one provider's key. A null or empty value deletes it. */
     public static void save(KvasirProvider provider, char[] apiKey) {
-        if (apiKey == null || apiKey.length == 0) {
-            delete(provider);
+        if (provider == KvasirProvider.LOCAL) {
+            saveLocalFor(KvasirLocal.authority(), apiKey);
             return;
         }
-        if (provider == KvasirProvider.LOCAL) {
-            // the key is bound to the server it is being saved for, BEFORE
-            // it is stored. With no valid address there is no server to
-            // bind it to, and a key that belongs to nowhere is not kept:
-            // it could only ever be sent somewhere it was not typed for.
-            String server = KvasirLocal.authority();
-            if (server.isEmpty()) {
+        synchronized (LOCK) {
+            if (apiKey == null || apiKey.length == 0) {
+                delete(provider);
                 return;
             }
-            KvasirLocal.bindKeyTo(server);
+            char[] sendable = sendable(apiKey);
+            if (sendable == null) {
+                return;
+            }
+            store(provider, sendable);
         }
+    }
+
+    /**
+     * Stores the user's own model server's key FOR ONE {@code host:port},
+     * the one the person was looking at when they pressed OK: the caller
+     * captures it then and hands it over, because this runs later, off the
+     * paint thread, and the stored address may have moved on by then.
+     *
+     * <p>In this order, under the one lock every read takes: the old
+     * binding is REMOVED, the key is written, and only then is it bound to
+     * the new server. A write that fails half-way leaves a key bound to
+     * nobody (it is sent nowhere), never the old server's key bound to the
+     * new server. With no server to bind it to, nothing is kept: a key that
+     * belongs to nowhere could only ever be sent somewhere it was not typed
+     * for.
+     */
+    public static void saveLocalFor(String authority, char[] apiKey) {
+        synchronized (LOCK) {
+            if (apiKey == null || apiKey.length == 0) {
+                delete(KvasirProvider.LOCAL);
+                return;
+            }
+            char[] sendable = sendable(apiKey);
+            if (authority == null || authority.isEmpty() || sendable == null) {
+                return;
+            }
+            KvasirLocal.bindKeyTo("");
+            store(KvasirProvider.LOCAL, sendable);
+            KvasirLocal.bindKeyTo(authority);
+        }
+    }
+
+    /**
+     * The key as it is kept: trimmed. Null for one no HTTP header can carry
+     * ({@link KvasirLocal#keyRefusal}); the KEY… dialog says so before OK,
+     * and such a key is not stored, because it could never be sent.
+     */
+    private static char[] sendable(char[] apiKey) {
+        String trimmed = KvasirLocal.sendableKey(apiKey);
+        return trimmed == null || trimmed.isEmpty() ? null : trimmed.toCharArray();
+    }
+
+    private static void store(KvasirProvider provider, char[] key) {
         String name = provider.keyringName();
         if (keyringUsable) {
             try {
-                Keyring.save(name, apiKey.clone(), description(provider));
+                Keyring.save(name, key.clone(), description(provider));
                 MEMORY.remove(name);
                 return;
             } catch (Throwable t) {
                 degrade(t);
             }
         }
-        MEMORY.put(name, apiKey.clone());
+        MEMORY.put(name, key.clone());
     }
+
+    /**
+     * One lock for every save, read and delete. The own-model key is two
+     * things kept in two places (the key in the keychain, the server it
+     * belongs to in a preference), and a read between a save's two writes
+     * would pair one server's key with the other server's name.
+     */
+    private static final Object LOCK = new Object();
 
     /**
      * One provider's key: the keychain (or in-memory fallback) if one was
@@ -150,7 +201,9 @@ public final class KvasirKeys {
         if (provider == KvasirProvider.LOCAL) {
             return readLocalFor(KvasirLocal.authority());
         }
-        return readStored(provider);
+        synchronized (LOCK) {
+            return readStored(provider);
+        }
     }
 
     /**
@@ -162,10 +215,12 @@ public final class KvasirKeys {
      * address as stored.
      */
     public static char[] readLocalFor(String authority) {
-        if (!KvasirLocal.keyIsFor(authority)) {
-            return null;
+        synchronized (LOCK) {
+            if (!KvasirLocal.keyIsFor(authority)) {
+                return null;
+            }
+            return readStored(KvasirProvider.LOCAL);
         }
-        return readStored(KvasirProvider.LOCAL);
     }
 
     private static char[] readStored(KvasirProvider provider) {
@@ -224,6 +279,12 @@ public final class KvasirKeys {
 
     /** Removes one provider's stored key, if any. Its env fallbacks are untouched. */
     public static void delete(KvasirProvider provider) {
+        synchronized (LOCK) {
+            deleteLocked(provider);
+        }
+    }
+
+    private static void deleteLocked(KvasirProvider provider) {
         if (provider == KvasirProvider.LOCAL) {
             KvasirLocal.bindKeyTo("");
         }

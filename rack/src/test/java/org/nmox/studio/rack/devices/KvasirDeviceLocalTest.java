@@ -34,12 +34,14 @@ class KvasirDeviceLocalTest {
         final List<String> bodies = new ArrayList<>();
         final List<String> keys = new ArrayList<>();
         IOException toThrow;
+        Runnable whileAnswering = () -> { };
 
         @Override
         public String post(String url, String jsonBody, char[] apiKey) throws IOException {
             urls.add(url);
             bodies.add(jsonBody);
             keys.add(apiKey == null ? null : new String(apiKey));
+            whileAnswering.run();
             if (toThrow != null) {
                 throw toThrow;
             }
@@ -97,8 +99,226 @@ class KvasirDeviceLocalTest {
         assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
         KvasirLocalFixture.storeRawAddress("http://models.example.com/v1");
         Spy spy = new Spy();
-        assertThat(wired(spy, "sk-SECRET".toCharArray()).consult(true)).isEqualTo(KvasirDevice.NO_SERVER);
+        assertThat(wired(spy, "sk-SECRET".toCharArray()).consult(true)).isEqualTo(KvasirDevice.ADDRESS_REFUSED);
         assertThat(spy.urls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("THE LCD SAYS THE TRUE SHORT REASON, and VIEW holds the whole sentence: no server, a refused address and a missing model name are three different lines")
+    void theLcdSaysWhichThingIsMissing() {
+        Spy spy = new Spy();
+        KvasirDevice none = wired(spy, null);
+        assertThat(none.consult(true)).isEqualTo("NO MODEL SERVER SET — PRESS KEY… TO NAME ONE");
+        assertThat(none.lastRefusalForTest()).isEqualTo(KvasirLocal.notReady().orElseThrow());
+
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        KvasirLocalFixture.storeRawAddress("http://models.example.com/v1");
+        KvasirDevice refused = wired(spy, null);
+        assertThat(refused.consult(true))
+                .as("a server IS set; saying none is was untrue").isEqualTo("MODEL SERVER ADDRESS REFUSED — VIEW SAYS WHY");
+        assertThat(refused.lastRefusalForTest()).contains("models.example.com")
+                .isEqualTo(KvasirLocal.notReady().orElseThrow());
+
+        KvasirLocalFixture.storeRawAddress("http://localhost:11434/v1");
+        KvasirLocalFixture.blankTheModelName();
+        KvasirDevice unnamed = wired(spy, null);
+        assertThat(unnamed.consult(true)).isEqualTo("NO MODEL NAMED — PRESS KEY… TO NAME ONE");
+        assertThat(unnamed.lastRefusalForTest()).isEqualTo(KvasirLocal.notReady().orElseThrow());
+        assertThat(spy.urls).as("none of the three posted anything").isEmpty();
+
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        assertThat(unnamed.consult(true)).contains("The port is taken.");
+        assertThat(unnamed.lastRefusalForTest()).as("an answer ends the refusal").isNull();
+    }
+
+    @Test
+    @DisplayName("a stored key no header can carry: its own LCD line, the sentence for VIEW, nothing posted, and the key in neither")
+    void anUnsendableKeyHasItsOwnLine() {
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Spy spy = new Spy();
+        KvasirDevice device = wired(spy, "sk-SECRET\u200BKEY".toCharArray());
+        String status = device.consult(true);
+        assertThat(status).isEqualTo("THE STORED KEY CANNOT BE SENT — PRESS KEY… TO RETYPE IT");
+        assertThat(device.lastRefusalForTest()).isEqualTo(KvasirLocal.keyUnsendable()).doesNotContain("sk-SECRET");
+        assertThat(spy.urls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a failure longer than the LCD is kept whole for VIEW")
+    void aFailureIsKeptWholeForView() {
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Spy spy = new Spy();
+        String sentence = "The server at localhost:11434 answered 404 (not found) when asked for the model llama3.2. "
+                + "Check the model name, and that the address ends where the API of the server begins, usually /v1.";
+        spy.toThrow = new IOException(sentence);
+        KvasirDevice device = wired(spy, null);
+        assertThat(device.consult(true).replace('\n', ' ')).isEqualTo(sentence);
+        assertThat(device.lastRefusalForTest()).isEqualTo(sentence);
+    }
+
+    @Test
+    @DisplayName("an answer from a server that is no longer the one stored says so on the LCD, and the full text carries both")
+    void anAnswerFromTheFormerServerSaysSo() {
+        assertThat(KvasirLocal.save("https://gateway.example.com/v1", "corp-model", "")).isEmpty();
+        Spy spy = new Spy();
+        // the address is changed while the model is answering
+        spy.whileAnswering = () ->
+                assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        KvasirDevice device = wired(spy, null);
+        String status = device.consult(true);
+
+        String note = "This answer came from the server at gateway.example.com:443, the address in force when "
+                + "the question was asked. The address has been changed since.";
+        assertThat(spy.urls).containsExactly("https://gateway.example.com/v1/chat/completions");
+        assertThat(status.replace('\n', ' ')).isEqualTo(note);
+        var history = device.lastConversationForTest().history();
+        assertThat(history.get(history.size() - 1).text())
+                .as("VIEW opens the conversation, so the note is there too")
+                .startsWith("The port is taken. Stop the other server.").endsWith(note);
+    }
+
+    // ---- stop, and the key lane ---------------------------------------------
+
+    /** A transport that waits, as a model that is still loading does, until it is stopped. */
+    private static final class Waiting implements KvasirClient.Transport {
+
+        final java.util.concurrent.atomic.AtomicInteger posts = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger stops = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch stopped = new java.util.concurrent.CountDownLatch(1);
+
+        @Override
+        public String post(String url, String jsonBody, char[] apiKey) throws IOException {
+            posts.incrementAndGet();
+            entered.countDown();
+            try {
+                if (!stopped.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IOException("the test never stopped this ask");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IOException("Stopped. The connection to localhost:11434 was closed.");
+        }
+
+        @Override
+        public void stop() {
+            stops.incrementAndGet();
+            stopped.countDown();
+        }
+    }
+
+    private static KvasirDevice wired(Waiting transport) {
+        KvasirProvider.remember(KvasirProvider.LOCAL);
+        KvasirDevice device = new KvasirDevice();
+        device.client = new KvasirClient(transport, () -> KvasirProvider.LOCAL);
+        device.failureSource = () -> Optional.of(
+                new FailureContext("VERITAS", "npm test", 1, List.of("FAIL"), "app", 100));
+        device.keySource = () -> null;
+        device.consentCheck = () -> true;
+        return device;
+    }
+
+    private static String lcdWhen(KvasirDevice device, java.util.function.Predicate<String> wanted) throws Exception {
+        String[] shown = new String[1];
+        for (int i = 0; i < 200; i++) {
+            javax.swing.SwingUtilities.invokeAndWait(() -> shown[0] = device.verdictText());
+            if (wanted.test(shown[0])) {
+                return shown[0];
+            }
+            Thread.sleep(50);
+        }
+        return shown[0];
+    }
+
+    @Test
+    @DisplayName("A SECOND PRESS OF EXPLAIN STOPS THE ASK: it does not start another, the transport is told to stop, the LCD says so, and the lane is free for the next press")
+    void aSecondPressOfExplainStopsTheAsk() throws Exception {
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Waiting transport = new Waiting();
+        KvasirDevice device = wired(transport);
+
+        javax.swing.SwingUtilities.invokeAndWait(device::pressExplain);
+        assertThat(transport.entered.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(lcdWhen(device, text -> text.contains("CONSULTING")))
+                .as("while it waits, the LCD says how to stop").contains("EXPLAIN AGAIN TO STOP");
+        assertThat(transport.stops.get()).isZero();
+
+        javax.swing.SwingUtilities.invokeAndWait(device::pressExplain);
+
+        assertThat(transport.stops.get()).as("the second press stopped the running ask").isEqualTo(1);
+        assertThat(lcdWhen(device, text -> text.contains("Stopped.")).replace('\n', ' '))
+                .contains("Stopped. The connection to localhost:11434 was closed.");
+        assertThat(transport.posts.get()).as("and did not start a second one").isEqualTo(1);
+
+        // the lane is free: the next press is a new ask
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        javax.swing.SwingUtilities.invokeAndWait(device::pressExplain);
+        for (int i = 0; i < 200 && transport.posts.get() < 2; i++) {
+            Thread.sleep(50);
+        }
+        assertThat(transport.posts.get()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("THE KEY SAVE NEVER WAITS BEHIND AN ASK: a key stored while a model is still answering is stored at once, for the server it was typed for")
+    void aKeySaveDoesNotWaitBehindARunningAsk() throws Exception {
+        org.nmox.studio.rack.service.KvasirKeysFixture.inMemoryOnly(); // never the OS keychain
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        Waiting transport = new Waiting();
+        KvasirDevice device = wired(transport);
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(device::pressExplain);
+            assertThat(transport.entered.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+            // typed for the gateway and OK pressed; the stored address is another server by now
+            var saving = device.storeKey(KvasirProvider.LOCAL, "sk-typed-now".toCharArray(), false,
+                    "gateway.example.com:443");
+            assertThat(saving.waitFinished(10_000)).as("stored while the ask is still running").isTrue();
+            assertThat(transport.stops.get()).as("the ask is still waiting").isZero();
+            assertThat(org.nmox.studio.rack.service.KvasirKeys.readLocalFor("gateway.example.com:443"))
+                    .isEqualTo("sk-typed-now".toCharArray());
+            assertThat(org.nmox.studio.rack.service.KvasirKeys.readLocalFor("localhost:11434"))
+                    .as("the server stored when the save ran is not the one the key was typed for").isNull();
+        } finally {
+            device.stopNow();
+            org.nmox.studio.rack.service.KvasirKeys.delete(KvasirProvider.LOCAL);
+        }
+    }
+
+    @Test
+    @DisplayName("THE KEY… FIELD IS ONE FIELD FOR FOUR PROVIDERS: picking another provider clears what was typed and the forget tick; an unsendable key says why and holds OK")
+    void theKeyFieldDoesNotFollowTheProvider() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            KvasirProvider.remember(KvasirProvider.ANTHROPIC);
+            KvasirDevice.KeyForm form = new KvasirDevice.KeyForm();
+            int[] told = {0};
+            form.onValidity = () -> told[0]++;
+            assertThat(form.chosen()).isEqualTo(KvasirProvider.ANTHROPIC);
+            form.field.setText("sk-ant-typed-for-claude");
+            form.forget.setSelected(true);
+
+            form.provider.setSelectedIndex(KvasirProvider.OPENAI.ordinal());
+
+            assertThat(form.field.getPassword())
+                    .as("a key typed for Claude is not offered to ChatGPT").isEmpty();
+            assertThat(form.forget.isSelected()).isFalse();
+            assertThat(form.valid()).isTrue();
+
+            form.field.setText("sk-SECRET\u200BKEY");
+            assertThat(form.valid()).as("OK waits").isFalse();
+            assertThat(form.keyCheck.getText()).isEqualTo(KvasirLocal.keyUnsendable()).doesNotContain("sk-SECRET");
+            assertThat(form.keyCheck.getAccessibleContext().getAccessibleName()).isEqualTo("API key check");
+            form.field.setText("sk-fine");
+            assertThat(form.valid()).isTrue();
+            assertThat(form.keyCheck.getText()).isEmpty();
+            assertThat(told[0]).as("the dialog was told each time").isGreaterThanOrEqualTo(3);
+
+            // the own-model provider with no model named: OK waits for that too
+            form.provider.setSelectedIndex(KvasirProvider.LOCAL.ordinal());
+            assertThat(form.field.getPassword()).isEmpty();
+            assertThat(form.valid()).isFalse();
+        });
     }
 
     @Test

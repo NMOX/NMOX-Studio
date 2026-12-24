@@ -34,7 +34,7 @@ includes its own Java runtime, so there's nothing else to install
 | Download | 207 to 293 MB by platform; 600 MB installed on macOS |
 | Memory, idle | 480 to 590 MB |
 | Network without being asked | Two GitHub requests for updates, each with an off switch |
-| AI | Off until you add your own key for Claude, ChatGPT or Gemini |
+| AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a model server of your own |
 | A folder you cloned | None of its code runs until you trust it |
 | Licence | Apache-2.0, no paid tier |
 
@@ -80,8 +80,10 @@ Task Board, the source-aware Browser and a Tests window.
 **AI you switch on, with your own key.** KVASIR explains a failed run,
 answers questions about a selection, proposes an edit as a before and
 after you approve, and drafts a commit message from your staged diff.
-It is off until you add a key for Claude, ChatGPT or Gemini. Each kind
-of content asks its own consent and names what leaves the machine.
+It is off until you add a key for Claude, ChatGPT or Gemini, or name a
+model server of your own (Ollama, LM Studio, any OpenAI-compatible one).
+Each kind of content asks its own consent and names what leaves the
+machine.
 
 **Your VS Code habits come along.** ⇧⌘P, ⇧⌘E, ⇧⌘X, ⌃\` and ⌘D do what
 your hands expect, F5 starts or continues, and the **VS Code** keymap

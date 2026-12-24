@@ -244,8 +244,8 @@ class KvasirLocalTest {
     @Test
     @DisplayName("an empty answer is an error, never an empty string: blank, null, all thinking, no choices")
     void anEmptyAnswerIsAnError() {
-        for (String empty : List.of(chat(""), chat("   "), chat("<think>only thinking</think>"),
-                chat("<think>never closed"), new JSONObject().put("choices", new org.json.JSONArray()).toString(),
+        for (String empty : List.of(chat(""), chat("   "),
+                new JSONObject().put("choices", new org.json.JSONArray()).toString(),
                 new JSONObject().toString(),
                 "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null}}]}")) {
             assertThatThrownBy(() -> LOCAL.parse(empty)).as(empty)
@@ -253,6 +253,64 @@ class KvasirLocalTest {
         }
         assertThatThrownBy(() -> LOCAL.parse("<html>502 Bad Gateway</html>"))
                 .isInstanceOf(IOException.class).hasMessageContaining("JSON");
+    }
+
+    private static final String THINKING_ONLY = "The model spent its whole answer thinking and never answered. "
+            + "Raise its token limit on the server, or name a model that answers directly.";
+
+    @Test
+    @DisplayName("ALL THINKING SAYS SO: a block never closed, a block with nothing after it, or reasoning in its own field, says why there is no answer and what to change")
+    void allThinkingSaysWhy() {
+        for (String thought : List.of(
+                chat("<think>I was cut off at max_tokens"),
+                chat("<think>only thinking</think>"),
+                chat("<THINK>shouting, and never closed"),
+                chat("\n\n<think>a</think>\n<think>b</think>\n"),
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"thinking\"}}]}",
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"  \",\"reasoning\":\"thinking\"}}]}")) {
+            assertThatThrownBy(() -> LOCAL.parse(thought)).as(thought)
+                    .isInstanceOf(IOException.class).hasMessage(THINKING_ONLY);
+        }
+        // DECIDED: an answer that merely begins with the literal tag and never
+        // closes it cannot be told from a thought cut short, and is read as one
+        assertThatThrownBy(() -> LOCAL.parse(chat("<think> is the tag DeepSeek uses for its reasoning")))
+                .isInstanceOf(IOException.class).hasMessage(THINKING_ONLY);
+    }
+
+    @Test
+    @DisplayName("every LEADING think block is dropped, in any letter case; one in the middle of an answer, or nested, is left as written")
+    void thinkBlocks() throws IOException {
+        assertThat(LOCAL.parse(chat("<THINK>x</THINK>answer"))).isEqualTo("answer");
+        assertThat(LOCAL.parse(chat("<Think>x</tHINK>\n\nanswer"))).isEqualTo("answer");
+        assertThat(LOCAL.parse(chat("<think>a</think><think>b</think>answer")))
+                .as("a second leading block is thinking too").isEqualTo("answer");
+        assertThat(LOCAL.parse(chat("<think>a</think>\n \n<THINK>b</THINK>\n\nanswer"))).isEqualTo("answer");
+        assertThat(LOCAL.parse(chat("Sure. <think>a</think>answer")))
+                .as("not leading: left alone").isEqualTo("Sure. <think>a</think>answer");
+        assertThat(LOCAL.parse(chat("<think>a<think>b</think>c</think>answer")))
+                .as("nested: the first close ends the block, the rest is the answer as written")
+                .isEqualTo("c</think>answer");
+        assertThat(LOCAL.parse(chat("<think> is the tag; close it with </think> and the answer follows")))
+                .isEqualTo("and the answer follows");
+        assertThat(LOCAL.parse("{\"error\":null,\"choices\":[{\"message\":{\"content\":\"ok\"}}]}"))
+                .as("a null error is no error").isEqualTo("ok");
+        assertThat(LOCAL.parse("{\"choices\":[{\"message\":{\"content\":\"answer\",\"reasoning_content\":\"t\"}}]}"))
+                .as("reasoning beside a real answer changes nothing").isEqualTo("answer");
+    }
+
+    @Test
+    @DisplayName("a server's error handed up by any transport is capped and on one line, whatever the status was")
+    void aParsedErrorIsCapped() {
+        String long1200 = "x".repeat(1200);
+        for (String body : List.of("{\"error\":\"boom\\n" + long1200 + "\"}",
+                "{\"error\":{\"message\":\"boom\\n" + long1200 + "\"}}")) {
+            assertThatThrownBy(() -> LOCAL.parse(body)).isInstanceOf(IOException.class)
+                    .satisfies(e -> {
+                        assertThat(e.getMessage()).startsWith("KVASIR error: boom x").doesNotContain("\n");
+                        assertThat(e.getMessage().length())
+                                .isLessThanOrEqualTo("KVASIR error: ".length() + KvasirLocal.MAX_SAID_CHARS + 1);
+                    });
+        }
     }
 
     @Test
@@ -383,9 +441,123 @@ class KvasirLocalTest {
     }
 
     @Test
-    @DisplayName("the timeouts are named, bounded, and longer than the hosted 30 seconds")
+    @DisplayName("the timeouts are named and total: five minutes for an ask, thirty seconds for Test Connection")
     void timeouts() {
         assertThat(KvasirLocal.TIMEOUT_SECONDS).isEqualTo(300);
-        assertThat(KvasirLocal.TEST_TIMEOUT_SECONDS).isBetween(30, KvasirLocal.TIMEOUT_SECONDS);
+        assertThat(KvasirLocal.TEST_TIMEOUT_SECONDS).isEqualTo(30);
+    }
+
+    @Test
+    @DisplayName("what is missing, as a kind: nothing set, an address the law refuses, no model named, ready")
+    void setupKinds() {
+        assertThat(KvasirLocal.setup()).isEqualTo(KvasirLocal.Setup.NOT_SET);
+        assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+        assertThat(KvasirLocal.setup()).isEqualTo(KvasirLocal.Setup.READY);
+        assertThat(KvasirLocal.notReady()).isEmpty();
+        KvasirLocal.storeRawForTest(KvasirLocal.URL_PREF, "http://models.example.com/v1");
+        assertThat(KvasirLocal.setup()).isEqualTo(KvasirLocal.Setup.ADDRESS_REFUSED);
+        assertThat(KvasirLocal.notReady()).hasValueSatisfying(s -> assertThat(s).contains("models.example.com"));
+        KvasirLocal.storeRawForTest(KvasirLocal.URL_PREF, "http://localhost:11434/v1");
+        KvasirLocal.storeRawForTest(LOCAL.modelPref(Depth.FAST), "");
+        assertThat(KvasirLocal.setup()).isEqualTo(KvasirLocal.Setup.NO_MODEL);
+    }
+
+    // ---- one ask, read once (the pin) ---------------------------------------
+
+    /** Records what was posted, and runs a hook first: the place a test changes the settings mid-ask. */
+    private static final class Spy implements KvasirClient.Transport {
+
+        final java.util.List<String> urls = new java.util.ArrayList<>();
+        final java.util.List<String> keys = new java.util.ArrayList<>();
+        final java.util.List<String> models = new java.util.ArrayList<>();
+        Runnable beforeAnswering = () -> { };
+
+        @Override
+        public String post(String url, String jsonBody, char[] apiKey) {
+            urls.add(url);
+            keys.add(apiKey == null ? null : new String(apiKey));
+            models.add(new JSONObject(jsonBody).optString("model"));
+            beforeAnswering.run();
+            return chat("Fix the import.");
+        }
+    }
+
+    @Test
+    @DisplayName("ONE ASK, READ ONCE: an address changed between the key being fetched and the send does not redirect the send (the key was fetched for the first server)")
+    void theSendGoesWhereTheKeyWasFetchedFor() {
+        assertThat(KvasirLocal.save("https://gateway.example.com/v1", "corp-model", "")).isEmpty();
+        Spy spy = new Spy();
+        KvasirClient client = new KvasirClient(spy, KvasirProvider::configured);
+        KvasirProvider.remember(LOCAL);
+        // the key source stands for the keychain read: it answers for the
+        // server in force, and by the time it returns the person has
+        // pointed KVASIR at another server
+        AskKvasirEngine engine = new AskKvasirEngine(client, () -> {
+            char[] key = ("key-for-" + KvasirLocal.authority()).toCharArray();
+            assertThat(KvasirLocal.save("http://localhost:11434/v1", "llama3.2", "")).isEmpty();
+            return key;
+        }, convo -> true);
+        AskKvasirEngine.Result result = engine.converse(new KvasirConversation(
+                new KvasirClient.CodeQuestion("A.java", "text/x-java", "int a;", "why?")), "why?",
+                LOCAL.model(Depth.FAST));
+
+        assertThat(spy.urls).as("the request went to the server the key belongs to")
+                .containsExactly("https://gateway.example.com/v1/chat/completions");
+        assertThat(spy.keys).containsExactly("key-for-gateway.example.com:443");
+        assertThat(spy.models).containsExactly("corp-model");
+        assertThat(result.status()).isEqualTo(AskKvasirEngine.Status.ANSWERED);
+        assertThat(result.text()).as("and the person is told which server answered")
+                .startsWith("Fix the import.")
+                .endsWith("This answer came from the server at gateway.example.com:443, the address in force "
+                        + "when the question was asked. The address has been changed since.");
+        assertThat(KvasirLocal.url()).as("outside the ask the new address is the address")
+                .isEqualTo("http://localhost:11434/v1");
+    }
+
+    @Test
+    @DisplayName("ONE ASK, READ ONCE: the consent is asked about, and the request sent to, the same server, even when the address moves while the dialog is up")
+    void theConsentAndTheSendAgree() {
+        assertThat(KvasirLocal.save("http://localhost:1234/v1", "first", "")).isEmpty();
+        Spy spy = new Spy();
+        KvasirClient client = new KvasirClient(spy, KvasirProvider::configured);
+        KvasirProvider.remember(LOCAL);
+        String[] askedAbout = new String[1];
+        AskKvasirEngine engine = new AskKvasirEngine(client, () -> null, convo -> {
+            askedAbout[0] = KvasirLocal.authority();
+            // while the consent dialog is open, another window saves another address
+            assertThat(KvasirLocal.save("https://elsewhere.example.com/v1", "second", "")).isEmpty();
+            return true;
+        });
+        engine.converse(new KvasirConversation(
+                new KvasirClient.CodeQuestion("A.java", "text/x-java", "int a;", "why?")), "why?",
+                LOCAL.model(Depth.FAST));
+
+        assertThat(askedAbout[0]).isEqualTo("localhost:1234");
+        assertThat(spy.urls).containsExactly("http://localhost:1234/v1/chat/completions");
+        assertThat(spy.models).containsExactly("first");
+    }
+
+    @Test
+    @DisplayName("a provider switched while an ask is running does not change who that ask is sent to; an unchanged address adds no note")
+    void theProviderIsPinnedToo() throws IOException {
+        assertThat(KvasirLocal.save("http://localhost:1234/v1", "first", "")).isEmpty();
+        KvasirProvider.remember(LOCAL);
+        Spy spy = new Spy();
+        KvasirClient client = new KvasirClient(spy, KvasirProvider::configured);
+        try (KvasirPin pin = KvasirPin.open()) {
+            KvasirProvider.remember(KvasirProvider.OPENAI);
+            assertThat(KvasirProvider.configured()).as("inside the ask").isEqualTo(LOCAL);
+            assertThat(KvasirProvider.stored()).as("what is stored").isEqualTo(KvasirProvider.OPENAI);
+            assertThat(client.converse(List.of(new KvasirClient.Turn("user", "why?")), "first", null))
+                    .isEqualTo("Fix the import.");
+            assertThat(client.answeredElsewhere()).as("the address did not change").isEmpty();
+            try (KvasirPin again = KvasirPin.open()) {
+                assertThat(again).as("an ask inside an ask joins it").isSameAs(pin);
+            }
+            assertThat(KvasirProvider.configured()).as("the inner close does not end the outer ask").isEqualTo(LOCAL);
+        }
+        assertThat(spy.urls).containsExactly("http://localhost:1234/v1/chat/completions");
+        assertThat(KvasirProvider.configured()).as("after the ask").isEqualTo(KvasirProvider.OPENAI);
+        assertThat(KvasirPin.held()).isNull();
     }
 }

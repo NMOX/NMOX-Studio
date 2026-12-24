@@ -17,6 +17,11 @@ public final class KvasirLocalFixture {
         KvasirProvider.resetForTest();
     }
 
+    /** Blanks the FAST model name the way a hand-edited preferences file would: no law is asked. */
+    public static void blankTheModelName() {
+        KvasirLocal.storeRawForTest(KvasirProvider.LOCAL.modelPref(KvasirProvider.Depth.FAST), "");
+    }
+
     /** Stores a raw address the way a hand-edited preferences file would: no law is asked. */
     public static void storeRawAddress(String value) {
         KvasirLocal.storeRawForTest(KvasirLocal.URL_PREF, value);

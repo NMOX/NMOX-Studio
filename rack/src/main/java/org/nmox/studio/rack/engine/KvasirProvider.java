@@ -427,24 +427,65 @@ public enum KvasirProvider {
      */
     static String parseLocal(String responseJson) throws IOException {
         JSONObject root = rootOf(responseJson);
-        if (root.opt("error") instanceof String said && !said.isBlank()) {
+        // the server's own error, in either shape, through the ONE reader of
+        // server-supplied sentences: capped and on one line. (The production
+        // transport has already refused such a body with the key stripped
+        // from it; this is for a transport that hands the body up.)
+        String said = KvasirLocal.serverSaid(responseJson, "");
+        if (!said.isEmpty()) {
             throw new IOException("KVASIR error: " + said);
+        }
+        if (thoughtElsewhere(root)) {
+            throw new IOException(KvasirLocal.thinkingOnly());
         }
         String answer = withoutThinking(parseChat(root));
         if (answer.isBlank()) {
-            throw new IOException("KVASIR returned no explanation.");
+            // it began with <think> and nothing came after the thinking
+            throw new IOException(KvasirLocal.thinkingOnly());
         }
         return answer;
     }
 
-    /** Drops one leading {@code <think>…</think>} block; an unclosed one is all thinking. */
+    /**
+     * True for an answer whose {@code content} is empty while the server put
+     * the model's thinking in a field of its own ({@code reasoning_content}
+     * or {@code reasoning}): the token limit ran out before any answer.
+     */
+    private static boolean thoughtElsewhere(JSONObject root) {
+        JSONArray choices = root.optJSONArray("choices");
+        JSONObject first = choices == null ? null : choices.optJSONObject(0);
+        JSONObject message = first == null ? null : first.optJSONObject("message");
+        if (message == null || !(message.opt("content") instanceof String content) || !content.isBlank()) {
+            return false;
+        }
+        return !message.optString("reasoning_content", "").isBlank()
+                || !message.optString("reasoning", "").isBlank();
+    }
+
+    /**
+     * Drops every LEADING {@code <think>…</think>} block, in any letter
+     * case; what is left is the answer. A block that is never closed is all
+     * thinking (a model cut off at its token limit mid-thought), so nothing
+     * is left.
+     *
+     * <p>Decided: an answer that merely BEGINS with the text {@code <think>}
+     * is read as a thought block, because from the bytes alone it cannot be
+     * told from one, and every model that emits the tag means it. A real
+     * answer about the tag that opens with it and never closes it is
+     * therefore reported as "the model spent its whole answer thinking".
+     * Blocks in the middle of an answer are left as written, and so is a
+     * block nested inside another.
+     */
     static String withoutThinking(String text) {
         String t = text.strip();
-        if (!t.startsWith("<think>")) {
-            return t;
+        while (t.regionMatches(true, 0, "<think>", 0, "<think>".length())) {
+            int end = t.toLowerCase(Locale.ROOT).indexOf("</think>");
+            if (end < 0) {
+                return "";
+            }
+            t = t.substring(end + "</think>".length()).strip();
         }
-        int end = t.indexOf("</think>");
-        return end < 0 ? "" : t.substring(end + "</think>".length()).strip();
+        return t;
     }
 
     // ---- OpenAI Chat Completions ------------------------------------------
@@ -589,8 +630,19 @@ public enum KvasirProvider {
 
     // ---- the configured provider ------------------------------------------
 
-    /** The provider every KVASIR face uses now; ANTHROPIC until chosen otherwise. */
+    /**
+     * The provider every KVASIR face uses now; ANTHROPIC until chosen
+     * otherwise. Inside an ask it is the provider the ask was opened with
+     * ({@link KvasirPin}): the key is fetched for it and the request goes
+     * to it, whatever is stored meanwhile.
+     */
     public static KvasirProvider configured() {
+        KvasirPin pin = KvasirPin.held();
+        return pin != null ? pin.provider() : stored();
+    }
+
+    /** The provider as stored this instant, pin or no pin. */
+    static KvasirProvider stored() {
         return fromId(Prefs.node().get(PROVIDER_PREF, "")).orElse(ANTHROPIC);
     }
 

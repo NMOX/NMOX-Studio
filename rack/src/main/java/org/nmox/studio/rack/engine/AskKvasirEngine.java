@@ -45,7 +45,11 @@ public final class AskKvasirEngine {
         // one in-flight send per conversation: two windows on the same
         // subject (a double VIEW) must serialize, or record() would race
         synchronized (convo) {
-            return converseLocked(convo, userText, model);
+            // one reading of the provider and the address for the key, the
+            // consent and the send alike (KvasirPin)
+            try (KvasirPin pin = KvasirPin.open()) {
+                return converseLocked(convo, userText, model);
+            }
         }
     }
 
@@ -72,7 +76,10 @@ public final class AskKvasirEngine {
             }
             String answer = client.converse(convo.outgoing(userText), model, key);
             convo.record(userText, answer);
-            return new Result(Status.ANSWERED, answer);
+            // the conversation keeps the model's words; the person is also
+            // told when they came from a server that is no longer the one set
+            return new Result(Status.ANSWERED, client.answeredElsewhere()
+                    .map(note -> answer + "\n\n" + note).orElse(answer));
         } catch (IOException e) {
             return new Result(Status.FAILED, "KVASIR could not answer: " + e.getMessage());
         } finally {

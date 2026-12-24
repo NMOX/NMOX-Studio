@@ -106,7 +106,12 @@ consent dialog names the host and port and says whether that is this
 machine, and the yes is for that host and port: change the address to
 another server and you are asked again. A model on this machine sends
 nothing off it; a server on another machine receives what the dialog
-lists, the same as a hosted provider would.
+lists, the same as a hosted provider would. A request to this machine is
+made directly, never through a proxy.
+
+An answer may take up to five minutes in all (a model can take a while
+to load). To take a question back, press **EXPLAIN** again on the device
+while it is consulting: the connection is closed.
 
 Not measured: the provider is tested against a stand-in server that
 speaks the same protocol, and the request fields are the ones Ollama's

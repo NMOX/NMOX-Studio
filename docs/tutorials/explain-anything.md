@@ -21,7 +21,10 @@ One key covers all four faces — from whichever provider you choose:
 Claude (Anthropic), ChatGPT (OpenAI) or Gemini (Google). Press **KEY…**
 on the KVASIR faceplate to pick the provider and store its key in your
 OS keychain, or export `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or
-`GEMINI_API_KEY`. No key, no call — every face says so honestly.
+`GEMINI_API_KEY`. No key, no call — every face says so honestly. The
+same **KEY…** dialog also takes a model server of your own (Ollama, LM
+Studio, any OpenAI-compatible address) in place of a hosted provider;
+the user guide's KVASIR section has the details.
 
 ## The four faces
 

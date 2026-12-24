@@ -576,7 +576,10 @@ one; it goes to the OS keychain like the others, there is no environment
 variable for it, and with none stored no `Authorization` header is sent
 at all. A key is kept for the host and port it was saved for: point the
 address at another server and the key is not sent there until you enter
-it again.
+it again. A key that an HTTP header cannot carry (a space in the middle,
+or a character that is not plain ASCII, which a copy from a web page can
+leave invisibly) is refused as you type it, with the reason and without
+the key; that holds for the three hosted providers too.
 
 The address has a law. `https://` is accepted to any host. Plain
 `http://` is accepted **only for this machine**, written literally as
@@ -586,17 +589,38 @@ with a user name and password, a query string or a fragment is refused,
 and each refusal says what to change. OK stays disabled, and Options will
 not apply, while the address is refused.
 
+A request to an address on this machine is made directly. It is never
+handed to a proxy, whatever proxy the IDE or the system is set to use,
+and `http://localhost` is connected to as `127.0.0.1` or `[::1]`
+(whichever your server is listening on) without asking the system what
+the name means. An `https://` address on another machine uses your proxy
+settings like any other request.
+
 **Test Connection** sends one short fixed question (none of your code) to
 the address as typed and reports the outcome as a sentence. It asks only
 when you click it.
 
-Three things differ from the hosted providers. A request may take up to
-five minutes rather than thirty seconds, since a model on your own
-machine can spend a while loading before its first answer. KVASIR does
-not follow a redirect from your server to another address; it tells you
-and stops. And a failure is shown as its own sentence on the display: for
-instance, that nothing is listening at `localhost:11434`, or that the
-server answered 404 for the model name you gave.
+Three things differ from the hosted providers. A request gets five
+minutes in all, from sending the question to the last word of the
+answer, rather than thirty seconds, since a model on your own machine
+can spend a while loading before its first answer; Test Connection gets
+thirty seconds in all. KVASIR does not follow a redirect from your
+server to another address; it tells you and stops. And a failure is
+shown as its own sentence on the display: for instance, that nothing is
+listening at `localhost:11434`, or that the server answered 404 for the
+model name you gave. When the sentence is longer than the display,
+**VIEW** shows all of it.
+
+**Stopping an ask.** Press **EXPLAIN** again while the device is
+consulting and the request is stopped: the connection is closed and the
+device is free for the next press. The display says how while it waits.
+This works for every provider.
+
+If a model spends its whole answer thinking (a block of `<think>` that
+never ends, or reasoning with no answer after it), KVASIR says so and
+suggests raising the model's token limit, rather than showing an empty
+answer. If you change the address while a model is still answering, the
+answer is shown with a line saying which server it came from.
 
 **What KVASIR sends, and the whole of it.** The first time you press
 EXPLAIN, KVASIR asks for a one-time consent, because sending your build

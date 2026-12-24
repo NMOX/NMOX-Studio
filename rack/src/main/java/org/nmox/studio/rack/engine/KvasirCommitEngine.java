@@ -36,6 +36,15 @@ public final class KvasirCommitEngine {
     /** Drafts the message for an already-read staged diff. */
     public Draft draft(String projectName, String stat, String rawDiff,
             String model) {
+        // one reading of the provider and the address for the key, the
+        // consent and the send alike (KvasirPin)
+        try (KvasirPin pin = KvasirPin.open()) {
+            return draftPinned(projectName, stat, rawDiff, model);
+        }
+    }
+
+    private Draft draftPinned(String projectName, String stat, String rawDiff,
+            String model) {
         char[] key = keySource.get();
         try {
             java.util.Optional<String> setup = client.setupRefusal(key);

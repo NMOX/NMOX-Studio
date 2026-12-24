@@ -29,8 +29,17 @@ import org.openide.util.NbBundle.Messages;
  * the shorthand a resolver would accept ({@code 127.1},
  * {@code 2130706433}, {@code [0::1]}) and for {@code *.localhost}: over
  * plain HTTP each is refused, and the refusal says what to type instead.
- * {@code localhost} itself is trusted to mean this machine, as every
- * operating system's hosts file says it does.
+ *
+ * <p><b>{@code localhost} is not trusted by name.</b> This class accepts
+ * the word; the sender ({@code KvasirClient.wireUrl}) never puts it on the
+ * wire over plain http and never asks the machine's resolver what it
+ * means. It connects to {@code 127.0.0.1} or {@code [::1]} itself,
+ * whichever is listening, so a hosts file or a resolver that maps
+ * {@code localhost} to another machine changes nothing, and a server that
+ * bound only one of the two stacks is found. Over https the name is kept,
+ * because the certificate is checked against it: a recipient that is not
+ * the one named fails that check. Either way a request to an address on
+ * this machine is made directly and is never handed to a proxy.
  *
  * <p><b>What is refused, each with its own sentence.</b> A user name or
  * password in the address (a secret in a URL ends up in preferences and

@@ -51,14 +51,27 @@ public final class LoopbackUrls {
         boolean connects(String hostLiteral, int port);
     }
 
-    static Prober prober = (hostLiteral, port) -> {
-        try (Socket s = new Socket()) {
+    /**
+     * The production probe: one direct connect to a loopback literal.
+     *
+     * <p>{@code Proxy.NO_PROXY} is the point. A plain {@code new Socket()}
+     * asks the JVM's proxy selector first (with a {@code socket://} URI),
+     * and where that names a SOCKS proxy the connect is made THROUGH it:
+     * the probe then reports whether the PROXY's machine has something on
+     * that port, not this one (measured 2026-12-23 with a recording
+     * selector: it was asked {@code socket://127.0.0.1:PORT}). A question
+     * about this machine's loopback is never anybody else's to answer.
+     */
+    static final Prober DIRECT = (hostLiteral, port) -> {
+        try (Socket s = new Socket(java.net.Proxy.NO_PROXY)) {
             s.connect(new InetSocketAddress(hostLiteral, port), PROBE_TIMEOUT_MS);
             return true;
         } catch (Exception refusedOrTimedOut) {
             return false;
         }
     };
+
+    static Prober prober = DIRECT;
 
     /**
      * Seam: whether the loader's first-resolved localhost address is
@@ -108,6 +121,45 @@ public final class LoopbackUrls {
             }
         }
         return url; // honest failure for what the user typed
+    }
+
+    /**
+     * OFF-EDT. {@link #resolve} for a request that must not leave this
+     * machine: the answer NEVER names {@code localhost}. It is
+     * {@code 127.0.0.1} or {@code [::1]}, whichever answers (IPv4 tried
+     * first), and {@code 127.0.0.1} when neither does, so the caller's
+     * connect fails honestly against a loopback address.
+     *
+     * <p>{@link #resolve} leaves the name in place when the first stack
+     * answers, and the HTTP client then asks the machine's resolver what
+     * {@code localhost} is. For a page in the Browser that is the right
+     * thing. For a request that was allowed to go out in cleartext only
+     * BECAUSE it goes to this machine it is not: a hosts file or a resolver
+     * that maps {@code localhost} elsewhere would send it elsewhere. This
+     * method never asks the resolver anything, not even which stack comes
+     * first, so what the resolver would say does not matter. The cost is
+     * the {@code Host} header, which carries the address and not the name.
+     *
+     * <p>Only an {@code http://localhost} URL is rewritten. An
+     * {@code https://localhost} URL is returned unchanged: its certificate
+     * is checked against the name, and a wrong recipient fails that check.
+     * Anything else is returned unchanged too.
+     */
+    public static String literal(String url) {
+        URI uri = parse(url);
+        if (uri == null || !"http".equalsIgnoreCase(uri.getScheme())) {
+            return url;
+        }
+        int port = uri.getPort() >= 0 ? uri.getPort() : 80;
+        String host = !prober.connects("127.0.0.1", port) && prober.connects("::1", port)
+                ? "::1" : "127.0.0.1";
+        try {
+            return new URI(uri.getScheme(), uri.getUserInfo(), host,
+                    uri.getPort(), uri.getPath(), uri.getQuery(),
+                    uri.getFragment()).toString();
+        } catch (java.net.URISyntaxException impossible) {
+            return url;
+        }
     }
 
     /** The parsed URI when this is a probe-worthy localhost URL, else null. */

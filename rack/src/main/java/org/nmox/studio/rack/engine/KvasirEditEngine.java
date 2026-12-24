@@ -44,6 +44,14 @@ public final class KvasirEditEngine {
      * KVASIR flow, so a decline provably sends nothing.
      */
     public Proposal propose(EditRequest r, String model) {
+        // one reading of the provider and the address for the key, the
+        // consent and the send alike (KvasirPin)
+        try (KvasirPin pin = KvasirPin.open()) {
+            return proposePinned(r, model);
+        }
+    }
+
+    private Proposal proposePinned(EditRequest r, String model) {
         char[] key = keySource.get();
         try {
             java.util.Optional<String> setup = client.setupRefusal(key);

@@ -30,7 +30,7 @@ import org.openide.util.NbPreferences;
 )
 @org.openide.util.NbBundle.Messages({
     "RackOptions_DisplayName=Rack & Cloud",
-    "RackOptions_Keywords=rack reflex token digitalocean hetzner cloudflare browser run serve kvasir ai claude chatgpt gemini openai google anthropic",
+    "RackOptions_Keywords=rack reflex token digitalocean hetzner cloudflare browser run serve kvasir ai claude chatgpt gemini openai google anthropic ollama lm studio local model server",
     "RackOptionsPanelController_openServedPage=Open the served page in the Browser tab after Run",
     "RackOptionsPanelController_providerCombo=KVASIR AI provider",
     "RackOptionsPanelController_reflexLabel=REFLEX poll interval (ms):",
@@ -53,50 +53,119 @@ public class RackOptionsPanelController extends OptionsPanelController {
     private JPasswordField hetznerToken;
     private JPasswordField cloudflareToken;
 
+    /** What {@link #load()} last showed, so a change can be told from a showing. */
+    private int loadedReflex;
+    private boolean loadedOpenServed;
+    private int loadedProvider;
+    /** True while {@link #load()} is setting the controls; it is not the person moving them. */
+    private boolean loading;
+
+    /**
+     * Shows what is stored NOW, every time the dialog shows this panel.
+     *
+     * <p>The platform builds an Options panel once and keeps it for the
+     * life of the IDE, so "what the panel was built with" is not "what is
+     * stored". This used to reload three of its controls and leave the
+     * own-model address and model names as they were built, and
+     * {@link #applyChanges()} wrote them back whenever that provider was the
+     * one picked: an address changed on the KVASIR device was silently
+     * reverted by the next OK in Options, to a server whose consent and key
+     * were still on file, so the next ask went there without a word. Text
+     * typed here and cancelled was saved the same way by a later OK.
+     */
     @Override
     public void update() {
         getPanel();
-        reflexInterval.setValue(NbPreferences
-                .forModule(org.nmox.studio.rack.devices.ReflexDevice.class)
-                .getInt("reflexIntervalMs", 1200));
-        openServedPage.setSelected(NbPreferences
-                .forModule(org.nmox.studio.rack.service.OpenOnServe.class)
-                .getBoolean(org.nmox.studio.rack.service.OpenOnServe.PREF_OPEN_ON_RUN, true));
-        kvasirProvider.setSelectedIndex(
-                org.nmox.studio.rack.engine.KvasirProvider.configured().ordinal());
-        kvasirLocal.setActive(ownModelPicked());
-        doToken.setText("");
-        hetznerToken.setText("");
-        cloudflareToken.setText("");
+        load();
     }
 
+    /** Every control from the store, and the record of what was shown. */
+    private void load() {
+        loading = true;
+        try {
+            loadedReflex = NbPreferences
+                    .forModule(org.nmox.studio.rack.devices.ReflexDevice.class)
+                    .getInt("reflexIntervalMs", 1200);
+            loadedOpenServed = NbPreferences
+                    .forModule(org.nmox.studio.rack.service.OpenOnServe.class)
+                    .getBoolean(org.nmox.studio.rack.service.OpenOnServe.PREF_OPEN_ON_RUN, true);
+            loadedProvider = org.nmox.studio.rack.engine.KvasirProvider.configured().ordinal();
+            reflexInterval.setValue(loadedReflex);
+            openServedPage.setSelected(loadedOpenServed);
+            kvasirProvider.setSelectedIndex(loadedProvider);
+            kvasirLocal.load();
+            kvasirLocal.setActive(ownModelPicked());
+            doToken.setText("");
+            hetznerToken.setText("");
+            cloudflareToken.setText("");
+        } finally {
+            loading = false;
+        }
+        // one honest word to the dialog after the lot: nothing is changed
+        // now, and the address shown may be valid where the typed one was not
+        pcs.firePropertyChange(OptionsPanelController.PROP_VALID, null, isValid());
+        pcs.firePropertyChange(OptionsPanelController.PROP_CHANGED, null, isChanged());
+    }
+
+    /**
+     * Writes what the person CHANGED here, and nothing else. A control left
+     * as it was shown is not written back: its stored value may have been
+     * changed somewhere else while this dialog was open (the KVASIR
+     * device's KEY… dialog saves the same address and model names), and
+     * writing the old value over it would undo that without anyone asking.
+     */
     @Override
     public void applyChanges() {
-        NbPreferences.forModule(org.nmox.studio.rack.devices.ReflexDevice.class)
-                .putInt("reflexIntervalMs", (Integer) reflexInterval.getValue());
-        NbPreferences.forModule(org.nmox.studio.rack.service.OpenOnServe.class)
-                .putBoolean(org.nmox.studio.rack.service.OpenOnServe.PREF_OPEN_ON_RUN,
-                        openServedPage.isSelected());
+        if (panel == null) {
+            return;
+        }
+        int reflex = (Integer) reflexInterval.getValue();
+        if (reflex != loadedReflex) {
+            NbPreferences.forModule(org.nmox.studio.rack.devices.ReflexDevice.class)
+                    .putInt("reflexIntervalMs", reflex);
+            loadedReflex = reflex;
+        }
+        if (openServedPage.isSelected() != loadedOpenServed) {
+            NbPreferences.forModule(org.nmox.studio.rack.service.OpenOnServe.class)
+                    .putBoolean(org.nmox.studio.rack.service.OpenOnServe.PREF_OPEN_ON_RUN,
+                            openServedPage.isSelected());
+            loadedOpenServed = openServedPage.isSelected();
+        }
         // the KVASIR provider is a plain preference (a vendor name is not a
-        // secret); its keys are set on the device's KEY… dialog, per provider
+        // secret); its keys are set on the device's KEY… dialog, per provider.
         // The own-model provider's address is saved first, and the provider
         // is remembered only if that address may be saved: isValid() keeps
         // OK and Apply off while it is refused, so the second half of this
-        // guard is for a caller that applies without asking.
-        if (!ownModelPicked() || kvasirLocal.save()) {
+        // guard is for a caller that applies without asking. The address is
+        // written when it was edited here, or when this provider was just
+        // picked (the fields then say where it will go, and the person
+        // pressed OK on that); never merely because the provider is in force.
+        boolean providerMoved = kvasirProvider.getSelectedIndex() != loadedProvider;
+        boolean ownModelSaved = true;
+        if (ownModelPicked() && (providerMoved || kvasirLocal.isEdited())) {
+            ownModelSaved = kvasirLocal.save();
+        }
+        if (providerMoved && ownModelSaved) {
             org.nmox.studio.rack.engine.KvasirProvider.remember(
                     org.nmox.studio.rack.engine.KvasirProvider.values()[kvasirProvider.getSelectedIndex()]);
+            loadedProvider = kvasirProvider.getSelectedIndex();
         }
         // Keychain writes may block on an OS unlock prompt — off the EDT,
-        // like every other keyring user in the suite.
+        // like every other keyring user in the suite. A blank field is "keep
+        // what is stored", so only a typed token is handed over.
         char[] doTok = doToken.getPassword();
         char[] hetznerTok = hetznerToken.getPassword();
         char[] cloudflareTok = cloudflareToken.getPassword();
-        TOKEN_RP.post(() -> {
-            storeIfSet(doTok, "doToken");
-            storeIfSet(hetznerTok, "hetznerToken");
-            storeIfSet(cloudflareTok, "cloudflareToken");
-        });
+        doToken.setText("");
+        hetznerToken.setText("");
+        cloudflareToken.setText("");
+        if (doTok.length + hetznerTok.length + cloudflareTok.length > 0) {
+            TOKEN_RP.post(() -> {
+                storeIfSet(doTok, "doToken");
+                storeIfSet(hetznerTok, "hetznerToken");
+                storeIfSet(cloudflareTok, "cloudflareToken");
+            });
+        }
     }
 
     /** Off-EDT lane for the blocking keychain writes. */
@@ -130,8 +199,17 @@ public class RackOptionsPanelController extends OptionsPanelController {
         }
     }
 
+    /**
+     * Discards what was typed and not applied: every control goes back to
+     * what is stored. It used to do nothing, and the panel is kept between
+     * showings, so cancelled text sat in its fields until the next OK saved
+     * it.
+     */
     @Override
     public void cancel() {
+        if (panel != null) {
+            load();
+        }
     }
 
     @Override
@@ -149,33 +227,56 @@ public class RackOptionsPanelController extends OptionsPanelController {
 
     /** A provider pick or a field edit can change both "changed" and "valid". */
     private void kvasirMoved() {
+        if (loading) {
+            return; // load() says it once, when every control is in place
+        }
         boolean valid = isValid();
         pcs.firePropertyChange(OptionsPanelController.PROP_VALID, !valid, valid);
         changed();
     }
 
     /**
-     * True once the panel has been built — deliberately coarse, and now said
-     * out loud rather than returned as a bare {@code true}.
+     * True when a control differs from what was last shown from the store.
      *
-     * <p>Three of this panel's six controls are {@link JPasswordField}s
-     * holding cloud tokens, and the tokens live in the OS keychain. Reading
-     * them back to compare would mean a blocking keychain call (possibly an
-     * OS unlock prompt) every time the dialog asked whether anything moved,
-     * on the paint thread. So this panel does not claim to know; it claims
-     * only that it has been shown, which is honest and cheap.
+     * <p>Three of this panel's controls are {@link JPasswordField}s holding
+     * cloud tokens, and the tokens live in the OS keychain. Reading them
+     * back to compare would mean a blocking keychain call (possibly an OS
+     * unlock prompt) every time the dialog asked whether anything moved, on
+     * the paint thread. They do not need it: a blank token field means
+     * "keep what is stored", so a token field is changed exactly when
+     * something is typed in it.
      *
-     * <p>It used to return {@code true} before the panel existed, so the
-     * dialog believed there were unsaved changes in a panel the user had
-     * never opened.
+     * <p>It used to return {@code true} as soon as the panel existed, which
+     * made every OK a save of everything shown, changed or not; before
+     * that it returned {@code true} before the panel existed at all.
      */
     @Override
     public boolean isChanged() {
-        return panel != null;
+        if (panel == null) {
+            return false;
+        }
+        boolean providerMoved = kvasirProvider.getSelectedIndex() != loadedProvider;
+        return (Integer) reflexInterval.getValue() != loadedReflex
+                || openServedPage.isSelected() != loadedOpenServed
+                || providerMoved
+                // the own-model fields count only while they are in force:
+                // greyed, they are not saved, so they are not a change
+                || (ownModelPicked() && kvasirLocal.isEdited())
+                || doToken.getDocument().getLength() > 0
+                || hetznerToken.getDocument().getLength() > 0
+                || cloudflareToken.getDocument().getLength() > 0;
     }
 
-    /** Tells the Options dialog a control moved, which is what enables Apply. */
+    /**
+     * Tells the Options dialog a control moved; the dialog then asks
+     * {@link #isChanged()}, which is what enables Apply. Fired on every
+     * move, including the one that puts a control back as it was: that is
+     * how Apply goes grey again.
+     */
     private void changed() {
+        if (loading) {
+            return; // the store being shown is not the person changing it
+        }
         pcs.firePropertyChange(OptionsPanelController.PROP_CHANGED, null, isChanged());
     }
 
@@ -314,6 +415,9 @@ public class RackOptionsPanelController extends OptionsPanelController {
         c.gridy++;
         c.gridwidth = 2;
         panel.add(new JLabel(Bundle.RackOptionsPanelController_tokenNote()), c);
+        // a panel is never on show with anything but the store in it, even
+        // for a host that asks for the component before it calls update()
+        load();
         return panel;
     }
 

@@ -73,7 +73,13 @@ import org.openide.util.NbPreferences;
     "# {1} - the model that answered",
     "KvasirLocal_testOk=The server at {0} answered as the model {1}.",
     "# {0} - host:port",
-    "KvasirLocal_testNotChat=The server at {0} answered, but not the way an OpenAI-compatible chat endpoint does. Check the path of the address."
+    "KvasirLocal_testNotChat=The server at {0} answered, but not the way an OpenAI-compatible chat endpoint does. Check the path of the address.",
+    "KvasirLocal_keyUnsendable=The key holds a character an HTTP header cannot carry: a space in the middle, or one that is not plain ASCII (often invisible, pasted from a web page). Type or paste the key again.",
+    "KvasirLocal_thinkingOnly=The model spent its whole answer thinking and never answered. Raise its token limit on the server, or name a model that answers directly.",
+    "# {0} - host:port",
+    "KvasirLocal_stopped=Stopped. The connection to {0} was closed.",
+    "# {0} - host:port",
+    "KvasirLocal_answeredBy=This answer came from the server at {0}, the address in force when the question was asked. The address has been changed since."
 })
 public final class KvasirLocal {
 
@@ -87,32 +93,52 @@ public final class KvasirLocal {
     static final int MAX_SAID_CHARS = 300;
 
     /**
-     * How long a question may take, in seconds. The hosted providers get 30;
-     * a model on a laptop does not answer in 30. The request is not
-     * streamed, so the response headers arrive only when the WHOLE answer
-     * has been generated: a cold start first loads the weights (tens of
-     * seconds for a model of several gigabytes), and a long answer at ten
-     * to twenty tokens a second takes minutes on its own. Five minutes
-     * covers both for FAST and DEEP alike (the depth is only which of the
-     * user's two names is asked, so neither can be assumed quicker), and is
-     * still a bound: past it the device says the model took too long.
+     * How long a question may take IN ALL, in seconds: from the request
+     * leaving to the last byte of the answer read. One deadline, not one
+     * for the headers and another for the body. The hosted providers get
+     * 30; a model on a laptop does not answer in 30. The request is not
+     * streamed, so nothing arrives until the WHOLE answer has been
+     * generated: a cold start first loads the weights (tens of seconds for
+     * a model of several gigabytes), and a long answer at ten to twenty
+     * tokens a second takes minutes on its own. Five minutes covers both
+     * for FAST and DEEP alike (the depth is only which of the user's two
+     * names is asked, so neither can be assumed quicker), and is a bound a
+     * person can be told: past it the device says the model took too long,
+     * and before it a second press of EXPLAIN stops the ask.
      */
     public static final int TIMEOUT_SECONDS = 300;
 
     /**
-     * How long Test Connection waits. Long enough for a cold model to load
-     * and say one word, short enough to still be a test.
+     * How long Test Connection waits in all. A test that outlasts a
+     * person's patience is not a test: thirty seconds lets a small model
+     * load and say one word. A model too large to load in that time fails
+     * the test with "took too long" and may still answer a real ask.
      */
-    public static final int TEST_TIMEOUT_SECONDS = 60;
+    public static final int TEST_TIMEOUT_SECONDS = 30;
 
     private KvasirLocal() {
     }
 
     // ---- reading ----------------------------------------------------------
 
-    /** The stored address as text; empty when none was ever saved. */
+    /**
+     * The address as text; empty when none was ever saved. Inside an ask it
+     * is the address the ask was opened with ({@link KvasirPin}).
+     */
     public static String url() {
+        KvasirPin pin = KvasirPin.held();
+        return pin != null ? pin.localUrl() : storedUrl();
+    }
+
+    /** The address as stored this instant, pin or no pin. */
+    static String storedUrl() {
         return node().get(URL_PREF, "").strip();
+    }
+
+    /** {@code host:port} of the address as stored this instant; empty when it is not valid. */
+    static String storedAuthority() {
+        KvasirEndpoint.Verdict v = KvasirEndpoint.parse(storedUrl());
+        return v.ok() ? v.endpoint().authority() : "";
     }
 
     /** The stored address read through the URL law, now. */
@@ -134,7 +160,9 @@ public final class KvasirLocal {
 
     /** The model name as stored for a depth; empty when none (no DEEP fallback). */
     public static String storedModel(Depth depth) {
-        return cleanModel(node().get(KvasirProvider.LOCAL.modelPref(depth), "")).orElse("");
+        KvasirPin pin = KvasirPin.held();
+        return cleanModel(pin != null ? pin.localModel(depth)
+                : node().get(KvasirProvider.LOCAL.modelPref(depth), "")).orElse("");
     }
 
     /** The model name a depth asks for: DEEP's own, else FAST's; empty when none is named. */
@@ -163,15 +191,102 @@ public final class KvasirLocal {
      * it can: no address, an address the law refuses, or no model name.
      */
     public static Optional<String> notReady() {
+        return switch (setup()) {
+            case READY -> Optional.empty();
+            case NOT_SET -> Optional.of(Bundle.KvasirLocal_notSet());
+            case ADDRESS_REFUSED -> Optional.of(endpoint().sentence());
+            case NO_MODEL -> Optional.of(Bundle.KvasirLocal_modelBlank());
+        };
+    }
+
+    /** Which of the things an ask needs is missing, for a face with room for a few words only. */
+    public enum Setup {
+        /** An address the law accepts and a model name. */
+        READY,
+        /** No address was ever saved. */
+        NOT_SET,
+        /** An address is stored and the URL law refuses it. */
+        ADDRESS_REFUSED,
+        /** The address is fine; no model is named. */
+        NO_MODEL
+    }
+
+    /** What {@link #notReady()} is about, as a kind. */
+    public static Setup setup() {
         if (url().isEmpty()) {
-            return Optional.of(Bundle.KvasirLocal_notSet());
+            return Setup.NOT_SET;
         }
-        KvasirEndpoint.Verdict v = endpoint();
-        if (!v.ok()) {
-            return Optional.of(v.sentence());
+        if (!endpoint().ok()) {
+            return Setup.ADDRESS_REFUSED;
         }
-        return model(Depth.FAST).isEmpty()
-                ? Optional.of(Bundle.KvasirLocal_modelBlank()) : Optional.empty();
+        return model(Depth.FAST).isEmpty() ? Setup.NO_MODEL : Setup.READY;
+    }
+
+    // ---- the key as a header ----------------------------------------------
+
+    /**
+     * Why a key cannot be sent, as a sentence, or empty when it can (a
+     * blank key is "no key", which is not this method's business). Every
+     * provider's key rides an HTTP header, and the JDK refuses a header
+     * value holding a character above U+00FF with an
+     * {@code IllegalArgumentException} whose message QUOTES THE VALUE: a
+     * key with a zero-width space pasted from a web page put itself into
+     * the log and the exception balloon that way. So the key is asked here
+     * first, when it is typed and again before every send: visible ASCII
+     * only, edges trimmed. The sentence never repeats the key.
+     */
+    public static Optional<String> keyRefusal(char[] key) {
+        return sendableKey(key) == null
+                ? Optional.of(Bundle.KvasirLocal_keyUnsendable()) : Optional.empty();
+    }
+
+    /**
+     * The key as a header may carry it: trimmed, and null when any
+     * character left is not visible ASCII. Empty for no key.
+     */
+    public static String sendableKey(char[] key) {
+        if (key == null) {
+            return "";
+        }
+        int from = 0;
+        int to = key.length;
+        while (from < to && key[from] <= ' ') {
+            from++;
+        }
+        while (to > from && key[to - 1] <= ' ') {
+            to--;
+        }
+        for (int i = from; i < to; i++) {
+            if (key[i] < 0x21 || key[i] > 0x7E) {
+                return null;
+            }
+        }
+        return new String(key, from, to - from);
+    }
+
+    /** The sentence for a key no header can carry. It never repeats the key. */
+    public static String keyUnsendable() {
+        return Bundle.KvasirLocal_keyUnsendable();
+    }
+
+    /** The sentence for an answer that was all thinking. */
+    static String thinkingOnly() {
+        return Bundle.KvasirLocal_thinkingOnly();
+    }
+
+    /** The sentence for an ask its user stopped. */
+    static String stopped(KvasirEndpoint at) {
+        return Bundle.KvasirLocal_stopped(at.authority());
+    }
+
+    /** The sentence for an ask that ran out its whole deadline. */
+    static String tooSlow(KvasirEndpoint at) {
+        return Bundle.KvasirLocal_tooSlow(at.authority());
+    }
+
+    /** The note under an answer from a server that is no longer the one stored. */
+    static String answeredBy(String authority) {
+        return Bundle.KvasirLocal_answeredBy(authority);
     }
 
     // ---- writing ----------------------------------------------------------
@@ -286,11 +401,16 @@ public final class KvasirLocal {
      */
     static Optional<String> statusRefusal(KvasirEndpoint at, int status, String model,
             boolean keySent, String said) {
-        if (status >= 200 && status < 300) {
-            return Optional.empty();
-        }
         String where = at.authority();
         String code = Integer.toString(status);
+        if (status >= 200 && status < 300) {
+            // an error in a body that came with a success status is still
+            // the server's refusal: same words, same cap, same key-strip as
+            // one that came with a 4xx or 5xx
+            return said == null || said.isBlank() ? Optional.empty()
+                    : Optional.of(Bundle.KvasirLocal_status(where, code)
+                            + " " + Bundle.KvasirLocal_serverSaid(said));
+        }
         String sentence;
         if (status >= 300 && status < 400) {
             return Optional.of(Bundle.KvasirLocal_redirect(where));
