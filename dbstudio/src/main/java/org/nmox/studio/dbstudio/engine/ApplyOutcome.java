@@ -22,7 +22,7 @@ import java.util.Objects;
  * DB Studio closed it): {@link #sessionEnded}. Either way the grid takes
  * no more edits, since the next connection is another session.
  *
- * @param state        which of the six it was
+ * @param state        which of the seven it was
  * @param message      the sentence for the status line. When
  *                     {@link State#APPLIED} it is empty, except for the
  *                     one thing that can go wrong after a commit: the
@@ -33,7 +33,7 @@ import java.util.Objects;
  */
 public record ApplyOutcome(State state, String message, boolean sessionEnded) {
 
-    /** The six things an Apply can have done. */
+    /** The seven things an Apply can have done. */
     public enum State {
         /** Every statement changed exactly one row, and the transaction was committed. */
         APPLIED,
@@ -71,7 +71,15 @@ public record ApplyOutcome(State state, String message, boolean sessionEnded) {
          * since been closed or changed, and a grid is applied on the
          * session that read it or not at all ({@link SessionIds}).
          */
-        SESSION_GONE
+        SESSION_GONE,
+        /**
+         * Nothing was run: the connection is the one the grid was read
+         * on, and a console statement has run on it since that may have
+         * changed what the grid's names mean ({@link LaterStatements}).
+         * The session is not over: what was read after that statement is
+         * edited on it.
+         */
+        LATER_STATEMENT
     }
 
     /** True when the table may no longer be what the grid shows. */

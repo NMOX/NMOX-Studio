@@ -24,7 +24,7 @@ class ApplyReportTest {
     private static final String SAID = "Statement 2 of 2 changed 2 rows. An edit may change exactly one.";
 
     @Test
-    @DisplayName("each of the six outcomes has a title of its own")
+    @DisplayName("each of the seven outcomes has a title of its own")
     void everyStateHasItsOwnTitle() {
         Map<ApplyOutcome.State, String> titles = new EnumMap<>(ApplyOutcome.State.class);
         for (ApplyOutcome.State state : ApplyOutcome.State.values()) {
@@ -39,7 +39,11 @@ class ApplyReportTest {
                 .containsEntry(ApplyOutcome.State.NOT_UNDONE, "Apply stopped after rows were changed")
                 .containsEntry(ApplyOutcome.State.CANNOT_TELL, "Apply stopped, and what it changed is not known")
                 .containsEntry(ApplyOutcome.State.SESSION_GONE,
-                        "Apply was not run: the connection of this grid is gone");
+                        "Apply was not run: the connection of this grid is gone")
+                .containsEntry(ApplyOutcome.State.LATER_STATEMENT,
+                        "Apply was not run: another statement ran after this grid was read");
+        assertThat(ApplyReport.detail(new ApplyOutcome(ApplyOutcome.State.LATER_STATEMENT, SAID)))
+                .as("it says all of it, and nothing about keeping edits").isEqualTo(SAID);
     }
 
     @Test

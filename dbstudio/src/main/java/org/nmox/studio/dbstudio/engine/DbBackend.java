@@ -142,6 +142,17 @@ public interface DbBackend extends AutoCloseable {
     long session();
 
     /**
+     * Whether the connection {@code readOn} was read on is still this one,
+     * and the number has moved on because a console statement ran that may
+     * have changed what a table name or a value means
+     * ({@link LaterStatements}). It decides the sentence, not the refusal:
+     * a number that is not {@link #session()} is not edited either way.
+     */
+    default boolean movedOnFrom(long readOn) {
+        return false;
+    }
+
+    /**
      * True when the connection is not DB Studio's own: a Services
      * connection is the platform's one {@code java.sql.Connection}, and
      * the SQL editor and the platform's data grid run statements on it

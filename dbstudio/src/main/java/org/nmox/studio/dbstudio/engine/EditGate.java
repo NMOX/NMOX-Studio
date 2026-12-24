@@ -53,7 +53,9 @@ import org.openide.util.NbBundle.Messages;
  *   <li>on MySQL and MariaDB, the session reads, compares and answers in
  *       utf8mb4 ({@link SessionCharset});</li>
  *   <li>the connection is still the one the grid was read on
- *       ({@link SessionIds});</li>
+ *       ({@link SessionIds}), and no statement has run on it since that
+ *       may have changed which table a name means
+ *       ({@link LaterStatements});</li>
  *   <li>the connection is DB Studio's own
  *       ({@link DbBackend#sharesConnection()}): Apply's promise, that
  *       every statement changes exactly one row or nothing is changed,
@@ -94,7 +96,9 @@ import org.openide.util.NbBundle.Messages;
     // {0} the setting's name, {1} its value, {2} the statement that puts it right
     "EditGate_sessionCharset=Read-only \u2014 this session''s {0} is {1}, so the text shown here may not be the text the table stores; run {2} in the console, then run the query again",
     "EditGate_sessionCharsetUnread=Read-only \u2014 this session''s {0} could not be read, so DB Studio cannot tell whether the text shown here is the text the table stores",
-    "EditGate_sessionGone=Read-only \u2014 this grid was read on a connection that has since been closed or changed; run the query again to edit it"
+    "EditGate_sessionGone=Read-only \u2014 this grid was read on a connection that has since been closed or changed; run the query again to edit it",
+    // 3.14, fourth review: {@link LaterStatements}; the remedy first, as above
+    "EditGate_laterStatement=Read-only \u2014 run the query again to edit: a later statement on this connection may have changed which table a name means or how a value reads"
 })
 public final class EditGate {
 
@@ -215,6 +219,11 @@ public final class EditGate {
             return true;
         }
 
+        /** See {@link DbBackend#movedOnFrom}; asked only of a grid {@link #stillOn} said no to. */
+        default boolean movedOnFrom(long readOn) {
+            return false;
+        }
+
         /** The questions as one backend answers them. */
         static Source of(DbBackend backend) {
             return new Source() {
@@ -236,6 +245,11 @@ public final class EditGate {
                 @Override
                 public boolean stillOn(long readOn) {
                     return readOn != SessionIds.NONE && readOn == backend.session();
+                }
+
+                @Override
+                public boolean movedOnFrom(long readOn) {
+                    return backend.movedOnFrom(readOn);
                 }
 
                 @Override
@@ -377,7 +391,8 @@ public final class EditGate {
             return Decision.readOnly(Bundle.EditGate_sharedConnection());
         }
         if (!source.stillOn(result.session())) {
-            return Decision.readOnly(Bundle.EditGate_sessionGone());
+            return Decision.readOnly(source.movedOnFrom(result.session())
+                    ? Bundle.EditGate_laterStatement() : Bundle.EditGate_sessionGone());
         }
         return new Decision(session, null);
     }

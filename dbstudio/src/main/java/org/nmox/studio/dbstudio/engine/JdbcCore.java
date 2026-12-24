@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
+import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.dbstudio.model.TableInfo;
 import org.openide.util.NbBundle.Messages;
 
@@ -1244,24 +1245,57 @@ final class JdbcCore {
      * unlimited) and marked {@code truncated} when more remained. The
      * in-flight statement is parked on {@code hook} for cancellation.
      *
-     * <p>Every result says it was read on {@code session}, except one
-     * with a later {@code SET} of the session's character sets in the same
-     * script ({@link SessionCharset#moves}). The edit gate asks which
-     * character sets the session has when the script is over, and that is
-     * no longer what such a result was read under; asking in the middle
-     * would take {@code FOUND_ROWS()} and {@code SHOW WARNINGS} away from
-     * the person's next statement.
+     * <p>Every result carries the session's number as it was when it was
+     * read, and a statement that may change what a table name or a value
+     * means ({@link LaterStatements}) takes the next number before it
+     * runs. So whatever was read before it, by this script or by an
+     * earlier one, is no longer the session's to edit. The edit gate asks
+     * its questions when the script is over, which is too late for such a
+     * grid; asking in the middle would take {@code FOUND_ROWS()} and
+     * {@code SHOW WARNINGS} away from the person's next statement. A text
+     * the server may have run as more than one statement ends its own
+     * grid too: what stood behind the SELECT ran after it.
+     */
+    static List<QueryResult> runStatements(Connection connection, DbEngine engine, List<String> statements,
+            int rowLimit, CancelHook hook, SessionNumber session) {
+        List<QueryResult> results = new ArrayList<>();
+        for (String statement : statements) {
+            if (!LaterStatements.keepNames(engine, statement)) {
+                session.moveOn();
+            }
+            results.add(executeOne(connection, statement, rowLimit, hook).onSession(session.now()));
+            if (!LaterStatements.isOne(statement)) {
+                session.moveOn();
+            }
+        }
+        return results;
+    }
+
+    /**
+     * The same for a backend whose grids are never edited
+     * ({@link ServicesBackend}): one number, whatever is run.
      */
     static List<QueryResult> runStatements(Connection connection, List<String> statements,
             int rowLimit, CancelHook hook, long session) {
-        List<QueryResult> results = new ArrayList<>();
-        for (String statement : statements) {
-            if (SessionCharset.moves(statement)) {
-                results.replaceAll(earlier -> earlier.onSession(SessionIds.NONE));
+        return runStatements(connection, null, statements, rowLimit, hook, new SessionNumber() {
+            @Override
+            public long now() {
+                return session;
             }
-            results.add(executeOne(connection, statement, rowLimit, hook).onSession(session));
-        }
-        return results;
+
+            @Override
+            public void moveOn() {
+                // nothing is armed on it
+            }
+        });
+    }
+
+    /** The number results are stamped with, and the way to take the next one ({@link SessionIds}). */
+    interface SessionNumber {
+
+        long now();
+
+        void moveOn();
     }
 
     /**

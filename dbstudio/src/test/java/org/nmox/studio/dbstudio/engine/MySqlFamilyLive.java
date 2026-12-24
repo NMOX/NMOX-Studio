@@ -60,6 +60,77 @@ abstract class MySqlFamilyLive {
         return r.rows();
     }
 
+    /** What the console answers a grid with, once a statement has run on its connection that is not known harmless. */
+    static final ApplyOutcome LATER_STATEMENT = new ApplyOutcome(ApplyOutcome.State.LATER_STATEMENT,
+            "A later statement on this connection may have changed which table a name means or how a value reads,"
+            + " so nothing was run. Re-run the query to edit.");
+
+    /** Runs on the client's own session without the console seeing it. */
+    private static void unseen(DbClient client, String sql) {
+        try {
+            java.lang.reflect.Field held = DbClient.class.getDeclaredField("connection");
+            held.setAccessible(true);
+            exec((Connection) held.get(client), sql);
+        } catch (ReflectiveOperationException | SQLException e) {
+            throw new AssertionError(sql, e);
+        }
+    }
+
+    /**
+     * The fourth review's {@code Win}, without the window: a name means
+     * another table by the time Apply runs, in the same script and by a
+     * later run. And the words that end a transaction, which change no
+     * name on this family.
+     */
+    @Test
+    @DisplayName("live: a grid read before its name could come to mean another table is not edited, in the same script or by a later run; COMMIT and ROLLBACK take no table back here")
+    void aNameThatMayMeanAnotherTable() throws SQLException {
+        String make = "CREATE TEMPORARY TABLE plain (id int primary key, body text); INSERT INTO plain VALUES (1, 'temp one');";
+        java.util.Map<String, String> scripts = new java.util.LinkedHashMap<>();
+        scripts.put(make + " SELECT * FROM plain; DROP TEMPORARY TABLE plain;", "");
+        scripts.put("SELECT * FROM plain; " + make, "DROP TEMPORARY TABLE plain;");
+        scripts.put("SELECT * FROM plain; CREATE TABLE next LIKE plain; INSERT INTO next VALUES (1, 'other');"
+                + " RENAME TABLE plain TO old, next TO plain;", "RENAME TABLE plain TO next, old TO plain; DROP TABLE next;");
+        try (DbClient client = client(); Connection admin = raw("")) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            for (java.util.Map.Entry<String, String> script : scripts.entrySet()) {
+                QueryResult grid = client.runConsole(script.getKey(), 10).stream().filter(QueryResult::isResultSet)
+                        .findFirst().orElseThrow();
+                EditGate.Decision decision = EditGate.decide(engine(), DbEngine.Kind.SQL, grid, client.listTables(),
+                        EditGate.Source.of(client));
+                assertThat(decision.reason()).as(script.getKey()).isEqualTo("Read-only \u2014 run the query again to"
+                        + " edit: a later statement on this connection may have changed which table a name means or"
+                        + " how a value reads");
+                if (!script.getValue().isEmpty()) {
+                    run(client, script.getValue());
+                }
+            }
+            EditSession before = armedForReal(client, "SELECT * FROM plain;").session();
+            before.edit(0, 1, "typed");
+            List<String> shown = before.statements(engine());
+            run(client, make);
+            assertThat(before.applyTo(client, shown)).as("a later run").isEqualTo(LATER_STATEMENT);
+            assertThat(before.stale()).isTrue();
+
+            // a temporary table outlives both, made inside the transaction or before it
+            for (String end : List.of("COMMIT", "ROLLBACK")) {
+                run(client, "DROP TEMPORARY TABLE plain; START TRANSACTION; " + make);
+                EditSession held = armedForReal(client, "SELECT * FROM plain;").session();
+                held.edit(0, 1, "typed");
+                run(client, end + "; REPLACE INTO plain VALUES (1, 'temp one');");
+                assertThat(held.applyTo(client, held.statements(engine())).state()).as(end)
+                        .isEqualTo(ApplyOutcome.State.APPLIED);
+                assertThat(rows(client, "SELECT body FROM plain;")).as("the temporary one").containsExactly(List.of("typed"));
+            }
+            try (Statement st = admin.createStatement();
+                 java.sql.ResultSet rs = st.executeQuery("SELECT group_concat(body ORDER BY id) FROM plain")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString(1)).as("the real table, from a second connection").isEqualTo("one,two");
+            }
+        }
+    }
+
     private static void seed(DbClient client) {
         run(client, "DROP DATABASE IF EXISTS nmox_live; CREATE DATABASE nmox_live; USE nmox_live;"
                 + " DROP DATABASE IF EXISTS nmox_live_other; CREATE DATABASE nmox_live_other;"
@@ -93,12 +164,12 @@ abstract class MySqlFamilyLive {
     private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
     private static final String IN_TRANSACTION = "This session is already inside a transaction."
             + " Apply commits its own change or rolls it back, and will do neither to work it did not start."
-            + " Nothing was run. Commit or roll back in the console, then press Apply again."
+            + " Nothing was run. Commit or roll back in the console, then run the query again."
             + " A transaction begun with XA START is ended with XA END, and then XA ROLLBACK or"
-            + " XA COMMIT \u2026 ONE PHASE.";
+            + " XA COMMIT \u2026 ONE PHASE. After XA PREPARE it is ended with XA ROLLBACK or XA COMMIT alone.";
     private static final String AUTOCOMMIT_OFF = "This session has autocommit off, so whatever Apply ran would join"
             + " a transaction it did not start. Nothing was run. Run SET autocommit=1 in the console (it commits"
-            + " what is pending), then press Apply again.";
+            + " what is pending), then run the query again.";
     private static final String CANNOT_TELL = "DB Studio cannot tell whether anything was changed."
             + " Re-run the query to see the table as it is.";
     private static final String DROPPED = " DB Studio closed this connection, because it could not vouch for the"
@@ -774,6 +845,23 @@ abstract class MySqlFamilyLive {
                 assertThat(client.applyEdits(plain, edit, true).applied()).as("%s ended it", end).isTrue();
                 run(client, "UPDATE plain SET body = 'one' WHERE id = 1; UPDATE plain SET body = 'two' WHERE id = 2;");
             }
+
+            // prepared: MariaDB keeps it on this session and refuses both the XA END and the ONE PHASE that
+            // the first half of the advice names; MySQL 8.4 lets go of it, so there is nothing to refuse
+            for (String end : List.of("XA ROLLBACK 'rv5x';", "XA COMMIT 'rv5x';")) {
+                run(client, "XA START 'rv5x'; UPDATE plain SET body = 'typed' WHERE id = 2; XA END 'rv5x';"
+                        + " XA PREPARE 'rv5x';");
+                if (engine() == DbEngine.MARIADB) {
+                    assertThat(client.applyEdits(plain, edit, true)).as("prepared")
+                            .isEqualTo(ApplyOutcome.nothingChanged(IN_TRANSACTION));
+                    for (String refused : List.of("XA END 'rv5x';", "XA COMMIT 'rv5x' ONE PHASE;", "COMMIT;", "ROLLBACK;")) {
+                        assertThat(client.runConsole(refused, 10).get(0).error()).as(refused).isNotNull();
+                    }
+                }
+                run(client, end);
+                assertThat(client.applyEdits(plain, edit, true).applied()).as("%s ended it", end).isTrue();
+                run(client, "UPDATE plain SET body = 'one' WHERE id = 1; UPDATE plain SET body = 'two' WHERE id = 2;");
+            }
         }
     }
 
@@ -853,12 +941,15 @@ abstract class MySqlFamilyLive {
                 String session = rows(client, "SELECT connection_id();").get(0).get(0);
                 run(client, set.getKey());
 
-                ApplyOutcome outcome = before.session().applyTo(client, statements);
+                assertThat(before.session().applyTo(client, statements)).as("the grid itself is over: %s", set.getKey())
+                        .isEqualTo(LATER_STATEMENT);
+                // and the net under that, for a session moved where the console could not see it
+                ApplyOutcome outcome = client.applyEdits(before.session().table(), statements, true);
                 System.out.println("[live] " + engine() + ", " + set.getKey() + " " + outcome);
                 assertThat(outcome).as(set.getKey()).isEqualTo(ApplyOutcome.nothingChanged("This session's "
                         + set.getValue() + ". DB Studio writes its statements as UTF-8, and a server reading them as"
                         + " anything else can read a different statement from the one shown. Nothing was run."
-                        + " Run SET NAMES utf8mb4 in the console, then press Apply again."));
+                        + " Run SET NAMES utf8mb4 in the console, then run the query again."));
                 assertThat(armedForReal(client, select).reason()).as("a grid read now is not armed at all").isEqualTo(
                         "Read-only \u2014 this session's " + set.getValue() + ", so the text shown here may not be"
                         + " the text the table stores; run SET NAMES utf8mb4 in the console, then run the query again");
@@ -867,8 +958,10 @@ abstract class MySqlFamilyLive {
                 run(client, "SET NAMES utf8mb4;");
                 assertThat(rows(client, "SELECT connection_id();").get(0).get(0))
                         .as("the remedy did not cost the session").isEqualTo(session);
-                assertThat(before.session().applyTo(client, statements).applied())
-                        .as("the remedy in the sentence works on the grid that was refused").isTrue();
+                EditSession again = armedForReal(client, select).session();
+                again.edit(0, 1, "typed \ud83d\ude00");
+                assertThat(again.applyTo(client, again.statements(engine())).applied())
+                        .as("the remedy in the sentence works: the query is run again, and the edit goes through").isTrue();
                 try (Statement st = admin.createStatement(); java.sql.ResultSet rs = st.executeQuery(truth)) {
                     assertThat(rs.next()).isTrue();
                     assertThat(rs.getString(1)).as("the row whose key is '?' is as it was").isEqualTo("question row");
@@ -1177,8 +1270,9 @@ abstract class MySqlFamilyLive {
 
     /**
      * The mode is read when the grid loads and Apply runs later. If the
-     * session's mode is different by then (a {@code SET} in the console, a
-     * reconnect onto the server's default), a statement written for "no
+     * session's mode is different by then (since the fourth review of 3.14
+     * a {@code SET} in the console ends the grid by itself, so here it is
+     * sent past the console, as something DB Studio cannot see would), a statement written for "no
      * escapes" is still right, because it holds no backslash. The other
      * crossing is the one 3.13.3 and 3.13.4 measured: run as written, the
      * value was kept with its backslash doubled (ledger 146). Since 3.14
@@ -1218,7 +1312,7 @@ abstract class MySqlFamilyLive {
             assertThat(shown).hasSize(1);
             assertThat(shown.get(0)).as("written for the default mode: the backslash is doubled inside a literal")
                     .contains("'x\\\\''; DELETE");
-            run(client, "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES';");
+            unseen(client, "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'");
 
             ApplyOutcome refused = armed.session().applyTo(client, shown);
 
@@ -1240,7 +1334,8 @@ abstract class MySqlFamilyLive {
                     .containsExactly(List.of("1", hostile), List.of("2", "two"));
 
             // back the other way: the session escapes again, and the rewritten statement is still right
-            run(client, "UPDATE plain SET body = 'one' WHERE id = 1; SET SESSION sql_mode = '';");
+            run(client, "UPDATE plain SET body = 'one' WHERE id = 1;");
+            unseen(client, "SET SESSION sql_mode = ''");
             assertThat(armed.session().applyTo(client, rewritten).applied()).isTrue();
             assertThat(rows(client, "SELECT id, body FROM plain ORDER BY id;"))
                     .containsExactly(List.of("1", hostile), List.of("2", "two"));
@@ -1633,7 +1728,7 @@ abstract class MySqlFamilyLive {
             assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(
                     "This session's character_set_client is gbk. DB Studio writes its statements as UTF-8, and a"
                     + " server reading them as anything else can read a different statement from the one shown."
-                    + " Nothing was run. Run SET NAMES utf8mb4 in the console, then press Apply again."));
+                    + " Nothing was run. Run SET NAMES utf8mb4 in the console, then run the query again."));
             try (Statement st = other.createStatement();
                  java.sql.ResultSet rs = st.executeQuery("SELECT k, v FROM cs ORDER BY v, k")) {
                 List<List<String>> now = new java.util.ArrayList<>();

@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
 /**
  * Whether the letters of an in-grid edit are the same letters on both
@@ -129,25 +128,5 @@ record SessionCharset(String setting, String value) {
         String name = value.trim().toLowerCase(Locale.ROOT);
         int underscore = name.indexOf('_');
         return (underscore < 0 ? name : name.substring(0, underscore)).equals("utf8mb4");
-    }
-
-    private static final Pattern MOVES_IT = Pattern.compile(
-            "\\bnames\\b|\\bcharset\\b|character_set|character\\s+set|collation_connection",
-            Pattern.CASE_INSENSITIVE);
-
-    /** {@code SET} as the first word, past comments, and inside the versioned comment a dump writes. */
-    private static final Pattern BEGINS_WITH_SET = Pattern.compile(
-            "(?:\\s++|--[^\\n]*+\\n|#[^\\n]*+\\n|/\\*!\\d*+|/\\*(?!!)(?:[^*]|\\*(?!/))*+\\*/)*+SET\\b",
-            Pattern.CASE_INSENSITIVE);
-
-    /**
-     * Whether a console statement is a {@code SET} that can move these
-     * settings. A grid read before one in the same script was read under
-     * settings nobody asked about in time, so it is not edited
-     * ({@link JdbcCore#runStatements}).
-     */
-    static boolean moves(String statement) {
-        return statement != null && BEGINS_WITH_SET.matcher(statement).lookingAt()
-                && MOVES_IT.matcher(statement).find();
     }
 }

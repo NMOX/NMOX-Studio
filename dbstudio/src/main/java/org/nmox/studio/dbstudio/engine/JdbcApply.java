@@ -168,13 +168,16 @@ import org.openide.util.NbBundle.Messages;
     // sentence that reads after "Apply stopped: ", and the two halves of a
     // refusal (what was wrong, what state the database is in) are separate
     // sentences so that no language has to splice a clause.
-    "JdbcApply_inTransaction=This session is already inside a transaction. Apply commits its own change or rolls it back, and will do neither to work it did not start. Nothing was run. Commit or roll back in the console, then press Apply again.",
+    // "run the query again", not "press Apply again": a console run replaces
+    // the result tabs, so the grid whose Apply this was is no longer there
+    "JdbcApply_inTransaction=This session is already inside a transaction. Apply commits its own change or rolls it back, and will do neither to work it did not start. Nothing was run. Commit or roll back in the console, then run the query again.",
     // MySQL and MariaDB refuse COMMIT and ROLLBACK inside an XA transaction, before
-    // its XA END and after it (measured on both): the plain remedy is false there
-    "JdbcApply_inTransactionMySql=This session is already inside a transaction. Apply commits its own change or rolls it back, and will do neither to work it did not start. Nothing was run. Commit or roll back in the console, then press Apply again. A transaction begun with XA START is ended with XA END, and then XA ROLLBACK or XA COMMIT \u2026 ONE PHASE.",
+    // its XA END and after it (measured on both): the plain remedy is false there.
+    // MariaDB keeps a prepared one on the session and refuses XA END and ONE PHASE for it
+    "JdbcApply_inTransactionMySql=This session is already inside a transaction. Apply commits its own change or rolls it back, and will do neither to work it did not start. Nothing was run. Commit or roll back in the console, then run the query again. A transaction begun with XA START is ended with XA END, and then XA ROLLBACK or XA COMMIT \u2026 ONE PHASE. After XA PREPARE it is ended with XA ROLLBACK or XA COMMIT alone.",
     // autocommit off is not cured by a COMMIT: the remedy names what is
-    "JdbcApply_autocommitOff=This session has autocommit off, so whatever Apply ran would join a transaction it did not start. Nothing was run. Run SET autocommit=1 in the console (it commits what is pending), then press Apply again.",
-    "JdbcApply_autocommitOffDriver=This connection has autocommit off, so whatever Apply ran would join a transaction it did not start. Nothing was run. Reconnect it, then press Apply again.",
+    "JdbcApply_autocommitOff=This session has autocommit off, so whatever Apply ran would join a transaction it did not start. Nothing was run. Run SET autocommit=1 in the console (it commits what is pending), then run the query again.",
+    "JdbcApply_autocommitOffDriver=This connection has autocommit off, so whatever Apply ran would join a transaction it did not start. Nothing was run. Reconnect it, then run the query again.",
     "JdbcApply_noTransaction=This connection would not start a transaction ({0}), so a wrong statement could not be undone. Nothing was run.",
     "JdbcApply_connectionLost=This connection stopped answering before anything was run. Nothing was changed.",
     "JdbcApply_modeChanged=The session's sql_mode changed after this grid was loaded, and the statements were written for the old one. Nothing was run. Press Apply again to see them rewritten for the session as it is now.",
@@ -212,7 +215,7 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_transactionUnread=The database stopped saying whether the transaction Apply began is still open, so Apply did not commit it.",
     "JdbcApply_transactionAborted=A statement that failed aborted the transaction Apply began, and the database would have answered a commit by rolling it back.",
     // {0} the setting's name, {1} its value, {2} the statement that puts it right
-    "JdbcApply_clientCharset=This session''s {0} is {1}. DB Studio writes its statements as UTF-8, and a server reading them as anything else can read a different statement from the one shown. Nothing was run. Run {2} in the console, then press Apply again.",
+    "JdbcApply_clientCharset=This session''s {0} is {1}. DB Studio writes its statements as UTF-8, and a server reading them as anything else can read a different statement from the one shown. Nothing was run. Run {2} in the console, then run the query again.",
     "JdbcApply_clientCharsetUnread=This session''s {0} could not be read, so DB Studio cannot tell whether the server reads these statements as they are shown. Nothing was run.",
     // {0} the edited table, {1} the server's own words
     "JdbcApply_sideTableKept={0} was rolled back, so its rows are as they were. The server reported that a table without transactions was written as well, which a trigger can do, and that table may have kept what was written ({1})."

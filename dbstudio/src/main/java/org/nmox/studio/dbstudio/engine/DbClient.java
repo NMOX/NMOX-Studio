@@ -73,6 +73,21 @@ public final class DbClient implements DbBackend {
      * Written under the monitor, read without it.
      */
     private volatile long session = SessionIds.NONE;
+    /** The numbers {@link #session} had on this same dial before statements moved it on; see {@link #movedOnFrom}. */
+    private final java.util.Set<Long> movedOnFrom = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** What {@link JdbcCore#runStatements} stamps results with; used under the monitor. */
+    private final JdbcCore.SessionNumber sessionNumber = new JdbcCore.SessionNumber() {
+        @Override
+        public long now() {
+            return session;
+        }
+
+        @Override
+        public void moveOn() {
+            movedOnFrom.add(session);
+            session = SessionIds.next();
+        }
+    };
     /** Cancellation seam shared with {@link JdbcCore}; fired by {@link #cancel()}. */
     private final JdbcCore.CancelHook cancelHook = new JdbcCore.CancelHook();
 
@@ -143,6 +158,7 @@ public final class DbClient implements DbBackend {
             Class.forName(spec.engine().driverClass());
             connection = DriverManager.getConnection(urlWithConnectTimeout(), credentials());
             liveConnection = connection;
+            movedOnFrom.clear();
             session = SessionIds.next(); // another dial is another session, whatever it is called
             return null;
         } catch (Exception e) {
@@ -157,6 +173,12 @@ public final class DbClient implements DbBackend {
     @Override
     public long session() {
         return session;
+    }
+
+    /** See {@link DbBackend#movedOnFrom}. False once the connection is gone: that is then the reason. */
+    @Override
+    public boolean movedOnFrom(long readOn) {
+        return isOpen() && movedOnFrom.contains(readOn);
     }
 
     /**
@@ -260,13 +282,18 @@ public final class DbClient implements DbBackend {
      * read on: without the time zone its key was shown in, without the
      * temporary table it showed (third review of 3.14; the cases are in
      * {@link SessionIds}). The statements run on the session the grid was
-     * read on, or the answer is {@link ApplyOutcome.State#SESSION_GONE}.
-     * An outcome that closed the connection says so in
+     * read on, or the answer is {@link ApplyOutcome.State#SESSION_GONE};
+     * or {@link ApplyOutcome.State#LATER_STATEMENT} when the session is
+     * the same and a console statement has moved its number on. An
+     * outcome that closed the connection says so in
      * {@link ApplyOutcome#sessionEnded}, and the grid is done with too.
      */
     @Override
     public synchronized ApplyOutcome applyEdits(TableInfo table, List<String> statements,
             boolean writtenForBackslashEscapes, java.util.function.BooleanSupplier cancelled, long readOn) {
+        if (movedOnFrom(readOn)) {
+            return new ApplyOutcome(ApplyOutcome.State.LATER_STATEMENT, Bundle.EditSession_laterStatement());
+        }
         if (readOn == SessionIds.NONE || readOn != session || !isOpenLocked()) {
             return ApplyOutcome.sessionGone(Bundle.EditSession_sessionGone());
         }
@@ -399,8 +426,10 @@ public final class DbClient implements DbBackend {
                     Bundle.DbClient_couldNotOpen(openError)));
             return results;
         }
-        // every result says which dial read it: a grid is edited on that one only
-        return JdbcCore.runStatements(connection, statements, rowLimit, cancelHook, session);
+        // every result says which dial read it, and since which statement: a
+        // grid is edited on that dial only, and only while its names still
+        // mean what they meant (LaterStatements)
+        return JdbcCore.runStatements(connection, spec.engine(), statements, rowLimit, cancelHook, sessionNumber);
     }
 
     /** {@link DbBackend}'s name for {@link #runScript}. */

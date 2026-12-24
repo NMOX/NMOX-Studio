@@ -1167,7 +1167,7 @@ class PostgresLiveTest {
             assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
                     "This session's client_encoding is LATIN1. DB Studio writes its statements as UTF-8, and a"
                     + " server reading them as anything else can read a different statement from the one shown."
-                    + " Nothing was run. Run SET client_encoding = 'UTF8' in the console, then press Apply again."));
+                    + " Nothing was run. Run SET client_encoding = 'UTF8' in the console, then run the query again."));
             assertThat(ran.connectionSuspect()).isFalse();
             assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
             assertThat(JdbcCore.driverTransactionOpen(c)).as("Apply's transaction was ended").isEqualTo(Answer.NO);
@@ -1402,6 +1402,62 @@ class PostgresLiveTest {
         assertThat(grid.error()).as(select).isNull();
         return EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid, client.listTables(),
                 EditGate.Source.of(client));
+    }
+
+    /**
+     * The fourth review's {@code Sess} case (an interval key whose text
+     * another {@code intervalstyle} reads as another row's), and what this
+     * list of harmless statements had to be measured for: a COMMIT that
+     * drops a table, a ROLLBACK that takes one back, and texts the driver
+     * runs as more statements than the console sees.
+     */
+    @Test
+    @DisplayName("live: a grid read before its name or its key could come to mean another row is not edited: SET intervalstyle, a temporary table, COMMIT and ROLLBACK of one, a hidden second statement")
+    void aNameThatMayMeanAnotherTable() throws SQLException {
+        String temp = "CREATE TEMP TABLE plain (id int primary key, body text) ON COMMIT DROP; INSERT INTO plain VALUES (1, 'temp');";
+        String path = "SET search_path = nmox_live;";
+        List<String> scripts = List.of(
+                "SET intervalstyle = 'sql_standard'; SELECT * FROM nmox_live.spans ORDER BY v; SET intervalstyle = 'postgres';",
+                path + "SELECT * FROM plain;" + temp.replace(" ON COMMIT DROP", ""),
+                path + "BEGIN;" + temp + "SELECT * FROM plain; COMMIT;",
+                path + "BEGIN;" + temp + "SELECT * FROM plain; ROLLBACK;",
+                path + "SELECT * FROM plain; SELECT 9 AS id INTO TEMP plain;",
+                path + "SELECT * FROM plain; SELECT E'\\'' ; CREATE TEMP TABLE plain (id int primary key, body text); SELECT '';",
+                path + "SELECT * FROM plain; SELECT set_config('search_path', 'pg_catalog', false);",
+                path + "SELECT * FROM plain; UPDATE pg_settings SET setting = 'pg_catalog' WHERE name = 'search_path';");
+        try (Connection admin = raw()) {
+            exec(admin, "CREATE TABLE nmox_live.spans (id interval primary key, v text)",
+                    "INSERT INTO nmox_live.spans VALUES ('-1 day -02:00:00', 'aa'), ('-1 day +02:00:00', 'bb')");
+            for (String script : scripts) {
+                try (DbClient client = client()) {
+                    List<QueryResult> ran = client.runConsole(script, 10);
+                    assertThat(ran).as(script).allMatch(r -> r.error() == null);
+                    QueryResult grid = ran.stream().filter(QueryResult::isResultSet).findFirst().orElseThrow();
+                    EditGate.Decision decision = EditGate.decide(DbEngine.POSTGRES, DbEngine.Kind.SQL, grid,
+                            client.listTables(), EditGate.Source.of(client));
+                    assertThat(decision.reason()).as(script).isNotNull();
+                    assertThat(client.movedOnFrom(grid.session())).as(script).isTrue();
+                }
+            }
+            try (DbClient client = client()) {
+                run(client, "SET intervalstyle = 'sql_standard';");
+                EditSession session = armed(client, "SELECT * FROM nmox_live.spans ORDER BY v;").session();
+                session.edit(0, 1, "typed");
+                List<String> shown = session.statements(DbEngine.POSTGRES);
+                run(client, "SET intervalstyle = 'postgres';");
+                assertThat(session.applyTo(client, shown).state()).as("a later run")
+                        .isEqualTo(ApplyOutcome.State.LATER_STATEMENT);
+                assertThat(rows(client, "SELECT v FROM nmox_live.spans ORDER BY v;"))
+                        .containsExactly(List.of("aa"), List.of("bb"));
+
+                EditSession plain = armed(client, "SELECT * FROM nmox_live.plain ORDER BY id;").session();
+                plain.edit(0, 1, "typed");
+                run(client, "BEGIN; SELECT 1; EXPLAIN ANALYZE SELECT 1; INSERT INTO nmox_live.spans VALUES ('1 day', 'c');"
+                        + " SHOW search_path;");
+                assertThat(plain.applyTo(client, plain.statements(DbEngine.POSTGRES)).message())
+                        .as("these end no grid: what refuses is the open transaction").contains("inside a transaction");
+            }
+        }
     }
 
     /**

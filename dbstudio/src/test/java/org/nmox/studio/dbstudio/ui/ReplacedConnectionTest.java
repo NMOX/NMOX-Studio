@@ -146,8 +146,12 @@ class ReplacedConnectionTest {
 
     /** RUN: the window's own worker lines, and its results tabs. */
     private EditableResultsModel run(ConnectionSpec spec) throws Exception {
+        return run(spec, "SELECT * FROM t;");
+    }
+
+    private EditableResultsModel run(ConnectionSpec spec, String script) throws Exception {
         DbBackend backend = backendFor(spec);
-        List<QueryResult> results = backend.runConsole("SELECT * FROM t;", 100);
+        List<QueryResult> results = backend.runConsole(script, 100);
         List<?> tabs = call("gateAll", new Class<?>[]{DbBackend.class, ConnectionSpec.class, List.class},
                 backend, spec, results);
         onEdt(() -> call("showResults", new Class<?>[]{ConnectionSpec.class, List.class, long.class}, spec, tabs, 1L));
@@ -177,6 +181,9 @@ class ReplacedConnectionTest {
 
     private static boolean says(Component c, String text) {
         if (c instanceof javax.swing.JLabel label && text.equals(label.getText())) {
+            return true;
+        }
+        if (c instanceof javax.swing.text.JTextComponent area && text.equals(area.getText())) {
             return true;
         }
         if (c instanceof java.awt.Container container) {
@@ -246,6 +253,50 @@ class ReplacedConnectionTest {
         assertThat(session.applyTo(first, statements).state()).isEqualTo(ApplyOutcome.State.SESSION_GONE);
         assertThat(stored("staging")).isEqualTo("staging");
         assertThat(session.stale()).isTrue();
+    }
+
+    /**
+     * The fourth review's {@code Win}: Run, type, Apply, and "Applied" of
+     * the real table when the grid had shown the temporary one, and the
+     * other way about.
+     */
+    @Test
+    @DisplayName("a grid read before a later statement could give its table's name away is read-only and says so; one read after it is not")
+    void aGridReadBeforeALaterStatementIsNotEdited() throws Exception {
+        String make = "CREATE TEMPORARY TABLE t (id INTEGER PRIMARY KEY, v TEXT); INSERT INTO t VALUES (1, 'temp');";
+        String why = "Read-only \u2014 run the query again to edit: a later statement on this connection may have"
+                + " changed which table a name means or how a value reads";
+        JTabbedPane tabs = field("resultsTabs");
+        assertThat(run(staging, "SELECT * FROM t; " + make)).as("read, then a temporary one is made").isNull();
+        assertThat(says(tabs.getComponentAt(0), why)).as("the strip gives the reason").isTrue();
+        run(staging, "SELECT * FROM t; DROP TABLE t;");
+        assertThat(modelIn(tabs.getComponentAt(0))).as("read, then the temporary one is dropped").isNull();
+        assertThat(run(staging, "SELECT * FROM t; INSERT INTO t VALUES (2, 'b');")).as("rows only").isNotNull();
+        assertThat(stored("staging")).isEqualTo("staging");
+    }
+
+    @Test
+    @DisplayName("an open grid is told when a statement on its connection ends it, and a grid of another connection is not")
+    void anOpenGridIsToldOfALaterStatement() throws Exception {
+        EditableResultsModel model = run(staging);
+        DbBackend backend = backendFor(staging);
+        Class<?>[] types = {ConnectionSpec.class, DbBackend.class};
+        backend.runConsole("SELECT 1; UPDATE t SET v = v;", 10);
+        onEdt(() -> call("ranOn", types, staging, backend));
+        assertThat(model.session().stale()).isFalse();
+
+        backend.runConsole("CREATE TEMPORARY TABLE t (id INTEGER PRIMARY KEY, v TEXT);", 10);
+        ConnectionSpec another = new ConnectionSpec("c2", "another", DbEngine.SQLITE, "", 0, "", "", prod.filePath());
+        onEdt(() -> call("ranOn", types, another, backend));
+        assertThat(model.session().stale()).as("it is not that connection's grid").isFalse();
+
+        onEdt(() -> call("ranOn", types, staging, backend));
+
+        assertThat(model.session().stale()).isTrue();
+        assertThat(model.isCellEditable(0, 1)).isFalse();
+        JTabbedPane tabs = field("resultsTabs");
+        assertThat(says(tabs.getComponentAt(0),
+                "A later statement may have changed what it shows: re-run the query to edit")).isTrue();
     }
 
     @Test

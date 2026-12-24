@@ -94,23 +94,4 @@ class SessionCharsetTest {
         }
     }
 
-    @Test
-    @DisplayName("a script that moves the character sets takes the grids read before it out of editing, and no others")
-    void aSetInTheSameScriptEndsTheGridsBeforeIt(@TempDir Path dir) throws SQLException {
-        for (String moves : new String[]{"SET NAMES latin1", "set names 'utf8mb3'", "SET @a=1, character_set_results=NULL",
-                "SET CHARACTER SET latin1", "SET CHARSET latin1", "SET SESSION collation_connection = latin1_bin",
-                "/* first */ SET NAMES latin1", "-- first\nSET NAMES latin1", "/*!40101 SET NAMES utf8 */"}) {
-            assertThat(SessionCharset.moves(moves)).as(moves).isTrue();
-        }
-        for (String not : new String[]{"SELECT names FROM t", "SET sql_mode=''", "UPDATE t SET names = 'x'", "SETTLE names",
-                "/* SET NAMES latin1 */ SELECT 1", "", null}) {
-            assertThat(SessionCharset.moves(not)).as(not).isFalse();
-        }
-        try (Connection c = memory(dir)) {
-            // SQLite refuses the SET; that it was asked is what counts
-            List<QueryResult> results = JdbcCore.runStatements(c,
-                    List.of("SELECT 1", "SET NAMES latin1", "SELECT 2"), 10, new JdbcCore.CancelHook(), 9L);
-            assertThat(results).extracting(QueryResult::session).containsExactly(SessionIds.NONE, 9L, 9L);
-        }
-    }
 }

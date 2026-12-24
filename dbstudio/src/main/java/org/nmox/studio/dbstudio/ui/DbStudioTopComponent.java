@@ -885,6 +885,24 @@ public final class DbStudioTopComponent extends TopComponent {
     }
 
     /**
+     * EDT: statements have run on this connection. A grid read before one
+     * that may have changed what its table's name means takes no more
+     * edits and says why ({@link EditSession#ranSince}). A console run
+     * replaces the tabs, so what is left to find here is a refresh after
+     * an Apply; the backend refuses such a grid's Apply whether or not
+     * the window has asked.
+     */
+    private void ranOn(ConnectionSpec spec, DbBackend backend) {
+        for (Component tab : resultsTabs.getComponents()) {
+            if (tab instanceof JComponent panel && panel.getClientProperty(ARMED_GRID) instanceof ArmedGrid grid
+                    && spec.id().equals(grid.specId())) {
+                grid.model().session().ranSince(backend);
+                grid.model().staleChanged();
+            }
+        }
+    }
+
+    /**
      * True when this backend is no longer the one the window holds for
      * the connection. One of DB Studio's own that has left is closed
      * here, off the EDT: a run that was still on its way when its
@@ -1202,9 +1220,9 @@ public final class DbStudioTopComponent extends TopComponent {
                 // changed: one transaction, counted and committed or rolled
                 // back by the backend (JdbcApply), on the session this grid
                 // was read on or not at all. The window only reports what
-                // came back, and reads WHICH of the six outcomes it was:
+                // came back, and reads WHICH of the seven outcomes it was:
                 // each has its own title and its own advice (ApplyReport),
-                // and three of them leave this grid out of date.
+                // and four of them leave this grid out of date.
                 outcome = session.applyTo(backend, statements, ticket);
             } finally {
                 ticket.reported(); // also when nothing was run: a close may be waiting on it
@@ -1263,6 +1281,7 @@ public final class DbStudioTopComponent extends TopComponent {
                     connectionGone(spec.id()); // the other tabs; this one is refilled below
                 }
                 fillResultPanel(tabPanel, spec, regated.get(0));
+                ranOn(spec, backend);
                 if (leftTheWindow(spec, backend)) {
                     connectionGone(spec.id());
                 }

@@ -56,7 +56,9 @@ import org.openide.util.NbBundle.Messages;
     "EditSession_keyNotShown=This row cannot be edited here: the grid does not show its key column {0} as the value the table stores (it is binary, cut short, or NULL), so the row could not be addressed.",
     "EditSession_cellNotShown=This cell cannot be edited here: it does not show the value the table stores (it is binary or cut short).",
     // third review: a grid is applied on the connection that read it, or not at all
-    "EditSession_sessionGone=This grid was read on a connection that has since been closed or changed, so nothing was run. Re-run the query to edit."
+    "EditSession_sessionGone=This grid was read on a connection that has since been closed or changed, so nothing was run. Re-run the query to edit.",
+    // fourth review: a console statement ran on the same connection after the grid was read
+    "EditSession_laterStatement=A later statement on this connection may have changed which table a name means or how a value reads, so nothing was run. Re-run the query to edit."
 })
 public final class EditSession {
 
@@ -74,6 +76,8 @@ public final class EditSession {
     private volatile boolean tableUnknown;
     /** True once the connection this grid was read on is known to be gone. */
     private volatile boolean connectionGone;
+    /** True once a statement has run that may have changed what this grid's names mean ({@link LaterStatements}). */
+    private volatile boolean laterStatement;
     /** Which session of the backend read the grid ({@link QueryResult#session}). */
     private final long readOn;
     /** What a rollback can undo on this table; see {@link #undo()}. */
@@ -364,6 +368,9 @@ public final class EditSession {
         if (connectionGone) {
             return ApplyOutcome.sessionGone(Bundle.EditSession_sessionGone());
         }
+        if (laterStatement) {
+            return new ApplyOutcome(ApplyOutcome.State.LATER_STATEMENT, Bundle.EditSession_laterStatement());
+        }
         ApplyOutcome outcome = backend.applyEdits(table, shown, backslashEscapes, ticket::cancelled, readOn);
         if (outcome.state() == ApplyOutcome.State.REWRITE_NEEDED) {
             backslashEscapes = false;
@@ -374,6 +381,9 @@ public final class EditSession {
         if (outcome.sessionEnded()) {
             connectionGone = true;
         }
+        if (outcome.state() == ApplyOutcome.State.LATER_STATEMENT) {
+            laterStatement = true;
+        }
         return outcome;
     }
 
@@ -381,15 +391,32 @@ public final class EditSession {
      * True once this grid is done with: an Apply left the table in a
      * state it does not show (rows were kept that the refusal could not
      * undo, or DB Studio cannot tell what was changed), or the connection
-     * it was read on is gone. A stale session takes no edits
+     * it was read on is gone, or a later statement may have changed what
+     * its names mean. A stale session takes no edits
      * ({@link #editableColumn}) and is not applied again; the query has
      * to be re-run.
      */
     public boolean stale() {
-        return tableUnknown || connectionGone;
+        return tableUnknown || connectionGone || laterStatement;
     }
 
-    /** True once an Apply left the table in a state this grid does not show: the first of the two ways to be {@link #stale()}. */
+    /**
+     * The window's word after a console run, or a refresh, on the
+     * connection this grid was read on: stale when that run moved the
+     * session's number on ({@link DbBackend#movedOnFrom}).
+     */
+    public void ranSince(DbBackend backend) {
+        if (backend.movedOnFrom(readOn)) {
+            laterStatement = true;
+        }
+    }
+
+    /** True when a later statement is why this grid is {@link #stale()}, and nothing worse is. */
+    public boolean laterStatement() {
+        return laterStatement && !tableUnknown && !connectionGone;
+    }
+
+    /** True once an Apply left the table in a state this grid does not show: the first of the three ways to be {@link #stale()}. */
     public boolean tableUnknown() {
         return tableUnknown;
     }

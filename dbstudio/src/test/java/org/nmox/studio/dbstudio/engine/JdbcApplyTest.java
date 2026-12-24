@@ -100,7 +100,7 @@ class JdbcApplyTest {
     };
     private static final String IN_TRANSACTION = "This session is already inside a transaction."
             + " Apply commits its own change or rolls it back, and will do neither to work it did not start."
-            + " Nothing was run. Commit or roll back in the console, then press Apply again.";
+            + " Nothing was run. Commit or roll back in the console, then run the query again.";
     private static final String CANNOT_TELL = "DB Studio cannot tell whether anything was changed."
             + " Re-run the query to see the table as it is.";
     private static final String NOT_ONE_UPDATE = "Statement 1 of 1 does not read as one UPDATE in this session,"
@@ -373,7 +373,7 @@ class JdbcApplyTest {
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.clientCharsetRefusal(gbk)).isEqualTo(
                     "This session's character_set_client is gbk. DB Studio writes its statements as UTF-8, and a"
                     + " server reading them as anything else can read a different statement from the one shown."
-                    + " Nothing was run. Run SET NAMES utf8mb4 in the console, then press Apply again.");
+                    + " Nothing was run. Run SET NAMES utf8mb4 in the console, then run the query again.");
             assertThat(JdbcApply.Probe.MYSQL_FAMILY.clientCharsetRefusal(c)).as("SQLite has no such variable")
                     .isEqualTo("This session's character_set_client, character_set_connection, collation_connection,"
                     + " character_set_results could not be read, so DB Studio cannot tell"
@@ -448,7 +448,7 @@ class JdbcApplyTest {
             assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(
                     "This session is already inside a transaction. Apply commits its own change or rolls it back,"
                     + " and will do neither to work it did not start. Nothing was run."
-                    + " Commit or roll back in the console, then press Apply again."));
+                    + " Commit or roll back in the console, then run the query again."));
             assertThat(ran.connectionSuspect()).isFalse();
             assertThat(sent).as("no statement, no COMMIT and no ROLLBACK went after it").containsExactly("BEGIN", "BEGIN");
         }
@@ -1103,7 +1103,7 @@ class JdbcApplyTest {
             assertThat(ran.outcome()).as("the remedy is not COMMIT: that leaves autocommit off")
                     .isEqualTo(ApplyOutcome.nothingChanged("This connection has autocommit off, so whatever Apply"
                             + " ran would join a transaction it did not start. Nothing was run. Reconnect it,"
-                            + " then press Apply again."));
+                            + " then run the query again."));
             assertThat(c.getAutoCommit()).as("left as it was found").isFalse();
             assertThat(committed(dir)).as("the pending work was not committed").isEqualTo(SEEDED);
             assertThat(rows(c)).as("and not rolled back").contains(List.of("2", "pending"));
@@ -1167,7 +1167,7 @@ class JdbcApplyTest {
             JdbcApply.Ran off = JdbcApply.run(c, JdbcApply.Tx.JDBC, autocommitOff, ACCT, List.of(ONE_ROW), true, HOOK);
             assertThat(off.outcome()).isEqualTo(ApplyOutcome.nothingChanged("This session has autocommit off, so"
                     + " whatever Apply ran would join a transaction it did not start. Nothing was run."
-                    + " Run SET autocommit=1 in the console (it commits what is pending), then press Apply again."));
+                    + " Run SET autocommit=1 in the console (it commits what is pending), then run the query again."));
 
             JdbcApply.Probe typedStart = new JdbcApply.Probe() {
                 @Override
