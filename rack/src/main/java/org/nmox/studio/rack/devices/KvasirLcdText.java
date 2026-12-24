@@ -40,6 +40,17 @@ import java.util.regex.Pattern;
  * of each, one per row, so the fix is on the glass and not below it;
  * otherwise it shows the first rows as they come. The LCD itself ends a
  * row that is too wide in an ellipsis.
+ *
+ * <p>"Plain-text sink" is the display's doing, not this class's: nothing
+ * here removes HTML. The glass paints characters, and the tooltip that
+ * shows a cut row whole refuses markup at the component
+ * ({@code LcdDisplay.createToolTip} and {@code getToolTipText}, held by
+ * {@code LcdTooltipPlainTest}). Until 2026-12-23 that tooltip rendered an
+ * answer beginning {@code <html>} and fetched its images.
+ *
+ * <p>{@link #glance} reads the head of an answer and no more: its first
+ * {@link #MAX_CHARS} characters, each line to {@link #MAX_LINE_CHARS}. A
+ * labelled section that begins past that is not looked for.
  */
 final class KvasirLcdText {
 
