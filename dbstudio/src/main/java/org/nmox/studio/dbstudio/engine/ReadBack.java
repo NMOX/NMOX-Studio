@@ -9,8 +9,6 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.DbEngine;
 
@@ -349,54 +347,83 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
         return new HashSet<>(Arrays.asList(set.split(",", -1)));
     }
 
-    /** A date with whatever of a time follows it. */
-    private static final Pattern DATE_TIME_TEXT = Pattern.compile(
-            "(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})(?:[T ](\\d{1,2})(?::(\\d{1,2})(?::(\\d{1,2})(?:\\.(\\d{0,9}))?)?)?)?");
-
-    /** The same with nothing between the parts: {@code 20260102}, {@code 20260102101112}. */
-    private static final Pattern DATE_TIME_DIGITS = Pattern.compile(
-            "(\\d{4})(\\d{2})(\\d{2})(?:(\\d{2})(\\d{2})(\\d{2}))?()");
-
-    /** Hours and minutes at least: {@code 10} alone is ten seconds to the server. */
-    private static final Pattern TIME_TEXT = Pattern.compile(
-            "(-?)(\\d{1,3}):(\\d{1,2})(?::(\\d{1,2})(?:\\.(\\d{0,9}))?)?");
-
     /** Longer than any date or time a person writes. */
     private static final int MAX_TIME_TEXT = 40;
 
+    /**
+     * A date with whatever of a time follows it, each part at its full
+     * width; also {@code 20260102} and {@code 20260102101112}. Null for a
+     * text that is neither.
+     */
     private static String dateTime(String text) {
         String s = text.trim();
         if (s.length() > MAX_TIME_TEXT) {
             return null;
         }
-        Matcher m = DATE_TIME_TEXT.matcher(s);
-        if (!m.matches()) {
-            m = DATE_TIME_DIGITS.matcher(s);
-            if (!m.matches()) {
-                return null;
-            }
+        if (digits(s, 14, 14)) {
+            return dateTime(s.substring(0, 4) + "-" + s.substring(4, 6) + "-" + s.substring(6, 8) + " "
+                    + s.substring(8, 10) + ":" + s.substring(10, 12) + ":" + s.substring(12));
         }
-        return m.group(1) + "-" + two(m.group(2)) + "-" + two(m.group(3)) + " " + two(m.group(4)) + ":"
-                + two(m.group(5)) + ":" + two(m.group(6)) + fraction(m.group(7));
-    }
-
-    private static String time(String text) {
-        String s = text.trim();
-        Matcher m = TIME_TEXT.matcher(s);
-        if (s.length() > MAX_TIME_TEXT || !m.matches()) {
+        if (digits(s, 8, 8)) {
+            return dateTime(s.substring(0, 4) + "-" + s.substring(4, 6) + "-" + s.substring(6));
+        }
+        int between = Math.max(s.indexOf('T'), s.indexOf(' '));
+        String[] day = (between < 0 ? s : s.substring(0, between)).split("[-/.]", -1);
+        String clock = between < 0 ? "0" : s.substring(between + 1);
+        if (day.length != 3 || !digits(day[0], 4, 4) || !digits(day[1], 1, 2) || !digits(day[2], 1, 2)) {
             return null;
         }
-        return m.group(1) + Integer.parseInt(m.group(2)) + ":" + two(m.group(3)) + ":" + two(m.group(4))
-                + fraction(m.group(5));
+        String time = clock(clock, 1, 2);
+        return time == null ? null : day[0] + "-" + two(day[1]) + "-" + two(day[2]) + " " + time;
+    }
+
+    /** Hours and minutes at least: {@code 10} alone is ten seconds to the server. */
+    private static String time(String text) {
+        String s = text.trim();
+        if (s.length() > MAX_TIME_TEXT) {
+            return null;
+        }
+        boolean negative = s.startsWith("-");
+        String clock = clock(negative ? s.substring(1) : s, 2, 3);
+        return clock == null ? null : (negative ? "-" : "") + clock;
+    }
+
+    /**
+     * {@code 9:5:07.500} as {@code 9:05:07.5}.
+     *
+     * @param least how many of hours, minutes and seconds must be there
+     * @param hourDigits how many digits the hours may have
+     */
+    private static String clock(String text, int least, int hourDigits) {
+        String[] parts = text.split(":", -1);
+        if (parts.length < least || parts.length > 3 || !digits(parts[0], 1, hourDigits)
+                || parts.length > 1 && !digits(parts[1], 1, 2)) {
+            return null;
+        }
+        String seconds = parts.length > 2 ? parts[2] : "0";
+        String fraction = "";
+        int point = seconds.indexOf('.');
+        if (point >= 0) {
+            fraction = seconds.substring(point + 1);
+            seconds = seconds.substring(0, point);
+        }
+        if (!digits(seconds, 1, 2) || !digits(fraction, 0, 9)) {
+            return null;
+        }
+        int end = fraction.length();
+        while (end > 0 && fraction.charAt(end - 1) == '0') {
+            end--;
+        }
+        return Integer.parseInt(parts[0]) + ":" + two(parts.length > 1 ? parts[1] : "0") + ":" + two(seconds)
+                + (end == 0 ? "" : "." + fraction.substring(0, end));
     }
 
     private static String two(String digits) {
-        return digits == null ? "00" : digits.length() == 1 ? "0" + digits : digits;
+        return digits.length() == 1 ? "0" + digits : digits;
     }
 
-    private static String fraction(String digits) {
-        String s = digits == null ? "" : digits.replaceAll("0+$", "");
-        return s.isEmpty() ? "" : "." + s;
+    private static boolean digits(String s, int least, int most) {
+        return s.length() >= least && s.length() <= most && s.chars().allMatch(c -> c >= '0' && c <= '9');
     }
 
     // ---- the labels of an ENUM or a SET ----

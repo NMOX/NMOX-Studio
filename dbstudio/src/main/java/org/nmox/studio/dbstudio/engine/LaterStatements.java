@@ -44,15 +44,53 @@ final class LaterStatements {
     }
 
     /**
-     * What may stand before the first word: white space, comments and
-     * opening brackets. A block comment holding another opening is not
-     * matched, because PostgreSQL nests them and the others do not; nor
-     * is a line comment holding a bare carriage return, which ends it on
-     * PostgreSQL alone.
+     * Where the first word starts, after white space, comments and opening
+     * brackets; -1 when that is not certain. A block comment holding
+     * another opening is not certain, because PostgreSQL nests them and
+     * the others do not; nor is a line comment holding a bare carriage
+     * return, which ends it on PostgreSQL alone.
      */
-    private static final Pattern FIRST_WORD = Pattern.compile(
-            "(?:[\\s(]++|--[^\\r\\n]*+\\r?\\n|#[^\\r\\n]*+\\r?\\n"
-            + "|/\\*(?!!|M!)(?:[^*/]|\\*(?!/)|/(?!\\*))*+\\*/)*+([A-Za-z]++)(?![\\w$])");
+    private static int firstWord(String s) {
+        int i = 0;
+        while (i < s.length()) {
+            char c = s.charAt(i);
+            if (c == '(' || c == ' ' || c >= '\t' && c <= '\r') {
+                i++;
+            } else if (c == '#' || s.startsWith("--", i)) {
+                int end = s.indexOf('\n', i);
+                int bare = s.indexOf('\r', i);
+                if (end < 0 || bare >= 0 && bare < end - 1) {
+                    return -1;
+                }
+                i = end + 1;
+            } else if (s.startsWith("/*", i)) {
+                int end = s.indexOf("*/", i + 2);
+                int nested = s.indexOf("/*", i + 2);
+                if (end < 0 || nested >= 0 && nested < end) {
+                    return -1;
+                }
+                i = end + 2;
+            } else {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Where the word that starts here ends; the same place when it is no plain word. */
+    private static int wordEnd(String s, int start) {
+        int end = start;
+        while (end < s.length() && isLetter(s.charAt(end))) {
+            end++;
+        }
+        boolean goesOn = end < s.length()
+                && (s.charAt(end) == '_' || s.charAt(end) == '$' || s.charAt(end) >= '0' && s.charAt(end) <= '9');
+        return goesOn ? start : end;
+    }
+
+    private static boolean isLetter(char c) {
+        return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
+    }
 
     /** MySQL's and MariaDB's comments that are run. */
     private static final Pattern RUN_COMMENT = Pattern.compile("/\\*M?!");
@@ -105,12 +143,12 @@ final class LaterStatements {
                 || SET_CONFIG.matcher(statement).find() || !isOne(statement)) {
             return false;
         }
-        Matcher first = FIRST_WORD.matcher(statement);
-        if (!first.lookingAt()) {
+        int first = firstWord(statement);
+        if (first < 0) {
             return false;
         }
-        String word = first.group(1).toUpperCase(Locale.ROOT);
-        String fromWord = statement.substring(first.start(1));
+        String word = statement.substring(first, wordEnd(statement, first)).toUpperCase(Locale.ROOT);
+        String fromWord = statement.substring(first);
         if ("EXPLAIN".equals(word)) {
             Matcher explained = EXPLAIN.matcher(fromWord);
             return explained.lookingAt() && plainStatement(explained.group(1).toUpperCase(Locale.ROOT), fromWord);

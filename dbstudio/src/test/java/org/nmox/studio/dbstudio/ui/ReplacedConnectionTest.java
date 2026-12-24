@@ -337,6 +337,69 @@ class ReplacedConnectionTest {
                 "A later statement may have changed what it shows: re-run the query to edit")).isTrue();
     }
 
+    /** Answers the preview the way a press of its Apply does. */
+    private static final class PressesApply extends org.openide.DialogDisplayer {
+        @Override
+        public Object notify(org.openide.NotifyDescriptor descriptor) {
+            return descriptor.getOptions()[0];
+        }
+
+        @Override
+        public java.awt.Dialog createDialog(org.openide.DialogDescriptor descriptor) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    /**
+     * An Apply runs its grid's query again, and that query need not be one
+     * that is known to keep the names: SQLite reads {@code /*!} as any
+     * comment, MySQL runs what is in it, and DB Studio takes it for the
+     * second everywhere.
+     */
+    @Test
+    @DisplayName("the query an Apply runs again ends the other open grids when it is one that could change a name")
+    void theRefreshAfterAnApplyTellsTheOtherGrids() throws Exception {
+        run(staging, "SELECT * FROM t /*! again */; SELECT id, v FROM t;");
+        JTabbedPane tabs = field("resultsTabs");
+        EditableResultsModel applied = modelIn(tabs.getComponentAt(0));
+        EditableResultsModel other = modelIn(tabs.getComponentAt(1));
+        assertThat(applied).as("each was read after anything that could move the names").isNotNull();
+        assertThat(other.session().stale()).isFalse();
+        java.util.concurrent.atomic.AtomicReference<javax.swing.AbstractButton> apply =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        onEdt(() -> {
+            applied.setValueAt("typed", 0, 1);
+            apply.set(button(tabs.getComponentAt(0), "Apply"));
+            org.openide.util.Lookup yes = new org.openide.util.lookup.ProxyLookup(
+                    org.openide.util.lookup.Lookups.singleton(new PressesApply()), org.openide.util.Lookup.getDefault());
+            org.openide.util.lookup.Lookups.executeWith(yes, apply.get()::doClick);
+            return null;
+        });
+        for (int i = 0; i < 200 && (Boolean) field("running"); i++) {
+            Thread.sleep(25);
+            onEdt(() -> null);
+        }
+
+        assertThat(stored("staging")).as("applied").isEqualTo("typed");
+        assertThat(other.session().laterStatement()).as("the other grid was told").isTrue();
+        assertThat(modelIn(tabs.getComponentAt(0)).session().stale()).as("the refreshed one takes edits").isFalse();
+    }
+
+    private static javax.swing.AbstractButton button(Component c, String startsWith) {
+        if (c instanceof javax.swing.AbstractButton b && b.getText() != null && b.getText().startsWith(startsWith)) {
+            return b;
+        }
+        if (c instanceof java.awt.Container container) {
+            for (Component child : container.getComponents()) {
+                javax.swing.AbstractButton found = button(child, startsWith);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
     @Test
     @DisplayName("a caller that carried the old settings across the edit gets no connection, and the id keeps the new one")
     void theOldSettingsAreNotPutBackUnderTheId() throws Exception {

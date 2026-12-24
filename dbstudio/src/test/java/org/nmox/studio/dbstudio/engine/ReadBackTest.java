@@ -60,6 +60,12 @@ class ReadBackTest {
         assertThat(same(How.DATE_TIME, "2026-01-02T10:11", "2026-01-02 10:11:00")).isTrue();
         assertThat(same(How.DATE_TIME, "2026-01-02 10:11:12.50", "2026-01-02 10:11:12.500000")).isTrue();
         assertThat(same(How.DATE_TIME, "20260102", "2026-01-02")).isTrue();
+        assertThat(same(How.DATE_TIME, "20260102101112", "2026-01-02 10:11:12")).isTrue();
+        assertThat(same(How.DATE_TIME, "2026/1/2 3", "2026-01-02 03:00:00")).isTrue();
+        for (String odd : new String[]{"", "2026-01", "2026-01-02 ", "2026-01-02 1:2:3:4", "2026-01-02 T10:11",
+            "2026-01-02 10:11:12.1234567890", "2026-01-02 :", "2026-01-02".repeat(9)}) {
+            assertThat(same(How.DATE_TIME, odd + "x", odd + "x")).as("not understood, so not the same: %s", odd).isFalse();
+        }
         assertThat(same(How.DATE_TIME, "2026-01-02 10:11:12.9", "2026-01-02 10:11:13")).isFalse();
         assertThat(same(How.DATE_TIME, "2026-01-02 10:11:12+05:00", "2026-01-02 06:11:12")).isFalse();
         assertThat(same(How.DATE_TIME, "26-1-2", "2026-01-02")).isFalse();
