@@ -27,8 +27,13 @@ install opened with a notice and nothing else.
   fetches type packages for JavaScript projects by itself; that is
   switched off here, and the compiler is started with no way to find
   `npm`.
-- **Tools ▸ Language Servers…** and the Environment Doctor say that your
-  copy has it.
+- **Tools ▸ Language Servers…** says that your copy has it.
+- **It steps aside by itself.** When `npm install` brings a TypeScript to
+  a project you have open, or the project is trusted, the right server
+  starts within a few seconds, and no file has to be opened again. An
+  install from Tools ▸ Language Servers… does the same now.
+- **A workspace that keeps its TypeScript at its root** is served by it.
+  Until now only the package's own folder was looked in.
 
 ### Not included
 

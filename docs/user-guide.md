@@ -2947,13 +2947,18 @@ six are done, or when you press **Hide this list**.
   is TypeScript 7.1.2's own compiler. It serves JavaScript and TypeScript
   where nothing else does, and makes way for your own server or your
   project's compiler as soon as one may start.
-  **Tools ▸ Language Servers…** says whether your copy has it.
+  **Tools ▸ Language Servers…** says so under its TypeScript row when
+  your copy has it.
   - In a project with TypeScript 7 installed, or none, it reports every
     error. Version 7 refuses some settings that 5 and 6 accept, so in a
     project with TypeScript 6 installed it reports errors until it meets
     such a setting, and with 5 or older it reports none.
     Hover, completion and go-to-definition work in all of them, and a
     notice offers the server that knows your version.
+  - What counts is the TypeScript INSTALLED for the project, in its own
+    folder or one above it. Before `npm install` there is none, so every
+    error is shown; when the install brings an older version, the server
+    starts again within a few seconds and goes by that one.
   - It downloads nothing. TypeScript's own habit of fetching type
     packages for JavaScript projects is switched off in it, so a library
     without types of its own has none here until you install them.
@@ -2972,9 +2977,10 @@ six are done, or when you press **Hide this list**.
   both. Projects you created here, experiments and learning spaces are
   trusted from the start. Servers that only read (JSON, HTML, CSS, YAML,
   shell, Go, C and C++, Python) start anywhere, and so does TypeScript
-  and JavaScript intelligence unless the folder, or one above it, brings its own TypeScript
-  in `node_modules`. A lone file that belongs to no project gets only the
-  servers that read.
+  and JavaScript intelligence unless the folder, or one above it, brings
+  its own TypeScript in `node_modules`. A lone file that belongs to no
+  project gets only the servers that read, and TypeScript and JavaScript
+  from your own TypeScript or the app's.
 - **Port already in use**: the error names the process squatting on it
   (SONAR will kill it).
 - **A device's GO does nothing**: check its LCD — devices explain

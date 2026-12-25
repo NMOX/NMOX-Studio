@@ -57,7 +57,7 @@ nmox .
 
 悬停提示、补全和转到定义来自语言服务器。TypeScript 和 JavaScript 的服务器随 macOS、Windows 和 Linux 的安装包一起提供：第一次打开 `.ts` 或 `.js` 文件时就有这些功能，无需再安装任何东西。装有 TypeScript 7 的项目，在你信任它之后使用它自己的编译器。
 
-如果项目装的是 TypeScript 5 或 6，自带的服务器提供悬停提示和补全，同时一条通知会指出 `typescript-language-server`，由它补上其余部分：你的项目所用版本的错误。点一下就用 npm 安装它；项目有 ESLint 配置时，ESLint 的服务器也一并安装。（PATH 里没有 npm 时，点击改为复制那条命令。）安装完成后，已经打开的文件就会获得智能功能，不必重新打开。便携版 zip 不带 TypeScript，在每个项目里都会显示这条通知。
+如果项目装的是 TypeScript 5 或 6，自带的服务器提供悬停提示和补全，同时一条通知会指出 `typescript-language-server`，由它补上其余部分：你的项目所用版本的错误。点一下就用 npm 安装它；项目有 ESLint 配置时，ESLint 的服务器也一并安装。（PATH 里没有 npm 时，点击改为复制那条命令。）安装完成后，已经打开的文件就会获得智能功能，不必重新打开。便携版 zip 不带 TypeScript：在那里，一条通知会提议安装缺少的部分。
 
 <a id="3-run-it-one-minute"></a>
 ## 3. 运行它（一分钟）

@@ -97,8 +97,8 @@ for the rest: the errors of the version your project uses. A click installs
 it with npm, together with ESLint's server when the project has an ESLint
 configuration. (Without npm on your PATH the click copies the command
 instead.) The files you have open get their intelligence when the install
-finishes; you don't reopen them. The portable zip carries no TypeScript and
-shows that notice for every project.
+finishes; you don't reopen them. The portable zip carries no TypeScript:
+there a notice offers to install what is missing.
 
 ## 3. Run it (one minute)
 

@@ -93,7 +93,7 @@ projekt. Kliknięcie instaluje go przez npm, razem z serwerem ESLint, jeśli
 projekt ma konfigurację ESLint. (Bez npm w twoim PATH kliknięcie kopiuje
 polecenie.) Otwarte pliki dostają swoją inteligencję, gdy instalacja się
 skończy; nie trzeba ich otwierać ponownie. Przenośny zip nie zawiera
-TypeScriptu i pokazuje to powiadomienie w każdym projekcie.
+TypeScriptu: tam powiadomienie proponuje zainstalowanie tego, czego brakuje.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Uruchom go (minuta)

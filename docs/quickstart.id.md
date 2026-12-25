@@ -96,7 +96,7 @@ proyek Anda. Satu klik memasangnya dengan npm, bersama server ESLint bila
 proyek punya konfigurasi ESLint. (Tanpa npm di PATH Anda, klik itu menyalin
 perintahnya.) Berkas yang sedang terbuka mendapat kecerdasannya begitu
 pemasangan selesai; Anda tidak perlu membukanya lagi. Zip portabel tidak
-membawa TypeScript dan menampilkan pemberitahuan itu di setiap proyek.
+membawa TypeScript: di sana sebuah pemberitahuan menawarkan pemasangan yang kurang.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Jalankan (satu menit)

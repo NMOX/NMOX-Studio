@@ -216,7 +216,7 @@ public final class LanguageServersPanel extends JPanel {
         private final Server server;
         private final JLabel statusLabel = new JLabel();
         private final JButton button = new JButton();
-        private final JLabel name;
+        private final boolean builtIn;
 
         Row(Server server) {
             super(new BorderLayout(8, 0));
@@ -230,8 +230,23 @@ public final class LanguageServersPanel extends JPanel {
 
             JLabel name = new JLabel("<html><b>" + server.language() + "</b>&nbsp;&nbsp;"
                     + "<span style='color:#888'><code>" + server.binary() + "</code></span></html>");
-            add(name, BorderLayout.CENTER);
-            this.name = name;
+            java.io.File bundled = LanguageServers.TYPESCRIPT_BINARY.equals(server.binary()) ? TsNative.bundled.get() : null;
+            this.builtIn = bundled != null;
+            if (builtIn) {
+                // the one thing here the app brings itself: said in the row, with what this server adds to it
+                String says = NbBundle.getMessage(LanguageServersPanel.class,
+                        "LanguageServersPanel_tsBuiltIn", TsNative.versionOf(bundled));
+                JLabel note = new JLabel(PlainText.plain(says));
+                note.setToolTipText(PlainText.plain(says));
+                note.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
+                JPanel both = new JPanel(new BorderLayout());
+                both.add(name, BorderLayout.CENTER);
+                both.add(note, BorderLayout.SOUTH);
+                add(both, BorderLayout.CENTER);
+                setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+            } else {
+                add(name, BorderLayout.CENTER);
+            }
 
             button.addActionListener(e -> install(this, false));
             JPanel east = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
@@ -251,12 +266,8 @@ public final class LanguageServersPanel extends JPanel {
             } else {
                 statusLabel.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_missingMark"));
                 statusLabel.setForeground(MISSING);
-                java.io.File bundled = LanguageServers.TYPESCRIPT_BINARY.equals(server.binary()) ? TsNative.bundled.get() : null;
-                if (bundled != null) {
-                    // nothing is missing for a new project: the row says what this server adds
-                    statusLabel.setText(" ");
-                    name.setToolTipText(PlainText.plain(NbBundle.getMessage(LanguageServersPanel.class,
-                            "LanguageServersPanel_tsBuiltIn", TsNative.versionOf(bundled))));
+                if (builtIn) {
+                    statusLabel.setText(" "); // nothing is missing for a new project
                 }
                 if (server.autoInstallable()) {
                     button.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_install"));

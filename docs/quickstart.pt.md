@@ -92,8 +92,8 @@ para o resto: os erros da versão que o seu projeto usa. Um clique o instala
 com o npm, junto com o servidor do ESLint quando o projeto tem uma
 configuração do ESLint. (Sem o npm no seu PATH, o clique copia o comando.)
 Os arquivos abertos ganham a inteligência quando a instalação termina; não é
-preciso reabri-los. O zip portátil não traz o TypeScript e mostra esse aviso
-em todos os projetos.
+preciso reabri-los. O zip portátil não traz o TypeScript: nele, um aviso
+oferece instalar o que falta.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Executar (um minuto)

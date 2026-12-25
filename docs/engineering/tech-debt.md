@@ -24,10 +24,18 @@ guess. These are decisions.
 
 ### 151. What the TypeScript the app carries does not do
 
-- The project's version is the one INSTALLED in its `node_modules`. A
-  clone opened before its `npm install` is taken for a project with none,
-  whatever its `package.json` declares, and gets every error version 7
-  has until the install.
+- The project's version is the one INSTALLED for it, in its folder or one
+  above. A clone opened before its `npm install` is taken for a project
+  with none, whatever its `package.json` declares, and gets every error
+  version 7 has. When the install brings another version the server is
+  started again (`StandIns.look`, every 3 seconds while a server that is
+  not the project's own runs, acting when two looks agree).
+- The platform counts a server that ends within its first minute as a
+  failed start and gives up after five. Each hand-over in that minute can
+  be one. **Read** in the bytecode, never met.
+- A `typescript-language-server` that is already running is not watched:
+  a project that goes from TypeScript 5 to 7 under it keeps it until the
+  project is opened again.
 - The portable zip and a copy updated in the app from before 3.18.0
   have none: the compiler belongs to the installers, which are per
   system, and never to a module, which is not. Linux on ARM and Macs with

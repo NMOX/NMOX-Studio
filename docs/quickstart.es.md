@@ -94,7 +94,7 @@ instala con npm, junto con el servidor de ESLint cuando el proyecto tiene
 una configuración de ESLint. (Sin npm en tu PATH, el clic copia el comando.)
 Los archivos que tienes abiertos reciben su inteligencia cuando termina la
 instalación; no hace falta volver a abrirlos. El zip portátil no trae
-TypeScript y muestra ese aviso en todos los proyectos.
+TypeScript: ahí un aviso ofrece instalar lo que falta.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Ejecutarlo (un minuto)

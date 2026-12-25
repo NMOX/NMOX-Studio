@@ -105,6 +105,10 @@ class HeavyDirsLedgerTest {
                 + "TypeScript the Angular Language Service must load, probing the nested "
                 + "install then the hoisted root (v1.216.0). It is looking INTO the "
                 + "directory every walk refuses, which is the opposite decision"),
+            Map.entry("TsServerPrecheck.java",
+                "NOT A SKIP — A RESOLVE UPWARD (3.18.0): Node looks for a package in every node_modules "
+                + "above the file that asks, and this finds the TypeScript a language server has beside it "
+                + "the same way. It enters the folder a walk would refuse, and lists none"),
             Map.entry("InstallGuard.java",
                 "NOT A SKIP — A PROBE: the third beginner wall asks whether node_modules "
                 + "EXISTS beside a package.json that declares dependencies, so that a "

@@ -91,7 +91,7 @@ lại: các lỗi của phiên bản mà dự án của bạn dùng. Một cú b
 npm, cùng với máy chủ của ESLint khi dự án có cấu hình ESLint. (Nếu PATH của
 bạn không có npm, cú bấm sẽ sao chép câu lệnh.) Các tệp đang mở có được trí
 tuệ của chúng khi cài xong; bạn không phải mở lại. Bản zip di động không kèm
-TypeScript và hiện thông báo đó ở mọi dự án.
+TypeScript: ở đó một thông báo đề nghị cài phần còn thiếu.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Chạy nó (một phút)
