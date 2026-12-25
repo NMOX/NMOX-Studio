@@ -384,6 +384,63 @@ class OwnRackOpensAsSavedTest {
         assertThat(rack.cablesCarry()).as("saved here: the person's").isTrue();
     }
 
+    @Test
+    @DisplayName("a rack kept in ~/NMOX from 3.16: the launch ends there and reads nothing, Load Patch shows it, and the Save Patch its sentence asks for works and wakes its cables")
+    void aRackFromAnEarlierVersionInTheDefaultWorkspace() throws Exception {
+        Path workspace = Files.createDirectory(home.resolve(WorkspaceTrust.DEFAULT_WORKSPACE));
+        File there = workspace.resolve(RackIO.DEFAULT_FILENAME).toFile();
+        Files.writeString(there.toPath(), CABLED, StandardCharsets.UTF_8);
+        try {
+            RackService service = new RackService();
+            Rack rack = service.getRack();
+            racks.add(rack);
+            assertThat(rack.getProjectDir()).as("the fixture: the launch ended at the default workspace").isEqualTo(workspace.toFile());
+            assertThat(rack.getCables()).as("the fixture: and read nothing").isEmpty();
+
+            loadPatch(service, rack, there);
+            assertThat(rack.getCables()).hasSize(1);
+            assertThat(rack.cablesCarry()).isFalse();
+            assertThat(said).as("the one thing to press, by name").containsExactly(CABLES_OFF);
+            assertThat(CABLES_OFF).contains("Save Patch");
+
+            assertThat(service.saveRefusal(there)).isNull();
+            service.writePatch(there, snapshot(rack));
+            assertThat(rack.cablesCarry()).as("the press they were told about is the only one").isTrue();
+
+            // adopted means watched: somebody else's change afterwards reaches the rack
+            Files.writeString(there.toPath(), CABLED.replace("127.0.0.1:9", "127.0.0.1:10"), StandardCharsets.UTF_8);
+            assertThat(there.setLastModified(System.currentTimeMillis() + 5_000)).isTrue();
+            service.tickPatchLock();
+            service.awaitPatchIdle();
+            flushEdt();
+            assertThat(snapshot(rack).toString()).contains("127.0.0.1:10");
+            assertThat(rack.cablesCarry()).isFalse();
+        } finally {
+            NbPreferences.forModule(RackService.class).remove(RackService.ownPatchKey(there));
+        }
+    }
+
+    @Test
+    @DisplayName("Load Patch of another folder's file adopts nothing: the aimed folder's own unread file is still not written over")
+    void anotherFileIsNotAdopted() throws Exception {
+        Path workspace = Files.createDirectory(home.resolve(WorkspaceTrust.DEFAULT_WORKSPACE));
+        File there = workspace.resolve(RackIO.DEFAULT_FILENAME).toFile();
+        Files.writeString(there.toPath(), CABLED, StandardCharsets.UTF_8);
+        RackService service = new RackService();
+        Rack rack = service.getRack();
+        racks.add(rack);
+        File elsewhere = tmp.resolve("downloaded.nmoxrack.json").toFile();
+        Files.writeString(elsewhere.toPath(), CABLED_AND_RUNNING, StandardCharsets.UTF_8);
+
+        loadPatch(service, rack, elsewhere);
+
+        assertThat(rack.cablesCarry()).isFalse();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.writePatch(there, snapshot(rack)))
+                .isInstanceOf(RackService.PatchWriteRefusedException.class);
+        assertThat(Files.readString(there.toPath())).isEqualTo(CABLED);
+        assertThat(Files.readString(elsewhere.toPath())).isEqualTo(CABLED_AND_RUNNING);
+    }
+
     /** Load Patch as the rack window does it: read, mount on the event thread, tell the service. */
     private static void loadPatch(RackService service, Rack rack, File file) throws Exception {
         long[] stamp = RackService.stampBeforeRead(file);

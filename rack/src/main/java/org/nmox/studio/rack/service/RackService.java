@@ -1363,26 +1363,35 @@ public class RackService {
      * before the read. EDT.
      */
     public void patchLoaded(File patch, org.json.JSONObject doc, RackIO.CableReport cables, long[] stamp) {
-        if (!patch.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile())) {
-            // A file this session was not watching is on screen now. In the
-            // two folders that are never trusted it is the person's own only
-            // if it is the folder's rack file as they last saved it (a
-            // launch that ends at the default workspace watches nothing, so
-            // their own file arrives this way); a rack file from somewhere
-            // else is not, and its cables carry nothing until it is saved here.
+        if (!patch.getAbsoluteFile().equals(aimedPatch())) {
+            // A rack file from somewhere else is on screen now. It is not
+            // this folder's file, so nothing is adopted, and in the two
+            // folders that are never trusted its cables carry nothing until
+            // it is saved here.
             if (WorkspaceTrust.isOwnFolder(rack.getProjectDir())) {
-                mountedAsSaved = patch.getAbsoluteFile().equals(aimedPatch()) && savedHere(patch, doc);
-                rack.setPatchVouched(mountedAsSaved);
+                mountedAsSaved = false;
+                rack.setPatchVouched(false);
                 sayLoadedAtRest();
             }
             return;
         }
-        adoptLoaded(watchedPatch, cables, stamp);
+        // The aimed folder's own file, and the rack on screen is what it
+        // holds: from here it is adopted and watched as an aim does it. A
+        // launch that ends at the default workspace reads nothing and
+        // watches nothing, so a rack kept there from 3.16 arrives this way;
+        // the first cut returned without adopting it, and Save Patch, which
+        // the sentence below asks for, then refused the file as never read.
+        boolean unwatched = watchedPatch == null;
+        File own = unwatched ? patch : watchedPatch;
+        adoptLoaded(own, cables, stamp);
+        if (unwatched) {
+            watchPatch(own);
+        }
         // Load Patch reads; it does not make the file the person's own. It
         // is theirs if it is the rack they last saved here, as at every
         // other read, and Save Patch is what makes it so.
-        mountedAsSaved = WorkspaceTrust.isOwnFolder(rack.getProjectDir()) && savedHere(watchedPatch, doc);
-        vouchFor(watchedPatch);
+        mountedAsSaved = WorkspaceTrust.isOwnFolder(rack.getProjectDir()) && savedHere(own, doc);
+        vouchFor(own);
         sayLoadedAtRest();
     }
 
