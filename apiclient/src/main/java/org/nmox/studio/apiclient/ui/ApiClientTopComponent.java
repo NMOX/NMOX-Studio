@@ -3434,7 +3434,9 @@ public final class ApiClientTopComponent extends TopComponent {
             restoreSelection();
         }
         reconcileSecrets(workspace, carried);
-        reconcileSecretVariables(dir, outcome.workspace() != null);
+        if (outcome.workspace() != null) {
+            noteFileIds(dir);
+        }
         if (workspace.rewriteSecrets && !workspaceReadOnly) {
             // the file has secret variables but says version 1 (a merge), or
             // an environment's id was minted by this load: written back once,
@@ -3447,29 +3449,18 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /**
-     * EDT, after a load: off the EDT, the ledger of this machine's secret
-     * variables is squared with the names the file lists
-     * ({@code SecretVariables.reconcile}). Only for a file that was read and
-     * may be written: a stand-in's list of names is nobody's.
+     * EDT, after a load of a file that was READ (a starter's ids are minted
+     * per load): off the EDT, its request ids are kept, so that a folder
+     * another project has taken over can be told from one that merely
+     * changed. A load touches nothing else this machine holds: a secret the
+     * file no longer lists keeps its value.
      */
-    private void reconcileSecretVariables(File dir, boolean fromFile) {
+    private void noteFileIds(File dir) {
         if (workspaceReadOnly) {
             return;
         }
-        Map<String, java.util.Set<String>> listed = new java.util.LinkedHashMap<>();
-        for (Environment e : workspace.environments) {
-            listed.put(e.id, new java.util.LinkedHashSet<>(e.secrets));
-        }
         java.util.List<String> fileIds = requestIds(workspace);
-        KEYCHAIN.post(() -> {
-            org.nmox.studio.apiclient.api.SecretVariables.reconcile(dir, listed);
-            // the file's request ids, kept so that a folder another project
-            // has taken over can be told from one that merely changed. Only
-            // of a file that was READ: a starter's ids are minted per load
-            if (fromFile) {
-                org.nmox.studio.apiclient.api.SecretLedger.sameProject(dir, fileIds);
-            }
-        });
+        KEYCHAIN.post(() -> org.nmox.studio.apiclient.api.SecretLedger.sameProject(dir, fileIds));
     }
 
     /**

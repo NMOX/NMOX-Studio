@@ -302,8 +302,9 @@ public final class SecretVariables {
             MOVE,
             /**
              * {@code name} is new to this environment and came with no
-             * value: whatever an older variable left in its slot is removed
-             * before the name exists, so it starts empty.
+             * value: this machine forgets that it ever stored one, so what
+             * an older variable of that name left in the slot is never read
+             * as this one's. The slot itself is not emptied: nobody asked.
              */
             CLEAR
         }
@@ -409,7 +410,6 @@ public final class SecretVariables {
         }
         for (Op op : ops) {
             if (op.kind() == Op.Kind.CLEAR && !left.contains(op.name()) && !written.contains(op.name())) {
-                ApiSecrets.deleteVariable(slot(workspaceDir, environmentId, op.name()));
                 SecretLedger.forget(workspaceDir, environmentId, op.name());
             }
         }
@@ -564,39 +564,6 @@ public final class SecretVariables {
                     : ApiSecrets.readVariable(slot(workspaceDir, environmentId, name)));
         }
         return values;
-    }
-
-    /** The clock {@link #reconcile} reads; a test moves it. */
-    static java.util.function.LongSupplier clock = System::currentTimeMillis;
-
-    /**
-     * Off the EDT, after a workspace file was READ (never for one that could
-     * not be, or that is read-only: its list of names is not to be trusted).
-     * The keychain slots of names the file has not listed for {@link
-     * SecretLedger#RETENTION_DAYS} days are emptied. See {@link SecretLedger}
-     * for why that is not "at once".
-     *
-     * @return how many slots were emptied
-     */
-    public static int reconcile(File workspaceDir, Workspace workspace) {
-        Map<String, Set<String>> listed = new LinkedHashMap<>();
-        for (Environment e : workspace.environments) {
-            listed.put(e.id, new java.util.LinkedHashSet<>(e.secrets));
-        }
-        return reconcile(workspaceDir, listed);
-    }
-
-    /** The same, from a copy of the names taken on the EDT. */
-    public static int reconcile(File workspaceDir, Map<String, Set<String>> listed) {
-        int emptied = 0;
-        for (Map.Entry<String, List<String>> gone
-                : SecretLedger.reconcile(workspaceDir, listed, clock.getAsLong()).entrySet()) {
-            for (String name : gone.getValue()) {
-                ApiSecrets.deleteVariable(slot(workspaceDir, gone.getKey(), name));
-                emptied++;
-            }
-        }
-        return emptied;
     }
 
     /** The ops that forget every secret an environment has: it is being deleted. */

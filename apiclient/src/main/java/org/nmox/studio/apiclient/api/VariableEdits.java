@@ -145,8 +145,8 @@ public final class VariableEdits {
             secrets.add(name);
             if (!row.wasSecret) {
                 // newly secret. With a value, the keychain gets it; without,
-                // the slot is emptied first, so a value left there by
-                // anything else cannot become this variable's
+                // the ledger forgets the name, so a value left in the slot
+                // by anything else cannot become this variable's
                 ops.add(row.value == null || row.value.isEmpty()
                         ? Op.clear(name) : Op.save(name, row.value));
             } else if (!name.equals(row.originalName)) {

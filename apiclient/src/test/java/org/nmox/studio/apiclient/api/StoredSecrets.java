@@ -50,9 +50,4 @@ public final class StoredSecrets {
     public static java.util.Set<SecretLedger.Place> places(File dir, String environmentId, String name, String host) {
         return SecretLedger.places(dir, environmentId, name).getOrDefault(host, java.util.Set.of());
     }
-
-    /** Moves {@link SecretVariables#reconcile}'s clock; null puts the real one back. */
-    public static void clock(java.util.function.LongSupplier clock) {
-        SecretVariables.clock = clock == null ? System::currentTimeMillis : clock;
-    }
 }

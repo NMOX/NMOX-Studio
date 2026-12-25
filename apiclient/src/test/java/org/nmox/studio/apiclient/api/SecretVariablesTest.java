@@ -442,7 +442,7 @@ class SecretVariablesTest {
     }
 
     @Test
-    @DisplayName("a secret that arrives with no value empties its slot before it exists")
+    @DisplayName("a secret that arrives with no value starts with none: what an older variable left in the slot is not read, and not deleted either")
     void aValuelessNewSecretStartsEmpty(@TempDir File dir) {
         Environment e = env("Local", "token");
         StoredSecrets.written(dir, e.id, List.of(Op.save("token", "left-behind")));
@@ -451,49 +451,10 @@ class SecretVariablesTest {
         SecretVariables.Pending pending = SecretVariables.store(dir, e.id, List.of(Op.clear("token")));
 
         assertThat(pending.isEmpty()).isTrue();
-        assertThat(stored(dir, e, "token")).isEmpty();
+        assertThat(stored(dir, e, "token")).as("nobody asked for it to be deleted").isEqualTo("left-behind");
         assertThat(SecretLedger.defined(dir, e.id)).doesNotContain("token");
         assertThat(SecretVariables.resolve(Snapshot.of(dir, e), get("{{token}}")).missing())
                 .containsExactly("token");
-    }
-
-    // ---- a name the file stops listing ----
-
-    @Test
-    @DisplayName("a name the file no longer lists keeps its value for thirty days, then loses it; listed again, it is kept")
-    void reconcileRemovesOnlyWhatStayedGone(@TempDir File dir) {
-        Environment e = env("Local", "api_key", "token");
-        StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", "k"), Op.save("token", "t")));
-        Workspace other = new Workspace(); // another branch's file: no secrets at all
-        Workspace mine = new Workspace();
-        mine.environments.add(e);
-        long day = 24L * 60 * 60 * 1000;
-        long[] now = {1_000_000L};
-        StoredSecrets.clock(() -> now[0]);
-        try {
-            assertThat(SecretVariables.reconcile(dir, other)).as("a checkout is not a delete").isZero();
-            assertThat(stored(dir, e, "api_key")).isEqualTo("k");
-
-            now[0] += 29 * day;
-            Environment back = env("Local", "api_key"); // the branch comes back, without token
-            back.id = e.id;
-            Workspace again = new Workspace();
-            again.environments.add(back);
-            assertThat(SecretVariables.reconcile(dir, again)).isZero();
-            assertThat(SecretVariables.resolve(Snapshot.of(dir, back), get("{{api_key}}")).vars())
-                    .containsEntry("api_key", "k");
-
-            now[0] += 2 * day; // token has now been gone 31 days; api_key was listed again
-            assertThat(SecretVariables.reconcile(dir, again)).isEqualTo(1);
-            assertThat(stored(dir, e, "token")).isEmpty();
-            assertThat(stored(dir, e, "api_key")).isEqualTo("k");
-
-            now[0] += 40 * day;
-            assertThat(SecretVariables.reconcile(dir, other)).as("gone again: the clock starts again").isZero();
-            assertThat(stored(dir, e, "api_key")).isEqualTo("k");
-        } finally {
-            StoredSecrets.clock(null);
-        }
     }
 
     // ---- what a log or a debugger prints ----

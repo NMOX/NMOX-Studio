@@ -59,13 +59,14 @@ import org.nmox.studio.core.util.PersonalState;
  * token an older release kept under the bare request id belongs to nobody
  * provably, so the origins approved for those are a list of their own.
  *
- * <p><b>A name the file stops listing</b> is not removed at once. The file
- * changes under a {@code git checkout}: a secret added on one branch is
- * absent on another, and deleting its value on the way out would destroy
- * the only copy before the way back. The name is marked gone with the
- * time; it is removed, value and all, once it has stayed gone for {@link
- * #RETENTION_DAYS} days ({@link SecretVariables#reconcile}). A name the
- * user removes in the Variables dialog is removed then and there.
+ * <p><b>A name the file stops listing</b> stays, value and all. The file
+ * changes under a {@code git checkout}, a merge or a mistyped line; the
+ * value in the keychain may be the only copy. A first cut emptied a slot
+ * whose name had been unlisted for thirty days, and a review lost a value
+ * three ways that nobody had asked for: the file missing for a day at each
+ * end of the month, the file malformed, and a clock that was wrong once. So
+ * nothing here, and nothing at a load, removes a value: only the person
+ * does, in Variables… or the Auth tab.
  *
  * <p><b>Where.</b> {@link PersonalState}, document {@code api-secrets}, one
  * per workspace folder: outside the project, bounded on read, atomic on
@@ -89,8 +90,6 @@ public final class SecretLedger {
      * never read; a dropped request is asked about again).
      */
     static final int MAX_NAMES = 2_000;
-    /** How long a name the file no longer lists keeps its value. */
-    public static final int RETENTION_DAYS = 30;
 
     /** Origins a workspace may have approved for its saved tokens; the oldest go first. */
     static final int MAX_WORKSPACE_HOSTS = 256;
@@ -127,7 +126,6 @@ public final class SecretLedger {
     private static final String PLACES = "places";
     private static final String TICK = "tick";
     private static final String HOSTS = "hosts";
-    private static final String GONE = "gone";
     /** When the entry was last defined, approved or sent: a count, not a time, so two in one millisecond still have an order. */
     private static final String USED = "used";
     private static final Object LOCK = new Object();
@@ -218,8 +216,6 @@ public final class SecretLedger {
             if (entry == null) {
                 entry = new JSONObject().put(HOSTS, new JSONArray());
                 env.put(name, entry);
-            } else {
-                entry.remove(GONE);
             }
             entry.put(USED, tick(doc));
             trim(env);
@@ -558,61 +554,6 @@ public final class SecretLedger {
             file.put(IDS, new JSONArray(kept));
             write(dir, doc);
         }
-    }
-
-    // ---- reconcile ----
-
-    /**
-     * A workspace was read: its file lists {@code listed} (environment id to
-     * secret names). A name this machine holds that the file does not list
-     * is marked gone, a gone name that is listed again is not gone any
-     * more, and the names gone for {@link #RETENTION_DAYS} days come back
-     * for the caller to delete from the keychain; they are forgotten here.
-     *
-     * @return environment id to the names whose time is up
-     */
-    static Map<String, List<String>> reconcile(File dir, Map<String, Set<String>> listed, long now) {
-        Map<String, List<String>> expired = new LinkedHashMap<>();
-        synchronized (LOCK) {
-            JSONObject doc = load(dir);
-            JSONObject all = environments(doc);
-            boolean changed = false;
-            long limit = RETENTION_DAYS * 24L * 60 * 60 * 1000;
-            for (String id : new ArrayList<>(all.keySet())) {
-                JSONObject env = all.optJSONObject(id);
-                if (env == null) {
-                    continue;
-                }
-                Set<String> here = listed.getOrDefault(id, Set.of());
-                for (String name : new ArrayList<>(env.keySet())) {
-                    JSONObject entry = env.optJSONObject(name);
-                    if (entry == null) {
-                        env.remove(name);
-                        changed = true;
-                    } else if (here.contains(name)) {
-                        if (entry.has(GONE)) {
-                            entry.remove(GONE);
-                            changed = true;
-                        }
-                    } else if (!entry.has(GONE)) {
-                        entry.put(GONE, now);
-                        changed = true;
-                    } else if (now - entry.optLong(GONE, now) >= limit) {
-                        expired.computeIfAbsent(id, k -> new ArrayList<>()).add(name);
-                        env.remove(name);
-                        changed = true;
-                    }
-                }
-                if (env.isEmpty()) {
-                    all.remove(id);
-                    changed = true;
-                }
-            }
-            if (changed) {
-                write(dir, doc);
-            }
-        }
-        return expired;
     }
 
     // ---- origins ----

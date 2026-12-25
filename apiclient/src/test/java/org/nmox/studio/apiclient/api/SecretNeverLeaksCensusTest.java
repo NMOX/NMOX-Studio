@@ -157,18 +157,10 @@ class SecretNeverLeaksCensusTest {
                 ResponseDisclosure.included(f.request().method, f.request().url, f.disclosable())));
         PROBES.put("ResponseDisclosure.body(String,String,ApiResponse)", Probe.run(f ->
                 ResponseDisclosure.body(f.request().method, f.request().url, f.disclosable().response())));
-        // ---- this machine's own record of its secrets ----
-        PROBES.put("SecretVariables.reconcile(File,Workspace)", Probe.run(f -> {
-            SecretVariables.reconcile(f.dir(), f.workspace());
-            return PersonalState.read(f.dir(), SecretLedger.STUDIO);
-        }));
         // ---- excused, in writing ----
-        PROBES.put("SecretVariables.reconcile(File,Map)", Probe.excused(
-                "the same reconcile, given names by environment: probed through the Workspace overload"));
-        PROBES.put("SecretLedger.reconcile(File,Map,long)", Probe.excused(
-                "the ledger's half of that reconcile: takes and returns NAMES, writes the ledger probed above"));
         PROBES.put("SecretLedger.copyAll(File,String,Map)", Probe.excused(
-                "a rename's half of the ledger: a map of old NAME to new NAME; writes the ledger probed above"));
+                "a rename's half of the ledger: a map of old NAME to new NAME; writes the ledger, which is searched for"
+                + " the values on its own (noSerializerHoldsAValue)"));
         PROBES.put("SecretLedger.restoreHosts(File,String,Map)", Probe.excused(
                 "puts back where a name had been sent after a refused write: NAMES to origins, into the same ledger"));
         PROBES.put("Variables.resolve(String,Map)", Probe.excused(

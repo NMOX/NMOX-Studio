@@ -1770,10 +1770,12 @@ that environment's keychain entries, so a value set in an edit that was
 not written is taken back out, and the notice says to set it again. A
 workspace that is read-only here (a merge conflict in the file, a file
 from a newer version) refuses a secret edit or an import that brings
-secrets, in words, before anything is dropped. A name that leaves the
-file (another branch, a teammate's removal) keeps its keychain value for
-thirty days, so switching back does not lose it. Ticking **Secret** on a
-variable whose value was already in the file takes the value out of the
+secrets, in words, before anything is dropped. **Nothing but you deletes a
+value.** A name that leaves the file (another branch, a teammate's
+removal, a file that could not be read) keeps its keychain value, and
+switching back finds it; a value goes when you remove the variable or
+its environment, make it plain, or empty the Auth tab's field or delete
+its request. Ticking **Secret** on a variable whose value was already in the file takes the value out of the
 file, not out of its past: the notice says the old value stays in the
 file's history if it was ever committed, and that the credential should
 then be replaced at its provider.

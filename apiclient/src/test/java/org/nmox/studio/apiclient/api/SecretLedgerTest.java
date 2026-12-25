@@ -162,42 +162,6 @@ class SecretLedgerTest {
         assertThat(SecretLedger.defined(dir, "e")).isEmpty();
     }
 
-    // ---- a name the file stops listing ----
-
-    @Test
-    @DisplayName("reconcile: unlisted is marked gone, listed again is kept, thirty days gone is handed back and forgotten")
-    void reconcileRetiresWhatStaysGone() {
-        SecretLedger.define(dir, "e", "kept");
-        SecretLedger.define(dir, "e", "leaves");
-        SecretLedger.define(dir, "other-env", "x");
-        long day = 24L * 60 * 60 * 1000;
-
-        assertThat(SecretLedger.reconcile(dir, Map.of("e", Set.of("kept")), 1_000)).isEmpty();
-        assertThat(SecretLedger.defined(dir, "e")).as("gone is not forgotten").contains("leaves");
-        assertThat(SecretLedger.reconcile(dir, Map.of("e", Set.of("kept")), 1_000 + 30 * day - 1))
-                .as("one millisecond short of thirty days").isEmpty();
-
-        Map<String, List<String>> expired = SecretLedger.reconcile(dir, Map.of("e", Set.of("kept")), 1_000 + 30 * day);
-
-        assertThat(expired).containsOnlyKeys("e", "other-env");
-        assertThat(expired.get("e")).containsExactly("leaves");
-        assertThat(expired.get("other-env")).as("an environment the file no longer has at all").containsExactly("x");
-        assertThat(SecretLedger.defined(dir, "e")).containsExactly("kept");
-        assertThat(SecretLedger.defined(dir, "other-env")).isEmpty();
-    }
-
-    @Test
-    @DisplayName("reconcile: a name listed again before its time starts a fresh clock the next time it goes")
-    void listedAgainStartsOver() {
-        SecretLedger.define(dir, "e", "k");
-        long day = 24L * 60 * 60 * 1000;
-        SecretLedger.reconcile(dir, Map.of(), 0);                         // gone at day 0
-        SecretLedger.reconcile(dir, Map.of("e", Set.of("k")), 29 * day);  // back at day 29
-        SecretLedger.reconcile(dir, Map.of(), 31 * day);                  // gone again at day 31
-        assertThat(SecretLedger.reconcile(dir, Map.of(), 60 * day)).as("29 days into its second absence").isEmpty();
-        assertThat(SecretLedger.reconcile(dir, Map.of(), 61 * day).get("e")).containsExactly("k");
-    }
-
     // ---- the document ----
 
     @Test
@@ -243,17 +207,6 @@ class SecretLedgerTest {
         assertThat(SecretLedger.tokenHosts(dir, "req-1")).containsExactly("https://api.example.com:443");
         assertThat(SecretLedger.tokenHosts(dir, "req-2")).as("another request has been nowhere").isEmpty();
         assertThat(SecretLedger.defined(dir, "req-1")).as("a request id is not an environment").isEmpty();
-    }
-
-    @Test
-    @DisplayName("reconcile never retires a request's entry: the file lists variables, and a token is not one")
-    void reconcileLeavesTokensAlone() {
-        SecretLedger.allowToken(dir, "req-1", "https://api.example.com:443");
-        SecretLedger.define(dir, "e", "k");
-        long day = 24L * 60 * 60 * 1000;
-        SecretLedger.reconcile(dir, Map.of(), 0);
-        assertThat(SecretLedger.reconcile(dir, Map.of(), 31 * day)).containsOnlyKeys("e");
-        assertThat(SecretLedger.tokenHosts(dir, "req-1")).containsExactly("https://api.example.com:443");
     }
 
     // ---- renames, and the cap ----

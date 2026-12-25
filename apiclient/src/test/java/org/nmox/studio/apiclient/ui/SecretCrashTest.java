@@ -41,16 +41,12 @@ import static org.nmox.studio.apiclient.ui.SecretWindowFixture.workspace;
  * ({@link SecretEditsWindowTest}); a crash has neither, because nothing is
  * left running to take it. So each test stops the edit dead between two
  * steps, opens a new window over the same folder, and asks two things: is a
- * value in a file it was not in before, and does the keychain keep an entry
- * that nothing will ever remove?
+ * value in a file it was not in before, and is any value LOST?
  *
- * <p>The second is answered by the ledger: a name is written there before
- * its value is stored, so an entry the file does not list is marked gone at
- * the next load and emptied {@link SecretLedger#RETENTION_DAYS} days later.
+ * <p>The price of the second is an entry the keychain keeps and no file
+ * names. That is chosen: the IDE deletes no value nobody asked it to.
  */
 class SecretCrashTest {
-
-    private static final long DAY = 24L * 60 * 60 * 1000;
 
     @TempDir
     Path personal;
@@ -58,24 +54,20 @@ class SecretCrashTest {
     File dir;
 
     private SecretWindowFixture fx;
-    private final long[] now = {1_000_000_000_000L};
 
     @BeforeEach
     void isolate() throws Exception {
         fx = new SecretWindowFixture(personal);
-        StoredSecrets.clock(() -> now[0]);
     }
 
     @AfterEach
     void restore() {
-        StoredSecrets.clock(null);
         fx.close();
     }
 
-    /** The IDE starts again over the same folder, today and once more after the retention has run out. */
-    private void restartNowAndAfterTheRetention() throws Exception {
+    /** The IDE starts again over the same folder, twice. */
+    private void restartTwice() throws Exception {
         fx.loaded(dir);
-        now[0] += (SecretLedger.RETENTION_DAYS + 1) * DAY;
         fx.loaded(dir);
     }
 
@@ -84,7 +76,7 @@ class SecretCrashTest {
     }
 
     @Test
-    @DisplayName("a crash after the keychain has a plain variable's value and before the file drops it: the file is what it was, Send works as before, and the keychain's copy goes after thirty days")
+    @DisplayName("a crash after the keychain has a plain variable's value and before the file drops it: the file is what it was, Send works as before, and the keychain's copy stays")
     void markingAPlainVariableSecret() throws Exception {
         Environment onDisk = fx.workspaceOnDisk(dir, "/pets");
         Workspace w = WorkspaceIO.load(dir);
@@ -107,13 +99,13 @@ class SecretCrashTest {
         assertThat(fx.seen).as("still the plain variable it was").containsExactly("/pets?key=" + MARKER + " | "
                 + MARKER + " | null");
 
-        restartNowAndAfterTheRetention();
-        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).as("no entry nothing will remove").isEmpty();
-        assertThat(SecretLedger.defined(dir, env.id)).isEmpty();
+        restartTwice();
+        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).as("nobody deleted it").isEqualTo(MARKER);
+        assertThat(SecretLedger.defined(dir, env.id)).as("and the ledger says it is there").containsExactly("api_key");
     }
 
     @Test
-    @DisplayName("a crash before the file has an environment's FIRST secret: the value is in no file, and the keychain entry, under an id the file never got, goes after thirty days")
+    @DisplayName("a crash before the file has an environment's FIRST secret: the value is in no file, and the keychain entry, under an id the file never got, stays")
     void anEnvironmentsFirstSecret() throws Exception {
         fx.workspaceOnDisk(dir, "/pets");
         Workspace w = WorkspaceIO.load(dir);
@@ -130,12 +122,12 @@ class SecretCrashTest {
         assertThat(everythingUnder(dir.toPath()) + everythingUnder(personal)).doesNotContain(MARKER);
         assertThat(StoredSecrets.slot(dir, env.id, "api_key")).isEqualTo(MARKER);
 
-        restartNowAndAfterTheRetention();
-        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).isEmpty();
+        restartTwice();
+        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).isEqualTo(MARKER);
     }
 
     @Test
-    @DisplayName("a crash after the file is written and before the keychain lets go (removed, renamed, unticked): what the file still names works, and each entry it no longer names goes after thirty days")
+    @DisplayName("a crash after the file is written and before the keychain lets go (removed, renamed, unticked): what the file still names works, and no entry it no longer names is lost")
     void afterTheFileAndBeforeTheDeletes() throws Exception {
         Environment onDisk = fx.workspaceOnDisk(dir, "/pets");
         StoredSecrets.written(dir, onDisk.id, List.of(Op.save("api_key", MARKER), Op.save("removed", "removed-value-1"),
@@ -160,16 +152,16 @@ class SecretCrashTest {
         assertThat(everythingUnder(dir.toPath())).doesNotContain(MARKER).doesNotContain("removed-value-1")
                 .doesNotContain("renamed-value-2");
 
-        restartNowAndAfterTheRetention();
+        restartTwice();
         for (String left : List.of("removed", "renamed", "unticked")) {
-            assertThat(StoredSecrets.slot(dir, onDisk.id, left)).as(left).isEmpty();
+            assertThat(StoredSecrets.slot(dir, onDisk.id, left)).as(left).isNotEmpty();
         }
         assertThat(StoredSecrets.slot(dir, onDisk.id, "api_key")).as("still listed: kept").isEqualTo(MARKER);
         assertThat(StoredSecrets.slot(dir, onDisk.id, "now_called")).isEqualTo("renamed-value-2");
     }
 
     @Test
-    @DisplayName("a crash in the middle of an import that brings secrets: neither the file nor this person's state has a value, and the keychain entries go after thirty days")
+    @DisplayName("a crash in the middle of an import that brings secrets: neither the file nor this person's state has a value, and the keychain entries stay")
     void anImport() throws Exception {
         fx.workspaceOnDisk(dir, "/pets");
         String before = fileText();
@@ -183,8 +175,8 @@ class SecretCrashTest {
         assertThat(everythingUnder(dir.toPath()) + everythingUnder(personal)).doesNotContain("IMPORTED-VALUE-77");
         assertThat(StoredSecrets.slot(dir, merged.target().id, "client_secret")).isEqualTo("IMPORTED-VALUE-77");
 
-        restartNowAndAfterTheRetention();
-        assertThat(StoredSecrets.slot(dir, merged.target().id, "client_secret")).isEmpty();
+        restartTwice();
+        assertThat(StoredSecrets.slot(dir, merged.target().id, "client_secret")).isEqualTo("IMPORTED-VALUE-77");
     }
 
     @Test
