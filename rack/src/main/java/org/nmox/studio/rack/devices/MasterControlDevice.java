@@ -82,12 +82,24 @@ public class MasterControlDevice extends RackDevice {
     void runSequence() {
         org.nmox.studio.rack.service.SpokenRefusal.pressed(); // what its devices refuse is this press's answer
         java.io.File aimed = projectDir();
-        if (aimed != null && !org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(aimed)
-                && !org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(aimed)
-                && !org.nmox.studio.rack.service.TrustAnswers.ask(aimed, this::askTrust)) {
+        if (aimed != null && !org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(aimed)
+                && !org.nmox.studio.rack.service.WorkspaceTrust.whileAsking(aimed, () -> answered(aimed))) {
             return; // the question says on the status line that nothing was started, and where
         }
         fireAll();
+    }
+
+    /** The run's two questions: the folder, and then what lies above it that its tools would take (3.23.0). */
+    private boolean answered(java.io.File aimed) {
+        if (!org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(aimed)
+                && !org.nmox.studio.rack.service.TrustAnswers.ask(aimed, this::askTrust)) {
+            return false;
+        }
+        org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
+                org.nmox.studio.rack.service.WorkspaceTrust.start(aimed, true);
+        return decided.answer() != org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.ABOVE
+                || org.nmox.studio.rack.service.TrustAnswers.askAbove(decided.above(),
+                        () -> org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(aimed));
     }
 
     private void fireAll() {

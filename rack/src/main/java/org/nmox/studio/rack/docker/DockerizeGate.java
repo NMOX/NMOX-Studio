@@ -26,7 +26,7 @@ final class DockerizeGate {
 
     /**
      * @param dir the folder docker would be started in
-     * @param question the Workspace Trust question ({@code WorkspaceTrust.askToStart}): null is a yes, else why not
+     * @param question the Workspace Trust question ({@code WorkspaceTrust.askToStartHere}: docker is handed the one folder): null is a yes, else why not
      * @param say the window's status line
      * @param spawn starts docker; run only after a yes
      * @return whether docker was started

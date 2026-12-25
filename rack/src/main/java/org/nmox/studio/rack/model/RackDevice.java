@@ -507,15 +507,17 @@ public abstract class RackDevice extends JPanel {
 
     /**
      * The Workspace Trust question every device process waits behind.
-     * Production asks the person ({@code WorkspaceTrust.requestTrust}: a
-     * folder already trusted answers without a dialog). Tests replace it.
+     * Production asks the person ({@code WorkspaceTrust.requestTrustHere}:
+     * a folder already trusted answers without a dialog). What lies above
+     * the folder is the next look's question ({@link #decide}). Tests
+     * replace it.
      */
     static java.util.function.Predicate<File> trustQuestion =
-            org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+            org.nmox.studio.rack.service.WorkspaceTrust::requestTrustHere;
 
     /** Puts the trust question back to production. */
     static void resetTrustQuestion() {
-        trustQuestion = org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+        trustQuestion = org.nmox.studio.rack.service.WorkspaceTrust::requestTrustHere;
         org.nmox.studio.rack.service.TrustAnswers.forgetForTest(); // an answer given through a test's seam is not this session's
     }
 
@@ -541,6 +543,10 @@ public abstract class RackDevice extends JPanel {
     /** What a device says when git was silent, or answered in a shape that cannot be read. */
     public static final String GIT_DID_NOT_SAY =
             "GIT DID NOT SAY WHERE THIS FOLDER\u2019S REPOSITORY IS \u2014 NOTHING IS STARTED, PRESS AGAIN";
+
+    /** What a device says in a trusted folder when its tool would take files from a folder above that nobody was asked about. */
+    public static final String FILES_ABOVE =
+            "TOOLS HERE ALSO READ A FOLDER ABOVE THIS ONE, AND YOU HAVE NOT ALLOWED THAT \u2014 NOTHING IS STARTED";
 
     /** What a device says in a trusted folder whose repository (a worktree's, a pointer's) is kept somewhere that is not. */
     public static String repositoryKeptIn(File elsewhere) {
@@ -605,7 +611,11 @@ public abstract class RackDevice extends JPanel {
      * the repository git would use from the folder must be inside a
      * trusted folder too: a worktree of, or a pointer at, a repository
      * kept elsewhere says {@link #repositoryKeptIn} and nothing is asked,
-     * since a yes to this folder would not change it.
+     * since a yes to this folder would not change it. Last, the folders
+     * above the trusted one: where a tool started here would take programs
+     * or settings from one that nobody was asked about, the person is
+     * asked about those files (3.23.0; the devices in {@code
+     * devices.TakesNothingFromAbove} are not).
      *
      * <p>It is final: a device changes WHICH folder is asked about or
      * THROUGH WHICH seam, never whether.
@@ -655,12 +665,18 @@ public abstract class RackDevice extends JPanel {
         if (start == null) {
             return new Refused(UNTRUSTED, null, false);
         }
+        return org.nmox.studio.rack.service.WorkspaceTrust.whileAsking(start, () -> decideIn(start));
+    }
+
+    private Refused decideIn(File start) {
         File assumed = null;
-        // each yes is followed by another look: the folder, then the repository it is part of
-        for (int look = 0; look < 3; look++) {
-            org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
-                    org.nmox.studio.rack.service.WorkspaceTrust.start(start,
-                            !org.nmox.studio.rack.service.TrustAnswers.isRelayed(), assumed);
+        boolean fresh = !org.nmox.studio.rack.service.TrustAnswers.isRelayed();
+        boolean here = org.nmox.studio.rack.devices.TakesNothingFromAbove.allows(this);
+        // each yes is followed by another look: the folder, the repository it is part of, what lies above
+        for (int look = 0; look < 5; look++) {
+            org.nmox.studio.rack.service.WorkspaceTrust.Start decided = here
+                    ? org.nmox.studio.rack.service.WorkspaceTrust.startHere(start, fresh, assumed)
+                    : org.nmox.studio.rack.service.WorkspaceTrust.start(start, fresh, assumed);
             lastDecision = decided;
             switch (decided.answer()) {
                 case STARTS -> {
@@ -685,6 +701,12 @@ public abstract class RackDevice extends JPanel {
                 }
                 case NOT_YET -> {
                     return refused(STILL_CHECKING, start, decided);
+                }
+                case ABOVE -> {
+                    if (!org.nmox.studio.rack.service.TrustAnswers.askAbove(decided.above(),
+                            () -> org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(start))) {
+                        return new Refused(FILES_ABOVE, null, true); // said by the question, as below
+                    }
                 }
                 default -> {
                     File ask = decided.folder();
@@ -903,7 +925,7 @@ public abstract class RackDevice extends JPanel {
      * covered {@code root}, the aimed folder: it is one of the person's own
      * two folders, or the folder that was asked about holds it (the working
      * folder itself included), or a tool may be started in it as things
-     * stand ({@code WorkspaceTrust.mayStart}: by its real path, so a link
+     * stand ({@code WorkspaceTrust.mayStartHere}: by its real path, so a link
      * that leads out of a trusted folder is not covered by its name).
      */
     private boolean decisionCovers(File workingDir, File root) {
@@ -912,7 +934,7 @@ public abstract class RackDevice extends JPanel {
         }
         File asked = folderToAsk(workingDir != null ? workingDir : root);
         return within(root, asked)
-                || org.nmox.studio.rack.service.WorkspaceTrust.mayStart(root);
+                || org.nmox.studio.rack.service.WorkspaceTrust.mayStartHere(root);
     }
 
     /**

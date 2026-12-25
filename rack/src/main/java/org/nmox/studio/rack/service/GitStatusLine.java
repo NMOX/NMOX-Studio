@@ -438,8 +438,9 @@ public class GitStatusLine implements StatusLineElementProvider {
             File folder = chip.folderToAsk();
             if (folder != null) {
                 // a yes reaches onGrant, as a yes through any other door does:
-                // the count is taken there, once
-                WorkspaceTrust.requestTrust(folder);
+                // the count is taken there, once. Git alone was asked for here, so what
+                // lies above the folder is not asked about (3.23.0)
+                WorkspaceTrust.requestTrustHere(folder);
             } else {
                 saysWhyNot();
             }

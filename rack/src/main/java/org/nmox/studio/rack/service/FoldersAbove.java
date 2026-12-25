@@ -1,0 +1,350 @@
+package org.nmox.studio.rack.service;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
+import org.nmox.studio.rack.service.WorkspaceTrust.Above;
+
+/**
+ * What lies ABOVE a trusted project that a tool started in it would take a
+ * program from, or settings that name one, and what the person has allowed
+ * of it (3.23.0).
+ *
+ * <p>Most build tools do not stop at the folder they are started in. They
+ * walk up from it until they find what they look for, or up to the root of
+ * the disk. Until 3.23.0 a yes to a project therefore let in whatever a
+ * stranger had left in a folder around it: measured with the tools
+ * themselves, {@code npx prettier} ran the {@code node_modules/.bin} of the
+ * folder above, {@code cargo build} its {@code .cargo/config.toml}'s
+ * compiler wrapper and {@code mvn validate} its {@code .mvn/jvm.config}.
+ *
+ * <p>So before a tool starts in a trusted folder, each folder above the
+ * trusted one is looked at for the names in {@link #NAMES}. The home folder,
+ * the default workspace and everything above home are gone past
+ * ({@link WorkspaceTrust#neverOffered}): the first two are the person's own,
+ * and nothing above home is ever asked about.
+ *
+ * <p><b>A yes here is not trust.</b> It is stored for one folder and for the
+ * names that were shown, and covers nothing beneath: a stray
+ * {@code ~/code/package.json} must not lead to a yes for every clone in
+ * {@code ~/code}. A name that turns up later is asked about again. It is
+ * about the name and not the contents, as a yes to a project is.
+ *
+ * <p>Reads the disk: never on the event thread ({@code WorkspaceTrust.start}
+ * sees to that).
+ */
+final class FoldersAbove {
+
+    private FoldersAbove() {
+    }
+
+    /**
+     * The names, each with what takes something from it and how that is
+     * known. MEASURED: the tool ran, or read, the folder above's on a Mac
+     * with nothing of the kind in the project. READ: the tool's
+     * documentation or source says it looks upward.
+     *
+     * <p>The population is what the IDE starts itself: the devices, Run,
+     * Build and Test, the focused test, the language servers that run what
+     * they read. Left out, each for a reason:
+     * <ul>
+     * <li>looked for in the starting folder only. Measured: {@code
+     * Makefile}, {@code mix.exs}, {@code .formatter.exs}, {@code shard.yml},
+     * {@code bunfig.toml}, {@code php.ini}. Read: {@code composer.json},
+     * {@code vite.config.*}, {@code webpack.config.*},
+     * {@code playwright.config.*}, {@code build.sbt},
+     * {@code rebar.config};</li>
+     * <li>found above and able to name no program: {@code tsconfig.json},
+     * {@code .editorconfig}, {@code biome.json}, {@code rustfmt.toml},
+     * {@code Move.toml}, {@code Clarinet.toml}.</li>
+     * </ul>
+     */
+    static final Map<String, String> NAMES = names();
+
+    private static Map<String, String> names() {
+        Map<String, String> m = new LinkedHashMap<>();
+        // Node, and every tool that runs on it
+        put(m, "MEASURED: npx runs a program from its .bin, and require() loads from it", "node_modules");
+        put(m, "MEASURED: npm run, yarn run and bun run take the scripts of the nearest one;"
+                + " a workspace's root holds settings for its parts", "package.json");
+        put(m, "READ: pnpm and Prettier read it as a package.json", "package.yaml");
+        put(m, "MEASURED: npm takes script-shell from the one beside a workspace's root package.json", ".npmrc");
+        put(m, "MEASURED: names the yarn program that is run", ".yarnrc", ".yarnrc.yml");
+        put(m, "READ: the loader Yarn puts before every program it starts", ".pnp.cjs");
+        put(m, "MEASURED: makes the folder pnpm's root, whose .pnpmfile.cjs is run", "pnpm-workspace.yaml",
+                ".pnpmfile.cjs");
+        put(m, "READ: the same, in newer versions", ".pnpmfile.mjs");
+        put(m, "READ: Bower runs the hooks its scripts key names, and reads every one up to the root", ".bowerrc");
+        put(m, "READ: ng looks upward for the workspace, which names the builders", "angular.json", ".angular.json");
+        put(m, "READ: gulp and grunt look upward for it and run it",
+                "gulpfile.js", "gulpfile.cjs", "gulpfile.mjs", "gulpfile.ts", "gulpfile.babel.js",
+                "Gruntfile.js", "Gruntfile.cjs", "Gruntfile.coffee");
+        put(m, "READ: ESLint looks upward, and it is a program", family("eslint.config", SCRIPTS));
+        put(m, "READ: ESLint 8 looks in every folder up to the root; it can be a program or name plugins",
+                ".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.yaml", ".eslintrc.yml", ".eslintrc.json");
+        put(m, "MEASURED with stylelint.config.cjs: Stylelint looks upward; it can be a program or name plugins",
+                family("stylelint.config", SCRIPTS));
+        put(m, "MEASURED with stylelint.config.cjs: the same search", rc(".stylelintrc"));
+        put(m, "MEASURED in 3.17.0 with prettier.config.cjs: Prettier looks upward; it can be a program or name plugins",
+                family("prettier.config", SCRIPTS));
+        put(m, "MEASURED in 3.17.0 with .prettierrc: the same search", rc(".prettierrc"));
+        put(m, "READ: the same search", ".prettierrc.json5", ".prettierrc.toml");
+        put(m, "READ: PostCSS looks upward from the project; it can be a program and names plugins",
+                family("postcss.config", SCRIPTS));
+        put(m, "READ: the same search", "postcss.config.json");
+        put(m, "READ: the same search", rc(".postcssrc"));
+        put(m, "READ: Babel takes it for a file beneath, and names plugins with it",
+                ".babelrc", ".babelrc.json", ".babelrc.js", ".babelrc.cjs", ".babelrc.mjs", ".babelrc.cts",
+                "babel.config.json", "babel.config.js", "babel.config.cjs", "babel.config.mjs", "babel.config.cts");
+        put(m, "READ: Jest looks upward for its settings, which are a program or name one",
+                family("jest.config", SCRIPTS));
+        put(m, "READ: the same search", "jest.config.json");
+        put(m, "READ: Mocha looks upward, and its require key names programs", ".mocharc.js", ".mocharc.cjs",
+                ".mocharc.mjs", ".mocharc.yaml", ".mocharc.yml", ".mocharc.json", ".mocharc.jsonc");
+        put(m, "READ: Hardhat and its language server look upward for it and run it", family("hardhat.config", SCRIPTS));
+        put(m, "MEASURED with deno.json: deno task runs the tasks of the nearest one; it names lint plugins", "deno.json", "deno.jsonc");
+        // Rust
+        put(m, "MEASURED with config.toml: names a program to run in place of the compiler", ".cargo/config.toml", ".cargo/config");
+        put(m, "MEASURED: a workspace's crates are built, and their build scripts run", "Cargo.toml");
+        put(m, "MEASURED with the first: names the folder the compiler itself is run from", "rust-toolchain.toml", "rust-toolchain");
+        // Go
+        put(m, "MEASURED: puts a module in place of a dependency", "go.work");
+        put(m, "MEASURED: a folder with none of its own is built as part of it", "go.mod");
+        put(m, "READ: golangci-lint looks upward, and a custom linter in it is a program", ".golangci.yml",
+                ".golangci.yaml", ".golangci.toml", ".golangci.json");
+        // the JVM
+        put(m, "MEASURED: its jvm.config and extensions.xml are taken into Maven itself", ".mvn");
+        put(m, "MEASURED: a pom.xml's parent is the one above unless it says otherwise, and brings plugins", "pom.xml");
+        put(m, "READ: Gradle looks upward for it and runs it", "settings.gradle", "settings.gradle.kts");
+        // .NET
+        put(m, "MEASURED with the last two: imported into every build beneath, and can run a command", "Directory.Build.props",
+                "Directory.Build.targets", "Directory.Packages.props");
+        put(m, "MEASURED: options added to every build beneath, which can name a logger to load", "Directory.Build.rsp");
+        put(m, "READ: imported into a solution's build", "Directory.Solution.props", "Directory.Solution.targets");
+        put(m, "MEASURED: chooses the SDK that is run", "global.json");
+        put(m, "MEASURED: names where packages come from, and packages bring build steps", "nuget.config");
+        put(m, "MEASURED: names the tools dotnet runs", ".config/dotnet-tools.json");
+        // Python
+        put(m, "MEASURED: makes the folder pytest's root, whose conftest.py is run, and names plugins",
+                "pyproject.toml", "pytest.ini");
+        put(m, "READ: the same search", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "setup.py");
+        put(m, "MEASURED: run by pytest beneath such a root", "conftest.py");
+        // Ruby
+        put(m, "MEASURED: Bundler looks upward, and it is Ruby", "Gemfile");
+        put(m, "READ: the same search", "gems.rb");
+        put(m, "MEASURED with the first: rake looks upward, and it is Ruby", "Rakefile", "Rakefile.rb");
+        // Dart, Swift
+        put(m, "MEASURED: dart run runs the nearest package's program", "pubspec.yaml");
+        put(m, "MEASURED: says where imported packages are loaded from", ".dart_tool/package_config.json");
+        put(m, "READ: the analyzer looks upward, and runs the plugins it names", "analysis_options.yaml");
+        put(m, "MEASURED: swift looks upward for it, compiles it and runs it", "Package.swift");
+        // the rest, by the tool that looks
+        put(m, "READ: zig build looks upward for it and runs it", "build.zig");
+        put(m, "READ: dune takes the outermost one as its root and runs the rules beneath", "dune-workspace", "dune-project");
+        put(m, "READ: Stack and Cabal look upward for it; it names packages, whose Setup.hs is run", "stack.yaml", "cabal.project");
+        put(m, "MEASURED: gleam builds the nearest one", "gleam.toml");
+        put(m, "MEASURED: read by nim in every folder up to the root; config.nims is a program, nim.cfg names the C compiler",
+                "config.nims", "nim.cfg");
+        put(m, "READ: alr looks upward for it, and its actions are commands", "alire.toml");
+        put(m, "READ: spago looks upward for the workspace, which names its packages", "spago.yaml");
+        // contracts
+        put(m, "MEASURED: names the solc program that is run", "foundry.toml");
+        put(m, "MEASURED: scarb builds the nearest one, with the macro plugins it names", "Scarb.toml");
+        put(m, "READ: anchor looks upward for it, and its scripts are commands", "Anchor.toml");
+        // version managers stand in front of any of the tools above
+        put(m, "READ: asdf and mise look upward for the version to run, and it can be a path or a command", ".tool-versions",
+                "mise.toml", ".mise.toml");
+        return Collections.unmodifiableMap(m);
+    }
+
+    private static final String[] SCRIPTS = {".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"};
+
+    private static String[] family(String stem, String... endings) {
+        String[] out = new String[endings.length];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = stem + endings[i];
+        }
+        return out;
+    }
+
+    /** The family cosmiconfig and its like look for: bare, JSON, YAML, and as a script. */
+    private static String[] rc(String stem) {
+        return family(stem, "", ".json", ".yaml", ".yml", ".js", ".cjs", ".mjs", ".ts", ".cts", ".mts");
+    }
+
+    private static void put(Map<String, String> m, String why, String... names) {
+        for (String name : names) {
+            if (m.put(name, why) != null) {
+                throw new IllegalStateException(name + " is listed twice");
+            }
+        }
+    }
+
+    /** Stands for "something here could not be looked at": doubt is asked about, like a name. */
+    static final String UNREADABLE = "?";
+
+    /** What of {@link #NAMES} lies directly in {@code folder}, in the table's order. */
+    static List<String> present(File folder) {
+        List<String> found = new ArrayList<>();
+        boolean doubt = false;
+        Path at = folder.toPath();
+        for (String name : NAMES.keySet()) {
+            Path file = at.resolve(name);
+            // the entry itself: a link that leads nowhere today leads somewhere tomorrow
+            if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+                found.add(name);
+            } else {
+                doubt |= !Files.notExists(file, LinkOption.NOFOLLOW_LINKS);
+            }
+        }
+        if (doubt) {
+            found.add(UNREADABLE);
+        }
+        return List.copyOf(found);
+    }
+
+    /**
+     * The folders above {@code root}, a trusted folder's real path, that
+     * hold something a tool would take and that nobody was asked about,
+     * nearest first; each with everything of the kind that lies in it.
+     *
+     * @param fresh look again even where the answer is remembered: a person pressed
+     */
+    static List<Above> of(File root, boolean fresh) {
+        long version = WorkspaceTrust.grantsVersion();
+        Looked known = LOOKED.get(root);
+        if (!fresh && known != null && known.version() == version && System.nanoTime() - known.at() < FRESH_NANOS) {
+            return known.found();
+        }
+        List<Above> out = new ArrayList<>();
+        for (File dir = root.getParentFile(); dir != null; dir = dir.getParentFile()) {
+            if (WorkspaceTrust.neverOffered(dir)) {
+                continue;
+            }
+            List<String> names = present(dir);
+            if (!names.isEmpty() && !allows(dir, names)) {
+                out.add(new Above(dir, names));
+            }
+        }
+        List<Above> found = List.copyOf(out);
+        LOOKED.put(root, new Looked(found, version, System.nanoTime()));
+        return found;
+    }
+
+    private record Looked(List<Above> found, long version, long at) {
+    }
+
+    /** The last answers, by trusted folder: a formatter, a chip and a server ask within the same second. */
+    private static final Map<File, Looked> LOOKED = new ConcurrentHashMap<>();
+
+    private static final long FRESH_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
+
+    // ---- what the person allowed ----
+
+    private static final Preferences PREFS = Preferences.userNodeForPackage(WorkspaceTrust.class);
+
+    /** One entry a folder, as {@code WorkspaceTrust} keeps its own: a hash of the path, and names, then {@code ||}, then the path. */
+    private static final Preferences NODE = PREFS.node("above");
+    /** Where a test's go: the developer's own are never touched (ledger 69). */
+    private static final Preferences TEST_NODE = PREFS.node("above-test");
+    private static volatile boolean testMode;
+
+    /** By real path, the names allowed there, in lower case: two spellings of a name are one file on most disks. */
+    private static final Map<String, Set<String>> ALLOWED = new ConcurrentHashMap<>();
+
+    static {
+        load();
+    }
+
+    private static Preferences store() {
+        return testMode ? TEST_NODE : NODE;
+    }
+
+    private static void load() {
+        try {
+            Preferences node = store();
+            for (String key : node.keys()) {
+                String entry = node.get(key, "");
+                int path = entry.indexOf("||");
+                if (path > 0 && entry.length() > path + 2) {
+                    ALLOWED.put(entry.substring(path + 2), new TreeSet<>(List.of(entry.substring(0, path).split("\\|"))));
+                }
+            }
+        } catch (BackingStoreException ignore) {
+            // best effort: what is not read is asked about again
+        }
+    }
+
+    /** Whether the person allowed every one of {@code names} in {@code real}, a real path. */
+    static boolean allows(File real, Collection<String> names) {
+        Set<String> allowed = ALLOWED.get(real.getPath());
+        return allowed != null && names.stream().allMatch(name -> allowed.contains(name.toLowerCase(Locale.ROOT)));
+    }
+
+    /**
+     * Whether everything a tool would take from {@code folder} itself was
+     * allowed. False where there is nothing of the kind: then nobody was
+     * asked, and there is nothing to have said yes to.
+     */
+    static boolean allowed(File folder) {
+        File real = GitWhere.real(folder);
+        return real != null && ALLOWED.containsKey(real.getPath()) && allows(real, present(real));
+    }
+
+    /** Stores a yes for what was shown: these names in these folders, beside what was allowed there before. */
+    static synchronized void allow(List<Above> shown) {
+        for (Above above : shown) {
+            if (WorkspaceTrust.neverOffered(above.folder())) {
+                continue; // never shown, so never stored
+            }
+            String path = above.folder().getPath();
+            Set<String> names = new TreeSet<>(ALLOWED.getOrDefault(path, Set.of()));
+            above.names().forEach(name -> names.add(name.toLowerCase(Locale.ROOT)));
+            ALLOWED.put(path, names);
+            String entry = String.join("|", names) + "||" + path;
+            if (entry.length() <= Preferences.MAX_VALUE_LENGTH) {
+                store().put(WorkspaceTrust.keyFor(path), entry);
+            } // a path that long is allowed for this session, and asked about in the next
+        }
+        WorkspaceTrust.flush(store());
+        LOOKED.clear();
+    }
+
+    /** What is remembered of the disk is looked at again. */
+    static void forgetLooks() {
+        LOOKED.clear();
+    }
+
+    /** Test hook: nobody was asked about anything; from here on the test's own store. */
+    static synchronized void clearForTest() {
+        testMode = true;
+        ALLOWED.clear();
+        LOOKED.clear();
+        try {
+            TEST_NODE.clear();
+            WorkspaceTrust.flush(TEST_NODE);
+        } catch (BackingStoreException ignore) {
+            // best effort
+        }
+    }
+
+    /** Test hook: the next start of the app, which has only what was stored. */
+    static synchronized void reloadForTest() {
+        ALLOWED.clear();
+        LOOKED.clear();
+        load();
+    }
+}

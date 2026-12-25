@@ -132,17 +132,28 @@ public final class PrettierFormatter {
         return formatted == null || formatted.equals(text) ? null : formatted;
     }
 
-    /** Whether a tool may be started for a folder with nobody asked. */
+    /**
+     * Whether Prettier may be started for a folder with nobody asked. What
+     * lies above the folder is not part of this: Prettier's own search is
+     * known here exactly ({@link #settingsFolders}, {@link #codeFromAbove}),
+     * so a {@code pom.xml} up there does not stop a save from formatting.
+     */
     private static final java.util.function.Predicate<File> SILENTLY =
-            org.nmox.studio.rack.service.WorkspaceTrust::mayStart;
+            org.nmox.studio.rack.service.WorkspaceTrust::mayStartHere;
+
+    /** Whether the person allowed what lies in a folder above a project (3.23.0): the files there, and not the folder. */
+    private static final java.util.function.Predicate<File> ALLOWED_ABOVE =
+            org.nmox.studio.rack.service.WorkspaceTrust::allowedAbove;
 
     /** What a save may take settings, or a prettier, from: the home folder itself too, which is the person's own. */
     private static final java.util.function.Predicate<File> ON_SAVE =
-            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isHome(dir);
+            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isHome(dir)
+                    || ALLOWED_ABOVE.test(dir);
 
     /** The same for a gesture: the person's own two folders are never asked about, and what lies in them is theirs. */
     private static final java.util.function.Predicate<File> AT_A_GESTURE =
-            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(dir);
+            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(dir)
+                    || ALLOWED_ABOVE.test(dir);
 
     private static final java.util.Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -173,7 +184,7 @@ public final class PrettierFormatter {
 
     /** On the event thread the answer can be late; the next save has it, and nothing false is said about this one. */
     private static boolean stillChecking(File dir) {
-        return org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false).answer()
+        return org.nmox.studio.rack.service.WorkspaceTrust.startHere(dir, false).answer()
                 == org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.NOT_YET;
     }
 
@@ -232,8 +243,10 @@ public final class PrettierFormatter {
         // A gesture is the moment to ask, as Run asks (3.7.0): about the
         // project the file belongs to, and about the folder whose settings
         // Prettier would read, where that is another one nobody trusted.
-        // Keep Safe runs nothing.
-        if (!SILENTLY.test(dir) && !trustAsk.test(file, projectFolder(file))) {
+        // Keep Safe runs nothing. The first question names what lies above
+        // the project too, and a yes to that covers the settings there: the
+        // second is for what it did not name.
+        if (!org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir) && !trustAsk.test(file, projectFolder(file))) {
             return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
         }
         for (File settings : settingsFolders(dir)) {

@@ -343,7 +343,7 @@ public abstract class CommandDevice extends RackDevice {
 
     /** Test seam for the trust gate (production: the real prompt). */
     static java.util.function.Predicate<java.io.File> trustCheck =
-            org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+            org.nmox.studio.rack.service.WorkspaceTrust::requestTrustHere;
 
     /**
      * Puts the trust gate back to production — the real prompt.
@@ -357,7 +357,7 @@ public abstract class CommandDevice extends RackDevice {
      * prove. One restore, stated once.
      */
     static void resetTrustCheck() {
-        trustCheck = org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+        trustCheck = org.nmox.studio.rack.service.WorkspaceTrust::requestTrustHere;
         org.nmox.studio.rack.service.TrustAnswers.forgetForTest(); // an answer given through a test's seam is not this session's
     }
 
