@@ -61,6 +61,26 @@ class DockerBuildAsksTrustTest {
     }
 
     @Test
+    @DisplayName("aimed at the home folder or the default workspace: docker is not started, nobody is asked, and the menu that opens a project is named")
+    void theOwnFoldersAreNotBuilt() {
+        File home = new File(System.getProperty("user.home"));
+        List<File> asked = new ArrayList<>();
+        List<String> said = new ArrayList<>();
+        int[] spawns = {0};
+
+        for (File own : List.of(home, new File(home, "NMOX"))) {
+            assertThat(DockerizeGate.start(own, folder -> {
+                asked.add(folder);
+                return true;
+            }, said::add, () -> spawns[0]++)).as(own.getPath()).isFalse();
+        }
+
+        assertThat(asked).isEmpty();
+        assertThat(spawns[0]).isZero();
+        assertThat(said).containsExactly(RackDevice.OPEN_A_PROJECT, RackDevice.OPEN_A_PROJECT);
+    }
+
+    @Test
     @DisplayName("WIRING PIN (source text): the window's one docker spawn in the project folder is inside that gate, asked through Workspace Trust, and both buttons go through it")
     void oneDoor() throws Exception {
         String src = source();

@@ -144,6 +144,16 @@ class WorkspaceTrustTest {
     }
 
     @Test
+    @DisplayName("the default workspace is known by its name before it exists: the disk has nothing to compare yet")
+    void theWorkspaceBeforeItExists() {
+        File theLongWay = new File(home.toFile(), "code/../NMOX");
+
+        assertThat(theLongWay).doesNotExist();
+        assertThat(WorkspaceTrust.neverOffered(theLongWay)).isTrue();
+        assertThat(WorkspaceTrust.trust(theLongWay)).isFalse();
+    }
+
+    @Test
     @DisabledOnOs(OS.WINDOWS)
     @DisplayName("p1: home through a link is home: never offered, no yes stored through it, and nothing asked")
     void homeByAnotherSpellingIsHome() throws Exception {

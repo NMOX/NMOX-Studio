@@ -130,6 +130,20 @@ class PrettierTrustTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("a folder linked into a trusted project from outside it is not the project's: a save there starts nothing, though the settings above it are trusted")
+    void aFolderLinkedInFromOutside() throws Exception {
+        Path project = configured(home.resolve("code/mine"));
+        WorkspaceTrust.trust(project.toFile());
+        Path clone = Files.createDirectories(home.resolve("downloads/clone"));
+        Files.createSymbolicLink(project.resolve("linked"), clone);
+
+        assertThat(prettier().format("const a=1", project.resolve("linked/a.js").toFile())).isNull();
+        assertThat(ran).isEmpty();
+        assertThat(prettier().format("const a=1", project.resolve("a.js").toFile())).as("beside it, it runs").isNotNull();
+    }
+
+    @Test
     @DisplayName("settings kept above a trusted folder, in one nobody trusted, are not used on save; a gesture asks about that folder")
     void settingsAboveTheTrustedFolder() throws Exception {
         Path outer = configured(home.resolve("downloads/unpacked"));

@@ -375,6 +375,30 @@ class ExecAsksTrustTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("s1: started in the home folder from a rack aimed at a trusted project: home's .env is still read into nothing")
+    void theHomeFolderAsAWorkingFolder() throws Exception {
+        RackDevice.resetExecLane();
+        Files.writeString(home.resolve(".env"), "MARK=from-home\n");
+        Path mine = Files.createDirectory(home.resolve("mine"));
+        Files.writeString(mine.resolve(".env"), "OVR=from-the-project\n");
+        WorkspaceTrust.trust(mine.toFile());
+        rack = new Rack();
+        rack.setProjectDir(mine.toFile());
+        Listed device = new Listed();
+        rack.addDevice(device);
+        keepSafe();
+
+        List<String> lines = new CopyOnWriteArrayList<>();
+        CountDownLatch done = new CountDownLatch(1);
+        device.print(home.toFile(), lines, done);
+
+        assertThat(done.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(asked).isEmpty();
+        assertThat(lines).containsExactly("MARK= OVR=from-the-project");
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a start in a project beneath home reads that project's own .env, as it always did")
     void aProjectsOwnEnvIsRead() throws Exception {
         RackDevice.resetExecLane();
