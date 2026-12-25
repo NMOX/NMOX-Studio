@@ -1687,6 +1687,8 @@ beside **History** lists them by name and host, without their values;
   replaced. A request that needs one nobody has kept yet is not sent, and
   the status line names the request that gives it.
 
+![A collection of six requests run in one go: the Keep tab takes a token out of the login, five requests passed, and the sixth failed because its status was 404](images/api-run.png)
+
 A kept value is something a server wrote, so where it may go has limits.
 It goes back to the scheme, host and port that gave it without a
 question. Anywhere else API Studio asks first and names both, the request
