@@ -1,0 +1,29 @@
+name: Measure Windows programs
+on:
+  push:
+    branches: ['measure/windows-programs']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - name: What is there
+        shell: pwsh
+        run: |
+          (Get-Command npm -All).Source
+          Get-ChildItem (Split-Path (Get-Command npm.cmd).Source) | Select-Object Name, Length
+      - name: Arguments through a .cmd
+        shell: bash
+        run: java -Dstdout.encoding=UTF-8 scripts/probes/BatchArgs.java
+      - name: The test
+        if: always()
+        shell: bash
+        run: mvn -B -pl core -am test -Dtest=WindowsProgramTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Dspotbugs.skip=true
