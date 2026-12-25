@@ -92,6 +92,15 @@ class BundledTypeScriptGateTest {
         assertThat(places).as("Windows, Linux and macOS").hasSize(3);
     }
 
+    @Test
+    @DisplayName("every pull request fetches it and asks it a question on the three systems, before there is a tag")
+    void triedBeforeTheTag() throws Exception {
+        String build = GateSources.stripHashComments(read(".github/workflows/build-and-test.yml"));
+        assertThat(build).contains("./packaging/tools/bundle-typescript.sh \"$CLUSTER\"")
+                .contains("./scripts/bundled-typescript-check.sh \"$CLUSTER\"")
+                .contains("os: [ ubuntu-latest, macos-latest, windows-latest ]");
+    }
+
     private record Run(int exit, String said) {
     }
 

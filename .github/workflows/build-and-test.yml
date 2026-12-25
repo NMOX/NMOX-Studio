@@ -55,6 +55,19 @@ jobs:
           distribution: 'temurin'
           java-version: 25
           cache: maven
+      # What an installer will carry, tried on the three systems BEFORE a tag
+      # (3.18.0): it downloads, its hash is the pinned one, it starts, and it
+      # answers a question about a file. The release lanes run the same script,
+      # and the Windows one runs nowhere else until the tag is out.
+      - name: The TypeScript the installers carry
+        if: steps.paths.outputs.docs_only != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLUSTER="$(mktemp -d)"
+          mkdir "$CLUSTER/nmoxstudio"
+          ./packaging/tools/bundle-typescript.sh "$CLUSTER"
+          ./scripts/bundled-typescript-check.sh "$CLUSTER"
       - name: Build with Maven
         if: steps.paths.outputs.docs_only != 'true'
         run: mvn -B verify
