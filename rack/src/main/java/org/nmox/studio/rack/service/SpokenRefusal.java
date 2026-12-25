@@ -31,6 +31,9 @@ public final class SpokenRefusal {
     /** Held so the message is not collected, and so removed, before its time: the displayer holds it weakly. */
     private static volatile StatusDisplayer.Message shown;
 
+    /** The status line. A test puts one of its own here: the real one is one line for the whole JVM. */
+    static volatile java.util.function.Supplier<StatusDisplayer> line = StatusDisplayer::getDefault;
+
     private SpokenRefusal() {
     }
 
@@ -104,8 +107,7 @@ public final class SpokenRefusal {
     public static void say(String text) {
         heard.accept(text);
         try {
-            StatusDisplayer.Message message =
-                    StatusDisplayer.getDefault().setStatusText(PlainStatus.text(text), IMPORTANCE);
+            StatusDisplayer.Message message = line.get().setStatusText(PlainStatus.text(text), IMPORTANCE);
             message.clear(LINGER_MS);
             hold(message);
         } catch (RuntimeException | LinkageError ignored) {
