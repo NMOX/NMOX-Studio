@@ -215,6 +215,7 @@ public class GitDevice extends CommandDevice {
             case NEVER -> "OPEN A PROJECT";
             case OUTSIDE -> "REPO NOT TRUSTED";
             case UNSURE, NOT_YET -> "GIT DID NOT SAY";
+            case GONE -> "CANNOT BE READ";
             default -> none;
         };
     }

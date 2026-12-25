@@ -285,7 +285,7 @@ class StartDecisionTest {
         Files.createSymbolicLink(repo.resolve("far"), outside);
         WorkspaceTrust.trust(repo.toFile());
 
-        assertThat(WorkspaceTrust.isTrusted(repo.resolve("vendor").toFile())).as("by its spelling it is").isTrue();
+        assertThat(WorkspaceTrust.isTrusted(repo.resolve("vendor").toFile())).as("its name is inside, and it is not").isFalse();
         assertThat(start(repo.resolve("vendor"))).isEqualTo(asks(GitFixtures.real(beside), false));
         assertThat(WorkspaceTrust.mayStart(repo.resolve("vendor").toFile())).isFalse();
         assertThat(WorkspaceTrust.gitMayRun(repo.resolve("vendor").toFile())).isFalse();

@@ -239,7 +239,7 @@ public class GitStatusLine implements StatusLineElementProvider {
             return null;
         }
         return switch (decided.answer()) {
-            case NEVER, OUTSIDE, UNSURE, NOT_YET -> WorkspaceTrust.sentence(chip.aimedDir(), decided);
+            case NEVER, OUTSIDE, UNSURE, GONE, NOT_YET -> WorkspaceTrust.sentence(chip.aimedDir(), decided);
             case ASK -> Bundle.GitStatusLine_waitsForTrust();
             default -> null;
         };

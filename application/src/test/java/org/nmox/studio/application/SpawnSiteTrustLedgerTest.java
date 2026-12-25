@@ -305,6 +305,36 @@ class SpawnSiteTrustLedgerTest {
     }
 
     /**
+     * Who reads trust, and how (3.17.0's review): the cables, the notice
+     * and MAESTRO went by a folder's NAME while every tool went by where
+     * the folder really is, so a project opened through a link was trusted
+     * for its tools and at rest for its cables. There is one rule now,
+     * {@code WorkspaceTrust.trustedRoot}, by the real path, and
+     * {@code isTrusted} is that rule. A new reader is named here; a second
+     * rule (another reader of the stored names) fails here.
+     */
+    @Test
+    @DisplayName("every reader of trust is named, and there is one rule beneath them all: the real path")
+    void oneRuleForEveryReaderOfTrust() throws IOException {
+        String trust = "org/nmox/studio/rack/service/WorkspaceTrust";
+        assertThat(classes().count(calls(trust, "isTrusted"))).isEqualTo(new java.util.TreeMap<>(Map.of(
+                "org.nmox.studio.rack.devices.MasterControlDevice", 1, // RUN SEQUENCE's question
+                "org.nmox.studio.rack.model.Rack", 1, // the cables
+                "org.nmox.studio.rack.service.RackService", 2))); // the at-rest notice; what resumes
+        assertThat(classes().count(calls(trust, "trustedRoot"))).isEqualTo(new java.util.TreeMap<>(Map.of(
+                "org.nmox.studio.rack.service.RackTrustGate", 1, // git's ceiling
+                trust.replace('/', '.'), 6))); // isTrusted, start's three, the words of a link that leads out, the overload
+        Set<String> readsTheStoredNames = new TreeSet<>();
+        for (ClassCensus.Site site : classes().sites()) {
+            if (site.ref().owner().equals(trust) && site.ref().name().equals("grants")) {
+                readsTheStoredNames.add(site.method());
+            }
+        }
+        assertThat(readsTheStoredNames).as("the stored names are read by the one rule, and by the list of those no longer counted")
+                .containsExactly("setAside", "trustedRoot");
+    }
+
+    /**
      * Who changes the question. {@code refusal} and {@code mayStartIn} are
      * final; what a device can change is the folder asked about, the seam
      * asked through, and (the command devices) what is decided before a

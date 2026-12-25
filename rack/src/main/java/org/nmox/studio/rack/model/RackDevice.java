@@ -528,6 +528,9 @@ public abstract class RackDevice extends JPanel {
     public static final String OPEN_A_PROJECT = "NOTHING IS STARTED IN THIS FOLDER \u2014 OPEN A PROJECT:"
             + " FILE \u25b8 NEW PROJECT\u2026 OR FILE \u25b8 OPEN FOLDER\u2026";
 
+    /** What a device says when its folder is a link that leads nowhere, or cannot be read. */
+    public static final String CANNOT_BE_READ = "THIS FOLDER CANNOT BE READ \u2014 NOTHING IS STARTED";
+
     /** What a press on the event thread says when the answer was not ready in the short wait allowed there. */
     public static final String STILL_CHECKING = "STILL CHECKING THIS FOLDER \u2014 PRESS AGAIN";
 
@@ -630,6 +633,9 @@ public abstract class RackDevice extends JPanel {
                 }
                 case UNSURE -> {
                     return GIT_DID_NOT_SAY;
+                }
+                case GONE -> {
+                    return CANNOT_BE_READ;
                 }
                 case NOT_YET -> {
                     return STILL_CHECKING;

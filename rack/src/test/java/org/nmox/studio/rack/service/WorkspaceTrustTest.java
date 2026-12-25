@@ -108,9 +108,9 @@ class WorkspaceTrustTest {
     }
 
     @Test
-    @DisplayName("a yes is keyed on the name the person was shown: a link beside a trusted folder is not trusted by name")
+    @DisplayName("a link beside a trusted folder that leads to it is that folder; one that leads elsewhere is not trusted")
     @DisabledOnOs(OS.WINDOWS) // making a link needs a privilege there
-    void aLinkBesideATrustedFolderIsNotTrustedByName() throws Exception {
+    void aLinkIsTrustedByWhereItLeads() throws Exception {
         Path real = Files.createDirectories(home.resolve("code/real"));
         Path link = Files.createSymbolicLink(home.resolve("code/link"), real);
 
@@ -118,7 +118,9 @@ class WorkspaceTrustTest {
 
         assertThat(WorkspaceTrust.isTrusted(real.toFile())).isTrue();
         assertThat(WorkspaceTrust.isTrusted(link.toFile()))
-                .as("the store answers for names; where the link LEADS is start's question").isFalse();
+                .as("the same folder by another name").isTrue();
+        Path other = Files.createSymbolicLink(home.resolve("code/other"), Files.createDirectories(home.resolve("code/else")));
+        assertThat(WorkspaceTrust.isTrusted(other.toFile())).isFalse();
     }
 
     @Test

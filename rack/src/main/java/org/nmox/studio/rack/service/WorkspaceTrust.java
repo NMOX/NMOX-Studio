@@ -18,9 +18,10 @@ import org.openide.NotifyDescriptor;
  *
  * <p>Two questions live here. {@link #isTrusted} is the store's: has the
  * person said yes to this folder or one that holds it. {@link #start} is
- * the one every door that starts a tool asks (3.17.0): the store's answer
- * for the folder's REAL path, and then where git says the folder's
- * repository is.
+ * the one every door that starts a tool asks (3.17.0): that same answer,
+ * and then where git says the folder's repository is. Both go by where the
+ * folder really is ({@link #trustedRoot(File)}): its name may be a link's,
+ * or written in another letter case.
  *
  * <p>Deliberately stored in GLOBAL {@code java.util.prefs}, not
  * {@code NbPreferences.forModule}: trust must survive userdir wipes/resets (a
@@ -28,6 +29,8 @@ import org.openide.NotifyDescriptor;
  * not "normalize" this to NbPreferences.
  */
 @org.openide.util.NbBundle.Messages({
+    "# {0} - the folder a tool was to be started in, a path",
+    "WorkspaceTrust_gone=Nothing was started in {0}: this folder is a link that leads nowhere, or it cannot be read.",
     "# {0} - the folder a tool was to be started in, a path. Said on the status line after the person answered the question with the button Keep Safe.",
     "WorkspaceTrust_keptSafe=Nothing was started in {0}: you chose Keep Safe. Start it again to be asked again.",
     "WorkspaceTrust_message=<html><b>Do you trust the files in this folder?</b><br><br>Running this project''s tasks — npm installs, watchers, database<br>scripts, compilers — executes its code on your machine.<br><br>Project: <code>{0}</code></html>",
@@ -192,33 +195,105 @@ public final class WorkspaceTrust {
 
     /**
      * True if the person has said yes to the directory or to a folder that
-     * holds it: the trust store's answer for the NAME, with nothing read
-     * from the disk about the directory itself.
+     * holds it. A yes stored for the home folder, the default workspace or
+     * a folder above home is not counted, whichever version stored it
+     * ({@link #neverOffered}).
      *
-     * <p>The name is compared with {@code .} and {@code ..} worked out
-     * (3.17.0): {@code App/../other} beside a trusted {@code App} begins
-     * with the trusted name and is not inside it. A yes stored for the
-     * home folder, the default workspace or a folder above home is not
-     * counted, whichever version stored it ({@link #neverOffered}).
+     * <p><b>By where the folder really is</b>, the rule {@link #start} goes
+     * by too ({@link #trustedRoot(File)}): this is what a rack's cables, a
+     * notice and MAESTRO go by, and two rules for one yes disagreed. It
+     * compared names until the 3.17.0 review. A project opened through a
+     * link, or in another letter case, was trusted for every tool while its
+     * cables carried nothing, and the notice that said "not trusted yet"
+     * led to a question that was already answered. The other way round, a
+     * link inside a trusted project that leads out of it was trusted by its
+     * name.
      *
-     * <p>This is what a rack's cables and a notice go by. Whoever is about
-     * to START something asks {@link #start}, which goes by the folder's
-     * real path: a link inside a trusted project that leads out of it is
-     * inside by name and outside in fact.
+     * <p>Reads the disk. It is asked for every signal a cable carries, so
+     * an answer is gone by for two seconds, or until a yes is stored; the
+     * event thread waits a short bounded while for a worker, and a folder
+     * whose disk does not answer in that time is not trusted.
      */
     public static boolean isTrusted(File dir) {
         if (dir == null) {
             return false;
         }
-        Path written = OwnFolders.written(dir);
-        for (Map.Entry<String, Path> grant : grants().entrySet()) {
-            // Path.startsWith compares whole names, so trusting /a/foo doesn't
-            // also trust the unrelated sibling /a/foobar
-            if (written.startsWith(grant.getValue()) && !neverOffered(new File(grant.getKey()))) {
+        String key = dir.getAbsolutePath();
+        long version = GRANTS_VERSION.get();
+        Trusted known = TRUSTED.get(key);
+        if (known != null && known.version() == version && System.nanoTime() - known.at() < TRUSTED_FOR_NANOS) {
+            return known.yes();
+        }
+        java.util.function.BooleanSupplier look = () -> {
+            boolean yes = trustedRoot(place(dir), null) != null;
+            TRUSTED.put(key, new Trusted(yes, version, System.nanoTime()));
+            return yes;
+        };
+        if (!java.awt.EventQueue.isDispatchThread()) {
+            return look.getAsBoolean();
+        }
+        java.util.concurrent.atomic.AtomicBoolean answer = new java.util.concurrent.atomic.AtomicBoolean();
+        try {
+            LOOK.post(() -> answer.set(look.getAsBoolean())).waitFinished(EDT_WAIT_LOOK_MS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+        return answer.get();
+    }
+
+    /** One answer of {@link #isTrusted}, the version of the stored yeses it was worked out from, and when. */
+    private record Trusted(boolean yes, long version, long at) {
+    }
+
+    private static final Map<String, Trusted> TRUSTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Moves whenever a yes is stored: an answer worked out before it is not an answer after it. */
+    private static final java.util.concurrent.atomic.AtomicLong GRANTS_VERSION = new java.util.concurrent.atomic.AtomicLong();
+
+    /** How long an answer is gone by: which folder a name leads to changes when a link is re-pointed. */
+    private static final long TRUSTED_FOR_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
+
+    private static final org.openide.util.RequestProcessor LOOK =
+            new org.openide.util.RequestProcessor("rack-trust-look", 2);
+
+    /**
+     * Whether a folder {@code dir} is spelled beneath is really inside a
+     * trusted one, so that an untrusted {@code dir} is a link leading out:
+     * for the words of a question, never for its answer.
+     */
+    private static boolean leadsOutOfATrustedFolder(File dir) {
+        for (File f = OwnFolders.written(dir).toFile().getParentFile(); f != null; f = f.getParentFile()) {
+            if (trustedRoot(GitWhere.real(f), null) != null) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Where {@code folder} really is: its real path, links followed. For a
+     * folder that is not there, the real path of the nearest folder above
+     * it that is, and the rest as written. Null for a link that leads
+     * nowhere, and where the disk will not say.
+     */
+    static File place(File folder) {
+        java.util.ArrayDeque<String> missing = new java.util.ArrayDeque<>();
+        for (File f = OwnFolders.written(folder).toFile(); f != null; f = f.getParentFile()) {
+            // the folder as it is spelled first: a ".." after a link is the disk's to work out
+            File real = GitWhere.real(missing.isEmpty() ? folder.getAbsoluteFile() : f);
+            if (real != null) {
+                Path at = real.toPath();
+                for (String name : missing) {
+                    at = at.resolve(name);
+                }
+                return at.toFile();
+            }
+            if (java.nio.file.Files.exists(f.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                return null; // it is there and leads nowhere, or cannot be read
+            }
+            missing.push(f.getName());
+        }
+        return null;
     }
 
     private static synchronized Map<String, Path> grants() {
@@ -245,8 +320,14 @@ public final class WorkspaceTrust {
                     "no yes is stored for {0}: it is the home folder, the default workspace or a folder above home", dir);
             return false;
         }
+        // where the folder really is, not the name it was opened by: a yes given through a
+        // link would otherwise follow the link to wherever it is pointed next
+        File place = place(dir);
+        if (place == null) {
+            return false; // a link that leads nowhere: there is nothing to say yes to
+        }
         synchronized (WorkspaceTrust.class) {
-            remember(OwnFolders.written(dir).toString());
+            remember(place.getPath());
             flush(store());
         }
         forgetGitAnswers(); // what git may use has changed
@@ -392,6 +473,7 @@ public final class WorkspaceTrust {
             case NEVER -> Bundle.WorkspaceTrust_notOffered(other);
             case OUTSIDE -> Bundle.WorkspaceTrust_outside(where, other);
             case UNSURE -> Bundle.WorkspaceTrust_unsure(where);
+            case GONE -> Bundle.WorkspaceTrust_gone(where);
             case NOT_YET -> Bundle.WorkspaceTrust_notYet(where);
             default -> Bundle.WorkspaceTrust_around(where, other);
         };
@@ -478,6 +560,8 @@ public final class WorkspaceTrust {
         OUTSIDE,
         /** No: git did not say where the folder's repository is (it was silent, or its answer could not be read). */
         UNSURE,
+        /** No: {@link Start#folder} is a link that leads nowhere, or cannot be read. */
+        GONE,
         /** Asked on the event thread, and the answer was not ready within the short wait allowed there. */
         NOT_YET
     }
@@ -540,6 +624,8 @@ public final class WorkspaceTrust {
         GitWhere.forget();
         SEEN.clear();
         GRANT_REAL.clear();
+        GRANTS_VERSION.incrementAndGet();
+        TRUSTED.clear();
     }
 
     public static Start start(File folder, boolean fresh) {
@@ -648,8 +734,12 @@ public final class WorkspaceTrust {
     private static Start decide(File folder, boolean fresh, File assumed) {
         File real = GitWhere.real(folder);
         if (real == null) {
-            // nothing is there to start in or to ask git about: the store's answer for the name
-            if (isTrusted(folder) || (assumed != null && OwnFolders.written(folder).startsWith(OwnFolders.written(assumed)))) {
+            // nothing is there to start in or to ask git about: the store's answer for where it would be
+            File place = place(folder);
+            if (place == null) {
+                return new Start(StartAnswer.GONE, folder, Git.NOT_ASKED, "", false);
+            }
+            if (trustedRoot(place, assumed) != null) {
                 return new Start(StartAnswer.STARTS, null, Git.NOT_ASKED, "", false);
             }
             return neverOffered(folder) ? new Start(StartAnswer.NEVER, folder, Git.NOT_ASKED, "", false)
@@ -661,7 +751,7 @@ public final class WorkspaceTrust {
                 return new Start(StartAnswer.NEVER, folder, Git.NOT_ASKED, "", false);
             }
             // spelled inside a trusted folder and leading out of it: the question is about where it leads
-            File about = isTrusted(folder) ? real : folder;
+            File about = leadsOutOfATrustedFolder(folder) ? real : folder;
             File around = org.nmox.studio.core.util.GitFacts.repoRoot(real);
             if (around != null && !around.equals(real) && !neverOffered(around)) {
                 return new Start(StartAnswer.ASK, around, Git.NOT_ASKED, "", true);
@@ -699,9 +789,10 @@ public final class WorkspaceTrust {
     }
 
     /**
-     * The outermost folder the person trusted that holds {@code real}, a
-     * real path, the stored names read by their real paths too; null when
-     * none does. A rack aimed through a link at a trusted project is
+     * The one rule for "is this trusted": the outermost folder the person
+     * trusted that holds {@code real}, a real path, the stored names read by
+     * their real paths too (an earlier version stored the name a folder was
+     * opened by); null when none does. A rack aimed through a link at a trusted project is
      * ordinary use, and a link INSIDE a trusted project that leads out of
      * it is not covered. Reads the disk.
      */
@@ -710,6 +801,9 @@ public final class WorkspaceTrust {
     }
 
     private static File trustedRoot(File real, File assumed) {
+        if (real == null) {
+            return null;
+        }
         Path path = real.toPath();
         File outermost = null;
         List<String> named = new ArrayList<>(grants().keySet());
@@ -718,7 +812,7 @@ public final class WorkspaceTrust {
         }
         for (String name : named) {
             File granted = GRANT_REAL.computeIfAbsent(name, n -> {
-                File r = GitWhere.real(new File(n));
+                File r = place(new File(n));
                 return r == null ? NOT_THERE : r;
             });
             if (granted != NOT_THERE && path.startsWith(granted.toPath())
