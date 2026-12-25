@@ -192,6 +192,7 @@ class CommandProbeTrustTest {
     @Test
     @DisplayName("the default question is Workspace Trust's own: a fresh folder is not trusted, so nothing starts")
     void theDefaultIsWorkspaceTrust() throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted anything
         Path clone = Files.createDirectory(tmp.resolve("clone"));
         Path npm = standIn("npm");
         Path git = standIn("git");

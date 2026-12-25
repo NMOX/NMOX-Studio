@@ -135,11 +135,14 @@ public final class DocsContract implements DocsScene {
     @Override
     public File stage(File home, String fixtures, String lang) throws IOException {
         Path dir = home.toPath().resolve(PROJECT);
+        boolean made = !Files.exists(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS);
         Files.createDirectories(dir.resolve("src"));
         write(dir.resolve("foundry.toml"), FOUNDRY_TOML);
         write(dir.resolve("src/StorefrontEscrow.sol"), ESCROW);
         write(dir.resolve("src/IRefundPolicy.sol"), POLICY);
-        if (!Files.isDirectory(dir.resolve("out"))) {
+        // forge runs only where everything in the folder is what was written above: a folder that
+        // was here before may hold somebody's own libraries and settings (3.17.0)
+        if (made) {
             try {
                 ProcessSupport.BoundedResult built = ProcessSupport.runBounded(
                         List.of("forge", "build"), dir.toFile(), Duration.ofSeconds(120));

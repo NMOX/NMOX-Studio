@@ -18,6 +18,84 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class ExperimentsTest {
 
+    private String homeBefore;
+
+    @org.junit.jupiter.api.BeforeEach
+    void rememberHome() {
+        homeBefore = System.getProperty("user.home");
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreHome() {
+        System.setProperty("user.home", homeBefore);
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+    }
+
+    /** A marked folder {@code name} in the experiments home of a home folder of its own. */
+    private static File experimentIn(Path home, String name) throws IOException {
+        System.setProperty("user.home", home.toString());
+        File exp = new File(Experiments.root(), name);
+        Files.createDirectories(exp.toPath());
+        Files.writeString(new File(exp, Experiments.MARKER).toPath(), "created=today\ntemplate=VANILLA\n");
+        return exp;
+    }
+
+    @Test
+    @DisplayName("the marker is a file any clone can carry: a marked folder outside the experiments home is not duplicated, promoted or deleted (3.17.0)")
+    void theMarkerIsNotEnough(@TempDir Path work) throws IOException {
+        experimentIn(Files.createDirectory(work.resolve("home")), "mine");
+        File clone = new File(work.toFile(), "clone");
+        Files.createDirectories(clone.toPath());
+        Files.writeString(new File(clone, Experiments.MARKER).toPath(), "created=today\n");
+        Files.writeString(new File(clone, "package.json").toPath(), "{}");
+
+        assertThatThrownBy(() -> Experiments.duplicate(clone)).isInstanceOf(IOException.class).hasMessageContaining("Not under");
+        assertThat(Experiments.root().list()).as("nothing of it was copied to where everything is trusted")
+                .containsExactly("mine");
+        assertThatThrownBy(() -> Experiments.promote(clone, work.toFile())).isInstanceOf(IOException.class)
+                .hasMessageContaining("Not under");
+        assertThatThrownBy(() -> Experiments.discard(clone)).isInstanceOf(IOException.class).hasMessageContaining("Not under");
+        assertThat(new File(clone, "package.json")).exists();
+
+        // and the folder is not enough either: something kept in the experiments home that is no experiment
+        File kept = new File(Experiments.root(), "kept");
+        Files.createDirectories(kept.toPath());
+        assertThatThrownBy(() -> Experiments.discard(kept)).isInstanceOf(IOException.class).hasMessageContaining("Not an experiment");
+        assertThat(kept).exists();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("a .git that is a link to nothing is somebody's too: git init would make the repository where it points")
+    void aLinkForARepository(@TempDir Path work) throws Exception {
+        Path project = Files.createDirectory(work.resolve("project"));
+        Path elsewhere = work.resolve("elsewhere");
+        Files.createSymbolicLink(project.resolve(".git"), elsewhere);
+
+        ProjectTemplates.initGitRepo(project.toFile());
+
+        assertThat(elsewhere).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("a folder that has a repository already is not given a second one: git runs what that repository's settings name (3.17.0)")
+    void aRepositoryIsNotTouched(@TempDir Path work) throws Exception {
+        Path marker = work.resolve("MARK");
+        Path home = Files.createDirectory(work.resolve("home"));
+        File exp = experimentIn(home, "cloned-into");
+        org.nmox.studio.rack.service.GitFixtures.repository(exp.toPath());
+        Path program = org.nmox.studio.rack.service.GitFixtures.program(exp.toPath(), marker);
+        org.nmox.studio.rack.service.GitFixtures.git(exp.toPath(), "config", "filter.x.clean", program.toString());
+        Files.writeString(exp.toPath().resolve(".gitattributes"), "* filter=x\n");
+        String head = org.nmox.studio.rack.service.GitFixtures.git(exp.toPath(), "rev-parse", "HEAD");
+
+        File dest = Experiments.promote(exp, new File(work.toFile(), "projects"));
+
+        assertThat(marker).as("the filter of the repository somebody cloned into it").doesNotExist();
+        assertThat(org.nmox.studio.rack.service.GitFixtures.git(dest.toPath(), "rev-parse", "HEAD"))
+                .as("and nothing was committed to it").isEqualTo(head);
+    }
+
     @Test
     @DisplayName("info reads what the marker recorded; broken markers degrade to ?")
     void infoReadsTheMarker(@TempDir Path work) throws IOException {
@@ -98,9 +176,7 @@ class ExperimentsTest {
     @Test
     @DisplayName("Promote moves the tree, drops the marker, keeps the files")
     void promoteGraduatesTheExperiment(@TempDir Path work) throws IOException {
-        File exp = new File(work.toFile(), "exp");
-        Files.createDirectories(exp.toPath());
-        Files.writeString(new File(exp, Experiments.MARKER).toPath(), "created=today\n");
+        File exp = experimentIn(work, "exp");
         Files.writeString(new File(exp, "index.html").toPath(), "<html/>");
 
         File dest = Experiments.promote(exp, new File(work.toFile(), "projects"));
@@ -127,9 +203,8 @@ class ExperimentsTest {
     @Test
     @DisplayName("Discard deletes a marked tree completely")
     void discardDeletesMarkedTree(@TempDir Path work) throws IOException {
-        File exp = new File(work.toFile(), "exp");
+        File exp = experimentIn(work, "exp");
         Files.createDirectories(new File(exp, "src").toPath());
-        Files.writeString(new File(exp, Experiments.MARKER).toPath(), "created=today\n");
         Files.writeString(new File(exp, "src/app.js").toPath(), "console.log(1)");
 
         Experiments.discard(exp);

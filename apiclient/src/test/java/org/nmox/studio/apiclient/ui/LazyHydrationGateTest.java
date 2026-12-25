@@ -41,7 +41,7 @@ class LazyHydrationGateTest {
         assertThat(body)
                 .as("the legacy plaintext migration WRITE must stay — old files "
                         + "still need their tokens moved into the keychain")
-                .contains("ApiSecrets.save");
+                .contains("SavedTokens.store(");
     }
 
     @Test
@@ -50,36 +50,66 @@ class LazyHydrationGateTest {
         String src = source();
         assertThat(method(src, "private void bindRequest("))
                 .as("selection shows the real token once loaded").contains("hydrateAuth(");
-        assertThat(method(src, "private void send()"))
+        // each names the workspace folder: the slot is this folder's own for
+        // the request since 3.14 (a bare id was any folder's to claim)
+        String send = method(src, "private void send()");
+        assertThat(send)
                 .as("a send loads the token on the send lane, off the EDT")
-                .contains("hydrateAuthNow(request)");
+                .contains("File dir = snapshot.workspaceDir();")
+                .contains("request.authToken = hydrateAuthNow(live, dir);");
+        // This folder's OWN slot is read before the question: its text may name a {{variable}}
+        // (the Auth tab says they resolve), and a secret one has to be IN the question. What an
+        // older release kept under the bare id, which any folder's file can name, is read only
+        // after a yes; before it, only whether one is there.
+        assertThat(send.indexOf("request.authToken = hydrateAuthNow(live, dir);"))
+                .as("before the question, so the variables the token names are asked about")
+                .isBetween(0, send.indexOf("hosts.refusalBeforeKeychain("));
+        assertThat(send.indexOf("adoptOlderToken(live, dir)"))
+                .as("the older release's token: only after the question of where it would go has been answered")
+                .isGreaterThan(send.indexOf("hosts.refusalBeforeKeychain("));
+        assertThat(send.indexOf("olderTokenWaits(dir, request.id)"))
+                .as("and before it, a yes or a no").isBetween(0, send.indexOf("hosts.refusalBeforeKeychain("));
+        assertThat(send).as("the send reaches the keychain through those doors only")
+                .doesNotContain("ApiSecrets.read").doesNotContain("adoptLegacyToken(");
         assertThat(method(src, "private void duplicateSelected("))
                 .as("duplicating an untouched request must still carry its secret")
-                .contains("hydrateAuthNow(source)");
+                .contains("hydrateAuthNow(source, dir)");
         assertThat(src)
                 .as("copy-curl renders what Send would run — auth included")
-                .contains("hydrateAuthNow(target)");
+                .contains("hydrateAuthNow(target, dir)");
     }
 
     @Test
     @DisplayName("save() skips never-hydrated requests — no keychain entry is wiped with an empty push")
     void saveSkipsUnhydrated() throws Exception {
-        String body = method(source(), "private void save()");
-        assertThat(body)
-                .as("pushing a never-hydrated request's blank token would "
-                        + "overwrite its keychain entry with \"\" on the first "
-                        + "autosave — the silent token-destruction path")
-                .contains("hydratedAuth.contains(r.id)");
+        // save() and saveNow() both end in this one: the write a secret
+        // variable's edit waits on reports back through its argument
+        String body = method(source(), "private void save(java.util.concurrent.CompletableFuture<Written> written)");
+        assertThat(body).as("a save asks tokenPush what the keychain is owed, and nothing else")
+                .contains("tokenPush(r)").doesNotContain("ApiSecrets.save").doesNotContain("SavedTokens.clear");
+        assertThat(method(source(), "private TokenPush tokenPush("))
+                .as("pushing the blank token of a request nobody looked at, or whose look-up found nothing, "
+                        + "would remove its keychain entry on the first autosave — the silent "
+                        + "token-destruction path. Only over a token that was on this screen "
+                        + "(KeychainGaveNothingWindowTest drives it)")
+                .contains("return keptTokens.remove(r) == null ? null : new TokenPush(r, r.id, \"\", null);");
     }
 
     @Test
     @DisplayName("a consulted id is never consulted again — a denied prompt stays denied")
     void deniedPromptCachedPerSession() throws Exception {
-        String body = method(source(), "private void hydrateAuthNow(");
+        String body = method(source(), "private String hydrateAuthNow(");
         assertThat(body)
                 .as("the add-and-check is the once-per-session guarantee: "
                         + "without it every selection re-fires the OS prompt "
                         + "the user already denied")
-                .contains("!hydratedAuth.add(r.id)");
+                .contains("if (!hydratedAuth.contains(r)) {");
+        assertThat(body.indexOf("hydratedAuth.add(r);"))
+                .as("marked once the keychain has answered: marked before, a save in between deletes the token"
+                        + " (TokenLookupTest)")
+                .isGreaterThan(body.indexOf("ApiSecrets.readToken("));
+        assertThat(body)
+                .as("this workspace's own slot, never the bare request id a shared file supplies")
+                .contains("ApiSecrets.readToken(dir, r.id)").doesNotContain("ApiSecrets.read(");
     }
 }

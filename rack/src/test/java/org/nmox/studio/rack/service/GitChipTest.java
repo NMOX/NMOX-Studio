@@ -24,7 +24,8 @@ class GitChipTest {
 
     @org.junit.jupiter.api.AfterEach
     void theRealQuestionAgain() {
-        GitChip.trusted = WorkspaceTrust::gitMayRun;
+        GitChip.resetTrusted();
+        GitChip.resetVerdictOf();
     }
 
     private Path repo(String name, String headContent) throws Exception {
@@ -213,14 +214,17 @@ class GitChipTest {
                 StandardCharsets.UTF_8).replace("\r\n", "\n");
         int menu = strip.indexOf("private void showChipMenu()");
         String menuBody = strip.substring(menu, strip.indexOf("\n        }\n", menu));
-        int offered = menuBody.indexOf("if (chip.waitsForTrust()) {");
-        assertThat(offered).as("the menu knows the repository is waiting").isPositive();
+        int offered = menuBody.indexOf("String why = whyNot(chip);");
+        assertThat(offered).as("the menu knows why git was not started here").isPositive();
         assertThat(menuBody.indexOf("askTrust()")).as("and its first row is the question")
                 .isBetween(offered, menuBody.indexOf("Bundle.GitStatusLine_switchBranch()"));
+        assertThat(menuBody).as("a row that asks nothing cannot be pressed: where no yes would change anything it is the reason, in words")
+                .contains("boolean asks = chip.folderToAsk() != null;").contains("trust.setEnabled(asks);");
 
         int ask = strip.indexOf("private void askTrust()");
         String askBody = strip.substring(ask, strip.indexOf("\n        }\n", ask));
-        assertThat(askBody).contains("WorkspaceTrust.requestTrust(root)");
+        assertThat(askBody).as("about the folder that may be asked about: never the home folder")
+                .contains("File folder = chip.folderToAsk();").contains("WorkspaceTrust.requestTrust(folder)");
         int grant = strip.indexOf("onGrant = dir -> RP.post(() -> {");
         assertThat(strip.substring(grant, strip.indexOf("});", grant)))
                 .as("the count after a yes is the grant listener's, for this door as for every other (3.5.13)")

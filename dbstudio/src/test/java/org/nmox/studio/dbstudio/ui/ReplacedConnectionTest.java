@@ -54,6 +54,8 @@ class ReplacedConnectionTest {
     private DbStudioTopComponent window;
     private ConnectionSpec staging;
     private ConnectionSpec prod;
+    /** Every backend a test was handed, those that have left the window included. */
+    private final List<DbBackend> opened = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -73,6 +75,9 @@ class ReplacedConnectionTest {
     @AfterEach
     void restore() throws Exception {
         backends().values().forEach(DbBackend::close);
+        // one that left the window is closed behind the gesture, and Windows deletes
+        // no file that is still open; a second close returns when the first is done
+        opened.forEach(DbBackend::close);
         // a run's history is written behind it, into a directory that is about to go
         SwingUtilities.invokeAndWait(() -> { });
         ((org.nmox.studio.core.util.SaveLane) field("SAVES")).flush(15, java.util.concurrent.TimeUnit.SECONDS);
@@ -144,7 +149,11 @@ class ReplacedConnectionTest {
     }
 
     private DbBackend backendFor(ConnectionSpec spec) throws Exception {
-        return call("backendFor", new Class<?>[]{ConnectionSpec.class}, spec);
+        DbBackend backend = call("backendFor", new Class<?>[]{ConnectionSpec.class}, spec);
+        if (backend != null) {
+            opened.add(backend);
+        }
+        return backend;
     }
 
     /** RUN: the window's own worker lines, and its results tabs. */

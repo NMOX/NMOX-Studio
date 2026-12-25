@@ -149,6 +149,24 @@ public class ReplDevice extends RackDevice {
         refreshInstall();
     }
 
+    /**
+     * What START and INSTALL say in a folder nobody trusted (3.17.0). Both
+     * ran there unasked until then, and both are the folder's to steer: the
+     * COMMAND and the install line are saved in the folder's own
+     * {@code .nmoxrack.json}, and an interpreter reads the folder it starts
+     * in before it prints a prompt. Measured: {@code irb} ran the folder's
+     * {@code .irbrc}, {@code iex} its {@code .iex.exs}, and {@code python3
+     * -i} imported its {@code readline.py}.
+     */
+    static final String NEEDS_TRUST = UNTRUSTED + ". This folder is not trusted, so nothing was started in it:"
+            + " the command above is saved with the folder, and an interpreter reads the folder it starts in.";
+
+    /** The built-in devices share one trust seam, so one test switch covers every one of them. */
+    @Override
+    protected boolean askTrust(java.io.File folder) {
+        return CommandDevice.trustCheck.test(folder);
+    }
+
     void startRepl() {
         if (session != null && session.isAlive()) {
             return;
@@ -158,9 +176,17 @@ public class ReplDevice extends RackDevice {
             append("Set an interpreter command first (e.g. python3).", ERR_TEXT);
             return;
         }
+        // one folder: the one asked about is the one the interpreter starts in
+        final java.io.File dir = projectDir();
+        final String refused = refusal(dir);
+        if (refused != null) {
+            append(UNTRUSTED.equals(refused) ? NEEDS_TRUST : refused, ERR_TEXT);
+            sayRefusal(refused);
+            return;
+        }
         append("$ " + String.join(" ", command), INPUT_ECHO);
         try {
-            session = InteractiveProcess.start(command, projectDir(),
+            session = InteractiveProcess.start(command, dir,
                     line -> onEdt(() -> emitLine(line, false)),
                     line -> onEdt(() -> emitLine(line, true)),
                     code -> onEdt(() -> {
@@ -261,7 +287,7 @@ public class ReplDevice extends RackDevice {
      * explicit press — not silent, not remote-sourced. See
      * {@code docs/learning-spaces.md}.
      */
-    private void runInstall() {
+    void runInstall() {
         if (!installActionAvailable()) {
             return;
         }
@@ -269,12 +295,20 @@ public class ReplDevice extends RackDevice {
         if (command.isEmpty()) {
             return;
         }
+        final java.io.File dir = projectDir();
+        final String refusedInstall = refusal(dir);
+        if (refusedInstall != null) {
+            append(UNTRUSTED.equals(refusedInstall) ? NEEDS_TRUST : refusedInstall, ERR_TEXT);
+            sayRefusal(refusedInstall);
+            return;
+        }
         installing = true;
         refreshInstall();
         onEdt(() -> installBtn.setLit(true));
         append("$ " + String.join(" ", command), INPUT_ECHO);
         append("installing…", null);
-        exec(command, line -> append(line, null), code -> {
+        // decided just above, for this folder
+        execDecided(command, java.util.Map.of(), dir, line -> append(line, null), code -> {
             installing = false;
             onEdt(() -> installBtn.setLit(false));
             refreshInstall();

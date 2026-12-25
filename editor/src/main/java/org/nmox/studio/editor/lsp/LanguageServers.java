@@ -78,7 +78,9 @@ public final class LanguageServers {
             ProcessBuilder pb = new ProcessBuilder(resolved);
             // a file in no project: the server starts in the person's home, not
             // in whatever folder the IDE was launched from (3.14.0)
-            pb.directory(dir != null ? dir : org.nmox.studio.core.process.ProcessSupport.neutralDir());
+            // (null is the neutral folder.) Whatever git the server starts is
+            // kept below the trusted folder: see ProcessSupport.startIn (3.17.0)
+            org.nmox.studio.core.process.ProcessSupport.startIn(pb, dir);
             pb.environment().put("PATH", ToolLocator.augmentedPath());
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status
@@ -221,10 +223,11 @@ public final class LanguageServers {
         // global tool on PATH. The debug actions already gate their
         // spawns; the LSP layer must too.
         boolean useLocal = local != null && local.canExecute()
-                && org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(dir);
+                && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir);
         List<String> cmd = new ArrayList<>();
         cmd.add(useLocal ? local.getAbsolutePath() : bin);
         cmd.addAll(List.of(args));
+        org.json.JSONObject loneFile = null;
         // report the package name, not the resolved node_modules path
         if ("typescript-language-server".equals(bin)) {
             // which TypeScript is here decides which server serves it
@@ -253,8 +256,22 @@ public final class LanguageServers {
                     return null;
                 }
             }
+            if (dir == null && haveServer) {
+                // a file in no project: the platform tells the server that the file's own
+                // folder is the workspace, and the server would load a TypeScript that lies
+                // there or in any folder above it, with nobody asked. So it is told which one
+                // to load: its own. One that has none does not start (3.17.0)
+                File own = TsServerPrecheck.ownTsserver(serverBin);
+                if (own == null) {
+                    ServerTrust.refusesLoneFile(bin);
+                    ServerTrust.tookRefusal();
+                    return null;
+                }
+                loneFile = new org.json.JSONObject()
+                        .put("tsserver", new org.json.JSONObject().put("path", own.getAbsolutePath()));
+            }
         }
-        LanguageServerProvider.LanguageServerDescription server = launch(lookup, cmd);
+        LanguageServerProvider.LanguageServerDescription server = launch(lookup, cmd, loneFile);
         // a server waiting for trust is installed: it is not reported as missing
         if (server == null && !ServerTrust.tookRefusal()) {
             // a project that uses TypeScript and ESLint and has neither server is

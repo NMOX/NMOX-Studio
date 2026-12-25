@@ -288,7 +288,7 @@ Componha Web Components de verdade com peças tipadas que se encaixam, ao jeito 
 
 ### Estúdio de API (⌥⌘8)
 
-Coleções, requisições, ambientes com `{{variáveis}}` e testes, salvos em `.nmoxapi.json` — a credencial Bearer ou Basic de uma requisição fica guardada no chaveiro, não nesse arquivo; o valor de uma variável fica no arquivo. Cada resposta ganha uma nota de segurança tirada dos seus cabeçalhos. Importe de curl, `.http`, OpenAPI, Postman, Insomnia e HAR; exporte para `.http` e copie como curl ou como `fetch`, com as variáveis já resolvidas.
+Coleções, requisições, ambientes com `{{variáveis}}` e testes, salvos em `.nmoxapi.json` — a credencial Bearer ou Basic de uma requisição fica guardada no chaveiro, não nesse arquivo; o valor de uma variável fica no arquivo, a menos que você marque “Secreta” em “Variáveis…”: aí ele também fica no chaveiro, o arquivo guarda só o nome, e um curl ou `fetch` copiado mantém `{{name}}` como está. Cada resposta ganha uma nota de segurança tirada dos seus cabeçalhos. Importe de curl, `.http`, OpenAPI, Postman, Insomnia e HAR; exporte para `.http` e copie como curl ou como `fetch`, com as variáveis já resolvidas.
 
 ### Estúdio de banco de dados (⌥⌘7)
 

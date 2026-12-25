@@ -26,10 +26,10 @@ Export your collection from Postman: collection ▸ … ▸ Export ▸
 out — re-export as v2.1.) Environments export separately and import
 via **Import… ▸ Postman Environment…** — plain values come in, the
 environment is selected as soon as it lands, same-name imports merge
-without clobbering what you already set, and values Postman marks
-*secret* stay out with a note pointing at the keychain-backed Auth
-field, because API Studio environments live in the committable
-`.nmoxapi.json`.
+without clobbering what you already set, and a value Postman marks
+*secret*, or one whose name looks like a credential, becomes a secret
+variable: its value goes to your OS keychain, and the committable
+`.nmoxapi.json` keeps its name only.
 
 ## Steps
 
@@ -63,12 +63,19 @@ field, because API Studio environments live in the committable
    token is *there* — but it came in through the keychain-backed Auth
    field, not a header row, whether Postman kept it on its
    Authorization tab or as an `Authorization: Bearer …` or `Basic …`
-   header. That token is not in `.nmoxapi.json`. Two kinds of
-   credential still are, and the report names each: an API key, or an
-   `Authorization` header in any other scheme, stays a plain row; and a
-   variable is plain text in the file, so the report lists every
-   variable whose name looks like a credential (`api_key`,
-   `authToken`). Read that list before you commit the file.
+   header. That token is not in `.nmoxapi.json`. An API key is not in
+   it either: Postman's API-key auth comes in as a header or query row
+   that sends a secret variable, with the key itself in the keychain.
+   One kind of credential still is in the file, and the report names
+   it: an `Authorization` header in a scheme other than Bearer or Basic
+   stays a plain row. A variable whose name looks like a credential
+   (`api_key`, `authToken`) does not stay in the file: it becomes a
+   secret variable, its value in the keychain and only its name in
+   `.nmoxapi.json`, and the report lists those too. **Variables…**
+   shows them masked, with a **Secret** checkbox on each row. Read the
+   report before you commit the file. The first time a request would
+   send a secret variable to a host, API Studio asks whether it belongs
+   there, and remembers a yes for that host.
 
 6. **Look at the Tests tab.** Postman's stock checks — the status code
    is N, the response time is below N, a header is present, the body
@@ -99,9 +106,11 @@ field, because API Studio environments live in the committable
 
 - Migration is one menu: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR in, `.http` out.
-- A Bearer or Basic credential goes to the keychain at import. An API
-  key row and a variable's value are in `.nmoxapi.json`, and the import
-  report names them, so you decide before you commit.
+- A Bearer or Basic credential goes to the keychain at import, and so
+  does the value of a variable whose name looks like a credential. An
+  API key becomes a secret variable as well. An `Authorization` header
+  in any other scheme stays a row in `.nmoxapi.json`, and the import
+  report names it, so you decide before you commit.
 - Refused, and said: multipart form-data and file bodies; OAuth 2.0 and
   every auth type except Bearer, Basic and API key; any script beyond
   the stock checks. Saved response examples and descriptions do not

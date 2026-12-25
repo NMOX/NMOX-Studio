@@ -288,7 +288,7 @@ Bumuo ng tunay na Web Components mula sa mga piyesang may uri na nagkakabit-kabi
 
 ### Studio ng API (⌥⌘8)
 
-Mga koleksyon, kahilingan, kapaligirang may `{{variable}}`, at pagsusulit, na naka-imbak sa `.nmoxapi.json` — ang kredensyal na Bearer o Basic ng isang kahilingan ay itinatago sa keychain, hindi sa file na iyon; ang halaga ng isang variable ay nasa file. Bawat tugon ay binibigyan ng marka ng seguridad mula sa sarili nitong mga header. Mag-import mula sa curl, `.http`, OpenAPI, Postman, Insomnia at HAR; mag-export sa `.http`, at kopyahin bilang curl o bilang `fetch`, na nakalagay na ang mga variable.
+Mga koleksyon, kahilingan, kapaligirang may `{{variable}}`, at pagsusulit, na naka-imbak sa `.nmoxapi.json` — ang kredensyal na Bearer o Basic ng isang kahilingan ay itinatago sa keychain, hindi sa file na iyon; ang halaga ng isang variable ay nasa file, maliban kung i-check mo ang “Sikreto” sa “Mga Variable…”: sa gayon ay nasa keychain din ito, pangalan lang ang nasa file, at iniiwan ng kinopyang curl o `fetch` ang `{{name}}` kung paano ito nakasulat. Bawat tugon ay binibigyan ng marka ng seguridad mula sa sarili nitong mga header. Mag-import mula sa curl, `.http`, OpenAPI, Postman, Insomnia at HAR; mag-export sa `.http`, at kopyahin bilang curl o bilang `fetch`, na nakalagay na ang mga variable.
 
 ### Studio ng Database (⌥⌘7)
 

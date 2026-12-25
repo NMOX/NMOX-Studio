@@ -105,6 +105,10 @@ import org.openide.windows.TopComponent;
     "GitStatusLine_verbUnavailable={0} unavailable ({1}) — use the Team menu",
     "GitStatusLine_noRepository=Git: no repository",
     "GitStatusLine_waitsForTrust=Git: waiting for a trusted workspace",
+    "# said where the folder is trusted and git itself will not open its repository; {0} = git's own first line, in git's words (English)",
+    "GitStatusLine_gitSaid=Git will not open this repository, and says: {0}",
+    "# the chip's tooltip in that case; {0} = the repository folder's path, {1} = git's own first line",
+    "GitStatusLine_chipTooltipGitSaid=<html>git — {0}<br>git will not open this repository, and says:<br>{1}<br>click for the menu</html>",
     "# the notice when a repository nobody has trusted is opened (3.5.10); its click is the trust question",
     "GitStatusLine_trustNoticeTitle=Git is waiting for a trusted workspace",
     "# {0} = the repository folder's name",
@@ -178,8 +182,8 @@ public class GitStatusLine implements StatusLineElementProvider {
         GitStrip.RP.post(() -> {
             strip.chip.aim(aimed);
             if (!strip.chip.mayRunProcess()) {
-                GitStrip.status(strip.chip.waitsForTrust()
-                        ? Bundle.GitStatusLine_waitsForTrust() : Bundle.GitStatusLine_noRepository());
+                String why = whyNot(strip.chip);
+                GitStrip.status(why != null ? why : Bundle.GitStatusLine_noRepository());
                 return;
             }
             java.awt.EventQueue.invokeLater(pullRequests ? strip::showPullRequests : strip::draftCommitMessage);
@@ -217,20 +221,49 @@ public class GitStatusLine implements StatusLineElementProvider {
      * @param ask the trust question for a root
      * @return whether a notice was shown
      */
+    /**
+     * Why git is not started for the chip's folder, as one sentence, or
+     * null where the folder simply has no repository (3.17.0). Four
+     * reasons, each with its own words: the folder waits for a yes; it is
+     * one nobody is asked about; its repository is kept somewhere nobody
+     * trusted; or git found the repository and will not open it, and then
+     * the words are git's own, which name its remedy.
+     */
+    static String whyNot(GitChip chip) {
+        String said = chip.gitSaid();
+        if (said != null) {
+            return Bundle.GitStatusLine_gitSaid(said);
+        }
+        WorkspaceTrust.Start decided = chip.decided();
+        if (decided == null) {
+            return null;
+        }
+        return switch (decided.answer()) {
+            case NEVER, OUTSIDE, UNSURE, GONE, RENAME, NOT_YET -> WorkspaceTrust.sentence(chip.aimedDir(), decided);
+            case ASK -> Bundle.GitStatusLine_waitsForTrust();
+            default -> null;
+        };
+    }
+
     static boolean announceWaiting(GitChip chip, Notice out, java.util.function.Consumer<File> ask) {
         File root = chip.repoRoot();
         if (!chip.waitsForTrust() || root == null || System.getProperty("nmox.shots.dir") != null) {
             return false;
         }
-        if (!TrustNotices.firstFor(root)) {
+        // The notice's click is the question, so it is about the folder the
+        // question may be asked about, and there is no notice where none may
+        // be: the home folder is never offered (3.17.0). The chip's menu
+        // says so there.
+        File folder = chip.folderToAsk();
+        if (folder == null || !TrustNotices.firstFor(folder)) {
             return false;
         }
         // asked only once the notice is certain: it reads the folder
-        List<String> intelligence = alsoWaiting.apply(root, chip.aimedDir());
+        List<String> intelligence = alsoWaiting.apply(folder, chip.aimedDir());
         java.util.logging.Logger.getLogger(GitStatusLine.class.getName()).info(
-                "git is waiting for Workspace Trust in " + root
+                "git is waiting for Workspace Trust in " + folder
                 + (intelligence.isEmpty() ? "" : ", and code intelligence for " + String.join(", ", intelligence)));
-        out.show(root, intelligence, () -> ask.accept(root));
+        out.show(folder, intelligence, () -> ask.accept(folder));
         return true;
     }
 
@@ -349,6 +382,7 @@ public class GitStatusLine implements StatusLineElementProvider {
 
         /** A grant, through any door: the count this chip was waiting to take. */
         private final java.util.function.Consumer<File> onGrant = dir -> RP.post(() -> {
+            chip.look(); // a folder beneath a home repository is, once trusted, a folder with no repository of its own
             publish(); // the tooltip stops saying it waits
             refreshCount();
         });
@@ -358,7 +392,11 @@ public class GitStatusLine implements StatusLineElementProvider {
             if (KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow() == null) {
                 return; // backgrounded IDE: the repo isn't going anywhere
             }
-            RP.post(this::refreshCount);
+            RP.post(() -> {
+                chip.look();
+                publish(); // git's own refusal can come and go between ticks: the tooltip says the current one
+                refreshCount();
+            });
         }
 
         /**
@@ -374,8 +412,8 @@ public class GitStatusLine implements StatusLineElementProvider {
             try {
                 // v2 with --branch: the same one spawn also answers ahead/behind
                 ProcessSupport.BoundedResult r = ProcessSupport.runBounded(
-                        List.of("git", "--no-optional-locks", "status", "--porcelain=v2", "--branch"),
-                        chip.repoRoot(), Duration.ofSeconds(5));
+                        org.nmox.studio.core.util.GitFacts.own("status", "--porcelain=v2", "--branch"),
+                        chip.aimedDir(), Duration.ofSeconds(5));
                 if (r.ok()) {
                     chip.porcelain(r.stdout());
                 }
@@ -389,18 +427,21 @@ public class GitStatusLine implements StatusLineElementProvider {
 
         /** A verb that needs git was asked for and git may not run here: say so when the reason is trust. */
         private void saysWhyNot() {
-            if (chip.waitsForTrust()) {
-                status(Bundle.GitStatusLine_waitsForTrust());
+            String why = whyNot(chip);
+            if (why != null) {
+                status(why);
             }
         }
 
         /** The menu's first row in an untrusted repository: the Workspace Trust question, then the count. */
         private void askTrust() {
-            File root = chip.repoRoot();
-            if (root != null) {
+            File folder = chip.folderToAsk();
+            if (folder != null) {
                 // a yes reaches onGrant, as a yes through any other door does:
                 // the count is taken there, once
-                WorkspaceTrust.requestTrust(root);
+                WorkspaceTrust.requestTrust(folder);
+            } else {
+                saysWhyNot();
             }
         }
 
@@ -420,13 +461,16 @@ public class GitStatusLine implements StatusLineElementProvider {
             String spoken = chip.spokenName();
             File root = chip.repoRoot();
             boolean waiting = chip.waitsForTrust();
+            String gitSaid = chip.gitSaid();
             javax.swing.SwingUtilities.invokeLater(() -> {
                 chipLabel.setText(PlainText.plain(label == null ? "" : label));
                 chipLabel.getAccessibleContext().setAccessibleName(spoken);
                 chipLabel.setFocusable(label != null);
-                // the tooltip MEANS its <br>; the repo path is the one external piece and rides
+                // the tooltip MEANS its <br>; the repo path and git's own line are the external pieces and ride
                 // PLAIN-TOOLTIP-EXEMPT: PlainText.escape (a directory can be named <img src=…>)
                 chipLabel.setToolTipText(label == null ? null
+                        : gitSaid != null ? Bundle.GitStatusLine_chipTooltipGitSaid(
+                                PlainText.escape(String.valueOf(root)), PlainText.escape(gitSaid))
                         : waiting ? Bundle.GitStatusLine_chipTooltipWaiting(PlainText.escape(String.valueOf(root)))
                         : Bundle.GitStatusLine_chipTooltip(PlainText.escape(String.valueOf(root))));
                 if (label != null && isDisplayable()) {
@@ -474,7 +518,7 @@ public class GitStatusLine implements StatusLineElementProvider {
                 saysWhyNot();
                 return;
             }
-            File dir = RackService.getDefault().getRack().getProjectDir();
+            File dir = chip.aimedDir(); // the folder the guard above answered for, not whatever the rack aims at by now
             if (dir == null) {
                 org.openide.awt.StatusDisplayer.getDefault()
                         .setStatusText(Bundle.GitStatusLine_aimFirst());
@@ -578,7 +622,7 @@ public class GitStatusLine implements StatusLineElementProvider {
                 saysWhyNot();
                 return;
             }
-            java.io.File dir = RackService.getDefault().getRack().getProjectDir();
+            java.io.File dir = chip.aimedDir(); // the folder the guard above answered for
             if (dir == null) {
                 status(Bundle.GitStatusLine_aimFirst());
                 return;
@@ -647,7 +691,7 @@ public class GitStatusLine implements StatusLineElementProvider {
                 saysWhyNot();
                 return;
             }
-            java.io.File dir = RackService.getDefault().getRack().getProjectDir();
+            java.io.File dir = chip.aimedDir(); // the folder the guard above answered for
             if (dir == null) {
                 status(Bundle.GitStatusLine_aimFirst());
                 return;
@@ -656,7 +700,7 @@ public class GitStatusLine implements StatusLineElementProvider {
                 org.nmox.studio.core.process.ProcessSupport.BoundedResult st;
                 try {
                     st = org.nmox.studio.core.process.ProcessSupport.runBounded(
-                            java.util.List.of("git", "--no-optional-locks", "status", "--porcelain"),
+                            org.nmox.studio.core.util.GitFacts.own("status", "--porcelain"),
                             dir, java.time.Duration.ofSeconds(10));
                 } catch (java.io.IOException ex) {
                     status(Bundle.GitStatusLine_gitNotFoundCheckout());
@@ -714,7 +758,7 @@ public class GitStatusLine implements StatusLineElementProvider {
                                     .leftoversToRestore(st.stdout(), after)) {
                                 try {
                                     org.nmox.studio.core.process.ProcessSupport.runBounded(
-                                            java.util.List.of("git", "reset", "--hard"),
+                                            org.nmox.studio.core.util.GitFacts.own("reset", "--hard"),
                                             dir, java.time.Duration.ofSeconds(30));
                                     first += Bundle.GitStatusLine_leftoversReset();
                                 } catch (java.io.IOException ex) {
@@ -750,7 +794,7 @@ public class GitStatusLine implements StatusLineElementProvider {
                 saysWhyNot();
                 return;
             }
-            File dir = RackService.getDefault().getRack().getProjectDir();
+            File dir = chip.aimedDir(); // the folder the guard above answered for, not whatever the rack aims at by now
             if (dir == null) {
                 org.openide.awt.StatusDisplayer.getDefault()
                         .setStatusText(Bundle.GitStatusLine_aimFirst());
@@ -761,10 +805,10 @@ public class GitStatusLine implements StatusLineElementProvider {
                 org.nmox.studio.core.process.ProcessSupport.BoundedResult diff;
                 try {
                     stat = org.nmox.studio.core.process.ProcessSupport.runBounded(
-                            java.util.List.of("git", "diff", "--staged", "--stat"),
+                            org.nmox.studio.core.util.GitFacts.own("diff", "--staged", "--stat"),
                             dir, java.time.Duration.ofSeconds(5));
                     diff = org.nmox.studio.core.process.ProcessSupport.runBounded(
-                            java.util.List.of("git", "diff", "--staged"),
+                            org.nmox.studio.core.util.GitFacts.own("diff", "--staged"),
                             dir, java.time.Duration.ofSeconds(5));
                 } catch (java.io.IOException ex) {
                     status(Bundle.GitStatusLine_diffReadFailed(ex.getMessage()));
@@ -804,7 +848,7 @@ public class GitStatusLine implements StatusLineElementProvider {
             try {
                 org.nmox.studio.core.process.ProcessSupport.BoundedResult r =
                         org.nmox.studio.core.process.ProcessSupport.runBounded(
-                                java.util.List.of("git", "--no-optional-locks", "status", "--porcelain"),
+                                org.nmox.studio.core.util.GitFacts.own("status", "--porcelain"),
                                 dir, java.time.Duration.ofSeconds(10));
                 return r.exitCode() == 0 && r.stdout() != null ? r.stdout() : "";
             } catch (java.io.IOException ex) {
@@ -852,9 +896,15 @@ public class GitStatusLine implements StatusLineElementProvider {
                 return;
             }
             JPopupMenu menu = new JPopupMenu();
-            if (chip.waitsForTrust()) {
-                // nothing here has run git in this folder; the first row is the question (3.5.7)
-                JMenuItem trust = new JMenuItem(Bundle.WorkspaceTrust_trustWorkspace() + "\u2026");
+            String why = whyNot(chip);
+            if (why != null) {
+                // nothing here has run git in this folder; the first row is the question (3.5.7),
+                // or, where no yes would change anything, the reason in words (3.17.0)
+                boolean asks = chip.folderToAsk() != null;
+                // a folder's path and git's own line are not the product's text: plain characters, whatever they spell
+                JMenuItem trust = new JMenuItem(PlainText.plain(asks
+                        ? Bundle.WorkspaceTrust_trustWorkspace() + "\u2026" : why));
+                trust.setEnabled(asks);
                 trust.addActionListener(e -> askTrust());
                 menu.add(trust);
                 menu.addSeparator();

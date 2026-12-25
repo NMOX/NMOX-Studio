@@ -153,8 +153,6 @@ public final class NewExperimentAction implements ActionListener {
                     if (install && new File(dir, "package.json").isFile()) {
                         String pm = org.nmox.studio.rack.devices.ProjectInspector
                                 .nodePackageManager(dir);
-                        StatusDisplayer.getDefault()
-                                .setStatusText(Bundle.NewExperimentAction_installing(pm));
                         // joins the toolbar ■ (v2.71.0), like the wizard's install
                         String runLabel = Bundle.NewExperimentAction_runLabel(pm, dir.getName());
                         String runId = "experiment-setup:" + dir.getAbsolutePath() + "#" + System.nanoTime();
@@ -163,9 +161,16 @@ public final class NewExperimentAction implements ActionListener {
                                     LiveRuns.stop(runId);
                                     return true;
                                 });
-                        installing.start();
                         // the spawn leaves the EDT (v2.73.0 review)
                         org.openide.util.RequestProcessor.getDefault().post(() -> {
+                        // the experiments home was trusted when it was made, so this asks nothing;
+                        // it is what holds the claim, rather than where the folder is meant to be (3.17.0)
+                        if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(dir)) {
+                            return; // the question says why
+                        }
+                        StatusDisplayer.getDefault()
+                                .setStatusText(Bundle.NewExperimentAction_installing(pm));
+                        installing.start();
                         CommandExecutor.Handle setup = CommandExecutor.run("Experiment Setup", dir, Map.of(),
                                 List.of(pm, "install"), line -> {
                                 }, code -> {

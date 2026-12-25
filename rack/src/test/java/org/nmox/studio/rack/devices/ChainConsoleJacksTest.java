@@ -68,6 +68,7 @@ class ChainConsoleJacksTest {
             // CLI and refuses one gate later at Workspace Trust — two different
             // sentences, so the jack that fired each path is named by the LCD
             stellar.cliPresent = tool -> false;
+            org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
             CommandDevice.trustCheck = f -> false;
 
             stellar.receive(stellar.getPort("run"), Signal.trigger());

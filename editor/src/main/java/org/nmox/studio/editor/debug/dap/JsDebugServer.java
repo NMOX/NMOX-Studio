@@ -155,7 +155,7 @@ public final class JsDebugServer {
         ProcessBuilder pb = ProcessSupport.builder(List.of(
                 node, dapDebugServerJs.getAbsolutePath(),
                 String.valueOf(port), "127.0.0.1"));
-        pb.directory(dapDebugServerJs.getParentFile());
+        ProcessSupport.startIn(pb, dapDebugServerJs.getParentFile());
         pb.redirectErrorStream(true);
         Process p = pb.start();
 

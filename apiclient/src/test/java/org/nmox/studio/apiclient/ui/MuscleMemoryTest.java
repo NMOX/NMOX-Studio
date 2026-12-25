@@ -54,9 +54,10 @@ class MuscleMemoryTest {
         // v1.201.0: the source hydrates lazily, so the copy task loads
         // the source token first, then persists under the COPY's own id
         assertThat(body).as("an unhydrated source must still hand its secret over")
-                .contains("hydrateAuthNow(source)");
-        assertThat(body).contains("ApiSecrets.save(copy.id, copy.authToken)");
-        assertThat(body).as("keyring calls ride the RP, never the EDT")
-                .contains("RP.post(");
+                .contains("hydrateAuthNow(source, dir)");
+        // 3.14: under this workspace folder's own slot for the copy
+        assertThat(body).contains("SavedTokens.copy(dir, source.id, copy.id, token)");
+        assertThat(body).as("keyring calls ride the RP or the save lane, never the EDT")
+                .contains("RP.post(").contains("SAVES.save(");
     }
 }

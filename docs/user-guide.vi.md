@@ -288,7 +288,7 @@ Ghép các Web Component thật từ những mảnh có kiểu khớp vào nhau,
 
 ### Studio API (⌥⌘8)
 
-Bộ sưu tập, yêu cầu, môi trường với `{{biến}}` và các bài kiểm thử, lưu trong `.nmoxapi.json` — thông tin xác thực Bearer hoặc Basic của một yêu cầu được giữ trong chùm khóa, không nằm trong tệp ấy; còn giá trị của một biến thì nằm trong tệp. Mỗi phản hồi được chấm một điểm an toàn từ chính các tiêu đề của nó. Nhập từ curl, `.http`, OpenAPI, Postman, Insomnia và HAR; xuất ra `.http`, và chép thành curl hoặc thành `fetch`, với các biến đã được thay sẵn.
+Bộ sưu tập, yêu cầu, môi trường với `{{biến}}` và các bài kiểm thử, lưu trong `.nmoxapi.json` — thông tin xác thực Bearer hoặc Basic của một yêu cầu được giữ trong chùm khóa, không nằm trong tệp ấy; còn giá trị của một biến thì nằm trong tệp, trừ khi bạn đánh dấu “Bí mật” cho nó trong “Biến…”: khi đó giá trị cũng được giữ trong chùm khóa, tệp chỉ giữ tên, và curl hay `fetch` đã chép vẫn để nguyên `{{name}}`. Mỗi phản hồi được chấm một điểm an toàn từ chính các tiêu đề của nó. Nhập từ curl, `.http`, OpenAPI, Postman, Insomnia và HAR; xuất ra `.http`, và chép thành curl hoặc thành `fetch`, với các biến đã được thay sẵn.
 
 ### Studio cơ sở dữ liệu (⌥⌘7)
 

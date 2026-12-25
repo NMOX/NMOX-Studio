@@ -40,6 +40,12 @@ public final class HttpFileCodec {
     public record Imported(List<ApiModel.Request> requests,
                            Map<String, String> variables,
                            List<String> notes) {
+
+        /** Names, never values: a file-level variable can be a key. */
+        @Override
+        public String toString() {
+            return "Imported[requests=" + requests.size() + ", variables=" + variables.keySet() + "]";
+        }
     }
 
     private static final java.util.Set<String> METHODS = java.util.Set.of(
@@ -129,11 +135,8 @@ public final class HttpFileCodec {
             r.url = parts[0];
         }
         // unnamed requests: no method prefix — the tree renderer adds it
-        r.name = name != null ? name
-                : r.url.replaceFirst("^https?://", "");
-        if (r.name.length() > 48) {
-            r.name = r.name.substring(0, 48) + "…";
-        }
+        // a "### name" line arrives whole (it was cut at 48 characters)
+        r.name = ImportedNames.of(name, r.url.replaceFirst("^https?://", ""));
         return r;
     }
 

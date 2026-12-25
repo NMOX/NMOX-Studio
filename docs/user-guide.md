@@ -875,7 +875,8 @@ official client.
   project's own Prettier when the project configures one. A project
   that does not is told so on the status line, with the door that
   formats with Prettier's defaults (right-click ▸ Format with Prettier)
-  named; text you type while Prettier runs is never overwritten.
+  named; text you type while Prettier runs is never overwritten. In a
+  project you have not trusted, Format asks the trust question first.
 - **Toggle Block Comment** (⇧⌥A; Shift+Alt+A, and Ctrl+Shift+A on
   Linux) wraps the selection, or the caret's line, in the language's
   block delimiters and takes them off again. A range that already holds
@@ -929,7 +930,8 @@ official client.
   language block such as `"[typescript]": {…}` overrides them for its
   language. A project that says `"editor.formatOnSave": false` is not
   reformatted by Prettier when you save, whatever Prettier configuration
-  it carries (Format, ⇧⌥F, still formats on request).
+  it carries (Format, ⇧⌥F, still formats on request). A project you have
+  not trusted is not reformatted on save either (see the safety nets).
   Where the project also has an `.editorconfig`, the `.editorconfig`
   wins wherever both say something. VS Code's
   `editor.detectIndentation`, which lets a file's own indentation win,
@@ -1290,6 +1292,8 @@ which opens with the session.
 - Debugging runs your project's code, so the first time in a folder the
   IDE asks whether you trust it — the same gate the rack uses before it
   fires a device. **Keep Safe** stops the launch before anything runs.
+  A file lying directly in your home folder or in `~/NMOX` starts without
+  the question.
 
 ![The Workspace Trust gate stopping a debug launch in an untrusted folder](images/debug-workspace-trust.png)
 
@@ -1471,7 +1475,9 @@ the count comes from `git status`, on aim, on click, and every 30 seconds
 while visible. Git runs the programs a repository's own configuration
 names, so in a repository whose folder you have not trusted the chip
 shows the branch alone, its tooltip says why, and the first row of its
-menu is **Trust Workspace…**. Line blame waits the same way. Opening such
+menu is **Trust Workspace…** (greyed, with the reason, where there is
+nothing to ask about: see the safety nets). Line blame waits
+the same way. Opening such
 a repository says so once in a notification, and clicking the
 notification asks the trust question; say yes there, at the Run button
 or in the chip's menu, and the count appears without another click.
@@ -1658,18 +1664,174 @@ captures** from the browser's Network tab (only XHR/fetch traffic
 imports, session cookies and opaque captured Authorization values are
 dropped and counted — recorded credentials never land in a file).
 **Copy curl** puts the exact command Send would run on your
-clipboard, and **Export collection to .http…** writes the whole
+clipboard (a secret variable stays `{{name}}`, and the status line says
+so), and **Export collection to .http…** writes the whole
 collection for any editor or CI runner — with auth deliberately left
 in the keychain and a per-request comment saying what to re-add.
 Imports refuse what they can't represent (multipart forms, `@file`
 bodies, Swagger 2, Postman v1, OAuth 2.0, any Postman script beyond
 the stock checks) instead of importing it wrong, and whatever did not
 cross whole is listed in an import report that stays open until you
-close it. A variable has no keychain slot: the report names every
-imported variable whose name looks like a credential, because its value
-is in `.nmoxapi.json`. **Environments…**, beside the environment
+close it. **Environments…**, beside the environment
 selector, adds, renames and deletes environments. See the [migration
 tutorial](tutorials/migrating-from-postman.md) for the full walk.
+
+**A variable can be a secret.** **Variables…** is a table, a row per
+variable: tick **Secret** on a row and its value moves to your OS
+keychain. `.nmoxapi.json` records the name only, so a teammate who
+pulls the file gets the name and sets their own value. The value is
+shown masked until you tick **Show secret values**. `{{name}}` is filled
+in from the keychain when you press **Send**, for what the request
+really sends: a row that is switched off, or a body a GET leaves out,
+asks the keychain nothing. A secret with no value on this machine stops
+the send and names what is missing, rather than sending an empty string,
+and so does one with a line break in it, which a header cannot carry. Copy curl, Copy fetch, the `.http` export and
+History keep `{{name}}` as written. An imported variable whose name
+looks like a credential (`api_key`, `authToken`, `DB_PASS`,
+`session_id`), or that Postman marks *secret*, is stored as a secret and
+the import report lists it, and so is a Postman API key; a secret you
+already have is never overwritten by an import, and one that arrives
+with no value starts empty here whatever the keychain held under that
+name. Unticking **Secret** asks first, because the value goes back into
+a file you may commit. A workspace from an earlier version is not
+changed when it opens: API Studio says once which plain variables look
+like credentials, and you decide. The keychain entry belongs to this
+project folder on this machine, so a second checkout of the same
+repository asks for the value again; and a workspace that has a secret
+variable opens read-only in releases before this one.
+
+**A secret goes only where you agreed to.** `.nmoxapi.json` is a
+shared file, so a request can arrive in an import or a teammate's commit
+and name a secret you already hold. The first time a request would send
+a secret to a host, API Studio stops and asks, naming the secret, the
+host, the hosts it has been sent to before, and where the request puts
+it: as a credential (a header or the Auth tab), in the URL, where
+servers and proxies usually log it, or in the body. A yes covers that
+secret, at that host, in the places named; a later request that moves
+the same secret from a header into the URL is asked about again. A host
+here is the scheme, the name and the port together
+(`https://api.example.com:443`), read from the URL after its plain
+variables are filled in, whatever the path: a yes to `https` is not a
+yes to plain `http` on the same name, and plain `http` to anything but
+this machine adds a line saying the secret would travel unencrypted.
+**Don't Send** is the default, changes nothing, and is not remembered.
+A yes belongs to the value you agreed about: give the variable a
+different value, and it is asked about once more at each host.
+What is remembered belongs to the project folder on this machine. When
+the requests in the folder's file are not the ones this machine knew
+there, and a secret being asked about has been sent elsewhere before,
+the question adds that another project may have taken the folder over.
+
+Some requests are refused instead of asked about, before the keychain is
+read: a secret variable in the scheme, the host or the port (where a
+request goes is shown and remembered, so it cannot be secret), one in a
+header's *name*, and a URL that is not `http` or `https`. A secret in the
+URL box is used exactly as stored, like any variable; when its value has
+a character a URL cannot carry, the request is not sent and the status
+line says to percent-encode the value, or to move it to a row on the
+**Params** tab, which encodes it for you.
+
+**The Auth tab's token is asked about once per host, not once per
+request.** A Bearer token or Basic password typed on the Auth tab is
+kept in the keychain for this request in this project folder, and API
+Studio notes where the request went when you typed it: that is the
+token's home. The first time a saved token would go to a host, the
+question is asked. A yes is remembered for that token at that host, and
+for the folder: any other saved token whose home is the same host goes
+there without a question, so a collection of thirty requests to one API
+asks once. A token that was typed for one host, or has been sent there,
+is asked about before it goes to another; that is what stops a commit
+that re-aims a request. That question also says that your yes covers the
+folder's other saved tokens that were typed for the first host, or have
+been sent there: they may then go to the second one too. So switching
+`{{base_url}}` from staging to production asks once, and switching back
+asks nothing. Type a different token over the old one and it starts
+again: nothing you agreed to for the old value is carried over. A
+duplicated request keeps its token's home and where it has been.
+
+**When the keychain gives nothing.** A locked keychain, or an access you
+denied, leaves the Auth field empty, and a line under it says that this
+request has a saved token and that the keychain did not give it. Unlock
+the keychain or allow the access and press **Send** again, or type the
+token again; until then the request is not sent. The saved token stays
+where it is: it is deleted only when you empty the field yourself, or
+delete the request. In the same way, a secret variable whose value the
+keychain does not give cannot be renamed until it does.
+
+A token saved by an earlier version was kept under the request's id
+alone, and that id comes from the shared file, so it is not read until
+you say yes. Until then the Auth field is empty and a line under it says
+such a token will be used. A yes covers the folder's other tokens from
+an earlier version too, the first time each is sent to that host. After
+your yes the token is copied to this folder's own entry, and from then on
+it follows the rule above; the older entry is left where it was, because another
+checkout may still need it. A token you type goes to this folder's entry
+and never over the older one.
+
+A token that arrives *in the file* (a file from a very old release, or
+somebody's edit) never replaces one this machine already holds: it is
+dropped and a notice names the request. When nothing is held for that
+request, the token is moved to the keychain and the notice says it came
+from the file, not from you.
+
+**Redirects follow one rule, for every request.** A redirect to the same
+host (same scheme, name and port), or from `http` to `https` on the same
+name, is followed, up to five in a row, and the status line says how
+many. A redirect to another site carries nothing you added. It is
+followed only when the request has no secret variable, no Auth-tab
+token, no credential in its URL, no header except `Accept`,
+`Accept-Language`, `Accept-Encoding`, `Content-Type`, `User-Agent`,
+`Cache-Control` and `Pragma`, and no body that would go with it. A 301
+or 302 turns a POST into a GET and leaves every other method as it was,
+so a DELETE stays a DELETE; a 303 turns everything but a HEAD into a GET;
+a 307 or 308 changes nothing. The body goes with a method that is kept. A
+redirect from `https` to plain `http` is never followed. Where one is not
+followed, the 3xx itself comes back and the status line says why, names
+the header if it was one, and says where the server pointed, also when
+that cannot be read as an address.
+
+**Where secrets were sent is a small file outside the project.** It holds
+names and hosts, never a value, and only a limited number of them. If it
+cannot be written, a notice says so once: a host you agree to is then
+remembered only while NMOX Studio is open, and a new value that replaces
+a saved token or secret variable is not saved in the keychain, so that it
+cannot inherit what you agreed to for the old one.
+
+**An edit to a secret is keychain first, then the file,** and nothing
+leaves the keychain until the file is written: if `.nmoxapi.json`
+changed on disk or cannot be written, the status line says the edit was
+not written and where each value is. The one exception is the first
+secret of an environment: until the file is written nothing in it names
+that environment's keychain entries, so a value set in an edit that was
+not written is taken back out, and the notice says to set it again. A
+workspace that is read-only here (a merge conflict in the file, a file
+from a newer version) refuses a secret edit or an import that brings
+secrets, in words, before anything is dropped. **Nothing but you deletes a
+value.** A name that leaves the file (another branch, a teammate's
+removal, a file that could not be read) keeps its keychain value, and
+switching back finds it; a value goes when you remove the variable or
+its environment, make it plain, or empty the Auth tab's field or delete
+its request. Ticking **Secret** on a variable whose value was already in the file takes the value out of the
+file, not out of its past: the notice says the old value stays in the
+file's history if it was ever committed, and that the credential should
+then be replaced at its provider.
+
+**Explain… and a secret.** A server that echoes a secret back shows it
+in the response, as any client would. What **Explain…** sends to the AI
+service is another matter, and a server can send a secret back in a form
+nothing can recognise. So when the request sent a secret, a secret
+variable or the Auth tab's token, Explain by default sends no response
+header values and no body: only the method, the URL as written with its
+query values and any `user:password@` masked, the status, which of the usual response headers are
+present, and how many others there were. **Include the Response…** is the
+other choice, never the default: it shows the exact text that would be
+sent. The request's secrets are taken out of it as written, in any
+letter case, and in their percent-encoded, escaped, hex and base64
+forms. That is a search for known forms, not a promise that the text is
+clean: look for a secret that came back cut short, masked to its last
+characters, reversed, split over two lines or encoded twice before you
+send it. Only from that view can it be sent, and it is not offered when a
+secret is shorter than eight characters or the response is not text.
 
 And when a `.http` file from your repo is already open in the editor,
 right-click it → **Open in API Studio** — it lands as a collection
@@ -1691,9 +1853,10 @@ non-empty collection asks first, with No as the default).
 
 When a response is wrong and you don't know why, **Explain with
 KVASIR…** sends a redacted picture of it — method, URL with query
-values masked, status, headers with credential headers dropped and
+values and any user name and password masked, status, headers with credential headers dropped and
 counted, capped body — to the same AI that explains rack failures,
-after a consent dialog that quotes exactly that list. It opens as a
+after a consent dialog that quotes exactly that list (a request that
+sent a secret or a saved token sends less by default: see above). It opens as a
 conversation, so you can ask follow-ups. Switching projects clears the
 armed response first: Explain can never disclose another project's
 traffic.
@@ -2462,13 +2625,121 @@ keeps a chord in that profile too.
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in
   device's own toggle) is left off, and the status line says how many
-  were. The
+  were. A notice says it as well, and clicking the notice asks the trust
+  question; in a repository that is the git notice, and a folder that is
+  not a repository gets one of its own. The
   file is not changed, and pressing a switch asks the trust question
-  like any other run. Devices that show "installed → latest" wait as
-  well, and say **needs trust** where the version would be, because
+  like any other run. So does every button on a device that starts a
+  program, whether or not the device needs a project file: the git
+  buttons, PREFLIGHT, a REPL's START and INSTALL, TUNNEL, BENCH, VITALS,
+  a static server, and Build Image and Run Container in the Docker
+  window. The question is about the folder the program will start in.
+  **Check My Work** in a learning space asks the same way: the space can
+  be somebody else's folder, and its checks run the programs in it.
+  Answer **Keep Safe** and nothing is started. A device's read-out is
+  short, so whatever stopped a start is also said in full on the status
+  line, with what to do about it, once for each press: `Nothing was
+  started in …: you chose Keep Safe. Start it again to be asked again.`
+  The answer is remembered until you quit: a clock
+  or a cable that would start the same thing again is refused the same
+  way without asking, and your own press asks again. MAESTRO's **RUN
+  SEQUENCE** is one press on everything it is wired to: it asks once,
+  and Keep Safe refuses the whole run in one sentence.
+- **Its cables carry nothing either.** The cables of a rack are a
+  project file's, and so is the address a PING at the end of one sends
+  to. Until the folder is trusted no signal travels down any cable of
+  its rack: not a clock's tick, not the FAIL of a run you refused. The
+  status line says so once. A button you press yourself still works on
+  the device you pressed (you can see the address PING, SCOPE and BEACON
+  will use on their faceplates); what that device then says goes
+  nowhere. Trust the folder and the cables wake.
+- **Two folders are never trusted as a whole: your home folder and the
+  default workspace `~/NMOX`.** A yes there would cover every project
+  inside, so nobody is asked and a project's tools are not started in
+  either folder itself: a device says `NOTHING IS STARTED IN THIS FOLDER
+  — OPEN A PROJECT: FILE ▸ NEW PROJECT… OR FILE ▸ OPEN FOLDER…`, and so
+  does the Docker window. (HELM, which runs `ssh` and takes nothing from
+  the folder, is the one device that starts there.) PREFLIGHT asks about
+  the project folder one level down whose checks it would run. A folder
+  inside either is asked about like any other. If an earlier version
+  stored a yes for your home folder it is no longer used, and a notice
+  says so once.
+- **A rack kept in one of those two folders opens the way you saved it.**
+  The IDE notes what it wrote when you press **Save Patch**. If the file
+  is still that, its switches come on and its cables carry. If something
+  else changed it, or an earlier version saved it, it opens with
+  everything switched off and a notice says why; switch on what you want
+  and press **Save Patch**. **Load Patch** on that same file mounts it as
+  it was saved, and the status line says to press Save Patch if its
+  cables carry nothing yet.
+- **One file you open by hand.** Debug File, Debug in Browser, Run
+  Focused Test and Format with Prettier start at your own press on one
+  file. When that file lies directly in your home folder or directly in
+  `~/NMOX`, nothing is asked: it is your own folder and your own press,
+  and the tool reads what else lies there, as it would from a terminal.
+  A file in any folder below is asked about as part of that folder.
+- **Saving formats only with settings you have trusted.** Prettier's
+  settings can name a plugin, and a plugin is a program. So on save
+  Prettier runs only when you have trusted the project and every folder
+  it could take settings from, your own global Prettier included.
+  Prettier looks upward, past the project, until it finds a settings
+  file or a `package.json` with a `prettier` key, so a project with none
+  of its own can meet one in a folder above it. Your home folder itself
+  counts as yours: `~/.prettierrc` works. When the settings load code (a
+  plugin, a shared configuration, a settings file that is a script), the
+  folders above the project where Node would look for that code must be
+  trusted too. Where one of those folders is not trusted, the file is
+  saved as it is and the status line says so once for each folder.
+  **Format with Prettier** on the right-click menu asks the trust
+  question and formats after a yes.
+- **Git has a rule of its own.** Git runs the programs a repository's
+  configuration names, and it decides for itself which repository a
+  folder belongs to. So before the IDE runs git in an open folder, or
+  any other project tool there, the folder must be one you trusted, and
+  then git is asked one question, where the repository is, by a command
+  that runs none of the repository's programs. If the folder is part of a larger
+  repository (you opened `packages/app` of a clone), you are asked about
+  the repository's top folder. If you opened a submodule, you are asked
+  about the project it belongs to. If you opened a linked worktree, one
+  question names both folders, yours and the main repository's, and one
+  yes covers both. If a folder only points at a repository kept somewhere
+  else, and that repository does not know the folder, nothing is started
+  and the message names that place. A folder whose path has a colon, a
+  semicolon or a line break in it cannot be limited this way, and the
+  message says which name to change. If git is not installed, no question
+  about git is asked and your other tools start. If your home folder is a repository (a
+  dotfiles setup) and you open and trust `~/notes`, tools run there and
+  your home repository is left alone: the git device says `THIS FOLDER
+  HAS NO GIT REPOSITORY OF ITS OWN — THE ONE AROUND IT, AT …, IS NOT USED
+  FROM HERE`.
+- **Every program the IDE starts carries the same limits on git.** The
+  tools you run start git too, so each one is started with git's
+  `core.fsmonitor` program switched off and with git told not to look
+  for a repository above the folder you trusted. Two things are outside
+  this: a tool that switches that program on again in its own git
+  command, and the platform's own **Team** menu and
+  Terminal window, which are your own use of git.
+- **What this does not cover: folders above a project you trusted.**
+  Many tools look upward for settings and programs, past the folder you
+  said yes to. npm and `npx` take a program from any `node_modules/.bin`
+  above; ESLint, Stylelint, Prettier in a script, and whatever else runs
+  on Node look for settings, and load packages from a `node_modules`, in
+  every folder above; Maven takes `.mvn/jvm.config`,
+  `.mvn/extensions.xml` and a parent `pom.xml` from above; Cargo takes
+  `.cargo/config.toml`, which can name a program to run in place of the
+  compiler, and a workspace's `Cargo.toml`. Only git, and Prettier when
+  you save, are held to the folders you trusted. So if you unpack a
+  project inside a folder somebody else made, move it out of there before
+  you trust it, or read what lies above it first.
+- **Version read-outs wait too.** Devices that show "installed → latest"
+  say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the
-  folder's own configuration first. Trust the folder once and all of it
-  wakes up.
+  folder's own configuration first. Trust the folder once and those
+  checks wake up and the notice goes away; the switches that were left
+  off stay off until you press them, and the status line says how many.
+  The NPM Explorer shows the project you opened and never the
+  folder the IDE was started from; with no project it lists your global
+  packages.
 - **Session resurrection.** The rack snapshots what's running every few
   seconds. Force-quit, crash, `kill -9` — on relaunch a toast offers to
   restart exactly the session you lost, one click.
@@ -2681,7 +2952,7 @@ six are done, or when you press **Hide this list**.
   both. Projects you created here, experiments and learning spaces are
   trusted from the start. Servers that only read (JSON, HTML, CSS, YAML,
   shell, Go, C and C++, Python) start anywhere, and so does TypeScript
-  and JavaScript intelligence unless the folder brings its own TypeScript
+  and JavaScript intelligence unless the folder, or one above it, brings its own TypeScript
   in `node_modules`. A lone file that belongs to no project gets only the
   servers that read.
 - **Port already in use**: the error names the process squatting on it

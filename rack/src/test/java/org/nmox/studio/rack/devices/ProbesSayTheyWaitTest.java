@@ -99,9 +99,58 @@ class ProbesSayTheyWaitTest {
         }
     }
 
+    private Path rustProject(String crate) throws Exception {
+        Path dir = Files.createDirectory(tmp.resolve("chain-" + crate));
+        Files.writeString(dir.resolve("Cargo.toml"),
+                "[package]\nname = \"clone\"\nversion = \"0.1.0\"\n\n[dependencies]\n" + crate + " = \"1\"\n");
+        Files.writeString(dir.resolve("Cargo.lock"),
+                "version = 3\n\n[[package]]\nname = \"" + crate + "\"\nversion = \"1.2.3\"\n");
+        return dir;
+    }
+
+    @Test
+    @DisplayName("ANCHOR and STELLAR say they wait too, and say it first: a bare ? read as 'could not find out'")
+    void theChainDevicesSayTheyWait() throws Exception {
+        CommandProbe.trusted = d -> false;
+        Object[][] cases = {{"anchor-lang", new AnchorDevice()}, {"soroban-sdk", new StellarDevice()}};
+        for (Object[] c : cases) {
+            String crate = (String) c[0];
+            RackDevice device = (RackDevice) c[1];
+            Rack rack = new Rack();
+            rack.setProjectDir(rustProject(crate).toFile());
+            try {
+                rack.addDevice(device);
+
+                assertThat(faceplate(device, CommandProbe.WAITS_FOR_TRUST)).as(crate)
+                        .contains(CommandProbe.WAITS_FOR_TRUST + " \u00b7 " + crate + " 1.2.3")
+                        .noneSatisfy(text -> assertThat(text).contains("?"));
+            } finally {
+                rack.shutdown();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("ANCHOR keeps its ? where nothing waits: a probe that ran and found nothing is not waiting for trust")
+    void aProbeThatRanDoesNotSayItWaits() throws Exception {
+        CommandProbe.trusted = d -> true;
+        Rack rack = new Rack();
+        // no Cargo.lock entry: the version cluster stays dark and no probe is owed
+        rack.setProjectDir(Files.createDirectory(tmp.resolve("empty")).toFile());
+        AnchorDevice anchor = new AnchorDevice();
+        try {
+            rack.addDevice(anchor);
+
+            assertThat(faceplate(anchor, "anchor-lang ? \u2192 ?")).contains("anchor-lang ? \u2192 ?");
+        } finally {
+            rack.shutdown();
+        }
+    }
+
     @Test
     @DisplayName("the git device in a repository nobody trusted says it waits, not that there is no repository")
     void theGitDeviceSaysItWaits() throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         Path dir = Files.createDirectory(tmp.resolve("repo"));
         Files.createDirectory(dir.resolve(".git"));
         CommandProbe.gitTrusted = d -> false;
@@ -120,6 +169,7 @@ class ProbesSayTheyWaitTest {
     @Test
     @DisplayName("when the grant arrives and the project is announced again, the probe that waited runs")
     void theProbeRunsOnceTrusted() throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         Path dir = Files.createDirectory(tmp.resolve("repo"));
         Files.createDirectory(dir.resolve(".git"));
         CommandProbe.gitTrusted = d -> false;
@@ -130,6 +180,7 @@ class ProbesSayTheyWaitTest {
             rack.addDevice(git);
             assertThat(faceplate(git, "WAITS FOR TRUST")).contains("WAITS FOR TRUST");
 
+            org.nmox.studio.rack.service.WorkspaceTrust.trust(dir.toFile());
             CommandProbe.gitTrusted = d -> true;
             rack.reannounceProject();
 

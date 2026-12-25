@@ -59,17 +59,49 @@ public class SshDevice extends CommandDevice {
         return false;
     }
 
+    /** What RUN says to a host that begins with a dash. */
+    static final String HOST_IS_AN_OPTION =
+            "A HOST CANNOT BEGIN WITH \u201c-\u201d: SSH WOULD READ IT AS AN OPTION \u2014 NOTHING IS STARTED";
+
+    /** What RUN says while the host or the command is still empty. */
+    static final String NOTHING_DIALLED = "DIAL A HOST (USER@HOST) AND A COMMAND FIRST";
+
+    /**
+     * The ssh command line, or null where there is none to run.
+     *
+     * <p>The host is whatever was typed, arrived on the HOST jack or came
+     * with a saved rack, and ssh reads a word that begins with a dash as an
+     * option. Measured with OpenSSH 10.5p1: a host of
+     * {@code -oProxyCommand=…} ran the command it named on THIS machine,
+     * unasked, in the home folder (3.17.0's review). So such a host is
+     * refused in words ({@link #HOST_IS_AN_OPTION}), and {@code --} stands
+     * before the host: measured, ssh then answers "hostname contains
+     * invalid characters" and runs nothing.
+     */
     @Override
     protected List<String> buildCommand() {
         String host = hostLcd.getText().trim();
         List<String> remote = CommandLineDevice.splitArgs(commandLcd.getText());
-        if (host.isEmpty() || remote.isEmpty()) {
+        if (host.isEmpty() || remote.isEmpty() || isAnOption(host)) {
             return null;
         }
         List<String> cmd = new ArrayList<>(List.of("ssh",
-                "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host));
+                "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", host));
         cmd.addAll(remote);
         return cmd;
+    }
+
+    static boolean isAnOption(String host) {
+        return host.startsWith("-");
+    }
+
+    @Override
+    protected String noCommandReason() {
+        String host = hostLcd.getText().trim();
+        if (isAnOption(host)) {
+            return HOST_IS_AN_OPTION;
+        }
+        return NOTHING_DIALLED;
     }
 
     @Override

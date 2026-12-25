@@ -132,6 +132,9 @@ public class StellarDevice extends CommandDevice {
 
 
 
+    /** The registry was not asked for the latest release: the folder is not trusted yet. */
+    private volatile boolean latestWaits;
+
     private void refreshVersions() {
         installedVersion = ProjectInspector.cargoLockVersion(commandDir(), "soroban-sdk");
         showVersions();
@@ -140,6 +143,7 @@ public class StellarDevice extends CommandDevice {
             return;
         }
         StringBuilder out = new StringBuilder();
+        latestWaits = false;
         CommandProbe.run(commandDir(),
                 List.of(org.nmox.studio.core.process.ToolLocator.resolve("cargo"),
                         "search", "soroban-sdk", "--limit", "1"),
@@ -148,6 +152,12 @@ public class StellarDevice extends CommandDevice {
                     if (code == 0 && m.find()) {
                         latestVersion = m.group(1);
                         showVersions();
+                    } else if (code == CommandProbe.NOT_TRUSTED) {
+                        // cargo was not asked: it reads the folder's own
+                        // .cargo/config.toml first. Said, where a bare "?"
+                        // read as "could not find out" (3.17.0)
+                        latestWaits = true;
+                        showVersions();
                     }
                 });
     }
@@ -155,10 +165,16 @@ public class StellarDevice extends CommandDevice {
     private void showVersions() {
         String installed = installedVersion == null ? "?" : installedVersion;
         String latest = latestVersion == null ? "?" : latestVersion;
+        // The wait is said FIRST: this read-out holds about 25 characters and
+        // the crate's name and version already take 18 of them, so "needs
+        // trust" after the arrow would be the part the glass cuts off
+        String text = latestVersion == null && latestWaits
+                ? CommandProbe.WAITS_FOR_TRUST + " \u00b7 soroban-sdk " + installed
+                : "soroban-sdk " + installed + " \u2192 " + latest;
         boolean known = installedVersion != null && latestVersion != null;
         boolean current = known && installedVersion.equals(latestVersion);
         onEdt(() -> {
-            versionLcd.setText("soroban-sdk " + installed + " → " + latest);
+            versionLcd.setText(text);
             currentLed.setOn(known && current);
             outdatedLed.setOn(known && !current);
         });

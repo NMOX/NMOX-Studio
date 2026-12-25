@@ -381,18 +381,11 @@ public class NewProjectDialog extends JDialog {
                 RackService.getDefault().openProject(dir);
                 // package.json guard: an install in a project that has no
                 // manifest (PHP built-in, a make-based custom) can only fail
-                if (installBox.isSelected() && new File(dir, "package.json").isFile()
-                        && (!custom || WorkspaceTrust.requestTrust(dir))) {
-                    // For built-ins deliberately NOT trust-gated: this runs
-                    // code the product itself just wrote from its own
-                    // template, at the user's explicit request —
-                    // WorkspaceTrust guards OTHER people's code. Manager
-                    // resolved via the v1.60.0 detection so a manager-pinning
-                    // template installs with its own tool.
+                if (installBox.isSelected() && new File(dir, "package.json").isFile()) {
+                    // Manager resolved via the v1.60.0 detection so a
+                    // manager-pinning template installs with its own tool.
                     String pm = org.nmox.studio.rack.devices.ProjectInspector
                             .nodePackageManager(dir);
-                    org.openide.awt.StatusDisplayer.getDefault()
-                            .setStatusText(Bundle.NewProjectDialog_installing(pm));
                     // the install joins the toolbar ■ (v2.71.0): a hung
                     // registry fetch is the beginner's most common wall,
                     // and it had no stop on screen
@@ -403,10 +396,19 @@ public class NewProjectDialog extends JDialog {
                                 LiveRuns.stop(runId);
                                 return true;
                             });
-                    installing.start();
                     // the spawn leaves the EDT (v2.73.0 review — the v1.57.0
                     // class, here since the install shipped in v2.36.0)
                     org.openide.util.RequestProcessor.getDefault().post(() -> {
+                    // Asked for a built-in too (3.17.0). Its yes was stored above, so there is
+                    // no question about the folder itself. What the wizard did not write is what
+                    // lies ABOVE it: a project made inside somebody's clone is part of that
+                    // repository, and its tools read the repository's settings.
+                    if (!WorkspaceTrust.requestTrust(dir)) {
+                        return; // the question says why; the project itself is there
+                    }
+                    org.openide.awt.StatusDisplayer.getDefault()
+                            .setStatusText(Bundle.NewProjectDialog_installing(pm));
+                    installing.start();
                     CommandExecutor.Handle handle = CommandExecutor.run("Project Setup", dir, Map.of(),
                             List.of(pm, "install"), line -> {
                             }, code -> {

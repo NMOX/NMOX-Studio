@@ -19,4 +19,14 @@ public final class RackTrustGate implements TrustGate {
     public boolean requestTrust(File projectDir) {
         return WorkspaceTrust.requestTrust(projectDir);
     }
+
+    @Override
+    public File trustedRoot(File real) {
+        return real == null ? null : WorkspaceTrust.trustedRoot(real);
+    }
+
+    @Override
+    public boolean mayStart(File folder) {
+        return WorkspaceTrust.mayStart(folder);
+    }
 }

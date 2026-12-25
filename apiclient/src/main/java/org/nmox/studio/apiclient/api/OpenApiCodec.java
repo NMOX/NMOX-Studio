@@ -43,6 +43,12 @@ public final class OpenApiCodec {
     /** The parsed collection, its variables, and what the import skipped. */
     public record Imported(String title, List<ApiModel.Request> requests,
                            Map<String, String> variables, List<String> notes) {
+
+        /** Names, never values: one shape for every importer's result. */
+        @Override
+        public String toString() {
+            return "Imported[" + title + ", requests=" + requests.size() + ", variables=" + variables.keySet() + "]";
+        }
     }
 
     private static final List<String> METHODS = List.of(

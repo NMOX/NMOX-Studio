@@ -57,6 +57,8 @@ class SassCompilerTest {
     @Test
     @DisplayName("the argv is pinned: sass --no-source-map <in> <out>, in the file's dir")
     void argvPinned() throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+        org.nmox.studio.rack.service.WorkspaceTrust.trust(dir);
         File scss = new File(dir, "style.scss");
         List<List<String>> spawns = new ArrayList<>();
         List<File> workDirs = new ArrayList<>();
@@ -74,6 +76,12 @@ class SassCompilerTest {
                 scss.getAbsolutePath(),
                 new File(dir, "style.css").getAbsolutePath());
         assertThat(workDirs.get(0)).isEqualTo(dir);
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+        compiler.compile(scss);
+        assertThat(spawns.get(1)).as("nobody trusted the project: the same words, both files by full path")
+                .isEqualTo(spawns.get(0));
+        assertThat(workDirs.get(1)).as("started in the neutral folder: a version manager's sass reads where it starts")
+                .isEqualTo(org.nmox.studio.core.process.ProcessSupport.neutralDir());
         assertThat(result.output()).isEqualTo(new File(dir, "style.css"));
     }
 
@@ -117,6 +125,16 @@ class SassCompilerTest {
         assertThat(SassCompiler.resolveBinary(dir))
                 .as("a trusted workspace prefers the project's own sass")
                 .isEqualTo(sass.getAbsolutePath());
+
+        // a trusted project beneath: the walk goes up to this node_modules, which nobody trusted
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+        File beneath = new File(dir, "project");
+        assertThat(beneath.mkdirs()).isTrue();
+        org.nmox.studio.rack.service.WorkspaceTrust.trust(beneath);
+        assertThat(SassCompiler.findLocalBinary(beneath)).isEqualTo(sass.getAbsolutePath());
+        assertThat(SassCompiler.resolveBinary(beneath))
+                .as("a yes covers what is inside the folder, not the folder it lies in")
+                .isNotEqualTo(sass.getAbsolutePath());
         org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
     }
 

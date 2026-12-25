@@ -25,7 +25,7 @@ class SecondCutDevicesTest {
                 "command", "systemctl restart app"));
         assertThat(helm.buildCommand()).containsExactly("ssh",
                 "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-                "deploy@203.0.113.7", "systemctl", "restart", "app");
+                "--", "deploy@203.0.113.7", "systemctl", "restart", "app");
     }
 
     @Test

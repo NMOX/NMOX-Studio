@@ -25,7 +25,7 @@ public final class FetchCodec {
     /** The fetch() call a client file would make for this request. */
     public static String render(ApiModel.Request r, Map<String, String> vars) {
         StringBuilder sb = new StringBuilder("const response = await fetch(");
-        sb.append(js(ApiClient.appendParams(
+        sb.append(js(ApiClient.appendParamsForCopy(
                 Variables.resolve(r.url, vars), r.params, vars)));
         boolean bodied = r.body != null && !r.body.isBlank();
         boolean hasHeaders = r.headers.stream()

@@ -24,15 +24,15 @@ hanggang isara mo ito.
 hindi mo pa nagagawa: isang minuto, sa macOS, Windows o Linux.
 
 I-export ang iyong collection mula sa Postman: collection ▸ … ▸ Export ▸
-**Collection v2.1**. (Tinatanggihan ang export na v1, at sinasabi kung
-paano ito aayusin — i-export muli bilang v2.1.) Hiwalay na ini-export ang
-mga environment at ini-import sa **Mag-import… ▸ Postman Environment…** —
+**Collection v2.1**. (Tinatanggihan ang export na v1, at sinasabi kung paano
+ito aayusin — i-export muli bilang v2.1.) Hiwalay na ini-export ang mga
+environment at ini-import sa **Mag-import… ▸ Postman Environment…** —
 pumapasok ang mga payak na halaga, napipili ang environment pagdating na
 pagdating nito, pinagsasama ang mga import na may parehong pangalan nang
-hindi pinapatungan ang naitakda mo na, at ang mga halagang minarkahan ng
-Postman bilang *secret* ay nananatili sa labas, may paalalang tumuturo sa
-field ng Auth na nasa keychain, dahil nakatira ang mga environment ng
-Studio ng API sa `.nmoxapi.json` na maaaring i-commit.
+hindi pinapatungan ang naitakda mo na, at ang halagang minarkahan ng Postman
+bilang *secret*, o mukhang credential ang pangalan, ay nagiging sikretong
+variable: napupunta ang halaga nito sa keychain ng iyong system, at pangalan
+lang nito ang nananatili sa `.nmoxapi.json` na maaaring i-commit.
 
 ## Mga hakbang
 
@@ -69,14 +69,21 @@ Studio ng API sa `.nmoxapi.json` na maaaring i-commit.
 5. **Tingnan ang tab na Auth ng request na may bearer token.** *Naroroon*
    ang token — ngunit pumasok ito sa field ng Auth na nasa keychain, hindi
    sa hilera ng header, itinago man ito ng Postman sa tab nitong
-   Authorization o bilang header na `Authorization: Bearer …` o
-   `Basic …`. Wala sa `.nmoxapi.json` ang token na iyon. Dalawang uri ng
-   credential ang naroon pa rin, at pinapangalanan ng ulat ang bawat isa:
-   ang API key, o ang header na `Authorization` sa anumang ibang scheme,
-   ay nananatiling payak na hilera; at ang variable ay payak na teksto sa
-   file, kaya inililista ng ulat ang bawat variable na mukhang credential
-   ang pangalan (`api_key`, `authToken`). Basahin ang listahang iyon bago
-   mo i-commit ang file.
+   Authorization o bilang header na `Authorization: Bearer …` o `Basic …`.
+   Wala sa `.nmoxapi.json` ang token na iyon. Wala rin doon ang API key:
+   pumapasok ang API-key auth ng Postman bilang hilera ng header o ng query
+   na nagpapadala ng sikretong variable, at nasa keychain ang mismong key.
+   Isang uri ng credential ang nasa file pa rin, at pinapangalanan ito ng
+   ulat: ang header na `Authorization` sa scheme na hindi Bearer o Basic ay
+   nananatiling payak na hilera. Ang variable na mukhang credential ang
+   pangalan (`api_key`, `authToken`) ay hindi nananatili sa file: nagiging
+   sikretong variable ito, nasa keychain ang halaga at pangalan lang ang
+   nasa `.nmoxapi.json`, at inililista rin ang mga ito ng ulat. Ipinapakita
+   ng **Mga Variable…** ang mga ito nang nakatago ang halaga, may checkbox
+   na **Sikreto** sa bawat hilera. Basahin ang ulat bago mo i-commit ang
+   file. Sa unang pagkakataong magpapadala ang isang kahilingan ng sikretong
+   variable sa isang host, itinatanong ng Studio ng API kung doon nga ito
+   nararapat, at tinatandaan ang oo para sa host na iyon.
 
 6. **Tingnan ang tab na Mga Test.** Ang mga nakahandang check ng
    Postman — ang status code ay N, mas mababa sa N ang response time, may
@@ -111,9 +118,11 @@ Studio ng API sa `.nmoxapi.json` na maaaring i-commit.
 - Iisang menu ang paglipat: curl / `.http` / OpenAPI / Postman / Insomnia /
   HAR papasok, `.http` palabas.
 - Napupunta sa keychain ang credential na Bearer o Basic sa mismong
-  pag-import. Ang hilera ng API key at ang halaga ng variable ay nasa
-  `.nmoxapi.json`, at pinapangalanan ang mga ito ng ulat ng import, kaya
-  ikaw ang magpapasya bago ka mag-commit.
+  pag-import, gayundin ang halaga ng variable na mukhang credential ang
+  pangalan. Nagiging sikretong variable din ang API key. Ang header na
+  `Authorization` sa anumang ibang scheme ay nananatiling hilera sa
+  `.nmoxapi.json`, at pinapangalanan ito ng ulat ng import, kaya ikaw ang
+  magpapasya bago ka mag-commit.
 - Tinatanggihan, at sinasabi: mga body na multipart form-data at file;
   OAuth 2.0 at bawat uri ng auth maliban sa Bearer, Basic at API key;
   anumang script na lampas sa mga nakahandang check. Hindi ini-import ang

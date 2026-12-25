@@ -124,8 +124,9 @@ class RefusedLaunchSpeaksTest {
     }
 
     @Test
-    @DisplayName("Keep Safe: FAIL + DONE leave the jacks")
+    @DisplayName("Keep Safe: the device says so, and in a folder nobody trusted nothing leaves down a cable")
     void untrustedSpeaks() throws Exception {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         Rack rack = new Rack();
         rack.setProjectDir(freshDir("package.json").toFile());
         try {
@@ -134,7 +135,9 @@ class RefusedLaunchSpeaksTest {
             Probe probe = wire(rack, device);
             device.primaryAction();
             settle(rack);
-            assertRefusalVerdict(probe, "untrusted");
+            // 3.17.0: FAIL and DONE left these jacks, and a FAIL cabled to HTTP SEND made the
+            // request a rack file described, in a folder whose person had just said Keep Safe
+            assertThat(probe.received).as("a refusal in an untrusted folder causes nothing").isEmpty();
             assertThat(device.statusLcd.getText()).contains("UNTRUSTED WORKSPACE");
         } finally {
             rack.shutdown();

@@ -41,10 +41,17 @@ Maligayang Pagdating.
    lugar. Kung may buhay na dev server ang rack, inaalok pati ng Studio ng
    API ang URL nito bilang `{{baseUrl}}`.
 
-5. **Magdagdag ng auth nang ligtas.** Sa tab na **Auth**, pumili ng Bearer
-   o Basic at ilagay ang token. **Hindi kailanman** isinusulat ang token sa
+5. **Magdagdag ng auth nang ligtas.** Sa tab na **Auth**, pumili ng Bearer o
+   Basic at ilagay ang token. **Hindi kailanman** isinusulat ang token sa
    `.nmoxapi.json` na maii-commit — nakatira ito sa keychain ng OS,
-   nakaugnay sa request.
+   nakaugnay sa request. Maitatago rin nang ganito ang isang variable: sa
+   **Mga Variable…**, i-tick ang **Sikreto** sa isang hilera at lilipat ang
+   halaga nito sa keychain, habang pangalan lang ang itinatago ng
+   `.nmoxapi.json`. Sa unang pagkakataong magpapadala ang isang kahilingan
+   ng sikretong variable sa isang host, itinatanong ng Studio ng API kung
+   doon nga ito nararapat, at tinatandaan ang oo; at ang kahilingang may
+   dalang ganitong variable ay hindi kusang sumusunod sa redirect papunta sa
+   ibang site.
 
 6. **I-import ang mga bagay na mayroon mo.** Binabasa ng pindutang
    **Mag-import…** ang idinikit na curl command (“Copy as cURL” ng browser
@@ -55,14 +62,17 @@ Maligayang Pagdating.
    ang **Kopyahin ang curl**: ang eksaktong command na pinapatakbo ng
    Ipadala, sa iyong clipboard.
 
-7. **Tanungin ang KVASIR tungkol sa maling response.** Kapag maling
-   bumalik ang isang padala, pindutin ang **Ipaliwanag…**. Muna, sinasabi
-   ng dialog ng pahintulot ang eksaktong umaalis sa iyong makina — method,
-   URL na nakatago ang mga *halaga* ng query, status, mga ligtas na header
-   (ang mga header ng credential ay inalis na at binilang), at body na may
-   hangganan — at walang ipinapadala hanggang pumayag mo. Tumanggi, at
-   walang tumatakbo; pumayag, at bumubukas ang paliwanag bilang usapan kung
-   saan maaari kang magtanong ng mga karugtong.
+7. **Tanungin ang KVASIR tungkol sa maling response.** Kapag maling bumalik
+   ang isang padala, pindutin ang **Ipaliwanag…**. Muna, sinasabi ng dialog
+   ng pahintulot ang eksaktong umaalis sa iyong makina — method, URL na
+   nakatago ang mga *halaga* ng query, status, mga ligtas na header (ang mga
+   header ng credential ay inalis na at binilang), at body na may hangganan
+   — at walang ipinapadala hanggang pumayag mo. Tumanggi, at walang
+   tumatakbo; pumayag, at bumubukas ang paliwanag bilang usapan kung saan
+   maaari kang magtanong ng mga karugtong. Kapag nagpadala ang kahilingan ng
+   sikretong variable o naka-save na token, hindi kasama ang mga halaga ng header at ang body ng
+   response, maliban kung piliin mo ang **Isama ang Tugon…**, na ipinapakita
+   muna sa iyo ang eksaktong teksto.
 
 ## Ang iyong natutunan
 

@@ -39,10 +39,15 @@ bezpieczeństwa w sieci.
    stojaku działa serwer deweloperski, Studio API proponuje nawet jego adres
    jako `{{baseUrl}}`.
 
-5. **Dodaj uwierzytelnianie bezpiecznie.** Na karcie **Auth** wybierz
-   Bearer albo Basic i wpisz token. Token **nigdy** nie trafia do
-   wersjonowanego `.nmoxapi.json` — mieszka w pęku kluczy systemu,
-   przypisany do żądania.
+5. **Dodaj uwierzytelnianie bezpiecznie.** Na karcie **Auth** wybierz Bearer
+   albo Basic i wpisz token. Token **nigdy** nie trafia do wersjonowanego
+   `.nmoxapi.json` — mieszka w pęku kluczy systemu, przypisany do żądania.
+   Zmienną można przechować tak samo: w oknie **Zmienne…** zaznacz w wierszu
+   pole **Tajna**, a jej wartość trafi do pęku kluczy, podczas gdy
+   `.nmoxapi.json` zachowa tylko nazwę. Gdy żądanie po raz pierwszy miałoby
+   wysłać tajną zmienną do jakiegoś hosta, Studio API pyta, czy to dla niej
+   właściwe miejsce, i zapamiętuje odpowiedź „tak”; a żądanie, które niesie
+   taką zmienną, samo nie podąża za przekierowaniem do innej witryny.
 
 6. **Zaimportuj to, co już masz.** Przycisk **Importuj…** czyta wklejone
    polecenie curl („Copy as cURL” z narzędzi deweloperskich przeglądarki),
@@ -53,14 +58,16 @@ bezpieczeństwa w sieci.
    **Kopiuj curl** działa w drugą stronę: dokładne polecenie, które
    wykonałoby Wyślij, trafia do schowka.
 
-7. **Zapytaj KVASIR o złą odpowiedź.** Gdy wysłanie wraca z czymś nie
-   tak, naciśnij **Wyjaśnij…**. Okno zgody najpierw mówi
-   dokładnie, co opuściłoby twoją maszynę — metodę, adres z zamaskowanymi
-   *wartościami* parametrów zapytania, status, bezpieczne nagłówki
-   (nagłówki z poświadczeniami już usunięte i policzone) oraz przyciętą
-   treść — i nic nie zostanie wysłane, dopóki się nie zgodzisz. Odmów,
-   a nic się nie wykona; zgódź się, a wyjaśnienie otworzy się jako
-   rozmowa, w której możesz dopytywać.
+7. **Zapytaj KVASIR o złą odpowiedź.** Gdy wysłanie wraca z czymś nie tak,
+   naciśnij **Wyjaśnij…**. Okno zgody najpierw mówi dokładnie, co opuściłoby
+   twoją maszynę — metodę, adres z zamaskowanymi *wartościami* parametrów
+   zapytania, status, bezpieczne nagłówki (nagłówki z poświadczeniami już
+   usunięte i policzone) oraz przyciętą treść — i nic nie zostanie wysłane,
+   dopóki się nie zgodzisz. Odmów, a nic się nie wykona; zgódź się,
+   a wyjaśnienie otworzy się jako rozmowa, w której możesz dopytywać. Jeśli
+   żądanie wysłało tajną zmienną albo zapisany token, wartości nagłówków i treść odpowiedzi
+   zostają na miejscu, chyba że wybierzesz **Dołącz odpowiedź…**, które
+   najpierw pokaże ci dokładny tekst.
 
 ## Czego się właśnie nauczyłeś
 

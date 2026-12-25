@@ -632,7 +632,7 @@ public final class RackTopComponent extends TopComponent {
                     markPersisted();
                     // the file was read and is now the rack on screen: a lock
                     // a refused autoload set on it no longer applies
-                    org.nmox.studio.rack.service.RackService.getDefault().patchLoaded(file, cables, stamp);
+                    org.nmox.studio.rack.service.RackService.getDefault().patchLoaded(file, doc, cables, stamp);
                     if (!cables.quiet()) {
                         info(org.nmox.studio.rack.service.RackService.cablesSentence(file, cables));
                     }

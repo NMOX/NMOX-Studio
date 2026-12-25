@@ -1770,8 +1770,7 @@ public final class Web3StudioTopComponent extends TopComponent {
      */
     private int streamProcess(List<String> command, File dir, StringBuilder collector)
             throws IOException, InterruptedException {
-        ProcessBuilder builder = ProcessSupport.builder(command)
-                .directory(dir)
+        ProcessBuilder builder = ProcessSupport.startIn(ProcessSupport.builder(command), dir)
                 .redirectErrorStream(true);
         Process process = builder.start();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(

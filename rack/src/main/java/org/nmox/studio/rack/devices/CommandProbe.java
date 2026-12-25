@@ -32,8 +32,8 @@ import org.nmox.studio.rack.service.WorkspaceTrust;
  * ran the program the clone's {@code .git/config} named as its
  * {@code core.fsmonitor}. So the question asked before every spawn is the
  * one asked before a Run: is this folder trusted. git asks its own form
- * of it ({@link WorkspaceTrust#gitMayRun}, which anchors on the
- * repository's root and lets a person's own home repository through).
+ * of it ({@link WorkspaceTrust#gitMayRun}: the folder and the repository
+ * git itself names from it, both inside a trusted folder; 3.17.0).
  * A probe that waits spawns nothing and answers {@link #NOT_TRUSTED};
  * the device says so on its faceplate, and probes again when the grant
  * arrives ({@code RackService} re-announces the project to the rack).
@@ -56,9 +56,9 @@ final class CommandProbe {
     static final String WAITS_FOR_TRUST = "needs trust";
 
     /** Whether a tool may be started in a folder without asking. Tests replace these. */
-    static volatile Predicate<File> trusted = WorkspaceTrust::isTrusted;
+    static volatile Predicate<File> trusted = WorkspaceTrust::mayStart;
 
-    /** The same question in git's form: the repository root, or the person's own home repository. */
+    /** The same question in git's form. */
     static volatile Predicate<File> gitTrusted = WorkspaceTrust::gitMayRun;
 
     private CommandProbe() {
@@ -80,8 +80,11 @@ final class CommandProbe {
 
     /**
      * What a version read-out shows where the registry's answer will go:
-     * that the answer is on its way, or that it waits for trust. Memory
-     * only, so a faceplate may ask on the EDT.
+     * that the answer is on its way, or that it waits for trust. A
+     * faceplate asks this on the event thread, where the decision
+     * ({@code WorkspaceTrust.start}) reads the disk and may ask git on a
+     * worker and is waited for a quarter of a second at most. An answer not
+     * ready by then reads "needs trust" until the probe itself reports.
      */
     static String pending(File dir) {
         return dir != null && trusted.test(dir) ? "checking\u2026" : WAITS_FOR_TRUST;

@@ -46,19 +46,24 @@ class PostmanCodecEdgesTest {
     }
 
     @Test
-    @DisplayName("an all-secret environment is refused, pointing at the keychain")
-    void allSecretEnvironmentRefused() {
+    @DisplayName("an all-secret environment imports, every value marked; an environment of nothing is refused")
+    void allSecretEnvironmentImports() {
+        PostmanCodec.ImportedEnvironment env = PostmanCodec.parseEnvironment("""
+                {"name": "Prod", "values": [
+                  {"key": "token", "value": "shh", "type": "secret"}]}""");
+        assertThat(env.values()).containsOnlyKeys("token");
+        assertThat(env.secrets()).containsExactly("token");
+
         assertThatThrownBy(() -> PostmanCodec.parseEnvironment("""
                 {"name": "Prod", "values": [
-                  {"key": "token", "value": "shh", "type": "secret"}]}"""))
-                .hasMessageContaining("all 1 are secret-typed")
-                .hasMessageContaining("committable environment");
+                  {"key": "old", "value": "x", "enabled": false}]}"""))
+                .hasMessageContaining("No importable values");
     }
 
     // ---- environment tolerance and notes ----
 
     @Test
-    @DisplayName("an environment keeps its name; keyless, disabled and secret rows are counted out")
+    @DisplayName("an environment keeps its name; keyless and disabled rows are left out, a secret row is marked")
     void environmentCountsItsSkips() {
         PostmanCodec.ImportedEnvironment env = PostmanCodec.parseEnvironment("""
                 {"name": "Staging", "values": [
@@ -68,9 +73,8 @@ class PostmanCodecEdgesTest {
                   {"key": "apiKey", "value": "shh", "type": "secret"}]}""");
 
         assertThat(env.name()).isEqualTo("Staging");
-        assertThat(env.values()).containsOnlyKeys("host");
-        assertThat(env.notes()).anySatisfy(n ->
-                assertThat(n).contains("1 secret-typed value NOT imported"));
+        assertThat(env.values()).containsOnlyKeys("host", "apiKey");
+        assertThat(env.secrets()).containsExactly("apiKey");
         assertThat(env.notes()).anySatisfy(n ->
                 assertThat(n).contains("1 disabled value skipped"));
     }
@@ -248,7 +252,7 @@ class PostmanCodecEdgesTest {
     }
 
     @Test
-    @DisplayName("apikey auth: keyless is dropped, in=query lands in params with the plaintext note")
+    @DisplayName("apikey auth: keyless is dropped, in=query lands in params as a secret variable, with the note")
     void apikeyModes() {
         PostmanCodec.Imported imported = PostmanCodec.parse("""
                 {"info": {"name": "C"}, "item": [
@@ -267,10 +271,13 @@ class PostmanCodecEdgesTest {
         assertThat(imported.requests().get(1).params)
                 .anySatisfy(p -> {
                     assertThat(p.name).isEqualTo("api_key");
-                    assertThat(p.value).isEqualTo("12345");
+                    assertThat(p.value).isEqualTo("{{api_key}}");
                 });
+        assertThat(imported.variables()).containsEntry("api_key", "12345");
+        assertThat(imported.secrets()).containsExactly("api_key");
         assertThat(imported.notes()).anySatisfy(n ->
-                assertThat(n).contains("API-key auth imported as a plain api_key row"));
+                assertThat(n).contains("API-key auth imported as a api_key row that sends the secret variable"
+                        + " {{api_key}}"));
     }
 
     // ---- body modes ----

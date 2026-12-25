@@ -83,6 +83,8 @@ class TestJvmSecretsLedgerTest {
                     + "where a browser is installed on Windows"),
             "editor/" + JAVA + "editor/vscode/ImportVsCodeSettingsAction.java", Site.other(
                     "APPDATA and XDG_CONFIG_HOME (VsCodeUserSettings): where VS Code keeps its settings"),
+            "rack/" + JAVA + "rack/service/GitProgram.java", Site.other(
+                    "DEVELOPER_DIR, by its literal name: where Apple's git looks for the developer tools"),
             "tools/" + JAVA + "tools/vscode/VsCodeLaunchSearchProvider.java", Site.other(
                     "${env:NAME} in the user's own launch.json: the names are the file's, none is built in, "
                     + "and the value goes to the process the user asked to start"),

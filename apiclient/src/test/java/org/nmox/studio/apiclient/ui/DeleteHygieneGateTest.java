@@ -43,15 +43,23 @@ class DeleteHygieneGateTest {
         String body = method(source(), "deleteSelected");
         assertThat(body)
                 .as("deleted ids must be forgotten from the keychain — "
-                        + "removing this recreates the orphaned-secret leak")
-                .contains("ApiSecrets::delete");
+                        + "removing this recreates the orphaned-secret leak. The slot is the "
+                        + "workspace folder's own for the request, taken on the EDT")
+                .contains("File forgetIn = boundDir();")
+                .contains("SavedTokens.clear(forgetIn, forget)");
+        assertThat(body)
+                .as("never the bare-id slot an older release used: that one is nobody's "
+                        + "provably, and deleting it left this folder's own token behind "
+                        + "(OlderTokenWindowTest drives the real delete)")
+                .doesNotContain("ApiSecrets::delete").doesNotContain("ApiSecrets.delete(");
         assertThat(body)
                 .as("the collection branch must forget EVERY member request's "
                         + "secret, not only a single-request delete")
                 .contains("c.requests.forEach(r -> forget.add(r.id))");
         assertThat(body)
-                .as("keyring calls may block on OS prompts — off the EDT")
-                .contains("RP.post");
+                .as("keyring calls may block on OS prompts — off the EDT, and behind a store of the same "
+                        + "token that is still on its way")
+                .contains("SAVES.save(");
     }
 
     @Test

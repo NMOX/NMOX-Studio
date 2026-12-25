@@ -79,6 +79,7 @@ class ServingTruthTest {
             rack.addDevice(probe);
             rack.connect(vite.getPort("serving"), probe.getPort("gate"));
 
+            org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
             CommandDevice.trustCheck = f -> false; // the Keep Safe answer
             vite.receive(vite.getPort("serve"), Signal.trigger());
             settle(rack);
@@ -121,6 +122,7 @@ class ServingTruthTest {
             rack.connect(inspector.getPort("endpoint"), probe.getPort("in"));
             rack.connect(inspector.getPort("running"), gates.getPort("gate"));
 
+            org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
             CommandDevice.trustCheck = f -> false; // the Keep Safe answer
             inspector.receive(inspector.getPort("run"), Signal.trigger());
             settle(rack);

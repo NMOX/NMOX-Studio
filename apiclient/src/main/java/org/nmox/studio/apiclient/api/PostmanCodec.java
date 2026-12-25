@@ -41,9 +41,12 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
  * <li>test scripts are read by {@link PostmanChecks}: the stock snippets
  *     that mean exactly what a Tests-tab row means become rows, and every
  *     other script is reported by its request's name, never guessed at;</li>
- * <li>variables whose NAME says credential ({@link CredentialNames})
- *     import — there is no keychain slot for a variable — and are named
- *     as now living in a committable file;</li>
+ * <li>variables whose NAME says credential ({@link CredentialNames}),
+ *     and environment values Postman marks secret, import as SECRET
+ *     variables: {@link ImportMerge} puts the name in the file and hands
+ *     the value to the keychain, and its note says which. (3.14.0 could
+ *     only import the first kind as plain text and name them, and left
+ *     the second kind out.) This codec just carries them;</li>
  * <li>multipart and file bodies, unsupported auth types, switched-off
  *     form fields, saved response examples, descriptions, and scripts on
  *     a folder or the collection itself are counted and named.</li>
@@ -52,13 +55,13 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
  * out.
  */
 @org.openide.util.NbBundle.Messages({
-    "PostmanCodec_secretsNotImported={0,choice,0#{0,number,0} secret-typed values|1#{0,number,0} secret-typed value|1<{0,number,0} secret-typed values} NOT imported — environments live in the committable .nmoxapi.json; put secrets in each request''s Auth field (OS keychain).",
     "PostmanCodec_disabledSkipped={0,choice,0#{0,number,0} disabled values|1#{0,number,0} disabled value|1<{0,number,0} disabled values} skipped.",
-    "PostmanCodec_apiKeyAsRow=API-key auth imported as a plain {0} row — it will be saved in .nmoxapi.json; move real secrets to the Auth field (OS keychain).",
+    // {0} is the header or query parameter's name, {1} a variable's name
+    "PostmanCodec_apiKeyAsSecret=API-key auth imported as a {0} row that sends the secret variable '{{'{1}'}}': the key itself is kept in this machine''s keychain, not in .nmoxapi.json.",
+    "PostmanCodec_pathVariableOwn={0}: path variable :{1} has a different value here than '{{'{1}'}}' has elsewhere in this collection, and its name says credential, so it was imported as a secret variable of its own, '{{'{2}'}}'.",
     "PostmanCodec_authTypeNotImported=Auth type \"{0}\" not imported — set the request''s Auth field by hand.",
     "PostmanCodec_formDataNotImported={0} {1}: multipart form-data body not imported (same stance as the curl import).",
     "PostmanCodec_fileBodyNotImported={0} {1}: file body not imported — paste the payload in.",
-    "PostmanCodec_credentialVariables=Imported as plain text into .nmoxapi.json, a file you may commit: {0}. These names look like credentials, and a variable has no keychain slot — keep a real secret in a request''s Auth field, or keep this file out of version control.",
     "PostmanCodec_authorizationKept={0}: its Authorization header stays a plain header row, saved in .nmoxapi.json — it is not a Bearer or Basic credential the Auth field (OS keychain) can hold.",
     "PostmanCodec_authorizationOff={0}: a switched-off Authorization header was not imported — its value would have been saved in .nmoxapi.json.",
     "PostmanCodec_authorizationSuperseded={0}: its Authorization header row was not imported — the request''s Auth setting takes its place, as it did in Postman.",
@@ -80,7 +83,15 @@ public final class PostmanCodec {
 
     /** The collection, its requests, and its collection-level variables. */
     public record Imported(String name, List<ApiModel.Request> requests,
-                           Map<String, String> variables, List<String> notes) {
+                           Map<String, String> variables, java.util.Set<String> secrets,
+                           List<String> notes) {
+
+        /** Names, never values: the map can hold an API key the collection wrote out. */
+        @Override
+        public String toString() {
+            return "Imported[" + name + ", requests=" + requests.size()
+                    + ", variables=" + variables.keySet() + ", secrets=" + secrets + "]";
+        }
     }
 
     /** What one parse gathers; the notes are grouped so the report leads with what matters. */
@@ -88,6 +99,8 @@ public final class PostmanCodec {
 
         final List<ApiModel.Request> requests = new ArrayList<>();
         final Map<String, String> variables = new LinkedHashMap<>();
+        /** Variables that are secret whatever they are called: an API key's, by its auth kind. */
+        final java.util.Set<String> secrets = new java.util.LinkedHashSet<>();
         /** Where a credential now lives in plain text. */
         final List<String> secretNotes = new ArrayList<>();
         /** Scripts, by request. */
@@ -155,7 +168,6 @@ public final class PostmanCodec {
         }
 
         List<String> notes = new ArrayList<>();
-        credentialNote(w.variables.keySet(), notes);
         notes.addAll(w.secretNotes);
         if (w.checks > 0) {
             notes.add(Bundle.PostmanCodec_checksTranslated(w.translated, w.checks));
@@ -172,41 +184,32 @@ public final class PostmanCodec {
         if (descriptions > 0) {
             notes.add(Bundle.PostmanCodec_descriptionsNotImported(descriptions));
         }
-        return new Imported(name, w.requests, w.variables, notes);
+        return new Imported(name, w.requests, w.variables, w.secrets, notes);
     }
 
     /**
-     * The names that say "credential", named as now living in a file the
-     * user may commit. Nothing is withheld (the request that uses
-     * {@code {{api_key}}} would break) and nothing is kept in silence.
+     * A Postman environment: its name, its values, the names Postman
+     * itself marked secret, notes.
      */
-    private static void credentialNote(Iterable<String> names, List<String> notes) {
-        List<String> found = new ArrayList<>();
-        for (String n : names) {
-            if (CredentialNames.looksLikeCredential(n)) {
-                found.add(n);
-            }
-        }
-        if (!found.isEmpty()) {
-            notes.add(Bundle.PostmanCodec_credentialVariables(String.join(", ", found)));
-        }
-    }
-
-    /** A Postman environment: its name, its importable values, notes. */
     public record ImportedEnvironment(String name, Map<String, String> values,
-                                      List<String> notes) {
+                                      java.util.Set<String> secrets, List<String> notes) {
+
+        /** Names, never values: a record's own toString would print the map, secrets included. */
+        @Override
+        public String toString() {
+            return "ImportedEnvironment[" + name + ", values=" + values.keySet() + ", secrets=" + secrets + "]";
+        }
     }
 
     /**
      * Reads a Postman ENVIRONMENT export ({@code {name, values:[…]}}).
-     * Two kinds of value never import: disabled rows (skipped and
-     * counted), and rows Postman marks {@code "type":"secret"} —
-     * API Studio environments live in the COMMITTABLE .nmoxapi.json,
-     * which is exactly where a secret must never land (v1.97.0). The
-     * note tells the user where secrets belong instead: each request's
-     * keychain-backed Auth field. A value Postman did NOT mark secret
-     * but whose name says credential imports — the requests that use it
-     * need it — and is named in the notes.
+     * Disabled rows are skipped and counted. A row Postman marks
+     * {@code "type":"secret"} used to be left out, with a note sending the
+     * user to the Auth field, because an environment had nowhere to keep
+     * it but the committable file. It imports now, named in
+     * {@link ImportedEnvironment#secrets}, and {@link ImportMerge} makes it
+     * a secret variable: the name in the file, the value in the keychain.
+     * So does a value Postman did NOT mark but whose name says credential.
      */
     public static ImportedEnvironment parseEnvironment(String text) {
         JSONObject root;
@@ -225,7 +228,8 @@ public final class PostmanCodec {
                 ? "Postman environment" : root.getString("name");
         Map<String, String> out = new LinkedHashMap<>();
         List<String> notes = new ArrayList<>();
-        int disabled = 0, secrets = 0;
+        java.util.Set<String> secrets = new java.util.LinkedHashSet<>();
+        int disabled = 0;
         for (int i = 0; i < values.length(); i++) {
             JSONObject v = values.optJSONObject(i);
             if (v == null || v.optString("key", "").isBlank()) {
@@ -235,27 +239,19 @@ public final class PostmanCodec {
                 disabled++;
                 continue;
             }
+            String key = v.getString("key");
             if ("secret".equals(v.optString("type"))) {
-                secrets++;
-                continue;
+                secrets.add(key);
             }
-            out.put(v.getString("key"), v.optString("value", ""));
+            out.put(key, v.optString("value", ""));
         }
-        if (secrets > 0) {
-            notes.add(Bundle.PostmanCodec_secretsNotImported(secrets));
-        }
-        credentialNote(out.keySet(), notes);
         if (disabled > 0) {
             notes.add(Bundle.PostmanCodec_disabledSkipped(disabled));
         }
         if (out.isEmpty()) {
-            throw new IllegalArgumentException("No importable values in this "
-                    + "environment" + (secrets > 0
-                    ? " — all " + secrets + " are secret-typed, and secrets "
-                    + "belong in the keychain-backed Auth field, not a "
-                    + "committable environment." : "."));
+            throw new IllegalArgumentException("No importable values in this environment.");
         }
-        return new ImportedEnvironment(name, out, notes);
+        return new ImportedEnvironment(name, out, secrets, notes);
     }
 
     /** Depth-first over items; folders contribute their name as a prefix. */
@@ -298,15 +294,11 @@ public final class PostmanCodec {
 
         // the name first: every note about this request says whose it is.
         // A name the user gave arrives whole (it was cut at 48 characters);
-        // only a name MADE here, from the URL, is kept short.
-        String own = item.optString("name", "").trim();
-        if (own.isEmpty()) {
-            own = PATH_VARIABLE.matcher(rawUrl(url).replaceFirst("\\?.*$", ""))
-                    .replaceAll("{{$1}}").replaceFirst("^https?://", "");
-            if (own.length() > 48) {
-                own = own.substring(0, 48) + "…";
-            }
-        }
+        // only a name MADE here, from the URL, is kept short: ImportedNames,
+        // the rule every importer shares.
+        String own = ImportedNames.of(item.optString("name", ""),
+                PATH_VARIABLE.matcher(rawUrl(url).replaceFirst("\\?.*$", ""))
+                        .replaceAll("{{$1}}").replaceFirst("^https?://", ""));
         r.name = prefix.isEmpty() ? own : prefix + " / " + own;
 
         if (req == null) { // the string shorthand: "request": "https://…"
@@ -317,7 +309,7 @@ public final class PostmanCodec {
             url(url, r, w);
             List<JSONObject> authorization = headers(req.optJSONArray("header"), r);
             JSONObject auth = req.optJSONObject("auth");
-            auth(auth != null ? auth : inheritedAuth, r, w.notes);
+            auth(auth != null ? auth : inheritedAuth, r, w);
             authorizationHeaders(authorization, r, w);
             body(req.optJSONObject("body"), r, w);
         }
@@ -376,8 +368,18 @@ public final class PostmanCodec {
             } else {
                 String had = w.variables.putIfAbsent(name, value);
                 if (had != null && !had.equals(value)) {
-                    replacement = value;
-                    w.notes.add(Bundle.PostmanCodec_pathVariableInlined(r.name, name));
+                    if (CredentialNames.looksLikeCredential(name)) {
+                        // a credential is not written into a URL in the
+                        // file: it gets a variable of its own, which the
+                        // name makes a secret
+                        String own = ownVariable(w, name + "_2", value);
+                        w.secrets.add(own);
+                        replacement = "{{" + own + "}}";
+                        w.notes.add(Bundle.PostmanCodec_pathVariableOwn(r.name, name, own));
+                    } else {
+                        replacement = value;
+                        w.notes.add(Bundle.PostmanCodec_pathVariableInlined(r.name, name));
+                    }
                 }
             }
             m.appendReplacement(out, Matcher.quoteReplacement(replacement));
@@ -484,10 +486,16 @@ public final class PostmanCodec {
         }
     }
 
-    /** The secrets law at import time: bearer/basic go to the keychain-backed
-     *  Auth field. An apikey stays a visible row — with a note saying so —
-     *  because the model has no keychain slot for arbitrary header names. */
-    private static void auth(JSONObject auth, ApiModel.Request r, List<String> notes) {
+    /**
+     * The secrets law at import time: bearer/basic go to the keychain-backed
+     * Auth field. An apikey is a header or query row, and a row has no
+     * keychain slot, so the row sends a SECRET VARIABLE and the key itself
+     * goes where every secret variable's value goes ({@link ImportMerge}):
+     * the keychain. It was written into the row as plain text, with a note
+     * saying so, when a variable had nowhere else to be kept.
+     */
+    private static void auth(JSONObject auth, ApiModel.Request r, Walk w) {
+        List<String> notes = w.notes;
         if (auth == null) {
             return;
         }
@@ -516,15 +524,48 @@ public final class PostmanCodec {
                 if (key.isEmpty()) {
                     return;
                 }
-                if ("query".equals(authValue(auth, "apikey", "in"))) {
-                    r.params.add(new Pair(key, value));
+                String sent = value;
+                List<String> named = Variables.referenced(value);
+                if (!named.isEmpty()) {
+                    // already a variable: whatever it is called, it is this
+                    // request's API key, so it is a secret
+                    w.secrets.addAll(named);
                 } else {
-                    r.headers.add(new Pair(key, value));
+                    String variable = ownVariable(w, VARIABLE_NAME.matcher(key).matches() ? key : "api_key", value);
+                    w.secrets.add(variable);
+                    sent = "{{" + variable + "}}";
+                    note(notes, Bundle.PostmanCodec_apiKeyAsSecret(key, variable));
                 }
-                note(notes, Bundle.PostmanCodec_apiKeyAsRow(key));
+                if ("query".equals(authValue(auth, "apikey", "in"))) {
+                    r.params.add(new Pair(key, sent));
+                } else {
+                    r.headers.add(new Pair(key, sent));
+                }
             }
             default -> note(notes, Bundle.PostmanCodec_authTypeNotImported(type));
         }
+    }
+
+    /** What a {@code {{variable}}} may be called and still be found by {@link Variables}. */
+    private static final Pattern VARIABLE_NAME = Pattern.compile("[^{}\\s]{1,64}");
+
+    /**
+     * A collection variable for {@code value}: {@code base} when that name
+     * is free or already holds this value, otherwise {@code base_2},
+     * {@code base_3}… so two requests with two different keys under one
+     * header name each keep their own.
+     */
+    private static String ownVariable(Walk w, String base, String value) {
+        String name = base;
+        for (int n = 2; n < 1_000; n++) {
+            String had = w.variables.putIfAbsent(name, value);
+            if (had == null || had.equals(value)) {
+                return name;
+            }
+            name = base + "_" + n;
+        }
+        w.variables.put(name, value);
+        return name;
     }
 
     /** v2.1 stores auth params as [{key,value}] arrays; v2.0 as an object. */

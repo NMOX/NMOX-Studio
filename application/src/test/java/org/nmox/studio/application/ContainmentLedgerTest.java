@@ -123,6 +123,15 @@ class ContainmentLedgerTest {
                 + "path (to read each one's .gitignore), never a caller-supplied string. "
                 + "Containment's join-and-refuse would turn an outside file into a "
                 + "refusal where the query wants silence."),
+            Map.entry("GitWhere.java",
+                "NO CONTAINMENT DECISION HERE (3.17.0): it asks git where a folder's "
+                + "repository is and turns git's own answer into real paths; the prefix "
+                + "test in it reads git's sentence 'fatal: not a git repository', and the "
+                + "one name it joins under the folder is git's relative --git-common-dir. "
+                + "Whether those folders are trusted is decided by WorkspaceTrust.decide, "
+                + "by real path, for each of the three. An answer that names a place outside "
+                + "the folder is the finding (a .git file can point anywhere), so "
+                + "Containment's null would hide exactly what the caller has to refuse."),
             Map.entry("SqlitePaths.java",
                 "A DIFFERENT QUESTION (3.4): it decides how a SQLite path the user CHOSE "
                 + "is written into the shared .nmoxdb.json — relative to the project when "

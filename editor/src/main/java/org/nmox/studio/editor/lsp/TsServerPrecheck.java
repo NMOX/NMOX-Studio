@@ -79,6 +79,63 @@ final class TsServerPrecheck {
         return new Verdict(Kind.NOT_FOUND, null, null, false);
     }
 
+    /** Where typescript-language-server looks for a workspace's TypeScript, in each folder (5.0.0's own list). */
+    static final java.util.List<String> LOOKED_IN = java.util.List.of(
+            "node_modules/typescript/lib", ".vscode/pnpify/typescript/lib", ".yarn/sdks/typescript/lib");
+
+    /**
+     * The TypeScript the server would load for a workspace, by the
+     * server's own rule: the nearest folder that has one, from the
+     * workspace UP to the root of the disk. A repository made of several
+     * packages keeps its TypeScript at its root, above the package that is
+     * the project here, and until 3.17.0's review this product asked only
+     * the package's own folder: the root's {@code tsserver.js} ran in a
+     * repository nobody had trusted.
+     *
+     * <p>One found in the person's home folder, above the workspace, is
+     * their own and not the workspace's: null.
+     */
+    static File aroundWorkspace(File projectDir, File home) {
+        File start = projectDir.getAbsoluteFile();
+        for (File dir = start; dir != null; dir = dir.getParentFile()) {
+            for (String place : LOOKED_IN) {
+                File lib = new File(dir, place);
+                if (lib.exists()) {
+                    return !dir.equals(start) && dir.equals(home) ? null : lib.getParentFile();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The {@code tsserver.js} that belongs to the person's own server: the
+     * one {@link #check} finds beside it, else the one Node would resolve
+     * from the server's real folder (Homebrew keeps the two together, away
+     * from its {@code bin}). Null when it has none.
+     */
+    static File ownTsserver(File serverBin) {
+        if (serverBin == null) {
+            return null;
+        }
+        Verdict beside = check(null, serverBin);
+        if (beside.kind() == Kind.SERVEABLE) {
+            return new File(beside.typescriptDir(), "lib/tsserver.js");
+        }
+        try {
+            for (File dir = serverBin.getCanonicalFile().getParentFile(); dir != null; dir = dir.getParentFile()) {
+                File typescript = new File(dir, "node_modules/typescript");
+                if (new File(typescript, "package.json").isFile()) {
+                    File tsserver = new File(typescript, "lib/tsserver.js");
+                    return tsserver.isFile() ? tsserver : null;
+                }
+            }
+        } catch (java.io.IOException unreadable) {
+            return null;
+        }
+        return null;
+    }
+
     private static Verdict verdict(File typescriptDir, boolean workspace) {
         String version = version(new File(typescriptDir, "package.json"));
         boolean tsserver = new File(typescriptDir, "lib/tsserver.js").isFile();

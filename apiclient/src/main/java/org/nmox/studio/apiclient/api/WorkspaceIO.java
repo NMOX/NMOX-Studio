@@ -3,7 +3,9 @@ package org.nmox.studio.apiclient.api;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.nmox.studio.apiclient.model.ApiModel.Assertion;
@@ -18,11 +20,12 @@ import org.nmox.studio.core.util.AtomicFiles;
 
 /**
  * Reads and writes the workspace as {@code .nmoxapi.json} beside the
- * project - the file is meant to be committed and shared, so it never
- * carries secrets by policy: environment values that look like tokens
- * are the developer's to keep in a git-ignored env file, mirroring the
- * rack's ATMOS rule. (Here we persist what the user typed; the UI warns
- * that secrets belong in variables kept out of source control.)
+ * project - the file is meant to be committed and shared, so it carries
+ * no secret this module knows to be one: a request's auth token is in the
+ * OS keychain (v1.97.0), and so is the value of a variable marked secret,
+ * of which the file records the name ({@link SecretVariables}). A PLAIN
+ * variable is written as typed, whatever it holds; the window says which
+ * plain variables are named like credentials.
  *
  * <p>Since 3.4 the file holds only what a team means to share —
  * collections and environments. One person's state (the send history and
@@ -44,7 +47,29 @@ public final class WorkspaceIO {
      * everyone who shares the file — a teammate's request descriptions and
      * retry counts, gone on a Send.
      */
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
+
+    /**
+     * The version a workspace with no secret variable is written as: the
+     * one every release since 3.4 reads and writes. Version 2 added two
+     * fields to an environment, {@code id} and {@code secrets}, and a
+     * release that does not know them would drop both on its next save, so
+     * a file that HAS a secret variable says 2 and an older release binds
+     * it read-only. A file without one stays byte for byte what it was, so
+     * a team does not have to upgrade together for a feature it is not
+     * using.
+     */
+    public static final int PLAIN_VERSION = 1;
+
+    /** The version this workspace must be written as: the lowest that loses nothing. */
+    static int versionFor(Workspace w) {
+        for (Environment e : w.environments) {
+            if (!e.secrets.isEmpty()) {
+                return FORMAT_VERSION;
+            }
+        }
+        return PLAIN_VERSION;
+    }
 
     private static final java.util.logging.Logger LOG =
             java.util.logging.Logger.getLogger(WorkspaceIO.class.getName());
@@ -64,7 +89,7 @@ public final class WorkspaceIO {
      */
     public static String toJson(Workspace w) {
         JSONObject root = new JSONObject();
-        root.put("version", FORMAT_VERSION);
+        root.put("version", versionFor(w));
 
         JSONArray cols = new JSONArray();
         for (Collection c : w.collections) {
@@ -83,7 +108,17 @@ public final class WorkspaceIO {
         for (Environment e : w.environments) {
             JSONObject ej = new JSONObject();
             ej.put("name", e.name);
-            ej.put("variables", new JSONObject(e.variables));
+            // A secret variable is a NAME here and nothing else: its value
+            // is in the OS keychain (SecretVariables). The model has no
+            // field for the value, and a name the model somehow holds both
+            // ways is written as the secret it is marked, without the value.
+            Map<String, String> plain = new LinkedHashMap<>(e.variables);
+            plain.keySet().removeAll(e.secrets);
+            ej.put("variables", new JSONObject(plain));
+            if (!e.secrets.isEmpty()) {
+                ej.put("id", e.id);
+                ej.put("secrets", new JSONArray(e.secrets));
+            }
             envs.put(ej);
         }
         root.put("environments", envs);
@@ -99,6 +134,11 @@ public final class WorkspaceIO {
         JSONObject root = new JSONObject();
         root.put("version", 1);
         root.put("activeEnvironment", w.activeEnvironment == null ? "" : w.activeEnvironment);
+        if (!w.credentialsSaid.isEmpty()) {
+            // names only: which plain variables this person was already
+            // told look like credentials (SecretVariables.plainCredentials)
+            root.put("credentialsSaid", new JSONArray(w.credentialsSaid));
+        }
         JSONArray history = historyJson(w.history);
         root.put("history", history);
         String doc = root.toString(2);
@@ -134,6 +174,15 @@ public final class WorkspaceIO {
             return;
         }
         w.activeEnvironment = root.optString("activeEnvironment", "");
+        w.credentialsSaid.clear();
+        JSONArray said = root.optJSONArray("credentialsSaid");
+        if (said != null) {
+            for (int i = 0; i < said.length(); i++) {
+                if (said.opt(i) instanceof String name) {
+                    w.credentialsSaid.add(name);
+                }
+            }
+        }
         w.history.clear();
         readHistory(root.optJSONArray("history"), w.history);
     }
@@ -220,24 +269,84 @@ public final class WorkspaceIO {
             }
         }
         JSONArray envs = root.optJSONArray("environments");
+        List<String> writtenIds = new ArrayList<>();
         if (envs != null) {
             for (int i = 0; i < envs.length(); i++) {
-                JSONObject ej = envs.getJSONObject(i);
-                Environment e = new Environment();
-                e.name = ej.optString("name", "env");
-                JSONObject vars = ej.optJSONObject("variables");
-                if (vars != null) {
-                    for (String key : vars.keySet()) {
-                        e.variables.put(key, vars.getString(key));
-                    }
-                }
-                w.environments.add(e);
+                w.environments.add(environment(envs.getJSONObject(i)));
+                writtenIds.add(envs.getJSONObject(i).optString("id", ""));
             }
         }
         // legacy per-person field, as above
         readHistory(root.optJSONArray("history"), w.history);
         healDuplicateIds(w);
+        // `secrets` is read whatever the version says. A file that has
+        // them and says 1 (a merge of an older side with a newer one), or
+        // whose environment's id had to be minted here, is written back
+        // by the window: see Workspace.rewriteSecrets.
+        for (int i = 0; i < w.environments.size(); i++) {
+            Environment e = w.environments.get(i);
+            if (!e.secrets.isEmpty() && version <= FORMAT_VERSION
+                    && (version < FORMAT_VERSION || !e.id.equals(writtenIds.get(i)))) {
+                w.rewriteSecrets = true;
+            }
+        }
         return w;
+    }
+
+    /** What an environment id may be: what this build mints, and nothing a slot could be confused by. */
+    private static final java.util.regex.Pattern ENVIRONMENT_ID =
+            java.util.regex.Pattern.compile("[A-Za-z0-9-]{1,64}");
+
+    /**
+     * One environment, healed as it is read (the v2.9.0 law). The
+     * {@code secrets} marker is a checked-in field a merge or a hand can
+     * leave in any shape, and none of them may lose a value or fail the
+     * load:
+     * <ul>
+     * <li>anything but an array is read as no marker at all;</li>
+     * <li>an entry that is not a non-blank string is skipped;</li>
+     * <li>a name the file marks secret AND gives a value stays a plain
+     *     variable with that value. The file is the truth about what is in
+     *     the file: calling it a secret would hide a value that is sitting
+     *     in a committable file, and dropping the value would lose it. (A
+     *     load never moves a value into the keychain on its own; the window
+     *     says which plain variables look like credentials.)</li>
+     * <li>an {@code id} this build would not have minted is replaced, so
+     *     no file chooses the text of a keychain slot.</li>
+     * </ul>
+     * A plain value that is a number or a boolean is read as its text: it
+     * used to fail the whole load into a {@code .bak} and a starter.
+     */
+    private static Environment environment(JSONObject ej) {
+        Environment e = new Environment();
+        e.name = ej.optString("name", "env");
+        String id = ej.optString("id", "");
+        if (ENVIRONMENT_ID.matcher(id).matches()) {
+            e.id = id;
+        }
+        JSONObject vars = ej.optJSONObject("variables");
+        if (vars != null) {
+            for (String key : vars.keySet()) {
+                Object value = vars.opt(key);
+                if (value instanceof JSONObject || value instanceof JSONArray) {
+                    // not a value a variable can hold; getString said so by
+                    // throwing, and this build still does
+                    throw new org.json.JSONException("variable \"" + key + "\" is not a text");
+                }
+                e.variables.put(key, value == null || JSONObject.NULL.equals(value)
+                        ? "" : String.valueOf(value));
+            }
+        }
+        JSONArray secrets = ej.optJSONArray("secrets");
+        if (secrets != null) {
+            for (int i = 0; i < secrets.length(); i++) {
+                Object entry = secrets.opt(i);
+                if (entry instanceof String name && !name.isBlank() && !e.variables.containsKey(name)) {
+                    e.secrets.add(name);
+                }
+            }
+        }
+        return e;
     }
 
     private static void readHistory(JSONArray hist, List<SendHistory.Entry> into) {
@@ -278,6 +387,11 @@ public final class WorkspaceIO {
      * stored token; every later duplicate is re-minted — it shows as
      * needing its auth re-entered, which is honest, recoverable, and
      * structurally sound.
+     *
+     * <p>Environments got ids with secret variables, and the same merge can
+     * double one: two environments would then read and write each other's
+     * secret values. The first keeps the id; a later one is re-minted and
+     * asks for its values again.
      */
     private static void healDuplicateIds(Workspace w) {
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -286,6 +400,12 @@ public final class WorkspaceIO {
                 if (!seen.add(r.id)) {
                     r.id = java.util.UUID.randomUUID().toString();
                 }
+            }
+        }
+        java.util.Set<String> environments = new java.util.HashSet<>();
+        for (Environment e : w.environments) {
+            if (!environments.add(e.id)) {
+                e.id = java.util.UUID.randomUUID().toString();
             }
         }
     }
@@ -306,8 +426,11 @@ public final class WorkspaceIO {
         Request r = new Request();
         // Keep an existing id; mint one for a pre-v1.97.0 file so its
         // keychain slot is stable from now on.
+        // An id that starts like a secret variable's slot is not kept: the id
+        // is this request's keychain key, and a file must not be able to
+        // name a variable's value as some request's Bearer token.
         String id = rj.optString("id", "");
-        if (!id.isEmpty()) {
+        if (!id.isEmpty() && !id.startsWith(ApiSecrets.VARIABLE) && !id.startsWith(ApiSecrets.REQUEST)) {
             r.id = id;
         }
         r.name = rj.optString("name", "request");
@@ -423,6 +546,35 @@ public final class WorkspaceIO {
         public boolean readOnly() {
             return unreadable || conflicted || newerFormat;
         }
+    }
+
+    /**
+     * Disk work, bounded: does the workspace file in {@code dir} record an
+     * environment under this id? A secret's keychain slot is filed under
+     * its environment's id, and an environment that never had a secret has
+     * none in the file: the id is minted afresh at every load, so a value
+     * stored under it while the file was not written belongs to nothing.
+     * False for a file that is missing, unreadable or not JSON: what cannot
+     * be shown to hold the id is treated as not holding it.
+     */
+    public static boolean holdsEnvironment(File dir, String environmentId) {
+        File f = new File(dir, FILENAME);
+        if (environmentId == null || environmentId.isEmpty() || !f.isFile()) {
+            return false;
+        }
+        try {
+            JSONArray envs = new JSONObject(org.nmox.studio.core.util.BoundedReads.read(f.toPath()))
+                    .optJSONArray("environments");
+            for (int i = 0; envs != null && i < envs.length(); i++) {
+                JSONObject env = envs.optJSONObject(i);
+                if (env != null && environmentId.equals(env.optString("id", ""))) {
+                    return true;
+                }
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            return false;
+        }
+        return false;
     }
 
     /**

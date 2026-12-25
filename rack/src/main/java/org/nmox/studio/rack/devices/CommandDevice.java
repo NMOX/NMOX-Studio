@@ -34,6 +34,20 @@ public abstract class CommandDevice extends RackDevice {
      */
     static final String NO_MANIFEST =
             "NO PROJECT MANIFEST — USE PROJECT… TO AIM THE RACK";
+
+    /**
+     * {@link #NO_MANIFEST}, except where the rack is aimed at the home
+     * folder or the default workspace (3.17.0): there the sentence is
+     * {@link RackDevice#OPEN_A_PROJECT}, which names the menu. It is the
+     * first thing a newcomer reads, on a fresh install with nothing open,
+     * when they press the first device they added; "no project manifest"
+     * told them nothing they could act on, and a manifest dropped into
+     * that folder would not have started the device either.
+     */
+    protected final String noManifestSentence() {
+        return org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(projectDir())
+                ? OPEN_A_PROJECT : NO_MANIFEST;
+    }
     // The gate behind that sentence is ProjectInspector.canRunIn: a manifest,
     // or (3.8.0) the one obvious script a folder with no manifest holds — the
     // script starter mounts SOLDER for exactly that folder, and the walk that
@@ -265,7 +279,7 @@ public abstract class CommandDevice extends RackDevice {
             // to DO about that. The command check runs before the manifest
             // check, so without this the honest-grey path would answer a
             // question the user never asked ("NO IGNITION VERB FOR NONE").
-            return NO_MANIFEST;
+            return noManifestSentence();
         }
         return "NO " + getTitle() + " VERB FOR " + k.name()
                 + " — THAT TOOLCHAIN HAS NO SUCH COMMAND";
@@ -297,10 +311,24 @@ public abstract class CommandDevice extends RackDevice {
      * missing snapshot, the chain consoles' missing tools and manifests.
      */
     protected final void refuseLaunch(String reason) {
+        if (isLive()) {
+            // A run of this device is in flight and the refused press did not
+            // touch it (3.17.0): the read-out is still that run's, so the
+            // refusal goes to the status line, and the run's own DONE is the
+            // one the patch bay hears. Until then the refusal replaced the
+            // live run's read-out and said FAIL and DONE over it.
+            sayRefusal(reason);
+            return;
+        }
+        sayRefusal(reason); // the read-out below holds the first words of it
         onEdt(() -> {
             statusLcd.setTextColor(RackStyle.LCD_AMBER);
             statusLcd.setText(reason);
         });
+        // In a folder nobody trusted these travel nowhere (Rack.cablesCarry).
+        // They are still said, for the racks whose cables do carry: a start
+        // refused there (no manifest, no command, a folder outside the
+        // trusted project) is a verdict a QUORUM on DONE is waiting for.
         emit("fail", Signal.trigger(false));
         emit("done", Signal.trigger(false));
     }
@@ -330,6 +358,22 @@ public abstract class CommandDevice extends RackDevice {
      */
     static void resetTrustCheck() {
         trustCheck = org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+        org.nmox.studio.rack.service.TrustAnswers.forgetForTest(); // an answer given through a test's seam is not this session's
+    }
+
+    /** This family asks through its own seam, so one test switch covers every command device. */
+    @Override
+    protected boolean askTrust(java.io.File folder) {
+        return trustCheck.test(folder);
+    }
+
+    /**
+     * Why this device may not start in {@code start}, or null: the engine's
+     * decision ({@link #refusal}). The git device answers with git's own
+     * rule instead.
+     */
+    protected String startRefusal(java.io.File start) {
+        return refusal(start);
     }
 
     /**
@@ -363,11 +407,21 @@ public abstract class CommandDevice extends RackDevice {
             return false;
         }
         if (requiresProjectManifest() && !ProjectInspector.canRunIn(projectDir())) {
-            refuseLaunch(NO_MANIFEST);
+            refuseLaunch(noManifestSentence());
             return false;
         }
-        if (requiresProjectManifest() && !trustCheck.test(projectDir())) {
-            refuseLaunch("UNTRUSTED WORKSPACE — EXECUTION REFUSED");
+        // Every launch, manifest or not (3.17.0): this question was written
+        // beside the manifest check and skipped with it, so GIT, TUNNEL,
+        // VITALS, BENCH, SSH, ANVIL and a static DEVSERVER started their
+        // tool in a folder nobody trusted without asking. It is asked about
+        // the folder the tool will START in, which in a mixed repository is
+        // not the aimed one, and it is asked HERE, before the last run's
+        // serving announcement is cleared: a Keep Safe leaves everything as
+        // it was and returns false, so no caller raises a gate over nothing.
+        final java.io.File start = commandDir();
+        String refused = startRefusal(start);
+        if (refused != null) {
+            refuseLaunch(refused);
             return false;
         }
         // captured per launch: a relaunch must not skew a still-running
@@ -383,7 +437,7 @@ public abstract class CommandDevice extends RackDevice {
             statusLcd.setTextColor(RackStyle.LCD_AMBER);
             statusLcd.setText("RUNNING " + String.join(" ", command));
         });
-        exec(command, extraEnv, commandDir(), line -> {
+        execDecided(command, extraEnv, start, line -> {
             activity.pulse(0.35 + Math.min(0.6, line.length() / 160.0));
             onLine(line);
             emit("out", Signal.data(line));
@@ -446,12 +500,17 @@ public abstract class CommandDevice extends RackDevice {
             return;
         }
         if (requiresProjectManifest() && !ProjectInspector.canRunIn(projectDir())) {
-            refuseLaunch(NO_MANIFEST);
+            refuseLaunch(noManifestSentence());
             return;
         }
-        if (requiresProjectManifest() && !trustCheck.test(projectDir())) {
-            refuseLaunch("UNTRUSTED WORKSPACE — EXECUTION REFUSED");
-            return;
+        // one decision for the whole train, before its first step: a step
+        // refused halfway would read as a step that failed
+        for (Step step : steps) {
+            String refused = startRefusal(step.dir());
+            if (refused != null) {
+                refuseLaunch(refused);
+                return;
+            }
         }
         final long launchedAt = System.currentTimeMillis();
         stopRequested = false;
@@ -470,7 +529,7 @@ public abstract class CommandDevice extends RackDevice {
             statusLcd.setText((index + 1) + "/" + steps.size() + "  "
                     + String.join(" ", step.command()));
         });
-        exec(step.command(), Map.of(), step.dir(), line -> {
+        execDecided(step.command(), Map.of(), step.dir(), line -> {
             activity.pulse(0.35 + Math.min(0.6, line.length() / 160.0));
             onLine(line);
             emit("out", Signal.data(line));

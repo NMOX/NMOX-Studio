@@ -1000,22 +1000,41 @@ public final class DockerPanelTopComponent extends TopComponent {
         }
     }
 
-    /** Long docker runs stream into the HARBOR output tab like any rack tool. */
+    /**
+     * Long docker runs stream into the HARBOR output tab like any rack tool.
+     *
+     * <p>Build Image and Run Container ask Workspace Trust first (3.17.0).
+     * The spawn ledger blessed them for a fixed argv, and the argv was never
+     * the question: {@code docker build .} is started IN the project folder
+     * and builds whatever {@code Dockerfile} is there, the clone's own as
+     * readily as the one Dockerize wrote, and Run Container then starts that
+     * image with a port published on this machine. The steps run in the
+     * builder and the container, not on the host, and that is a boundary
+     * the person should choose to rely on, not one chosen for them.
+     *
+     * <p>The question is about the project folder whatever it is, the home
+     * folder included: an image built from everything under home is not a
+     * thing to start unasked. Keep Safe says so on the status line, in the
+     * rack's own words for it ({@link DockerizeGate}).
+     */
     private void dockerizeCommand(String... args) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add("docker");
-        java.util.Collections.addAll(cmd, args);
-        status("docker " + String.join(" ", args));
-        // LIVERUNS-EXEMPT: fixed docker verbs against the daemon (v1.224.0
-        // blessing); the things that run long are CONTAINERS, and the panel's
-        // own Stop stops those — a wedged daemon is the v1.36.0 timeout's job
-        org.nmox.studio.rack.engine.CommandExecutor.run("HARBOR", projectDir(), Map.of(),
-                cmd, line -> {
-                }, code -> {
-                    status(code == 0 ? Bundle.DockerPanelTopComponent_dockerOk(args[0]) : Bundle.DockerPanelTopComponent_dockerFailed(args[0], String.valueOf(code)));
-                    refreshAll();
-                });
-        org.nmox.studio.rack.engine.CommandExecutor.showOutput("HARBOR");
+        final File dir = projectDir();
+        DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStart, this::status, () -> {
+            List<String> cmd = new ArrayList<>();
+            cmd.add("docker");
+            java.util.Collections.addAll(cmd, args);
+            status("docker " + String.join(" ", args));
+            // LIVERUNS-EXEMPT: fixed docker verbs against the daemon (v1.224.0
+            // blessing); the things that run long are CONTAINERS, and the panel's
+            // own Stop stops those — a wedged daemon is the v1.36.0 timeout's job
+            org.nmox.studio.rack.engine.CommandExecutor.run("HARBOR", dir, Map.of(),
+                    cmd, line -> {
+                    }, code -> {
+                        status(code == 0 ? Bundle.DockerPanelTopComponent_dockerOk(args[0]) : Bundle.DockerPanelTopComponent_dockerFailed(args[0], String.valueOf(code)));
+                        refreshAll();
+                    });
+            org.nmox.studio.rack.engine.CommandExecutor.showOutput("HARBOR");
+        });
     }
     void writeProperties(java.util.Properties p) {
         p.setProperty("version", "1.0");

@@ -181,7 +181,8 @@ class DeviceOutputParsingTest {
         try {
             GitDevice git = new GitDevice();
             rack.addDevice(git);
-            assertThat(git.buildCommand()).containsExactly("git", "--no-optional-locks", "status", "--short");
+            assertThat(git.buildCommand()).isEqualTo(org.nmox.studio.core.util.GitFacts.own("status", "--short"))
+                    .startsWith("git").endsWith("status", "--short");
         } finally {
             rack.shutdown();
         }

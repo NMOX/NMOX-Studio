@@ -49,6 +49,15 @@ class GitFactsTest {
     }
 
     @Test
+    @DisplayName("a git command of the IDE's own switches fsmonitor off and takes no optional lock, before the verb")
+    void theIdesOwnGit() {
+        assertThat(GitFacts.own("status", "--porcelain"))
+                .containsExactly("git", "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain");
+        assertThat(GitFacts.own("add", "-A")).startsWith("git").endsWith("add", "-A")
+                .contains("core.fsmonitor=false");
+    }
+
+    @Test
     @DisplayName("repoRoot is null outside any repository")
     void repoRootNullForNonRepo() throws Exception {
         Path plain = dir.resolve("plain/sub");

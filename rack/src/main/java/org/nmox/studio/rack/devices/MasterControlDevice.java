@@ -33,7 +33,7 @@ public class MasterControlDevice extends RackDevice {
 
         pulseLed = place(new Led("PULSE", new Color(240, 196, 25)), 304, 56);
 
-        run.addActionListener(e -> fireAll());
+        run.addActionListener(e -> PRESS.post(this::runSequence));
         stopAll.addActionListener(e -> {
             if (getRack() != null) {
                 // async: this button lives on the EDT and panic() can block
@@ -50,11 +50,53 @@ public class MasterControlDevice extends RackDevice {
         addOutPort("trig4", "TRIG 4", SignalType.TRIGGER);
     }
 
+    /** The lane RUN SEQUENCE decides on: the decision reads the disk and may show the question. */
+    private static final org.openide.util.RequestProcessor PRESS =
+            new org.openide.util.RequestProcessor("rack-master-press", 1);
+
+    /** Test hook: returns when every RUN SEQUENCE pressed so far has been decided. */
+    static void awaitPresses() {
+        PRESS.post(() -> {
+        }).waitFinished();
+    }
+
+    /** The built-in devices share one trust seam, so one test switch covers every one of them. */
+    @Override
+    protected boolean askTrust(java.io.File folder) {
+        return CommandDevice.trustCheck.test(folder);
+    }
+
+    /**
+     * RUN SEQUENCE is the person's own press on everything it starts
+     * (3.17.0): the folder is asked about ONCE, here, before a trigger
+     * leaves, and a Keep Safe refuses the whole run in one sentence. Until
+     * then the triggers went out unasked and each device they reached
+     * asked for itself, as something a cable had started: once per device,
+     * and after one Keep Safe never again that session, so the next RUN
+     * SEQUENCE did nothing and said nothing.
+     *
+     * <p>Nothing is asked in a folder already trusted, and nothing in the
+     * home folder or the default workspace, which are never asked about:
+     * there each device it reaches says for itself whether it starts.
+     */
+    void runSequence() {
+        org.nmox.studio.rack.service.SpokenRefusal.pressed(); // what its devices refuse is this press's answer
+        java.io.File aimed = projectDir();
+        if (aimed != null && !org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(aimed)
+                && !org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(aimed)
+                && !org.nmox.studio.rack.service.TrustAnswers.ask(aimed, this::askTrust)) {
+            return; // the question says on the status line that nothing was started, and where
+        }
+        fireAll();
+    }
+
     private void fireAll() {
-        pulseLed.setOn(true);
-        javax.swing.Timer t = new javax.swing.Timer(350, e -> pulseLed.setOn(false));
-        t.setRepeats(false);
-        t.start();
+        onEdt(() -> {
+            pulseLed.setOn(true);
+            javax.swing.Timer t = new javax.swing.Timer(350, e -> pulseLed.setOn(false));
+            t.setRepeats(false);
+            t.start();
+        });
         emit("trig1", Signal.trigger());
         emit("trig2", Signal.trigger());
         emit("trig3", Signal.trigger());

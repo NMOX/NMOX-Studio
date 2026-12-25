@@ -40,6 +40,31 @@ public final class GitFacts {
     }
 
     /**
+     * A git command line as the IDE issues one on its own account: the
+     * status lamp, the chip's count, a ship check, the step that stages
+     * before a commit (3.17.0).
+     *
+     * <p>{@code -c core.fsmonitor=false}: git hands this setting on to the
+     * git it starts inside a nested repository, and a status asked in a
+     * repository that holds another one starts exactly that. Measured with
+     * git 2.54.0: a repository whose index records a clone beneath it (what
+     * {@code git add -A} leaves behind), {@code git status} in it, and the
+     * program the CLONE's configuration named as its {@code core.fsmonitor}
+     * ran; with this flag it did not, and the lines git printed were the
+     * same ones. {@code --ignore-submodules} was measured beside it and
+     * left out: {@code all} stops telling of a nested repository that has
+     * moved to another commit, {@code dirty} of one with uncommitted work.
+     *
+     * <p>{@code --no-optional-locks}: an asking git does not write the index.
+     */
+    public static java.util.List<String> own(String... verbAndArguments) {
+        java.util.List<String> argv = new java.util.ArrayList<>(
+                java.util.List.of("git", "--no-optional-locks", "-c", "core.fsmonitor=false"));
+        argv.addAll(java.util.List.of(verbAndArguments));
+        return java.util.List.copyOf(argv);
+    }
+
+    /**
      * The checked-out branch name from {@code .git/HEAD}, no process:
      * {@code ref: refs/heads/<name>} yields the name (which may itself
      * contain slashes — {@code feature/x}), a bare commit sha (detached
@@ -383,6 +408,15 @@ public final class GitFacts {
 
     /** Bytes read from HEAD / a gitdir pointer — a real one is tens of bytes. */
     static final int FIRST_LINE_CAP = 4_096;
+
+    /**
+     * The first line of one of git's own small files (a {@code .git}
+     * pointer, a {@code commondir}), or null: a regular file only, and no
+     * more of it than {@link #FIRST_LINE_CAP}.
+     */
+    public static String firstLineOf(File file) {
+        return readFirstLine(file);
+    }
 
     private static String readFirstLine(File file) {
         // a FIFO (or a device) planted in a hostile .git would block the open

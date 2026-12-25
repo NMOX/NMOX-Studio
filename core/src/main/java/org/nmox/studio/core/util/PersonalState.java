@@ -78,8 +78,13 @@ public final class PersonalState {
      * {@code /private/var}) then kept two personal files, each spelling
      * losing what the other had written. A directory that cannot be
      * resolved (it does not exist yet) keys on its normalized absolute path.
+     *
+     * <p>Public since API Studio's secret variables: a value kept in the OS
+     * keychain is filed under this key too, so a workspace somewhere else on
+     * the disk (a cloned repository that copied another one's ids) cannot
+     * name its way to it. Resolving the real path is disk work: off the EDT.
      */
-    static String key(File projectDir) {
+    public static String key(File projectDir) {
         Path absolute = projectDir.getAbsoluteFile().toPath().normalize();
         String path;
         try {

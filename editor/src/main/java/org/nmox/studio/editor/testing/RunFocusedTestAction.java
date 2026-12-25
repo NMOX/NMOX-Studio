@@ -159,7 +159,8 @@ public class RunFocusedTestAction extends BaseAction {
         if (focused == null) {
             return false;
         }
-        if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(focused.dir())) {
+        // one file the person pointed at: asked as for one file
+        if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrustForFile(file, focused.dir())) {
             StatusDisplayer.getDefault().setStatusText(
                     org.openide.util.NbBundle.getMessage(RunFocusedTestAction.class, "RunFocusedTestAction_notTrusted"));
             return true;
@@ -194,14 +195,10 @@ public class RunFocusedTestAction extends BaseAction {
     }
 
     static Focused commandFor(String mime, File file, String name, int line) {
-        File root = file.getParentFile();
-        // walk up to the relevant manifest so runners resolve correctly
-        for (File d = root; d != null; d = d.getParentFile()) {
-            if (ProjectInspector.hasProjectManifest(d)) {
-                root = d;
-                break;
-            }
-        }
+        // up to the relevant manifest so runners resolve correctly, and no
+        // higher than a folder that can be trusted: a stray manifest in the
+        // home folder is not the project of everything beneath it (3.17.0)
+        File root = org.nmox.studio.rack.service.WorkspaceTrust.folderFor(file, ProjectInspector::hasProjectManifest);
         String path = file.getAbsolutePath();
         return switch (mime) {
             case "text/javascript", "text/typescript" -> {

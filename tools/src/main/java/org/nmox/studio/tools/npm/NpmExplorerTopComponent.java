@@ -407,12 +407,20 @@ public final class NpmExplorerTopComponent extends TopComponent {
     }
 
     private FileObject findProjectDirectory() {
+        // Soft aim lookup (ledger 30): no provider (plain tests) falls
+        // through to context detection.
+        return projectDirectory(org.nmox.studio.core.spi.ProjectAim.find(),
+                TopComponent.getRegistry().getActivatedNodes(), lastPublished);
+    }
+
+    /**
+     * The project this window shows: the aimed one, else the one the
+     * window system's selection sits in, else none. Static and fed its
+     * inputs so a test can hold what is NOT a source.
+     */
+    static FileObject projectDirectory(org.nmox.studio.core.spi.ProjectAim aim, Node[] nodes, Node ignore) {
         // First choice: the project the IDE is aimed at (rack/workbench),
-        // using the Node manifest directory in mixed monorepos. Soft aim
-        // lookup (ledger 30): no provider (plain tests) falls through to
-        // context detection.
-        org.nmox.studio.core.spi.ProjectAim aim =
-                org.nmox.studio.core.spi.ProjectAim.find();
+        // using the Node manifest directory in mixed monorepos.
         if (aim != null) {
             File aimed = org.nmox.studio.rack.devices.ProjectInspector.kindDir(
                     aim.projectDir(),
@@ -432,19 +440,15 @@ public final class NpmExplorerTopComponent extends TopComponent {
         // here, which is why the registry (not the context) is read. Our
         // own published node is skipped: consuming our own output would
         // echo a stale project after the aim moved on.
-        FileObject fromSelection = projectFromNodes(
-                TopComponent.getRegistry().getActivatedNodes(), lastPublished);
-        if (fromSelection != null) {
-            return fromSelection;
-        }
-
-        // Fallback: look in user.dir
-        File userDir = new File(System.getProperty("user.dir"));
-        if (new File(userDir, "package.json").exists()) {
-            return FileUtil.toFileObject(userDir);
-        }
-
-        return null;
+        //
+        // No third fallback (3.17.0). There was one: the folder the IDE was
+        // STARTED from (user.dir), adopted as the project when it held a
+        // package.json. Nobody aimed at that folder. Started by `nmox .` in
+        // a clone it is the clone, and the explorer listed its scripts one
+        // double-click from a run and offered Install in it, with no
+        // project open. With nothing aimed and nothing selected the window
+        // says so: it lists the global packages, from the home folder.
+        return projectFromNodes(nodes, ignore);
     }
 
     /**

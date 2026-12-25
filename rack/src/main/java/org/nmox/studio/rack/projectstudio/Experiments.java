@@ -83,6 +83,23 @@ public final class Experiments {
         return dir != null && new File(dir, MARKER).isFile();
     }
 
+    /**
+     * Refuses a folder that is not an experiment of this studio: it must
+     * carry the marker AND lie directly in {@link #root()}. The marker is a
+     * file in the folder, so any clone can carry one, and what these verbs
+     * do on its word is not harmless: a duplicate lands in the root, where
+     * everything is trusted, and a discard deletes the tree
+     * ({@link LearningSpace#discard} has asked both since v1.289.0; 3.17.0).
+     */
+    private static void requireOwn(File experiment) throws IOException {
+        if (!isExperiment(experiment)) {
+            throw new IOException("Not an experiment: " + experiment);
+        }
+        if (!root().getCanonicalFile().equals(experiment.getCanonicalFile().getParentFile())) {
+            throw new IOException("Not under " + root() + ": " + experiment);
+        }
+    }
+
     /** What the marker recorded at creation, for listings. */
     public record Info(String created, String template) {
     }
@@ -167,9 +184,7 @@ public final class Experiments {
      * like every other lifecycle verb — the marker is the contract.
      */
     public static File duplicate(File experiment) throws IOException {
-        if (!isExperiment(experiment)) {
-            throw new IOException("Not an experiment: " + experiment);
-        }
+        requireOwn(experiment);
         File dir = unique(root(), experiment.getName());
         Path from = experiment.toPath();
         try (var walk = Files.walk(from)) {
@@ -197,9 +212,7 @@ public final class Experiments {
      * repo initialized - from here on it is an ordinary project.
      */
     public static File promote(File experiment, File destParent) throws IOException {
-        if (!isExperiment(experiment)) {
-            throw new IOException("Not an experiment: " + experiment);
-        }
+        requireOwn(experiment);
         // quiesce before the move (v2.38.8, the v1.290.0 family): a
         // device still serving from this path while the tree moves
         // would keep autosaving into a recreated ghost of the old dir
@@ -226,9 +239,7 @@ public final class Experiments {
      * general-purpose rm -rf.
      */
     public static void discard(File experiment) throws IOException {
-        if (!isExperiment(experiment)) {
-            throw new IOException("Not an experiment: " + experiment);
-        }
+        requireOwn(experiment);
         RackService service = RackService.getDefault();
         Rack rack = service.getRack();
         boolean wasAimedHere = experiment.equals(rack.getProjectDir());

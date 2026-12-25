@@ -194,6 +194,14 @@ public final class TerminalDoor {
             put.invoke(macros, "LANG", "en_US.UTF-8");
         }
         put.invoke(macros, "TERM", "xterm-256color");
+        // The same limits on git every other child of the IDE carries
+        // (ProcessSupport.startIn, 3.17.0). This builder is the platform's,
+        // not a ProcessBuilder, so they are put by hand; what it cannot do
+        // is DROP a GIT_ variable the IDE itself was started with.
+        for (java.util.Map.Entry<String, String> limit : org.nmox.studio.core.process.ProcessSupport
+                .gitFence(workingDir != null ? new java.io.File(workingDir) : null).entrySet()) {
+            put.invoke(macros, limit.getKey(), limit.getValue());
+        }
 
         Class<?> descriptorClass = Class.forName(
                 "org.netbeans.modules.nativeexecution.api.execution.NativeExecutionDescriptor", true, cl);

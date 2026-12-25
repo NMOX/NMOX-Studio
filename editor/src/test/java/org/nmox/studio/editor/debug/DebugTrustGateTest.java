@@ -18,9 +18,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * debug action asks the same question against the same trust record, so
  * "Keep Safe" on a stranger's folder stops the debugger too.
  *
- * (The prompt itself is a Swing dialog; headless it auto-allows by design,
+ * (The prompt itself is a Swing dialog and with no screen the answer is no,
  * so what's testable here is that the action consults the gate and resolves
- * the same project root the rack would.)
+ * the same project root the rack would. What the gate then decides for one
+ * file is the rack's {@code LooseFileTrustTest}.)
  */
 class DebugTrustGateTest {
 
@@ -36,7 +37,7 @@ class DebugTrustGateTest {
 
         // the one lane: trust is asked, a refusal returns, and only then does the start run
         String lane = body(code, "private static void gated(");
-        int trustCheck = lane.indexOf("WorkspaceTrust.requestTrust(trustRoot.get())");
+        int trustCheck = lane.indexOf("WorkspaceTrust.requestTrustForFile(oneFile, trustRoot.get())");
         int start = lane.indexOf("start.run()");
         assertThat(trustCheck)
                 .as("debug must ask for workspace trust — it runs project code")
@@ -116,7 +117,7 @@ class DebugTrustGateTest {
                 "src/main/java/org/nmox/studio/editor/debug/BrowserDebugAction.java"),
                 StandardCharsets.UTF_8);
 
-        int trustCheck = source.indexOf("WorkspaceTrust.requestTrust");
+        int trustCheck = source.indexOf("WorkspaceTrust.requestTrustForFile(oneFile, root)");
         assertThat(trustCheck)
                 .as("browser debug runs project code in a browser we spawned — it must ask")
                 .isGreaterThan(0);

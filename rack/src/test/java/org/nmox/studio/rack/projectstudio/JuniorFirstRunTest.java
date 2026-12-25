@@ -19,7 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JuniorFirstRunTest {
 
     private static String read(String relative) throws IOException {
-        return Files.readString(Path.of(relative), StandardCharsets.UTF_8);
+        return Files.readString(Path.of(relative), StandardCharsets.UTF_8)
+                .replace("\r\n", "\n"); // a Windows checkout
     }
 
     @Test
@@ -85,7 +86,7 @@ class JuniorFirstRunTest {
                 .contains("refuseLaunch(noCommandReason());");
         int refuse = src.indexOf("protected final void refuseLaunch(String reason)");
         assertThat(refuse).as("the refusal choke point exists").isGreaterThan(0);
-        String choke = src.substring(refuse, Math.min(src.length(), refuse + 400));
+        String choke = src.substring(refuse, src.indexOf("\n    }\n", refuse));
         assertThat(choke)
                 .as("the choke point paints the reason on the status LCD")
                 .contains("statusLcd.setText(reason);");

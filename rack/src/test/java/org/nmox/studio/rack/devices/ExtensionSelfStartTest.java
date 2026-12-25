@@ -137,15 +137,26 @@ class ExtensionSelfStartTest {
             }
         });
 
-        device.applyState(Map.of("watch", "true"));
-        assertThat(asked).as("restored: the callback is skipped").isEmpty();
+        // mounted in a folder nobody trusted: outside a rack a device is aimed at the home
+        // folder, where nothing of a stranger's starts and nobody is asked
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+        org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
+        rack.setProjectDir(java.nio.file.Files.createTempDirectory("stranger").toFile());
+        rack.addDevice(device);
+        try {
+            device.applyState(Map.of("watch", "true"));
+            assertThat(asked).as("restored: the callback is skipped").isEmpty();
 
-        // the plugin moves its own switch — no restore in sight
-        handle.get(0).setOn(false);
-        flushEdt();
-        handle.get(0).setOn(true);
-        flushEdt();
-        assertThat(asked).as("moved outside a restore, the callback runs and reaches exec").hasSize(1);
+            // the plugin moves its own switch — no restore in sight
+            handle.get(0).setOn(false);
+            flushEdt();
+            handle.get(0).setOn(true);
+            flushEdt();
+            assertThat(asked).as("moved outside a restore, the callback runs and reaches exec").hasSize(1);
+        } finally {
+            rack.shutdown();
+            org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+        }
     }
 
     private static void flushEdt() throws Exception {

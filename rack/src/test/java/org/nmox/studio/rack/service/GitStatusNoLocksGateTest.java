@@ -29,12 +29,70 @@ class GitStatusNoLocksGateTest {
     private static final Pattern STATUS_ARGV = Pattern.compile(
             "\"git\"((?:\\s*,\\s*\"[^\"]*\"){0,3})\\s*,\\s*\"status\"");
 
+    /** A status spelled through {@code GitFacts.own}, which carries the flag (and switches fsmonitor off). */
+    private static final Pattern OWN_STATUS = Pattern.compile("GitFacts\\s*\\.\\s*own\\(\\s*\"status\"");
+
+    /** A git argv written out in source: {@code "git"} and then an option or a verb as the next literal. */
+    private static final Pattern GIT_ARGV = Pattern.compile("\"git\"\\s*,\\s*\"(?:-[^\"]*|[a-z][a-z-]*)\"");
+
+    /**
+     * The files that may spell a git argv themselves, and why (3.17.0).
+     * Everywhere else git is {@code GitFacts.own(...)}: measured, a status,
+     * an add, a diff or a commit in a repository whose index records a
+     * clone beneath it starts git INSIDE the clone, under the clone's own
+     * configuration, and ran the program it named as core.fsmonitor.
+     */
+    private static final java.util.Map<String, String> SPELLS_ITS_OWN_GIT = java.util.Map.of(
+            "GitFacts.java", "own() itself",
+            "GitWhere.java", "rev-parse, the question asked before any other git: measured to start nothing a repository names",
+            "ProjectTemplates.java", "the wizard's init, add and commit in the folder it has just created empty",
+            "GitSetup.java", "git config --global in the neutral folder: the person's own configuration file");
+
     @Test
     @DisplayName("Gate: every git status the product spawns carries --no-optional-locks")
     void everyStatusSpawnTakesNoLock() throws IOException {
-        Path root = Path.of("..").toAbsolutePath().normalize();
         List<String> offenders = new ArrayList<>();
         int seen = 0;
+        for (Path f : mainSources()) {
+            String src = Files.readString(f);
+            Matcher m = STATUS_ARGV.matcher(src);
+            while (m.find()) {
+                seen++;
+                if (!m.group(1).contains("\"--no-optional-locks\"")) {
+                    offenders.add(f.getFileName() + ": " + m.group());
+                }
+            }
+            Matcher own = OWN_STATUS.matcher(src);
+            while (own.find()) {
+                seen++;
+            }
+        }
+        assertThat(seen).as("the population is real: the chip, the guard, GIT, PREFLIGHT, the wizard")
+                .isGreaterThanOrEqualTo(6);
+        assertThat(offenders).as("git status without --no-optional-locks can strand index.lock")
+                .isEmpty();
+        assertThat(org.nmox.studio.core.util.GitFacts.own("status"))
+                .as("and the spelling the others use carries it").contains("--no-optional-locks");
+    }
+
+    @Test
+    @DisplayName("Gate: a git argv is GitFacts.own's everywhere but in the files named with their reason")
+    void everyGitIsTheIdesOwn() throws IOException {
+        java.util.Set<String> spelling = new java.util.TreeSet<>();
+        for (Path f : mainSources()) {
+            if (GIT_ARGV.matcher(org.nmox.studio.rack.GateSources.stripComments(
+                    Files.readString(f).replace("\r\n", "\n"))).find()) {
+                spelling.add(f.getFileName().toString());
+            }
+        }
+        assertThat(spelling).as("a git argv written out: use GitFacts.own(...), which switches core.fsmonitor off, "
+                + "or name the file here with the measurement that says it does not need to")
+                .isEqualTo(new java.util.TreeSet<>(SPELLS_ITS_OWN_GIT.keySet()));
+    }
+
+    private static List<Path> mainSources() throws IOException {
+        Path root = Path.of("..").toAbsolutePath().normalize();
+        List<Path> sources = new ArrayList<>();
         try (Stream<Path> modules = Files.list(root)) {
             for (Path module : modules.filter(Files::isDirectory).toList()) {
                 Path main = module.resolve("src/main/java");
@@ -42,22 +100,11 @@ class GitStatusNoLocksGateTest {
                     continue;
                 }
                 try (Stream<Path> files = Files.walk(main)) {
-                    for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
-                        String src = Files.readString(f);
-                        Matcher m = STATUS_ARGV.matcher(src);
-                        while (m.find()) {
-                            seen++;
-                            if (!m.group(1).contains("\"--no-optional-locks\"")) {
-                                offenders.add(root.relativize(f) + ": " + m.group());
-                            }
-                        }
-                    }
+                    sources.addAll(files.filter(p -> p.toString().endsWith(".java")).toList());
                 }
             }
         }
-        assertThat(seen).as("the population is real: the chip, the guard, GIT, PREFLIGHT, the wizard")
-                .isGreaterThanOrEqualTo(6);
-        assertThat(offenders).as("git status without --no-optional-locks can strand index.lock")
-                .isEmpty();
+        assertThat(sources).as("the product's sources were found").hasSizeGreaterThan(500);
+        return sources;
     }
 }

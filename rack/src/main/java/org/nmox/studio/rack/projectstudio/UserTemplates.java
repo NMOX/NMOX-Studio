@@ -185,8 +185,26 @@ public final class UserTemplates {
             if (segment.equals("..")) {
                 return "contains ..";
             }
+            if (isGitDirectory(segment)) {
+                // the wizard runs git in the folder it has just written, before anybody is
+                // asked to trust it, and git runs what a repository's configuration names
+                return "is git's own folder";
+            }
         }
         return null;
+    }
+
+    /**
+     * Whether a file system could take {@code segment} for {@code .git}:
+     * in any letter case, with the dots and spaces Windows drops from the
+     * end, under its short name there, or with a character macOS ignores
+     * in a name. The list git itself refuses in a tree.
+     */
+    static boolean isGitDirectory(String segment) {
+        String s = segment.replaceAll("\\p{Cf}", "");
+        int stream = s.indexOf(':');
+        s = (stream < 0 ? s : s.substring(0, stream)).replaceAll("[. ]+$", "").toLowerCase(java.util.Locale.ROOT);
+        return s.equals(".git") || s.equals("git~1");
     }
 
     /**
@@ -247,6 +265,10 @@ public final class UserTemplates {
             Path target = Containment.resolvePath(dir, rel);
             if (target == null) {
                 throw new IOException("Refusing to write outside the project: " + rel);
+            }
+            if (java.util.Arrays.stream(rel.split("/")).anyMatch(UserTemplates::isGitDirectory)) {
+                // ".{{name}}" in a project called git
+                throw new IOException("Refusing to write into git's own folder: " + rel);
             }
             Files.createDirectories(target.getParent());
             Files.writeString(target, e.getValue().replace("{{name}}", projectName),

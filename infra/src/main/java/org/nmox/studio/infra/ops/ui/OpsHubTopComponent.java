@@ -474,7 +474,7 @@ public final class OpsHubTopComponent extends TopComponent {
         String how = mosh ? "mosh" : "ssh";
         String title = Bundle.TerminalDoor_tabTitle(node.label, how);
         List<String> argv = mosh ? target.interactiveMosh(hub.knownHosts()) : target.interactiveSsh(hub.knownHosts());
-        TerminalDoor.open(title, argv, System.getProperty("user.home"), outcome -> {
+        TerminalDoor.open(title, argv, org.nmox.studio.core.process.ProcessSupport.neutralDir().getPath(), outcome -> {
             String status = switch (outcome) {
                 case OPENED -> Bundle.OpsHub_opened(title);
                 case COPIED_FALLBACK -> Bundle.OpsHub_copied();
@@ -510,7 +510,7 @@ public final class OpsHubTopComponent extends TopComponent {
         String remote = shell ? org.nmox.studio.infra.ops.remote.ContainerDoors.shell(container)
                 : org.nmox.studio.infra.ops.remote.ContainerDoors.logs(container);
         String title = shell ? Bundle.TerminalDoor_shellTitle(service.label) : Bundle.TerminalDoor_logsTitle(service.label);
-        TerminalDoor.open(title, target.interactiveSsh(hub.knownHosts(), remote), System.getProperty("user.home"), outcome -> {
+        TerminalDoor.open(title, target.interactiveSsh(hub.knownHosts(), remote), org.nmox.studio.core.process.ProcessSupport.neutralDir().getPath(), outcome -> {
             String status = switch (outcome) {
                 case OPENED -> Bundle.OpsHub_opened(title);
                 case COPIED_FALLBACK -> Bundle.OpsHub_copied();

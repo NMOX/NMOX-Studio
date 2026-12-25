@@ -36,6 +36,27 @@ public final class Variables {
         return out.toString();
     }
 
+    /**
+     * {@code encode} applied to everything in {@code text} but its
+     * {@code {{name}}} references, which stay as written. For text that is
+     * COPIED with a variable left unfilled (a secret variable in Copy as
+     * cURL): percent-encoding the whole value turned {@code {{api_key}}}
+     * into {@code %7B%7Bapi_key%7D%7D}, which nobody reads as a variable.
+     */
+    public static String aroundReferences(String text, java.util.function.UnaryOperator<String> encode) {
+        if (text == null || text.indexOf("{{") < 0) {
+            return encode.apply(text == null ? "" : text);
+        }
+        Matcher m = TOKEN.matcher(text);
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        while (m.find()) {
+            out.append(encode.apply(text.substring(from, m.start()))).append(m.group());
+            from = m.end();
+        }
+        return out.append(encode.apply(text.substring(from))).toString();
+    }
+
     /** The variable names referenced in a piece of text, in order seen. */
     public static java.util.List<String> referenced(String text) {
         java.util.List<String> names = new java.util.ArrayList<>();

@@ -42,6 +42,16 @@ class DocsContractTest {
     }
 
     @Test
+    @DisplayName("forge runs only in a folder the scene made: one that was there may hold somebody's own settings (3.17.0)")
+    void forgeRunsOnlyInAFolderItMade() throws Exception {
+        String src = Files.readString(Path.of("src/main/java/org/nmox/studio/web3/ui/DocsContract.java"))
+                .replace("\r\n", "\n");
+        assertThat(src).contains("boolean made = !Files.exists(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS);\n"
+                + "        Files.createDirectories(").contains("        if (made) {\n            try {\n"
+                + "                ProcessSupport.BoundedResult built = ProcessSupport.runBounded(");
+    }
+
+    @Test
     @DisplayName("with no Contract Studio window the scene is quiet and never ready")
     void quietWithoutAWindow() {
         DocsContract scene = new DocsContract();

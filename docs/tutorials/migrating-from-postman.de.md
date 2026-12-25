@@ -29,10 +29,11 @@ ausgeschrieben — als v2.1 neu exportieren.) Umgebungen werden getrennt
 exportiert und über **Importieren… ▸ Postman-Umgebung…** eingelesen —
 einfache Werte kommen herein, die Umgebung ist ausgewählt, sobald sie
 angekommen ist, Importe gleichen Namens werden zusammengeführt, ohne zu
-überschreiben, was Sie schon gesetzt haben, und Werte, die Postman als
-*secret* markiert, bleiben draußen, mit einem Hinweis auf das Auth-Feld mit
-Schlüsselbund-Anbindung, denn die Umgebungen des API-Studios liegen in der
-einzucheckenden `.nmoxapi.json`.
+überschreiben, was Sie schon gesetzt haben, und ein Wert, den Postman als
+*secret* markiert oder dessen Name nach Zugangsdaten aussieht, wird zu einer
+geheimen Variable: Sein Wert kommt in den Schlüsselbund Ihres
+Betriebssystems, und die einzucheckende `.nmoxapi.json` behält nur den
+Namen.
 
 ## Schritte
 
@@ -67,15 +68,23 @@ einzucheckenden `.nmoxapi.json`.
 
 5. **Sehen Sie sich den Tab Auth einer Anfrage an, die ein Bearer-Token
    hatte.** Das Token ist *da* — aber es kam über das Auth-Feld mit
-   Schlüsselbund-Anbindung herein, nicht als Header-Zeile, gleich ob
-   Postman es auf seinem Tab Authorization hielt oder als Header
+   Schlüsselbund-Anbindung herein, nicht als Header-Zeile, gleich ob Postman
+   es auf seinem Tab Authorization hielt oder als Header
    `Authorization: Bearer …` oder `Basic …`. Dieses Token steht nicht in
-   `.nmoxapi.json`. Zwei Arten von Zugangsdaten stehen dennoch darin, und
-   der Bericht nennt jede: Ein API-Key oder ein `Authorization`-Header in
-   jedem anderen Schema bleibt eine einfache Zeile; und eine Variable ist
-   Klartext in der Datei, deshalb führt der Bericht jede Variable auf,
-   deren Name nach Zugangsdaten aussieht (`api_key`, `authToken`). Lesen
-   Sie diese Liste, bevor Sie die Datei einchecken.
+   `.nmoxapi.json`. Auch ein API-Key steht nicht darin: Postmans
+   API-Key-Auth kommt als Header- oder Query-Zeile herein, die eine geheime
+   Variable sendet, und der Schlüssel selbst liegt im Schlüsselbund. Eine
+   Art von Zugangsdaten steht dennoch in der Datei, und der Bericht nennt
+   sie: Ein `Authorization`-Header in einem anderen Schema als Bearer oder
+   Basic bleibt eine einfache Zeile. Eine Variable, deren Name nach
+   Zugangsdaten aussieht (`api_key`, `authToken`), bleibt nicht in der
+   Datei: Sie wird zu einer geheimen Variable, ihr Wert liegt im
+   Schlüsselbund und nur ihr Name in `.nmoxapi.json`, und der Bericht führt
+   auch diese auf. **Variablen…** zeigt sie maskiert, mit einem
+   Kontrollkästchen **Geheim** in jeder Zeile. Lesen Sie den Bericht, bevor
+   Sie die Datei einchecken. Wenn eine Anfrage eine geheime Variable zum
+   ersten Mal an einen Host senden würde, fragt API-Studio, ob sie dorthin
+   gehört, und merkt sich ein Ja für diesen Host.
 
 6. **Sehen Sie sich den Tab Tests an.** Die vorgefertigten Prüfungen von
    Postman — der Statuscode ist N, die Antwortzeit liegt unter N, ein
@@ -110,9 +119,11 @@ einzucheckenden `.nmoxapi.json`.
 
 - Der Umstieg ist ein einziges Menü: curl / `.http` / OpenAPI / Postman /
   Insomnia / HAR hinein, `.http` hinaus.
-- Bearer- oder Basic-Zugangsdaten kommen beim Import in den Schlüsselbund.
-  Eine API-Key-Zeile und der Wert einer Variablen stehen in
-  `.nmoxapi.json`, und der Importbericht nennt sie, sodass Sie entscheiden,
+- Bearer- oder Basic-Zugangsdaten kommen beim Import in den Schlüsselbund,
+  ebenso der Wert einer Variable, deren Name nach Zugangsdaten aussieht.
+  Auch ein API-Key wird zu einer geheimen Variable. Ein
+  `Authorization`-Header in einem anderen Schema bleibt eine Zeile in
+  `.nmoxapi.json`, und der Importbericht nennt ihn, sodass Sie entscheiden,
   bevor Sie einchecken.
 - Abgelehnt, und gesagt: multipart/form-data- und Datei-Bodies; OAuth 2.0
   und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits

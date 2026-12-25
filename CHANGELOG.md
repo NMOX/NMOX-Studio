@@ -4,6 +4,104 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.17.0] - 2026-12-24
+
+**A yes you can see.** Two places where this studio acted on a file
+somebody else wrote now stop and ask you first: what a folder may start,
+and where a secret may go. Each was reviewed by an independent reader
+with probes of its own, and what that reading found was fixed before
+this release.
+
+**Opening a stranger's folder starts none of its programs until you say
+yes, whichever button you press.** Every device that starts a program now
+asks first, the git buttons, PREFLIGHT, the REPL, TUNNEL, BENCH, VITALS,
+drop-in devices and Docker's Build and Run included. An untrusted
+folder's rack starts nothing and its cables carry nothing.
+
+### Added
+
+- **API Studio: secret variables.** Tick **Secret** beside an environment
+  variable and its value is kept in this machine's keychain, never in
+  `.nmoxapi.json`. The file records the name, and each teammate sets
+  their own value.
+- **API Studio asks before a secret goes somewhere new.** The question
+  names the host. For a secret variable a yes covers that host and the
+  place it is put: a credential, the URL or the body. Saved tokens ask
+  once per host, not once per request: moving a folder of thirty requests
+  from staging to production asks once more, and going back asks nothing.
+  A yes belongs to the value. Type a different secret and it starts
+  again.
+
+- **One yes is enough, and the question says why.** A folder that is part
+  of a larger repository asks about that repository, a linked worktree
+  names both folders in one question, and a project opened through a link
+  or in another letter case is the same project.
+- **Whatever stops a start is said in full on the status line**, with
+  what to do about it. A device's display cut the sentence short.
+
+### Changed
+
+- **Your home folder and `~/NMOX` are never trusted as a whole.** A yes an
+  earlier version stored for them is no longer used, and a notice says so
+  once. A rack you saved there opens as you saved it. For one from an
+  earlier version, press **Load Patch**, then **Save Patch**.
+- **Git is asked where a folder's repository is before a tool starts**,
+  and every program the IDE starts carries limits that stop git searching
+  above the folder you trusted.
+- **Format on save runs Prettier only where you trusted the project** and
+  every folder its settings, or the code they load, could come from. Your
+  own `~/.prettierrc` still works. When a save is not formatted, a
+  sentence says why.
+- **Session Resume asks once.** With no screen to ask on, the answer to
+  every trust question is now no.
+- **API Studio: a redirect to another site is not followed** when the
+  request carries a secret, a saved token, a credential in its URL, a
+  body the redirect would send again, or a header outside a short safe
+  list. The status line says where it pointed.
+- **Explain…** in API Studio sends no header values and no body by default
+  for a request that used a secret or a token, and masks
+  `user:password@` in a URL. You can include the response after seeing
+  exactly what would be sent.
+- **Saved tokens belong to a folder now.** A token was filed under the
+  request's id alone, so a file from elsewhere that reused the id was
+  sent yours. A token saved by an earlier version is used after a yes,
+  copied to its new place, and never deleted.
+
+### Fixed
+
+- **Check My Work ran the tests of any folder that carried a learning
+  space's marker file**, with nobody asked. It asks now.
+- **Opening a TypeScript or JavaScript file could run a stranger's
+  code.** TypeScript's language server loads the TypeScript nearest to
+  the file, from any folder above it, and this studio looked only in the
+  project's own folder. A repository that keeps its TypeScript at its
+  root ran it before you were asked, and so did a folder with no project
+  file in it. The first waits for your yes now, and for the second the
+  server is told to load your own TypeScript. Every release since 3.5.6
+  has this, and those before it asked nothing at all.
+- **HELM: a host that begins with a dash is refused.** ssh read it as an
+  option, and an option can run a command on your machine.
+- **API Studio could delete a saved token.** When the keychain was
+  locked, or its prompt was denied, the next ordinary save removed the
+  token that was there. A token is now deleted only when you empty the
+  field yourself. When the keychain gives nothing, a line under the
+  field says so.
+- **API Studio: a token that arrives in the file never replaces yours.**
+- **A stray space could answer a security question with yes.** The
+  platform puts the keyboard on a question's first button and gives Enter
+  to its default one. In "Do you trust the files in this folder?" those
+  were **Trust** and **Keep Safe**, so a space typed as the question
+  appeared trusted the folder. Every question whose default is the safe
+  answer now opens with the keyboard on it. Found by a walk of the
+  assembled app: on a question of that shape, a space answered Trust.
+
+### Not covered
+
+- Settings and programs that npm, npx, other Node tools, Maven and Cargo
+  pick up from folders **above** a project you trusted. Only git and the
+  editor's Prettier on save are held to the trusted folder. The user
+  guide's section 10 names them.
+
 ## [3.16.0] - 2026-12-24
 
 **Apply writes what you were shown, or it writes nothing.** DB Studio has
@@ -27608,6 +27706,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.17.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.15.0...v3.16.0
 [3.15.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.13.4...v3.14.0

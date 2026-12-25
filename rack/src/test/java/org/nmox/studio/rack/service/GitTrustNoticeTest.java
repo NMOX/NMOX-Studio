@@ -40,6 +40,9 @@ class GitTrustNoticeTest {
     void freshSession() {
         TrustNotices.forgetForTest();
         GitChip.trusted = folder -> false;
+        // nothing starts until the repository the folder is part of is trusted, and that folder may be asked about
+        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.ASK,
+                org.nmox.studio.core.util.GitFacts.repoRoot(folder), WorkspaceTrust.Git.NOT_ASKED, "", true);
         GitStatusLine.alsoWaiting = (root, aimed) -> {
             lookedIn.add(root);
             lookedIn.add(aimed);
@@ -49,7 +52,8 @@ class GitTrustNoticeTest {
 
     @AfterEach
     void theRealQuestionAgain() {
-        GitChip.trusted = WorkspaceTrust::gitMayRun;
+        GitChip.resetTrusted();
+        GitChip.resetVerdictOf();
         GitStatusLine.alsoWaiting = TrustWaiters::all;
         System.clearProperty("nmox.shots.dir");
     }
@@ -169,6 +173,27 @@ class GitTrustNoticeTest {
     }
 
     @Test
+    @DisplayName("the notice is about the folder git waits for, and there is none where that is the home folder: nobody is asked to trust it")
+    void noNoticeOffersTheHomeFolder() throws Exception {
+        File notes = repo("notes");
+        File elsewhere = dir.resolve("the-repository").toFile();
+        GitChip chip = new GitChip();
+        chip.aim(notes);
+
+        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.NEVER, elsewhere, WorkspaceTrust.Git.NOT_ASKED, "", false);
+        assertThat(announce(chip)).as("git waits for a folder nobody is offered").isFalse();
+        assertThat(chip.folderToAsk()).isNull();
+        assertThat(chip.neverAsked()).isEqualTo(elsewhere);
+
+        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.ASK, elsewhere, WorkspaceTrust.Git.NOT_ASKED, "", false);
+        assertThat(announce(chip)).isTrue();
+        assertThat(shown).as("the folder whose configuration git would read, not the one aimed").containsExactly(elsewhere);
+        clicks.get(0).run();
+        assertThat(asked).containsExactly(elsewhere);
+        assertThat(chip.neverAsked()).isNull();
+    }
+
+    @Test
     @DisplayName("wiring: an aim that changed announces before the count, and the chip hears a grant only while it is in the status bar")
     void wiring() throws Exception {
         // comments stripped (3.5.13): each line below could be commented out and
@@ -192,6 +217,11 @@ class GitTrustNoticeTest {
 
         assertThat(src).as("the folder's name reaches the notice as one line of ordinary characters")
                 .contains("org.nmox.studio.core.util.PlainText.oneLine(root.getName(), 80)");
+        int notice = src.indexOf("static boolean announceWaiting(");
+        assertThat(src.substring(notice, src.indexOf("\n    }\n", notice)))
+                .as("the notice and its click are about the folder that may be asked about")
+                .contains("File folder = chip.folderToAsk();")
+                .contains("out.show(folder, intelligence, () -> ask.accept(folder));");
         int grant = src.indexOf("onGrant = dir -> RP.post(() -> {");
         assertThat(grant).as("a grant is acted on").isPositive();
         assertThat(src.substring(grant, src.indexOf("});", grant)))
@@ -199,6 +229,7 @@ class GitTrustNoticeTest {
         int ask = src.indexOf("private void askTrust() {");
         assertThat(src.substring(ask, src.indexOf("\n        }\n", ask)))
                 .as("the menu's row only asks: the count is the grant listener's, once (it ran git status twice)")
-                .contains("WorkspaceTrust.requestTrust(root);").doesNotContain("refreshCount");
+                .contains("File folder = chip.folderToAsk();").contains("WorkspaceTrust.requestTrust(folder);")
+                .doesNotContain("requestTrust(root)").doesNotContain("refreshCount");
     }
 }

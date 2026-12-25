@@ -48,8 +48,16 @@ class NpmRunLaneTest {
     /** The one long-lived run; awaited in {@link #stopEverything} before cleanup. */
     private CompletableFuture<String> longRun;
 
+    /** A project the person works in: with no screen nobody answers yes to a question (3.17.0). */
+    @org.junit.jupiter.api.BeforeEach
+    void aTrustedProject() {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
+        org.nmox.studio.rack.service.WorkspaceTrust.trust(dir.toFile());
+    }
+
     @AfterEach
     void stopEverything() {
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
         LiveRuns.stopAll(); // a fixture killer has no process whose exit would remove it
         LiveRuns.clearForTest();
         try {

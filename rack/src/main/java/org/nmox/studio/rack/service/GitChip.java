@@ -60,13 +60,53 @@ final class GitChip {
             return false;
         }
         aimedDir = dir;
-        repoRoot = dir == null ? null : GitFacts.repoRoot(dir);
+        repoRoot = dir == null ? null : rootFor(dir);
         branch = repoRoot == null ? null : GitFacts.branch(repoRoot);
         inProgress = repoRoot == null ? null : GitFacts.inProgress(repoRoot);
         changeCount = UNKNOWN;
         aheadBehind = null;
         conflicts = 0;
         return true;
+    }
+
+    /**
+     * The top folder of the repository that is THIS folder's, or null.
+     *
+     * <p>A repository in sight ABOVE the trusted folder is not (3.17.0):
+     * git is kept from looking above the trusted folder, so nothing started
+     * here will use it. The person who keeps their settings in a repository
+     * at their home folder was shown that repository's branch over every
+     * project they opened, and told it was waiting for a trust nobody could
+     * give. Reads the disk and may ask git: off the event thread.
+     */
+    private static File rootFor(File dir) {
+        File inSight = GitFacts.repoRoot(dir);
+        if (inSight == null) {
+            return null;
+        }
+        WorkspaceTrust.Start decided = verdictOf.apply(dir);
+        // the decision names real paths; the aim may be spelled through a link
+        return decided.starts() && decided.git() == WorkspaceTrust.Git.NONE && decided.folder() != null
+                && decided.folder().equals(GitWhere.real(inSight)) ? null : inSight;
+    }
+
+    /**
+     * Looks again at which repository is this folder's, with the aim
+     * unchanged: a yes was just stored, and a folder that was waiting
+     * beneath a home repository is now a trusted folder with no repository
+     * of its own. Off the event thread.
+     */
+    void look() {
+        File dir = aimedDir;
+        File root = dir == null ? null : rootFor(dir);
+        if (!Objects.equals(root, repoRoot)) {
+            repoRoot = root;
+            branch = root == null ? null : GitFacts.branch(root);
+            inProgress = root == null ? null : GitFacts.inProgress(root);
+            changeCount = UNKNOWN;
+            aheadBehind = null;
+            conflicts = 0;
+        }
     }
 
     /** Branches move under a live IDE (checkout in a terminal); re-read cheaply. */
@@ -89,7 +129,13 @@ final class GitChip {
      * source-gate test and the panel say what they mean.
      */
     boolean mayRunProcess() {
-        return visible() && trusted.test(repoRoot);
+        // asked about the folder git is STARTED in, the aimed one (3.17.0).
+        // Until then it was asked about the repository's root while three of
+        // the menu's verbs ran in the aimed folder, and those are two
+        // folders when the aimed one is a link: measured, a trusted
+        // project's link to a repository elsewhere ran that repository's
+        // diff program.
+        return visible() && trusted.test(aimedDir);
     }
 
     /**
@@ -108,11 +154,92 @@ final class GitChip {
      * name is read from {@code HEAD} without git and still shows; every
      * spawn waits until the repository's folder is trusted.
      */
-    static java.util.function.Predicate<File> trusted = WorkspaceTrust::gitMayRun;
+    static java.util.function.Predicate<File> trusted = GitChip::gitRuns;
 
-    /** A repository is aimed and nothing may be spawned in it yet: the chip says so and offers the question. */
+    static void resetTrusted() {
+        trusted = GitChip::gitRuns;
+    }
+
+    private static boolean gitRuns(File folder) {
+        WorkspaceTrust.Start decided = verdictOf.apply(folder);
+        return decided.starts() && decided.git() == WorkspaceTrust.Git.HERE;
+    }
+
+    /**
+     * A repository is aimed and nothing may be spawned in it until a folder
+     * is trusted: the chip says so and offers the question where there is
+     * one to ask. Not this: a trusted repository that git itself will not
+     * open ({@link #gitSaid}), which 3.17.0's first cuts also called
+     * "waiting for trust" and offered a question whose yes changed nothing.
+     */
     boolean waitsForTrust() {
-        return visible() && !trusted.test(repoRoot);
+        return visible() && !trusted.test(aimedDir) && gitSaid() == null;
+    }
+
+    /**
+     * Git's own first line where the folder is trusted and git found a
+     * repository it will not use (an owner it does not accept, a format it
+     * does not know), or null. Shown as it is: git names its own remedy.
+     */
+    String gitSaid() {
+        if (!visible()) {
+            return null;
+        }
+        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
+        return decided.starts() && decided.git() == WorkspaceTrust.Git.COULD_NOT_SAY
+                && !decided.said().isEmpty() ? decided.said() : null;
+    }
+
+    /**
+     * The folder the Workspace Trust question is about while git waits
+     * here, or null where nothing may be asked: git does not wait, or it
+     * waits for a folder nobody is ever asked to trust, or for a
+     * repository kept somewhere else (3.17.0).
+     */
+    File folderToAsk() {
+        if (!visible()) {
+            return null;
+        }
+        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
+        return decided.answer() == WorkspaceTrust.StartAnswer.ASK ? decided.folder() : null;
+    }
+
+    /** The folder git waits for and nobody is asked about, or null. */
+    File neverAsked() {
+        if (!visible()) {
+            return null;
+        }
+        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
+        return decided.answer() == WorkspaceTrust.StartAnswer.NEVER ? decided.folder() : null;
+    }
+
+    /** The decision for the aimed folder, or null while the chip shows nothing. */
+    WorkspaceTrust.Start decided() {
+        return visible() ? verdictOf.apply(aimedDir) : null;
+    }
+
+    /** Where the aimed folder's repository is kept when that is somewhere nobody trusted (a worktree, a pointer), or null. */
+    File keptIn() {
+        if (!visible()) {
+            return null;
+        }
+        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
+        return decided.answer() == WorkspaceTrust.StartAnswer.OUTSIDE ? decided.folder() : null;
+    }
+
+    /**
+     * The decision for a folder ({@code WorkspaceTrust.start}), as last
+     * remembered: the chip polls, and git is not started every few seconds
+     * to be asked where its repository is. Swapped by tests.
+     */
+    static java.util.function.Function<File, WorkspaceTrust.Start> verdictOf = GitChip::verdict;
+
+    static void resetVerdictOf() {
+        verdictOf = GitChip::verdict;
+    }
+
+    private static WorkspaceTrust.Start verdict(File folder) {
+        return WorkspaceTrust.start(folder, false);
     }
 
     File repoRoot() {

@@ -89,6 +89,22 @@ public final class ToolLocator {
         return null;
     }
 
+    /**
+     * The first {@code name} in the search path that {@code usable} accepts,
+     * or null: {@link #resolve} for a caller that must see what is there
+     * NOW and may pass over one that is there and would not work. Nothing
+     * is remembered.
+     */
+    public static File look(String name, java.util.function.Predicate<File> usable) {
+        for (String dir : searchDirs()) {
+            File found = foundIn(new File(dir), name);
+            if (found != null && usable.test(found)) {
+                return found.getAbsoluteFile();
+            }
+        }
+        return null;
+    }
+
     /** A command list with its executable resolved. */
     public static List<String> resolveCommand(List<String> command) {
         if (command.isEmpty()) {

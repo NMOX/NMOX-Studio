@@ -43,7 +43,13 @@ en-têtes de sécurité du web.
 5. **Ajoutez l’authentification en toute sûreté.** Dans l’onglet **Auth**,
    choisissez Bearer ou Basic et saisissez un jeton. Le jeton n’est
    **jamais** écrit dans le `.nmoxapi.json` versionnable — il vit dans le
-   trousseau du système, rattaché à la requête.
+   trousseau du système, rattaché à la requête. Une variable se garde de la
+   même façon : dans **Variables…**, cochez **Secrète** sur une ligne et sa
+   valeur passe dans le trousseau, tandis que `.nmoxapi.json` ne garde que
+   son nom. La première fois qu’une requête enverrait une variable secrète à
+   un hôte, Studio d’API demande si c’est bien sa destination et retient un
+   oui ; et une requête qui en porte une ne suit pas d’elle-même une
+   redirection vers un autre site.
 
 6. **Importez ce que vous avez déjà.** Le bouton **Importer…** lit une
    commande curl collée (le « Copy as cURL » des outils de développement du
@@ -54,15 +60,17 @@ en-têtes de sécurité du web.
    **Copier curl** fait le chemin inverse : la commande exacte que lancerait
    Envoyer, dans votre presse-papiers.
 
-7. **Interrogez KVASIR sur une mauvaise réponse.** Quand un envoi revient
-   de travers, pressez **Expliquer…**. Une boîte de dialogue de
-   consentement vous dit d’abord exactement ce qui quitterait votre
-   machine — la méthode, l’URL avec les *valeurs* de la chaîne de requête
-   masquées, le statut, les en-têtes sûrs (les en-têtes d’identification
-   déjà retirés et comptés) et un corps plafonné — et rien n’est envoyé
-   tant que vous ne l’avez pas dit. Refusez, et rien ne tourne ; acceptez,
-   et l’explication s’ouvre comme une conversation où poser des questions
-   de suivi.
+7. **Interrogez KVASIR sur une mauvaise réponse.** Quand un envoi revient de
+   travers, pressez **Expliquer…**. Une boîte de dialogue de consentement
+   vous dit d’abord exactement ce qui quitterait votre machine — la méthode,
+   l’URL avec les *valeurs* de la chaîne de requête masquées, le statut, les
+   en-têtes sûrs (les en-têtes d’identification déjà retirés et comptés) et
+   un corps plafonné — et rien n’est envoyé tant que vous ne l’avez pas dit.
+   Refusez, et rien ne tourne ; acceptez, et l’explication s’ouvre comme une
+   conversation où poser des questions de suivi. Si la requête a envoyé une
+   variable secrète ou un jeton enregistré, les valeurs des en-têtes et le corps de la réponse
+   restent en dehors, sauf si vous choisissez **Inclure la réponse…**, qui
+   vous montre d’abord le texte exact.
 
 ## Ce que vous venez d’apprendre
 

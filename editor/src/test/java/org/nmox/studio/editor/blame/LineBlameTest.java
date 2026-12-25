@@ -72,7 +72,7 @@ class LineBlameTest {
         org.assertj.core.api.Assertions.assertThat(spawns.get())
                 .as("git reads the repository's config, which can name programs to run").isZero();
         org.assertj.core.api.Assertions.assertThat(asked)
-                .as("the folder asked about is the repository's root").containsExactly(repo.toFile());
+                .as("the folder asked about is the one git would be started in").containsExactly(file.getParent().toFile());
 
         LineBlame.trusted = folder -> true;
         org.assertj.core.api.Assertions.assertThat(blame.lookup(file.toFile(), 1)).isNotNull();
@@ -99,7 +99,8 @@ class LineBlameTest {
         LineBlame blame = blameAnswering(twoLines());
         assertThat(blame.lookup(file.toFile(), 1).author()).isEqualTo("Ada");
         assertThat(argvs).containsExactly(
-                List.of("git", "blame", "--porcelain", "--no-textconv", "--", "app.js"));
+                List.of("git", "--no-optional-locks", "-c", "core.fsmonitor=false",
+                        "blame", "--porcelain", "--no-textconv", "--", "app.js"));
         assertThat(dirs).containsExactly(file.getParent().toFile());
     }
 

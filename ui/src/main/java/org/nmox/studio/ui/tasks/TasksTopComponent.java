@@ -1085,7 +1085,7 @@ public final class TasksTopComponent extends TopComponent {
                 org.nmox.studio.core.process.ProcessSupport.BoundedResult r =
                         !org.nmox.studio.rack.service.WorkspaceTrust.gitMayRun(dir) ? null
                         : org.nmox.studio.core.process.ProcessSupport.runBounded(
-                                List.of("git", "log", "--since=yesterday.midnight",
+                                org.nmox.studio.core.util.GitFacts.own("log", "--since=yesterday.midnight",
                                         "--format=%ct%x09%h %s"),
                                 dir, java.time.Duration.ofSeconds(5));
                 if (r != null && r.exitCode() == 0) {

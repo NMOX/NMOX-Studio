@@ -14,10 +14,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * binary is running a stranger's code — RCE on file-open (LSP) and on
  * save (Prettier). The debug actions gate every project-code spawn
  * behind Workspace Trust; these two auto-firing paths must too. The
- * gate is the SILENT {@code WorkspaceTrust.isTrusted} check (never a
+ * gate is the SILENT {@code WorkspaceTrust.mayStart} check (never a
  * prompt — the LSP client and format-on-save fire constantly): untrusted
- * → fall back to the user's own global tool, never the committed local
- * binary.
+ * → a server falls back to the user's own global tool, never the
+ * committed local binary. Prettier starts nothing at all there since
+ * 3.17.0: what it runs is named by the settings it reads, whichever
+ * prettier reads them ({@code PrettierTrustTest} asserts that by running it).
  */
 class LspFormatTrustGateTest {
 
@@ -37,26 +39,10 @@ class LspFormatTrustGateTest {
         String body = src.substring(m, src.indexOf("\n    }", m));
         assertThat(body)
                 .as("the local node_modules/.bin binary is used only when trusted")
-                .contains("WorkspaceTrust.isTrusted(dir)");
+                .contains("local.canExecute()\n                && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir)");
         // the trust check must gate the local-vs-global choice, not sit unused
         assertThat(body)
                 .contains("useLocal")
                 .contains("node_modules/.bin/");
-    }
-
-    @Test
-    @DisplayName("Prettier resolveBinary only uses the project-local binary when the workspace is trusted")
-    void prettierGatesLocalBinaryOnTrust() throws Exception {
-        String src = read("src/main/java/org/nmox/studio/editor/format/PrettierFormatter.java");
-        int m = src.indexOf("static String resolveBinary(");
-        assertThat(m).as("resolveBinary exists").isPositive();
-        String body = src.substring(m, src.indexOf("\n    }", m));
-        assertThat(body)
-                .as("findLocalBinary is reached only inside the trust check")
-                .contains("WorkspaceTrust.isTrusted(startDir)");
-        int trust = body.indexOf("WorkspaceTrust.isTrusted(");
-        int local = body.indexOf("findLocalBinary(");
-        assertThat(local).as("the local lookup happens AFTER the trust gate")
-                .isGreaterThan(trust);
     }
 }

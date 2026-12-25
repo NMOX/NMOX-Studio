@@ -111,7 +111,8 @@ public class TempoDevice extends RackDevice {
         });
     }
 
-    private void tick() {
+    /** One tick of the clock, on the event thread like the timer's. Tests call it rather than wait five seconds. */
+    void tick() {
         ticks++;
         countLcd.setText(String.valueOf(ticks));
         flash(tickLed);

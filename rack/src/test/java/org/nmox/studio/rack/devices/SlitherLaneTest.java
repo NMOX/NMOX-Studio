@@ -176,6 +176,7 @@ class SlitherLaneTest {
             dirWhenAsked.set(device.get().slitherReportDirForTest());
             return false; // the Keep Safe answer
         };
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // nobody trusted this folder
         LintDevice lint = mounted(Map.of());
         device.set(lint);
         lint.primaryAction();
