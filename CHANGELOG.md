@@ -4,6 +4,38 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.20.0] - 2026-12-25
+
+**Log in once.** Every request in API Studio was a stranger to the one
+before it: a session cookie was forgotten, and a login token had to be
+copied by hand. Now a later request can send back what an earlier one was
+given.
+
+### Added
+
+- **API Studio keeps cookies**, as a browser does, for as long as the
+  project is open. A login that answers with a redirect arrives logged
+  in, and the status line says how many cookies went. **Keep and send
+  cookies** on the new Session tab switches it off.
+- **API Studio: the Keep tab.** A request takes a value out of its answer,
+  by a path into the JSON or a header's name, and the requests after it
+  use it as `{{name}}`. With Run Collection that is a whole API checked
+  behind its login. A value goes back to the server that gave it; to any
+  other, a question names both first, and **Don't Send** is the default.
+- **The Session tab** lists both by name and host. Their values are not
+  shown and are in no file.
+- **Postman scripts that keep a value** (`pm.environment.set` with a plain
+  path into the answer or a header) import as Keep rows. They were
+  reported as code that does not run.
+
+### Changed
+
+- A `.nmoxapi.json` with a Keep row is marked version 4, and earlier
+  releases open it read-only. One without is written as before.
+- **Explain** sends only the status and the header names of a response
+  whose request carried a cookie or a kept token, unless you read the
+  rest and include it. That was already the rule for secrets.
+
 ## [3.19.0] - 2026-12-25
 
 **Run a whole collection.** API Studio sent one request at a time, so
@@ -27803,6 +27835,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.20.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.16.0...v3.17.0

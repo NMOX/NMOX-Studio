@@ -31,7 +31,7 @@ includes its own Java runtime, so there's nothing else to install
 | The facts | |
 |---|---|
 | Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that |
-| Download | 207 to 293 MB by platform; 600 MB installed on macOS |
+| Download | 216 to 311 MB by platform; 655 MB installed on macOS |
 | Memory, idle | 480 to 590 MB |
 | Network without being asked | Two GitHub requests for updates, each with an off switch |
 | AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a model server of your own |
@@ -111,8 +111,8 @@ The one list of everything is [Features](#features), below.
 | ***Ask KVASIR*** *— right-click any selection, or press EXPLAIN on a failed run, and keep asking follow-ups* | ***Contract Studio + Kit*** *(⌥⌘6) — eleven chains, ABI-driven Interact, live watch, no keys ever* |
 | ![Block Studio](docs/images/tabs/block-studio.png) | ![DB Studio](docs/images/db-studio.png) |
 | ***Block Studio*** *(⌥⌘5) — compose real Web Components from typed blocks; generate(parse(code)) is byte-exact* | ***DB Studio*** *(⌥⌘7) — six engines, bundled drivers, in-grid editing with previewed UPDATEs* |
-| ![Rack rear — patch cables](docs/images/rack-rear.png) | ![API Studio](docs/images/api-studio.png) |
-| *Flip the rack (Tab) and patch task pipelines by cable* | *API Studio — a live response, graded on its security headers* |
+| ![Rack rear — patch cables](docs/images/rack-rear.png) | ![A collection of six requests run in one go: the Keep tab takes a token out of the login, five requests passed, and the sixth failed because its status was 404](docs/images/api-run.png) |
+| *Flip the rack (Tab) and patch task pipelines by cable* | ***API Studio*** *(⌥⌘8) — a whole collection run behind its login, with the token kept from the first answer* |
 
 Every screenshot is the real product. The whole thing on one page is
 **[the visual tour](docs/tour.md)**; the same tour with the product's
@@ -240,7 +240,8 @@ Every surface, with the proof behind each claim, is
   line blame, conflicts resolved by Quick Fix, pull requests through your
   own `gh`; NMOX Studio as git's editor, difftool and mergetool.
 - **The studios** — API Studio (Postman-shaped, security-header grades,
-  imports from curl, `.http`, OpenAPI, Postman, Insomnia and HAR), DB
+  a whole collection run behind its login, imports from curl, `.http`,
+  OpenAPI, Postman, Insomnia and HAR), DB
   Studio (six engines, bundled drivers, TLS to MySQL/MariaDB and CouchDB,
   in-grid editing with previewed UPDATEs), Contract Studio (eleven chains,
   no key fields anywhere), Block Studio (real Web Components from typed

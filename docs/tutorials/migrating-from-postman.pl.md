@@ -83,8 +83,11 @@ pęku kluczy systemu, a wersjonowany `.nmoxapi.json` zachowuje tylko nazwę.
    to N, czas odpowiedzi jest poniżej N, nagłówek jest obecny, treść
    zawiera ciąg znaków — stają się tam wierszami i uruchamiają się przy
    każdym wysłaniu. Żaden inny skrypt nie jest uruchamiany: nie ma tu
-   piaskownicy Postmana. Raport mówi, ile sprawdzeń przełożono, i wymienia
-   każde żądanie, którego skryptu nie przełożono.
+   piaskownicy Postmana. Raport mówi, ile sprawdzeń przełożono, i
+   wymienia każde żądanie, którego skryptu nie przełożono. Linia, która
+   zachowuje prostą wartość z odpowiedzi dla kolejnych żądań, na
+   przykład `pm.environment.set("token", json.token)`, staje się
+   wierszem na karcie **Zachowaj**.
 
 7. **Zaimportuj przechwycenie z przeglądarki.** Na karcie Network narzędzi
    deweloperskich wybierz „Save all as HAR”, potem
@@ -119,7 +122,7 @@ pęku kluczy systemu, a wersjonowany `.nmoxapi.json` zachowuje tylko nazwę.
 - Odrzucone, i powiedziane: treść, która jest całym plikiem (formularz
   przechodzi razem z wierszami plików);
   OAuth 2.0 i każdy typ uwierzytelniania poza Bearer, Basic i kluczem API;
-  każdy skrypt wykraczający poza gotowe sprawdzenia. Zapisane przykłady
+  każdy skrypt wykraczający poza gotowe sprawdzenia i zachowywane wartości. Zapisane przykłady
   odpowiedzi i opisy się nie importują, a raport je liczy.
 - Raport z importu wypisuje, co nie przeszło,
   i zostaje, dopóki go nie zamkniesz.

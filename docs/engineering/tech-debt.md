@@ -20,13 +20,36 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.20.0 (2026-12-25)
+
+### 153. What a session in API Studio does not do
+
+- There is no public suffix list. A cookie set for a shared parent domain
+  such as `co.uk` is refused only when that name has no dot in it, so two
+  sites under one public suffix could read each other's cookie in one
+  project. Browsers ship the list; it changes weekly and the app does not.
+- Cookies and kept values end with the project or the app. Nothing is
+  written, so a long session means logging in again after a restart.
+- A Keep row takes one value: a path into JSON or a header. No XML, no
+  regular expression and nothing worked out from two values.
+- A kept value stands before a plain variable of its name, whichever
+  Postman scope the script named. There an environment's variable stands
+  before a global or a collection's. An import leaves out a global the
+  collection also defines; an environment that defines it later is not
+  looked at. The Session tab shows the value and deletes it.
+- **Copy curl** leaves a kept value as `{{name}}`, as it does a secret,
+  and has no cookies in it.
+- The one independent review found two blockers, eight things to fix and
+  eight small ones. All but the scope rule above were fixed, and its
+  probes are `SessionReviewTest` and `SessionReviewWindowTest`.
+
 ## Open — added by 3.19.0 (2026-12-25)
 
 ### 152. What Run Collection and form uploads do not do
 
-- A run goes one after the other, with no value carried from one answer
-  into the next request, no repeats, no data file and no folders inside a
-  collection.
+- A run goes one after the other, with no repeats, no data file and no
+  folders inside a collection. (Values carried from one answer to the
+  next came in 3.20.0: ledger 153.)
 - A yes for a file is for the file at its real path and one origin. It is
   for the path, not for what the file holds: the same path with new
   contents goes without another question. That is how a build artifact is
@@ -413,8 +436,9 @@ it did not run. The ranked product reading of the same list is
   changed.
 
 **API Studio, against what a Postman collection can hold.** No
-OAuth 2, no cookie jar, no body that is one whole file. (Secret variables
-came in 3.17.0, forms and Run Collection in 3.19.0: ledger 152.) The Insomnia,
+OAuth 2, no body that is one whole file. (Secret variables came in 3.17.0,
+forms and Run Collection in 3.19.0, cookies and kept values in 3.20.0:
+ledgers 152 and 153.) The Insomnia,
 HAR, `.http` and curl importers still cut request names at 48
 characters. The fixtures are hand-written; **no real Postman export was
 imported.**

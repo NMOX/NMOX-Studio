@@ -195,7 +195,7 @@ class RedirectOverTlsTest {
         r.method = "GET";
         r.url = https() + "/landed";
 
-        Outcome got = client().exchange(r, NONE);
+        Outcome got = client().exchange(r, NONE, null);
 
         assertThat(got.response().error()).isNull();
         assertThat(got.response().body()).isEqualTo("over tls");
@@ -207,7 +207,7 @@ class RedirectOverTlsTest {
     void httpToHttpsOnTheSameHostIsFollowedWithASecret() {
         for (int code : new int[] {301, 302, 303, 307, 308}) {
             quiet();
-            Outcome got = client().exchange(loaded(http() + "/up/" + code + "/same"), WITH_SECRET);
+            Outcome got = client().exchange(loaded(http() + "/up/" + code + "/same"), WITH_SECRET, null);
 
             assertThat(got.stop()).as(String.valueOf(code)).isEqualTo(Stop.NONE);
             assertThat(got.hops()).as(String.valueOf(code)).isEqualTo(1);
@@ -238,7 +238,7 @@ class RedirectOverTlsTest {
                 assertThat(expected).as("%s %s through the JDK", method, code).hasSize(1);
                 quiet();
 
-                assertThat(ours.exchange(r, NONE).stop()).as("%s %s", method, code).isEqualTo(ApiClient.Stop.NONE);
+                assertThat(ours.exchange(r, NONE, null).stop()).as("%s %s", method, code).isEqualTo(ApiClient.Stop.NONE);
                 // HEAD on a 303 stays a HEAD here and becomes a GET in the JDK: the one difference, on purpose
                 assertThat(tlsHeard).as("%s %s", method, code).isEqualTo(method.equals("HEAD") && code == 303
                         ? List.of(expected.get(0).replace("GET /landed", "HEAD /landed")) : expected);
@@ -251,7 +251,7 @@ class RedirectOverTlsTest {
     void httpToHttpsOnAnotherHostIsNotFollowedWithASecret() {
         for (int code : new int[] {301, 307}) {
             quiet();
-            Outcome got = client().exchange(loaded(http() + "/up/" + code + "/other"), WITH_SECRET);
+            Outcome got = client().exchange(loaded(http() + "/up/" + code + "/other"), WITH_SECRET, null);
 
             assertThat(got.stop()).as(String.valueOf(code)).isEqualTo(Stop.CREDENTIAL);
             assertThat(got.pointedTo()).isEqualTo("https://localhost:" + tls.getAddress().getPort() + "/landed");
@@ -262,7 +262,7 @@ class RedirectOverTlsTest {
         Request bare = new Request();
         bare.method = "GET";
         bare.url = http() + "/up/302/other";
-        Outcome followed = client().exchange(bare, NONE);
+        Outcome followed = client().exchange(bare, NONE, null);
         assertThat(followed.stop()).isEqualTo(Stop.NONE);
         assertThat(followed.response().body()).isEqualTo("over tls");
     }
@@ -270,7 +270,7 @@ class RedirectOverTlsTest {
     @Test
     @DisplayName("https to http is never followed, on the same host too: with a secret, and with nothing at all")
     void httpsToHttpOnTheSameHostIsNeverFollowed() {
-        Outcome got = client().exchange(loaded(https() + "/down"), WITH_SECRET);
+        Outcome got = client().exchange(loaded(https() + "/down"), WITH_SECRET, null);
 
         assertThat(got.stop()).isEqualTo(Stop.CLEARTEXT);
         assertThat(got.response().status()).isEqualTo(307);
@@ -282,7 +282,7 @@ class RedirectOverTlsTest {
         Request bare = new Request();
         bare.method = "GET";
         bare.url = https() + "/down";
-        assertThat(client().exchange(bare, NONE).stop()).as("nothing to carry, and still not").isEqualTo(Stop.CLEARTEXT);
+        assertThat(client().exchange(bare, NONE, null).stop()).as("nothing to carry, and still not").isEqualTo(Stop.CLEARTEXT);
         assertThat(plainHeard).isEmpty();
     }
 
@@ -299,7 +299,7 @@ class RedirectOverTlsTest {
                 r.sendsForm = true;
                 r.form.add(new org.nmox.studio.apiclient.model.ApiModel.Part("photo", file ? "a.png" : "text", file));
                 assertThat(FormFiles.attach(r, dir.toFile(), FormFiles.find(r, dir.toFile()).files())).isNull();
-                Outcome got = client().exchange(r, NONE);
+                Outcome got = client().exchange(r, NONE, null);
                 boolean goes = !file || status == 301; // a 301 becomes a GET, which carries nothing
                 assertThat(got.stop()).as("%d, file %s", status, file).isEqualTo(goes ? Stop.NONE : Stop.BODY);
                 assertThat(tlsHeard).hasSize(goes ? 1 : 0);

@@ -64,6 +64,8 @@ import org.nmox.studio.apiclient.model.ApiModel.Workspace;
     "ImportMerge_keptExisting=Environment \"{0}\" kept the values it already had for: {1}. The imported values for those names were NOT used.",
     "ImportMerge_keptSecrets=Environment \"{0}\" already had these secret variables, and they were not overwritten: {1}. The imported values for those names were NOT used.",
     "ImportMerge_storedAsSecrets=Stored as secret variables: {0}. Their values are in this machine''s keychain, not in .nmoxapi.json. The file records the names only: each teammate sets their own in Variables…",
+    "# {0} - the variables, separated by commas",
+    "ImportMerge_fromAnswers={0}: the value in the file was not used, because a request keeps a new one from its answer (the Keep tab).",
     "ImportMerge_secretsWithoutValue=Secret variables the import had no value for: {0}. They start empty here: nothing this machine''s keychain already held under those names is used. Before sending, set them in Variables…"
 })
 public final class ImportMerge {
@@ -170,7 +172,7 @@ public final class ImportMerge {
         if (changed) {
             w.activeEnvironment = target.name;
         }
-        return place(target, incoming, markedSecret, w.environments.size() > before, changed, notes);
+        return place(w, target, incoming, markedSecret, w.environments.size() > before, changed, notes);
     }
 
     /**
@@ -188,7 +190,7 @@ public final class ImportMerge {
         int before = w.environments.size();
         Environment target = named(w, ownName(name));
         w.activeEnvironment = target.name;
-        return place(target, values, markedSecret, w.environments.size() > before, true, new ArrayList<>());
+        return place(w, target, values, markedSecret, w.environments.size() > before, true, new ArrayList<>());
     }
 
     private static String ownName(String sourceName) {
@@ -206,8 +208,12 @@ public final class ImportMerge {
      * brings it as one; a name the target has keeps what it has, and is
      * reported when that means the imported value was not used.
      */
-    private static Outcome place(Environment target, Map<String, String> incoming,
+    private static Outcome place(Workspace w, Environment target, Map<String, String> incoming,
             Set<String> markedSecret, boolean created, boolean changed, List<String> notes) {
+        // a login token's blank variable: a request of this workspace fills it from its answer (the Keep
+        // tab), and a secret of the name would stand in the way, since no answer replaces one
+        Set<String> answered = KeptValues.keepers(w).keySet();
+        List<String> fromAnswers = new ArrayList<>();
         int added = 0;
         List<String> kept = new ArrayList<>();
         List<String> keptSecrets = new ArrayList<>();
@@ -222,6 +228,10 @@ public final class ImportMerge {
             } else if (target.variables.containsKey(name)) {
                 if (!target.variables.get(name).equals(value)) {
                     kept.add(name);
+                }
+            } else if (secret(name, markedSecret) && answered.contains(name)) {
+                if (!value.isEmpty()) {
+                    fromAnswers.add(name);
                 }
             } else if (secret(name, markedSecret)) {
                 target.secrets.add(name);
@@ -239,6 +249,9 @@ public final class ImportMerge {
         }
         if (!stored.isEmpty()) {
             notes.add(Bundle.ImportMerge_storedAsSecrets(String.join(", ", stored)));
+        }
+        if (!fromAnswers.isEmpty()) {
+            notes.add(Bundle.ImportMerge_fromAnswers(String.join(", ", fromAnswers)));
         }
         if (!valueless.isEmpty()) {
             notes.add(Bundle.ImportMerge_secretsWithoutValue(String.join(", ", valueless)));

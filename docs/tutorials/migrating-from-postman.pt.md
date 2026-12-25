@@ -81,12 +81,15 @@ variável secreta: o valor vai para o chaveiro do seu sistema, e o
    requisição for enviar uma variável secreta a um host, o Estúdio de API
    pergunta se é ali o lugar dela, e lembra um sim para esse host.
 
-6. **Olhe a aba Testes.** As verificações prontas do Postman — o código de
-   status é N, o tempo de resposta está abaixo de N, um cabeçalho está
-   presente, o corpo contém um texto — viram linhas ali e rodam a cada
-   envio. Nenhum outro script é executado: aqui não há sandbox do Postman.
-   O relatório diz quantas verificações foram traduzidas e nomeia cada
-   requisição cujo script não foi.
+6. **Olhe a aba Testes.** As verificações prontas do Postman — o código
+   de status é N, o tempo de resposta está abaixo de N, um cabeçalho
+   está presente, o corpo contém um texto — viram linhas ali e rodam a
+   cada envio. Nenhum outro script é executado: aqui não há sandbox do
+   Postman. O relatório diz quantas verificações foram traduzidas e
+   nomeia cada requisição cujo script não foi. Uma linha que guarda um
+   valor simples da resposta para as próximas requisições, como
+   `pm.environment.set("token", json.token)`, vira uma linha na aba
+   **Guardar**.
 
 7. **Importe uma captura do navegador.** Na aba Network das ferramentas de
    desenvolvedor, use “Save all as HAR”, depois
@@ -120,7 +123,7 @@ variável secreta: o valor vai para o chaveiro do seu sistema, e o
 - Recusado, e dito: um corpo que é um arquivo inteiro (um formulário
   passa, com suas linhas de arquivo); OAuth 2.0 e
   todo tipo de autenticação exceto Bearer, Basic e chave de API; qualquer
-  script além das verificações prontas. Exemplos de resposta salvos e
+  script além das verificações prontas e dos valores guardados. Exemplos de resposta salvos e
   descrições não são importados, e o relatório os conta.
 - O relatório de importação lista o que não
   atravessou, e fica aberto até você fechá-lo.

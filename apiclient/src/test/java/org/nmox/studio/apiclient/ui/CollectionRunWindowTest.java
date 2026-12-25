@@ -138,7 +138,7 @@ class CollectionRunWindowTest {
             w.environments.add(live);
             ApiClientTopComponent window = open(f, w);
             var real = window.sender;
-            window.sender = (request, resolved) -> {
+            window.sender = (request, resolved, jar) -> {
                 SwingUtilities.invokeLater(() -> {
                     try {
                         SecretWindowFixture.workspace(window).activeEnvironment = "Live";
@@ -146,7 +146,7 @@ class CollectionRunWindowTest {
                         throw new IllegalStateException(ex);
                     }
                 });
-                return real.apply(request, resolved);
+                return real.apply(request, resolved, jar);
             };
             run(f, window);
             assertThat(f.seen).hasSize(2);
@@ -163,7 +163,7 @@ class CollectionRunWindowTest {
             var real = window.sender;
             CountDownLatch atTwo = new CountDownLatch(1);
             List<String> sent = Collections.synchronizedList(new ArrayList<>());
-            window.sender = (request, resolved) -> {
+            window.sender = (request, resolved, jar) -> {
                 sent.add(request.name);
                 if (request.name.equals("two")) {
                     atTwo.countDown();
@@ -175,7 +175,7 @@ class CollectionRunWindowTest {
                                 org.nmox.studio.apiclient.api.ApiClient.Stop.NONE, null, null);
                     }
                 }
-                return real.apply(request, resolved);
+                return real.apply(request, resolved, jar);
             };
             start(window);
             assertThat(atTwo.await(20, TimeUnit.SECONDS)).isTrue();
@@ -220,7 +220,7 @@ class CollectionRunWindowTest {
             var real = window.sender;
             CountDownLatch atOne = new CountDownLatch(1);
             CountDownLatch goOn = new CountDownLatch(1);
-            window.sender = (request, resolved) -> {
+            window.sender = (request, resolved, jar) -> {
                 atOne.countDown();
                 boolean waited = false;
                 while (!waited) {
@@ -230,7 +230,7 @@ class CollectionRunWindowTest {
                         // an answer that arrives all the same is the case here
                     }
                 }
-                return real.apply(request, resolved);
+                return real.apply(request, resolved, jar);
             };
             start(window);
             assertThat(atOne.await(20, TimeUnit.SECONDS)).isTrue();
@@ -257,7 +257,7 @@ class CollectionRunWindowTest {
             CountDownLatch out = new CountDownLatch(1);
             CountDownLatch goOn = new CountDownLatch(1);
             List<String> sent = Collections.synchronizedList(new ArrayList<>());
-            window.sender = (request, resolved) -> {
+            window.sender = (request, resolved, jar) -> {
                 sent.add(request.name);
                 out.countDown();
                 try {
@@ -265,7 +265,7 @@ class CollectionRunWindowTest {
                 } catch (InterruptedException cancelled) {
                     sent.add("cancelled");
                 }
-                return real.apply(request, resolved);
+                return real.apply(request, resolved, jar);
             };
             Request first = SecretWindowFixture.workspace(window).collections.get(0).requests.get(0);
             SwingUtilities.invokeAndWait(() -> window.showInTree(first));
@@ -293,7 +293,7 @@ class CollectionRunWindowTest {
 
         Held(ApiClientTopComponent window) {
             var real = window.sender;
-            window.sender = (request, resolved) -> {
+            window.sender = (request, resolved, jar) -> {
                 out.countDown();
                 boolean waited = false;
                 while (!waited) {
@@ -303,7 +303,7 @@ class CollectionRunWindowTest {
                         // answers all the same
                     }
                 }
-                return real.apply(request, resolved);
+                return real.apply(request, resolved, jar);
             };
         }
 

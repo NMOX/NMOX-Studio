@@ -154,7 +154,7 @@ class SecretVariablesInTheFileTest {
                 + "[{\"name\":\"Local\",\"variables\":{\"host\":\"h\"}}]}");
         assertThat(plain.rewriteSecrets).isFalse();
         // a NEWER file is never marked: it is read-only here, and writing it back is what that forbids
-        Workspace newer = WorkspaceIO.fromJson("{\"version\":4,\"collections\":[],\"environments\":"
+        Workspace newer = WorkspaceIO.fromJson("{\"version\":" + (WorkspaceIO.FORMAT_VERSION + 1) + ",\"collections\":[],\"environments\":"
                 + "[{\"name\":\"Local\",\"variables\":{},\"secrets\":[\"api_key\"]}]}");
         assertThat(newer.rewriteSecrets).isFalse();
     }

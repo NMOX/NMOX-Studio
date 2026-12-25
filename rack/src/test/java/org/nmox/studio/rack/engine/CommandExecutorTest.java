@@ -327,11 +327,11 @@ class CommandExecutorTest {
     void stopKillsATermIgnoringOrphan() throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         CommandExecutor.Handle h = CommandExecutor.run("term-orphan-" + System.nanoTime(), new File("."), Map.of(),
-                List.of("sh", "-c", "(trap '' TERM; exec sleep 1103) & wait"), l -> { }, code -> done.countDown());
+                List.of("sh", "-c", "(trap '' TERM; exec sleep " + seconds("1103") + ") & wait"), l -> { }, code -> done.countDown());
         ProcessHandle child = null;
         long deadline = System.currentTimeMillis() + 5_000;
         while (child == null && System.currentTimeMillis() < deadline) {
-            child = sleeper("1103");
+            child = sleeper(seconds("1103"));
             Thread.sleep(20);
         }
         assertThat(child).as("the TERM-ignoring child started").isNotNull();
@@ -356,13 +356,13 @@ class CommandExecutorTest {
         java.nio.file.Files.delete(marker);
         CountDownLatch done = new CountDownLatch(1);
         // the child takes a second to shut down on TERM, then writes its marker
-        String child = "trap 'sleep 1; echo clean > " + marker + "; exit 0' TERM; sleep 1104 & wait";
+        String child = "trap 'sleep 1; echo clean > " + marker + "; exit 0' TERM; sleep " + seconds("1104") + " & wait";
         CommandExecutor.Handle h = CommandExecutor.run("graceful-" + System.nanoTime(), new File("."), Map.of(),
                 List.of("sh", "-c", "sh -c \"" + child + "\" & wait"), l -> { }, code -> done.countDown());
         long deadline = System.currentTimeMillis() + 5_000;
         // the real sleep, not a shell whose -c text mentions it: the sleep
         // starts after the trap is installed, so the TERM finds the handler
-        while (sleeper("1104") == null && System.currentTimeMillis() < deadline) {
+        while (sleeper(seconds("1104")) == null && System.currentTimeMillis() < deadline) {
             Thread.sleep(20);
         }
         try {
@@ -374,7 +374,7 @@ class CommandExecutorTest {
             }
             assertThat(marker).as("the child finished its TERM handler instead of being SIGKILLed").exists();
         } finally {
-            ProcessHandle stray = sleeper("1104");
+            ProcessHandle stray = sleeper(seconds("1104"));
             if (stray != null) {
                 stray.destroyForcibly();
             }
@@ -388,23 +388,32 @@ class CommandExecutorTest {
     void stopAllGivesAGracefulChildItsGrace() throws Exception {
         java.nio.file.Path marker = java.nio.file.Files.createTempFile("nmox-graceful-all", ".txt");
         java.nio.file.Files.delete(marker);
-        String child = "trap 'sleep 0.5; echo clean > " + marker + "; exit 0' TERM; sleep 1105 & wait";
+        String child = "trap 'sleep 0.5; echo clean > " + marker + "; exit 0' TERM; sleep " + seconds("1105") + " & wait";
         CommandExecutor.Handle h = CommandExecutor.run("graceful-all-" + System.nanoTime(), new File("."), Map.of(),
                 List.of("sh", "-c", "sh -c \"" + child + "\" & wait"), l -> { }, code -> { });
         long deadline = System.currentTimeMillis() + 5_000;
-        while (sleeper("1105") == null && System.currentTimeMillis() < deadline) {
+        while (sleeper(seconds("1105")) == null && System.currentTimeMillis() < deadline) {
             Thread.sleep(20);
         }
         try {
             h.killAndWait(3_000);
             assertThat(marker).as("killAndWait waited out the child's TERM handler instead of SIGKILLing it").exists();
         } finally {
-            ProcessHandle stray = sleeper("1105");
+            ProcessHandle stray = sleeper(seconds("1105"));
             if (stray != null) {
                 stray.destroyForcibly();
             }
             java.nio.file.Files.deleteIfExists(marker);
         }
+    }
+
+    /**
+     * This run's own number: a test run cut short leaves its TERM-ignoring
+     * child behind for eighteen minutes, and the next run found that one and
+     * waited for it to die (3.20.0).
+     */
+    private static String seconds(String whole) {
+        return whole + "." + ProcessHandle.current().pid();
     }
 
     /** The {@code sleep <seconds>} process itself — never a shell whose command text merely names it. */

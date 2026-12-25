@@ -36,18 +36,19 @@ Heavier than a text editor, lighter than a browser with forty tabs.
 
 | | |
 |---|---|
-| Download, macOS disk image | 293 MB |
-| Download, Windows installer | 207 MB |
-| Download, Linux `.deb` | 225 MB |
-| Download, Linux `.tar.gz` | 278 MB |
-| Download, portable zip (no Java inside) | 160 MB |
-| Installed size, macOS | 600 MB |
+| Download, macOS disk image | 311 MB |
+| Download, Windows installer | 216 MB |
+| Download, Linux `.deb` | 235 MB |
+| Download, Linux `.tar.gz` | 289 MB |
+| Download, portable zip (no Java inside) | 161 MB |
+| Installed size, macOS | 655 MB |
 | Memory, idle on the Welcome tab | 480 to 590 MB resident |
 | Time to the first window | about 6 seconds |
 
 Memory and start time are three launches each of the released app in a
 fresh profile, taken while the machine was also running a build. The
-installers carry their own Java runtime, which is most of the size. It is
+sizes are release 3.18.0's, the first to carry TypeScript's compiler. The
+installers also carry their own Java runtime, which is most of the size. It is
 not Electron: the window is Swing on the NetBeans Platform.
 
 ## What leaves my machine?

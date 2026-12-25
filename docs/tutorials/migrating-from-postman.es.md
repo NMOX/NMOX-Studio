@@ -87,7 +87,10 @@ el `.nmoxapi.json` versionable solo conserva el nombre.
    convierten ahí en filas y se ejecutan en cada envío. Ningún otro
    script se ejecuta: aquí no hay sandbox de Postman. El informe dice
    cuántas comprobaciones se tradujeron y nombra cada petición cuyo
-   script no se tradujo.
+   script no se tradujo. Una línea que guarda un valor simple de la
+   respuesta para peticiones posteriores, como
+   `pm.environment.set("token", json.token)`, se convierte en una fila
+   de la pestaña **Conservar**.
 
 7. **Importa una captura del navegador.** En la pestaña Network de las
    devtools, «Save all as HAR», y luego **Importar… ▸ Captura HAR…**. Solo
@@ -120,7 +123,7 @@ el `.nmoxapi.json` versionable solo conserva el nombre.
 - Rechazado, y dicho: un cuerpo que es un archivo entero (un formulario sí
   pasa, con sus filas de archivo);
   OAuth 2.0 y todo tipo de autenticación salvo Bearer, Basic y API key;
-  cualquier script más allá de las comprobaciones predefinidas. Los
+  cualquier script más allá de las comprobaciones predefinidas y los valores conservados. Los
   ejemplos de respuesta guardados y las descripciones no se importan, y
   el informe los cuenta.
 - El informe de importación enumera lo que

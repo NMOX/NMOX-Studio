@@ -181,7 +181,7 @@ class PostmanChecksTest {
     @DisplayName("code that holds no check is leftover, not a check; legacy tests[] rows are checks")
     void countingTheRest() {
         PostmanChecks.Result setter = PostmanChecks.translate(
-                "pm.environment.set(\"token\", pm.response.json().token);");
+                "console.log(pm.response.json().token);");
         assertThat(setter.untranslated()).isZero();
         assertThat(setter.leftover()).isTrue();
 

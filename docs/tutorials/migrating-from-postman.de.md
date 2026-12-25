@@ -88,11 +88,14 @@ Namen.
 
 6. **Sehen Sie sich den Tab Tests an.** Die vorgefertigten Prüfungen von
    Postman — der Statuscode ist N, die Antwortzeit liegt unter N, ein
-   Header ist vorhanden, der Body enthält eine Zeichenfolge — werden dort
-   zu Zeilen und laufen bei jedem Senden. Kein anderes Skript wird
-   ausgeführt: Eine Postman-Sandbox gibt es hier nicht. Der Bericht sagt,
-   wie viele Prüfungen übersetzt wurden, und nennt jede Anfrage, deren
-   Skript nicht übersetzt wurde.
+   Header ist vorhanden, der Body enthält eine Zeichenfolge — werden
+   dort zu Zeilen und laufen bei jedem Senden. Kein anderes Skript wird
+   ausgeführt: Eine Postman-Sandbox gibt es hier nicht. Der Bericht
+   sagt, wie viele Prüfungen übersetzt wurden, und nennt jede Anfrage,
+   deren Skript nicht übersetzt wurde. Eine Zeile, die einen einfachen
+   Wert der Antwort für spätere Anfragen behält, etwa
+   `pm.environment.set("token", json.token)`, wird zu einer Zeile auf
+   dem Tab **Behalten**.
 
 7. **Importieren Sie einen Browser-Mitschnitt.** Im Tab Network der
    DevTools „Save all as HAR“ wählen, dann
@@ -127,8 +130,7 @@ Namen.
   bevor Sie einchecken.
 - Abgelehnt, und gesagt: ein Body, der aus einer ganzen Datei besteht
   (ein Formular kommt mit, samt seinen Dateizeilen); OAuth 2.0
-  und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits
-  der vorgefertigten Prüfungen. Gespeicherte Antwortbeispiele und
+  und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits der vorgefertigten Prüfungen und der behaltenen Werte. Gespeicherte Antwortbeispiele und
   Beschreibungen werden nicht importiert, und der Bericht zählt sie.
 - Der Importbericht führt auf, was nicht
   herübergekommen ist, und er bleibt, bis Sie ihn schließen.

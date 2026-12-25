@@ -116,6 +116,8 @@ class PluralCopyGateTest {
                 "VERB: {1} is the catalog KEY — that key formats with different arguments");
         m.put("CheckMarkdownLinksAction_findingOutside",
                 "VERB: {0} is the link as written — that link points outside the project");
+        m.put("KeptValues_notYet",
+                "VERB: {0} is a variable as written — that variable comes from another request's answer");
         m.put("JdbcApply_readsBack",
                 "VERB: {2} is a column's name — that column reads back as the value");
         m.put("JdbcApply_readsBackKept",

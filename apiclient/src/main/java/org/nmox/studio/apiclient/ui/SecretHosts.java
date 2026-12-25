@@ -345,7 +345,7 @@ final class SecretHosts {
                 : Bundle.ApiClientTopComponent_secretValueMovesHost(SecretVariables.braced(moves));
     }
 
-    private static boolean readable(String url) {
+    static boolean readable(String url) {
         try {
             java.net.URI.create(url.trim());
             return true;
@@ -373,9 +373,12 @@ final class SecretHosts {
         return standIns(snapshot);
     }
 
-    private static Map<String, String> standIns(SecretVariables.Snapshot snapshot) {
+    static Map<String, String> standIns(SecretVariables.Snapshot snapshot) {
         Map<String, String> vars = new LinkedHashMap<>(snapshot.plain());
         for (String name : snapshot.secrets()) {
+            vars.put(name, "s");
+        }
+        for (String name : snapshot.kept()) {
             vars.put(name, "s");
         }
         return vars;
@@ -391,9 +394,15 @@ final class SecretHosts {
      * value would be part of the host.
      */
     List<String> secretsInAddress() {
+        return inAddress(snapshot, request, named);
+    }
+
+    /** Which of these names stand in the address of the request's URL. */
+    static List<String> inAddress(SecretVariables.Snapshot snapshot, Request request,
+            java.util.Collection<String> names) {
         List<String> out = new ArrayList<>();
-        for (String name : named) {
-            Map<String, String> vars = standIns();
+        for (String name : names) {
+            Map<String, String> vars = standIns(snapshot);
             vars.put(name, MARK);
             if (address(Variables.resolve(request.url, vars).trim()).contains(MARK)) {
                 out.add(name);

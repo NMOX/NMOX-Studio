@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.nmox.studio.apiclient.model.ApiModel.AuthType;
@@ -49,7 +50,7 @@ public final class ApiClient {
     /** Builds the wire request from a saved request + resolved variables. */
     public static HttpRequest build(Request request, Map<String, String> vars) {
         try {
-            return build(request, vars, resolvedUrl(request, vars), request.method);
+            return build(request, vars, resolvedUrl(request, vars), request.method, List.of());
         } catch (java.io.FileNotFoundException notAgreed) {
             throw new java.io.UncheckedIOException(notAgreed);
         }
@@ -77,8 +78,11 @@ public final class ApiClient {
      * One hop: the request's headers and auth, to {@code url} with
      * {@code method}. The first hop's are the request's own; a followed
      * redirect's are what the redirect named.
+     *
+     * @param cookies the jar's for this URL; a Cookie row of the request's own goes instead of them
      */
-    private static HttpRequest build(Request request, Map<String, String> vars, String url, String method)
+    private static HttpRequest build(Request request, Map<String, String> vars, String url, String method,
+            List<Map.Entry<String, String>> cookies)
             throws java.io.FileNotFoundException {
         // localhost may resolve to a stack the dev server did not bind
         // (v1.259.0/v1.260.0: HttpClient dials only the first address;
@@ -117,6 +121,9 @@ public final class ApiClient {
             b.header("Content-Type", "application/json");
         }
         applyAuth(b, request, vars);
+        if (!cookies.isEmpty()) {
+            b.header("Cookie", CookieJar.header(cookies));
+        }
         return b.build();
     }
 
@@ -294,7 +301,7 @@ public final class ApiClient {
      * to its {@code {{name}}}, because that text is shown and may be copied.
      */
     public ApiResponse send(Request request, SecretVariables.Resolved resolved) {
-        return exchange(request, resolved).response();
+        return exchange(request, resolved, null).response();
     }
 
     /** How many redirects one send follows before it stops and shows the next one. */
@@ -312,11 +319,18 @@ public final class ApiClient {
      *        it before it is shown
      * @param header for {@link Stop#HEADER}, the name of the header that
      *        stopped it, as it would have gone on the wire; else null
+     * @param cookies what the jar added, over every hop
+     * @param origin where the last response came from, or null when none did
      */
-    public record Outcome(ApiResponse response, int hops, Stop stop, String pointedTo, String header) {
+    public record Outcome(ApiResponse response, int hops, Stop stop, String pointedTo, String header,
+            CookieJar.Sent cookies, String origin) {
 
         Outcome(ApiResponse response) {
             this(response, 0, Stop.NONE, null, null);
+        }
+
+        public Outcome(ApiResponse response, int hops, Stop stop, String pointedTo, String header) {
+            this(response, hops, stop, pointedTo, header, CookieJar.Sent.NOTHING, null);
         }
     }
 
@@ -418,16 +432,22 @@ public final class ApiClient {
      * </ul>
      * A redirect that is not followed comes back as the answer, with where
      * it pointed.
+     *
+     * @param jar the cookies of the project this is sent for, or null: each
+     *        hop sends those its own address set, and what each answer sets
+     *        goes in before the next hop is dialled, so a login that answers
+     *        with a redirect arrives logged in. They are never the previous
+     *        address's, so they do not come into the rule above
      */
-    public Outcome exchange(Request request, SecretVariables.Resolved resolved) {
+    public Outcome exchange(Request request, SecretVariables.Resolved resolved, CookieJar jar) {
         if (!resolved.missing().isEmpty()) {
             return new Outcome(ApiResponse.failure(0, "not sent: secret variable with no value on this machine "
                     + SecretVariables.braced(resolved.missing())));
         }
-        Outcome out = follow(request, resolved);
+        Outcome out = follow(request, resolved, jar);
         // a failure that quotes the resolved URL: each secret back to its {{name}}
         return new Outcome(resolved.redaction(request).failure(out.response()),
-                out.hops(), out.stop(), out.pointedTo(), out.header());
+                out.hops(), out.stop(), out.pointedTo(), out.header(), out.cookies(), out.origin());
     }
 
     /**
@@ -443,7 +463,7 @@ public final class ApiClient {
      * @param url the URL of the hop about to be left, as dialled
      */
     static boolean carriesCredential(Request request, SecretVariables.Resolved resolved, String url) {
-        if (!resolved.secretValues().isEmpty()) {
+        if (!resolved.secretValues().isEmpty() || !resolved.kept().isEmpty()) {
             return true;
         }
         if (request.foreignAuthType != null || (request.authType != AuthType.NONE
@@ -668,10 +688,10 @@ public final class ApiClient {
      * too, never sent (the UI refuses first, in words; this is the floor).
      */
     public ApiResponse send(Request request, Map<String, String> vars) {
-        return exchange(request, SecretVariables.Resolved.plain(vars)).response();
+        return exchange(request, SecretVariables.Resolved.plain(vars), null).response();
     }
 
-    private Outcome follow(Request request, SecretVariables.Resolved resolved) {
+    private Outcome follow(Request request, SecretVariables.Resolved resolved, CookieJar jar) {
         Map<String, String> vars = resolved.vars();
         Credential credential = credential(request, vars);
         if (credential != Credential.PRESENT) {
@@ -682,13 +702,21 @@ public final class ApiClient {
         Stop stop = Stop.NONE;
         String pointedTo = null;
         String header = null;
+        java.util.Set<Map.Entry<String, String>> sent = new java.util.LinkedHashSet<>(); // one cookie over two hops is one
+        boolean ownCookies = request.headers.stream().anyMatch(h -> h != null && h.enabled && h.name != null
+                && Variables.resolve(h.name, vars).trim().equalsIgnoreCase("Cookie"));
         try {
             String url = resolvedUrl(request, vars);
             String method = request.method;
             HttpResponse<java.io.InputStream> response;
             while (true) {
-                HttpRequest wire = build(request, vars, url, method);
+                List<Map.Entry<String, String>> cookies = jar == null || ownCookies ? List.of() : jar.forUrl(url);
+                HttpRequest wire = build(request, vars, url, method, cookies);
+                sent.addAll(cookies);
                 response = client.send(wire, HttpResponse.BodyHandlers.ofInputStream());
+                if (jar != null) {
+                    jar.take(url, response.headers().allValues("set-cookie"));
+                }
                 String to = target(url, response);
                 if (to == null) {
                     break;
@@ -713,7 +741,8 @@ public final class ApiClient {
                 method = next;
             }
             ApiResponse last = read(response, start);
-            return new Outcome(last, hops, stop, pointedTo, header);
+            return new Outcome(last, hops, stop, pointedTo, header, CookieJar.Sent.of(sent),
+                    SecretLedger.originOf(url));
         } catch (InterruptedException cancelled) {
             // a Cancel press interrupts the send worker (the RP is
             // created interruptible) — this is a user verdict, not a
@@ -721,10 +750,12 @@ public final class ApiClient {
             // pool thread
             Thread.currentThread().interrupt();
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return new Outcome(ApiResponse.failure(ms, CANCELLED), hops, Stop.NONE, null, null);
+            return new Outcome(ApiResponse.failure(ms, CANCELLED), hops, Stop.NONE, null, null,
+                    CookieJar.Sent.of(sent), null);
         } catch (Exception ex) {
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return new Outcome(ApiResponse.failure(ms, why(ex)), hops, Stop.NONE, null, null);
+            return new Outcome(ApiResponse.failure(ms, why(ex)), hops, Stop.NONE, null, null,
+                    CookieJar.Sent.of(sent), null);
         }
     }
 
