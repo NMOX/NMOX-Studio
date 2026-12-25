@@ -379,10 +379,12 @@ class VariablesPanelTest {
             int plain = f.rowOf("api_key");
             assertThat(m.getValueAt(token, VariablesTableModel.VALUE)).as("before it is known").isEqualTo(VariablesTableModel.MASK);
             JTable table = f.panel.table();
+            table.setRowSelectionInterval(plain, plain);
             table.editCellAt(plain, VariablesTableModel.VALUE);
             ((JTextComponent) table.getEditorComponent()).setText("half-typ");
             m.noValue(java.util.Set.of("token", "api_key"));
             assertThat(table.isEditing()).as("the answer arrives while somebody types").isTrue();
+            assertThat(table.getSelectedRow()).isEqualTo(plain);
             table.getCellEditor().cancelCellEditing();
             assertThat(m.getValueAt(token, VariablesTableModel.VALUE)).isEqualTo("Not set on this machine");
             assertThat(m.getValueAt(plain, VariablesTableModel.VALUE)).isEqualTo("plain-k");

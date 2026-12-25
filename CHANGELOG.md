@@ -27876,6 +27876,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.21.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.20.0...v3.21.0
 [3.20.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.17.0...v3.18.0

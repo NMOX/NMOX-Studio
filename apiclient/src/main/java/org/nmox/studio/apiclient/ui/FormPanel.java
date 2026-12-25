@@ -108,7 +108,8 @@ final class FormPanel extends JPanel {
                 onChange.run();
             }
         }));
-        JTextArea hint = new JTextArea(Bundle.FormPanel_wholeHint());
+        JTextArea hint = TextDirection.followsReader(new JTextArea(Bundle.FormPanel_wholeHint()));
+        hint.getAccessibleContext().setAccessibleName(Bundle.FormPanel_pathA11y());
         hint.setLineWrap(true);
         hint.setWrapStyleWord(true);
         hint.setEditable(false);

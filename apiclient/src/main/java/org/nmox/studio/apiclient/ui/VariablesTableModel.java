@@ -83,7 +83,7 @@ final class VariablesTableModel extends AbstractTableModel {
     void noValue(java.util.Set<String> names) {
         noValue = names;
         if (!rows.isEmpty()) {
-            fireTableRowsUpdated(0, rows.size() - 1); // not "everything changed": a cell being edited stays open
+            fireTableRowsUpdated(0, rows.size() - 1); // not "everything changed", which drops the selected row
         }
     }
 
