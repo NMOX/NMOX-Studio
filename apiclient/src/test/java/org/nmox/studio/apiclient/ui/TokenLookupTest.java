@@ -20,6 +20,7 @@ import org.nmox.studio.apiclient.api.WorkspaceIO;
 import org.nmox.studio.apiclient.model.ApiModel.AuthType;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
+import org.nmox.studio.core.util.SaveLane;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.nmox.studio.apiclient.ui.SecretWindowFixture.field;
@@ -75,7 +76,7 @@ class TokenLookupTest {
         WorkspaceIO.save(dir, w);
         ApiSecrets.saveToken(dir, r.id, OWN);
         RecordingKeyring.settle();
-        RecordingKeyring.beforeRead = () -> {
+        RecordingKeyring.beforeRead = key -> {
             asked.countDown();
             try {
                 answer.await(30, TimeUnit.SECONDS);
@@ -158,6 +159,49 @@ class TokenLookupTest {
         assertThat(first(window).authToken).isEqualTo("typed-meanwhile-1234");
         assertThat(shown(window)).isEqualTo("typed-meanwhile-1234");
         assertThat(ApiSecrets.readToken(dir, id)).isEqualTo("typed-meanwhile-1234");
+    }
+
+    @Test
+    @DisplayName("a save that lands while an older release's token is being copied leaves the copy there")
+    void aSaveDuringTheAdoption() throws Exception {
+        String id = savedTokenBehindASlowKeychain();
+        RecordingKeyring.beforeRead = null;
+        ApiSecrets.deleteToken(dir, id);
+        ApiSecrets.save(id, "LEGACY-TOKEN-55120");
+        ApiClientTopComponent window = fx.loaded(dir);
+        fx.await("the look-up", () -> ((java.util.Set<?>) field(window, "hydratedAuth")).contains(first(window)));
+        fx.settle(window);
+        java.util.concurrent.atomic.AtomicBoolean saved = new java.util.concurrent.atomic.AtomicBoolean();
+        SaveLane lane = (SaveLane) field(null, "SAVES");
+        RecordingKeyring.beforeRead = key -> {
+            if (key.equals("nmox.api." + id) && saved.compareAndSet(false, true)) {
+                // the older token is being read for the copy. The debounce fires now, while the request still
+                // has no token, and the save lane is slow enough that its push lands after the copy
+                lane.save(() -> {
+                    try {
+                        Thread.sleep(300);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    try {
+                        SecretWindowFixture.call(window, "save");
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+            }
+        };
+
+        fx.send(window);
+        fx.settle(window);
+        RecordingKeyring.beforeRead = null;
+
+        assertThat(saved).as("the save landed in the middle").isTrue();
+        assertThat(fx.seen).containsExactly("/pets | null | Bearer LEGACY-TOKEN-55120");
+        assertThat(ApiSecrets.readToken(dir, id)).as("still there after the save").isEqualTo("LEGACY-TOKEN-55120");
+        assertThat(ApiSecrets.read(id)).isEqualTo("LEGACY-TOKEN-55120");
     }
 
     @Test

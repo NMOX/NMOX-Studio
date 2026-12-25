@@ -2658,11 +2658,6 @@ public final class ApiClientTopComponent extends TopComponent {
         if (old.isEmpty()) {
             return "";
         }
-        if (org.nmox.studio.apiclient.api.ApiSecrets.holdsToken(dir, live.id)) {
-            // the copy is really there (a keychain can drop a save): from
-            // now on this workspace's own slot is the request's token
-            org.nmox.studio.apiclient.api.SecretLedger.settleOlder(dir, List.of(live.id));
-        }
         try {
             SwingUtilities.invokeAndWait(() -> {
                 if (live.authToken == null || live.authToken.isBlank()) {
@@ -2678,6 +2673,17 @@ public final class ApiClientTopComponent extends TopComponent {
             return "";
         } catch (java.lang.reflect.InvocationTargetException broken) {
             return "";
+        }
+        // a save asked for before the request had its token pushes "no
+        // token", which empties the copy: let those finish, and put it back
+        SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
+        if (old.equals(live.authToken) && !org.nmox.studio.apiclient.api.ApiSecrets.holdsToken(dir, live.id)) {
+            org.nmox.studio.apiclient.api.ApiSecrets.saveToken(dir, live.id, old);
+        }
+        if (org.nmox.studio.apiclient.api.ApiSecrets.holdsToken(dir, live.id)) {
+            // the copy is really there (a keychain can drop a save): from
+            // now on this workspace's own slot is the request's token
+            org.nmox.studio.apiclient.api.SecretLedger.settleOlder(dir, List.of(live.id));
         }
         return old;
     }
