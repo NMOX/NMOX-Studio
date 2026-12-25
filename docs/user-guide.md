@@ -1661,9 +1661,39 @@ Each request is sent the way **Send** sends it, with the same questions
 about secrets: if you answer **Don't Send**, the run stops there. The
 Send button reads **Cancel** meanwhile and ends the whole run, and so
 does closing the tab or going to another project. A run sends requests
-that change things too, a DELETE included. It does not carry a value
-from one answer into the next request, and each request leaves a line in
+that change things too, a DELETE included. Each request leaves a line in
 **History**, which keeps the last fifty.
+
+**Log in once.** What a server gives one request, the next can send back,
+in two ways. Both are held in memory only, for the project the window
+shows, and end when you open another project or quit. The **Session** tab
+beside **History** lists them by name and host, without their values;
+**Delete** takes one away, and the context menu clears them all.
+
+- **Cookies** work as in a browser: each goes back to the host, path and
+  subdomains it was set for, and the status line says how many were sent.
+  A login that answers with a redirect arrives logged in. A cookie that
+  came over `https` is not sent over plain `http`, except to this machine.
+  A request with a `Cookie` header of its own sends that instead, and
+  **Keep and send cookies** switches all of it off.
+- **The Keep tab** of a request takes a value out of its answer, for later
+  requests to use as `{{name}}`: a path into a JSON body, such as
+  `data.token` or `items.0.id`, or the name of a header. Put
+  `{{token}}` in the Auth tab of the others, and Run Collection logs in
+  first and uses what it got. Each row reports on the **Tests** tab, and
+  one that finds nothing fails there. An answer of 400 or more keeps
+  nothing. Values belong to the environment they were kept in, and stand
+  before a plain variable of the same name; a secret variable is never
+  replaced. A request that needs one nobody has kept yet is not sent, and
+  the status line names the request that gives it.
+
+A kept value is something a server wrote, so where it may go has limits.
+It goes back to the scheme, host and port that gave it without a
+question. Anywhere else API Studio asks first, once, and names both, with
+**Don't Send** as the default. It cannot stand in the host of a URL or in
+the name of a header, and a request that carries one does not follow a
+redirect to another site. A `.nmoxapi.json` with a Keep row in it opens
+read-only in releases before 3.20.0.
 
 **Sending a form, and files.** On the **Body** tab, switch **Text** to
 **Form** and the body becomes rows, each a piece of text or a file: this

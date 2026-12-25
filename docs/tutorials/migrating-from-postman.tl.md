@@ -85,13 +85,16 @@ lang nito ang nananatili sa `.nmoxapi.json` na maaaring i-commit.
    variable sa isang host, itinatanong ng Studio ng API kung doon nga ito
    nararapat, at tinatandaan ang oo para sa host na iyon.
 
-6. **Tingnan ang tab na Mga Test.** Ang mga nakahandang check ng
-   Postman — ang status code ay N, mas mababa sa N ang response time, may
+6. **Tingnan ang tab na Mga Test.** Ang mga nakahandang check ng Postman
+   — ang status code ay N, mas mababa sa N ang response time, may
    naroong header, naglalaman ng isang string ang body — ay nagiging mga
    hilera roon, at tumatakbo sa bawat pindot ng Ipadala. Walang ibang
-   script na pinapatakbo: walang sandbox ng Postman dito. Sinasabi ng ulat
-   kung ilang check ang naisalin at pinapangalanan ang bawat request na
-   hindi naisalin ang script.
+   script na pinapatakbo: walang sandbox ng Postman dito. Sinasabi ng
+   ulat kung ilang check ang naisalin at pinapangalanan ang bawat
+   request na hindi naisalin ang script. Ang linyang nagtatago ng
+   simpleng halaga mula sa sagot para sa mga susunod na request, gaya ng
+   `pm.environment.set("token", json.token)`, ay nagiging hilera sa tab
+   na **Itago**.
 
 7. **Mag-import ng capture ng browser.** Sa tab na Network ng devtools,
    “Save all as HAR”, saka **Mag-import… ▸ HAR capture…**. Ang iyong
@@ -126,7 +129,7 @@ lang nito ang nananatili sa `.nmoxapi.json` na maaaring i-commit.
 - Tinatanggihan, at sinasabi: body na isang buong file (tumatawid ang form,
   kasama ang mga hanay nitong file);
   OAuth 2.0 at bawat uri ng auth maliban sa Bearer, Basic at API key;
-  anumang script na lampas sa mga nakahandang check. Hindi ini-import ang
+  anumang script na lampas sa mga nakahandang check at mga itinatagong halaga. Hindi ini-import ang
   mga naka-save na halimbawa ng tugon at ang mga paglalarawan, at
   binibilang ang mga ito ng ulat.
 - Inililista ng ulat ng import ang hindi

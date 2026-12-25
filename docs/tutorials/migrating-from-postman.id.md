@@ -75,12 +75,16 @@ Anda, dan `.nmoxapi.json` yang bisa dikomit hanya menyimpan namanya.
    host, Studio API bertanya apakah memang ke sana tempatnya, lalu mengingat
    jawaban ya untuk host itu.
 
-6. **Lihat tab Pengujian.** Pemeriksaan bawaan Postman — kode status adalah N,
-   waktu tanggapan di bawah N, sebuah tajuk ada, badan memuat sebuah string —
-   menjadi baris di sana, dan dijalankan pada setiap pengiriman. Tidak ada skrip
-   lain yang dijalankan: tidak ada sandbox Postman di sini. Laporan mengatakan
-   berapa pemeriksaan yang diterjemahkan dan menyebut setiap permintaan yang
-   skripnya tidak diterjemahkan.
+6. **Lihat tab Pengujian.** Pemeriksaan bawaan Postman — kode status
+   adalah N, waktu tanggapan di bawah N, sebuah tajuk ada, badan memuat
+   sebuah string — menjadi baris di sana, dan dijalankan pada setiap
+   pengiriman. Tidak ada skrip lain yang dijalankan: tidak ada sandbox
+   Postman di sini. Laporan mengatakan berapa pemeriksaan yang
+   diterjemahkan dan menyebut setiap permintaan yang skripnya tidak
+   diterjemahkan. Baris yang menyimpan nilai sederhana dari jawaban
+   untuk permintaan berikutnya, misalnya
+   `pm.environment.set("token", json.token)`, menjadi baris di tab
+   **Simpan**.
 
 7. **Impor tangkapan peramban.** Di tab Network devtools, “Save all as HAR”, lalu
    **Impor… ▸ Tangkapan HAR…**. Hanya lalu lintas XHR/fetch Anda yang diimpor (aset
@@ -110,8 +114,7 @@ Anda, dan `.nmoxapi.json` yang bisa dikomit hanya menyimpan namanya.
   memutuskan sebelum mengomit.
 - Ditolak, dan dikatakan: badan yang berupa satu berkas utuh (formulir
   ikut terbawa, beserta baris berkasnya); OAuth 2.0
-  dan setiap tipe auth selain Bearer, Basic, dan kunci API; skrip apa pun di luar
-  pemeriksaan bawaan. Contoh tanggapan tersimpan dan deskripsi tidak diimpor, dan
+  dan setiap tipe auth selain Bearer, Basic, dan kunci API; skrip apa pun di luar pemeriksaan bawaan dan nilai yang disimpan. Contoh tanggapan tersimpan dan deskripsi tidak diimpor, dan
   laporan menghitungnya.
 - Laporan impor mendaftar apa yang tidak
   menyeberang, dan tetap ada sampai Anda menutupnya.

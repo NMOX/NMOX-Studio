@@ -83,13 +83,16 @@ le `.nmoxapi.json` versionnable ne garde que son nom.
    un hôte, Studio d’API demande si c’est bien sa destination, et retient un
    oui pour cet hôte.
 
-6. **Regardez l’onglet Tests.** Les vérifications prédéfinies de
-   Postman — le code de statut vaut N, le temps de réponse est inférieur
-   à N, un en-tête est présent, le corps contient une chaîne — y
-   deviennent des lignes et s’exécutent à chaque envoi. Aucun autre script
-   n’est exécuté : il n’y a pas de bac à sable Postman ici. Le rapport dit
-   combien de vérifications ont été traduites et nomme chaque requête dont
-   le script ne l’a pas été.
+6. **Regardez l’onglet Tests.** Les vérifications prédéfinies de Postman
+   — le code de statut vaut N, le temps de réponse est inférieur à N, un
+   en-tête est présent, le corps contient une chaîne — y deviennent des
+   lignes et s’exécutent à chaque envoi. Aucun autre script n’est
+   exécuté : il n’y a pas de bac à sable Postman ici. Le rapport dit
+   combien de vérifications ont été traduites et nomme chaque requête
+   dont le script ne l’a pas été. Une ligne qui garde une valeur simple
+   de la réponse pour les requêtes suivantes, comme
+   `pm.environment.set("token", json.token)`, devient une ligne de
+   l’onglet **Conserver**.
 
 7. **Importez une capture du navigateur.** Dans l’onglet Network des outils
    de développement, « Save all as HAR », puis **Importer… ▸ Capture HAR…**.
@@ -123,7 +126,7 @@ le `.nmoxapi.json` versionnable ne garde que son nom.
 - Refusé, et dit : un corps qui est un fichier entier (un formulaire
   passe, avec ses lignes de fichier) ;
   OAuth 2.0 et tout type d’authentification autre que Bearer, Basic et clé
-  d’API ; tout script au-delà des vérifications prédéfinies. Les exemples
+  d’API ; tout script au-delà des vérifications prédéfinies et des valeurs conservées. Les exemples
   de réponse enregistrés et les descriptions ne sont pas importés, et le
   rapport les compte.
 - Le rapport d’import liste ce qui n’est

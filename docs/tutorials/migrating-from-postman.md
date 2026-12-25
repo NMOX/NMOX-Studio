@@ -82,7 +82,9 @@ variable: its value goes to your OS keychain, and the committable
    contains a string — become rows there, and run on every Send. No
    other script is run: there is no Postman sandbox here. The report
    says how many checks were translated and names each request whose
-   script was not.
+   script was not. A line that keeps a plain value of the answer for
+   later requests, such as `pm.environment.set("token", json.token)`,
+   becomes a row on the **Keep** tab.
 
 7. **Import a browser capture.** In devtools' Network tab, "Save all
    as HAR", then **Import… ▸ HAR capture…**. Only your XHR/fetch
@@ -114,7 +116,7 @@ variable: its value goes to your OS keychain, and the committable
 - Refused, and said: a body that is one whole file (a form
   crosses, with its file rows); OAuth 2.0 and
   every auth type except Bearer, Basic and API key; any script beyond
-  the stock checks. Saved response examples and descriptions do not
-  import, and the report counts them.
+  the stock checks and plain kept values. Saved response examples and
+  descriptions do not import, and the report counts them.
 - The import report lists what did not
   cross, and it stays until you close it.

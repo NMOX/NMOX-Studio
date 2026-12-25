@@ -73,12 +73,15 @@ bí mật: giá trị của nó vào chùm khóa của hệ thống, và `.nmoxa
    gửi biến bí mật đến một máy chủ, Studio API hỏi xem đó có đúng là nơi dành
    cho nó không, và ghi nhớ câu trả lời đồng ý cho máy chủ đó.
 
-6. **Nhìn thẻ Kiểm thử.** Các phép kiểm tra có sẵn của Postman — mã trạng
-   thái là N, thời gian phản hồi dưới N, có một tiêu đề, nội dung chứa một
-   chuỗi — trở thành các hàng ở đó, và chạy mỗi lần bạn nhấn Gửi. Không script
-   nào khác được chạy: ở đây không có sandbox của Postman. Báo cáo cho biết
-   bao nhiêu phép kiểm tra đã được chuyển và gọi tên từng yêu cầu có script
-   không được chuyển.
+6. **Nhìn thẻ Kiểm thử.** Các phép kiểm tra có sẵn của Postman — mã
+   trạng thái là N, thời gian phản hồi dưới N, có một tiêu đề, nội dung
+   chứa một chuỗi — trở thành các hàng ở đó, và chạy mỗi lần bạn nhấn
+   Gửi. Không script nào khác được chạy: ở đây không có sandbox của
+   Postman. Báo cáo cho biết bao nhiêu phép kiểm tra đã được chuyển và
+   gọi tên từng yêu cầu có script không được chuyển. Một dòng giữ một
+   giá trị đơn giản từ câu trả lời cho các yêu cầu sau, chẳng hạn
+   `pm.environment.set("token", json.token)`, trở thành một hàng ở thẻ
+   **Giữ**.
 
 7. **Nhập một bản ghi từ trình duyệt.** Ở thẻ Network của devtools, chọn
    “Save all as HAR”, rồi **Nhập… ▸ Bản ghi HAR…**. Chỉ lưu lượng XHR/fetch của
@@ -108,7 +111,7 @@ bí mật: giá trị của nó vào chùm khóa của hệ thống, và `.nmoxa
   quyết định trước khi đưa vào kho.
 - Bị từ chối, và được nói rõ: nội dung là nguyên một tệp (biểu mẫu thì
   sang được, kèm các dòng tệp); OAuth 2.0 và mọi loại xác thực trừ Bearer, Basic và API key; mọi script
-  ngoài các phép kiểm tra có sẵn. Ví dụ phản hồi đã lưu và mô tả không được
+  ngoài các phép kiểm tra có sẵn và các giá trị được giữ. Ví dụ phản hồi đã lưu và mô tả không được
   nhập, và báo cáo đếm chúng.
 - Báo cáo nhập liệt kê những gì không sang
   được, và nó ở đó cho tới khi bạn đóng.
