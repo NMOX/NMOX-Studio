@@ -392,6 +392,8 @@ class FoldersAboveTest {
         assertThat(text).startsWith("<html>").contains("&lt;b&gt;mine").contains("&lt;img src=x&gt;").contains("pom.xml")
                 .doesNotContain("<img");
         assertThat(text).contains(many);
+        assertThat(text).as("a path that begins with / keeps it in front in Hebrew and Arabic")
+                .contains("<code>\u200E" + new File("/w").getPath() + "</code>");
         assertThat(java.util.Arrays.stream(text.split("<br>")).mapToInt(String::length).max().orElseThrow())
                 .as("names wrap: the dialog has no scroll bar to the right").isLessThan(130);
     }

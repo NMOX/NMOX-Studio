@@ -671,7 +671,7 @@ public final class WorkspaceTrust {
     static String aboveText(File dir, List<Above> above) {
         StringBuilder lines = new StringBuilder();
         for (Above one : above) {
-            lines.append("<code>").append(PlainText.escape(one.folder().getPath())).append("</code><br>");
+            lines.append("<code>").append(leftToRight(one.folder().getPath())).append("</code><br>");
             int width = 0;
             for (int i = 0; i < one.names().size(); i++) {
                 String name = shownNames(one.names().subList(i, i + 1)) + (i + 1 < one.names().size() ? ", " : "");
@@ -679,16 +679,25 @@ public final class WorkspaceTrust {
                     lines.append(width == 0 ? "" : "<br>").append("&nbsp;&nbsp;&nbsp;&nbsp;");
                     width = 0;
                 }
-                lines.append(PlainText.escape(name));
+                lines.append(leftToRight(name));
                 width += name.length();
             }
             lines.append("<br>");
         }
-        return Bundle.WorkspaceTrust_messageAbove(PlainText.escape(dir.getAbsolutePath()), lines);
+        return Bundle.WorkspaceTrust_messageAbove(leftToRight(dir.getAbsolutePath()), lines);
+    }
+
+    /**
+     * A path or a file's name for a dialog in any language: plain
+     * characters, begun with a mark that holds its first one in place. In
+     * Hebrew and Arabic {@code /Users} was drawn {@code Users/}.
+     */
+    private static String leftToRight(String name) {
+        return "\u200E" + PlainText.escape(name);
     }
 
     /** About how many characters of names stand on one line of the question. */
-    private static final int NAMES_WIDTH = 64;
+    private static final int NAMES_WIDTH = 52;
 
     /** Names as a person reads them. */
     private static String shownNames(List<String> names) {
