@@ -180,7 +180,8 @@ public final class HttpFileCodec {
         sb.append("# ").append(c.name).append('\n');
         sb.append("# Exported by NMOX Studio API Studio — {{variables}} resolve\n");
         sb.append("# against your environment/@variables.\n");
-        for (ApiModel.Request r : c.requests) {
+        for (ApiModel.Request request : c.requests) {
+            ApiModel.Request r = OAuth.asSent(request);
             // a multi-line name would smear into the request block; the
             // separator line carries exactly one line of name
             sb.append("\n### ").append(r.name == null ? ""
@@ -191,6 +192,10 @@ public final class HttpFileCodec {
             } else if (r.authType == AuthType.BASIC) {
                 sb.append("# Auth not exported (OS keychain): re-add "
                         + "'Authorization: Basic <user:password base64>'\n");
+            }
+            if (OAuth.opensBrowser(request)) {
+                sb.append("# OAuth 2: {{oauth.…}} below comes from signing in in a browser at ")
+                        .append(request.signIn.address.replaceAll("\\s+", " ").trim()).append('\n');
             }
             sb.append(r.method).append(' ').append(urlWithParams(r)).append('\n');
             boolean form = FormBody.used(r);

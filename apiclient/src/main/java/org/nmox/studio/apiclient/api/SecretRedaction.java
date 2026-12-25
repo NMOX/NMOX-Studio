@@ -402,7 +402,7 @@ public final class SecretRedaction {
             }
         }
         if (uses(request.body, names)) {
-            add.accept(Variables.resolve(request.body, vars), request.body);
+            add.accept(ApiClient.text(request, vars), request.body);
         }
         for (org.nmox.studio.apiclient.model.ApiModel.Part p : request.form) {
             if (uses(p.name, names)) {

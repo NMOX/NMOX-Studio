@@ -15,6 +15,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.AbstractTableModel;
 import org.nmox.studio.apiclient.api.FormFiles;
+import org.nmox.studio.apiclient.api.OAuth;
 import org.nmox.studio.apiclient.model.ApiModel.Part;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.core.util.PlainTables;
@@ -22,8 +23,8 @@ import org.nmox.studio.core.util.TextDirection;
 import org.openide.util.NbBundle.Messages;
 
 /**
- * The Body tab: the text editor, the rows of a form, or one file. The choice
- * is the request's own, and changing it loses none of them.
+ * The Body tab: the text editor, the rows of a form, one file, or the fields
+ * of a request for an OAuth 2 token. The choice is the request's own, and changing it loses none of them.
  *
  * <p>Choosing a file writes its PATH into the request, from the project's
  * folder when the file is inside it, so it means the same file on a
@@ -37,6 +38,7 @@ import org.openide.util.NbBundle.Messages;
     "FormPanel_choose=Choose File…",
     "FormPanel_chooseTitle=Choose a File to Send",
     "FormPanel_file=File",
+    "FormPanel_signIn=OAuth 2",
     "FormPanel_pathA11y=The file that is the body",
     "FormPanel_wholeHint=The file goes as it is: a {{variable}} in it or in its path is not filled in. Its name decides the Content-Type, unless the Headers tab has one."
 })
@@ -45,13 +47,18 @@ final class FormPanel extends JPanel {
     private static final String TEXT = "text";
     private static final String FORM = "form";
     private static final String FILE = "file";
-    private static final List<String> KINDS = List.of(TEXT, FORM, FILE);
+    private static final String SIGN_IN = "sign-in";
+    private static final List<String> KINDS = List.of(TEXT, FORM, FILE, SIGN_IN);
+    /** What a new sign-in keeps its token as. */
+    static final String TOKEN = "access_token";
 
     final JComboBox<String> kind =
-            new JComboBox<>(new String[]{Bundle.FormPanel_text(), Bundle.FormPanel_form(), Bundle.FormPanel_file()});
+            new JComboBox<>(new String[]{Bundle.FormPanel_text(), Bundle.FormPanel_form(), Bundle.FormPanel_file(),
+                Bundle.FormPanel_signIn()});
     final JTable table = PlainTables.disableHtml(new JTable());
     /** The path of the file that is the whole body. */
     final JTextField path = TextDirection.keepLeftToRight(new JTextField());
+    final SignInPanel signIn;
     final JButton choose = new JButton(Bundle.FormPanel_choose());
     /** EDT. Asks for a file; null is a Cancel. A field so that a test can answer. */
     Supplier<File> chooser;
@@ -65,9 +72,12 @@ final class FormPanel extends JPanel {
     /**
      * @param text the text body's editor
      * @param dir the workspace's folder
+     * @param secrets the names of the environment's secret variables
      * @param onChange after every edit of the request
+     * @param onSignIn after the request became one that signs in: its method and its Keep rows may be new too
      */
-    FormPanel(JScrollPane text, Supplier<File> dir, Runnable onChange) {
+    FormPanel(JScrollPane text, Supplier<File> dir, Supplier<List<String>> secrets, Runnable onChange,
+            java.util.function.Consumer<Request> onSignIn) {
         super(new BorderLayout());
         this.dir = dir;
         this.onChange = onChange;
@@ -76,6 +86,7 @@ final class FormPanel extends JPanel {
                 .setFilesOnly(true)
                 .setDefaultWorkingDirectory(dir.get())
                 .showOpenDialog();
+        this.signIn = new SignInPanel(secrets, onChange);
         kind.getAccessibleContext().setAccessibleName(Bundle.FormPanel_kindA11y());
         table.getAccessibleContext().setAccessibleName(Bundle.FormPanel_a11y());
         table.putClientProperty("terminateEditOnFocusLost", true);
@@ -86,13 +97,23 @@ final class FormPanel extends JPanel {
         body.add(text, TEXT);
         body.add(new JScrollPane(table), FORM);
         body.add(filePanel(), FILE);
+        JScrollPane fields = new JScrollPane(signIn);
+        fields.setBorder(null);
+        body.add(fields, SIGN_IN);
         add(body, BorderLayout.CENTER);
         kind.addActionListener(e -> {
             String now = KINDS.get(kind.getSelectedIndex());
             if (request != null && !now.equals(kindOf(request))) {
                 request.sendsForm = now.equals(FORM);
                 request.sendsFile = now.equals(FILE);
+                request.signsIn = now.equals(SIGN_IN);
+                if (request.signsIn) {
+                    OAuth.begin(request, TOKEN);
+                }
                 onChange.run();
+                if (request.signsIn) {
+                    onSignIn.accept(request);
+                }
             }
             shown(now);
         });
@@ -110,13 +131,7 @@ final class FormPanel extends JPanel {
         }));
         JTextArea hint = TextDirection.followsReader(new JTextArea(Bundle.FormPanel_wholeHint()));
         hint.getAccessibleContext().setAccessibleName(Bundle.FormPanel_pathA11y());
-        hint.setLineWrap(true);
-        hint.setWrapStyleWord(true);
-        hint.setEditable(false);
-        hint.setFocusable(false);
-        hint.setOpaque(false);
-        hint.setFont(javax.swing.UIManager.getFont("Label.font"));
-        hint.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
+        asHint(hint);
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 8, 8, 8));
         panel.add(path, BorderLayout.NORTH);
@@ -124,17 +139,29 @@ final class FormPanel extends JPanel {
         return panel;
     }
 
-    private static String kindOf(Request r) {
-        return r.sendsForm ? FORM : r.sendsFile ? FILE : TEXT;
+    /** A sentence under the fields: read, not edited, and no stop for the keyboard. */
+    static void asHint(JTextArea hint) {
+        hint.setLineWrap(true);
+        hint.setWrapStyleWord(true);
+        hint.setEditable(false);
+        hint.setFocusable(false);
+        hint.setOpaque(false);
+        hint.setFont(javax.swing.UIManager.getFont("Label.font"));
+        hint.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
     }
 
-    /** EDT. What this request has, and which of the three it sends. */
+    private static String kindOf(Request r) {
+        return r.sendsForm ? FORM : r.sendsFile ? FILE : r.signsIn ? SIGN_IN : TEXT;
+    }
+
+    /** EDT. What this request has, and which of them it sends. */
     void show(Request r) {
         request = null; // what the combo says next is the request's word, not an edit
         table.setModel(new Rows(r.form, onChange));
         table.getColumnModel().getColumn(0).setMaxWidth(60);
         table.getColumnModel().getColumn(Rows.FILE).setMaxWidth(80);
         path.setText(r.bodyFile.value);
+        signIn.show(r.signIn);
         kind.setSelectedIndex(KINDS.indexOf(kindOf(r)));
         shown(kindOf(r));
         request = r;
@@ -142,7 +169,7 @@ final class FormPanel extends JPanel {
 
     private void shown(String what) {
         cards.show(body, what);
-        choose.setVisible(!what.equals(TEXT));
+        choose.setVisible(what.equals(FORM) || what.equals(FILE));
     }
 
     /**

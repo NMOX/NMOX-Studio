@@ -36,6 +36,21 @@ public final class Variables {
         return out.toString();
     }
 
+    /** {@link #resolve} with each VALUE encoded as it is filled in: the text round it is encoded already. */
+    public static String resolveEncoded(String text, Map<String, String> vars,
+            java.util.function.UnaryOperator<String> encode) {
+        if (text == null || vars == null) {
+            return text == null ? "" : text;
+        }
+        java.util.Map<String, String> encoded = new java.util.HashMap<>();
+        for (String name : referenced(text)) {
+            if (vars.get(name) != null) {
+                encoded.put(name, encode.apply(vars.get(name)));
+            }
+        }
+        return resolve(text, encoded);
+    }
+
     /**
      * {@code encode} applied to everything in {@code text} but its
      * {@code {{name}}} references, which stay as written. For text that is

@@ -21,6 +21,7 @@ import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 import org.nmox.studio.apiclient.api.CookieJar;
 import org.nmox.studio.apiclient.api.KeptValues;
+import org.nmox.studio.apiclient.api.OAuth;
 import org.nmox.studio.core.util.Clocks;
 import org.nmox.studio.core.util.PlainTables;
 import org.nmox.studio.core.util.Popups;
@@ -50,6 +51,7 @@ final class SessionPanel extends JPanel {
 
     private CookieJar jar = new CookieJar();
     private KeptValues kept = new KeptValues();
+    private java.util.Set<OAuth.Ask> signIns = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private File project;
     private final DefaultListModel<Object> model = new DefaultListModel<>();
     final JList<Object> list = new JList<>(model);
@@ -99,6 +101,7 @@ final class SessionPanel extends JPanel {
         clear.addActionListener(e -> {
             jar.clear();
             kept.clear();
+            signIns.clear();
             refresh();
         });
         menu.add(clear);
@@ -130,12 +133,18 @@ final class SessionPanel extends JPanel {
         return kept;
     }
 
+    /** The sign-ins somebody said yes to, for this project until it closes. */
+    java.util.Set<OAuth.Ask> signIns() {
+        return signIns;
+    }
+
     /** The window shows this project: another one's session is not its own. */
     void aim(File dir) {
         if (!Objects.equals(project, dir)) {
             project = dir;
             jar = new CookieJar();
             kept = new KeptValues();
+            signIns = java.util.concurrent.ConcurrentHashMap.newKeySet();
         }
         refresh();
     }

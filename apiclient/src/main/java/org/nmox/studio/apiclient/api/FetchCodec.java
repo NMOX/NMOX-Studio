@@ -23,7 +23,8 @@ public final class FetchCodec {
     }
 
     /** The fetch() call a client file would make for this request. */
-    public static String render(ApiModel.Request r, Map<String, String> vars) {
+    public static String render(ApiModel.Request request, Map<String, String> vars) {
+        ApiModel.Request r = OAuth.asSent(request);
         boolean rows = FormBody.used(r) && ApiClient.sendsBody(r.method);
         StringBuilder sb = new StringBuilder(rows ? form(r, vars) : "").append("const response = await fetch(");
         sb.append(js(ApiClient.appendParamsForCopy(
@@ -72,7 +73,7 @@ public final class FetchCodec {
             sb.append("  body: fileInput.files[0], // ").append(comment(r.bodyFile.value)).append('\n');
         }
         if (bodied) {
-            sb.append("  body: ").append(js(Variables.resolve(r.body, vars)))
+            sb.append("  body: ").append(js(ApiClient.text(r, vars)))
                     .append(",\n");
         }
         return sb.append("});\n").toString();
