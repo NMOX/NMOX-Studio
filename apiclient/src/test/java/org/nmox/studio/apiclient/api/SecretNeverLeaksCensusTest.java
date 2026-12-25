@@ -379,6 +379,12 @@ class SecretNeverLeaksCensusTest {
         row("ui/SecretHosts.originNow(" + M + "api/SecretVariables$Snapshot;" + REQUEST + ")" + STRING,
                 "api/ApiClient.resolvedUrl", 1,
                 "a token's home: the URL with a stand-in letter for every secret, reduced to its origin");
+        String lineBreak = "ui/SecretHosts.withALineBreak(" + STRING + RESOLVED + "Z)Ljava/util/List;";
+        row(lineBreak, "api/SecretVariables$Resolved.vars", 1,
+                "resolves one header's text to ask whether it has a line break in it; the text is dropped");
+        row(lineBreak, "api/SecretVariables$Resolved.secretValues", 1,
+                "asks of each secret in it whether the break is its own: the refusal names the VARIABLE"
+                + " (SecretQuestionShapeTest)");
         row("ui/SecretHosts.schemeRefusal()" + STRING, "api/ApiClient.resolvedUrl", 1,
                 "the URL with a stand-in letter for every secret, before anything is read: its scheme's own text"
                 + " (ws, ftp) is what the refusal quotes");

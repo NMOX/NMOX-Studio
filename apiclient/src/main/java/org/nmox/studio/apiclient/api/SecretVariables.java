@@ -144,15 +144,23 @@ public final class SecretVariables {
     }
 
     /**
-     * The secrets a request names, in the order met. EVERY place a
-     * {@code {{name}}} can be typed is read, switched-off rows and a body
-     * the method would not send included: what is sent is decided in
-     * {@link ApiClient#build}, and a list kept in step with it by hand
-     * would one day leave a secret unresolved and on the wire as
-     * {@code {{name}}}. The Auth field is read only while auth is on,
-     * because its text is not on screen otherwise.
+     * The secrets a SEND of this request puts on the wire, in the order they
+     * stand in it: its URL, the rows that are switched on, the body when
+     * this method sends one, and the Auth field when an Auth type uses it.
+     * A row that is switched off costs no keychain read and no question
+     * (each of those can be a system prompt).
      */
     public static List<String> named(Request request, Set<String> secrets) {
+        if (request == null || secrets == null || secrets.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Set<String> names = new LinkedHashSet<>(places(request, secrets).keySet());
+        names.addAll(inHeaderNames(request, secrets));
+        return new ArrayList<>(names);
+    }
+
+    /** Every secret the request's text names, on the wire or not: what a copy of it leaves as {@code {{name}}}. */
+    public static List<String> mentioned(Request request, Set<String> secrets) {
         List<String> names = new ArrayList<>();
         if (request == null || secrets == null || secrets.isEmpty()) {
             return names;

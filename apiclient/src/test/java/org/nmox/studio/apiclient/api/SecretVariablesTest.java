@@ -295,8 +295,8 @@ class SecretVariablesTest {
     }
 
     @Test
-    @DisplayName("every place a {{name}} can be typed is read: url, params, headers, body, and Auth while it is on")
-    void namedReadsEveryField() {
+    @DisplayName("what a send puts on the wire is read, and nothing else: a switched-off row, a GET's body and an unused Auth field cost no keychain read; a copy still knows of all of them")
+    void namedIsWhatIsSent() {
         Set<String> secrets = Set.of("u", "pn", "pv", "hn", "hv", "b", "a", "off");
         Request r = get("https://{{u}}/");
         r.params.add(new Pair("{{pn}}", "{{pv}}"));
@@ -304,13 +304,19 @@ class SecretVariablesTest {
         disabled.enabled = false;
         r.headers.add(new Pair("{{hn}}", "{{hv}}"));
         r.headers.add(disabled);
+        r.params.add(new Pair("off2", "{{off}}"));
+        r.params.get(1).enabled = false;
         r.body = "{\"k\":\"{{b}}\"}";
         r.authToken = "{{a}}";
 
-        assertThat(SecretVariables.named(r, secrets)).as("Auth is off: its text is not on screen")
-                .containsExactly("u", "pn", "pv", "hn", "hv", "off", "b");
+        assertThat(SecretVariables.named(r, secrets)).as("a GET sends no body, and Auth is off")
+                .containsExactlyInAnyOrder("u", "pn", "pv", "hn", "hv");
+        r.method = "POST";
+        assertThat(SecretVariables.named(r, secrets)).containsExactlyInAnyOrder("u", "pn", "pv", "hn", "hv", "b");
         r.authType = AuthType.BEARER;
-        assertThat(SecretVariables.named(r, secrets)).containsExactly("u", "pn", "pv", "hn", "hv", "off", "b", "a");
+        assertThat(SecretVariables.named(r, secrets)).containsExactlyInAnyOrder("u", "pn", "pv", "hn", "hv", "b", "a");
+        assertThat(SecretVariables.mentioned(r, secrets))
+                .containsExactlyInAnyOrder("u", "pn", "pv", "hn", "hv", "off", "b", "a");
         assertThat(SecretVariables.named(r, Set.of())).isEmpty();
         assertThat(SecretVariables.named(null, secrets)).isEmpty();
     }

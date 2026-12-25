@@ -288,7 +288,7 @@ class KeychainGaveNothingWindowTest {
         assertThat(StoredSecrets.hosts(dir, onDisk.id, "api_key")).containsExactly(fx.host());
         assertThat(WorkspaceIO.load(dir).environments.get(0).secrets).containsExactly("api_key");
         assertThat(strip(window)).isEqualTo("Nothing was changed: this machine’s keychain gave no value for {{api_key}},"
-                + " so it could not be renamed. Unlock the keychain, or allow the access, and try again.");
+                + " which this rename needs. Unlock the keychain, or allow the access, and try again.");
 
         // unlocked: the same edit goes through, and the history with it
         edit(window, row -> row.name = "renamed_key");

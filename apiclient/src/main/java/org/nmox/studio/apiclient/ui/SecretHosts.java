@@ -259,6 +259,47 @@ final class SecretHosts {
     }
 
     /**
+     * A value with a line break in it cannot go in a header, and what the
+     * JDK says about it ({@code invalid header value}) does not say which
+     * value, or what is wrong with it. A pasted key often ends in one. A
+     * Bearer token's own ends are trimmed, and Basic is sent as base64,
+     * which carries anything.
+     */
+    String lineBreakRefusal(SecretVariables.Resolved resolved) {
+        Set<String> broken = new java.util.LinkedHashSet<>();
+        for (org.nmox.studio.apiclient.model.ApiModel.Pair h : request.headers) {
+            if (h != null && h.enabled && h.name != null && !h.name.isBlank()) {
+                broken.addAll(withALineBreak(h.value, resolved, false));
+            }
+        }
+        if (request.authType == org.nmox.studio.apiclient.model.ApiModel.AuthType.BEARER && request.authToken != null) {
+            if (hasLineBreak(request.authToken.trim())) {
+                return Bundle.ApiClientTopComponent_tokenLineBreak();
+            }
+            broken.addAll(withALineBreak(request.authToken, resolved, true));
+        }
+        return broken.isEmpty() ? null
+                : Bundle.ApiClientTopComponent_secretLineBreak(SecretVariables.braced(List.copyOf(broken)));
+    }
+
+    private List<String> withALineBreak(String text, SecretVariables.Resolved resolved, boolean trimmed) {
+        String wire = org.nmox.studio.apiclient.api.Variables.resolve(text == null ? "" : text, resolved.vars());
+        List<String> names = new ArrayList<>();
+        if (hasLineBreak(trimmed ? wire.trim() : wire)) {
+            for (String name : org.nmox.studio.apiclient.api.Variables.referenced(text)) {
+                if (hasLineBreak(resolved.secretValues().get(name))) {
+                    names.add(name);
+                }
+            }
+        }
+        return names;
+    }
+
+    private static boolean hasLineBreak(String text) {
+        return text != null && (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0);
+    }
+
+    /**
      * After the keychain was read, with the URL as it will be dialled. It
      * must come to the origin that was asked about, and a VALUE can still
      * keep it from that, in two ways, each said as what it is and neither
@@ -456,6 +497,14 @@ final class SecretHosts {
      * about this origin, why this is asked, and what a yes is remembered
      * for. Don't Send is the answer that changes nothing.
      */
+    /** The five newest places of a list, and how many more there are: thirty-two of them hid what was asked. */
+    private static String atMostFive(java.util.Collection<String> places) {
+        List<String> all = List.copyOf(places);
+        int more = all.size() - 5;
+        return more <= 0 ? String.join(", ", all)
+                : Bundle.ApiClientTopComponent_secretHostMore(String.join(", ", all.subList(more, all.size())), more);
+    }
+
     static String question(Ask ask) {
         StringBuilder text = new StringBuilder(Bundle.ApiClientTopComponent_secretHostAsk(ask.host()))
                 .append("\n\n");
@@ -465,7 +514,7 @@ final class SecretHosts {
             text.append(!line.before().isEmpty()
                     ? Bundle.ApiClientTopComponent_secretHostLinePlace(braced, places(line.before()), now)
                     : line.been().isEmpty() ? Bundle.ApiClientTopComponent_secretHostLineFirst(braced, now)
-                    : Bundle.ApiClientTopComponent_secretHostLineBefore(braced, String.join(", ", line.been()), now))
+                    : Bundle.ApiClientTopComponent_secretHostLineBefore(braced, atMostFive(line.been()), now))
                     .append('\n');
         });
         Token token = ask.token();
@@ -473,7 +522,7 @@ final class SecretHosts {
             List<String> elsewhere = token.elsewhere(ask.host());
             text.append(token.older() ? Bundle.ApiClientTopComponent_secretHostTokenOlder(ask.host())
                     : !token.been().isEmpty()
-                    ? Bundle.ApiClientTopComponent_secretHostTokenBefore(String.join(", ", token.been()))
+                    ? Bundle.ApiClientTopComponent_secretHostTokenBefore(atMostFive(token.been()))
                     : elsewhere.isEmpty() ? Bundle.ApiClientTopComponent_secretHostTokenFirst()
                     : Bundle.ApiClientTopComponent_secretHostTokenHome(token.home()))
                     .append('\n');
@@ -496,7 +545,7 @@ final class SecretHosts {
             }
             if (!elsewhere.isEmpty()) {
                 text.append(' ').append(Bundle.ApiClientTopComponent_secretHostYesPairs(
-                        String.join(", ", elsewhere), ask.host()));
+                        atMostFive(elsewhere), ask.host()));
             }
         }
         return text.toString();

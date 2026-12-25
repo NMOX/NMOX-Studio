@@ -311,6 +311,8 @@ public final class ApiClient {
         CLEARTEXT,
         /** {@link #MAX_HOPS} were followed already. */
         TOO_MANY,
+        /** It pointed at something that cannot be read as an address at all: malformed, with no host, or absurdly long. */
+        UNREADABLE,
         /** It pointed at something that is not an http or https address ({@code file:}, {@code javascript:}, {@code ws:}). */
         SCHEME
     }
@@ -522,7 +524,7 @@ public final class ApiClient {
         try {
             return URI.create(askedUrl.trim()).resolve(location.trim()).toString();
         } catch (IllegalArgumentException malformed) {
-            return null;
+            return location.trim(); // as sent: not dialable, and said to be so
         }
     }
 
@@ -648,10 +650,8 @@ public final class ApiClient {
                     break;
                 }
                 if (!dialable(to)) {
-                    if (otherScheme(to)) {
-                        stop = Stop.SCHEME;
-                        pointedTo = to;
-                    }
+                    stop = otherScheme(to) ? Stop.SCHEME : Stop.UNREADABLE;
+                    pointedTo = to;
                     break; // nowhere this client goes: the redirect is the answer
                 }
                 String next = methodAfter(response.statusCode(), method);

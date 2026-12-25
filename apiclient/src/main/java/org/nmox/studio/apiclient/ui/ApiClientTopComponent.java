@@ -268,7 +268,9 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretHostYesWorkspaceOlder=It also covers the tokens an earlier version saved for this folder’s requests, the first time each is sent.",
     // {0} is a list of places like https://api.example.com:443, {1} is where this request goes
     "ApiClientTopComponent_secretHostYesPairs=The saved tokens of this folder that were typed for {0}, or have been sent there, may then also go to {1} without another question.",
-    "ApiClientTopComponent_secretHostSend=Send to {0}",
+    "ApiClientTopComponent_secretHostSend=Send",
+    // {0} is a list of places, {1} how many are not in it
+    "ApiClientTopComponent_secretHostMore={0} and {1,number,0} more",
     "ApiClientTopComponent_secretHostDont=Don’t Send",
     "ApiClientTopComponent_secretHostRefused=Not sent — you chose not to send {0} to {1}.",
     // {0} is where the request goes: https://api.example.com:443
@@ -283,6 +285,9 @@ import org.openide.windows.TopComponent;
     // {0} is what the URL starts with: ws:// or ftp://
     "ApiClientTopComponent_schemeRefused=Not sent — API Studio sends http and https requests, and this URL starts with {0}. If the scheme was left out, start the URL with http:// or https://.",
     "ApiClientTopComponent_olderTokenNote=<html><small>A token saved by an earlier version of NMOX Studio will be used. You are asked before such a token first goes to a host.</small></html>",
+    // {0} is the variables as typed in a request: '{{'api_key'}}'
+    "ApiClientTopComponent_secretLineBreak=Not sent — the value of {0} has a line break in it, and a request header cannot carry one. Set it again in Variables…, without the line break.",
+    "ApiClientTopComponent_tokenLineBreak=Not sent — this request’s saved token or password has a line break in it, and a request header cannot carry one. Type it again on the Auth tab, without the line break.",
     "ApiClientTopComponent_tokenNotGivenNote=<html><small>This request has a saved token or password, and the keychain did not give it. Unlock the keychain, or allow the access, and press Send; or type it again.</small></html>",
     "ApiClientTopComponent_tokenNotGiven=Not sent — this request has a saved token or password, and this machine’s keychain did not give it. Unlock the keychain, or allow the access, and press Send again; or type it again on the Auth tab.",
     // {0} is the workspace file's name
@@ -300,6 +305,7 @@ import org.openide.windows.TopComponent;
     // {2} is the limit, a number
     "ApiClientTopComponent_redirectTooMany={0} — not followed. Redirects followed already: {2,number,0}, which is the limit. The server pointed on to {1}.",
     "ApiClientTopComponent_redirectScheme={0} — not followed. The server pointed to {1}, which is not an http or https address.",
+    "ApiClientTopComponent_redirectUnreadable={0} — not followed. The server pointed to {1}, which cannot be read as an address.",
     // {0} is how many redirects were followed before the response shown
     "ApiClientTopComponent_redirectsFollowed=Redirects followed: {0,number,0}.",
     "ApiClientTopComponent_explainSecretTitle=Explain a response to a request that used a secret",
@@ -326,7 +332,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretsStoredAnyway=The values set in this edit are in this machine’s keychain: {0}.",
     "ApiClientTopComponent_secretsKeychainFailed=The change to the secret variables could not be stored on this machine, so it was not applied and the file was not written.",
     // {0} is the variables as typed in a request: '{{'api_key'}}'
-    "ApiClientTopComponent_secretsNotGiven=Nothing was changed: this machine’s keychain gave no value for {0}, so it could not be renamed. Unlock the keychain, or allow the access, and try again.",
+    "ApiClientTopComponent_secretsNotGiven=Nothing was changed: this machine’s keychain gave no value for {0}, which this rename needs. Unlock the keychain, or allow the access, and try again.",
     "ApiClientTopComponent_variablesStale=These edits were not applied: the workspace was reloaded while the dialog was open. Open Variables… again.",
     "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
     "ApiClientTopComponent_plainCredentialsDetail=Click to open Variables… and tick Secret to move a value to this machine’s keychain: {0}.",
@@ -751,7 +757,7 @@ public final class ApiClientTopComponent extends TopComponent {
         String base = curl
                 ? (withSecret ? Bundle.ApiClientTopComponent_curlCopiedWithSecret() : Bundle.ApiClientTopComponent_curlCopied())
                 : (withSecret ? Bundle.ApiClientTopComponent_fetchCopiedWithSecret() : Bundle.ApiClientTopComponent_fetchCopied());
-        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.named(target, secrets);
+        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.mentioned(target, secrets);
         return left.isEmpty() ? base : base + " " + Bundle.ApiClientTopComponent_secretsLeftAsWritten(
                 org.nmox.studio.apiclient.api.SecretVariables.braced(left));
     }
@@ -2330,6 +2336,9 @@ public final class ApiClientTopComponent extends TopComponent {
                 } else if (refused == null) {
                     redaction = resolved.redaction(request); // the token, now that it is known
                 }
+                if (refused == null) {
+                    refused = hosts.lineBreakRefusal(resolved);
+                }
                 Map<String, String> vars = resolved.vars();
                 String refusal = refused != null ? refused : credentialRefusal(request, vars);
                 if (refusal != null) {
@@ -2405,13 +2414,20 @@ public final class ApiClientTopComponent extends TopComponent {
      * rule is {@code ApiClient.exchange}'s, one for every request; this
      * says which part of it stopped this one.
      */
+    /** What a server wrote, for one line: no control characters, and an end. Redacted BEFORE it is cut. */
+    private static String shortened(String text) {
+        String line = text.replaceAll("\\p{Cntrl}+", " ");
+        String cut = org.nmox.studio.apiclient.api.ResponseDisclosure.cap(line, 300);
+        return cut.length() < line.length() ? cut + "…" : cut;
+    }
+
     static String redirectStopped(ApiClient.Outcome outcome,
             org.nmox.studio.apiclient.api.SecretRedaction redaction) {
         if (outcome.stop() == ApiClient.Stop.NONE || outcome.pointedTo() == null) {
             return null;
         }
         int status = outcome.response().status();
-        String to = redaction.text(outcome.pointedTo());
+        String to = shortened(redaction.text(outcome.pointedTo()));
         return switch (outcome.stop()) {
             case CREDENTIAL -> Bundle.ApiClientTopComponent_redirectCredential(status, to);
             // the header's name is the request's own text; a variable in it was filled in, so it is searched too
@@ -2421,6 +2437,7 @@ public final class ApiClientTopComponent extends TopComponent {
             case CLEARTEXT -> Bundle.ApiClientTopComponent_redirectCleartext(status, to);
             case TOO_MANY -> Bundle.ApiClientTopComponent_redirectTooMany(status, to, ApiClient.MAX_HOPS);
             case SCHEME -> Bundle.ApiClientTopComponent_redirectScheme(status, to);
+            case UNREADABLE -> Bundle.ApiClientTopComponent_redirectUnreadable(status, to);
             case NONE -> null;
         };
     }
@@ -2453,15 +2470,52 @@ public final class ApiClientTopComponent extends TopComponent {
      * keep the secret here. With no display there is nobody to ask, and a
      * question nobody saw is not answered yes; the send says so.
      */
+    /** How tall a question's text may get before it scrolls: it fits a laptop's screen with its buttons. */
+    static final int QUESTION_HEIGHT = 380;
+
+    /**
+     * A question's text, which scrolls when it is long, so the buttons are
+     * always on the screen (a review measured one 765 pixels tall). Neither
+     * the text nor the scroll pane is a focus stop: the keyboard stays on
+     * the buttons, with Don't Send first, and the arrow and page keys scroll
+     * from there.
+     */
+    static javax.swing.JScrollPane questionPane(String text, String title) {
+        javax.swing.JTextArea area = org.nmox.studio.core.util.PlainDialogs.plain(text, title);
+        area.setCaretPosition(0); // the top is what is shown first
+        int width = area.getPreferredSize().width;
+        area.setSize(width, Short.MAX_VALUE);
+        int height = area.getPreferredSize().height;
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(area,
+                javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.setFocusable(false);
+        scroll.getVerticalScrollBar().setFocusable(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(area.getFontMetrics(area.getFont()).getHeight());
+        scroll.getAccessibleContext().setAccessibleName(title);
+        scroll.setPreferredSize(new java.awt.Dimension(
+                width + scroll.getVerticalScrollBar().getPreferredSize().width + 4, Math.min(height, QUESTION_HEIGHT)));
+        javax.swing.InputMap keys = scroll.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        String[][] bound = {{"UP", "unitScrollUp"}, {"DOWN", "unitScrollDown"}, {"PAGE_UP", "scrollUp"},
+            {"PAGE_DOWN", "scrollDown"}, {"HOME", "scrollHome"}, {"END", "scrollEnd"}};
+        for (String[] key : bound) {
+            keys.put(javax.swing.KeyStroke.getKeyStroke(key[0]), key[1]);
+        }
+        return scroll;
+    }
+
     private static SecretHosts.Answer showHostQuestion(SecretHosts.Ask ask) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             return SecretHosts.Answer.NOBODY;
         }
         String title = Bundle.ApiClientTopComponent_secretHostTitle(ask.host());
-        String send = Bundle.ApiClientTopComponent_secretHostSend(ask.host());
+        String send = Bundle.ApiClientTopComponent_secretHostSend();
         String dont = Bundle.ApiClientTopComponent_secretHostDont();
         NotifyDescriptor d = new NotifyDescriptor(
-                org.nmox.studio.core.util.PlainDialogs.plain(SecretHosts.question(ask), title), title,
+                questionPane(SecretHosts.question(ask), title), title,
                 NotifyDescriptor.DEFAULT_OPTION, NotifyDescriptor.WARNING_MESSAGE,
                 new Object[]{send, dont}, dont);
         return send.equals(DialogDisplayer.getDefault().notify(d))

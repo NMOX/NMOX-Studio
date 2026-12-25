@@ -682,6 +682,27 @@ class RedirectCarriesSecretsTest {
     }
 
     @Test
+    @DisplayName("a Location that cannot be read is called that, as the server wrote it, and nothing is dialled")
+    void anUnreadableLocationIsSaid() {
+        String[] locations = {"http://[not an address/x", "http://", "http:///x", "%%%", "https://a b/",
+            "http://" + "h".repeat(2_000) + "/x"};
+        for (int i = 0; i < locations.length; i++) {
+            String location = locations[i];
+            first.createContext("/unreadable" + i, ex -> {
+                ex.getResponseHeaders().add("Location", location);
+                ex.sendResponseHeaders(302, -1);
+                ex.close();
+            });
+            Outcome got = send(plain("GET", "/unreadable" + i), NONE);
+            assertThat(got.response().status()).as(location).isEqualTo(302);
+            assertThat(got.stop()).as(location).isEqualTo(Stop.UNREADABLE);
+            assertThat(got.pointedTo()).as(location).isEqualTo(location);
+            assertThat(got.hops()).isZero();
+        }
+        assertThat(otherHeard).isEmpty();
+    }
+
+    @Test
     @DisplayName("send() is exchange()'s response: the old door follows by the same rule")
     void theOldDoorFollowsTheSameRule() {
         firstHeard.clear();
