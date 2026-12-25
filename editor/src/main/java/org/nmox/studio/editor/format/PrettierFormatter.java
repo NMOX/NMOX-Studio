@@ -340,7 +340,7 @@ public final class PrettierFormatter {
     }
 
     /** The settings files Prettier reads that {@link #CONFIG_FILES} does not count as a project choosing it. */
-    private static final List<String> MORE_SETTINGS = List.of(
+    static final List<String> MORE_SETTINGS = List.of(
             ".prettierrc.ts", ".prettierrc.mts", ".prettierrc.cts",
             "prettier.config.ts", "prettier.config.mts", "prettier.config.cts");
 
