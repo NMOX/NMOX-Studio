@@ -257,7 +257,11 @@ class FormFilesTest {
         assertThat(FormFiles.find(r, dir).refusal())
                 .isEqualTo("Not sent — the body is a file, and none is chosen. Choose one on the Body tab.");
         r.method = "GET";
-        assertThat(FormFiles.find(r, dir).refusal()).isNull();
+        assertThat(FormFiles.find(r, dir).refusal()).as("no file is chosen, so none stays behind").isNull();
         assertThat(FormFiles.find(r, dir).files()).isEmpty();
+        r.bodyFile.value = "b.png";
+        assertThat(FormFiles.find(r, dir).refusal()).startsWith("Not sent — the body is a file, and a request with GET goes out without one.");
+        r.sendsFile = false;
+        assertThat(FormFiles.find(r, dir).refusal()).isNull();
     }
 }

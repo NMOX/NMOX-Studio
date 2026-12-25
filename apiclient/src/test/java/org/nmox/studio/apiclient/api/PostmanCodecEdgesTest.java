@@ -352,7 +352,7 @@ class PostmanCodecEdgesTest {
         assertThat(imported.requests().get(0).sendsFile).isTrue();
         assertThat(imported.requests().get(0).bodyFile.value).isEqualTo("/tmp/x.bin");
         assertThat(imported.notes()).isEmpty();
-        for (String none : new String[] {"", ", \"file\": {}", ", \"file\": {\"src\": null}"}) {
+        for (String none : new String[] {"", ", \"file\": {}", ", \"file\": {\"src\": null}", ", \"file\": {\"src\": []}"}) {
             imported = PostmanCodec.parse("{\"info\": {\"name\": \"C\"}, \"item\": [{\"name\": \"F\", \"request\": {\"method\":"
                     + " \"POST\", \"url\": \"https://a.example.com\", \"body\": {\"mode\": \"file\"" + none + "}}}]}");
             assertThat(imported.requests().get(0).sendsFile).as(none).isTrue();

@@ -114,7 +114,7 @@ class HttpFileCodecTest {
         assertThat(got.requests().get(0).sendsFile).isTrue();
         assertThat(got.requests().get(0).bodyFile.value).isEqualTo("./payload.json");
         assertThat(got.notes()).isEmpty();
-        for (String body : new String[] {"< ./head.xml\n< ./tail.xml", "<@ ./payload.json", "<@latin1 ./payload.json"}) {
+        for (String body : new String[] {"< ./head.xml\n< ./tail.xml", "<@ ./payload.json", "<@latin1 ./payload.json", "< {% client.log(1) %}"}) {
             got = HttpFileCodec.parse("POST https://h/x\n\n" + body + "\n");
             assertThat(got.requests().get(0).sendsFile).as(body).isFalse();
             assertThat(got.requests().get(0).body).as(body).isEmpty();

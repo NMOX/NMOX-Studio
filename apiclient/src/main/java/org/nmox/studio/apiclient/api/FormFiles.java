@@ -41,6 +41,8 @@ import org.openide.util.NbBundle.Messages;
     "# {0} - the form row's name",
     "FormFiles_none=Not sent — the form row \"{0}\" has no file. Choose one on the Body tab.",
     "FormFiles_noneWhole=Not sent — the body is a file, and none is chosen. Choose one on the Body tab.",
+    "# {0} - the method",
+    "FormFiles_noBody=Not sent — the body is a file, and a request with {0} goes out without one. Choose POST, PUT or PATCH, or Text on the Body tab.",
     "# {0} - the form row's name, or the request's when the file is its whole body",
     "# {1} - the path",
     "FormFiles_missing=Not sent — the file for \"{0}\" is not on this machine: {1}",
@@ -99,6 +101,9 @@ public final class FormFiles {
     public static Found find(Request request, File dir) {
         List<One> out = new ArrayList<>();
         boolean whole = request.sendsBodyFile();
+        if (whole && !ApiClient.sendsBody(request.method) && request.bodyFile.value != null && !request.bodyFile.value.isBlank()) {
+            return new Found(out, Bundle.FormFiles_noBody(said(request.method))); // sent without it, the answer would read as the file's
+        }
         List<Part> rows = !ApiClient.sendsBody(request.method) ? List.of()
                 : whole ? List.of(request.bodyFile) : request.sendsForm ? request.form : List.of();
         for (Part part : rows) {

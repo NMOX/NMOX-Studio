@@ -26,7 +26,9 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
 @org.openide.util.NbBundle.Messages({
     "CurlCodec_dataUrlencodeVerbatim=--data-urlencode imported verbatim — curl would URL-encode it on send.",
     "CurlCodec_cookieFilesNotImported=Cookie files (-b {0}) aren''t imported — paste name=value pairs.",
-    "CurlCodec_dataFileAsItIs=curl leaves out a file''s line breaks with -d; here the file goes as it is.",
+    "CurlCodec_dataFileAsItIs=curl leaves out a file’s line breaks with -d; here the file goes as it is.",
+    "# {0} - the method",
+    "CurlCodec_noBodyWithMethod=curl sends the file with {0}; a request here sends a body only with POST, PUT and PATCH.",
     "CurlCodec_ignoredTransportFlag=Ignored {0} (transport/output flag).",
     "CurlCodec_ignoredUnknownFlag=Ignored unknown flag {0}.",
     "CurlCodec_ignoredExtraArgument=Ignored extra argument ''{0}'' — URL already set.",
@@ -134,7 +136,12 @@ public final class CurlCodec {
                     int eq = formName(v);
                     form.add(new ApiModel.Part(v.substring(0, eq), v.substring(eq + 1), false));
                 }
-                case "-T", "--upload-file" -> upload = dataFile(need(tokens, ++i, t));
+                case "-T", "--upload-file" -> {
+                    if (upload != null) {
+                        throw new IllegalArgumentException("Two uploads (-T) in one command aren't imported — paste one at a time.");
+                    }
+                    upload = dataFile(need(tokens, ++i, t));
+                }
                 case "--url" -> r.url = need(tokens, ++i, t);
                 default -> {
                     if (IGNORED_FLAGS.contains(t)) {
@@ -191,6 +198,9 @@ public final class CurlCodec {
         if (!explicitMethod) {
             r.method = upload != null ? "PUT" : r.sendsFile || !r.body.isEmpty() || !form.isEmpty() ? "POST" : "GET";
         }
+        if (r.sendsFile && !ApiClient.sendsBody(r.method)) {
+            notes.add(Bundle.CurlCodec_noBodyWithMethod(r.method));
+        }
         // no method prefix: the collections tree renderer already shows
         // the method, so a prefixed name displayed as "POST POST host/…"
         // (2026-07-26 gauntlet find)
@@ -208,18 +218,20 @@ public final class CurlCodec {
         return path;
     }
 
-    /** What curl does with {@code -T} and an address that ends in a slash, or names only a host: the file's name goes on its end. */
+    /**
+     * What curl does with {@code -T} and an address that ends in a slash, or
+     * names only a host: the file's name goes on its end. An address with a
+     * query is left alone.
+     */
     private static String uploadUrl(String url, String path) {
-        int query = url.indexOf('?');
-        String at = query < 0 ? url : url.substring(0, query);
-        String rest = query < 0 ? "" : url.substring(query);
+        String at = url.replaceFirst("#.*", "");
         boolean hostOnly = at.replaceFirst("^[A-Za-z][A-Za-z0-9+.-]*://", "").indexOf('/') < 0;
-        if (!hostOnly && !at.endsWith("/")) {
+        if (at.contains("?") || !hostOnly && !at.endsWith("/")) {
             return url;
         }
         String name = java.net.URLEncoder.encode(FormBody.fileName(path), java.nio.charset.StandardCharsets.UTF_8)
                 .replace("+", "%20");
-        return at + (hostOnly ? "/" : "") + name + rest;
+        return at + (hostOnly ? "/" : "") + name;
     }
 
     private static int formName(String field) {

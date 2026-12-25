@@ -440,6 +440,23 @@ class FormBodyTest {
     }
 
     @Test
+    @DisplayName("a file that grew or shrank since it was looked at is not taken for the whole by a server, in a form either, and that is said")
+    void changedMeanwhile(@TempDir Path dir) throws Exception {
+        for (int now : new int[] {0, 5, 150_000, 200_001, 400_000}) {
+            Path f = Files.write(dir.resolve("a.bin"), new byte[200_000]);
+            for (Request r : List.of(whole("/up", "PUT", f), form("/up", file("f", "a.bin", f)))) {
+                r.bodyFile.bytes = 200_000;
+                Files.write(f, new byte[now]);
+                seen.clear();
+                ApiResponse got = new ApiClient().send(r, Map.of());
+                assertThat(got.reached()).as("%d", now).isFalse();
+                assertThat(got.error()).contains("Not sent whole — a.bin changed while it was being sent");
+                Files.write(f, new byte[200_000]);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a workspace with a file as a body is version 5 and comes back whole, and so does the history")
     void oneFileInTheWorkspace(@TempDir Path dir) throws Exception {
         Request r = whole("/up", "PUT", Files.writeString(dir.resolve("a.png"), "x"));
@@ -459,6 +476,7 @@ class FormBodyTest {
         assertThat(again.sendsBodyFile()).isTrue();
         assertThat(again.bodyFile.value).isEqualTo("pics/a.png");
         r.sendsFile = false; // the choice went back to Text: the path is still somebody's
+        assertThat(WorkspaceIO.fromJson(WorkspaceIO.toJson(w)).collections.get(0).requests.get(0).bodyFile.value).isEqualTo("pics/a.png");
         assertThat(new org.json.JSONObject(WorkspaceIO.toJson(w)).getInt("version")).isEqualTo(5);
         r.bodyFile.value = "";
         r.keeps.add(new ApiModel.Keep("t", "token", false));
@@ -487,7 +505,7 @@ class FormBodyTest {
         }
         assertThat(CurlCodec.parse("curl https://h/up --data-raw @a.json").request().body).isEqualTo("@a.json");
         for (String[] t : new String[][] {{"https://h/dir/", "https://h/dir/a%20b.png"}, {"https://h", "https://h/a%20b.png"},
-            {"https://h/dir/?x=1", "https://h/dir/a%20b.png?x=1"}, {"https://h/dir/c.png?sig=a/", "https://h/dir/c.png?sig=a/"},
+            {"https://h/dir/?x=1", "https://h/dir/?x=1"}, {"https://h?x=1", "https://h?x=1"}, {"https://h/dir/#z", "https://h/dir/a%20b.png"}, {"https://h/dir/c.png?sig=a/", "https://h/dir/c.png?sig=a/"},
             {"h.example", "h.example/a%20b.png"}, {"h.example/c", "h.example/c"}}) {
             Request r = CurlCodec.parse("curl -T 'pics/a b.png' '" + t[0] + "'").request();
             assertThat(r.method).isEqualTo("PUT");
@@ -495,10 +513,12 @@ class FormBodyTest {
             assertThat(r.bodyFile.value).isEqualTo("pics/a b.png");
         }
         assertThat(CurlCodec.parse("curl -X POST -T a https://h/x").request().method).isEqualTo("POST");
+        assertThat(CurlCodec.parse("curl -X DELETE -T a https://h/x").notes()).singleElement().asString().contains("with DELETE");
+        assertThat(CurlCodec.parse("curl -d @a https://h/x").notes()).singleElement().asString().contains("a file’s line breaks");
         for (String no : List.of("-d @a -d b=1", "-d @a -d @b", "-T a -d @b", "-T a -d b", "-G -d @a", "-F f=1 -T a",
-                "-d @-", "-T -", "-T .", "--json @", "--data-binary @-")) {
+                "-T a -T b", "-d @-", "-T -", "-T .", "--json @", "--data-binary @-")) {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> CurlCodec.parse("curl https://h/x " + no))
-                    .as(no).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't imported");
+                    .as(no).isInstanceOf(IllegalArgumentException.class).hasMessageMatching(".*(isn't|aren't) imported.*");
         }
     }
 

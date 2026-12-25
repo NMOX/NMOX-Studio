@@ -29,6 +29,10 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
  * where the file goes; a part that has none fails the send. The path in the
  * request is text that anybody who shares the workspace can write.
  */
+@org.openide.util.NbBundle.Messages({
+    "# {0} - the file's name",
+    "FormBody_changed=Not sent whole — {0} changed while it was being sent. Press Send again."
+})
 public final class FormBody {
 
     private FormBody() {
@@ -92,7 +96,8 @@ public final class FormBody {
     /** The path a {@code .http} body names when it is {@code < path} and nothing else, or null. */
     static String reference(String body) {
         Matcher ref = REFERENCE.matcher(body);
-        return ref.matches() ? ref.group(1).stripTrailing() : null;
+        return ref.matches() && !ref.group(1).startsWith("{%") // a script, in JetBrains' dialect
+                ? ref.group(1).stripTrailing() : null;
     }
 
     static boolean isForm(String contentType) {
@@ -305,7 +310,11 @@ public final class FormBody {
                         : Files.newInputStream(real, LinkOption.NOFOLLOW_LINKS);
             }
             int n = in.read(b, off, (int) Math.min(len, left));
-            left -= Math.max(n, 0);
+            if (n < 0 || n == left && in.read() >= 0) {
+                close(); // before its last bytes go, so that no server takes a part for the whole
+                throw new IOException(Bundle.FormBody_changed(FormFiles.said(real.getFileName().toString())));
+            }
+            left -= n;
             return n;
         }
 

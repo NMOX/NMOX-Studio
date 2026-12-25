@@ -122,5 +122,10 @@ class OpenApiCodecTest {
                 + "\"text/csv\":{}}}}}}}");
         assertThat(got.requests().get(0).sendsFile).isFalse();
         assertThat(got.notes()).anyMatch(n -> n.contains("text/csv"));
+        got = OpenApiCodec.parse("{\"openapi\":\"3.1.0\",\"paths\":{\"/x\":{\"put\":{\"requestBody\":{\"content\":{"
+                + "\"image/png\":{},\"image/jpeg\":{},\"multipart/form-data\":{}}}}}}}");
+        assertThat(got.requests().get(0).sendsFile).isTrue();
+        assertThat(got.requests().get(0).headers).as("the file chosen says which of them it is").isEmpty();
+        assertThat(got.notes()).anyMatch(n -> n.contains("multipart/form-data"));
     }
 }

@@ -694,7 +694,7 @@ public final class PostmanCodec {
             }
             case "file" -> {
                 JSONObject file = body.optJSONObject("file");
-                String src = file == null || file.isNull("src") ? "" : file.optString("src", "");
+                String src = file != null && file.opt("src") instanceof String path ? path : "";
                 FormBody.useFile(r, src);
                 if (src.isBlank()) {
                     note(w.notes, Bundle.PostmanCodec_fileBodyNotImported(r.method, r.url));
