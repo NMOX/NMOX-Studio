@@ -320,6 +320,10 @@ class SecretNeverLeaksCensusTest {
                 "Duplicate: compares the original's slot with the token being copied, so approvals go only with"
                 + " the value they are for");
         // ---- the readers of a variable's slot ----
+        row("api/CollectionRun.copy(L" + MODULE + "model/ApiModel$Environment;)L" + MODULE + "model/ApiModel$Environment;",
+                "model/ApiModel$Environment.variables", 2,
+                "a run: its own copy of the environment, in memory while it goes on, handed to dispatch and to nothing"
+                        + " else. A secret is a name in it, as in the model");
         row("api/SecretVariables.resolve(" + M + "api/SecretVariables$Snapshot;" + REQUEST + ")" + RESOLVED,
                 "api/ApiSecrets.readVariable", 1,
                 "a send: the values of the secrets this one request names, into Resolved, for this one send");

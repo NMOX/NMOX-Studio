@@ -69,6 +69,26 @@ class CollectionRunTest {
     }
 
     @Test
+    @DisplayName("an answer that broke off is not \"no answer\": its status came, and is shown")
+    void brokeOff() {
+        Request r = add("r");
+        CollectionRun run = run();
+        run.answered(r, ApiResponse.bodyBroken(7, 200, Map.of(), "the connection closed after 4 of 1,000 bytes"), List.of(), null);
+        assertThat(run.rows().get(0).verdict()).isEqualTo(CollectionRun.Verdict.BROKE_OFF);
+        assertThat(run.rows().get(0).status()).isEqualTo(200);
+        assertThat(run.passed()).isZero();
+    }
+
+    @Test
+    @DisplayName("a check that holds a whole page is one line of the table")
+    void aLongCheck() {
+        Request r = add("r");
+        CollectionRun run = run();
+        run.answered(r, status(200), List.of(new TestRunner.Result("x".repeat(200_000), false, "")), null);
+        assertThat(run.rows().get(0).detail()).hasSizeLessThan(600);
+    }
+
+    @Test
     @DisplayName("a request deleted while the collection runs is not sent and says so; one that was added is not sent either")
     void theListIsTakenAtTheStart() {
         Request one = add("one");
@@ -100,7 +120,9 @@ class CollectionRunTest {
         assertThat(run.rows().get(0).verdict()).isEqualTo(CollectionRun.Verdict.NO_ANSWER);
         assertThat(run.rows().get(0).status()).isZero();
         assertThat(run.rows().get(0).detail()).isEqualTo("You cancelled it.");
+        assertThat(run.sent()).isEqualTo(1);
         run.refused(one, "no");
+        assertThat(run.sent()).as("a refused one did not go out").isEqualTo(1);
         assertThat(run.cutShort()).as("nothing was left").isFalse();
     }
 }

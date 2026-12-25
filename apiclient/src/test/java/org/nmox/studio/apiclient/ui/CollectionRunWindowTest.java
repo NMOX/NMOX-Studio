@@ -234,15 +234,16 @@ class CollectionRunWindowTest {
             };
             start(window);
             assertThat(atOne.await(20, TimeUnit.SECONDS)).isTrue();
-            SwingUtilities.invokeAndWait(window::clearResponse); // what binding a workspace does first
             var task = (org.openide.util.RequestProcessor.Task) SecretWindowFixture.field(window, "inFlight");
+            SwingUtilities.invokeAndWait(window::clearResponse); // what binding a workspace does first
             goOn.countDown();
             assertThat(task.waitFinished(20_000)).isTrue();
             f.settle(window);
             assertThat(f.seen).as("nothing more was sent").hasSize(1);
             assertThat(rows(window)).isEmpty();
             assertThat(((JTabbedPane) SecretWindowFixture.field(window, "responseTabs")).indexOfComponent(runPanel(window))).isNegative();
-            assertThat(SecretWindowFixture.workspace(window).history).as("nor is it this workspace's history").isEmpty();
+            assertThat(SecretWindowFixture.workspace(window).history)
+                    .as("loaded again, it is the same project, and the request did go out").hasSize(1);
         }
     }
 
@@ -281,6 +282,218 @@ class CollectionRunWindowTest {
             goOn.countDown();
             f.settle(window);
             assertThat(sent).containsExactly("one");
+        }
+    }
+
+    /** Holds every send until told to go on, whatever interrupts it: a server that answers all the same. */
+    private static final class Held {
+
+        final CountDownLatch out = new CountDownLatch(1);
+        final CountDownLatch goOn = new CountDownLatch(1);
+
+        Held(ApiClientTopComponent window) {
+            var real = window.sender;
+            window.sender = (request, resolved) -> {
+                out.countDown();
+                boolean waited = false;
+                while (!waited) {
+                    try {
+                        waited = goOn.await(20, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                        // answers all the same
+                    }
+                }
+                return real.apply(request, resolved);
+            };
+        }
+
+        void awaitOut() throws Exception {
+            assertThat(out.await(20, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private static void press(ApiClientTopComponent window, String method) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                SecretWindowFixture.call(window, method);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("with nothing selected nothing is run; with a request selected, its own collection is")
+    void whatIsSelected() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            Workspace w = workspace(f.port, request("one", "{{base}}/one"));
+            Collection second = new Collection();
+            second.name = "Second";
+            second.requests.add(request("two", "{{base}}/two"));
+            w.collections.add(second);
+            ApiClientTopComponent window = open(f, w);
+            javax.swing.JTree tree = (javax.swing.JTree) SecretWindowFixture.field(window, "tree");
+            SwingUtilities.invokeAndWait(tree::clearSelection);
+            press(window, "runSelected");
+            f.settle(window);
+            assertThat(f.seen).as("not the first collection").isEmpty();
+            assertThat(SecretWindowFixture.field(window, "run")).isNull();
+
+            Request two = SecretWindowFixture.workspace(window).collections.get(1).requests.get(0);
+            SwingUtilities.invokeAndWait(() -> window.showInTree(two));
+            press(window, "runSelected");
+            f.await("the run ends", () -> SecretWindowFixture.field(window, "run") == null);
+            assertThat(f.seen).hasSize(1).allMatch(s -> s.startsWith("/two"));
+        }
+    }
+
+    @Test
+    @DisplayName("the platform's Show Editor Only chord is left alone: no key sends a collection")
+    void noChord() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port, request("one", "{{base}}/one")));
+            var map = window.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+            for (int mask : new int[]{java.awt.event.InputEvent.META_DOWN_MASK, java.awt.event.InputEvent.CTRL_DOWN_MASK}) {
+                assertThat(map.get(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ENTER,
+                        mask | java.awt.event.InputEvent.SHIFT_DOWN_MASK))).isNull();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("closing the tab ends the run: Cancel goes with it, so nothing more is sent")
+    void theTabIsClosed() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port,
+                    request("one", "{{base}}/one"), request("two", "{{base}}/two")));
+            Held held = new Held(window);
+            start(window);
+            held.awaitOut();
+            var task = (org.openide.util.RequestProcessor.Task) SecretWindowFixture.field(window, "inFlight");
+            SwingUtilities.invokeAndWait(window::componentClosed);
+            held.goOn.countDown();
+            assertThat(task.waitFinished(20_000)).isTrue();
+            f.settle(window);
+            assertThat(f.seen).as("the one that was out, and no other").hasSize(1);
+            assertThat(SecretWindowFixture.strip(window)).isEqualTo("Shop: stopped after 0 of 2, 0 passed");
+            assertThat(((JButton) SecretWindowFixture.field(window, "sendButton")).getText()).isEqualTo("Send");
+            assertThat(SecretWindowFixture.workspace(window).history).as("what went out is in the history").hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("a variable changed half way does not send the rest of the run to another server")
+    void aVariableChangedHalfWay() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port,
+                    request("one", "{{base}}/one"), request("two", "{{base}}/two")));
+            Held held = new Held(window);
+            start(window);
+            held.awaitOut();
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    SecretWindowFixture.workspace(window).active().variables
+                            .put("base", "http://127.0.0.1:" + f.otherPort);
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+            });
+            held.goOn.countDown();
+            f.await("the run ends", () -> SecretWindowFixture.field(window, "run") == null);
+            assertThat(f.seen).hasSize(2);
+            assertThat(f.otherSeen).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("after a run was dropped, the button that reads Send sends, though the old worker is still held")
+    void sendAfterADroppedRun() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port,
+                    request("one", "{{base}}/one"), request("two", "{{base}}/two")));
+            var real = window.sender;
+            Held held = new Held(window);
+            start(window);
+            held.awaitOut();
+            SwingUtilities.invokeAndWait(window::clearResponse);
+            window.sender = real;
+            Request two = SecretWindowFixture.workspace(window).collections.get(0).requests.get(1);
+            SwingUtilities.invokeAndWait(() -> window.showInTree(two));
+            press(window, "send");
+            f.await("the send arrives", () -> f.seen.stream().anyMatch(s -> s.startsWith("/two")));
+            held.goOn.countDown();
+            f.settle(window);
+        }
+    }
+
+    @Test
+    @DisplayName("an answer that comes after the window has gone to another project is not shown there, nor in its history")
+    void anAnswerForAProjectThatWasLeft(@TempDir File another) throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            WorkspaceIO.save(another, workspace(f.port, request("theirs", "{{base}}/theirs")));
+            ApiClientTopComponent window = open(f, workspace(f.port, request("one", "{{base}}/one")));
+            Request one = SecretWindowFixture.workspace(window).collections.get(0).requests.get(0);
+            SwingUtilities.invokeAndWait(() -> window.showInTree(one));
+            Held held = new Held(window);
+            press(window, "send");
+            held.awaitOut();
+            String home = System.getProperty("user.home");
+            System.setProperty("user.home", another.getAbsolutePath());
+            try {
+                press(window, "onProjectReaimed");
+                f.await("the other project is loaded", () -> !SecretWindowFixture.workspace(window).collections.isEmpty()
+                        && SecretWindowFixture.workspace(window).collections.get(0).requests.get(0).name.equals("theirs"));
+                held.goOn.countDown();
+                f.await("the answer lands", () -> !(boolean) SecretWindowFixture.field(window, "sending"));
+                f.settle(window);
+            } finally {
+                System.setProperty("user.home", home);
+            }
+            assertThat(SecretWindowFixture.workspace(window).history).isEmpty();
+            assertThat(SecretWindowFixture.strip(window)).isBlank();
+            assertThat(((JButton) SecretWindowFixture.field(window, "sendButton")).getText()).isEqualTo("Send");
+        }
+    }
+
+    @Test
+    @DisplayName("a question a run asks names the request, and one a Send asks does not")
+    void theQuestionNamesTheRequest() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            Workspace w = workspace(f.port, request("one", "{{base}}/one"), request("two", "{{base}}/two?k={{key}}"));
+            w.environments.get(0).secrets.add("key");
+            StoredSecrets.written(project, w.environments.get(0).id, List.of(Op.save("key", SecretWindowFixture.MARKER)));
+            ApiClientTopComponent window = open(f, w);
+            List<String> texts = Collections.synchronizedList(new ArrayList<>());
+            window.hostQuestion = ask -> {
+                texts.add(window.questionText(ask));
+                return SecretHosts.Answer.DONT;
+            };
+            run(f, window);
+            Request two = SecretWindowFixture.workspace(window).collections.get(0).requests.get(1);
+            SwingUtilities.invokeAndWait(() -> window.showInTree(two));
+            press(window, "send");
+            f.await("the second question", () -> texts.size() == 2);
+            f.settle(window);
+            assertThat(texts.get(0)).startsWith("The run is at \"two\", request 2 of 2.\n\n");
+            assertThat(texts.get(1)).doesNotContain("The run is at");
+            assertThat(texts.get(0)).endsWith(texts.get(1));
+        }
+    }
+
+    @Test
+    @DisplayName("after a run, a single Send brings its own answer to the front")
+    void theAnswerIsInFront() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port, request("one", "{{base}}/one")));
+            run(f, window);
+            JTabbedPane tabs = (JTabbedPane) SecretWindowFixture.field(window, "responseTabs");
+            assertThat(tabs.getSelectedComponent()).isSameAs(runPanel(window));
+            Request one = SecretWindowFixture.workspace(window).collections.get(0).requests.get(0);
+            SwingUtilities.invokeAndWait(() -> window.showInTree(one));
+            press(window, "send");
+            f.await("both are in the history", () -> SecretWindowFixture.workspace(window).history.size() == 2);
+            f.settle(window);
+            assertThat(tabs.getSelectedIndex()).isZero();
         }
     }
 

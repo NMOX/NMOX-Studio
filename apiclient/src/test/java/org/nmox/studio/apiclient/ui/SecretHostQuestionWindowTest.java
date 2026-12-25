@@ -1127,7 +1127,7 @@ class SecretHostQuestionWindowTest {
         real.setAccessible(true);
         fx.onEdt(window, () -> window.hostQuestion = ask -> {
             try {
-                return (SecretHosts.Answer) real.invoke(null, ask);
+                return (SecretHosts.Answer) real.invoke(window, ask);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }

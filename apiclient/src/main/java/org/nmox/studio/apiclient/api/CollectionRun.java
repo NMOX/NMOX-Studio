@@ -35,18 +35,23 @@ public final class CollectionRun {
         FAILED,
         /** The window refused to send it, or the person said not to. */
         NOT_SENT,
-        /** It was sent and no whole answer came back. */
-        NO_ANSWER
+        /** It was sent and no answer came back. */
+        NO_ANSWER,
+        /** A status came back, and then the rest of the answer broke off. */
+        BROKE_OFF
     }
 
     /**
      * @param request the request itself, so that a row can lead back to it
-     * @param name    its name when it was sent
+     * @param name    its name when it ended
      * @param status  the HTTP status, or 0 without an answer
      * @param detail  what went wrong, in words, or empty
      */
     public record Row(Request request, String name, Verdict verdict, int status, long millis, String detail) {
     }
+
+    /** One line of a table and its tooltip: a check in a shared file can hold a whole page. */
+    private static final int MAX_DETAIL = 500;
 
     private final Workspace workspace;
     private final Environment environment;
@@ -57,9 +62,26 @@ public final class CollectionRun {
 
     public CollectionRun(Workspace workspace, Collection collection) {
         this.workspace = workspace;
-        this.environment = workspace.active();
+        this.environment = copy(workspace.active());
         this.name = collection.name;
         this.requests = List.copyOf(collection.requests);
+    }
+
+    /**
+     * The environment as it is now. The model's own is edited while the run
+     * goes on, and a changed {@code base_url} would send the second half of
+     * a run to another server than the first.
+     */
+    private static Environment copy(Environment live) {
+        if (live == null) {
+            return null;
+        }
+        Environment copy = new Environment();
+        copy.id = live.id;
+        copy.name = live.name;
+        copy.variables.putAll(live.variables);
+        copy.secrets.addAll(live.secrets);
+        return copy;
     }
 
     public String name() {
@@ -77,6 +99,11 @@ public final class CollectionRun {
 
     public List<Row> rows() {
         return List.copyOf(rows);
+    }
+
+    /** How many went out, whatever became of them. */
+    public long sent() {
+        return rows.stream().filter(r -> r.verdict() != Verdict.NOT_SENT).count();
     }
 
     public long passed() {
@@ -123,6 +150,11 @@ public final class CollectionRun {
      */
     public void answered(Request request, ApiResponse response, List<TestRunner.Result> results,
             String notFollowed) {
+        if (response.bodyBroke()) {
+            rows.add(new Row(request, request.name, Verdict.BROKE_OFF, response.headStatus(), response.millis(),
+                    String.valueOf(response.error())));
+            return;
+        }
         if (!response.reached()) {
             rows.add(new Row(request, request.name, Verdict.NO_ANSWER, 0, response.millis(),
                     ApiClient.CANCELLED.equals(response.error()) ? Bundle.CollectionRun_cancelled()
@@ -138,6 +170,6 @@ public final class CollectionRun {
             said.add(notFollowed);
         }
         rows.add(new Row(request, request.name, passed ? Verdict.PASSED : Verdict.FAILED,
-                response.status(), response.millis(), String.join(", ", said)));
+                response.status(), response.millis(), ResponseDisclosure.cap(String.join(", ", said), MAX_DETAIL)));
     }
 }

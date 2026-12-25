@@ -41,7 +41,8 @@ import org.openide.util.NbBundle.Messages;
     "RunPanel_passed=Passed",
     "RunPanel_failed=Failed",
     "RunPanel_notSent=Not sent",
-    "RunPanel_noAnswer=No answer"
+    "RunPanel_noAnswer=No answer",
+    "RunPanel_brokeOff=Broke off"
 })
 final class RunPanel extends JPanel {
 
@@ -157,6 +158,7 @@ final class RunPanel extends JPanel {
             case FAILED -> Bundle.RunPanel_failed();
             case NOT_SENT -> Bundle.RunPanel_notSent();
             case NO_ANSWER -> Bundle.RunPanel_noAnswer();
+            case BROKE_OFF -> Bundle.RunPanel_brokeOff();
         };
     }
 }

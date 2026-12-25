@@ -11,13 +11,20 @@ checking an API meant pressing Send once for each.
 
 ### Added
 
-- **API Studio: Run Collection**, in the collection's context menu and on
-  ⇧⌘Enter (Ctrl+Shift+Enter elsewhere). It sends every request in order
-  and lists what each came to: the status, the time and the checks that
-  did not hold. Enter on a row goes to its request. **Cancel** ends the
-  run. Every request goes out the way Send sends it, with the same
-  questions about secrets and the same rules for redirects, and one
-  **Don't Send** stops the run.
+- **API Studio: Run Collection**, a button under the collections and an
+  item in their context menu. It sends every request in order and lists
+  what each came to: the status, the time and the checks that did not
+  hold. Enter on a row goes to its request. **Cancel**, closing the tab
+  and going to another project each end the run. Every request goes out
+  the way Send sends it, with the same questions about secrets and the
+  same rules for redirects, and one **Don't Send** stops the run.
+
+### Fixed
+
+- **A server that is not running, or a name that does not exist**, is
+  said in words. API Studio showed "ConnectException" for both.
+- **An answer that arrives after you went to another project** is no
+  longer shown there, nor written into that project's history.
 
 ## [3.18.0] - 2026-12-25
 
