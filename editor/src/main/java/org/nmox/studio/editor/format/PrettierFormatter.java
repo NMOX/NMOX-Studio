@@ -146,8 +146,15 @@ public final class PrettierFormatter {
 
     private static final java.util.Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** Where a save that was not formatted is said. Tests replace it. */
-    static volatile java.util.function.Consumer<String> say = PrettierFormatter::status;
+    /**
+     * Where a save that was not formatted is said: as a refusal, which stays
+     * on the status line for a while. It is said once per folder, and as an
+     * ordinary status text it was lost whenever an earlier refusal was still
+     * showing, and never said again (found by the 3.17.0 walk). Tests
+     * replace it.
+     */
+    static volatile java.util.function.Consumer<String> say =
+            org.nmox.studio.rack.service.SpokenRefusal::say;
 
     /** Says, once per folder per session, that saves are not formatted there and what formats the file. */
     private static void saySaveNotFormatted(File settings) {
@@ -173,11 +180,6 @@ public final class PrettierFormatter {
     /** Test hook: a new session. */
     static void forgetSaid() {
         SAID.clear();
-    }
-
-    private static void status(String text) {
-        java.awt.EventQueue.invokeLater(() -> org.openide.awt.StatusDisplayer.getDefault()
-                .setStatusText(org.nmox.studio.core.util.PlainStatus.text(text)));
     }
 
     /** What an explicit Format-with-Prettier request found. */
