@@ -320,16 +320,17 @@ public final class ApiClient {
      * @param header for {@link Stop#HEADER}, the name of the header that
      *        stopped it, as it would have gone on the wire; else null
      * @param cookies what the jar added, over every hop
+     * @param origin where the last response came from, or null when none did
      */
     public record Outcome(ApiResponse response, int hops, Stop stop, String pointedTo, String header,
-            CookieJar.Sent cookies) {
+            CookieJar.Sent cookies, String origin) {
 
         Outcome(ApiResponse response) {
             this(response, 0, Stop.NONE, null, null);
         }
 
         public Outcome(ApiResponse response, int hops, Stop stop, String pointedTo, String header) {
-            this(response, hops, stop, pointedTo, header, CookieJar.Sent.NOTHING);
+            this(response, hops, stop, pointedTo, header, CookieJar.Sent.NOTHING, null);
         }
     }
 
@@ -446,7 +447,7 @@ public final class ApiClient {
         Outcome out = follow(request, resolved, jar);
         // a failure that quotes the resolved URL: each secret back to its {{name}}
         return new Outcome(resolved.redaction(request).failure(out.response()),
-                out.hops(), out.stop(), out.pointedTo(), out.header(), out.cookies());
+                out.hops(), out.stop(), out.pointedTo(), out.header(), out.cookies(), out.origin());
     }
 
     /**
@@ -462,7 +463,7 @@ public final class ApiClient {
      * @param url the URL of the hop about to be left, as dialled
      */
     static boolean carriesCredential(Request request, SecretVariables.Resolved resolved, String url) {
-        if (!resolved.secretValues().isEmpty()) {
+        if (!resolved.secretValues().isEmpty() || !resolved.kept().isEmpty()) {
             return true;
         }
         if (request.foreignAuthType != null || (request.authType != AuthType.NONE
@@ -740,7 +741,8 @@ public final class ApiClient {
                 method = next;
             }
             ApiResponse last = read(response, start);
-            return new Outcome(last, hops, stop, pointedTo, header, new CookieJar.Sent(sent));
+            return new Outcome(last, hops, stop, pointedTo, header, new CookieJar.Sent(sent),
+                    SecretLedger.originOf(url));
         } catch (InterruptedException cancelled) {
             // a Cancel press interrupts the send worker (the RP is
             // created interruptible) — this is a user verdict, not a
@@ -749,11 +751,11 @@ public final class ApiClient {
             Thread.currentThread().interrupt();
             long ms = (System.nanoTime() - start) / 1_000_000;
             return new Outcome(ApiResponse.failure(ms, CANCELLED), hops, Stop.NONE, null, null,
-                    new CookieJar.Sent(sent));
+                    new CookieJar.Sent(sent), null);
         } catch (Exception ex) {
             long ms = (System.nanoTime() - start) / 1_000_000;
             return new Outcome(ApiResponse.failure(ms, why(ex)), hops, Stop.NONE, null, null,
-                    new CookieJar.Sent(sent));
+                    new CookieJar.Sent(sent), null);
         }
     }
 

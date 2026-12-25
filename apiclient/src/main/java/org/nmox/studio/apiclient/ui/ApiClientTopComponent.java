@@ -30,6 +30,7 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import org.nmox.studio.apiclient.api.ApiClient;
+import org.nmox.studio.apiclient.api.KeptValues;
 import org.nmox.studio.apiclient.api.ApiResponse;
 import org.nmox.studio.apiclient.api.TestRunner;
 import org.nmox.studio.apiclient.api.WorkspaceIO;
@@ -201,7 +202,9 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_importButtonTooltip=Import curl / .http / OpenAPI / Postman / HAR, or export a collection to .http",
     "ApiClientTopComponent_collections=Collections",
     "ApiClientTopComponent_history=History",
-    "ApiClientTopComponent_cookies=Cookies",
+    "ApiClientTopComponent_session=Session",
+    "ApiClientTopComponent_keep=Keep",
+    "ApiClientTopComponent_keepTip=Keep a value from the answer, such as a login token, for later requests to use as {{name}}",
     "# {0} - how many",
     "ApiClientTopComponent_cookiesSent=Cookies sent: {0,number,0}.",
     "ApiClientTopComponent_historyFailed=failed",
@@ -440,7 +443,8 @@ public final class ApiClientTopComponent extends TopComponent {
     private final ApiClient client = new ApiClient();
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
-    final CookiePanel cookiePanel = new CookiePanel();
+    final SessionPanel session = new SessionPanel(this::environmentName);
+    private final JTable keepTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
 
     interface Sender {
         ApiClient.Outcome apply(Request request, org.nmox.studio.apiclient.api.SecretVariables.Resolved resolved,
@@ -529,6 +533,7 @@ public final class ApiClientTopComponent extends TopComponent {
         paramsTable.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_paramsA11y());
         headersTable.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_headers());
         testsTable.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_tests());
+        keepTable.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_keep());
     }
 
     private final JLabel statusLabel = new JLabel(" ");
@@ -1839,7 +1844,7 @@ public final class ApiClientTopComponent extends TopComponent {
         javax.swing.JTabbedPane leftTabs = new javax.swing.JTabbedPane();
         leftTabs.addTab(Bundle.ApiClientTopComponent_collections(), panel);
         leftTabs.addTab(Bundle.ApiClientTopComponent_history(), buildHistoryPanel());
-        leftTabs.addTab(Bundle.ApiClientTopComponent_cookies(), cookiePanel);
+        leftTabs.addTab(Bundle.ApiClientTopComponent_session(), session);
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.add(leftTabs, BorderLayout.CENTER);
         return wrapper;
@@ -1997,6 +2002,8 @@ public final class ApiClientTopComponent extends TopComponent {
         tabs.addTab(Bundle.ApiClientTopComponent_body(), formPanel);
         tabs.addTab(Bundle.ApiClientTopComponent_auth(), buildAuthPanel());
         tabs.addTab(Bundle.ApiClientTopComponent_tests(), new JScrollPane(testsTable));
+        tabs.addTab(Bundle.ApiClientTopComponent_keep(), null, new JScrollPane(keepTable),
+                Bundle.ApiClientTopComponent_keepTip());
         editor.add(tabs, BorderLayout.CENTER);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editor, buildResponsePanel());
@@ -2235,7 +2242,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     /** EDT. What is on the screen is what goes: a cell still being typed in counts as typed. */
     private void commitEdits() {
-        for (JTable t : List.of(paramsTable, headersTable, testsTable, formPanel.table)) {
+        for (JTable t : List.of(paramsTable, headersTable, testsTable, keepTable, formPanel.table)) {
             if (t.isEditing()) {
                 t.getCellEditor().stopCellEditing();
             }
@@ -2485,8 +2492,14 @@ public final class ApiClientTopComponent extends TopComponent {
         // there, from the keychain, for this one send (SecretVariables):
         // they never enter the model, which is why the file, the history
         // and the copies cannot hold them.
+        String environmentId = environment == null ? "" : environment.id;
+        KeptValues kept = session.kept();
+        // the values as they are now, and who would give the ones that are not there yet
+        Map<String, KeptValues.One> have = kept.of(environmentId);
+        Map<String, String> keepers = KeptValues.keepers(workspace);
         org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot =
-                org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(boundDir(), environment);
+                org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(boundDir(), environment)
+                        .keeping(have.keySet());
         // ONE copy of the request, taken here on the EDT. The worker asks
         // about, resolves and dials this copy and nothing else: it used to
         // hold the model's own object, which the EDT goes on editing, so
@@ -2519,7 +2532,7 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         String home = blank(live.authToken) ? null : homeOf(live);
         // this project's, to the end of this send, wherever the window goes meanwhile
-        org.nmox.studio.apiclient.api.CookieJar jar = cookiePanel.jar();
+        org.nmox.studio.apiclient.api.CookieJar jar = session.jar();
         inFlight = SEND_RP.post(() -> {
             boolean delivered = false;
             boolean[] saidNo = new boolean[1];
@@ -2609,8 +2622,18 @@ public final class ApiClientTopComponent extends TopComponent {
                 }
                 java.util.List<String> named =
                         org.nmox.studio.apiclient.api.SecretVariables.named(request, snapshot.secrets());
+                Map<String, KeptValues.One> used = KeptValues.used(have, request, snapshot.secrets());
+                if (refused == null) {
+                    java.util.Set<String> known = new java.util.HashSet<>(snapshot.plain().keySet());
+                    known.addAll(snapshot.secrets());
+                    known.addAll(have.keySet());
+                    refused = KeptValues.notYet(request, keepers, known);
+                }
+                if (refused == null) {
+                    refused = keptMisplaced(snapshot, request, used);
+                }
                 if (refused == null && held && named.isEmpty()) {
-                    refused = credentialRefusal(request, snapshot.plain());
+                    refused = credentialRefusal(request, resolved.with(used).vars());
                 }
                 boolean takenOver = refused == null && (!named.isEmpty() || saved != SecretHosts.Saved.NONE)
                         && org.nmox.studio.apiclient.api.SecretLedger.takenOver(dir, fileIds);
@@ -2658,8 +2681,21 @@ public final class ApiClientTopComponent extends TopComponent {
                     if (refused == null) {
                         refused = hosts.refusalAfterKeychain(resolved);
                     }
-                } else if (refused == null) {
-                    redaction = resolved.redaction(request); // the token, now that it is known
+                }
+                if (refused == null) {
+                    // an older token can have brought a name with it (above)
+                    used = KeptValues.used(have, request, snapshot.secrets());
+                    refused = keptMisplaced(snapshot, request, used);
+                }
+                if (refused == null) {
+                    refused = keptRefusal(kept, used, snapshot, request, saidNo);
+                    resolved = resolved.with(used);
+                    redaction = resolved.redaction(request); // the token too, now that it is known
+                }
+                if (refused == null && !used.isEmpty() && !java.util.Objects.equals(
+                        SecretHosts.originNow(snapshot, request), org.nmox.studio.apiclient.api.SecretLedger.originOf(
+                                ApiClient.resolvedUrl(request, resolved.vars())))) {
+                    refused = KeptValues.movesHost(used.keySet());
                 }
                 if (refused == null) {
                     refused = hosts.lineBreakRefusal(resolved);
@@ -2688,7 +2724,8 @@ public final class ApiClientTopComponent extends TopComponent {
                 ApiClient.Outcome outcome = sender.apply(request, resolved, jar);
                 redaction = resolved.redaction(request, outcome.cookies());
                 ApiResponse response = outcome.response();
-                List<TestRunner.Result> results = TestRunner.run(request, response);
+                List<TestRunner.Result> results = new java.util.ArrayList<>(TestRunner.run(request, response));
+                results.addAll(kept.take(request, response, outcome.origin(), environmentId, snapshot.secrets()));
                 // the pretty re-parse belongs HERE: on the EDT it froze
                 // the paint thread for megabyte bodies (ledger 52a)
                 String display = response.reached()
@@ -2710,7 +2747,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 String followed = besides.isEmpty() ? null : String.join("  ·  ", besides);
                 delivered = true;
                 SwingUtilities.invokeLater(() -> {
-                    cookiePanel.refresh();
+                    session.refresh();
                     landing.answered(new Answer(request, response, results,
                             display, followed, disclosable, notFollowed));
                 });
@@ -2838,6 +2875,47 @@ public final class ApiClientTopComponent extends TopComponent {
             org.nmox.studio.apiclient.api.FormFiles.allow(dir, ask.files(), origin);
         }
         return org.nmox.studio.apiclient.api.FormFiles.attach(request, dir, files);
+    }
+
+    /** EDT: puts the question about values kept from another server's answer; a field so a headless test can answer it. */
+    volatile java.util.function.Function<KeptValues.Ask, SecretHosts.Answer> keptQuestion =
+            ask -> showQuestion(KeptValues.title(ask), ofTheRun(KeptValues.question(ask)));
+
+    /** Why a value kept from an answer may not stand where the request has it, or null. */
+    private static String keptMisplaced(org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot,
+            Request request, Map<String, KeptValues.One> used) {
+        List<String> inAddress = SecretHosts.inAddress(snapshot, request, used.keySet());
+        if (!inAddress.isEmpty()) {
+            return KeptValues.inAddress(inAddress);
+        }
+        List<String> inName = org.nmox.studio.apiclient.api.SecretVariables.inHeaderNames(request, used.keySet());
+        return inName.isEmpty() ? null : KeptValues.inHeaderName(inName);
+    }
+
+    /** Send worker. Why the values kept from answers stay here, or null when they go. */
+    private String keptRefusal(KeptValues kept, Map<String, KeptValues.One> used,
+            org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot, Request request, boolean[] saidNo) {
+        if (used.isEmpty()) {
+            return null;
+        }
+        String origin = SecretHosts.originNow(snapshot, request);
+        if (origin == null) {
+            return KeptValues.noOrigin();
+        }
+        KeptValues.Ask ask = kept.unasked(used, snapshot.environmentId(), origin);
+        if (!ask.from().isEmpty()) {
+            SecretHosts.Answer answer = askAndWait(() -> keptQuestion.apply(ask));
+            if (answer != SecretHosts.Answer.SEND) {
+                saidNo[0] = answer == SecretHosts.Answer.DONT;
+                return saidNo[0] ? KeptValues.declined(ask) : KeptValues.nobody(ask);
+            }
+            kept.allow(ask, snapshot.environmentId());
+        }
+        return null;
+    }
+
+    private String environmentName(String id) {
+        return workspace.environments.stream().filter(e -> e.id.equals(id)).map(e -> e.name).findFirst().orElse(null);
     }
 
     /** How tall a question's text may get before it scrolls: it fits a laptop's screen with its buttons. */
@@ -3063,6 +3141,8 @@ public final class ApiClientTopComponent extends TopComponent {
             headersTable.setModel(new PairTableModel(r.headers, this::touch));
             testsTable.setModel(new TestsTableModel(r.tests, this::touch));
             TestsTableModel.install(testsTable);
+            keepTable.setModel(new KeepTableModel(r.keeps, this::touch));
+            KeepTableModel.install(keepTable);
         });
         hydrateAuth(r, () -> {
             if (current == r) {
@@ -4032,7 +4112,7 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     private void applyWorkspace(Loaded loaded, File dir) {
         WorkspaceIO.LoadOutcome outcome = loaded.outcome();
-        cookiePanel.aim(dir);
+        session.aim(dir);
         workspaceReadOnly = outcome.readOnly();
         readOnlyText = workspaceReadOnly ? readOnlyText(outcome) : "";
         // a conflicted file's stand-in is EMPTY, never the starter: the

@@ -69,7 +69,24 @@ public final class SecretVariables {
      * copy does not shadow it.
      */
     public record Snapshot(File workspaceDir, String environmentId, Map<String, String> plain,
-            Set<String> secrets) {
+            Set<String> secrets, Set<String> kept) {
+
+        public Snapshot(File workspaceDir, String environmentId, Map<String, String> plain, Set<String> secrets) {
+            this(workspaceDir, environmentId, plain, secrets, Set.of());
+        }
+
+        /**
+         * The same with these names filled in from answers ({@link
+         * KeptValues}): a plain variable of the name stands back for one, a
+         * secret does not.
+         */
+        public Snapshot keeping(Set<String> names) {
+            Set<String> mine = new LinkedHashSet<>(names);
+            mine.removeAll(secrets);
+            Map<String, String> rest = new LinkedHashMap<>(plain);
+            rest.keySet().removeAll(mine);
+            return new Snapshot(workspaceDir, environmentId, rest, secrets, mine);
+        }
 
         public static Snapshot of(File workspaceDir, Environment env) {
             if (env == null) {
@@ -91,9 +108,25 @@ public final class SecretVariables {
      *        {@code {{name}}}
      * @param secretValues name to value for the secrets in {@code vars};
      *        what {@link #redaction} removes
+     * @param kept name to value for what this request sends of {@link
+     *        KeptValues}, in {@code vars} as well. A server wrote them: such
+     *        a request does not follow a redirect to another origin
      */
     public record Resolved(Map<String, String> vars, List<String> missing,
-            Map<String, String> secretValues) {
+            Map<String, String> secretValues, Map<String, String> kept) {
+
+        public Resolved(Map<String, String> vars, List<String> missing, Map<String, String> secretValues) {
+            this(vars, missing, secretValues, Map.of());
+        }
+
+        /** The same with these filled in as well. */
+        public Resolved with(Map<String, KeptValues.One> used) {
+            Map<String, String> all = new LinkedHashMap<>(vars);
+            Map<String, String> mine = new LinkedHashMap<>();
+            used.forEach((name, one) -> mine.put(name, one.value()));
+            all.putAll(mine);
+            return new Resolved(all, missing, secretValues, mine);
+        }
 
         /** No secrets at all: the plain variables as given. */
         public static Resolved plain(Map<String, String> vars) {
@@ -117,7 +150,8 @@ public final class SecretVariables {
         /** Names, never values: a record's own toString would print the map. */
         @Override
         public String toString() {
-            return "Resolved[secrets=" + secretValues.keySet() + ", missing=" + missing + "]";
+            return "Resolved[secrets=" + secretValues.keySet() + ", missing=" + missing
+                    + ", kept=" + kept.keySet() + "]";
         }
     }
 

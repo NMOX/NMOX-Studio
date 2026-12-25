@@ -65,6 +65,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
     "PostmanCodec_authorizationOff={0}: a switched-off Authorization header was not imported — its value would have been saved in .nmoxapi.json.",
     "PostmanCodec_authorizationSuperseded={0}: its Authorization header row was not imported — the request''s Auth setting takes its place, as it did in Postman.",
     "PostmanCodec_checksTranslated={0,number,0} of {1,choice,0#{1,number,0} Postman checks|1#{1,number,0} Postman check|1<{1,number,0} Postman checks} translated to the Tests tab. Only Postman''s stock checks have an exact equivalent there; nothing else is guessed.",
+    "PostmanCodec_kept=Values the scripts kept for later requests: {0,number,0}, now on the Keep tab. They are held in memory, and only an answer below status 400 gives one.",
     "PostmanCodec_checksNotTranslated={0}: {1,choice,0#{1,number,0} checks|1#{1,number,0} check|1<{1,number,0} checks} in its test script not translated — re-create what you need on the Tests tab.",
     "PostmanCodec_scriptCodeNotRun={0}: test script code that is not a check is not run — the Postman sandbox does not run here.",
     "PostmanCodec_preRequestNotRun={0}: pre-request script not run — the Postman sandbox does not run here.",
@@ -108,6 +109,7 @@ public final class PostmanCodec {
         final List<String> notes = new ArrayList<>();
         int checks;
         int translated;
+        int keeps;
         int examples;
     }
 
@@ -170,6 +172,9 @@ public final class PostmanCodec {
         notes.addAll(w.secretNotes);
         if (w.checks > 0) {
             notes.add(Bundle.PostmanCodec_checksTranslated(w.translated, w.checks));
+        }
+        if (w.keeps > 0) {
+            notes.add(Bundle.PostmanCodec_kept(w.keeps));
         }
         notes.addAll(w.scriptNotes);
         notes.addAll(w.notes);
@@ -729,6 +734,8 @@ public final class PostmanCodec {
             }
             PostmanChecks.Result got = PostmanChecks.translate(src);
             r.tests.addAll(got.assertions());
+            r.keeps.addAll(got.keeps());
+            w.keeps += got.keeps().size();
             w.translated += got.translated();
             w.checks += got.checks();
             if (got.untranslated() > 0) {

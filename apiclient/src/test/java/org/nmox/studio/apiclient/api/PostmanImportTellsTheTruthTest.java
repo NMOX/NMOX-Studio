@@ -196,12 +196,14 @@ class PostmanImportTellsTheTruthTest {
                 .containsExactly("STATUS_IS 200", "TIME_UNDER_MS 200");
         assertThat(got.requests().get(1).tests).extracting(a -> a.kind).containsExactly(Kind.STATUS_IS);
         assertThat(got.requests().get(2).tests).isEmpty();
+        assertThat(got.requests().get(2).keeps).singleElement().satisfies(k -> assertThat(k.name + k.from).isEqualTo("idid"));
         assertThat(got.notes()).containsExactly(
                 "3 of 4 Postman checks translated to the Tests tab. Only Postman's stock checks have an exact"
                 + " equivalent there; nothing else is guessed.",
+                "Values the scripts kept for later requests: 1, now on the Keep tab. They are held in memory, and only"
+                + " an answer below status 400 gives one.",
                 "Custom: pre-request script not run — the Postman sandbox does not run here.",
-                "Custom: 1 check in its test script not translated — re-create what you need on the Tests tab.",
-                "Setter: test script code that is not a check is not run — the Postman sandbox does not run here.");
+                "Custom: 1 check in its test script not translated — re-create what you need on the Tests tab.");
     }
 
     // ---- 3. silent drops ----

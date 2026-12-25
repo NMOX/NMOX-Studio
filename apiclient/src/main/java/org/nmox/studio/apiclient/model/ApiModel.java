@@ -57,6 +57,35 @@ public final class ApiModel {
     }
 
     /**
+     * One value a request keeps from its answer, for the requests after it
+     * to name as {@code {{name}}}. The row is the author's and is shared;
+     * what it keeps is one person's, in memory ({@code KeptValues}).
+     */
+    public static final class Keep {
+
+        public String name = "";
+        /** {@code data.token} in a JSON body, or a header's name. */
+        public String from = "";
+        public boolean header;
+        public boolean enabled = true;
+
+        public Keep() {
+        }
+
+        public Keep(String name, String from, boolean header) {
+            this.name = name;
+            this.from = from;
+            this.header = header;
+        }
+
+        public Keep copy() {
+            Keep k = new Keep(name, from, header);
+            k.enabled = enabled;
+            return k;
+        }
+    }
+
+    /**
      * One row of a form body ({@code multipart/form-data}): a text, or a
      * file named by its path. The path is as somebody typed or chose it,
      * from the workspace's folder when the file is inside it.
@@ -131,6 +160,7 @@ public final class ApiModel {
          */
         public String foreignAuthType;
         public final List<Assertion> tests = new ArrayList<>();
+        public final List<Keep> keeps = new ArrayList<>();
 
         /**
          * A deep copy for the duplicate-and-tweak workflow: every field
@@ -164,6 +194,9 @@ public final class ApiModel {
             copy.authToken = src.authToken;
             for (Assertion a : src.tests) {
                 copy.tests.add(new Assertion(a.kind, a.target));
+            }
+            for (Keep k : src.keeps) {
+                copy.keeps.add(k.copy());
             }
             return copy;
         }

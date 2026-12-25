@@ -9,6 +9,7 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.nmox.studio.apiclient.model.ApiModel.Assertion;
+import org.nmox.studio.apiclient.model.ApiModel.Keep;
 import org.nmox.studio.apiclient.model.ApiModel.AuthType;
 import org.nmox.studio.apiclient.model.ApiModel.Collection;
 import org.nmox.studio.apiclient.model.ApiModel.Environment;
@@ -48,7 +49,10 @@ public final class WorkspaceIO {
      * everyone who shares the file — a teammate's request descriptions and
      * retry counts, gone on a Send.
      */
-    public static final int FORMAT_VERSION = 3;
+    public static final int FORMAT_VERSION = 4;
+
+    /** What a workspace with a form, and no request that keeps a value, is written as. */
+    static final int FORMS_VERSION = 3;
 
     /** What a workspace with a secret variable and no form is written as. */
     static final int SECRETS_VERSION = 2;
@@ -61,15 +65,18 @@ public final class WorkspaceIO {
      * a file that HAS a secret variable says 2 and an older release binds
      * it read-only. A file without one stays byte for byte what it was, so
      * a team does not have to upgrade together for a feature it is not
-     * using. Version 3 added a request's form, and a file with one says so
-     * for the same reason.
+     * using. Version 3 added a request's form and version 4 the values a
+     * request keeps, and a file with one says so for the same reason.
      */
     public static final int PLAIN_VERSION = 1;
 
     /** The version this workspace must be written as: the lowest that loses nothing. */
     static int versionFor(Workspace w) {
-        if (hasForm(w)) {
+        if (anyRequest(w, r -> !r.keeps.isEmpty())) {
             return FORMAT_VERSION;
+        }
+        if (hasForm(w)) {
+            return FORMS_VERSION;
         }
         for (Environment e : w.environments) {
             if (!e.secrets.isEmpty()) {
@@ -80,14 +87,11 @@ public final class WorkspaceIO {
     }
 
     private static boolean hasForm(Workspace w) {
-        for (Collection c : w.collections) {
-            for (Request r : c.requests) {
-                if (r.sendsForm || !r.form.isEmpty()) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return anyRequest(w, r -> r.sendsForm || !r.form.isEmpty());
+    }
+
+    private static boolean anyRequest(Workspace w, java.util.function.Predicate<Request> holds) {
+        return w.collections.stream().flatMap(c -> c.requests.stream()).anyMatch(holds);
     }
 
     private static final java.util.logging.Logger LOG =
@@ -248,6 +252,14 @@ public final class WorkspaceIO {
             tests.put(new JSONObject().put("kind", a.kind.name()).put("target", a.target));
         }
         rj.put("tests", tests);
+        if (!r.keeps.isEmpty()) {
+            JSONArray keeps = new JSONArray();
+            for (Keep k : r.keeps) {
+                keeps.put(new JSONObject().put("name", k.name).put("from", k.from)
+                        .put("header", k.header).put("enabled", k.enabled));
+            }
+            rj.put("keep", keeps);
+        }
         return rj;
     }
 
@@ -344,7 +356,7 @@ public final class WorkspaceIO {
                 w.rewriteSecrets = true;
             }
         }
-        if (version < FORMAT_VERSION && hasForm(w)) {
+        if (version < versionFor(w) && versionFor(w) >= FORMS_VERSION) {
             w.rewriteSecrets = true;
         }
         return w;
@@ -529,6 +541,15 @@ public final class WorkspaceIO {
                     // no save can drop it (3.4)
                     newer.add("assertion " + tj.optString("kind", ""));
                 }
+            }
+        }
+        JSONArray keeps = rj.optJSONArray("keep");
+        for (int i = 0; keeps != null && i < keeps.length(); i++) {
+            JSONObject kj = keeps.optJSONObject(i);
+            if (kj != null) { // a merge or a hand can leave a row in any shape
+                Keep k = new Keep(kj.optString("name", ""), kj.optString("from", ""), kj.optBoolean("header", false));
+                k.enabled = kj.optBoolean("enabled", true);
+                r.keeps.add(k);
             }
         }
         return r;

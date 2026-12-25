@@ -3,6 +3,7 @@ package org.nmox.studio.apiclient.api;
 import java.util.ArrayList;
 import java.util.List;
 import org.nmox.studio.apiclient.model.ApiModel.Assertion;
+import org.nmox.studio.apiclient.model.ApiModel.Keep;
 
 /**
  * Translates Postman's STOCK test snippets into Tests-tab assertions, and
@@ -35,6 +36,22 @@ import org.nmox.studio.apiclient.model.ApiModel.Assertion;
  * {@code constructor}) and reads a dotted name as ONE key, where
  * {@code JSON_HAS_PATH} walks a path — the two are different questions.
  *
+ * <p>One more thing a test script commonly does is keep a value for the
+ * next request, and that is what a {@link Keep} row says:
+ *
+ * <pre>
+ * const json = pm.response.json();          (or JSON.parse(responseBody))
+ * pm.environment.set("token", json.data.token);
+ * pm.collectionVariables.set("id", pm.response.json().items[0].id);
+ * pm.environment.set("next", pm.response.headers.get("Location"));
+ * </pre>
+ * {@code pm.globals.set}, {@code pm.variables.set} and the old {@code
+ * postman.setEnvironmentVariable} are read the same way. The value must be
+ * a plain path into the JSON answer or one header; anything worked out
+ * ({@code "Bearer " + json.token}) ends translation like any other code. A
+ * Keep row holds for one project in memory and only below status 400,
+ * which the import report says.
+ *
  * <p>Pure text work: no JavaScript is evaluated, ever.
  */
 public final class PostmanChecks {
@@ -48,10 +65,11 @@ public final class PostmanChecks {
      * @param untranslated how many checks the untranslated remainder holds
      *        ({@code pm.test(} calls and legacy {@code tests[…]} rows)
      * @param leftover true when any code at all was left untranslated —
-     *        possibly with no check in it ({@code pm.environment.set(…)})
+     *        possibly with no check in it ({@code console.log(…)})
+     * @param keeps the values the script kept for later requests
      */
     public record Result(List<Assertion> assertions, int translated, int untranslated,
-            boolean leftover) {
+            boolean leftover, List<Keep> keeps) {
 
         public int checks() {
             return translated + untranslated;
@@ -62,23 +80,94 @@ public final class PostmanChecks {
         Scan s = new Scan(script == null ? "" : script);
         List<Assertion> all = new ArrayList<>();
         int translated = 0;
+        List<Keep> keeps = new ArrayList<>();
+        java.util.Set<String> json = new java.util.HashSet<>();
         while (true) {
             s.blank();
             if (s.atEnd()) {
-                return new Result(all, translated, 0, false);
+                return new Result(all, translated, 0, false, keeps);
             }
             int start = s.pos;
-            List<Assertion> one = check(s);
+            if (keeping(s, json, keeps)) {
+                continue;
+            }
+            s.pos = start;
+            int before = keeps.size();
+            List<Assertion> one = check(s, new java.util.HashSet<>(json), keeps);
             if (one == null) {
-                return new Result(all, translated, countChecks(s.src, start), true);
+                keeps.subList(before, keeps.size()).clear();
+                return new Result(all, translated, countChecks(s.src, start), true, keeps);
             }
             all.addAll(one);
             translated++;
         }
     }
 
+    /**
+     * One statement that names the JSON answer or keeps a value of it, with
+     * what ends it. False with the cursor anywhere when it is neither.
+     *
+     * @param json the names that hold the whole JSON answer
+     */
+    private static boolean keeping(Scan s, java.util.Set<String> json, List<Keep> keeps) {
+        if (s.eat("const") || s.eat("let") || s.eat("var")) {
+            s.blank();
+            String name = s.name();
+            if (name == null || !s.sym("=") || !wholeAnswer(s) || !s.ends()) {
+                return false;
+            }
+            json.add(name);
+            return true;
+        }
+        if (!(s.eat("pm.environment.set") || s.eat("pm.collectionVariables.set") || s.eat("pm.globals.set")
+                || s.eat("pm.variables.set") || s.eat("postman.setEnvironmentVariable")
+                || s.eat("postman.setGlobalVariable")) || !s.sym("(")) {
+            return false;
+        }
+        String variable = s.string();
+        if (variable == null || variable.isEmpty() || !variable.chars().noneMatch(
+                c -> c == '{' || c == '}' || Character.isWhitespace(c)) || !s.sym(",")) {
+            return false;
+        }
+        s.blank();
+        String from;
+        boolean header = s.eat("pm.response.headers.get");
+        if (header) {
+            from = s.sym("(") ? s.string() : null;
+            if (from == null || !from.matches("[A-Za-z0-9_-]+") || !s.sym(")")) {
+                return false;
+            }
+        } else {
+            int at = s.pos;
+            if (!wholeAnswer(s)) {
+                s.pos = at;
+                if (!json.contains(String.valueOf(s.name()))) {
+                    return false;
+                }
+            }
+            from = s.path();
+            if (from == null) {
+                return false;
+            }
+        }
+        if (!s.sym(")") || !s.ends()) {
+            return false;
+        }
+        keeps.add(new Keep(variable, from, header));
+        return true;
+    }
+
+    /** {@code pm.response.json()} or {@code JSON.parse(responseBody)}, the old form of it. */
+    private static boolean wholeAnswer(Scan s) {
+        s.blank();
+        if (s.eat("pm.response.json")) {
+            return s.sym("(") && s.sym(")");
+        }
+        return s.eat("JSON.parse") && s.sym("(") && s.sym("responseBody") && s.sym(")");
+    }
+
     /** One whole {@code pm.test("name", function () { … });} — or null, consuming nothing useful. */
-    private static List<Assertion> check(Scan s) {
+    private static List<Assertion> check(Scan s, java.util.Set<String> json, List<Keep> keeps) {
         if (!s.eat("pm.test") || !s.sym("(") || s.string() == null || !s.sym(",")) {
             return null;
         }
@@ -99,6 +188,11 @@ public final class PostmanChecks {
             if (s.eat("}")) {
                 break;
             }
+            int start = s.pos;
+            if (keeping(s, json, keeps)) {
+                continue;
+            }
+            s.pos = start;
             Assertion a = assertion(s);
             if (a == null) {
                 return null;
@@ -258,6 +352,60 @@ public final class PostmanChecks {
         boolean sym(String token) {
             blank();
             return eat(token);
+        }
+
+        /** The end of a statement: a semicolon, a line's end, or what closes the block. */
+        boolean ends() {
+            while (pos < src.length() && (src.charAt(pos) == ' ' || src.charAt(pos) == '\t')) {
+                pos++;
+            }
+            if (eat(";")) {
+                return true;
+            }
+            int from = pos;
+            blank();
+            if (atEnd() || src.charAt(pos) == '}') {
+                return true;
+            }
+            // no semicolon: the next line must not be able to go on with this one
+            return src.substring(from, pos).indexOf('\n') >= 0 && (isNamePart(src.charAt(pos)));
+        }
+
+        /** An identifier, or null. */
+        String name() {
+            int start = pos;
+            while (pos < src.length() && isNamePart(src.charAt(pos))) {
+                pos++;
+            }
+            String name = src.substring(start, pos);
+            return name.isEmpty() || Character.isDigit(name.charAt(0)) ? null : name;
+        }
+
+        /**
+         * {@code .data.items[0]["id"]} as {@code data.items.0.id}: one step
+         * at least. Null for a call, and for a key a dotted path cannot say.
+         */
+        String path() {
+            StringBuilder out = new StringBuilder();
+            while (true) {
+                String step;
+                if (eat(".")) {
+                    step = name();
+                } else if (eat("[")) {
+                    blank();
+                    boolean text = pos < src.length() && !Character.isDigit(src.charAt(pos));
+                    step = text ? string() : integer();
+                    if (step == null || !sym("]")) {
+                        return null;
+                    }
+                } else {
+                    return out.isEmpty() || pos < src.length() && src.charAt(pos) == '(' ? null : out.toString();
+                }
+                if (step == null || step.isEmpty() || step.indexOf('.') >= 0) {
+                    return null;
+                }
+                out.append(out.isEmpty() ? "" : ".").append(step);
+            }
         }
 
         /** A decimal integer literal as JavaScript reads it: no sign, no leading zero, no fraction. */
