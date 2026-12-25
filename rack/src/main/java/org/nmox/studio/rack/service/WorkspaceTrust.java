@@ -54,12 +54,15 @@ import org.openide.NotifyDescriptor;
     "WorkspaceTrust_unsure=Nothing is started in {0}: git did not say where this folder\u2019s repository is. Try again.",
     "# {0} - the folder, a path",
     "WorkspaceTrust_notYet=Still checking {0}. Try again in a moment.",
-    "# {0} - the folder a tool was to be started in, a path; {1} - lines the program makes: each folder above it, a path, and beneath that the names of the files found there",
+    "# {0} - the folder a tool was to be started in, a path",
+    "# {1} - lines the program makes: each folder above it, a path, and beneath that the names of the files found there",
     "WorkspaceTrust_messageAbove=<html><b>Do you trust these files above your folder?</b><br><br>Tools look for programs and settings in the folders above the one<br>they start in. Here they would take these, and that can run code:<br><br>{1}<br>Your folder: <code>{0}</code><br><br>A yes covers what is listed here and nothing else in those folders.</html>",
     "WorkspaceTrust_aboveUnreadable=something that cannot be read",
     "# The button that says yes to the question WorkspaceTrust_messageAbove",
     "WorkspaceTrust_allowAbove=Allow These",
-    "# {0} - the folder a tool was to start in, a path; {1} - names of files; {2} - the folder above it that holds them, a path",
+    "# {0} - the folder a tool was to start in, a path",
+    "# {1} - names of files",
+    "# {2} - the folder above it that holds them, a path",
     "WorkspaceTrust_above=Nothing is started in {0}: tools there would also take {1} from {2}, a folder above it, and you have not been asked about that. Start a tool there yourself to be asked.",
     "WorkspaceTrust_trustWorkspace=Trust Workspace",
     "WorkspaceTrust_keepSafe=Keep Safe",
@@ -370,7 +373,7 @@ public final class WorkspaceTrust {
      * named itself: a listener takes the folder it is handed for trusted
      * with all that is in it, and the folders above are not.
      */
-    static void allowAbove(File dir, List<Above> shown) {
+    public static void allowAbove(File dir, List<Above> shown) {
         FoldersAbove.allow(shown);
         forgetGitAnswers();
         java.util.Set<File> wake = new java.util.LinkedHashSet<>();
@@ -394,6 +397,18 @@ public final class WorkspaceTrust {
     /** Whether everything a tool would take from {@code folder} itself, a folder above a project, was allowed by the person. */
     public static boolean allowedAbove(File folder) {
         return folder != null && FoldersAbove.allowed(folder);
+    }
+
+    /**
+     * For a tool that a save or a timer wanted to start and that may ask
+     * nobody: where {@code dir} is trusted and what lies above it is what
+     * waits, says so on the status line, once until the next press.
+     */
+    public static void sayIfAbove(File dir) {
+        Start start = start(dir, false);
+        if (start.answer() == StartAnswer.ABOVE) {
+            SpokenRefusal.refused(sentence(dir, start), true);
+        }
     }
 
     /** The number that moves with every stored yes: see {@link #GRANTS_VERSION}. */

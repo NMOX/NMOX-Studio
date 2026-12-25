@@ -211,6 +211,10 @@ public final class PrettierFormatter {
     static volatile java.util.function.BiPredicate<File, File> trustAsk =
             org.nmox.studio.rack.service.WorkspaceTrust::requestTrustForFile;
 
+    /** Asks about what lies above a trusted folder (a seam; the real one is the product's one question). */
+    static volatile java.util.function.Predicate<File> aboveAsk =
+            org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
+
     /**
      * {@code text} is non-null only for FORMATTED; {@code optedIn} says
      * whether the project carries a Prettier config, so the caller can
@@ -243,13 +247,21 @@ public final class PrettierFormatter {
         // A gesture is the moment to ask, as Run asks (3.7.0): about the
         // project the file belongs to, and about the folder whose settings
         // Prettier would read, where that is another one nobody trusted.
-        // Keep Safe runs nothing. The first question names what lies above
-        // the project too, and a yes to that covers the settings there: the
-        // second is for what it did not name.
-        if (!org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir) && !trustAsk.test(file, projectFolder(file))) {
+        // Keep Safe runs nothing.
+        if (!SILENTLY.test(dir) && !trustAsk.test(file, projectFolder(file))) {
             return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
         }
-        for (File settings : settingsFolders(dir)) {
+        List<File> sources = settingsFolders(dir);
+        // what Prettier would take from above a trusted project (3.23.0): the
+        // question names the files there and is not about the whole folder,
+        // which a yes until then trusted with every clone in it. Code that
+        // the settings load by name counts too: the gesture ran that unasked
+        if (SILENTLY.test(dir) && (sources.stream().anyMatch(AT_A_GESTURE.negate())
+                || sources.stream().anyMatch(PrettierFormatter::loadsCode) && codeFromAbove(dir, AT_A_GESTURE) != null)
+                && !aboveAsk.test(dir)) {
+            return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
+        }
+        for (File settings : sources) { // one that is not above the project: a link led there
             if (!AT_A_GESTURE.test(settings) && !trustAsk.test(null, settings)) {
                 return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
             }

@@ -51,6 +51,9 @@ final class FoldersAbove {
     private FoldersAbove() {
     }
 
+    /** The endings a settings file that is a program can have. Before {@link #NAMES}, which is made from it. */
+    private static final String[] SCRIPTS = {".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"};
+
     /**
      * The names, each with what takes something from it and how that is
      * known. MEASURED: the tool ran, or read, the folder above's on a Mac
@@ -169,8 +172,6 @@ final class FoldersAbove {
                 "mise.toml", ".mise.toml");
         return Collections.unmodifiableMap(m);
     }
-
-    private static final String[] SCRIPTS = {".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"};
 
     private static String[] family(String stem, String... endings) {
         String[] out = new String[endings.length];

@@ -249,4 +249,34 @@ class MasterRunAsksOnceTest {
         assertThat(said).singleElement().asString().startsWith("Nothing is started in " + home.resolve("NMOX"))
                 .contains("Open Folder");
     }
+
+    @Test
+    @DisplayName("in a trusted folder under a stranger's package.json RUN SEQUENCE asks once about that file; Keep Safe sends nothing out, a yes starts every device with no further question")
+    void whatLiesAboveIsAskedOnce() throws Exception {
+        Path mine = Files.createDirectories(home.resolve("unpacked/mine"));
+        Files.createFile(home.resolve("unpacked/package.json"));
+        WorkspaceTrust.trust(mine.toFile());
+        java.util.concurrent.atomic.AtomicInteger above = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean yes = new java.util.concurrent.atomic.AtomicBoolean();
+        org.nmox.studio.rack.service.TrustFixtures.whenAskedAbove(() -> {
+            above.incrementAndGet();
+            return yes.get();
+        });
+        try {
+            wired(mine);
+
+            runSequence();
+            assertThat(above).hasValue(1);
+            assertThat(held).isEmpty();
+            assertThat(said).singleElement().asString().contains("you chose Keep Safe");
+
+            yes.set(true);
+            runSequence();
+            assertThat(above).as("the next press asks again, once").hasValue(2);
+            assertThat(held).hasSize(3);
+            assertThat(asked).as("the folder itself is trusted").isEmpty();
+        } finally {
+            org.nmox.studio.rack.service.TrustFixtures.realQuestionsAgain();
+        }
+    }
 }

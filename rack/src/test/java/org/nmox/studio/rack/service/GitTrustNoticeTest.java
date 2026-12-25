@@ -229,7 +229,7 @@ class GitTrustNoticeTest {
         int ask = src.indexOf("private void askTrust() {");
         assertThat(src.substring(ask, src.indexOf("\n        }\n", ask)))
                 .as("the menu's row only asks: the count is the grant listener's, once (it ran git status twice)")
-                .contains("File folder = chip.folderToAsk();").contains("WorkspaceTrust.requestTrust(folder);")
+                .contains("File folder = chip.folderToAsk();").contains("WorkspaceTrust.requestTrustHere(folder);")
                 .doesNotContain("requestTrust(root)").doesNotContain("refreshCount");
     }
 }

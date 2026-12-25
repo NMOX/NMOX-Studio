@@ -88,7 +88,7 @@ class DockerBuildAsksTrustTest {
         int m = src.indexOf("private void dockerizeCommand(String... args) {");
         assertThat(m).isPositive();
         String body = src.substring(m, src.indexOf("\n    }\n", m));
-        int gate = body.indexOf("DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStart, this::status, () -> {");
+        int gate = body.indexOf("DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStartHere, this::status, () -> {");
         assertThat(gate).as("the gate, with the production question and the status line").isPositive();
         assertThat(body.indexOf("CommandExecutor.run(\"HARBOR\", dir,")).as("the spawn is what the gate runs, in the folder asked about")
                 .isGreaterThan(gate);

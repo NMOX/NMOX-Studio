@@ -95,7 +95,7 @@ class SpawnSiteTrustLedgerTest {
             + "`npx serve` ran the folder's own node_modules/.bin/serve, `git status` its "
             + "core.fsmonitor, `git commit` its hook"),
             Map.entry("org.nmox.studio.rack.docker.DockerPanelTopComponent",
-                "GATED: askToStart (requestTrust, with its reason) before Build Image and Run Container, through DockerizeGate, "
+                "GATED: askToStartHere (requestTrust about the folder and its repository, with its reason; docker is handed that one folder) before Build Image and Run Container, through DockerizeGate, "
             + "which says a Keep Safe on the status line (3.17.0). This row read BLESSED for 'our "
             + "own fixed docker verbs', and `docker build .` is aimed at the folder: it builds the "
             + "Dockerfile found there, and the image is then run with a published port. The "
@@ -225,7 +225,7 @@ class SpawnSiteTrustLedgerTest {
         // the Docker window's one door: the question, then the spawn it guards
         String docker = codeOf("../rack/src/main/java/org/nmox/studio/rack/docker/DockerPanelTopComponent.java");
         int dockerGate = docker.indexOf(
-                "DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStart, this::status, () -> {");
+                "DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStartHere, this::status, () -> {");
         assertThat(dockerGate).as("Build Image and Run Container ask").isPositive();
         assertThat(docker.indexOf("CommandExecutor.run(")).as("and the spawn is what the gate runs").isGreaterThan(dockerGate);
         assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGate.java"))

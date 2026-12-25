@@ -167,13 +167,20 @@ public final class SassCompiler {
         String local = findLocalBinary(startDir);
         // asked of the folder that HOLDS node_modules (3.17.0): the walk goes
         // up, and a folder above a trusted one is not trusted with it
-        if (local != null && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(
-                new File(local).getParentFile().getParentFile().getParentFile())) {
+        File holder = local == null ? null : new File(local).getParentFile().getParentFile().getParentFile();
+        if (holder != null && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(holder)) {
             return local;
         }
         String global = ToolLocator.resolve("sass");
         // ToolLocator returns the bare name unchanged when nothing was found
-        return global.contains(File.separator) ? global : null;
+        if (global.contains(File.separator)) {
+            return global;
+        }
+        if (holder != null) {
+            // "sass is not installed" would be untrue: the project's own waits for an answer (3.23.0)
+            org.nmox.studio.rack.service.WorkspaceTrust.sayIfAbove(holder);
+        }
+        return null;
     }
 
     static String findLocalBinary(File startDir) {
