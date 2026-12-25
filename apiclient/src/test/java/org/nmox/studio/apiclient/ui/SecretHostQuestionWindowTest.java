@@ -995,7 +995,7 @@ class SecretHostQuestionWindowTest {
             Request r = workspace(window).collections.get(0).requests.get(0);
             // the look-up that showing the request makes has happened: what follows is the sends' own
             fx.await("the selection's own keychain look-up",
-                    () -> ((java.util.Set<?>) field(window, "hydratedAuth")).contains(r.id));
+                    () -> ((java.util.Set<?>) field(window, "hydratedAuth")).contains(r));
             fx.settle(window);
             org.nmox.studio.apiclient.api.RecordingKeyring.forgetCalls();
             Map<String, String> urls = new java.util.LinkedHashMap<>();

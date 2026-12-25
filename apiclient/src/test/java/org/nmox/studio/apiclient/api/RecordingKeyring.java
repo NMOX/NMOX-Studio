@@ -33,6 +33,8 @@ public final class RecordingKeyring implements KeyringProvider {
 
     /** A keychain that takes a save and keeps nothing: a denied prompt, a locked or broken store. */
     public static volatile boolean dropSaves;
+    /** Run before a read of anything but the drain key answers: a keychain that is slow, or waiting on its prompt. */
+    public static volatile Runnable beforeRead;
     /** A keychain that takes a delete and removes nothing. */
     public static volatile boolean dropDeletes;
 
@@ -80,6 +82,7 @@ public final class RecordingKeyring implements KeyringProvider {
         settle();
         dropSaves = false;
         dropDeletes = false;
+        beforeRead = null;
         STORE.clear();
         synchronized (CALLS) {
             CALLS.clear();
@@ -103,6 +106,10 @@ public final class RecordingKeyring implements KeyringProvider {
     @Override
     public char[] read(String key) {
         note("read", key, null);
+        Runnable first = beforeRead;
+        if (first != null && !SETTLE.equals(key)) {
+            first.run();
+        }
         char[] value = STORE.get(key);
         return value == null ? null : value.clone();
     }

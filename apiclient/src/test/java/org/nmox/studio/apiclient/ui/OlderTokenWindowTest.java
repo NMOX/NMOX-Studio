@@ -157,7 +157,7 @@ class OlderTokenWindowTest {
      */
     private void lookedUp(ApiClientTopComponent window, String id) throws Exception {
         fx.await("the keychain look-up for the request",
-                () -> ((java.util.Set<?>) field(window, "hydratedAuth")).contains(id));
+                () -> ((java.util.Set<?>) field(window, "hydratedAuth")).contains(SecretWindowFixture.first(window)));
         Thread.sleep(200);
         fx.settle(window);
     }

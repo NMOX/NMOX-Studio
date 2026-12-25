@@ -89,7 +89,7 @@ class LazyHydrationGateTest {
                 .as("pushing a never-hydrated request's blank token would "
                         + "overwrite its keychain entry with \"\" on the first "
                         + "autosave — the silent token-destruction path")
-                .contains("hydratedAuth.contains(r.id)");
+                .contains("hydratedAuth.contains(r)");
     }
 
     @Test
@@ -100,7 +100,11 @@ class LazyHydrationGateTest {
                 .as("the add-and-check is the once-per-session guarantee: "
                         + "without it every selection re-fires the OS prompt "
                         + "the user already denied")
-                .contains("if (hydratedAuth.add(r.id) && ");
+                .contains("if (!hydratedAuth.contains(r)) {");
+        assertThat(body.indexOf("hydratedAuth.add(r);"))
+                .as("marked once the keychain has answered: marked before, a save in between deletes the token"
+                        + " (TokenLookupTest)")
+                .isGreaterThan(body.indexOf("ApiSecrets.readToken("));
         assertThat(body)
                 .as("this workspace's own slot, never the bare request id a shared file supplies")
                 .contains("ApiSecrets.readToken(dir, r.id)").doesNotContain("ApiSecrets.read(");

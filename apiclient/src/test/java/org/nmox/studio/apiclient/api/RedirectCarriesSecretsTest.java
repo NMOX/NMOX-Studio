@@ -638,6 +638,22 @@ class RedirectCarriesSecretsTest {
         assertThat(ApiClient.redirectTarget("not a url", redirect(302, "/x"))).as("the Location as sent").isEqualTo("/x");
     }
 
+    @Test
+    @DisplayName("a SECRET variable stops a redirect to another site by itself: a name that says nothing, in a header every site gets, in the path, in a body")
+    void aSecretVariableOfAnyNameDoesNotCross() {
+        Resolved tenant = new Resolved(Map.of("tenant", SECRET), List.of(), Map.of("tenant", SECRET));
+        Request header = plain("GET", "/go/302/other");
+        header.headers.add(new Pair("Accept-Language", "{{tenant}}"));
+        Request query = plain("GET", "/go/302/other?note={{tenant}}");
+        Request body = plain("POST", "/go/302/other");
+        body.body = "{\"k\":\"{{tenant}}\"}";
+        for (Request r : List.of(header, query, body)) {
+            Outcome got = send(r, tenant);
+            assertThat(got.stop()).as(r.url + " " + r.headers.size()).isEqualTo(Stop.CREDENTIAL);
+            assertThat(otherHeard).isEmpty();
+        }
+    }
+
     private static ApiResponse redirect(int status, String location) {
         return new ApiResponse(status, 1, 0, Map.of("location", List.of(location)), "", null, false);
     }

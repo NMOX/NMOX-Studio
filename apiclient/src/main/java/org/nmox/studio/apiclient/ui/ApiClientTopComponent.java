@@ -1939,7 +1939,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 current.authToken = new String(authField.getPassword());
                 // typed value is the truth — a later lazy hydration must
                 // not refill a deliberately cleared field from the keychain
-                hydratedAuth.add(current.id);
+                hydratedAuth.add(current);
                 touch();
                 if (blank(current.authToken)) {
                     refreshOlderNote(); // cleared: an older release's token would be used again, and the line says so
@@ -1950,7 +1950,6 @@ public final class ApiClientTopComponent extends TopComponent {
         }));
         panel.add(authField);
         olderNote.setVisible(false);
-        olderNote.getAccessibleContext().setAccessibleName(olderNoteWords());
         panel.add(olderNote);
         panel.add(new JLabel(Bundle.ApiClientTopComponent_keychainNote()));
         return panel;
@@ -2575,21 +2574,30 @@ public final class ApiClientTopComponent extends TopComponent {
      * (every upgrade) meant a macOS password prompt at startup. A
      * consulted id is never re-read, so a denied prompt stays denied
      * for the session instead of re-firing on every selection.
+     *
+     * <p>The REQUEST and not its id: a look-up that is still waiting on the
+     * keychain when the workspace is reloaded must not mark the reloaded
+     * request, which has the same id and has not been looked up.
      */
-    private final java.util.Set<String> hydratedAuth
+    private final java.util.Set<Request> hydratedAuth
             = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** One look-up at a time: a second one waits for the first one's answer. Never taken on the EDT. */
+    private final Object hydrating = new Object();
 
-    /** Any thread → keychain read on RP → {@code onDoneEdt} on the EDT. */
+    /** EDT → keychain read on RP → {@code onDoneEdt} on the EDT; at once when the request was looked up already. */
     private void hydrateAuth(Request r, Runnable onDoneEdt) {
-        if (r == null || hydratedAuth.contains(r.id)) {
+        if (r == null) {
+            return;
+        }
+        if (hydratedAuth.contains(r)) {
+            // it may have been marked since the caller last read the model
+            onDoneEdt.run();
             return;
         }
         File dir = boundDir();
         RP.post(() -> {
             hydrateAuthNow(r, dir);
-            if (onDoneEdt != null) {
-                SwingUtilities.invokeLater(onDoneEdt);
-            }
+            SwingUtilities.invokeLater(onDoneEdt);
         });
     }
 
@@ -2605,16 +2613,30 @@ public final class ApiClientTopComponent extends TopComponent {
      * release left under the bare id is read in one place only, a Send the
      * person has said yes to ({@link #adoptOlderToken}).
      *
+     * <p>A request counts as looked up only once the keychain has ANSWERED.
+     * It was marked before the read, and selecting a request starts two
+     * look-ups (the field's, and the line's under it): the second saw the
+     * mark, took the request for one with no token, and put an empty field
+     * on the screen over a token that was there (three loads in four
+     * hundred, measured). A save in that moment was worse: it pushes the
+     * token of every looked-up request, and an empty one is a delete.
+     *
      * @return the request's token as this session now holds it, or {@code ""}
      */
     private String hydrateAuthNow(Request r, File dir) {
         if (r == null) {
             return "";
         }
-        if (hydratedAuth.add(r.id) && (r.authToken == null || r.authToken.isBlank())) {
-            String tok = org.nmox.studio.apiclient.api.ApiSecrets.readToken(dir, r.id);
-            if (!tok.isEmpty()) {
-                r.authToken = tok;
+        synchronized (hydrating) {
+            if (!hydratedAuth.contains(r)) {
+                if (blank(r.authToken)) {
+                    String tok = org.nmox.studio.apiclient.api.ApiSecrets.readToken(dir, r.id);
+                    // typed, or cleared, while the keychain was being asked: that is the truth
+                    if (!tok.isEmpty() && !hydratedAuth.contains(r)) {
+                        r.authToken = tok;
+                    }
+                }
+                hydratedAuth.add(r);
             }
         }
         return r.authToken == null ? "" : r.authToken;
@@ -2703,13 +2725,10 @@ public final class ApiClientTopComponent extends TopComponent {
 
     private void showOlderNote(boolean show) {
         olderNote.setVisible(show);
-        // a screen reader hears it with the field it is about
-        authField.getAccessibleContext().setAccessibleDescription(show ? olderNoteWords() : null);
-    }
-
-    /** The line without its small-print markup: what a screen reader is given. */
-    private static String olderNoteWords() {
-        return Bundle.ApiClientTopComponent_olderTokenNote().replaceAll("<[^>]+>", "");
+        // a screen reader hears it with the field it is about, without the
+        // markup (the label's own accessible name is stripped by the platform)
+        authField.getAccessibleContext().setAccessibleDescription(
+                show ? Bundle.ApiClientTopComponent_olderTokenNote().replaceAll("<[^>]+>", "") : null);
     }
 
     /** EDT: every request id of a workspace, in file order. */
@@ -2918,7 +2937,7 @@ public final class ApiClientTopComponent extends TopComponent {
             if (source.authToken != null && !source.authToken.isEmpty()) {
                 copy.authToken = source.authToken;
                 org.nmox.studio.apiclient.api.ApiSecrets.saveToken(dir, copy.id, copy.authToken);
-                hydratedAuth.add(copy.id);
+                hydratedAuth.add(copy);
                 // the same token under a second id: where it has been goes
                 // with it, so the copy is not asked about where the
                 // original already goes, and IS asked when it is re-aimed
@@ -3584,7 +3603,7 @@ public final class ApiClientTopComponent extends TopComponent {
                         r.authToken = token;
                     }
                     // the in-memory value IS the truth now: no read needed
-                    hydratedAuth.add(r.id);
+                    hydratedAuth.add(r);
                     used.add(r.name);
                 });
                 save(); // rewrites .nmoxapi.json without any authToken
@@ -3710,7 +3729,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 // or edited — pushing a never-hydrated request would
                 // overwrite its keychain entry with "" (v1.201.0: with
                 // lazy hydration, most requests are never consulted)
-                if (hydratedAuth.contains(r.id)
+                if (hydratedAuth.contains(r)
                         || (r.authToken != null && !r.authToken.isEmpty())) {
                     secrets.add(new String[]{r.id, r.authToken == null ? "" : r.authToken});
                 }

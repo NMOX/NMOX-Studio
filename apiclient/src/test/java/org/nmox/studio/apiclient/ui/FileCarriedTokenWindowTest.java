@@ -88,6 +88,27 @@ class FileCarriedTokenWindowTest {
         return Files.readString(file(dir), StandardCharsets.UTF_8);
     }
 
+    @Test
+    @DisplayName("in a file that is read-only here (a newer version wrote it) the notice does not promise the token will be taken out: nothing is written")
+    void aReadOnlyFileIsNotSaidToBeCleaned() throws Exception {
+        String id = bearerOnDisk();
+        plantInTheFile();
+        String json = onDiskNow();
+        String newer = json.replaceFirst("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION,
+                "\"version\": " + (WorkspaceIO.FORMAT_VERSION + 1));
+        assertThat(newer).as("the fixture restamped the version").isNotEqualTo(json);
+        Files.writeString(file(dir), newer, StandardCharsets.UTF_8);
+
+        ApiClientTopComponent window = fx.loaded(dir);
+        awaitNotice(window);
+
+        assertThat(fx.noticed).containsExactly("A token arrived in .nmoxapi.json | The file carried a token for List."
+                + " It was moved to this machine’s keychain. It came from the file, not from you: check the Auth tab"
+                + " before you send.");
+        assertThat(ApiSecrets.readToken(dir, id)).isEqualTo(PLANTED);
+        assertThat(onDiskNow()).as("untouched").isEqualTo(newer);
+    }
+
     private void awaitNotice(ApiClientTopComponent window) throws Exception {
         fx.await("the notice about the file's token", () -> !fx.noticed.isEmpty());
         fx.settle(window);
