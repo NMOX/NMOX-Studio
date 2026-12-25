@@ -74,13 +74,21 @@ final class SignInPanel extends JPanel implements Scrollable {
                         index, selected, focused);
             }
         }));
-        row(Bundle.SignInPanel_who(), who, null);
-        forAPerson.add(row(Bundle.SignInPanel_address(), address, null));
+        who.getAccessibleContext().setAccessibleName(Bundle.SignInPanel_who());
+        address.getAccessibleContext().setAccessibleName(Bundle.SignInPanel_address());
+        clientId.getAccessibleContext().setAccessibleName(Bundle.SignInPanel_clientId());
+        secret.getAccessibleContext().setAccessibleName(Bundle.SignInPanel_secret());
+        scope.getAccessibleContext().setAccessibleName(Bundle.SignInPanel_scope());
+        redirect.getAccessibleContext().setAccessibleName(Bundle.SignInPanel_redirect());
+        secret.setToolTipText(Bundle.SignInPanel_secretTip());
+        redirect.setToolTipText(Bundle.SignInPanel_redirectTip());
+        row(Bundle.SignInPanel_who(), who);
+        forAPerson.add(row(Bundle.SignInPanel_address(), address));
         forAPerson.add(address);
-        row(Bundle.SignInPanel_clientId(), clientId, null);
-        row(Bundle.SignInPanel_secret(), secret, Bundle.SignInPanel_secretTip());
-        row(Bundle.SignInPanel_scope(), scope, null);
-        forAPerson.add(row(Bundle.SignInPanel_redirect(), redirect, Bundle.SignInPanel_redirectTip()));
+        row(Bundle.SignInPanel_clientId(), clientId);
+        row(Bundle.SignInPanel_secret(), secret);
+        row(Bundle.SignInPanel_scope(), scope);
+        forAPerson.add(row(Bundle.SignInPanel_redirect(), redirect));
         forAPerson.add(redirect);
         JTextArea hint = TextDirection.followsReader(new JTextArea(Bundle.SignInPanel_hint()));
         hint.getAccessibleContext().setAccessibleName(Bundle.SignInPanel_hintA11y());
@@ -119,11 +127,9 @@ final class SignInPanel extends JPanel implements Scrollable {
         });
     }
 
-    private JLabel row(String name, JComponent field, String tip) {
-        JLabel label = new JLabel(name);
+    private JLabel row(String name, JComponent field) {
+        JLabel label = new JLabel(org.nmox.studio.core.util.PlainText.plain(name));
         label.setLabelFor(field);
-        field.getAccessibleContext().setAccessibleName(name);
-        field.setToolTipText(tip);
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = row++;
         c.anchor = GridBagConstraints.LINE_START;
