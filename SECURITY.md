@@ -26,7 +26,10 @@ These are the product's own promises. Breaking one is a vulnerability.
 - **A folder you have not trusted runs none of its code.** No language
   server, git hook, rack device, version probe, debugger or task from an
   untrusted folder starts. Anything that makes a tool run in, or read its
-  configuration from, an untrusted folder is in scope.
+  configuration from, an untrusted folder is in scope. So is a file in a
+  folder above a trusted project that a tool the IDE starts would run, or
+  take a program's name from, without a question that lists it. Your home
+  folder, `~/NMOX` and the folders above home are yours and not asked about.
 - **Secrets live in the operating system's keychain and nowhere else.** A
   key, token or password written to a project file, a log, a problem
   report, a screenshot or a URL is in scope.

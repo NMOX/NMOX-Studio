@@ -47,6 +47,37 @@ guess. These are decisions.
 
 ## Open — added by 3.20.0 (2026-12-25)
 
+### 154. What the look above a trusted project does not see
+
+Before a tool starts in a trusted folder, `FoldersAbove` looks at each
+folder above it for a fixed table of names, each with how it is known. The
+home folder, `~/NMOX` and everything above home are gone past.
+
+- **The table is a list.** A tool nobody read, or a new version that looks
+  for a new name, is not in it. About half the rows were **measured** with
+  the tool on a Mac; the rest were **read** in the tool's documentation,
+  because it is not installed here: ESLint, Jest, Mocha, gulp, Grunt,
+  Angular's `ng`, Hardhat, PostCSS, Babel, Bower, Gradle, Zig, Dune, Stack,
+  Alire, spago, Anchor, golangci-lint, asdf and mise.
+- **What a tool's own child looks for is not known.** Git is not held, so
+  a trusted repository's hook that runs `npx` looks upward like any other
+  program. So does a script that changes folder first.
+- **A yes is about a name.** The contents can change afterwards with no
+  new question, as they can in a trusted project.
+- **Folders above home are never looked at.** On Windows a
+  `C:\node_modules` is above every home folder, and any account on some
+  machines can create it.
+- **A cable or a timer can bring up the question** the first time, as it
+  can for an untrusted repository. After Keep Safe it asks no more that
+  session.
+- A stray `package.json` above a project now stops its language servers
+  and tools until it is answered for. The list errs toward asking.
+- The names allowed are never listed for the person or taken back in the
+  app. They are in the preferences node `above`, beside `trusted`.
+- The fourteen translated guides describe the older behaviour, and no
+  native reader has read the new sentences.
+- **Not run:** the assembled app was not walked for this, on any system.
+
 ### 153. What a session in API Studio does not do
 
 - There is no public suffix list. A cookie set for a shared parent domain
@@ -137,13 +168,10 @@ units combined. No second review read them: that limit was agreed with
 the owner.
 
 **Workspace Trust, open.**
-- npm and npx (`node_modules/.bin`), Node tools such as ESLint and
-  Stylelint (settings and `node_modules`), Maven (`.mvn/jvm.config`,
-  `.mvn/extensions.xml`, a parent `pom.xml`) and Cargo
-  (`.cargo/config.toml`, a workspace `Cargo.toml`) read folders above a
-  trusted project. **Measured** for npx, Prettier, Maven and Cargo. Only
-  git and the editor's Prettier on save are held. GLOSS runs
-  `npx prettier` and is not.
+- ~~Tools read folders above a trusted project (npx, Maven, Cargo, Node's
+  tools) and only git and Prettier on save were held.~~ **Closed**: what
+  lies above is looked at before every start and asked about by name. What
+  that leaves is item 154.
 - A tool's own `git -c` overrides the IDE's git limits. `go build` finds
   the repository around it by its own walk, so an untrusted repository
   around a trusted folder is asked about.
