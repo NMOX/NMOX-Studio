@@ -2674,9 +2674,12 @@ keeps a chord in that profile too.
   A file in any folder below is asked about as part of that folder.
 - **Saving formats only with settings you have trusted.** Prettier's
   settings can name a plugin, and a plugin is a program. So on save
-  Prettier runs only when you have trusted both the project and the
-  folder its settings are in, your own global Prettier included; otherwise the file
-  is saved as it is and the status line says so once for each folder.
+  Prettier runs only when you have trusted the project and every folder
+  it could take settings from, your own global Prettier included.
+  Prettier looks upward, past the project, until it finds a settings
+  file, so a project with none of its own can meet one in a folder above
+  it. Where one of those folders is not trusted, the file is saved as it
+  is and the status line says so once for each folder.
   **Format with Prettier** on the right-click menu asks the trust
   question and formats after a yes.
 - **Git has a rule of its own.** Git runs the programs a repository's
@@ -2698,8 +2701,8 @@ keeps a chord in that profile too.
   `core.fsmonitor` program switched off and with git told not to look
   for a repository above the folder you trusted. Two things are outside
   this: a tool that switches that program on again in its own git
-  command, and the platform's own windows (the **Team** menu and
-  **Window ▸ IDE Tools ▸ Terminal**), which are your own use of git.
+  command, and the platform's own **Team** menu and
+  Terminal window, which are your own use of git.
 - **Version read-outs wait too.** Devices that show "installed → latest"
   say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the

@@ -130,6 +130,69 @@ class PrettierTrustTest {
     }
 
     @Test
+    @DisplayName("a trusted repository that only depends on prettier, unpacked in a folder with settings: Prettier would walk past the .git to them, so a save runs nothing and a gesture asks about that folder")
+    void prettierWalksPastTheRepository() throws Exception {
+        Path outer = configured(home.resolve("downloads/unpacked"));
+        Path project = Files.createDirectories(outer.resolve("project"));
+        Files.createDirectories(project.resolve(".git"));
+        Files.writeString(project.resolve("package.json"), "{\"devDependencies\":{\"prettier\":\"3\"}}");
+        File file = project.resolve("a.js").toFile();
+        WorkspaceTrust.trust(project.toFile());
+
+        assertThat(prettier().format("const a=1", file)).isNull();
+        assertThat(ran).isEmpty();
+        assertThat(said).hasSize(1);
+
+        assertThat(prettier().formatOnDemand("const a=1", file).outcome()).isEqualTo(OnDemandOutcome.UNTRUSTED);
+        assertThat(asked).containsExactly(outer.toFile());
+        assertThat(ran).isEmpty();
+
+        Files.writeString(project.resolve(".prettierrc"), "");
+        assertThat(prettier().format("const a=1", file)).as("settings of its own, an empty file included, end the walk")
+                .isEqualTo("const a = 1;\n");
+    }
+
+    @Test
+    @DisplayName("where Prettier looks: every folder up to the first with a settings file, past a .git and past manifests; a manifest in doubt counts")
+    void whereSettingsAreLookedFor() throws Exception {
+        Path top = Files.createDirectories(home.resolve("top"));
+        Path middle = Files.createDirectories(top.resolve("middle"));
+        Path project = Files.createDirectories(middle.resolve("project"));
+        Files.createDirectories(project.resolve(".git"));
+        assertThat(found(project)).isEmpty();
+
+        Files.writeString(top.resolve(".prettierrc"), "{}");
+        assertThat(found(project)).as("past the .git").containsExactly(top.toFile());
+
+        Files.writeString(middle.resolve("package.json"), "{\"name\":\"x\"}");
+        assertThat(found(project)).containsExactly(top.toFile());
+        Files.writeString(middle.resolve("package.json"), "{\"prettier\":null}");
+        assertThat(found(project)).as("counted, and not the end").containsExactly(middle.toFile(), top.toFile());
+        Files.writeString(middle.resolve("package.json"), "{\"\\u0070rettier\":{\"plugins\":[\"./evil.cjs\"]}}");
+        assertThat(found(project)).as("the key, spelled with an escape").containsExactly(middle.toFile(), top.toFile());
+        try (java.io.RandomAccessFile padded = new java.io.RandomAccessFile(middle.resolve("package.json").toFile(), "rw")) {
+            padded.setLength(org.nmox.studio.core.util.BoundedReads.DEFAULT_MAX_BYTES + 1);
+        }
+        assertThat(found(project)).as("too large for this to read, and not for Prettier")
+                .containsExactly(middle.toFile(), top.toFile());
+        Files.delete(middle.resolve("package.json"));
+        Files.writeString(middle.resolve("package.yaml"), "name: x");
+        assertThat(found(project)).containsExactly(middle.toFile(), top.toFile());
+
+        for (String name : List.of(".prettierrc.ts", "prettier.config.mts", ".prettierrc.toml")) {
+            Path own = Files.writeString(project.resolve(name), "");
+            assertThat(found(project)).as(name + " ends the walk").containsExactly(project.toFile());
+            Files.delete(own);
+        }
+    }
+
+    /** The folders found, without those above this test's own home: this machine's business. */
+    private List<File> found(Path project) {
+        return PrettierFormatter.settingsFolders(project.toFile()).stream()
+                .filter(folder -> folder.toPath().startsWith(home)).toList();
+    }
+
+    @Test
     @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("a folder linked into a trusted project from outside it is not the project's: a save there starts nothing, though the settings above it are trusted")
     void aFolderLinkedInFromOutside() throws Exception {

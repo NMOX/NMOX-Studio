@@ -342,8 +342,9 @@ class SpawnSiteTrustLedgerTest {
                 "GATED: which code runs is named by the settings prettier reads, whichever prettier reads "
                 + "them (measured with 3.9.6: a .prettierrc, a prettier.config.cjs, a package.json and a "
                 + "package.yaml each ran the folder's own plugin under a global prettier). On save nothing "
-                + "is started unless the project and the folder holding the settings are both trusted; Format "
-                + "with Prettier asks about both. This row read 'project-local .bin/prettier only when "
+                + "is started unless the project and every folder prettier could read settings from are trusted "
+                + "(its own walk goes past a .git and past a package.json that only depends on it: settingsFolders); "
+                + "Format with Prettier asks about each. This row read 'project-local .bin/prettier only when "
                 + "isTrusted; else the global tool' until 3.17.0, and the global tool ran the clone's plugin"),
             Map.entry("org.nmox.studio.editor.sass.SassCompiler",
                 "GATED: resolveBinary asks mayStart about the folder holding node_modules before the "

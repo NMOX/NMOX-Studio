@@ -98,9 +98,10 @@ public final class PrettierFormatter {
         }
         String binary = binaryFor(dir, SILENTLY);
         // the silent question: format-on-save fires on every save and must never prompt
-        if (!SILENTLY.test(dir) || !SILENTLY.test(settings)) {
+        File stranger = settingsFolders(dir).stream().filter(SILENTLY.negate()).findFirst().orElse(null);
+        if (!SILENTLY.test(dir) || stranger != null) {
             if ((binary != null || findLocalBinary(dir) != null) && !stillChecking(dir)) {
-                saySaveNotFormatted(settings);
+                saySaveNotFormatted(stranger != null ? stranger : settings);
             }
             return null;
         }
@@ -189,8 +190,7 @@ public final class PrettierFormatter {
         if (dir == null) {
             return new OnDemand(OnDemandOutcome.FAILED, null, false);
         }
-        File settings = optingFolder(dir);
-        boolean optedIn = settings != null;
+        boolean optedIn = projectOptedIn(dir);
         String local = findLocalBinary(dir);
         if (local == null && onPath.get() == null) {
             return new OnDemand(OnDemandOutcome.NO_PRETTIER, null, optedIn); // nothing to ask about
@@ -202,8 +202,10 @@ public final class PrettierFormatter {
         if (!SILENTLY.test(dir) && !trustAsk.test(file, projectFolder(file))) {
             return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
         }
-        if (settings != null && !AT_A_GESTURE.test(settings) && !trustAsk.test(null, settings)) {
-            return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
+        for (File settings : settingsFolders(dir)) {
+            if (!AT_A_GESTURE.test(settings) && !trustAsk.test(null, settings)) {
+                return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
+            }
         }
         String binary = binaryFor(dir, AT_A_GESTURE);
         if (binary == null) {
@@ -276,6 +278,54 @@ public final class PrettierFormatter {
             }
         }
         return null;
+    }
+
+    /** The settings files Prettier reads that {@link #CONFIG_FILES} does not count as a project choosing it. */
+    private static final List<String> MORE_SETTINGS = List.of(
+            ".prettierrc.ts", ".prettierrc.mts", ".prettierrc.cts",
+            "prettier.config.ts", "prettier.config.mts", "prettier.config.cts");
+
+    /**
+     * Every folder Prettier may take its settings from when it formats a
+     * file in {@code startDir}, nearest first. This is Prettier's own walk
+     * and not {@link #optingFolder}'s: measured with 3.9.6, it goes past a
+     * {@code .git}, past a {@code package.json} that only depends on
+     * prettier (or whose {@code prettier} is null) and past an
+     * {@code .editorconfig}, up to the root of the disk. A trusted project
+     * with no settings of its own therefore ran the plugin an untrusted
+     * folder above it named (3.17.0). A settings file of the folder's own,
+     * an empty one included, ends the walk.
+     *
+     * <p>A manifest that may hold settings counts and does not end it.
+     * Doubt counts too: a {@code package.yaml}, a {@code package.json}
+     * that cannot be read or that spells anything with an escape.
+     */
+    static List<File> settingsFolders(File startDir) {
+        List<File> folders = new java.util.ArrayList<>();
+        for (File dir = startDir.toPath().toAbsolutePath().normalize().toFile(); dir != null; dir = dir.getParentFile()) {
+            File here = dir;
+            if (java.util.stream.Stream.concat(CONFIG_FILES.stream(), MORE_SETTINGS.stream())
+                    .anyMatch(name -> new File(here, name).isFile())) {
+                folders.add(dir);
+                return folders;
+            }
+            if (new File(dir, "package.yaml").isFile() || mayHoldSettings(new File(dir, "package.json"))) {
+                folders.add(dir);
+            }
+        }
+        return folders;
+    }
+
+    private static boolean mayHoldSettings(File packageJson) {
+        if (!packageJson.isFile()) {
+            return false;
+        }
+        try {
+            String text = org.nmox.studio.core.util.BoundedReads.read(packageJson.toPath());
+            return text.contains("\"prettier\"") || text.contains("\\u");
+        } catch (IOException ex) {
+            return true;
+        }
     }
 
     /** {@code .git} is a directory in a checkout, a file in worktrees and submodules. */
