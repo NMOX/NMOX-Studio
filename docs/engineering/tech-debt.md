@@ -33,6 +33,15 @@ guess. These are decisions.
   uploaded twice a day, and it is written in the guide.
 - A form part has no headers of its own beyond the file's type, which is
   taken from its name.
+- A part's type that came with an import is sent and not shown; choosing
+  another file, or typing another path, drops it.
+- Two files in one `curl -F` (`f=@a,b`) become two rows of the same name,
+  as a browser sends them. curl nests them in one `multipart/mixed` part.
+- A path on another computer (`\\\\host\\share`) is refused by its root
+  before it is looked up. The rule is tested on its strings everywhere and
+  on real paths by CI's Windows lane; **no real share was tried**.
+- On Windows a link put in a file's place in the moment between the last
+  look and the read would be followed. Elsewhere it is not.
 - No body that is one whole file, in the window or from an import.
 
 ## Open — added by 3.18.0 (2026-12-25)

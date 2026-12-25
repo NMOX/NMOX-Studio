@@ -163,6 +163,13 @@ class SecretNeverLeaksCensusTest {
                 FormFiles.absolute(withForm(f.request()), f.dir()), Snapshot.of(f.dir(), f.env()).plain())));
         PROBES.put("FormFiles.find(Request,File)", Probe.excused(
                 "looks for the files a form names; what it returns holds a row and a path, and a path is never filled in"));
+        PROBES.put("FormFiles.attach(Request,File,List)", Probe.excused(
+                "gives each row its file; what it returns is a refusal that names a row and a path as they are written"));
+        PROBES.put("CurlCodec.leftOut(Request,Map)", Probe.run(f -> {
+            Request r = withForm(f.request());
+            r.form.forEach(p -> p.name += "="); // a name curl cannot write, so each is in the text
+            return CurlCodec.leftOut(r, Snapshot.of(f.dir(), f.env()).plain());
+        }));
         PROBES.put("ApiClient.appendParamsForCopy(String,List,Map)", Probe.run(f ->
                 ApiClient.appendParamsForCopy(f.request().url, f.request().params,
                         Snapshot.of(f.dir(), f.env()).plain())));

@@ -1682,8 +1682,12 @@ the file by where it really is, with links followed. **Don't Send** is
 the default. A yes covers that file at that scheme, host and port, in
 this project folder on this machine, and is not asked about again,
 whatever the file holds by then. A file that is missing stops the
-request before anything is asked. A `.nmoxapi.json` with a form in it
-opens read-only in releases before 3.19.0.
+request before anything is asked, and so does a path on another computer
+(`\\server\share`), because only looking at it signs in there with your
+account. If the server sends the request on to another address, the file
+does not follow, not even from `http` to `https`: put the new address in
+the request and send it again. A `.nmoxapi.json` with a form in it opens
+read-only in releases before 3.19.0.
 
 Forms come in from `curl -F`, Postman, Insomnia, HAR and `.http` files,
 and go out through **Copy curl**, **Copy fetch** and the `.http` export.

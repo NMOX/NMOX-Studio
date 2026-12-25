@@ -27,7 +27,8 @@ have said yes to that file and that host.
   to Form: rows of text and files, sent as `multipart/form-data`, with
   **Choose File…** for the path. Before a file goes to a host for the
   first time a question names both, the file by its real place on disk,
-  and **Don't Send** is the default.
+  and **Don't Send** is the default. What is sent is the file that was
+  shown, or nothing, and a redirect does not take it to another address.
 - **Forms cross in both directions.** They import from `curl -F`,
   Postman, Insomnia, HAR and `.http`, and leave through Copy curl, Copy
   fetch and the `.http` export. Imports refused every one of them before.
