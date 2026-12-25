@@ -1,5 +1,17 @@
 # The Plan
 
+*Currency addendum 2026-12-25 (3.19.0). A collection runs whole, and a
+request can carry a file. What it taught the method:*
+
+1. *A second road to an old verb takes the old road. Run Collection was
+   first a loop beside Send; it became safe the day both went through one
+   `dispatch`, with every question in it.*
+2. *"The first one" is a default for looking, not for sending. With
+   nothing selected the runner took the first collection, which could
+   have been the one that deletes.*
+3. *A name in a shared file is a request, not a permission. A URL names
+   where, a path names what, and a commit can write both.*
+
 *Currency addendum 2026-12-25 (3.18.0). TypeScript in the installers, and
 an Apply that notices another person's edit. What it taught the method:*
 

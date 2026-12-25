@@ -4,10 +4,15 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [3.19.0] - Unreleased
+## [3.19.0] - 2026-12-25
 
 **Run a whole collection.** API Studio sent one request at a time, so
 checking an API meant pressing Send once for each.
+
+**Send a file.** A request can carry a form with files in it, the thing
+Postman imports were refused for until now. A path in a request is text
+somebody else may have written, so no file leaves the machine until you
+have said yes to that file and that host.
 
 ### Added
 
@@ -18,6 +23,19 @@ checking an API meant pressing Send once for each.
   and going to another project each end the run. Every request goes out
   the way Send sends it, with the same questions about secrets and the
   same rules for redirects, and one **Don't Send** stops the run.
+- **API Studio: forms and file uploads.** The Body tab switches from Text
+  to Form: rows of text and files, sent as `multipart/form-data`, with
+  **Choose File…** for the path. Before a file goes to a host for the
+  first time a question names both, the file by its real place on disk,
+  and **Don't Send** is the default.
+- **Forms cross in both directions.** They import from `curl -F`,
+  Postman, Insomnia, HAR and `.http`, and leave through Copy curl, Copy
+  fetch and the `.http` export. Imports refused every one of them before.
+
+### Changed
+
+- A `.nmoxapi.json` that holds a form is marked version 3, and earlier
+  releases open it read-only. One without a form is written as before.
 
 ### Fixed
 
@@ -27784,6 +27802,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.19.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.15.0...v3.16.0

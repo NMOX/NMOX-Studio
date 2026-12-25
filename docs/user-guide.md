@@ -1665,6 +1665,31 @@ that change things too, a DELETE included. It does not carry a value
 from one answer into the next request, and each request leaves a line in
 **History**, which keeps the last fifty.
 
+**Sending a form, and files.** On the **Body** tab, switch **Text** to
+**Form** and the body becomes rows, each a piece of text or a file: this
+is `multipart/form-data`, what a web page sends when it has an upload.
+**Choose File…** fills in the path, written from the project's folder,
+or from `~` for a file elsewhere in your home folder, so the request
+means the same on a teammate's machine. The text you had stays behind
+the switch. `{{variables}}` work in names and in text, never in a path.
+Files are read as they are sent, so a large one does not have to fit in
+memory.
+
+A path in a request is text somebody else may have written, so **no file
+leaves this machine without a yes from you**. The first time a request
+would send a file to a host, API Studio asks, and names the host, and
+the file by where it really is, with links followed. **Don't Send** is
+the default. A yes covers that file at that scheme, host and port, in
+this project folder on this machine, and is not asked about again,
+whatever the file holds by then. A file that is missing stops the
+request before anything is asked. A `.nmoxapi.json` with a form in it
+opens read-only in releases before 3.19.0.
+
+Forms come in from `curl -F`, Postman, Insomnia, HAR and `.http` files,
+and go out through **Copy curl**, **Copy fetch** and the `.http` export.
+A browser's recording has the name of a file and not where it was, so
+that row waits for **Choose File…**, and the import report says so.
+
 The **Import…** menu reads everything you already have: a pasted curl
 command (devtools' "Copy as cURL" — an `Authorization: Bearer/Basic`
 header is lifted into the Auth field so the secret lands in your OS
@@ -1685,8 +1710,8 @@ clipboard (a secret variable stays `{{name}}`, and the status line says
 so), and **Export collection to .http…** writes the whole
 collection for any editor or CI runner — with auth deliberately left
 in the keychain and a per-request comment saying what to re-add.
-Imports refuse what they can't represent (multipart forms, `@file`
-bodies, Swagger 2, Postman v1, OAuth 2.0, any Postman script beyond
+Imports refuse what they can't represent (a body that is one whole
+`@file`, Swagger 2, Postman v1, OAuth 2.0, any Postman script beyond
 the stock checks) instead of importing it wrong, and whatever did not
 cross whole is listed in an import report that stays open until you
 close it. **Environments…**, beside the environment
