@@ -587,17 +587,11 @@ class PullDiagnosticsTest {
         assertThat(src.indexOf("serverOut = asks.fromServer();"))
                 .as("the tap reads what this publishes, so Action Items has it too")
                 .isLessThan(src.indexOf("new DiagnosticsTap(serverOut, command.get(0))"));
-        assertThat(src).as("TypeScript 7's server is launched asking").contains("launch(lookup, TsNative.command(exe), null, true)")
-                .contains("launch(lookup, TsNative.command(own), null, true)");
-        assertThat(src).as("and no other server is: each was measured to publish by itself, or not measured")
-                .containsOnlyOnce("TsNative.command(exe), null, true").containsOnlyOnce("TsNative.command(own), null, true");
-        java.util.regex.Matcher asking = java.util.regex.Pattern
-                .compile("launch\\([^;]*?,\\s*(?:null|[A-Za-z]\\w*),\\s*true\\)").matcher(src);
-        int count = 0;
-        while (asking.find()) {
-            count++;
-        }
-        assertThat(count).as("launches that ask for problems").isEqualTo(2);
+        assertThat(src).as("TypeScript 7's server is started in one place, and that place asks")
+                .containsOnlyOnce("TsNative.command(")
+                .contains("return launch(lookup, TsNative.command(exe), asking.offline() ? TsNative.fetchNothing() : null, asking);");
+        assertThat(src.split("launch\\(lookup, [^;]*, asking\\);", -1)).as("and no other server is asked: each was measured to"
+                + " publish by itself, or not measured").hasSize(2);
     }
 
     /** Lets the bridge read one request of the server's without reaching the end of the fake server's queue. */
@@ -799,5 +793,122 @@ class PullDiagnosticsTest {
         serverGot();
         bridge.work();
         assertThat(questions(serverGot())).extracting(q -> q[0]).containsExactly(A);
+    }
+
+    // ------------------------------------------------------------------ standing in for an older TypeScript
+
+    private static final String CONFIG = "file:///Users/ada/shop/tsconfig.json";
+    private final List<String> heldBack = new ArrayList<>();
+
+    private void standsIn(PullDiagnostics.Shown shown) {
+        bridge = new PullDiagnostics(toServer, server, "tsc", armed::add, now::get, shown, () -> heldBack.add("said"));
+        client = bridge.toServer();
+    }
+
+    /** What TypeScript 7.1.2 publishes by itself for a tsconfig: codes measured on it. */
+    private static String config(String uri, int... codes) {
+        JSONArray items = new JSONArray();
+        for (int code : codes) {
+            items.put(new JSONObject().put("code", code).put("severity", 1).put("message", "Option 'baseUrl' has been removed."));
+        }
+        return note("textDocument/publishDiagnostics", new JSONObject().put("uri", uri).put("diagnostics", items));
+    }
+
+    private static List<String> painted(List<JSONObject> seen) {
+        List<String> painted = new ArrayList<>();
+        for (JSONObject m : seen) {
+            JSONObject params = m.getJSONObject("params");
+            painted.add(params.getString("uri") + " " + params.getJSONArray("diagnostics").length());
+        }
+        return painted;
+    }
+
+    @Test
+    @DisplayName("serving a project on TypeScript 5: nothing is asked, nothing the server publishes is shown, and the rest passes")
+    void noneAreShown() throws Exception {
+        standsIn(PullDiagnostics.Shown.NONE);
+        opens(A);
+        changes(A);
+        closes(A);
+        assertThat(armed).isEmpty();
+        bridge.work();
+        assertThat(questions(serverGot())).isEmpty();
+
+        String hover = answer("7", "{\"contents\":\"const n: number\"}");
+        server.says(config(CONFIG, 5102));
+        server.says(config(CONFIG));
+        server.says(hover);
+        assertThat(clientSees()).as("help passes; a report does not").singleElement()
+                .satisfies(m -> assertThat(m.getString("id")).isEqualTo("7"));
+        assertThat(heldBack).as("the launch says this one itself").isEmpty();
+    }
+
+    @Test
+    @DisplayName("serving a project on TypeScript 6 whose settings fit: every problem is shown, the settings file's own too")
+    void allAreShownWhileTheSettingsFit() throws Exception {
+        standsIn(PullDiagnostics.Shown.WHILE_SETTINGS_FIT);
+        opens(A);
+        bridge.work();
+        String id = questions(serverGot()).get(0)[1];
+        server.says(config(CONFIG));
+        server.says(answer(id, REAL_ANSWER));
+        server.says(config(CONFIG, 5023)); // an unknown option: as wrong in 6 as in 7
+        assertThat(painted(clientSees())).containsExactly(CONFIG + " 0", A + " 2", CONFIG + " 1");
+        assertThat(heldBack).isEmpty();
+    }
+
+    @Test
+    @DisplayName("each code for a removed setting takes back what was shown and holds the rest, and it is said once")
+    void aRemovedSettingHoldsThemBack() throws Exception {
+        for (int code : new int[] {5102, 5108}) {
+            connect();
+            heldBack.clear();
+            standsIn(PullDiagnostics.Shown.WHILE_SETTINGS_FIT);
+            opens(A);
+            opens(B);
+            bridge.work();
+            List<String[]> asked = questions(serverGot());
+            server.says(answer(asked.get(0)[1], REAL_ANSWER));
+            server.says(config(CONFIG, 6133, code));
+            server.says(answer(asked.get(1)[1], REAL_ANSWER));
+            server.says(config(CONFIG, code));
+            assertThat(painted(clientSees())).as("code " + code + ": shown, taken back, and nothing after")
+                    .containsExactly(A + " 2", A + " 0");
+            assertThat(heldBack).as("code " + code).containsExactly("said");
+        }
+    }
+
+    @Test
+    @DisplayName("when every settings file fits again the open documents are asked about, and not before")
+    void theyComeBack() throws Exception {
+        standsIn(PullDiagnostics.Shown.WHILE_SETTINGS_FIT);
+        String other = "file:///Users/ada/shop/tsconfig.node.json";
+        opens(A);
+        bridge.work();
+        serverGot();
+        armed.clear();
+        server.says(config(CONFIG, 5102));
+        server.says(config(other, 5108));
+        server.says(config(CONFIG));
+        assertThat(painted(clientSees())).containsExactly(CONFIG + " 0");
+        assertThat(armed).as("one of the two still does not fit").isEmpty();
+
+        server.says(config(other));
+        // the stream ended for the reader above; a server that ended is not asked
+        assertThat(clientSees()).isNotNull();
+
+        connect();
+        standsIn(PullDiagnostics.Shown.WHILE_SETTINGS_FIT);
+        opens(A);
+        bridge.work();
+        serverGot();
+        armed.clear();
+        server.says(config(CONFIG, 5102));
+        server.says(config(CONFIG));
+        InputStream in = bridge.fromServer();
+        assertThat(in.read()).as("the settings' own empty report passes").isEqualTo('C');
+        assertThat(armed).hasSize(1);
+        bridge.work();
+        assertThat(questions(serverGot())).singleElement().satisfies(q -> assertThat(q[0]).isEqualTo(A));
     }
 }

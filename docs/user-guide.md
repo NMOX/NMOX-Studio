@@ -898,9 +898,10 @@ official client.
   while one is live.
   On a very large project the footer says the listing is partial rather
   than pretending it read everything.
-- **LSP**: open a file whose language server is installed (typescript,
-  gopls, rust-analyzer, pyright, …) and you get diagnostics, hover, and
-  go-to-definition. The server's errors and warnings are also rows in
+- **LSP**: open a file whose language server is installed (gopls,
+  rust-analyzer, pyright, …) and you get diagnostics, hover, and
+  go-to-definition. JavaScript and TypeScript need no install: the app
+  brings a server for them (chapter 12 says where it does not). The server's errors and warnings are also rows in
   **Action Items** (⌘6), named after the server (`[lsp:gopls]`), for every
   file the server has reported on. Some servers report only on the files
   you have open; gopls reports on the whole package.
@@ -2933,13 +2934,32 @@ six are done, or when you press **Hide this list**.
   the compiler, run as `tsc --lsp`. Your own TypeScript 7 serves any
   project at once. A project's own compiler, the one in its
   `node_modules`, is the project's code, so it starts once you trust the
-  project; until then your own serves it, if you have one. That server
+  project; until then your own serves it, or the one that comes with the
+  app. That server
   reports a file's errors only when asked, and the editor asks for you:
   on open, after an edit, and when a file changed on disk. TypeScript 5
   and 6 are served by typescript-language-server as before. An install
   the IDE runs for you no longer names a TypeScript version into a
   project that has one: Angular 22 needs TypeScript 6, and a pinned 5
   would have rewritten your `package.json`.
+- **The TypeScript that comes with the app** (from 3.18.0, in the
+  installers for macOS on Apple silicon, Windows x64 and Linux x86-64)
+  is TypeScript 7.1.2's own compiler. It serves JavaScript and TypeScript
+  where nothing else does, and makes way for your own server or your
+  project's compiler as soon as one may start.
+  **Tools ▸ Language Servers…** says whether your copy has it.
+  - In a project with TypeScript 7 installed, or none, it reports every
+    error. Version 7 refuses some settings that 5 and 6 accept, so in a
+    project with TypeScript 6 installed it reports errors until it meets
+    such a setting, and with 5 or older it reports none.
+    Hover, completion and go-to-definition work in all of them, and a
+    notice offers the server that knows your version.
+  - It downloads nothing. TypeScript's own habit of fetching type
+    packages for JavaScript projects is switched off in it, so a library
+    without types of its own has none here until you install them.
+  - The portable zip does not carry it, and neither does a copy that
+    updated itself from a version before 3.18.0: install the new version
+    over it to have it.
 - **"… intelligence is waiting for a trusted workspace"**: most language
   servers do more than read. rust-analyzer builds the project, and a build
   runs its `build.rs`; R sources the project's `.Rprofile`; a Perl server

@@ -42,7 +42,7 @@ public final class EnvironmentDoctor {
                 new String[]{"stylelint-lsp", "modern CSS lint diagnostics in the editor", "npm i -g stylelint-lsp stylelint"},
                 // v2.85.0 put the F5 wall here ("needs typescript 5"); 3.10.0 took it down:
                 // TypeScript 7's compiler is its own language server, and the editor starts it
-                new String[]{"tsc", "TypeScript compiler — version 7 is also the editor's TypeScript server; 5 and 6 are served by typescript-language-server", "npm i -g typescript"},
+                new String[]{"tsc", "TypeScript compiler for builds — the editor uses version 7 too, and the installed app carries one; 5 and 6 are served by typescript-language-server", "npm i -g typescript"},
                 new String[]{"docker", "containers — HARBOR, Docker panel", "Docker Desktop"},
                 new String[]{"java", "JVM — Maven lanes, jshell space", "brew install openjdk"},
                 new String[]{"mvn", "Maven builds", "brew install maven"},

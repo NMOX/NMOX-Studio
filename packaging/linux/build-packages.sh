@@ -25,6 +25,7 @@ chmod +x "$TAR_STAGE/nmox-studio-$VERSION/bin/nmoxstudio" \
 # tarball it is bin/nmox; link it into your PATH (~/.local/bin) to use it.
 install -m 755 packaging/linux/nmox "$TAR_STAGE/nmox-studio-$VERSION/bin/nmox"
 ./packaging/tools/bundle-jre.sh "$TAR_STAGE/nmox-studio-$VERSION"
+./packaging/tools/bundle-typescript.sh "$TAR_STAGE/nmox-studio-$VERSION"
 tar -czf "$DIST/NMOX-Studio-${VERSION}-linux.tar.gz" -C "$TAR_STAGE" "nmox-studio-$VERSION"
 echo "    $DIST/NMOX-Studio-${VERSION}-linux.tar.gz"
 
@@ -48,6 +49,10 @@ chmod +x "$DEB_STAGE/opt/nmox-studio/bin/nmoxstudio" \
          "$DEB_STAGE/opt/nmox-studio/platform/lib/nbexec" 2>/dev/null || true
 # reuse the runtime already jlinked for the tar.gz; conf line comes with it
 cp -R "$TAR_STAGE/nmox-studio-$VERSION/jre" "$DEB_STAGE/opt/nmox-studio/jre"
+# and the TypeScript beside it; a build on a system with none has none to copy
+if [ -d "$TAR_STAGE/nmox-studio-$VERSION/nmoxstudio/typescript" ]; then
+    cp -R "$TAR_STAGE/nmox-studio-$VERSION/nmoxstudio/typescript" "$DEB_STAGE/opt/nmox-studio/nmoxstudio/typescript"
+fi
 cp "$TAR_STAGE/nmox-studio-$VERSION/etc/nmoxstudio.conf" \
    "$DEB_STAGE/opt/nmox-studio/etc/nmoxstudio.conf"
 cp packaging/icons/nmox-studio-512.png "$DEB_STAGE/usr/share/icons/hicolor/512x512/apps/nmox-studio.png"

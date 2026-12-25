@@ -36,6 +36,17 @@
 # the project's node_modules); its problems must be asked for
 # (PullDiagnostics); and the null params must go.
 #
+# Measured again 2026-12-24 with typescript 7.1.2, Node on its PATH, and the
+# trap widened to a tsconfig "contentMappers" entry (new in 7.1) and to
+# programs named node, npm, tsc and git in the project: no marker.
+# And one thing it does on its own: for a JavaScript project it runs
+# "npm install --ignore-scripts types-registry@latest" in its own cache
+# (~/Library/Caches/typescript/7.1 on a Mac), then type packages named after
+# the project's. initializationOptions.userPreferences
+# {"disableAutomaticTypeAcquisition": true} stops it, and so does an empty
+# PATH; the editor does both for the compiler the app carries, and for any
+# in a folder that is not trusted (TsNative.offline).
+#
 # usage: run.sh <scratch-dir>      (installs the three packages there with npm)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)

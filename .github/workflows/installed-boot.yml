@@ -125,6 +125,13 @@ jobs:
           env -u JAVA_HOME BOOT_SMOKE_EXPECT_RUNTIME="$APP/jre" BOOT_SMOKE_KEEP_LOG="$PWD/messages.log" \
             scripts/boot-smoke-test.sh "$APP"
 
+      # a first .js or .ts file has help with nothing else installed (3.18.0):
+      # the compiler the installer brought starts here, and answers
+      - name: The bundled TypeScript answers (Windows)
+        if: runner.os == 'Windows' && steps.pick.outputs.run == ''
+        shell: bash
+        run: scripts/bundled-typescript-check.sh "$(cygpath -u "$LOCALAPPDATA")/Programs/NMOX Studio" "${{ steps.pick.outputs.tag }}"
+
       - name: Download the package (Linux)
         if: runner.os == 'Linux'
         env:
@@ -192,6 +199,10 @@ jobs:
         run: |
           env -u JAVA_HOME BOOT_SMOKE_EXPECT_RUNTIME=/opt/nmox-studio/jre BOOT_SMOKE_KEEP_LOG="$PWD/messages.log" \
             xvfb-run -a scripts/boot-smoke-test.sh /opt/nmox-studio
+
+      - name: The bundled TypeScript answers (Linux)
+        if: runner.os == 'Linux'
+        run: scripts/bundled-typescript-check.sh /opt/nmox-studio "${{ steps.pick.outputs.tag }}"
 
       # "Nothing else to install" is also a count. Until 3.15.0 the package
       # RECOMMENDED nodejs, npm and git, apt installs what is recommended, and
@@ -265,6 +276,10 @@ jobs:
           APP="$RUNNER_TEMP/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio"
           env -u JAVA_HOME BOOT_SMOKE_EXPECT_RUNTIME="$APP/jre" BOOT_SMOKE_KEEP_LOG="$PWD/messages.log" \
             scripts/boot-smoke-test.sh "$APP"
+
+      - name: The bundled TypeScript answers (macOS)
+        if: runner.os == 'macOS'
+        run: scripts/bundled-typescript-check.sh "$RUNNER_TEMP/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio" "${{ steps.pick.outputs.tag }}"
 
       # Then photograph it. The boot above proves the module system on the
       # bundled runtime; this opens every window on it, the Browser included,

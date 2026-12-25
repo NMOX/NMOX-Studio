@@ -155,6 +155,13 @@ jobs:
                 "hashes": [{"alg": "SHA-256",
                   "content": "c72fab31bcbfdce6ad1f42adfd28eff8d4681dd3b03b5e2e6f9e72e6f9927faf"}],
                 "description": "Vendored DAP server (editor/src/main/release/jsdebug); not resolved by Maven, bumped manually per NOTICE"
+              }, {
+                "type": "application",
+                "name": "typescript",
+                "version": "7.1.2",
+                "purl": "pkg:npm/typescript@7.1.2",
+                "licenses": [{"license": {"id": "Apache-2.0"}}],
+                "description": "TypeScript compiler and language server, carried by the installers only (packaging/tools/bundle-typescript.sh pins it per system by sha512); the portable zip has none"
               }]' target/bom.json > target/bom-full.json
           mv target/bom-full.json target/bom.json
           cp target/bom.json "NMOX-Studio-${{ needs.version.outputs.version }}-sbom.json"
@@ -452,6 +459,12 @@ jobs:
           }
           Set-Content $conf $lines
           Write-Host "FX native-access grant written to etc/nmoxstudio.conf"
+      - name: Bundle TypeScript
+        # the same script the macOS and Linux lanes run, in Git's bash: one
+        # pin, one hash check. Without it a new user's first .js or .ts file
+        # has no help until they install Node and a language server (3.18.0)
+        shell: bash
+        run: ./packaging/tools/bundle-typescript.sh application/target/nmoxstudio
       - name: Brand launcher icons
         # The nbm-maven-plugin launcher stubs ship with the stock NetBeans
         # icon; swap in ours so the exe file icon and pinned-taskbar icon

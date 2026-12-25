@@ -20,6 +20,24 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.18.0 (2026-12-25)
+
+### 151. What the TypeScript the app carries does not do
+
+- The project's version is the one INSTALLED in its `node_modules`. A
+  clone opened before its `npm install` is taken for a project with none,
+  whatever its `package.json` declares, and gets every error version 7
+  has until the install.
+- The portable zip and a copy updated in the app from before 3.18.0
+  have none: the compiler belongs to the installers, which are per
+  system, and never to a module, which is not. Linux on ARM and Macs with
+  Intel have no installer of ours.
+- A JavaScript project gets no automatic type packages from it.
+- TypeScript's licence and notices travel in the bundle; a bump follows
+  the steps at the top of `packaging/tools/bundle-typescript.sh`.
+- No Vue, Svelte or Angular template intelligence comes from it: those
+  servers need a TypeScript with a tsserver in it (ledger 139).
+
 ## Open — added by 3.17.0 (2026-12-24)
 
 ### 150. What the two consent units leave open
@@ -814,6 +832,8 @@ open, each with its door, none built:
 ## Open — added by 3.10.0
 
 ### 139. What TypeScript 7's own server leaves undone
+
+(3.18.0 puts that compiler in the installers: ledger 151.)
 
 3.10.0 starts TypeScript 7's language server (`tsc --lsp`) where 2.85.0
 offered a downgrade. Measured on 7.0.2 and walked in the assembled app

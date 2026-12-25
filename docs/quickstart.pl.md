@@ -80,14 +80,20 @@ języków, których serwery uruchamiają kod projektu. Kliknij powiadomienie,
 żeby zdecydować.
 
 Podpowiedzi po najechaniu, uzupełnianie i przejście do definicji pochodzą z
-serwerów językowych, których NMOX Studio nie ma w zestawie. Dla TypeScriptu
-i JavaScriptu to jedna instalacja: gdy pierwszy raz otwierasz plik `.ts`
-albo `.js` bez niego, powiadomienie wymienia `typescript-language-server`, a
-kliknięcie instaluje go przez npm, razem z serwerem ESLint, jeśli projekt ma
-konfigurację ESLint. (Bez npm w twoim PATH kliknięcie kopiuje polecenie.)
-Otwarte pliki dostają swoją inteligencję, gdy instalacja się skończy; nie
-trzeba ich otwierać ponownie. Projekt, w którym zainstalowano TypeScript 7,
-używa własnego kompilatora i niczego więcej nie potrzebuje.
+serwerów językowych. Serwer dla TypeScriptu i JavaScriptu jest w
+instalatorach dla systemów macOS, Windows i Linux: plik `.ts` albo `.js` ma
+to wszystko od pierwszego otwarcia, bez instalowania czegokolwiek. Projekt,
+w którym zainstalowano TypeScript 7, używa własnego kompilatora, gdy tylko
+mu zaufasz.
+
+Jeśli w projekcie zainstalowano TypeScript 5 albo 6, dołączony serwer daje
+podpowiedzi i uzupełnianie, a powiadomienie wymienia
+`typescript-language-server` od reszty: błędów wersji, której używa twój
+projekt. Kliknięcie instaluje go przez npm, razem z serwerem ESLint, jeśli
+projekt ma konfigurację ESLint. (Bez npm w twoim PATH kliknięcie kopiuje
+polecenie.) Otwarte pliki dostają swoją inteligencję, gdy instalacja się
+skończy; nie trzeba ich otwierać ponownie. Przenośny zip nie zawiera
+TypeScriptu i pokazuje to powiadomienie w każdym projekcie.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Uruchom go (minuta)

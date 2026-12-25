@@ -81,15 +81,19 @@ passar o mouse, o autocompletar e o ir para a definição das linguagens cujos
 servidores rodam o código do projeto. Clique no aviso para decidir.
 
 As dicas ao passar o mouse, o autocompletar e o ir para a definição vêm de
-servidores de linguagem, que o NMOX Studio não traz embutidos. Para
-TypeScript e JavaScript é uma instalação só: na primeira vez que você abre
-um arquivo `.ts` ou `.js` sem ele, um aviso nomeia o
-`typescript-language-server`, e um clique o instala com o npm, junto com o
-servidor do ESLint quando o projeto tem uma configuração do ESLint. (Sem o
-npm no seu PATH, o clique copia o comando.) Os arquivos abertos ganham a
-inteligência quando a instalação termina; não é preciso reabri-los. Um
-projeto que tem o TypeScript 7 instalado usa o próprio compilador e não
-precisa de mais nada.
+servidores de linguagem. O de TypeScript e JavaScript vem nos instaladores
+para macOS, Windows e Linux: um arquivo `.ts` ou `.js` já os tem na primeira
+vez que você o abre, sem instalar mais nada. Um projeto que tem o TypeScript
+7 instalado usa o próprio compilador assim que você confia nele.
+
+Se o projeto tem o TypeScript 5 ou 6 instalado, o servidor incluído dá as
+dicas e o autocompletar, e um aviso nomeia o `typescript-language-server`
+para o resto: os erros da versão que o seu projeto usa. Um clique o instala
+com o npm, junto com o servidor do ESLint quando o projeto tem uma
+configuração do ESLint. (Sem o npm no seu PATH, o clique copia o comando.)
+Os arquivos abertos ganham a inteligência quando a instalação termina; não é
+preciso reabri-los. O zip portátil não traz o TypeScript e mostra esse aviso
+em todos os projetos.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Executar (um minuto)

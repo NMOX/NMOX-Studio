@@ -80,7 +80,7 @@ class LicenseConsistencyGateTest {
         String workflow = read("..", ".github", "workflows", "release.yml").replace("\r\n", "\n");
         int row = workflow.indexOf("\"name\": \"vscode-js-debug\"");
         assertThat(row).as("the vendored adapter's SBOM row").isPositive();
-        String component = workflow.substring(row, workflow.indexOf("}]'", row));
+        String component = workflow.substring(row, workflow.indexOf("\n              }", row));
         assertThat(component)
                 .as("a third-party component keeps its own license in the SBOM")
                 .contains("\"licenses\": [{\"license\": {\"id\": \"MIT\"}}]")
@@ -105,7 +105,7 @@ class LicenseConsistencyGateTest {
         assertThat(sha.find()).as("NOTICE states the sha256").isTrue();
         String workflow = read("..", ".github", "workflows", "release.yml").replace("\r\n", "\n");
         int row = workflow.indexOf("\"name\": \"vscode-js-debug\"");
-        String component = workflow.substring(row, workflow.indexOf("}]'", row));
+        String component = workflow.substring(row, workflow.indexOf("\n              }", row));
         assertThat(component)
                 .contains("\"version\": \"" + version.group(1) + "\"")
                 .contains("pkg:github/microsoft/vscode-js-debug@v" + version.group(1) + "\"")

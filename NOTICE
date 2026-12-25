@@ -15,3 +15,11 @@ Public License v2 with the Classpath Exception. Source:
 https://github.com/openjdk/jfx. The jmods are fetched at build time
 from Gluon's distribution and verified against sha256 pins recorded in
 packaging/tools/bundle-jre.sh and .github/workflows/release.yml.
+
+The installers also carry the TypeScript 7.1.2 compiler, Copyright
+Microsoft Corporation, licensed under the Apache License 2.0, unmodified
+apart from the signature the macOS build puts on every program in the
+app. Source: https://github.com/microsoft/TypeScript. Its LICENSE and
+NOTICE.txt lie beside it in nmoxstudio/typescript. It is fetched at build
+time from the npm registry and verified against the sha512 pins recorded
+in packaging/tools/bundle-typescript.sh.

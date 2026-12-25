@@ -82,14 +82,19 @@ servidores ejecutan el código del proyecto. Haz clic en el aviso para
 decidir.
 
 El hover, el autocompletado y el ir a la definición vienen de servidores de
-lenguaje, que NMOX Studio no incluye. Para TypeScript y JavaScript es una
-sola instalación: la primera vez que abres un archivo `.ts` o `.js` sin él,
-un aviso nombra `typescript-language-server`, y un clic lo instala con npm,
-junto con el servidor de ESLint cuando el proyecto tiene una configuración
-de ESLint. (Sin npm en tu PATH, el clic copia el comando.) Los archivos que
-tienes abiertos reciben su inteligencia cuando termina la instalación; no
-hace falta volver a abrirlos. Un proyecto que tiene TypeScript 7 instalado
-usa su propio compilador y no necesita nada más.
+lenguaje. El de TypeScript y JavaScript viene en los instaladores para
+macOS, Windows y Linux: un archivo `.ts` o `.js` los tiene desde la primera
+vez que lo abres, sin instalar nada más. Un proyecto que tiene TypeScript 7
+instalado usa su propio compilador en cuanto confías en él.
+
+Si el proyecto tiene instalado TypeScript 5 o 6, el servidor incluido da el
+hover y el autocompletado, y un aviso nombra `typescript-language-server`
+para lo demás: los errores de la versión que usa tu proyecto. Un clic lo
+instala con npm, junto con el servidor de ESLint cuando el proyecto tiene
+una configuración de ESLint. (Sin npm en tu PATH, el clic copia el comando.)
+Los archivos que tienes abiertos reciben su inteligencia cuando termina la
+instalación; no hace falta volver a abrirlos. El zip portátil no trae
+TypeScript y muestra ese aviso en todos los proyectos.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Ejecutarlo (un minuto)

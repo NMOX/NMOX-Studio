@@ -55,7 +55,9 @@ Trois choses se produisent quand vous ouvrez un projet :
 
 Si le dossier est un dépôt git que vous n’avez pas encore approuvé, une notification dit ce qui attend que vous le fassiez : le nombre de fichiers modifiés, ainsi que le survol, la complétion et l’accès à la définition pour les langages dont les serveurs exécutent le code du projet. Cliquez sur la notification pour décider.
 
-Le survol, la complétion et l’accès à la définition viennent de serveurs de langage, que NMOX Studio n’embarque pas. Pour TypeScript et JavaScript, c’est une seule installation : la première fois que vous ouvrez un fichier `.ts` ou `.js` sans lui, une notification nomme `typescript-language-server`, et un clic l’installe avec npm, avec le serveur d’ESLint quand le projet a une configuration ESLint. (Sans npm dans votre PATH, le clic copie la commande.) Les fichiers ouverts reçoivent leur intelligence à la fin de l’installation ; vous n’avez pas à les rouvrir. Un projet où TypeScript 7 est installé utilise son propre compilateur et n’a besoin de rien d’autre.
+Le survol, la complétion et l’accès à la définition viennent de serveurs de langage. Celui de TypeScript et JavaScript est fourni avec les installeurs pour macOS, Windows et Linux : un fichier `.ts` ou `.js` en dispose dès la première ouverture, sans rien installer d’autre. Un projet où TypeScript 7 est installé utilise son propre compilateur dès que vous lui faites confiance.
+
+Si TypeScript 5 ou 6 est installé dans le projet, le serveur fourni donne le survol et la complétion, et une notification nomme `typescript-language-server` pour le reste : les erreurs de la version que votre projet utilise. Un clic l’installe avec npm, avec le serveur d’ESLint quand le projet a une configuration ESLint. (Sans npm dans votre PATH, le clic copie la commande.) Les fichiers ouverts reçoivent leur intelligence à la fin de l’installation ; vous n’avez pas à les rouvrir. Le zip portable ne contient pas TypeScript et affiche cette notification dans tous les projets.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. L’exécuter (une minute)

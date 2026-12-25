@@ -246,6 +246,28 @@ class InstallStartsServersTest {
     }
 
     @Test
+    @DisplayName("errors not shown: one notice names both versions, its click installs the project's server, ESLint's with it")
+    void errorsNotShown() {
+        LanguageServerCatalog.Server eslint = LanguageServerCatalog.forBinary(LanguageServers.ESLINT_BINARY);
+        LanguageServerHealth.reportErrorsNotShown("5.9.3", "7.1.2", null);
+        LanguageServerHealth.reportErrorsNotShown("5.9.3", "7.1.2", null);
+        assertThat(notices).as("once").hasSize(1);
+        assertThat(notices.get(0).title()).isEqualTo(message("LanguageServerHealth_tsQuietTitle"));
+        assertThat(notices.get(0).detail()).contains("5.9.3").contains("7.1.2").contains("npm install -g typescript-language-server");
+        notices.get(0).click().run();
+        assertThat(installs).containsExactly(TYPESCRIPT);
+
+        LanguageServerHealth.resetForTest();
+        installs.clear();
+        LanguageServerHealth.reportErrorsNotShown("5.9.3", "7.1.2", eslint);
+        notices.get(1).click().run();
+        assertThat(installs).singleElement().satisfies(s -> assertThat(s.command())
+                .containsSubsequence("npm", "install", "-g", "typescript-language-server", "vscode-langservers-extracted"));
+        LanguageServerHealth.reportMissing(LanguageServers.ESLINT_BINARY, eslint);
+        assertThat(notices).as("ESLint was in that notice").hasSize(2);
+    }
+
+    @Test
     @DisplayName("wiring: both report sites of launchNpm name the other server, and a finished install looks for its binary afresh")
     void wiring() throws Exception {
         String launch = Files.readString(Path.of("src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java"),

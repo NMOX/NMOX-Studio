@@ -108,6 +108,7 @@ public final class LanguageServersPanel extends JPanel {
             bar.setVisible(false);
             cancelBtn.setEnabled(false);
             status.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_done"));
+            startArrived();
             return;
         }
         install(row, true);
@@ -153,6 +154,7 @@ public final class LanguageServersPanel extends JPanel {
         current = null;
         switch (result) {
             case INSTALLED -> {
+                arrived.add(row.server.binary());
                 row.refresh();
                 status.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_installed", row.server.language()));
             }
@@ -179,6 +181,17 @@ public final class LanguageServersPanel extends JPanel {
         } else {
             bar.setVisible(false);
             cancelBtn.setEnabled(false);
+            startArrived();
+        }
+    }
+
+    /** What the installs of this round brought; started once, at its end. */
+    private final java.util.Set<String> arrived = new java.util.LinkedHashSet<>();
+
+    private void startArrived() {
+        if (!arrived.isEmpty()) {
+            LanguageServerHealth.startInstalled(String.join(", ", arrived));
+            arrived.clear();
         }
     }
 
@@ -191,6 +204,7 @@ public final class LanguageServersPanel extends JPanel {
         bar.setVisible(false);
         cancelBtn.setEnabled(false);
         status.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_cancelled"));
+        startArrived(); // those before the one that was cancelled are here
         for (Row r : rows) {
             r.refresh();
         }
@@ -202,6 +216,7 @@ public final class LanguageServersPanel extends JPanel {
         private final Server server;
         private final JLabel statusLabel = new JLabel();
         private final JButton button = new JButton();
+        private final JLabel name;
 
         Row(Server server) {
             super(new BorderLayout(8, 0));
@@ -216,6 +231,7 @@ public final class LanguageServersPanel extends JPanel {
             JLabel name = new JLabel("<html><b>" + server.language() + "</b>&nbsp;&nbsp;"
                     + "<span style='color:#888'><code>" + server.binary() + "</code></span></html>");
             add(name, BorderLayout.CENTER);
+            this.name = name;
 
             button.addActionListener(e -> install(this, false));
             JPanel east = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
@@ -235,6 +251,13 @@ public final class LanguageServersPanel extends JPanel {
             } else {
                 statusLabel.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_missingMark"));
                 statusLabel.setForeground(MISSING);
+                java.io.File bundled = LanguageServers.TYPESCRIPT_BINARY.equals(server.binary()) ? TsNative.bundled.get() : null;
+                if (bundled != null) {
+                    // nothing is missing for a new project: the row says what this server adds
+                    statusLabel.setText(" ");
+                    name.setToolTipText(PlainText.plain(NbBundle.getMessage(LanguageServersPanel.class,
+                            "LanguageServersPanel_tsBuiltIn", TsNative.versionOf(bundled))));
+                }
                 if (server.autoInstallable()) {
                     button.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_install"));
                     button.setToolTipText(PlainText.plain(String.join(" ", server.command())));

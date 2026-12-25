@@ -65,7 +65,11 @@ each time. Read from the source; no traffic capture was taken.
 | The newest release's tag, from `api.github.com` | 15 seconds after start, at most once a day, release builds only | An ordinary HTTPS request. No version, no identifier | **Options ▸ General ▸ Check for updates on startup** (on macOS, NMOX Studio ▸ Settings…) |
 | The plugin catalog, `updates.xml` from this repository's latest release on `github.com` | First start, then weekly | An ordinary HTTPS request | **Tools ▸ Plugins ▸ Settings ▸ Check Interval ▸ Never** |
 | The newest version of a framework, from its own registry (`npm view`, `cargo search`, `composer show`, `mix hex.info`) | When a rack device that shows "installed → latest" mounts, **in a folder you have trusted** | The package's public name, by the tool itself | Remove the device, or do not trust the folder |
-| Whatever a language server you installed chooses to fetch (YAML and TOML servers read schemas from schemastore.org, for one) | When a file of its language opens, in a trusted folder | Decided by that server | Uninstall the server |
+| Whatever a language server you installed chooses to fetch (YAML and TOML servers read schemas from schemastore.org, and TypeScript fetches type packages for JavaScript projects) | When a file of its language opens, in a trusted folder | Decided by that server | Uninstall the server |
+
+The TypeScript that comes with the app fetches nothing: its own habit of
+downloading type packages is switched off, and it is started with no way
+to find `npm`.
 
 Everything else happens because you opened the thing that does it. The Ops
 Hub talks to DigitalOcean or Hetzner with the token you gave it while it
@@ -146,7 +150,8 @@ a one-time import of your `settings.json`, and your repository's
 as they are. What extends the product instead: a JSON file in
 `~/.nmox/devices.d/` is a new rack device, a folder in
 `~/.nmox/templates.d/` is a new project template, and language support
-comes from the language servers you already have.
+comes from the language servers you already have. The one for JavaScript
+and TypeScript comes with the installers.
 
 ## Which machines does it run on?
 

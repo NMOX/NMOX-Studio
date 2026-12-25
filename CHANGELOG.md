@@ -4,6 +4,38 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.18.0] - 2026-12-25
+
+**JavaScript and TypeScript work the moment you open a file.** The
+installers bring TypeScript 7's own compiler, so completion, hover,
+go-to-definition and errors are there with no Node, no npm and no
+language server on the machine. Until now the first `.ts` file of a new
+install opened with a notice and nothing else.
+
+### Added
+
+- **TypeScript 7.1.2 in the installers** for macOS on Apple silicon,
+  Windows x64 and Linux x86-64. It serves where nothing else does, and
+  makes way for your own server, or for your project's compiler once you
+  trust the project.
+- **It is honest about versions.** In a project with TypeScript 7
+  installed, or none, it reports every error. Version 7 refuses settings
+  that 5 and 6 accept, so with 6 installed it reports errors until it
+  meets such a setting, and with 5 or older it reports none. A notice
+  offers the server that knows your version.
+- **It downloads nothing and runs nothing of the project's.** TypeScript
+  fetches type packages for JavaScript projects by itself; that is
+  switched off here, and the compiler is started with no way to find
+  `npm`.
+- **Tools ▸ Language Servers…** and the Environment Doctor say that your
+  copy has it.
+
+### Not included
+
+- The portable zip, and a copy that updates itself in the app from a
+  version before 3.18.0, have no TypeScript of their own. They show the
+  notice as before.
+
 ## [3.17.0] - 2026-12-24
 
 **A yes you can see.** Two places where this studio acted on a file
@@ -27706,6 +27738,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.18.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.15.0...v3.16.0
 [3.15.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.14.0...v3.15.0
