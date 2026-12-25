@@ -70,7 +70,7 @@ final class SessionPanel extends JPanel {
                     boolean selected, boolean focus) {
                 super.getListCellRendererComponent(l, value, index, selected, focus);
                 setText(text(value, environment));
-                setToolTipText(getText()); // the column is narrow
+                setToolTipText(org.nmox.studio.core.util.PlainText.plain(getText())); // the column is narrow
                 return this;
             }
         }));
