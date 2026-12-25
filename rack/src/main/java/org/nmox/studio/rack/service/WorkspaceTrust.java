@@ -730,17 +730,18 @@ public final class WorkspaceTrust {
      */
     private static String leftToRight(String name) {
         String seen = PlainText.visible(name);
-        StringBuilder out = new StringBuilder("\u200E");
+        List<String> lines = new ArrayList<>();
         int from = 0;
         while (seen.length() - from > PATH_WIDTH) {
             int cut = seen.lastIndexOf(File.separatorChar, from + PATH_WIDTH - 1) + 1;
             if (cut <= from + PATH_WIDTH / 2) {
                 cut = seen.offsetByCodePoints(from, seen.codePointCount(from, from + PATH_WIDTH)); // no pair is parted
             }
-            out.append(PlainText.escape(seen.substring(from, cut))).append("<br>\u200E");
+            lines.add("\u200E" + PlainText.escape(seen.substring(from, cut)));
             from = cut;
         }
-        return out.append(PlainText.escape(seen.substring(from))).toString();
+        lines.add("\u200E" + PlainText.escape(seen.substring(from)));
+        return String.join("<br>", lines);
     }
 
     /** About how many characters of a path stand on one line of a question. */
