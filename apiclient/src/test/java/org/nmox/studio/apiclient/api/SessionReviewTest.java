@@ -205,10 +205,14 @@ class SessionReviewTest {
         try {
             Request r = new Request();
             r.url = "http://127.0.0.1:" + a.getAddress().getPort() + "/1";
-            ApiClient.Outcome out = new ApiClient().exchange(r, SecretVariables.Resolved.plain(Map.of()), new CookieJar());
+            CookieJar jar = new CookieJar();
+            ApiClient.Outcome out = new ApiClient().exchange(r, SecretVariables.Resolved.plain(Map.of()), jar);
             assertThat(out.origin()).isEqualTo(there);
             assertThat(seen.get(1)).contains("a=1").doesNotContain("foreign");
             assertThat(seen.get(2)).contains("null");
+            out = new ApiClient().exchange(r, SecretVariables.Resolved.plain(Map.of()), jar);
+            assertThat(seen.subList(3, 5)).allMatch(x -> x.contains("a=1"));
+            assertThat(out.cookies().values()).as("one cookie, on two hops").hasSize(1);
         } finally {
             a.stop(0);
             b.stop(0);

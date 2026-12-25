@@ -55,6 +55,10 @@ public final class CookieJar {
 
         static final Sent NOTHING = new Sent(List.of());
 
+        static Sent of(java.util.Collection<Map.Entry<String, String>> cookies) {
+            return new Sent(cookies.stream().map(Map.Entry::getValue).toList());
+        }
+
         @Override
         public String toString() {
             return "Sent[" + values.size() + "]";

@@ -702,7 +702,7 @@ public final class ApiClient {
         Stop stop = Stop.NONE;
         String pointedTo = null;
         String header = null;
-        List<String> sent = new java.util.ArrayList<>();
+        java.util.Set<Map.Entry<String, String>> sent = new java.util.LinkedHashSet<>(); // one cookie over two hops is one
         boolean ownCookies = request.headers.stream().anyMatch(h -> h != null && h.enabled && h.name != null
                 && Variables.resolve(h.name, vars).trim().equalsIgnoreCase("Cookie"));
         try {
@@ -712,7 +712,7 @@ public final class ApiClient {
             while (true) {
                 List<Map.Entry<String, String>> cookies = jar == null || ownCookies ? List.of() : jar.forUrl(url);
                 HttpRequest wire = build(request, vars, url, method, cookies);
-                cookies.forEach(c -> sent.add(c.getValue()));
+                sent.addAll(cookies);
                 response = client.send(wire, HttpResponse.BodyHandlers.ofInputStream());
                 if (jar != null) {
                     jar.take(url, response.headers().allValues("set-cookie"));
@@ -741,7 +741,7 @@ public final class ApiClient {
                 method = next;
             }
             ApiResponse last = read(response, start);
-            return new Outcome(last, hops, stop, pointedTo, header, new CookieJar.Sent(sent),
+            return new Outcome(last, hops, stop, pointedTo, header, CookieJar.Sent.of(sent),
                     SecretLedger.originOf(url));
         } catch (InterruptedException cancelled) {
             // a Cancel press interrupts the send worker (the RP is
@@ -751,11 +751,11 @@ public final class ApiClient {
             Thread.currentThread().interrupt();
             long ms = (System.nanoTime() - start) / 1_000_000;
             return new Outcome(ApiResponse.failure(ms, CANCELLED), hops, Stop.NONE, null, null,
-                    new CookieJar.Sent(sent), null);
+                    CookieJar.Sent.of(sent), null);
         } catch (Exception ex) {
             long ms = (System.nanoTime() - start) / 1_000_000;
             return new Outcome(ApiResponse.failure(ms, why(ex)), hops, Stop.NONE, null, null,
-                    new CookieJar.Sent(sent), null);
+                    CookieJar.Sent.of(sent), null);
         }
     }
 
