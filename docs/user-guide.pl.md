@@ -290,6 +290,8 @@ Składaj prawdziwe Web Components z typowanych, zazębiających się elementów,
 
 Kolekcje, żądania, środowiska ze `{{zmiennymi}}` i testy, zapisywane w `.nmoxapi.json` — poświadczenie Bearer albo Basic żądania jest przechowywane w pęku kluczy, nie w tym pliku; wartość zmiennej jest w pliku, chyba że w oknie „Zmienne…” zaznaczysz „Tajna”: wtedy i ona trafia do pęku kluczy, plik zachowuje tylko nazwę, a skopiowany curl albo `fetch` zostawia `{{name}}` bez zmian. Każda odpowiedź dostaje ocenę bezpieczeństwa ze swoich nagłówków. Import z curl, `.http`, OpenAPI, Postmana, Insomnii i HAR; eksport do `.http` oraz kopiowanie jako curl albo jako `fetch`, z już podstawionymi zmiennymi.
 
+**Uruchom kolekcję** wysyła po kolei wszystkie żądania kolekcji i pokazuje, czym skończyło się każde z nich. Na karcie „Treść” opcja „Formularz” wysyła teksty i pliki (`multipart/form-data`); zanim plik po raz pierwszy trafi na serwer, pytanie wymienia jedno i drugie. Na karcie „Zachowaj” żądanie bierze wartość ze swojej odpowiedzi, na przykład token logowania, a następne żądania używają jej jako `{{name}}`; pliki cookie krążą jak w przeglądarce. Wszystko to żyje tylko w pamięci, karta „Sesja” to wylicza, a zachowana wartość nie trafi na inny serwer bez pytania.
+
 ### Studio baz danych (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB i CouchDB, ze sterownikami w komplecie i hasłami wyłącznie w pęku kluczy. Konsola zna silnik, każde polecenie ma własną siatkę wyników, a wiersze edytuje się w samej siatce, gdy jest klucz główny — z podglądem dokładnych UPDATE przed zastosowaniem i uczciwym powodem, gdy coś jest tylko do odczytu. Eksport do CSV albo JSON, z unieszkodliwionymi formułami.

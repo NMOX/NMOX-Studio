@@ -290,6 +290,8 @@ Ghép các Web Component thật từ những mảnh có kiểu khớp vào nhau,
 
 Bộ sưu tập, yêu cầu, môi trường với `{{biến}}` và các bài kiểm thử, lưu trong `.nmoxapi.json` — thông tin xác thực Bearer hoặc Basic của một yêu cầu được giữ trong chùm khóa, không nằm trong tệp ấy; còn giá trị của một biến thì nằm trong tệp, trừ khi bạn đánh dấu “Bí mật” cho nó trong “Biến…”: khi đó giá trị cũng được giữ trong chùm khóa, tệp chỉ giữ tên, và curl hay `fetch` đã chép vẫn để nguyên `{{name}}`. Mỗi phản hồi được chấm một điểm an toàn từ chính các tiêu đề của nó. Nhập từ curl, `.http`, OpenAPI, Postman, Insomnia và HAR; xuất ra `.http`, và chép thành curl hoặc thành `fetch`, với các biến đã được thay sẵn.
 
+**Chạy bộ sưu tập** gửi lần lượt mọi yêu cầu của một bộ sưu tập và cho biết kết quả của từng yêu cầu. Trong thẻ “Nội dung”, “Biểu mẫu” gửi văn bản và tệp (`multipart/form-data`); trước khi một tệp được gửi đến một máy chủ lần đầu, một câu hỏi nêu tên cả hai. Trong thẻ “Giữ”, một yêu cầu lấy một giá trị từ câu trả lời của nó, chẳng hạn token đăng nhập, và các yêu cầu sau dùng giá trị ấy dưới tên `{{name}}`; cookie được gửi kèm như trong trình duyệt. Tất cả chỉ nằm trong bộ nhớ, thẻ “Phiên” liệt kê chúng, và một giá trị đã giữ không được gửi đến máy chủ khác nếu chưa hỏi bạn.
+
 ### Studio cơ sở dữ liệu (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB và CouchDB, với trình điều khiển đi kèm và mật khẩu chỉ nằm trong chùm khóa. Bảng điều khiển hiểu từng loại máy, mỗi câu lệnh có lưới kết quả riêng, và các hàng sửa được ngay trong lưới khi có khóa chính — kèm bản xem trước đúng những câu UPDATE trước khi áp dụng, và một lý do trung thực khi thứ gì đó chỉ đọc được. Xuất ra CSV hoặc JSON, với công thức đã bị vô hiệu.

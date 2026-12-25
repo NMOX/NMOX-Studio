@@ -290,6 +290,8 @@ Componha Web Components de verdade com peças tipadas que se encaixam, ao jeito 
 
 Coleções, requisições, ambientes com `{{variáveis}}` e testes, salvos em `.nmoxapi.json` — a credencial Bearer ou Basic de uma requisição fica guardada no chaveiro, não nesse arquivo; o valor de uma variável fica no arquivo, a menos que você marque “Secreta” em “Variáveis…”: aí ele também fica no chaveiro, o arquivo guarda só o nome, e um curl ou `fetch` copiado mantém `{{name}}` como está. Cada resposta ganha uma nota de segurança tirada dos seus cabeçalhos. Importe de curl, `.http`, OpenAPI, Postman, Insomnia e HAR; exporte para `.http` e copie como curl ou como `fetch`, com as variáveis já resolvidas.
 
+**Executar coleção** envia em ordem todas as requisições de uma coleção e mostra em que deu cada uma. Na aba “Corpo”, “Formulário” envia textos e arquivos (`multipart/form-data`); antes de um arquivo ir pela primeira vez a um servidor, uma pergunta nomeia os dois. Na aba “Guardar”, uma requisição pega um valor da própria resposta, como o token de um login, e as seguintes o usam como `{{name}}`; os cookies vão e voltam como em um navegador. Tudo isso vive só na memória, a aba “Sessão” mostra a lista, e um valor guardado não vai a outro servidor sem uma pergunta.
+
 ### Estúdio de banco de dados (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB e CouchDB, com os drivers inclusos e as senhas só no chaveiro. O console conhece o motor, cada instrução tem sua própria grade de resultados, e as linhas se editam na própria grade quando há chave primária — com prévia dos UPDATEs exatos antes de aplicar, e um motivo honesto quando algo é somente leitura. Exporta para CSV ou JSON, com as fórmulas neutralizadas.
