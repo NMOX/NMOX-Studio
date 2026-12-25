@@ -732,7 +732,7 @@ public final class PostmanCodec {
                 w.scriptNotes.add(Bundle.PostmanCodec_preRequestNotRun(r.name));
                 continue;
             }
-            PostmanChecks.Result got = PostmanChecks.translate(src);
+            PostmanChecks.Result got = PostmanChecks.translate(src, w.variables.keySet());
             r.tests.addAll(got.assertions());
             r.keeps.addAll(got.keeps());
             w.keeps += got.keeps().size();

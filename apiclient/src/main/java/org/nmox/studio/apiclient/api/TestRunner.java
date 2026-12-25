@@ -84,17 +84,25 @@ public final class TestRunner {
      * common "did the field come back" assertion without a query DSL.
      */
     static boolean jsonHasPath(String body, String path) {
-        return at(body, path) != null;
+        return at(parsed(body), path) != null;
+    }
+
+    /** A JSON body's object or array, or null when it is neither. */
+    static Object parsed(String body) {
+        try {
+            return body == null ? null : body.strip().startsWith("[") ? new JSONArray(body) : new JSONObject(body);
+        } catch (RuntimeException notJson) {
+            return null;
+        }
     }
 
     /** What stands at a dotted path, {@code JSONObject.NULL} for a null, or null when there is nothing. */
-    static Object at(String body, String path) {
+    static Object at(Object body, String path) {
         if (body == null || path == null || path.isBlank()) {
             return null;
         }
         try {
-            Object current = body.strip().startsWith("[")
-                    ? new JSONArray(body) : new JSONObject(body);
+            Object current = body;
             for (String segment : path.split("\\.")) {
                 if (current instanceof JSONObject obj && obj.has(segment)) {
                     current = obj.get(segment);

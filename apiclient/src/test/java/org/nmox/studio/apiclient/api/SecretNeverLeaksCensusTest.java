@@ -140,6 +140,7 @@ class SecretNeverLeaksCensusTest {
 
     static {
         // ---- the committable file, and one person's state ----
+        PROBES.put("WorkspaceIO.sent(Request)", Probe.run(f -> WorkspaceIO.sent(f.request())));
         PROBES.put("WorkspaceIO.toJson(Workspace)", Probe.run(f -> WorkspaceIO.toJson(f.workspace())));
         PROBES.put("WorkspaceIO.personalJson(Workspace)", Probe.run(f -> WorkspaceIO.personalJson(f.workspace())));
         PROBES.put("WorkspaceIO.save(File,Workspace)", Probe.run(f -> {
@@ -402,6 +403,10 @@ class SecretNeverLeaksCensusTest {
                         + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/ApiClient.resolvedUrl", 1,
                 "only when the request sends a value kept from an answer: the URL as it will be dialled, read for its"
                 + " origin and dropped. A mismatch is refused in fixed words and the variables' names");
+        row(WINDOW + "keptMisplaced(L" + MODULE + "api/SecretVariables$Snapshot;L" + MODULE
+                        + "model/ApiModel$Request;Ljava/util/Map;)Ljava/lang/String;", "api/ApiClient.resolvedUrl", 1,
+                "a URL with one value kept from an answer in it and every secret a letter: read for its origin and"
+                + " dropped. The words that come back have the variable's name");
         row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/SecretVariables$Resolved.vars", 1,
                 "resolves the URL as it will be dialled, to compare its ORIGIN with the one that was approved");
         row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/ApiClient.resolvedUrl", 2,
@@ -428,7 +433,7 @@ class SecretNeverLeaksCensusTest {
                 "api/ApiClient.resolvedUrl", 1,
                 "the URL with a stand-in letter for every secret: no value has been read yet. Its origin is what"
                 + " the question shows");
-        row("api/SecretRedaction.of(" + RESOLVED + REQUEST + M + "api/CookieJar$Sent;)" + M + "api/SecretRedaction;",
+        row("api/SecretRedaction.of(" + RESOLVED + REQUEST + M + "api/CookieJar$Sent;Ljava/util/Map;)" + M + "api/SecretRedaction;",
                 "api/SecretVariables$Resolved.secretValues", 1,
                 "builds what to take OUT of any text: this is the redaction");
         row("api/SecretRedaction.wireForms(" + REQUEST + RESOLVED + "Ljava/util/Map;)V",
@@ -496,7 +501,7 @@ class SecretNeverLeaksCensusTest {
                 "the Variables dialog's rows: the plain variables, which the file already shows");
         row("api/VariableEdits.apply(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 2,
                 "the dialog's OK: replaces the plain map");
-        row("api/ImportMerge.place(" + ENVIRONMENT + "Ljava/util/Map;Ljava/util/Set;ZZLjava/util/List;)"
+        row("api/ImportMerge.place(" + M + "model/ApiModel$Workspace;" + ENVIRONMENT + "Ljava/util/Map;Ljava/util/Set;ZZLjava/util/List;)"
                 + M + "api/ImportMerge$Outcome;", VARIABLES, 3,
                 "an import's PLAIN variables into the plain map; the credential-named ones were routed to"
                 + " secretValues first and never reach this put");

@@ -195,7 +195,7 @@ public final class SecretRedaction {
      *        values' own forms are wanted (a refusal before anything was built)
      */
     public static SecretRedaction of(SecretVariables.Resolved resolved, Request request) {
-        return of(resolved, request, CookieJar.Sent.NOTHING);
+        return of(resolved, request, CookieJar.Sent.NOTHING, Map.of());
     }
 
     /**
@@ -204,13 +204,15 @@ public final class SecretRedaction {
      *        secret. One shorter than {@link #MIN_LENGTH} is not searched for
      *        and does not withhold the rest: sites set {@code theme=1} too,
      *        and the person reads what goes
+     * @param answered the credentials the request kept from this very answer
      */
-    static SecretRedaction of(SecretVariables.Resolved resolved, Request request, CookieJar.Sent cookies) {
+    static SecretRedaction of(SecretVariables.Resolved resolved, Request request, CookieJar.Sent cookies,
+            Map<String, String> answered) {
         Map<String, String> values = resolved == null ? Map.of() : resolved.secretValues();
         String token = sentToken(request, resolved);
         Map<String, String> kept = keptCredentials(resolved, request);
         SecretRedaction r = new SecretRedaction(!values.isEmpty() || !token.isEmpty()
-                || !cookies.values().isEmpty() || !kept.isEmpty());
+                || !cookies.values().isEmpty() || !kept.isEmpty() || !answered.isEmpty());
         r.shortToken = !token.isEmpty() && token.length() < MIN_LENGTH;
         Map<String, String> found = new LinkedHashMap<>();
         values.forEach((name, value) -> {
@@ -239,6 +241,7 @@ public final class SecretRedaction {
             tokenForms(request, resolved, found);
         }
         kept.forEach((name, value) -> addLong(found, value, "{{" + name + "}}"));
+        answered.forEach((name, value) -> addLong(found, value, "{{" + name + "}}"));
         cookies.values().forEach(cookie -> addLong(found, cookie, COOKIE_PLACEHOLDER));
         found.forEach((text, with) -> {
             if (text.length() >= MIN_LENGTH && !text.equals(with)) {

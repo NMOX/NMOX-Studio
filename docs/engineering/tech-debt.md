@@ -32,6 +32,16 @@ guess. These are decisions.
   written, so a long session means logging in again after a restart.
 - A Keep row takes one value: a path into JSON or a header. No XML, no
   regular expression and nothing worked out from two values.
+- A kept value stands before a plain variable of its name, whichever
+  Postman scope the script named. There an environment's variable stands
+  before a global or a collection's. An import leaves out a global the
+  collection also defines; an environment that defines it later is not
+  looked at. The Session tab shows the value and deletes it.
+- **Copy curl** leaves a kept value as `{{name}}`, as it does a secret,
+  and has no cookies in it.
+- The one independent review found two blockers, eight things to fix and
+  eight small ones. All but the scope rule above were fixed, and its
+  probes are `SessionReviewTest` and `SessionReviewWindowTest`.
 
 ### 152. What Run Collection and form uploads do not do
 

@@ -107,8 +107,9 @@ final class KeepTableModel extends AbstractTableModel {
 
     static void install(JTable table) {
         table.getColumnModel().getColumn(0).setMaxWidth(50);
-        table.getColumnModel().getColumn(WHERE).setCellEditor(
-                new DefaultCellEditor(new JComboBox<>(new String[]{where(false), where(true)})));
+        JComboBox<String> where = new JComboBox<>(new String[]{where(false), where(true)});
+        where.getAccessibleContext().setAccessibleName(Bundle.KeepTableModel_where());
+        table.getColumnModel().getColumn(WHERE).setCellEditor(new DefaultCellEditor(where));
         table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
     }
 }

@@ -1689,8 +1689,10 @@ beside **History** lists them by name and host, without their values;
 
 A kept value is something a server wrote, so where it may go has limits.
 It goes back to the scheme, host and port that gave it without a
-question. Anywhere else API Studio asks first, once, and names both, with
-**Don't Send** as the default. It cannot stand in the host of a URL or in
+question. Anywhere else API Studio asks first and names both, the request
+that was answered and where in its answer the value was, with **Don't
+Send** as the default. A yes is for exactly that, until the project
+closes. It cannot stand in the host of a URL or in
 the name of a header, and a request that carries one does not follow a
 redirect to another site. A `.nmoxapi.json` with a Keep row in it opens
 read-only in releases before 3.20.0.

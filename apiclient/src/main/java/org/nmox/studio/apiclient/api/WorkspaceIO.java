@@ -233,6 +233,14 @@ public final class WorkspaceIO {
         return hist;
     }
 
+    /** What a request sends, as written: no checks, no kept rows, and like the file no token. */
+    static String sent(Request r) {
+        JSONObject json = requestJson(r);
+        json.remove("tests");
+        json.remove("keep");
+        return json.toString();
+    }
+
     private static JSONObject requestJson(Request r) {
         JSONObject rj = new JSONObject();
         rj.put("id", r.id);

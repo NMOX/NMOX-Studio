@@ -144,7 +144,12 @@ public final class SecretVariables {
 
         /** The same, for a send that carried these cookies as well. */
         public SecretRedaction redaction(Request sent, CookieJar.Sent cookies) {
-            return SecretRedaction.of(this, sent, cookies);
+            return SecretRedaction.of(this, sent, cookies, Map.of());
+        }
+
+        /** The same, for a send whose answer held these credentials, name to value. */
+        public SecretRedaction redaction(Request sent, CookieJar.Sent cookies, Map<String, String> answered) {
+            return SecretRedaction.of(this, sent, cookies, answered);
         }
 
         /** Names, never values: a record's own toString would print the map. */

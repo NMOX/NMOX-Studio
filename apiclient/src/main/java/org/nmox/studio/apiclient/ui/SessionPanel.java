@@ -91,7 +91,9 @@ final class SessionPanel extends JPanel {
         }
         list.getActionMap().put("nmox-session-delete", delete);
         JPopupMenu menu = new JPopupMenu();
-        menu.add(new JMenuItem(delete));
+        JMenuItem one = new JMenuItem(Bundle.SessionPanel_delete());
+        one.addActionListener(delete);
+        menu.add(one);
         JMenuItem clear = new JMenuItem(Bundle.SessionPanel_clear());
         clear.addActionListener(e -> {
             jar.clear();

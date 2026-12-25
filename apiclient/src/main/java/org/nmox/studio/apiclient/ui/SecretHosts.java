@@ -345,7 +345,7 @@ final class SecretHosts {
                 : Bundle.ApiClientTopComponent_secretValueMovesHost(SecretVariables.braced(moves));
     }
 
-    private static boolean readable(String url) {
+    static boolean readable(String url) {
         try {
             java.net.URI.create(url.trim());
             return true;
@@ -373,7 +373,7 @@ final class SecretHosts {
         return standIns(snapshot);
     }
 
-    private static Map<String, String> standIns(SecretVariables.Snapshot snapshot) {
+    static Map<String, String> standIns(SecretVariables.Snapshot snapshot) {
         Map<String, String> vars = new LinkedHashMap<>(snapshot.plain());
         for (String name : snapshot.secrets()) {
             vars.put(name, "s");

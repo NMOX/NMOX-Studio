@@ -77,6 +77,15 @@ public final class PostmanChecks {
     }
 
     public static Result translate(String script) {
+        return translate(script, java.util.Set.of());
+    }
+
+    /**
+     * @param defined the collection's own variables. In Postman one of them
+     *        stands before a global of its name, so a script that sets that
+     *        global changes nothing a request sends, and no row is made
+     */
+    static Result translate(String script, java.util.Set<String> defined) {
         Scan s = new Scan(script == null ? "" : script);
         List<Assertion> all = new ArrayList<>();
         int translated = 0;
@@ -88,12 +97,12 @@ public final class PostmanChecks {
                 return new Result(all, translated, 0, false, keeps);
             }
             int start = s.pos;
-            if (keeping(s, json, keeps)) {
+            if (keeping(s, json, keeps, defined)) {
                 continue;
             }
             s.pos = start;
             int before = keeps.size();
-            List<Assertion> one = check(s, new java.util.HashSet<>(json), keeps);
+            List<Assertion> one = check(s, new java.util.HashSet<>(json), keeps, defined);
             if (one == null) {
                 keeps.subList(before, keeps.size()).clear();
                 return new Result(all, translated, countChecks(s.src, start), true, keeps);
@@ -109,7 +118,8 @@ public final class PostmanChecks {
      *
      * @param json the names that hold the whole JSON answer
      */
-    private static boolean keeping(Scan s, java.util.Set<String> json, List<Keep> keeps) {
+    private static boolean keeping(Scan s, java.util.Set<String> json, List<Keep> keeps,
+            java.util.Set<String> defined) {
         if (s.eat("const") || s.eat("let") || s.eat("var")) {
             s.blank();
             String name = s.name();
@@ -119,12 +129,15 @@ public final class PostmanChecks {
             json.add(name);
             return true;
         }
-        if (!(s.eat("pm.environment.set") || s.eat("pm.collectionVariables.set") || s.eat("pm.globals.set")
-                || s.eat("pm.variables.set") || s.eat("postman.setEnvironmentVariable")
-                || s.eat("postman.setGlobalVariable")) || !s.sym("(")) {
+        boolean global = s.eat("pm.globals.set") || s.eat("postman.setGlobalVariable");
+        if (!(global || s.eat("pm.environment.set") || s.eat("pm.collectionVariables.set")
+                || s.eat("pm.variables.set") || s.eat("postman.setEnvironmentVariable")) || !s.sym("(")) {
             return false;
         }
         String variable = s.string();
+        if (global && defined.contains(variable)) {
+            return false;
+        }
         if (variable == null || variable.isEmpty() || !variable.chars().noneMatch(
                 c -> c == '{' || c == '}' || Character.isWhitespace(c)) || !s.sym(",")) {
             return false;
@@ -134,7 +147,7 @@ public final class PostmanChecks {
         boolean header = s.eat("pm.response.headers.get");
         if (header) {
             from = s.sym("(") ? s.string() : null;
-            if (from == null || !from.matches("[A-Za-z0-9_-]+") || !s.sym(")")) {
+            if (from == null || !from.matches("[A-Za-z0-9_-]+") || from.equalsIgnoreCase("Set-Cookie") || !s.sym(")")) {
                 return false;
             }
         } else {
@@ -167,7 +180,8 @@ public final class PostmanChecks {
     }
 
     /** One whole {@code pm.test("name", function () { … });} — or null, consuming nothing useful. */
-    private static List<Assertion> check(Scan s, java.util.Set<String> json, List<Keep> keeps) {
+    private static List<Assertion> check(Scan s, java.util.Set<String> json, List<Keep> keeps,
+            java.util.Set<String> defined) {
         if (!s.eat("pm.test") || !s.sym("(") || s.string() == null || !s.sym(",")) {
             return null;
         }
@@ -189,7 +203,11 @@ public final class PostmanChecks {
                 break;
             }
             int start = s.pos;
-            if (keeping(s, json, keeps)) {
+            int had = keeps.size();
+            if (keeping(s, json, keeps, defined)) {
+                if (keeps.size() > had && !out.isEmpty()) {
+                    return null; // a check above it that fails ends the block before it: a row would not
+                }
                 continue;
             }
             s.pos = start;
@@ -368,7 +386,8 @@ public final class PostmanChecks {
                 return true;
             }
             // no semicolon: the next line must not be able to go on with this one
-            return src.substring(from, pos).indexOf('\n') >= 0 && (isNamePart(src.charAt(pos)));
+            return src.substring(from, pos).indexOf('\n') >= 0 && isNamePart(src.charAt(pos))
+                    && !startsWord(src, pos, "in ") && !startsWord(src, pos, "instanceof");
         }
 
         /** An identifier, or null. */
@@ -401,7 +420,8 @@ public final class PostmanChecks {
                 } else {
                     return out.isEmpty() || pos < src.length() && src.charAt(pos) == '(' ? null : out.toString();
                 }
-                if (step == null || step.isEmpty() || step.indexOf('.') >= 0) {
+                // length is how many there are, not a key
+                if (step == null || step.isEmpty() || step.indexOf('.') >= 0 || step.equals("length")) {
                     return null;
                 }
                 out.append(out.isEmpty() ? "" : ".").append(step);

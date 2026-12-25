@@ -723,7 +723,7 @@ public final class ApiClientTopComponent extends TopComponent {
         Environment env = workspace.active();
         // the PLAIN variables only: a secret variable stays {{name}} in the
         // copied text, and the strip says which (copyStatus)
-        Map<String, String> vars = copyVariables(env);
+        Map<String, String> vars = copied(env);
         java.util.Set<String> secrets = secretNames(env);
         Request target = current;
         File dir = boundDir();
@@ -754,7 +754,7 @@ public final class ApiClientTopComponent extends TopComponent {
             return;
         }
         Environment env = workspace.active();
-        Map<String, String> vars = copyVariables(env);
+        Map<String, String> vars = copied(env);
         java.util.Set<String> secrets = secretNames(env);
         Request target = current;
         File dir = boundDir();
@@ -793,6 +793,14 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     static Map<String, String> copyVariables(Environment env) {
         return org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(null, env).plain();
+    }
+
+    /** EDT. The same without the names an answer gave: Send would not use the environment's value for those. */
+    private Map<String, String> copied(Environment env) {
+        Map<String, String> vars = copyVariables(env);
+        vars = new java.util.LinkedHashMap<>(vars);
+        vars.keySet().removeAll(session.kept().of(env == null ? "" : env.id).keySet());
+        return vars;
     }
 
     private static java.util.Set<String> secretNames(Environment env) {
@@ -2496,7 +2504,7 @@ public final class ApiClientTopComponent extends TopComponent {
         KeptValues kept = session.kept();
         // the values as they are now, and who would give the ones that are not there yet
         Map<String, KeptValues.One> have = kept.of(environmentId);
-        Map<String, String> keepers = KeptValues.keepers(workspace);
+        Map<String, String> keepers = KeptValues.keepers(workspace, live);
         org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot =
                 org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(boundDir(), environment)
                         .keeping(have.keySet());
@@ -2679,7 +2687,7 @@ public final class ApiClientTopComponent extends TopComponent {
                     redaction = resolved.redaction(request);
                     refused = secretRefusal(resolved);
                     if (refused == null) {
-                        refused = hosts.refusalAfterKeychain(resolved);
+                        refused = hosts.refusalAfterKeychain(resolved.with(KeptValues.used(have, request, snapshot.secrets())));
                     }
                 }
                 if (refused == null) {
@@ -2726,6 +2734,10 @@ public final class ApiClientTopComponent extends TopComponent {
                 ApiResponse response = outcome.response();
                 List<TestRunner.Result> results = new java.util.ArrayList<>(TestRunner.run(request, response));
                 results.addAll(kept.take(request, response, outcome.origin(), environmentId, snapshot.secrets()));
+                // a login's own answer has the token in it: Explain holds it back like any other
+                redaction = resolved.redaction(request, outcome.cookies(),
+                        response.status() >= 400 ? Map.of()
+                                : KeptValues.credentials(kept.of(environmentId), request));
                 // the pretty re-parse belongs HERE: on the EDT it froze
                 // the paint thread for megabyte bodies (ledger 52a)
                 String display = response.reached()
@@ -2889,7 +2901,26 @@ public final class ApiClientTopComponent extends TopComponent {
             return KeptValues.inAddress(inAddress);
         }
         List<String> inName = org.nmox.studio.apiclient.api.SecretVariables.inHeaderNames(request, used.keySet());
-        return inName.isEmpty() ? null : KeptValues.inHeaderName(inName);
+        if (!inName.isEmpty()) {
+            return KeptValues.inHeaderName(inName);
+        }
+        // the values themselves, every secret still a stand-in: does the URL go where it is written to go?
+        String written = SecretHosts.originNow(snapshot, request);
+        if (written == null) {
+            return null; // said by what comes next
+        }
+        for (Map.Entry<String, KeptValues.One> e : used.entrySet()) {
+            Map<String, String> vars = SecretHosts.standIns(snapshot);
+            vars.put(e.getKey(), e.getValue().value());
+            String url = ApiClient.resolvedUrl(request, vars);
+            if (!SecretHosts.readable(url)) {
+                return KeptValues.notUrl(List.of(e.getKey()));
+            }
+            if (!written.equals(org.nmox.studio.apiclient.api.SecretLedger.originOf(url))) {
+                return KeptValues.movesHost(java.util.Set.of(e.getKey()));
+            }
+        }
+        return null;
     }
 
     /** Send worker. Why the values kept from answers stay here, or null when they go. */

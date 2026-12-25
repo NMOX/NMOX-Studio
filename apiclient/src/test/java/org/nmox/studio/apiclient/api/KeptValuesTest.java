@@ -76,7 +76,8 @@ class KeptValuesTest {
                         "the value is too long, or has a line break in it",
                         "the value is too long, or has a line break in it", "the answer has no header X-None",
                         "the value is too long, or has a line break in it",
-                        "{{api_key}} is a secret variable, and an answer does not replace one",
+                        "{{api_key}} is a secret variable, and an answer does not replace one."
+                                + " Delete it in Variables… to use the answer’s",
                         "the row does not name a variable", "the row does not name a variable");
         assertThat(kept.of("e1")).containsOnlyKeys("token");
         assertThat(kept.of("e1").get("token").value()).isEqualTo("old");
@@ -104,8 +105,9 @@ class KeptValuesTest {
         assertThat(kept.unasked(used, "e1", AUTH).from()).isEmpty();
         KeptValues.Ask ask = kept.unasked(used, "e1", "https://api.test:443");
         assertThat(ask.from()).containsExactly(Map.entry("token", AUTH));
+        assertThat(ask.toString()).doesNotContain("x]");
         assertThat(KeptValues.title(ask)).isEqualTo("Send a Kept Value to https://api.test:443?");
-        assertThat(KeptValues.question(ask)).contains("{{token}}, from " + AUTH).doesNotContain("\"x\"");
+        assertThat(KeptValues.question(ask)).contains("{{token}}: token in the answer to \"Log in\", from " + AUTH).doesNotContain("\"x\"");
         kept.allow(ask, "e1");
         assertThat(kept.unasked(used, "e1", "https://api.test:443").from()).isEmpty();
         assertThat(kept.unasked(used, "e2", "https://api.test:443").from()).isNotEmpty();
@@ -215,8 +217,8 @@ class KeptValuesTest {
                 .containsExactly("token=data.token", "id=items.0.id", "g=g", "next=header Location");
         assertThat(script("var jsonData = JSON.parse(responseBody);\npostman.setEnvironmentVariable(\"t\", jsonData.t);"))
                 .containsExactly("t=t");
-        assertThat(script("pm.test('in', () => { pm.response.to.have.status(200); let b = pm.response.json();"
-                + " pm.environment.set('t', b.t) });")).containsExactly("t=t");
+        assertThat(script("pm.test('in', () => { let b = pm.response.json();"
+                + " pm.environment.set('t', b.t); pm.response.to.have.status(200) });")).containsExactly("t=t");
         for (String not : List.of("pm.environment.set('t', 'Bearer ' + pm.response.json().t);",
                 "pm.environment.set('t', pm.response.json().t + 1);", "pm.environment.set('t', pm.response.json().t.trim());",
                 "pm.environment.set('t', pm.response.json());", "pm.environment.set('t', other.t);",

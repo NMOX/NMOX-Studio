@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.LongSupplier;
+import org.nmox.studio.core.util.Collate;
 
 /**
  * The cookies servers set while a project is open: log in with one request
@@ -194,6 +195,12 @@ public final class CookieJar {
         if (old != null && old.secure && !https(from) && !loopback(host)) {
             return; // whoever answers in clear does not replace what came encrypted
         }
+        if (!https(from) && !loopback(host) && kept.entrySet().stream().anyMatch(e -> e.getValue().secure
+                && e.getKey().name().equals(name) && onPath(key.path(), e.getKey().path())
+                && (under(key.domain(), e.getKey().domain()) || under(e.getKey().domain(), key.domain())
+                        || key.domain().equals(e.getKey().domain())))) {
+            return; // nor stands in front of it: the longer path is sent first
+        }
         kept.remove(key);
         if ((age != null || until != null) && expires <= now) {
             return; // how a server signs somebody out
@@ -215,7 +222,8 @@ public final class CookieJar {
         dropExpired();
         List<Shown> out = new ArrayList<>();
         kept.forEach((k, v) -> out.add(new Shown(k.name(), k.domain(), k.path(), v.expires)));
-        out.sort(Comparator.comparing(Shown::host).thenComparing(Shown::name).thenComparing(Shown::path));
+        out.sort(Collate.byDisplayName(Shown::host).thenComparing(Collate.byDisplayName(Shown::name))
+                .thenComparing(Collate.byDisplayName(Shown::path)));
         return out;
     }
 
@@ -265,8 +273,8 @@ public final class CookieJar {
 
     /** By how it is written; nothing is looked up. */
     private static boolean loopback(String host) {
-        return host.equals("localhost") || host.endsWith(".localhost") || host.equals("[::1]")
-                || host.matches("127(\\.[0-9]{1,3}){3}");
+        return host.equals("localhost") || host.endsWith(".localhost")
+                || host.matches("\\[(::1|(0{1,4}:){7}0{0,3}1)]") || host.matches("127(\\.[0-9]{1,3}){3}");
     }
 
     private static boolean numeric(String host) {
