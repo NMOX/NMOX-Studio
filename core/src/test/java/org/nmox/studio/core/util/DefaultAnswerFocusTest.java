@@ -17,6 +17,8 @@ class DefaultAnswerFocusTest {
     private final JPanel answers = new JPanel();
 
     DefaultAnswerFocusTest() {
+        send.putClientProperty(DefaultAnswerFocus.MARK, false);
+        dont.putClientProperty(DefaultAnswerFocus.MARK, true);
         answers.add(send);
         answers.add(dont);
     }
@@ -25,6 +27,30 @@ class DefaultAnswerFocusTest {
     @DisplayName("focus on another answer moves to the default one")
     void movesBetweenAnswers() {
         assertThat(DefaultAnswerFocus.instead(send, dont)).isSameAs(dont);
+    }
+
+    @Test
+    @DisplayName("the platform's Cancel as the default beside a Delete of our own: the focus goes to Cancel")
+    void ontoThePlatformsCancel() {
+        dont.putClientProperty(DefaultAnswerFocus.MARK, false);
+        assertThat(DefaultAnswerFocus.instead(send, dont)).isSameAs(dont);
+    }
+
+    @Test
+    @DisplayName("never onto the platform's own OK or Yes: on a Mac the focus is on Cancel, and a stray space is a no")
+    void neverOntoThePlatformsYes() {
+        JButton ok = new JButton("OK");
+        answers.add(ok);
+        assertThat(DefaultAnswerFocus.instead(dont, ok)).isNull();
+    }
+
+    @Test
+    @DisplayName("once per dialog: after that the focus is the person's")
+    void onlyTheFirstTime() {
+        JPanel root = new JPanel();
+        assertThat(DefaultAnswerFocus.first(root)).isTrue();
+        assertThat(DefaultAnswerFocus.first(root)).isFalse();
+        assertThat(DefaultAnswerFocus.first(new JPanel())).isTrue();
     }
 
     @Test
@@ -40,6 +66,7 @@ class DefaultAnswerFocusTest {
     void leavesFormsAlone() {
         assertThat(DefaultAnswerFocus.instead(new JTextField(), dont)).isNull();
         JButton browse = new JButton("Browse");
+        browse.putClientProperty(DefaultAnswerFocus.MARK, false);
         new JPanel().add(browse);
         assertThat(DefaultAnswerFocus.instead(browse, dont)).isNull();
     }
