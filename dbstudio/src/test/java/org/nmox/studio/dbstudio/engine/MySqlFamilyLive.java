@@ -631,9 +631,10 @@ abstract class MySqlFamilyLive {
     }
 
     /** The fourth review's {@code Kill killcut}: 45 seconds, and still waiting. */
-    @Test
+    @org.junit.jupiter.params.ParameterizedTest(name = "in the middle of a statement: {0}")
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
     @DisplayName("live: a Cancel whose connection opens and never answers is waited for ten seconds; the edit is rolled back, the connection closed, and its grids are done with")
-    void aCancelThatIsNeverAnsweredIsNotWaitedForForever() throws Exception {
+    void aCancelThatIsNeverAnsweredIsNotWaitedForForever(boolean running) throws Exception {
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool();
         try (CancelRoute proxy = route(CancelRoute.Does.SWALLOW);
              DbClient holder = client(); DbClient watcher = client();
@@ -651,7 +652,9 @@ abstract class MySqlFamilyLive {
             String applies = rows(client, "SELECT connection_id();").get(0).get(0);
             run(holder, "START TRANSACTION; UPDATE plain SET body = 'held' WHERE id = 2;");
             java.util.concurrent.Future<ApplyOutcome> applying = pool.submit(
-                    () -> session.applyTo(client, session.statements(engine())));
+                    // with a grid behind them the rows are asked about first, and that is what waits
+                    () -> running ? client.applyEdits(PLAIN, session.statements(engine()), true)
+                            : session.applyTo(client, session.statements(engine())));
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
             while (!rows(watcher, "SELECT count(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'"
                     + " AND trx_mysql_thread_id = " + applies + ";").equals(List.of(List.of("1")))) {
@@ -671,7 +674,14 @@ abstract class MySqlFamilyLive {
             long waited = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - pressed);
             System.out.println("[live] after " + waited + " ms: " + outcome);
             String tooLate = " The server did not answer the Cancel, or did not stop in time." + DROPPED;
-            if (outcome.state() == ApplyOutcome.State.NOTHING_CHANGED) {
+            if (!running) {
+                assertThat(outcome.state()).as("nothing had run").isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+                assertThat(outcome.message()).isIn("Apply was cancelled at statement 1 of 2. " + ROLLED_BACK + tooLate,
+                        "Apply was cancelled at statement 1 of 2. This connection stopped answering before anything was"
+                        + " run. Nothing was changed." + tooLate,
+                        "Apply was cancelled at statement 2 of 2. This connection stopped answering before anything was"
+                        + " run. Nothing was changed." + tooLate);
+            } else if (outcome.state() == ApplyOutcome.State.NOTHING_CHANGED) {
                 // on a busy machine the abort can be given up on before the socket is closed: the
                 // rollback was then asked for, and answered (sixth review: this test alone, under load)
                 assertThat(outcome.message()).isEqualTo(
@@ -685,7 +695,7 @@ abstract class MySqlFamilyLive {
             assertThat(outcome.sessionEnded()).isTrue();
             assertThat(waited).isBetween(9_000L, 15_000L);
             assertThat(client.isOpen()).isFalse();
-            assertThat(session.stale()).isTrue();
+            assertThat(session.stale()).isEqualTo(!running);
             cancel.get(20, java.util.concurrent.TimeUnit.SECONDS); // and the thread that pressed it is let go
             assertThat(rows(watcher, "SELECT id, body FROM plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
         } finally {
@@ -2092,6 +2102,111 @@ abstract class MySqlFamilyLive {
                 assertThat(grid.marks().at(1, column)).as("column %s", column).isEqualTo(CellMarks.Shown.NULL);
             }
             assertThat(grid.marks().at(0, 5)).isEqualTo(CellMarks.Shown.VALUE);
+        }
+    }
+
+    /**
+     * Ledger 149. The holder's change is not committed when Apply asks, so
+     * only a question that waits for the lock can hear of it: a plain
+     * SELECT answers with the old value at once.
+     */
+    @Test
+    @DisplayName("live: a value somebody else stored after the grid loaded is not overwritten, committed before Apply or while Apply waits for it; nor is a row somebody deleted and stored again under the same key; a Cancel ends the wait; and a grid read again may replace it")
+    void aNewerValueIsNotOverwritten() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        String stays = " Nothing was run. Run the query again to see the table as it is.";
+        try (DbClient client = client(); DbClient theirs = client(); DbClient watcher = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            assertThat(theirs.open()).isNull();
+            assertThat(watcher.open()).isNull();
+            String mine = rows(client, "SELECT connection_id();").get(0).get(0);
+
+            EditSession before = armedForReal(client, "SELECT * FROM plain ORDER BY id;").session();
+            before.edit(0, 1, "mine 1");
+            before.edit(1, 1, "mine 2");
+            run(theirs, "UPDATE plain SET body = 'theirs' WHERE id = 2;");
+            assertThat(before.applyTo(client, before.statements(engine()))).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Statement 2 of 2 would overwrite a newer value: body was \"two\" when this grid loaded and is"
+                    + " \"theirs\" now." + stays));
+            assertThat(rows(watcher, "SELECT * FROM plain ORDER BY id;")).containsExactly(List.of("1", "one"), List.of("2", "theirs"));
+
+            for (String then : new String[]{"commit", "replaced", "cancel"}) {
+                EditSession held = armedForReal(client, "SELECT * FROM plain ORDER BY id;").session();
+                String was = held.valueAt(0, 1);
+                held.edit(0, 1, "mine 1");
+                run(theirs, then.equals("replaced")
+                        ? "BEGIN; DELETE FROM plain WHERE id = 1; INSERT INTO plain VALUES (1, 'again');"
+                        : "BEGIN; UPDATE plain SET body = 'later' WHERE id = 1;");
+                java.util.concurrent.Future<ApplyOutcome> applying = pool.submit(
+                        () -> held.applyTo(client, held.statements(engine())));
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+                // the server answers this table from a copy for 100 ms: asked at once,
+                // it would show the wait of the round before
+                Thread.sleep(300);
+                while (!rows(watcher, "SELECT count(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'"
+                                + " AND trx_mysql_thread_id = " + mine + ";").equals(List.of(List.of("1")))) {
+                    assertThat(applying.isDone()).as("it waits for the holder").isFalse();
+                    assertThat(System.nanoTime()).as("Apply never came to wait").isLessThan(deadline);
+                    Thread.sleep(300);
+                }
+                if (then.equals("cancel")) {
+                    client.cancel();
+                    assertThat(applying.get(15, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(
+                            ApplyOutcome.nothingChanged("Apply was cancelled at statement 1 of 1. " + ROLLED_BACK));
+                    run(theirs, "ROLLBACK;");
+                } else {
+                    run(theirs, "COMMIT;");
+                    assertThat(applying.get(15, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(
+                            ApplyOutcome.nothingChanged("Statement 1 of 1 would overwrite a newer value: body was \"" + was
+                            + "\" when this grid loaded and is \"" + (then.equals("commit") ? "later" : "again") + "\" now." + stays));
+                }
+                assertThat(rows(watcher, "SELECT * FROM plain ORDER BY id;").get(0)).as(then)
+                        .containsExactly("1", then.equals("commit") ? "later" : "again");
+            }
+
+            EditSession again = armedForReal(client, "SELECT * FROM plain ORDER BY id;").session();
+            again.edit(0, 1, "mine 1");
+            assertThat(again.applyTo(client, again.statements(engine()))).isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            assertThat(rows(watcher, "SELECT * FROM plain ORDER BY id;")).containsExactly(List.of("1", "mine 1"), List.of("2", "theirs"));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** A lock is asked of the table, and this account's right to change a value is one column's. */
+    @Test
+    @DisplayName("live: an account that may update one column and lock nothing still edits it, and is still told of a newer value")
+    void anAccountThatMayNotLockStillEdits() throws SQLException {
+        String user = "rv9_columns";
+        try (DbClient root = client(); Connection admin = raw("")) {
+            assertThat(root.open()).isNull();
+            seed(root);
+            exec(admin, "DROP USER IF EXISTS " + user);
+            try (java.sql.PreparedStatement ps = admin.prepareStatement("CREATE USER " + user + " IDENTIFIED BY ?")) {
+                ps.setString(1, LivePassword.of(property()));
+                ps.execute();
+            }
+            exec(admin, "GRANT SELECT (id, body), UPDATE (body) ON nmox_live.plain TO " + user);
+            String[] hostPort = System.getProperty(property()).split(":");
+            try (DbClient client = new DbClient(new ConnectionSpec("narrow", "narrow", engine(), hostPort[0],
+                    Integer.parseInt(hostPort[1]), "nmox_live", user, "", false),
+                    LivePassword.of(property()).toCharArray())) {
+                assertThat(client.open()).isNull();
+                System.out.println("[live] " + engine() + " FOR UPDATE: "
+                        + client.runConsole("SELECT body FROM plain WHERE id = 1 FOR UPDATE;", 10).get(0).error());
+                EditSession session = armedForReal(client, "SELECT id, body FROM plain ORDER BY id;").session();
+                session.edit(0, 1, "narrow");
+                assertThat(session.applyTo(client, session.statements(engine())))
+                        .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+                EditSession late = armedForReal(client, "SELECT id, body FROM plain ORDER BY id;").session();
+                late.edit(0, 1, "late");
+                run(root, "UPDATE plain SET body = 'theirs' WHERE id = 1;");
+                assertThat(late.applyTo(client, late.statements(engine())).message())
+                        .contains("body was \"narrow\" when this grid loaded and is \"theirs\" now.");
+            } finally {
+                exec(admin, "DROP USER IF EXISTS " + user);
+            }
         }
     }
 }

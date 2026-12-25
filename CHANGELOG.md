@@ -12,6 +12,13 @@ go-to-definition and errors are there with no Node, no npm and no
 language server on the machine. Until now the first `.ts` file of a new
 install opened with a notice and nothing else.
 
+**Apply does not overwrite another person's edit.** DB Studio found the
+row by its key and wrote your value there, and a value somebody else had
+stored since the grid loaded was gone with nothing said. Before the first
+statement it reads the cells you edited again. If one holds something
+newer, nothing runs, and the status line gives the column, the value you
+saw and the value that is there now.
+
 ### Added
 
 - **TypeScript 7.1.2 in the installers** for macOS on Apple silicon,
@@ -34,6 +41,18 @@ install opened with a notice and nothing else.
   install from Tools ▸ Language Servers… does the same now.
 - **A workspace that keeps its TypeScript at its root** is served by it.
   Until now only the package's own folder was looked in.
+
+### Fixed
+
+- **DB Studio: a newer value is not overwritten**, on SQLite, PostgreSQL,
+  MySQL and MariaDB. Nobody can store a value between that reading and
+  the end: the rows are locked, and on SQLite the file. A MySQL or MariaDB
+  table without transactions (MyISAM) has no such lock.
+- **A row deleted and stored again under the same key** by somebody else
+  is not written over either: Apply stops when its row is not there.
+- **A connection closed while Apply was still asking** is reported as
+  that, with "Nothing was changed", and no longer as a rollback that
+  failed.
 
 ### Not included
 

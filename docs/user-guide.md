@@ -1910,11 +1910,21 @@ trigger or a rule on the table left it as it was, or when the key as the
 grid shows it does not find the row (PostgreSQL row security that lets
 you read a row and not change it, for one). The count
 is of this table's rows: rows that a trigger or a rule changes elsewhere
-are not counted. **Apply does not notice another person's edit to the
-same cell.** The row is found by its key alone, so if someone stored a
-new value there after the grid loaded, yours replaces it and nothing says
-so. On a table other people are writing to, run the query again before
-you edit. Before anything runs, every statement is read the way
+are not counted. **Apply does not overwrite another person's edit.**
+Before the first statement it reads the cells you edited again. If one of
+them no longer holds what the grid showed, nothing runs, and the status
+line names the column, the value the grid loaded and the value that is
+there now. Your edits stay in the grid; note them, then run the query
+again. On PostgreSQL, MySQL and MariaDB the rows are locked from that
+reading until the end, so if another session holds one of them, Apply
+waits for it, until the server's own limit or until you press **Cancel**.
+SQLite locks the whole file and waits up to three seconds for another
+program. A MySQL or MariaDB table without transactions (MyISAM) cannot be
+locked this way, and a value stored in the instant between is lost. Only
+the cells you edited are compared, as the grid shows them: a change to
+another column of the same row is left as it is and stops nothing, and a
+MySQL `FLOAT`, shown with six digits, can change without a difference to
+see. Before anything runs, every statement is read the way
 the session reads it (backslashes and quotes included), and one that
 does not read as a single UPDATE stops them all.
 **What is stored is what you typed, or nothing is.** A database can store

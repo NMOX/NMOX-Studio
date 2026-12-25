@@ -166,13 +166,22 @@ Open, by what is known:
   `2026.0`, `DATE` as `26-01-02`; MySQL `DATETIME` ending `+00:00`; SQLite
   ` 5` and `1e5` in numeric columns; `1` or `TRUE` into `BIT(1)`.
   PostgreSQL rounds a seventh fraction digit and Apply accepts it.
-- **Another person's edit is replaced silently.** A row is found by its
-  key alone. **Measured** in the assembled app on SQLite: a cell changed
-  by another program after the grid loaded was overwritten and reported
-  as applied. The guide says so. To close it: read the edited cells
-  inside the transaction before the UPDATE and compare them with what the
-  grid loaded, and offer the choice. The hard part is the same as the
-  read-back's: one value has many spellings.
+- **An edit cannot be put on top of a newer value on purpose.** Since
+  3.18.0 Apply refuses to overwrite a value somebody else stored after the
+  grid loaded (`AsShown`). The person runs the query again, which drops
+  the pending edits, and types them again. A choice to overwrite was left
+  out: nobody has asked for one.
+- **Where a newer value can still be lost.** On a MySQL or MariaDB table
+  without transactions no lock is held, so a value stored between Apply's
+  reading and its statement is overwritten (**measured** on MyISAM with a
+  slow trigger). A MySQL or MariaDB `FLOAT` is printed with six digits:
+  1234567 replaced by 1234571 reads the same and is overwritten
+  (**measured**).
+- When the reading itself fails, the message says "Statement 1 of 1
+  failed", though that statement was not sent.
+- A Cancel in the first few milliseconds of an Apply can take the full ten
+  seconds and close the connection: 4 of 3,600 (**measured** by the 3.18
+  review, with and without the new reading). No table was changed.
 - `JdbcApply_zeroRows` says "the row has changed since the grid loaded".
   It appears only when no row was found, so the truth is narrower: the
   row was deleted or given another key.
@@ -204,9 +213,9 @@ Open, by what is known:
   checks the field against the shipped jar, and fails when a driver bump
   renames it.
 - The fourteen translated guides describe the older Apply.
-- **Not run:** Apply in the assembled app against MySQL or MariaDB (the
-  walks used SQLite and PostgreSQL, the second with a route that went
-  silent; the other two were driven by the tests).
+- Apply has been walked in the assembled app on all four engines since
+  3.18.0. The route that goes silent was walked on PostgreSQL only; the
+  tests drive it on the others.
 
 **The debug proxy.** The macOS lane (Node 24.24) once left the client
 with no reply to `disconnect` and no end. It did not repeat in 100 local

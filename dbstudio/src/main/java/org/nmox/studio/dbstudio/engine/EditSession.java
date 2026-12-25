@@ -304,7 +304,9 @@ public final class EditSession {
         }
         List<UpdateBuilder.Built> built = byRow.entrySet().stream()
                 .map(rowEdits -> UpdateBuilder.build(engine, table, columns, columnNames,
-                        originalRows.get(rowEdits.getKey()), rowEdits.getValue(), backslashEscapes))
+                        originalRows.get(rowEdits.getKey()), rowEdits.getValue(), backslashEscapes,
+                        column -> new CellMarks.Cell(originalText(rowEdits.getKey(), column),
+                                marks.at(rowEdits.getKey(), column))))
                 .toList();
         built.forEach(one -> readBacks.put(one.sql(), one.readBack()));
         return built.stream().map(UpdateBuilder.Built::sql).toList();
@@ -317,7 +319,7 @@ public final class EditSession {
      * values: what the user edited between the preview and its Apply cannot
      * put another question beside it.
      */
-    private List<ReadBack> readBacksOf(List<String> shown) {
+    List<ReadBack> readBacksOf(List<String> shown) {
         return shown.stream().map(readBacks::get).toList();
     }
 

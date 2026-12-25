@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.function.IntFunction;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.dbstudio.model.TableInfo;
@@ -117,6 +118,18 @@ public final class UpdateBuilder {
     static Built build(DbEngine engine, TableInfo table, List<ColumnInfo> columns,
             List<String> columnNames, List<String> originalRow,
             Map<Integer, String> editedByColumnIndex, boolean backslashEscapes) {
+        return build(engine, table, columns, columnNames, originalRow, editedByColumnIndex, backslashEscapes, null);
+    }
+
+    /**
+     * The same for a grid: {@code shownAt} says what it showed in a column
+     * before the edit, and the {@link ReadBack} then asks first whether
+     * the table still holds that ({@link AsShown}).
+     */
+    static Built build(DbEngine engine, TableInfo table, List<ColumnInfo> columns,
+            List<String> columnNames, List<String> originalRow,
+            Map<Integer, String> editedByColumnIndex, boolean backslashEscapes,
+            IntFunction<CellMarks.Cell> shownAt) {
         if (engine.kind() != DbEngine.Kind.SQL) {
             throw new IllegalArgumentException(engine.displayName()
                     + " is a document engine — in-grid SQL editing applies to SQL engines only.");
@@ -186,8 +199,12 @@ public final class UpdateBuilder {
 
         String target = SqlDialect.editTarget(engine, table);
         String where = String.join(" AND ", wheres);
-        return new Built("UPDATE " + target + " SET " + String.join(", ", sets) + " WHERE " + where + ";",
-                ReadBack.of(engine, target, where, edited, new ArrayList<>(edits.values())));
+        ReadBack readBack = ReadBack.of(engine, target, where, edited, new ArrayList<>(edits.values()));
+        if (shownAt != null) {
+            readBack = readBack.after(AsShown.of(engine, target, where, edited.stream().map(ColumnInfo::name).toList(),
+                    edits.keySet().stream().map(shownAt::apply).toList()));
+        }
+        return new Built("UPDATE " + target + " SET " + String.join(", ", sets) + " WHERE " + where + ";", readBack);
     }
 
     /**
