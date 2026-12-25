@@ -12,7 +12,11 @@ and where a secret may go. Each was reviewed by an independent reader
 with probes of its own, and what that reading found was fixed before
 this release.
 
-<!-- TRUST -->
+**Opening a stranger's folder starts none of its programs until you say
+yes, whichever button you press.** Every device that starts a program now
+asks first, the git buttons, PREFLIGHT, the REPL, TUNNEL, BENCH, VITALS,
+drop-in devices and Docker's Build and Run included. An untrusted
+folder's rack starts nothing and its cables carry nothing.
 
 ### Added
 
@@ -28,8 +32,28 @@ this release.
   A yes belongs to the value. Type a different secret and it starts
   again.
 
+- **One yes is enough, and the question says why.** A folder that is part
+  of a larger repository asks about that repository, a linked worktree
+  names both folders in one question, and a project opened through a link
+  or in another letter case is the same project.
+- **Whatever stops a start is said in full on the status line**, with
+  what to do about it. A device's display cut the sentence short.
+
 ### Changed
 
+- **Your home folder and `~/NMOX` are never trusted as a whole.** A yes an
+  earlier version stored for them is no longer used, and a notice says so
+  once. A rack you saved there opens as you saved it. For one from an
+  earlier version, press **Load Patch**, then **Save Patch**.
+- **Git is asked where a folder's repository is before a tool starts**,
+  and every program the IDE starts carries limits that stop git searching
+  above the folder you trusted.
+- **Format on save runs Prettier only where you trusted the project** and
+  every folder its settings, or the code they load, could come from. Your
+  own `~/.prettierrc` still works. When a save is not formatted, a
+  sentence says why.
+- **Session Resume asks once.** With no screen to ask on, the answer to
+  every trust question is now no.
 - **API Studio: a redirect to another site is not followed** when the
   request carries a secret, a saved token, a credential in its URL, a
   body the redirect would send again, or a header outside a short safe
@@ -45,6 +69,10 @@ this release.
 
 ### Fixed
 
+- **Check My Work ran the tests of any folder that carried a learning
+  space's marker file**, with nobody asked. It asks now.
+- **HELM: a host that begins with a dash is refused.** ssh read it as an
+  option, and an option can run a command on your machine.
 - **API Studio could delete a saved token.** When the keychain was
   locked, or its prompt was denied, the next ordinary save removed the
   token that was there. A token is now deleted only when you empty the
@@ -58,6 +86,13 @@ this release.
   appeared trusted the folder. Every question whose default is the safe
   answer now opens with the keyboard on it. Found by a walk of the
   assembled app: on a question of that shape, a space answered Trust.
+
+### Not covered
+
+- Settings and programs that npm, npx, other Node tools, Maven and Cargo
+  pick up from folders **above** a project you trusted. Only git and the
+  editor's Prettier on save are held to the trusted folder. The user
+  guide's section 10 names them.
 
 ## [3.16.0] - 2026-12-24
 

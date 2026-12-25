@@ -24,7 +24,41 @@ guess. These are decisions.
 
 ### 150. What the two consent units leave open
 
-<!-- TRUST -->
+Each unit had one independent review, its findings were fixed, and the
+fixes were checked by running the reviewer's own probes again on the two
+units combined. No second review read them: that limit was agreed with
+the owner.
+
+**Workspace Trust, open.**
+- npm and npx (`node_modules/.bin`), Node tools such as ESLint and
+  Stylelint (settings and `node_modules`), Maven (`.mvn/jvm.config`,
+  `.mvn/extensions.xml`, a parent `pom.xml`) and Cargo
+  (`.cargo/config.toml`, a workspace `Cargo.toml`) read folders above a
+  trusted project. **Measured** for npx, Prettier, Maven and Cargo. Only
+  git and the editor's Prettier on save are held. GLOSS runs
+  `npx prettier` and is not.
+- A tool's own `git -c` overrides the IDE's git limits. `go build` finds
+  the repository around it by its own walk, so an untrusted repository
+  around a trusted folder is asked about.
+- The ops hub's Terminal door cannot remove inherited `GIT_*` variables.
+- Language servers classed as readers start untrusted.
+- A loose file in the home folder or `~/NMOX` runs with whatever lies
+  beside it, unasked, at the person's own press.
+- Environment Doctor, Git Setup and New Project's `git init` can open
+  Apple's install window on a Mac without the developer tools.
+- Load Patch in home or `~/NMOX` puts switches back as saved, and its
+  sentence names only the cables.
+- A save stops for a trusted package inside an untrusted monorepo when
+  its Prettier settings load code. The sentence names the folder.
+- After a link is pointed somewhere else, cables can go by the old answer
+  for up to two seconds. Starting a program always looks again.
+- The spawn census cannot see native code, names built at run time, or
+  processes started inside libraries.
+- The build machine's real preference store still holds about 3,440 old
+  test grants, the owner's to clear. Tests write their own store now.
+- The fourteen translated guides describe the older behaviour, and no
+  native reader has read the new sentences.
+- **Not run:** the walk of the assembled app was on macOS only.
 
 **API Studio's secrets, open by decision.**
 - Leftover keychain values are never cleaned up: names that left the
@@ -164,35 +198,13 @@ blocker. Three shipped in 3.15.0. This item is what the reviews measured
 in the code that DID NOT ship, which is the code 3.15.0 still runs, and
 what the shipped units left.
 
-**Workspace Trust: reviewed three times, not shipped.** The unit closes
-some of these and opened usability defects of its own; its fourth round
-is in progress. Until it ships, these stand, each measured on the unit's
-branch by a reviewer's probe and present in main by the reviewer's
-reading of it:
-- A tool started in a trusted folder that lies inside an untrusted
-  repository can run that outer repository's git configuration. The GIT
-  device asks git's own question; an extension device that runs
-  `git status`, and any build tool that calls git itself, do not.
-  **Measured:** `go build` in a subfolder ran the enclosing repository's
-  `core.fsmonitor` program. Checking the arguments cannot close this; the
-  planned fix fences every child process (`GIT_CEILING_DIRECTORIES`, and
-  one `mayStart` question for every door).
-- A rack mounted at rest in an untrusted folder leaves its switches off,
-  and its cables still carry: a device a person presses can fire the next
-  one down the cable, an HTTP send included.
-- A grant on the home folder or on `~/NMOX` covers every clone beneath
-  it, and nothing says so.
-- The SSH device hands its host field to `ssh` as written; a host that
-  begins with a dash is read as an option. It is typed by the person or
-  loaded from a rack file.
-- A launch with no screen answers yes to every trust question
-  (`WorkspaceTrust`, the headless branch).
-- The spawn census reads source text and misses reflection, method
-  handles, `jshell`, `URLDisplayer` and library spawners.
-- The test suites write the developer's real preference store: the real
-  trust node on the build machine held 3,415 temp-folder grants from
-  test runs, and one test plants a sentinel there. Planned: a private
-  store per test JVM.
+**Workspace Trust: CLOSED in 3.17.0.** Until then a tool started in a
+trusted folder could run an untrusted repository's git configuration
+around it (**measured** with `go build`), a rack at rest still carried
+signals down its cables, a yes to home or `~/NMOX` covered every clone
+beneath, HELM read a host with a dash as an ssh option, a launch with no
+screen answered yes, and the tests wrote the developer's own trust
+store. What is left is item 150.
 
 **API Studio's secrets: CLOSED in 3.17.0.** In every release from 1.97.0
 to 3.16.0 a saved token lived in a keychain slot named by the request's

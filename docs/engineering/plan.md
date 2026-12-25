@@ -1,5 +1,26 @@
 # The Plan
 
+*Currency addendum 2026-12-24 (3.17.0). Workspace Trust and API Studio's
+secrets, each refused by three reviews before 3.15.0, shipped together.
+What it taught the method:*
+
+1. *One review, then the reviewer's probes again. Eight rounds on Apply
+   cost a day. This time each unit had one independent review, its
+   builder fixed what was found, and the reviewer's own probes ran again
+   on the two units folded together. The limit was agreed before the
+   review was asked, and so was what happens when a blocker is left: the
+   unit does not ship.*
+2. *Read the reason in every exemption. The spawn census excused Check My
+   Work because it runs "in the pre-trusted learning home", and nothing
+   made that so. Thirteen rows gave a reason about where a folder is or
+   who made it; half were enforced by nothing.*
+3. *The walk still finds what tests and reviews do not. A stray space
+   answered the trust question with Trust. The sentence that says why a
+   save was not formatted could never be seen. A project opened through a
+   link was asked about a folder its owner had never heard of.*
+4. *A fix for focus is proved in the app or not at all. The first one
+   passed its unit tests and changed nothing on screen.*
+
 *Currency addendum 2026-12-24 (3.16.0). DB Studio's Apply, held out of
 3.15.0, shipped alone. What it taught the method:*
 
