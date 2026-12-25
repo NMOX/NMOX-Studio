@@ -3,48 +3,37 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** How arguments reach node through an npm-shaped .cmd: as given, and quoted first. */
+/** Edges: a program path with cmd syntax and no space, line breaks, a UNC folder, the old shim's block. */
 public class BatchArgs {
     public static void main(String[] a) throws Exception {
-        for (String folder : List.of("plain", "with space", "R&D (x)")) {
+        for (String folder : List.of("R&D", "a^b", "50%", "%OS%", "x(1)", "R&D x")) {
             Path dir = Files.createDirectories(Files.createTempDirectory("ba").resolve(folder));
-            Files.writeString(dir.resolve("show.js"), "console.log(JSON.stringify(process.argv.slice(2)))\n");
-            // the shape npm's cmd-shim writes
-            Files.writeString(dir.resolve("show.cmd"), "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n"
-                + "IF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\n"
-                + "endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\show.js\" %*\r\n");
-            Path canary = dir.resolve("canary");
-            for (String arg : List.of("plain", "a b", "", "a&echo x>" + "canary", "a b&echo x>canary", "^name$", "^a b$", "x|y", "(a|b)",
-                    "a\"b", "a \"b\" c", "a\"&echo x>canary", "a \"&echo x>canary", "100%", "%OS%", "a %OS% b", "%%OS%%", "!OS!", "C:\\dir\\", "C:\\a dir\\", "a,b;c=d", "it's (ok) + *.js", "caf\u00e9 \u05d0", "\"q\"", "--filter=^adds \\(two\\)$")) {
-                run(dir, canary, "raw   ", arg, arg);
-                run(dir, canary, "quoted", arg, quote(arg));
-            }
+            Files.writeString(dir.resolve("echo.cmd"), "@echo off\r\necho GOT %*\r\n");
+            String p = dir.resolve("echo.cmd").toString();
+            run("program raw   ", folder, dir, p, "x");
+            run("program quoted", folder, dir, "\"" + p + "\"", "x");
+            run("program+arg quoted", folder, dir, "\"" + p + "\"", "\"y|z\"");
         }
-    }
-    static String quote(String arg) {
-        StringBuilder out = new StringBuilder("\"");
-        int slashes = 0;
-        for (char c : arg.toCharArray()) {
-            if (c == '\\') { slashes++; out.append(c); continue; }
-            if (c == '"') { out.append("\\".repeat(slashes)).append("\"\""); }
-            else if (c == '%') { out.append("%%cd:~,%"); }
-            else out.append(c);
-            slashes = 0;
+        Path dir = Files.createTempDirectory("bb");
+        Files.writeString(dir.resolve("show.js"), "console.log(JSON.stringify(process.argv.slice(2)))\n");
+        Files.writeString(dir.resolve("old.cmd"), "@IF EXIST \"%~dp0\\node.exe\" (\r\n  \"%~dp0\\node.exe\"  \"%~dp0\\show.js\" %*\r\n) ELSE (\r\n  @SETLOCAL\r\n  @SET PATHEXT=%PATHEXT:;.JS;=;%\r\n  node  \"%~dp0\\show.js\" %*\r\n)\r\n");
+        String old = dir.resolve("old.cmd").toString();
+        for (String s : List.of("(two)", "\"(two)\"", "a)b", "\"a)b\"", "a\nb", "\"a\nb\"", "\"a\n&echo RAN&b\"", "a\n&echo RAN&b", "\"a\r\necho RAN\"")) {
+            run("old shim", s.replace("\n", "\\n").replace("\r", "\\r"), dir, old, s, "last");
         }
-        return out.append("\\".repeat(slashes)).append('"').toString();
+        String unc = "\\\\localhost\\" + dir.toString().replace(":", "$");
+        Files.writeString(dir.resolve("where.cmd"), "@echo off\r\necho CWD %CD%\r\n");
+        run("unc folder", unc, Path.of(unc), dir.resolve("where.cmd").toString());
+        run("unc folder, exe", unc, Path.of(unc), "node", "-p", "process.cwd()");
     }
-    static void run(Path dir, Path canary, String how, String want, String arg) {
-        String got; String verdict;
+    static void run(String how, String what, Path dir, String... argv) {
+        String got;
         try {
-            Files.deleteIfExists(canary);
-            ProcessBuilder pb = new ProcessBuilder(dir.resolve("show.cmd").toString(), arg, "last");
+            ProcessBuilder pb = new ProcessBuilder(argv);
             pb.directory(dir.toFile()).redirectErrorStream(true).redirectInput(new File("NUL"));
             Process p = pb.start();
-            got = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-            p.waitFor();
-            String json = "[\"" + want.replace("\\", "\\\\").replace("\"", "\\\"") + "\",\"last\"]";
-            verdict = Files.exists(canary) ? "RAN-A-COMMAND" : got.equals(json) ? "ok" : "WRONG";
-        } catch (Exception e) { got = e.toString(); verdict = "THREW"; }
-        System.out.println("MEASURED " + how + " " + verdict + " in[" + dir.getFileName() + "] want=" + want + " got=" + got.replace("\r\n", " / "));
+            got = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip() + " exit=" + p.waitFor();
+        } catch (Exception e) { got = e.toString(); }
+        System.out.println("MEASURED " + how + " [" + what + "] " + got.replace("\r\n", " / ").replace("\n", " / "));
     }
 }

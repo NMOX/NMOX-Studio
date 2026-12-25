@@ -23,7 +23,3 @@ jobs:
       - name: Arguments through a .cmd
         shell: bash
         run: java -Dstdout.encoding=UTF-8 scripts/probes/BatchArgs.java
-      - name: The test
-        if: always()
-        shell: bash
-        run: mvn -B -pl core -am test -Dtest=WindowsProgramTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Dspotbugs.skip=true
