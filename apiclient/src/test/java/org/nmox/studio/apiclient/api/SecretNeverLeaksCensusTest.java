@@ -125,6 +125,17 @@ class SecretNeverLeaksCensusTest {
         }
     }
 
+    /** The request with a form that names every secret the fixture has, in a name and in a text. */
+    private static Request withForm(Request request) {
+        Request r = Request.snapshot(request);
+        r.sendsForm = true;
+        for (String name : List.of("api_key", "marked")) {
+            r.form.add(new org.nmox.studio.apiclient.model.ApiModel.Part("f{{" + name + "}}", "v{{" + name + "}}", false));
+        }
+        r.form.add(new org.nmox.studio.apiclient.model.ApiModel.Part("photo", "a.png", true));
+        return r;
+    }
+
     private static final Map<String, Probe> PROBES = new TreeMap<>();
 
     static {
@@ -147,6 +158,11 @@ class SecretNeverLeaksCensusTest {
                 FetchCodec.render(f.request(), Snapshot.of(f.dir(), f.env()).plain())));
         PROBES.put("HttpFileCodec.render(Collection)", Probe.run(f ->
                 HttpFileCodec.render(f.workspace().collections.get(0))));
+        PROBES.put("FormBody.written(Request)", Probe.run(f -> FormBody.written(withForm(f.request()))));
+        PROBES.put("FormFiles.absolute(Request,File)", Probe.run(f -> CurlCodec.render(
+                FormFiles.absolute(withForm(f.request()), f.dir()), Snapshot.of(f.dir(), f.env()).plain())));
+        PROBES.put("FormFiles.find(Request,File)", Probe.excused(
+                "looks for the files a form names; what it returns holds a row and a path, and a path is never filled in"));
         PROBES.put("ApiClient.appendParamsForCopy(String,List,Map)", Probe.run(f ->
                 ApiClient.appendParamsForCopy(f.request().url, f.request().params,
                         Snapshot.of(f.dir(), f.env()).plain())));

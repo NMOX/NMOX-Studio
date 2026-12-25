@@ -31,8 +31,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
 @org.openide.util.NbBundle.Messages({
     "InsomniaCodec_webSocketNotImported=WebSocket requests not imported — API Studio speaks HTTP.",
     "InsomniaCodec_grpcNotImported=gRPC requests not imported — API Studio speaks HTTP.",
-    "InsomniaCodec_authTypeNotImported=Auth type \"{0}\" not imported — set the request''s Auth field by hand.",
-    "InsomniaCodec_multipartNotImported={0} {1}: multipart body not imported (same stance as the curl import)."
+    "InsomniaCodec_authTypeNotImported=Auth type \"{0}\" not imported — set the request''s Auth field by hand."
 })
 public final class InsomniaCodec {
 
@@ -185,7 +184,20 @@ public final class InsomniaCodec {
         if (body != null) {
             String mime = body.optString("mimeType", "");
             if (mime.toLowerCase(Locale.ROOT).startsWith("multipart/")) {
-                note(notes, Bundle.InsomniaCodec_multipartNotImported(r.method, r.url));
+                List<ApiModel.Part> form = new ArrayList<>();
+                JSONArray rows = body.optJSONArray("params");
+                for (int i = 0; rows != null && i < rows.length(); i++) {
+                    JSONObject f = rows.optJSONObject(i);
+                    if (f == null || f.optString("name", "").isBlank()) {
+                        continue;
+                    }
+                    boolean file = "file".equals(f.optString("type"));
+                    ApiModel.Part p = new ApiModel.Part(templates(f.optString("name")),
+                            file ? f.optString("fileName", "") : templates(f.optString("value", "")), file);
+                    p.enabled = !f.optBoolean("disabled", false);
+                    form.add(p);
+                }
+                FormBody.use(r, form);
             } else {
                 r.body = templates(body.optString("text", ""));
                 if (!mime.isBlank() && !r.body.isBlank() && r.headers.stream()

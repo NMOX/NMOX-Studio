@@ -193,13 +193,19 @@ public final class HttpFileCodec {
                         + "'Authorization: Basic <user:password base64>'\n");
             }
             sb.append(r.method).append(' ').append(urlWithParams(r)).append('\n');
+            boolean form = FormBody.used(r);
             for (Pair h : r.headers) {
-                if (h.enabled && h.name != null && !h.name.isBlank()) {
+                if (h.enabled && h.name != null && !h.name.isBlank()
+                        && !(form && h.name.trim().equalsIgnoreCase("Content-Type"))) {
                     sb.append(h.name).append(": ")
                             .append(h.value == null ? "" : h.value).append('\n');
                 }
             }
-            if (r.body != null && !r.body.isBlank()) {
+            if (form) {
+                String written = FormBody.written(r);
+                sb.append(written != null ? written : "# Body not exported: this dialect cannot hold one of the "
+                        + "form's values — build the form again.\n");
+            } else if (!r.sendsForm && r.body != null && !r.body.isBlank()) {
                 // 2026-07-26 review find, proven failing-first: a body LINE
                 // starting with ### reads back as a request separator — the
                 // round trip returned TWO requests with the body destroyed.
@@ -247,6 +253,15 @@ public final class HttpFileCodec {
             b = "";
         }
         cur.body = b;
+        for (Pair h : cur.headers) {
+            if (h.name.equalsIgnoreCase("Content-Type")) {
+                List<ApiModel.Part> form = FormBody.read(b, h.value, true);
+                if (form != null) {
+                    FormBody.use(cur, form); // it takes the row away, so the walk ends here
+                    break;
+                }
+            }
+        }
         body.setLength(0);
         requests.add(cur);
     }

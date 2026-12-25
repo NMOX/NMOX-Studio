@@ -120,16 +120,14 @@ class InsomniaCodecTest {
     }
 
     @Test
-    @DisplayName("Multipart, WebSocket, and gRPC are refused by name")
+    @DisplayName("WebSocket and gRPC are refused by name")
     void honestRefusals() {
         var got = InsomniaCodec.parse(export("""
                 {"_type":"request","_id":"u","name":"Up","method":"POST",
-                 "url":"https://x/u",
-                 "body":{"mimeType":"multipart/form-data","params":[]}},
+                 "url":"https://x/u"},
                 {"_type":"websocket_request","_id":"w","name":"Live"},
                 {"_type":"grpc_request","_id":"g","name":"Rpc"}"""));
         assertThat(got.requests().get(0).body).isEmpty();
-        assertThat(got.notes()).anyMatch(n -> n.contains("multipart"));
         assertThat(got.notes()).anyMatch(n -> n.contains("WebSocket"));
         assertThat(got.notes()).anyMatch(n -> n.contains("gRPC"));
     }

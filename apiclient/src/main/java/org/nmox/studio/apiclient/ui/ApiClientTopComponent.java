@@ -506,6 +506,7 @@ public final class ApiClientTopComponent extends TopComponent {
     private final JTable paramsTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTable headersTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTextArea bodyArea = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
+    private final FormPanel formPanel = new FormPanel(new JScrollPane(bodyArea), this::boundDir, this::touch);
     private final JComboBox<AuthType> authCombo = new JComboBox<>(AuthType.values());
     // A JPasswordField, not a plaintext JTextField (v1.97.0): the token
     // is a secret, so it neither echoes on screen nor is written to the
@@ -714,7 +715,8 @@ public final class ApiClientTopComponent extends TopComponent {
         // (v1.201.0), then the render and clipboard land back on the EDT
         RP.post(() -> {
             hydrateAuthNow(target, dir);
-            String curl = org.nmox.studio.apiclient.api.CurlCodec.render(target, vars);
+            String curl = org.nmox.studio.apiclient.api.CurlCodec.render(
+                    org.nmox.studio.apiclient.api.FormFiles.absolute(target, dir), vars);
             SwingUtilities.invokeLater(() -> {
                 clipboard.accept(curl);
                 status(copyStatus(true, target, secrets));
@@ -1976,7 +1978,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 touch();
             }
         }));
-        tabs.addTab(Bundle.ApiClientTopComponent_body(), new JScrollPane(bodyArea));
+        tabs.addTab(Bundle.ApiClientTopComponent_body(), formPanel);
         tabs.addTab(Bundle.ApiClientTopComponent_auth(), buildAuthPanel());
         tabs.addTab(Bundle.ApiClientTopComponent_tests(), new JScrollPane(testsTable));
         editor.add(tabs, BorderLayout.CENTER);
@@ -2513,6 +2515,11 @@ public final class ApiClientTopComponent extends TopComponent {
                 if (refused == null && request.foreignAuthType != null) {
                     refused = credentialRefusal(request);
                 }
+                org.nmox.studio.apiclient.api.FormFiles.Found files =
+                        org.nmox.studio.apiclient.api.FormFiles.find(request, dir);
+                if (refused == null) {
+                    refused = files.refusal();
+                }
                 boolean needsToken = request.authType == AuthType.BEARER || request.authType == AuthType.BASIC;
                 boolean slotHasIt = false;
                 if (refused == null && needsToken) {
@@ -2629,7 +2636,14 @@ public final class ApiClientTopComponent extends TopComponent {
                     refused = hosts.lineBreakRefusal(resolved);
                 }
                 Map<String, String> vars = resolved.vars();
-                String refusal = refused != null ? refused : credentialRefusal(request, vars);
+                if (refused == null) {
+                    refused = credentialRefusal(request, vars);
+                }
+                if (refused == null && !files.files().isEmpty()) {
+                    // last of all: everything else that could stop this send has been settled
+                    refused = fileRefusal(files.files(), snapshot, request, saidNo);
+                }
+                String refusal = refused;
                 if (refusal != null) {
                     // 3.4: a teammate's clone has none of this person's
                     // tokens; sending anyway went out with no Authorization
@@ -2725,7 +2739,10 @@ public final class ApiClientTopComponent extends TopComponent {
      * is behind the dialog.
      */
     String questionText(SecretHosts.Ask ask) {
-        String text = SecretHosts.question(ask);
+        return ofTheRun(SecretHosts.question(ask));
+    }
+
+    private String ofTheRun(String text) {
         return run == null ? text : Bundle.ApiClientTopComponent_runAsks(asking, run.rows().size() + 1, run.total())
                 + "\n\n" + text;
     }
@@ -2737,9 +2754,13 @@ public final class ApiClientTopComponent extends TopComponent {
      * is a no.
      */
     private SecretHosts.Answer askHost(SecretHosts.Ask ask) {
+        return askAndWait(() -> hostQuestion.apply(ask));
+    }
+
+    private static SecretHosts.Answer askAndWait(java.util.function.Supplier<SecretHosts.Answer> question) {
         SecretHosts.Answer[] answer = {SecretHosts.Answer.DONT};
         try {
-            SwingUtilities.invokeAndWait(() -> answer[0] = hostQuestion.apply(ask));
+            SwingUtilities.invokeAndWait(() -> answer[0] = question.get());
         } catch (InterruptedException cancelled) {
             Thread.currentThread().interrupt();
             return SecretHosts.Answer.DONT;
@@ -2747,6 +2768,38 @@ public final class ApiClientTopComponent extends TopComponent {
             return SecretHosts.Answer.DONT;
         }
         return answer[0];
+    }
+
+    /** EDT: puts the question about a form's files; a field so a headless test can answer it. */
+    volatile java.util.function.Function<org.nmox.studio.apiclient.api.FormFiles.Ask, SecretHosts.Answer> fileQuestion =
+            ask -> showQuestion(org.nmox.studio.apiclient.api.FormFiles.title(ask),
+                    ofTheRun(org.nmox.studio.apiclient.api.FormFiles.question(ask)));
+
+    /**
+     * Send worker. Why the form's files stay here, or null when they go: each
+     * has been agreed to for this address, now or before, and only then is
+     * a row given its file ({@code FormFiles.attach}).
+     */
+    private String fileRefusal(List<org.nmox.studio.apiclient.api.FormFiles.One> files,
+            org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot, Request request, boolean[] saidNo) {
+        File dir = snapshot.workspaceDir();
+        String origin = SecretHosts.originNow(snapshot, request);
+        if (origin == null) {
+            return org.nmox.studio.apiclient.api.FormFiles.noOrigin();
+        }
+        var ask = new org.nmox.studio.apiclient.api.FormFiles.Ask(origin,
+                org.nmox.studio.apiclient.api.FormFiles.unasked(dir, files, origin));
+        if (!ask.files().isEmpty()) {
+            SecretHosts.Answer answer = askAndWait(() -> fileQuestion.apply(ask));
+            if (answer != SecretHosts.Answer.SEND) {
+                saidNo[0] = answer == SecretHosts.Answer.DONT;
+                return saidNo[0] ? org.nmox.studio.apiclient.api.FormFiles.declined(ask)
+                        : org.nmox.studio.apiclient.api.FormFiles.nobody(ask);
+            }
+            org.nmox.studio.apiclient.api.FormFiles.allow(dir, ask.files(), origin);
+        }
+        org.nmox.studio.apiclient.api.FormFiles.attach(files);
+        return null;
     }
 
     /** How tall a question's text may get before it scrolls: it fits a laptop's screen with its buttons. */
@@ -2792,13 +2845,17 @@ public final class ApiClientTopComponent extends TopComponent {
      * question nobody saw is not answered yes; the send says so.
      */
     private SecretHosts.Answer showHostQuestion(SecretHosts.Ask ask) {
+        return java.awt.GraphicsEnvironment.isHeadless() ? SecretHosts.Answer.NOBODY
+                : showQuestion(Bundle.ApiClientTopComponent_secretHostTitle(ask.host()), questionText(ask));
+    }
+
+    private static SecretHosts.Answer showQuestion(String title, String text) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             return SecretHosts.Answer.NOBODY;
         }
-        String title = Bundle.ApiClientTopComponent_secretHostTitle(ask.host());
         String send = Bundle.ApiClientTopComponent_secretHostSend();
         String dont = Bundle.ApiClientTopComponent_secretHostDont();
-        javax.swing.JScrollPane question = questionPane(questionText(ask), title); // PlainDialogs text in it
+        javax.swing.JScrollPane question = questionPane(text, title); // PlainDialogs text in it
         NotifyDescriptor d = new NotifyDescriptor(
                 question, title,
                 NotifyDescriptor.DEFAULT_OPTION, NotifyDescriptor.WARNING_MESSAGE,
@@ -2961,6 +3018,7 @@ public final class ApiClientTopComponent extends TopComponent {
             methodCombo.setSelectedItem(r.method);
             urlField.setText(r.url);
             bodyArea.setText(r.body);
+            formPanel.show(r);
             authCombo.setSelectedItem(r.authType);
             authField.setText(r.authToken);
             paramsTable.setModel(new PairTableModel(r.params, this::touch));

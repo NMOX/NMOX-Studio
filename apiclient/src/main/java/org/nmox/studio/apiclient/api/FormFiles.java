@@ -37,14 +37,32 @@ import org.openide.util.NbBundle.Messages;
  * <p>Disk work: off the EDT.
  */
 @Messages({
-    "# {0} - the form row''s name",
+    "# {0} - the form row's name",
     "FormFiles_none=Not sent: the form row \"{0}\" has no file. Choose one on the Body tab.",
-    "# {0} - the form row''s name",
+    "# {0} - the form row's name",
     "# {1} - the path",
     "FormFiles_missing=Not sent: the file for \"{0}\" is not on this machine: {1}",
-    "# {0} - the form row''s name",
+    "# {0} - the form row's name",
     "# {1} - the path",
-    "FormFiles_notAFile=Not sent: what \"{0}\" names is not a file that can be read: {1}"
+    "FormFiles_notAFile=Not sent: what \"{0}\" names is not a file that can be read: {1}",
+    "# {0} - where the request goes, scheme, host and port",
+    "# {1} - how many files",
+    "FormFiles_title={1,choice,0#Send Files to {0}?|1#Send a File to {0}?|1<Send Files to {0}?}",
+    "# {0} - where the request goes, scheme, host and port",
+    "# {1} - how many files",
+    "FormFiles_question={1,choice,0#This request sends files|1#This request sends a file|1<This request sends {1,number,0} files} from this computer to {0}. It has not been agreed to here before.",
+    "# {0} - the size",
+    "FormFiles_size={0,number,0} KB",
+    "FormFiles_check=A request can arrive in an import or in a teammate's commit, and it names both the file and the address. Send only if you know both.",
+    "# {0} - where the request goes, scheme, host and port",
+    "FormFiles_remembered=If you send, the same file may go to {0} again without another question.",
+    "# {0} - the files' names",
+    "# {1} - where the request goes, scheme, host and port",
+    "FormFiles_declined=Not sent: you chose not to send {0} to {1}.",
+    "# {0} - the files' names",
+    "# {1} - where the request goes, scheme, host and port",
+    "FormFiles_nobody=Not sent: this request sends {0} to {1}, which has not been agreed to on this computer, and there is nobody to ask. Send it once from the API Studio window.",
+    "FormFiles_noOrigin=Not sent: this request sends a file, and its URL names no host once the variables are filled in."
 })
 public final class FormFiles {
 
@@ -98,6 +116,21 @@ public final class FormFiles {
         return p.isAbsolute() ? p : (dir == null ? Path.of(home) : dir.toPath()).resolve(p);
     }
 
+    /** The request with every file of its form named in full, for a command that may run in any folder. */
+    public static Request absolute(Request request, File dir) {
+        Request copy = Request.snapshot(request);
+        for (Part p : copy.form) {
+            if (p.file && p.value != null && !p.value.isBlank()) {
+                try {
+                    p.value = path(p.value.trim(), dir).normalize().toString();
+                } catch (InvalidPathException asTyped) {
+                    continue;
+                }
+            }
+        }
+        return copy;
+    }
+
     /** How a chosen file is written in the request: from the workspace's folder when it is inside it. */
     public static String written(File chosen, File dir) {
         Path p = chosen.toPath().toAbsolutePath().normalize();
@@ -142,6 +175,62 @@ public final class FormFiles {
                         "Where files were sent is remembered only until the IDE closes: {0}", notWritten.getMessage());
             }
         }
+    }
+
+    /** What would be sent, and where: what the person is asked about. */
+    public record Ask(String origin, List<One> files) {
+    }
+
+    /**
+     * The question, in words: each row, the file it really is, its size. A
+     * name or a path that could turn the line round or break it is spelled
+     * out: the row's name is a teammate's text and so may the file's be.
+     */
+    public static String question(Ask ask) {
+        StringBuilder list = new StringBuilder();
+        for (One f : ask.files()) {
+            list.append("\n\u2066").append(visible(ResponseDisclosure.cap(f.part().name, 100))).append(": ")
+                    .append(visible(f.real().toString())).append("\u2069  (")
+                    .append(Bundle.FormFiles_size((f.bytes() + 1023) / 1024)).append(')');
+        }
+        return Bundle.FormFiles_question(ask.origin(), ask.files().size()) + '\n' + list + "\n\n" + Bundle.FormFiles_check()
+                + "\n\n" + Bundle.FormFiles_remembered(ask.origin());
+    }
+
+    public static String title(Ask ask) {
+        return Bundle.FormFiles_title(ask.origin(), ask.files().size());
+    }
+
+    public static String declined(Ask ask) {
+        return Bundle.FormFiles_declined(names(ask), ask.origin());
+    }
+
+    public static String nobody(Ask ask) {
+        return Bundle.FormFiles_nobody(names(ask), ask.origin());
+    }
+
+    public static String noOrigin() {
+        return Bundle.FormFiles_noOrigin();
+    }
+
+    private static String names(Ask ask) {
+        String names = String.join(", ", ask.files().stream()
+                .map(f -> visible(String.valueOf(f.real().getFileName()))).toList());
+        return ResponseDisclosure.cap(names, 200);
+    }
+
+    private static String visible(String text) {
+        StringBuilder sb = new StringBuilder();
+        text.codePoints().forEach(c -> {
+            boolean turns = c == 0x061C || c == 0x200E || c == 0x200F || c >= 0x202A && c <= 0x202E
+                    || c >= 0x2066 && c <= 0x2069 || c == 0x2028 || c == 0x2029;
+            if (turns || Character.isISOControl(c)) {
+                sb.append(String.format("\\u%04X", c));
+            } else {
+                sb.appendCodePoint(c);
+            }
+        });
+        return sb.toString();
     }
 
     /** From here on each row is sent from its real file. The rows are one send's own copies. */

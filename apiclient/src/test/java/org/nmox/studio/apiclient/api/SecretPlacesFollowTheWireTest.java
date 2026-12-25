@@ -20,6 +20,7 @@ import org.nmox.studio.apiclient.api.SecretLedger.Place;
 import org.nmox.studio.apiclient.api.SecretVariables.Resolved;
 import org.nmox.studio.apiclient.model.ApiModel.AuthType;
 import org.nmox.studio.apiclient.model.ApiModel.Pair;
+import org.nmox.studio.apiclient.model.ApiModel.Part;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -185,6 +186,39 @@ class SecretPlacesFollowTheWireTest {
             assertThat(ApiClient.sendsBody(method)).as(method).isFalse();
         }
         assertThat(ApiClient.sendsBody(null)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a form: a text row's value and name arrive in the body, a file row's name too; its path, a switched-off row, and the text body beside it arrive nowhere")
+    void theForm() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("form", ".txt");
+        holds("form value", form("POST", new Part("n", "{{k}}", false)), EnumSet.of(Place.BODY), false);
+        holds("form name", form("PUT", new Part("{{k}}", "v", false)), EnumSet.of(Place.BODY), false);
+        Part named = new Part("{{k}}", "x", true);
+        named.onDisk = file;
+        holds("file name of the row", form("POST", named), EnumSet.of(Place.BODY), false);
+        Part path = new Part("n", "{{k}}/a.txt", true);
+        path.onDisk = file;
+        holds("a file's path is not filled in", form("POST", path), EnumSet.noneOf(Place.class), false);
+        Part off = new Part("n", "{{k}}", false);
+        off.enabled = false;
+        holds("switched off", form("POST", off, new Part("m", "v", false)), EnumSet.noneOf(Place.class), false);
+        holds("GET", form("GET", new Part("n", "{{k}}", false)), EnumSet.noneOf(Place.class), false);
+        Request beside = form("POST", new Part("n", "v", false));
+        beside.body = "{{k}}";
+        holds("the text body a form is sent instead of", beside, EnumSet.noneOf(Place.class), false);
+        Request text = form("POST", new Part("n", "{{k}}", false));
+        text.sendsForm = false;
+        text.body = "x";
+        holds("the form a text body is sent instead of", text, EnumSet.noneOf(Place.class), false);
+        java.nio.file.Files.delete(file);
+    }
+
+    private static Request form(String method, Part... parts) {
+        return request(method, r -> {
+            r.sendsForm = true;
+            r.form.addAll(List.of(parts));
+        });
     }
 
     @Test

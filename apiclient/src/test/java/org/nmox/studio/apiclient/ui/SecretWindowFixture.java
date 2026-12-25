@@ -40,6 +40,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 final class SecretWindowFixture implements AutoCloseable {
 
+    /** What a workspace with a secret variable and no form is written as. */
+    private static final int SECRETS = 2;
+
     static final String MARKER = "MARKER-51c7e0aa-window";
 
     final HttpServer own;
@@ -215,7 +218,7 @@ final class SecretWindowFixture implements AutoCloseable {
 
     /** A workspace file with one request that names a secret in its URL and a header. */
     Environment workspaceOnDisk(File dir, String path) throws Exception {
-        return workspaceOnDisk(dir, path, WorkspaceIO.FORMAT_VERSION);
+        return workspaceOnDisk(dir, path, SECRETS);
     }
 
     /** ... written as {@code version}: one above this build's makes the window bind it read-only. */
@@ -236,10 +239,10 @@ final class SecretWindowFixture implements AutoCloseable {
         e.secrets.add("api_key");
         w.environments.add(e);
         WorkspaceIO.save(dir, w);
-        if (version != WorkspaceIO.FORMAT_VERSION) {
+        if (version != SECRETS) {
             Path file = file(dir);
             String json = Files.readString(file, StandardCharsets.UTF_8);
-            String stamped = json.replaceFirst("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION,
+            String stamped = json.replaceFirst("\"version\"\\s*:\\s*" + SECRETS,
                     "\"version\": " + version);
             assertThat(stamped).as("the fixture restamped the version").isNotEqualTo(json);
             Files.writeString(file, stamped, StandardCharsets.UTF_8);

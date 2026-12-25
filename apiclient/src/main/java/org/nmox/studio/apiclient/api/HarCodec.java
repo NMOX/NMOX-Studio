@@ -37,7 +37,8 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
     "HarCodec_unreplayableSkipped={0,number,0} non-HTTP entries (data:/blob:/ws:) skipped.",
     "HarCodec_overflowNotImported={0,number,0} entries beyond the first {1,number,0} not imported.",
     "HarCodec_authDropped=A captured Authorization header that isn't Bearer/Basic was DROPPED — recorded credentials never land in the workspace file; set the request's Auth field yourself.",
-    "HarCodec_multipartNotImported={0} {1}: multipart body not imported (same stance as the curl import).",
+    "HarCodec_multipartUnreadable={0} {1}: the form in it cannot be read, so the request has no body.",
+    "HarCodec_formFiles={0} {1}: a recording has a file''s name and not where it is. Choose the file on the Body tab.",
     "HarCodec_bodyOverCap={0} {1}: body over {2,number,0} chars not imported — paste it in if you really need it."
 })
 public final class HarCodec {
@@ -204,6 +205,25 @@ public final class HarCodec {
         return cookies;
     }
 
+    /** From the list of rows when the browser wrote one, else from the body's text. */
+    private static List<ApiModel.Part> form(JSONObject postData, String mime) {
+        List<ApiModel.Part> out = new ArrayList<>();
+        JSONArray params = postData.optJSONArray("params");
+        for (int i = 0; params != null && i < params.length(); i++) {
+            JSONObject f = params.optJSONObject(i);
+            if (f == null || f.optString("name", "").isBlank()) {
+                continue;
+            }
+            String fileName = f.optString("fileName", "");
+            ApiModel.Part p = new ApiModel.Part(f.optString("name"),
+                    fileName.isEmpty() ? f.optString("value", "") : fileName, !fileName.isEmpty());
+            p.type = f.optString("contentType", "");
+            out.add(p);
+        }
+        String text = postData.optString("text", "");
+        return !out.isEmpty() ? out : text.length() > MAX_BODY_CHARS ? null : FormBody.read(text, mime, false);
+    }
+
     private static final String AUTH_NOTE = Bundle.HarCodec_authDropped();
 
     private static void body(JSONObject postData, ApiModel.Request r, List<String> notes) {
@@ -212,7 +232,15 @@ public final class HarCodec {
         }
         String mime = postData.optString("mimeType", "");
         if (mime.toLowerCase(Locale.ROOT).startsWith("multipart/")) {
-            notes.add(Bundle.HarCodec_multipartNotImported(r.method, r.url));
+            List<ApiModel.Part> form = form(postData, mime);
+            if (form == null) {
+                notes.add(Bundle.HarCodec_multipartUnreadable(r.method, r.url));
+                return;
+            }
+            FormBody.use(r, form);
+            if (form.stream().anyMatch(p -> p.file)) {
+                notes.add(Bundle.HarCodec_formFiles(r.method, r.url));
+            }
             return;
         }
         String text = postData.optString("text", "");

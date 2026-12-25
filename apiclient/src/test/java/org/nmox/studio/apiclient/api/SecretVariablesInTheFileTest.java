@@ -120,7 +120,7 @@ class SecretVariablesInTheFileTest {
     @DisplayName("a workspace with a secret is version 2, so a release that cannot keep one binds it read-only")
     void aSecretRaisesTheVersion(@TempDir File dir) throws Exception {
         String json = WorkspaceIO.toJson(withSecret());
-        assertThat(new JSONObject(json).getInt("version")).isEqualTo(2).isEqualTo(WorkspaceIO.FORMAT_VERSION);
+        assertThat(new JSONObject(json).getInt("version")).isEqualTo(2).isEqualTo(WorkspaceIO.SECRETS_VERSION);
         // an older build rewriting this file would write the environment
         // without "secrets": {{api_key}} would then go out as typed. Its
         // own rule (NewerVersionReadOnlyTest) is what stops it, and this
@@ -154,7 +154,7 @@ class SecretVariablesInTheFileTest {
                 + "[{\"name\":\"Local\",\"variables\":{\"host\":\"h\"}}]}");
         assertThat(plain.rewriteSecrets).isFalse();
         // a NEWER file is never marked: it is read-only here, and writing it back is what that forbids
-        Workspace newer = WorkspaceIO.fromJson("{\"version\":3,\"collections\":[],\"environments\":"
+        Workspace newer = WorkspaceIO.fromJson("{\"version\":4,\"collections\":[],\"environments\":"
                 + "[{\"name\":\"Local\",\"variables\":{},\"secrets\":[\"api_key\"]}]}");
         assertThat(newer.rewriteSecrets).isFalse();
     }
