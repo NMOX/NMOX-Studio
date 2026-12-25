@@ -99,6 +99,7 @@ class TeamWorkspaceWindowTest {
             }
         });
         flushSaveLane();
+        window.awaitSecrets(); // a load notes the file's ids here too: see loaded()
     }
 
     @Test

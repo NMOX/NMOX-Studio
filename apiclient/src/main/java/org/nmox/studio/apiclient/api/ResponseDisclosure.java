@@ -68,9 +68,6 @@ public final class ResponseDisclosure {
     /** What stands before the host in a URL as typed: a scheme (or a variable in its place) and its slashes, or nothing. */
     private static final java.util.regex.Pattern BEFORE_AUTHORITY = java.util.regex.Pattern.compile(
             "\\s*(?:(?:[A-Za-z][A-Za-z0-9+.\\-]*|(?:\\{\\{[^{}]*\\}\\})+):[/\\\\]+|(?:(?i)https?|wss?):|[/\\\\]+)?");
-    /** Host and port, or host alone, with every variable already replaced by the letter v. */
-    private static final java.util.regex.Pattern HOST_AND_PORT = java.util.regex.Pattern.compile(
-            "(?:\\[[0-9A-Fa-f:.%]*\\]|[^:\\[\\]]*)(?::(?:[0-9]*|v))?");
     private static final java.util.regex.Pattern VARIABLE = java.util.regex.Pattern.compile("\\{\\{[^{}]*\\}\\}");
     /** How the JDK quotes a URL it could not parse: the reason, then the whole text. */
     private static final java.util.regex.Pattern QUOTED_BY_THE_PARSER =
@@ -105,6 +102,19 @@ public final class ResponseDisclosure {
         return maskQuery(url);
     }
 
+    /** Host and port, or host alone, with every variable already replaced by the letter v? */
+    private static boolean hostAndPort(String authority) {
+        int end = firstOf(authority, 0, ":[]");
+        if (authority.startsWith("[")) {
+            end = authority.indexOf(']') + 1;
+            if (end == 0 || !authority.substring(1, end - 1).matches("[0-9A-Fa-f:.%]*")) {
+                return false;
+            }
+        }
+        String port = authority.substring(end);
+        return port.isEmpty() || port.equals(":v") || port.matches(":[0-9]*");
+    }
+
     /** The index of the at sign that ends a password with a slash, a {@code ?} or a {@code #} in it, or -1. */
     private static int passwordEnd(String url, int start) {
         int slash = firstOf(url, start, "/\\?#");
@@ -113,7 +123,7 @@ public final class ResponseDisclosure {
         }
         String authority = VARIABLE.matcher(url.substring(start, slash)).replaceAll("v");
         boolean signedIn = authority.indexOf('@') >= 0; // deploy:hunter@host, and any run before an at sign is masked
-        if (!signedIn && !HOST_AND_PORT.matcher(authority).matches()) {
+        if (!signedIn && !hostAndPort(authority)) {
             return url.lastIndexOf('@');
         }
         boolean plainlyAHost = authority.isEmpty() || authority.equals("v")
