@@ -178,7 +178,7 @@ class FileCarriedTokenWindowTest {
 
         assertThat(fx.asked).hasSize(1);
         assertThat(fx.asked.get(0).token()).as("the older release's token, asked about as that")
-                .isEqualTo(new SecretHosts.Token(List.of(), true, true));
+                .isEqualTo(new SecretHosts.Token(List.of(), null, true));
         assertThat(fx.seen).containsExactly("/pets | null | Bearer LEGACY-TOKEN-55120");
     }
 
@@ -201,7 +201,7 @@ class FileCarriedTokenWindowTest {
         fx.send(window);
 
         assertThat(fx.asked).as("been nowhere, to a host nobody approved: asked").hasSize(1);
-        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), false, true));
+        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), fx.host(), false));
         assertThat(fx.seen).containsExactly("/pets | null | Bearer " + PLANTED);
     }
 

@@ -101,7 +101,7 @@ class SecretCrashTest {
 
         restartTwice();
         assertThat(StoredSecrets.slot(dir, env.id, "api_key")).as("nobody deleted it").isEqualTo(MARKER);
-        assertThat(SecretLedger.defined(dir, env.id)).as("and the ledger says it is there").containsExactly("api_key");
+        assertThat(StoredSecrets.defined(dir, env.id)).as("and the ledger says it is there").containsExactly("api_key");
     }
 
     @Test

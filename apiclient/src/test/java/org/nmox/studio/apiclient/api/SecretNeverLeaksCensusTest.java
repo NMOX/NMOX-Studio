@@ -158,8 +158,8 @@ class SecretNeverLeaksCensusTest {
         PROBES.put("ResponseDisclosure.body(String,String,ApiResponse)", Probe.run(f ->
                 ResponseDisclosure.body(f.request().method, f.request().url, f.disclosable().response())));
         // ---- excused, in writing ----
-        PROBES.put("SecretLedger.copyAll(File,String,Map)", Probe.excused(
-                "a rename's half of the ledger: a map of old NAME to new NAME; writes the ledger, which is searched for"
+        PROBES.put("SecretLedger.record(File,String,Collection,Map,Collection,Collection)", Probe.excused(
+                "an edit's half of the ledger: NAMES, and a map of old NAME to new NAME; writes the ledger, which is searched for"
                 + " the values on its own (noSerializerHoldsAValue)"));
         PROBES.put("SecretLedger.restoreHosts(File,String,Map)", Probe.excused(
                 "puts back where a name had been sent after a refused write: NAMES to origins, into the same ledger"));
@@ -312,6 +312,13 @@ class SecretNeverLeaksCensusTest {
                 "the bare-id slot's VALUE, read in this ONE place: a Send the person said yes to"
                 + " (SecretHostQuestionWindowTest.aReusedRequestIdElsewhereIsAskedAndReadsNothing). It goes to"
                 + " this workspace's slot, the request's own Auth field and that send");
+        row("api/SavedTokens.store(Ljava/io/File;" + STRING + STRING + STRING + ")" + M + "api/SavedTokens$Result;",
+                "api/ApiSecrets.readToken", 2,
+                "compares the slot with the token the person typed: before, to know whether it is another value (the"
+                + " old one's approvals end then); after, to know the keychain kept it. An enum comes back");
+        row("api/SavedTokens.copy(Ljava/io/File;" + STRING + STRING + STRING + ")V", "api/ApiSecrets.readToken", 1,
+                "Duplicate: compares the original's slot with the token being copied, so approvals go only with"
+                + " the value they are for");
         // ---- the readers of a variable's slot ----
         row("api/SecretVariables.resolve(" + M + "api/SecretVariables$Snapshot;" + REQUEST + ")" + RESOLVED,
                 "api/ApiSecrets.readVariable", 1,
@@ -321,8 +328,9 @@ class SecretNeverLeaksCensusTest {
                 "the Variables dialog, when the user asks to SEE values or makes one plain");
         row("api/SecretVariables.store(Ljava/io/File;" + STRING + "Ljava/util/List;)" + PENDING,
                 "api/ApiSecrets.readVariable", 2,
-                "a rename: the value is read to be written under the new name, keychain to keychain; and the"
-                + " value a reused name held, kept in Pending so a refused write can put it back");
+                "once for each name whose slot the edit moves or writes over: to write a renamed one under its new"
+                + " name, to know whether a retyped one is another value, and to keep in Pending what a refused"
+                + " write puts back; and once to know the keychain kept what was written");
         row("api/SecretVariables.discard(" + PENDING + ")Ljava/util/List;", "api/ApiSecrets.readVariable", 1,
                 "reads a slot back after deleting it, to know the delete took: compared with empty, returned"
                 + " as the NAMES that are gone");
@@ -368,6 +376,9 @@ class SecretNeverLeaksCensusTest {
                 "api/SecretVariables$Resolved.secretValues", 1,
                 "each secret's value, one at a time, into that second URL: asked only whether it parses and where"
                 + " it goes. The refusal names the VARIABLE (SecretValueInUrlWindowTest)");
+        row("ui/SecretHosts.originNow(" + M + "api/SecretVariables$Snapshot;" + REQUEST + ")" + STRING,
+                "api/ApiClient.resolvedUrl", 1,
+                "a token's home: the URL with a stand-in letter for every secret, reduced to its origin");
         row("ui/SecretHosts.schemeRefusal()" + STRING, "api/ApiClient.resolvedUrl", 1,
                 "the URL with a stand-in letter for every secret, before anything is read: its scheme's own text"
                 + " (ws, ftp) is what the refusal quotes");
@@ -401,20 +412,21 @@ class SecretNeverLeaksCensusTest {
                 "api/SecretVariables$Pending.overwritten", 1,
                 "reads the NAMES (keySet) for the words a not-written edit says");
         row("api/VariableEdits.plan(" + ENVIRONMENT + "Ljava/util/List;)" + M + "api/VariableEdits$Plan;",
-                "api/VariableEdits$Row.value", 10,
+                "api/VariableEdits$Row.value", 8,
                 "the dialog's OK: a secret row's value becomes an Op for the keychain, a plain row's goes into"
                 + " the plain map, by the user's own tick");
         row("api/VariableEdits.plan(" + ENVIRONMENT + "Ljava/util/List;)" + M + "api/VariableEdits$Plan;",
-                "api/VariableEdits$Row.loaded", 1,
-                "compares with what the keychain held, to skip a save of an unchanged value");
+                "api/VariableEdits$Row.loaded", 3,
+                "compares with what the keychain held, to skip a save of an unchanged value; and asks whether it was"
+                + " ever shown and held anything, to know that an empty one was emptied by the person");
         row("api/VariableEdits.apply(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", "api/VariableEdits$Plan.plain", 1,
                 "the plain variables into the model; a value is in this map only because the user made it plain");
         row("ui/VariablesPanel.unmark(" + M + "api/VariableEdits$Row;)V", "api/VariableEdits$Row.value", 1,
                 "Secret unticked on a row whose value is already on screen or was typed: it stays in the row");
         row("ui/VariablesTableModel.getValueAt(II)Ljava/lang/Object;", "api/VariableEdits$Row.value", 2,
                 "the dialog's Value cell: a secret's is drawn masked unless the user chose Show secret values");
-        row("ui/VariablesTableModel.reveal(Ljava/util/Map;)V", "api/VariableEdits$Row.value", 1,
-                "Show secret values: keeps a value the user typed rather than overwrite it with the keychain's");
+        row("ui/VariablesTableModel.setValueAt(Ljava/lang/Object;II)V", "api/VariableEdits$Row.loaded", 1,
+                "asks whether the value was ever shown (null or not): an empty commit over one that was not is no edit");
         // ---- an import on its way to the keychain ----
         row(WINDOW + "applyEnvironmentImport(" + M + "api/PostmanCodec$ImportedEnvironment;)V",
                 "api/PostmanCodec$ImportedEnvironment.values", 2,
@@ -671,6 +683,10 @@ class SecretNeverLeaksCensusTest {
         assertThat(ResponseDisclosure.included("POST", f.request().url, f.disclosable()))
                 .contains("{{api_key}}").contains("{{client_secret}}").contains("Basic deploy:{{api_key}}")
                 .doesNotContain(wire);
+        for (String marker : MARKERS) {
+            assertThat(PersonalState.read(dir, SecretLedger.STUDIO).contains(marker)).as("a value in the ledger")
+                    .isFalse();
+        }
         assertThat(PersonalState.read(dir, SecretLedger.STUDIO)).as("the ledger: names and origins")
                 .contains("api_key").contains("client_secret").contains("http://127.0.0.1:");
     }
@@ -745,12 +761,15 @@ class SecretNeverLeaksCensusTest {
         Set<String> stale = new TreeSet<>(READERS.keySet());
         stale.removeAll(found.keySet());
         assertThat(stale).as("in READERS, but no longer in the bytecode: remove the row").isEmpty();
+        List<String> miscounted = new java.util.ArrayList<>();
         READERS.forEach((row, reader) -> {
             assertThat(reader.why()).as(row).hasSizeGreaterThan(20);
-            assertThat(found.get(row)).as("call sites of the accessor in " + row + " (its lambdas included)."
-                    + " A listed method gained or lost a read: look at where the new one's value goes, then"
-                    + " change the count").isEqualTo(reader.sites());
+            if (found.get(row) != reader.sites()) {
+                miscounted.add(row + ": listed " + reader.sites() + ", found " + found.get(row));
+            }
         });
+        assertThat(miscounted).as("call sites of the accessor in each listed method (its lambdas included). One gained"
+                + " or lost a read: look at where the new one's value goes, then change the count").isEmpty();
     }
 
     @Test

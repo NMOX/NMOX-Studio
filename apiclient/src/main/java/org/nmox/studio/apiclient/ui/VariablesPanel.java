@@ -236,7 +236,7 @@ final class VariablesPanel extends JPanel {
         }
         if (row.hidden() && row.wasSecret) {
             read(List.of(row.originalName),
-                    loaded -> model.makePlain(row, loaded.get(row.originalName)));
+                    loaded -> model.makePlainFromKeychain(row, loaded.get(row.originalName)));
         } else {
             model.makePlain(row, row.value);
         }

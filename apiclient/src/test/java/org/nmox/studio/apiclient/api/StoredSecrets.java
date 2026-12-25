@@ -30,6 +30,31 @@ public final class StoredSecrets {
         ApiSecrets.saveVariable(SecretVariables.slot(dir, environmentId, name), value);
     }
 
+    /** The names this machine has a value for: as they are filed, which for a short plain name is the name. */
+    public static java.util.Set<String> defined(File dir, String environmentId) {
+        return SecretLedger.keys(dir, environmentId);
+    }
+
+    /** The ledger's half of "the same value was stored again" (or of a first one): nothing it knows is lost. */
+    static void define(File dir, String environmentId, String name) {
+        SecretLedger.record(dir, environmentId, List.of(), java.util.Map.of(), List.of(), List.of(name));
+    }
+
+    /** The ledger's half of renames made in one edit. */
+    static void renamed(File dir, String environmentId, java.util.Map<String, String> fromTo) {
+        SecretLedger.record(dir, environmentId, List.of(), fromTo, List.of(), List.of());
+    }
+
+    /** Takes over the ledger's one notice, "title | text"; null puts the real one back. */
+    public static void ledgerNotices(java.util.function.Consumer<String> to) {
+        SecretLedger.notice = to == null ? SecretLedger::tell : (title, text) -> to.accept(title + " | " + text);
+    }
+
+    /** What closing the IDE does to a ledger that could not be written: what was only in memory is gone. */
+    public static void forgetUnwritten() {
+        SecretLedger.forgetUnwritten();
+    }
+
     /** The hosts this machine has sent the secret to. */
     public static List<String> hosts(File dir, String environmentId, String name) {
         return SecretLedger.hosts(dir, environmentId, name);

@@ -139,7 +139,7 @@ class ImportMergeSecretsTest {
                 "Secret variables the import had no value for: api_key. They start empty here: nothing this"
                 + " machine's keychain already held under those names is used. Before sending, set them in"
                 + " Variables…");
-        assertThat(got.ops()).as("the keychain's half: store the one, and EMPTY the other's slot")
+        assertThat(got.ops()).as("the keychain's half: store the one; the other's name has no value here")
                 .containsExactly(SecretVariables.Op.save("token", "t"), SecretVariables.Op.clear("api_key"));
     }
 
@@ -162,9 +162,10 @@ class ImportMergeSecretsTest {
             // even before the window has run the import's keychain half, the orphan is not read
             assertThat(SecretVariables.resolve(SecretVariables.Snapshot.of(dir, target), r).missing())
                     .containsExactly("token");
-            // and that half empties the slot: cleared, not re-keyed
+            // and that half leaves the slot alone: an import is not the person removing a value, and
+            // what is in a slot under a name with no value here is used by nothing
             StoredSecrets.written(dir, target.id, got.ops());
-            assertThat(StoredSecrets.slot(dir, target.id, "token")).isEmpty();
+            assertThat(StoredSecrets.slot(dir, target.id, "token")).isEqualTo("OLD-ORPHAN");
             SecretVariables.Resolved resolved = SecretVariables.resolve(SecretVariables.Snapshot.of(dir, target), r);
             assertThat(resolved.missing()).containsExactly("token");
             assertThat(resolved.vars()).doesNotContainValue("OLD-ORPHAN");

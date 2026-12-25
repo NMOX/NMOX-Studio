@@ -41,7 +41,7 @@ class LazyHydrationGateTest {
         assertThat(body)
                 .as("the legacy plaintext migration WRITE must stay — old files "
                         + "still need their tokens moved into the keychain")
-                .contains("ApiSecrets.save");
+                .contains("SavedTokens.store(");
     }
 
     @Test
@@ -85,11 +85,14 @@ class LazyHydrationGateTest {
         // save() and saveNow() both end in this one: the write a secret
         // variable's edit waits on reports back through its argument
         String body = method(source(), "private void save(java.util.concurrent.CompletableFuture<Written> written)");
-        assertThat(body)
-                .as("pushing a never-hydrated request's blank token would "
-                        + "overwrite its keychain entry with \"\" on the first "
-                        + "autosave — the silent token-destruction path")
-                .contains("hydratedAuth.contains(r)");
+        assertThat(body).as("a save asks tokenPush what the keychain is owed, and nothing else")
+                .contains("tokenPush(r)").doesNotContain("ApiSecrets.save").doesNotContain("SavedTokens.clear");
+        assertThat(method(source(), "private TokenPush tokenPush("))
+                .as("pushing the blank token of a request nobody looked at, or whose look-up found nothing, "
+                        + "would remove its keychain entry on the first autosave — the silent "
+                        + "token-destruction path. Only over a token that was on this screen "
+                        + "(KeychainGaveNothingWindowTest drives it)")
+                .contains("return keptTokens.remove(r) == null ? null : new TokenPush(r, r.id, \"\", null);");
     }
 
     @Test

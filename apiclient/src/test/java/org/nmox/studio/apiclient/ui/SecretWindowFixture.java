@@ -178,6 +178,7 @@ final class SecretWindowFixture implements AutoCloseable {
             ex.close();
         });
         PersonalState.setBaseForTest(personal);
+        org.nmox.studio.apiclient.api.StoredSecrets.ledgerNotices(noticed::add);
         keyringWas = MemoryKeyring.force();
     }
 
@@ -186,6 +187,7 @@ final class SecretWindowFixture implements AutoCloseable {
         own.stop(0);
         other.stop(0);
         PersonalState.setBaseForTest(null);
+        org.nmox.studio.apiclient.api.StoredSecrets.ledgerNotices(null);
         MemoryKeyring.restore(keyringWas);
     }
 

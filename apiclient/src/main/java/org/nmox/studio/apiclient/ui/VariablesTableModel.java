@@ -25,7 +25,9 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "VariablesTableModel_secret=Secret",
-    "VariablesTableModel_duplicate=A variable named \"{0}\" already exists — the name was not changed."
+    "VariablesTableModel_duplicate=A variable named \"{0}\" already exists — the name was not changed.",
+    // {0} is a list of variable names
+    "VariablesTableModel_notGiven=The keychain gave no value for {0}. Unlock it, or allow the access, and try again."
 })
 final class VariablesTableModel extends AbstractTableModel {
 
@@ -103,14 +105,25 @@ final class VariablesTableModel extends AbstractTableModel {
      * already typed is theirs and stays.
      */
     void reveal(Map<String, String> loaded) {
+        List<String> notGiven = new ArrayList<>();
         for (Row r : rows) {
             if (r.wasSecret && r.hidden()) {
                 String value = loaded.get(r.originalName);
-                r.value = value == null ? "" : value;
-                r.loaded = r.value;
+                if (value != null && !value.isEmpty()) {
+                    r.value = value;
+                    r.loaded = value;
+                } else if (value != null) {
+                    // one is stored here and the keychain did not give it: the
+                    // row stays "not known". As an empty text it was one more
+                    // edit away from being taken for a value somebody emptied
+                    notGiven.add(r.originalName);
+                }
             }
         }
         revealed = true;
+        if (!notGiven.isEmpty()) {
+            problem.accept(Bundle.VariablesTableModel_notGiven(String.join(", ", notGiven)));
+        }
         fireTableDataChanged();
     }
 
@@ -120,7 +133,23 @@ final class VariablesTableModel extends AbstractTableModel {
         fireTableDataChanged();
     }
 
-    /** The row is now plain, holding {@code value}: the panel's answer to {@link #unmark}. */
+    /**
+     * The panel's answer to {@link #unmark}, with what the keychain said:
+     * the row is now plain and holds that value; null, none on this machine,
+     * is an empty one. An empty answer is neither: a value is stored and the
+     * keychain did not give it, so the row stays secret and the line under
+     * the table says why.
+     */
+    void makePlainFromKeychain(Row row, String value) {
+        if (value != null && value.isEmpty()) {
+            problem.accept(Bundle.VariablesTableModel_notGiven(row.originalName));
+            return;
+        }
+        row.loaded = value;
+        makePlain(row, value);
+    }
+
+    /** The row is now plain, holding {@code value}. */
     void makePlain(Row row, String value) {
         row.value = value == null ? "" : value;
         row.secret = false;
@@ -187,8 +216,15 @@ final class VariablesTableModel extends AbstractTableModel {
             }
             case VALUE -> {
                 String text = value == null ? "" : value.toString();
-                if (masked(rowIndex) && text.isEmpty()) {
+                if (text.isEmpty() && masked(rowIndex)) {
                     return; // an empty commit in a masked cell is not an edit
+                }
+                if (text.isEmpty() && r.wasSecret && r.secret && r.loaded == null) {
+                    // the value was never shown (the keychain gave none): emptying the cell is not
+                    // emptying it, and what was typed here before is taken back
+                    r.value = null;
+                    fireTableRowsUpdated(rowIndex, rowIndex);
+                    return;
                 }
                 r.value = text;
             }

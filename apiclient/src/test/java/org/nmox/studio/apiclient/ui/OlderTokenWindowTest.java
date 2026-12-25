@@ -83,7 +83,7 @@ class OlderTokenWindowTest {
     }
 
     private static JLabel note(ApiClientTopComponent window) throws Exception {
-        return (JLabel) field(window, "olderNote");
+        return (JLabel) field(window, "tokenNote");
     }
 
     private void awaitNote(ApiClientTopComponent window, boolean shown) throws Exception {
@@ -190,7 +190,7 @@ class OlderTokenWindowTest {
         fx.send(window);
         assertThat(fx.asked).hasSize(1);
         assertThat(fx.asked.get(0).token()).as("asked about as the person's own token, not as an older release's")
-                .isEqualTo(new SecretHosts.Token(List.of(), false, true));
+                .isEqualTo(new SecretHosts.Token(List.of(), fx.host(), false));
         assertThat(fx.seen).containsExactly("/pets | null | Bearer PASTED-AGAIN-778899");
         assertThat(ApiSecrets.read(id)).isEqualTo("LEGACY-TOKEN-55120");
 
@@ -277,7 +277,7 @@ class OlderTokenWindowTest {
             fx.send(window);
 
             assertThat(fx.asked).hasSize(2);
-            assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), true, true));
+            assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), null, true));
             assertThat(fx.asked.get(0).secrets()).as("its text is not known yet").isEmpty();
             assertThat(fx.asked.get(1).secrets().keySet()).as("then the variable, as a credential")
                     .containsExactly("api_key");

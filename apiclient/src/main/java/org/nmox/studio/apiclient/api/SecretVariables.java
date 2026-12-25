@@ -129,8 +129,7 @@ public final class SecretVariables {
         // a slot is read only for a name THIS machine stored a value under:
         // a name the shared file introduced (an import, a teammate's commit)
         // must not adopt what an older variable left in the same slot
-        Set<String> defined = named.isEmpty() ? Set.of()
-                : SecretLedger.defined(snapshot.workspaceDir(), snapshot.environmentId());
+        Set<String> defined = SecretLedger.defined(snapshot.workspaceDir(), snapshot.environmentId(), named);
         for (String name : named) {
             String value = !defined.contains(name) ? null : ApiSecrets.readVariable(
                     slot(snapshot.workspaceDir(), snapshot.environmentId(), name));
@@ -339,9 +338,9 @@ public final class SecretVariables {
      * ({@code overwritten}) so a refused write can put them back.
      * {@code stored} names the slots that were given a value, so a write
      * that did not happen can say where those values are. {@code
-     * hostsBefore} is where a name a rename wrote over had been sent, so a
-     * refused write gives it its own approvals back and not the other
-     * secret's.
+     * hostsBefore} is where each {@code overwritten} value had been sent,
+     * so a refused write gives it its own approvals back and not the other
+     * value's.
      */
     public record Pending(File workspaceDir, String environmentId, List<String> leaving,
             Map<String, String> overwritten, List<String> stored,
@@ -375,82 +374,100 @@ public final class SecretVariables {
      * file write, and only when that write succeeded {@link #finish}. A
      * write that did not happen deletes nothing ({@link #undo}).
      *
+     * <p><b>No slot is emptied, or written over by a rename, unless what it
+     * held was read back from its new place.</b> A keychain that is locked
+     * or whose prompt was denied answers nothing for a value that is there;
+     * the rename then wrote nothing under the new name and {@code finish}
+     * deleted the old one, which was the only copy. So a secret this machine
+     * has a value for, and cannot read, stops the whole edit here, before
+     * anything is written ({@link NotGivenException}).
+     *
+     * <p><b>A different value is a different secret.</b> Where the old one
+     * was sent is forgotten ({@link SecretLedger#record}), before the
+     * keychain has the new one; when that cannot be written down the edit
+     * stops ({@link NotStoredException}).
+     *
      * @return what {@link #finish} must do once the file is written
      */
     public static Pending store(File workspaceDir, String environmentId, List<Op> ops) {
-        Set<String> written = new java.util.LinkedHashSet<>();
-        Set<String> left = new java.util.LinkedHashSet<>();
+        // every name whose slot this edit moves, or puts another value in
+        Set<String> touched = new LinkedHashSet<>();
+        for (Op op : ops) {
+            touched.add(op.name());
+            if (op.kind() == Op.Kind.MOVE) {
+                touched.add(op.to());
+            }
+        }
+        Set<String> defined = SecretLedger.defined(workspaceDir, environmentId, touched);
+        Set<String> left = new LinkedHashSet<>();
+        Map<String, String> renames = new LinkedHashMap<>();
+        Map<String, String> writes = new LinkedHashMap<>();
+        Set<String> forget = new LinkedHashSet<>();
         for (Op op : ops) {
             switch (op.kind()) {
                 case SAVE -> {
                     if (op.value() == null || op.value().isEmpty()) {
                         left.add(op.name());
                     } else {
-                        written.add(op.name());
+                        writes.put(op.name(), op.value());
                     }
                 }
                 case MOVE -> {
-                    left.add(op.name());
-                    written.add(op.to());
+                    if (defined.contains(op.name())) {
+                        left.add(op.name());
+                        renames.put(op.name(), op.to());
+                    } else {
+                        // a name with no value here (a teammate's secret) is
+                        // renamed in the file; nothing is in the keychain
+                        // for it, and nothing there becomes its value
+                        forget.add(op.to());
+                    }
                 }
                 case DELETE -> left.add(op.name());
-                case CLEAR -> {
-                }
+                case CLEAR -> forget.add(op.name());
             }
         }
-        Set<String> defined = SecretLedger.defined(workspaceDir, environmentId);
-        // every value this batch moves or writes over, read before any write
+        // what the slots of these names hold, read before any write
         Map<String, String> before = new LinkedHashMap<>();
-        for (Op op : ops) {
-            boolean carried = op.kind() == Op.Kind.MOVE;
-            if ((carried || (left.contains(op.name()) && written.contains(op.name())))
-                    && defined.contains(op.name()) && !before.containsKey(op.name())) {
-                before.put(op.name(), ApiSecrets.readVariable(slot(workspaceDir, environmentId, op.name())));
+        for (String name : defined) {
+            if (renames.containsKey(name) || renames.containsValue(name) || writes.containsKey(name)) {
+                before.put(name, ApiSecrets.readVariable(slot(workspaceDir, environmentId, name)));
             }
         }
-        for (Op op : ops) {
-            if (op.kind() == Op.Kind.CLEAR && !left.contains(op.name()) && !written.contains(op.name())) {
-                SecretLedger.forget(workspaceDir, environmentId, op.name());
+        List<String> notGiven = new ArrayList<>();
+        for (Map.Entry<String, String> e : before.entrySet()) {
+            // a retyped value replaces the old one, seen or not; a rename may not write over one it cannot see
+            if (e.getValue().isEmpty() && (renames.containsKey(e.getKey()) || renames.containsValue(e.getKey()))) {
+                notGiven.add(e.getKey());
             }
         }
+        if (!notGiven.isEmpty()) {
+            throw new NotGivenException(notGiven);
+        }
+        renames.forEach((from, to) -> writes.put(to, before.get(from)));
+        // a slot that is given another value: a rename's target, and a name
+        // that is left and used again. A refused write puts these back
         Map<String, String> overwritten = new LinkedHashMap<>();
-        List<String> stored = new ArrayList<>();
-        Map<String, String> wrote = new LinkedHashMap<>();
-        // Where each renamed secret has been goes with it, and the renames
-        // of one edit are a permutation: all read, then all written. One
-        // after another, two secrets that swapped names both ended with the
-        // first one's approvals.
-        Map<String, String> renames = new LinkedHashMap<>();
         Map<String, Map<String, Set<SecretLedger.Place>>> hostsBefore = new LinkedHashMap<>();
-        for (Op op : ops) {
-            if (op.kind() == Op.Kind.MOVE) {
-                renames.put(op.name(), op.to());
-                if (defined.contains(op.to())) {
-                    hostsBefore.put(op.to(), SecretLedger.places(workspaceDir, environmentId, op.to()));
-                }
+        List<String> replaced = new ArrayList<>();
+        List<String> kept = new ArrayList<>();
+        for (Map.Entry<String, String> e : writes.entrySet()) {
+            String name = e.getKey();
+            String had = before.getOrDefault(name, "");
+            if (!had.isEmpty() && (left.contains(name) || renames.containsValue(name))) {
+                overwritten.put(name, had);
+                hostsBefore.put(name, SecretLedger.places(workspaceDir, environmentId, name));
+            }
+            if (!renames.containsValue(name)) {
+                (e.getValue().equals(had) ? kept : replaced).add(name);
             }
         }
-        SecretLedger.copyAll(workspaceDir, environmentId, renames);
-        for (Op op : ops) {
-            String target = op.kind() == Op.Kind.MOVE ? op.to() : op.name();
-            String value = op.kind() == Op.Kind.MOVE ? before.get(op.name()) : op.value();
-            boolean writes = op.kind() == Op.Kind.MOVE
-                    || (op.kind() == Op.Kind.SAVE && written.contains(op.name()));
-            if (!writes) {
-                continue;
-            }
-            if (left.contains(target) && before.get(target) != null) {
-                overwritten.put(target, before.get(target));
-            }
-            if (op.kind() != Op.Kind.MOVE) {
-                SecretLedger.define(workspaceDir, environmentId, target);
-            }
-            ApiSecrets.saveVariable(slot(workspaceDir, environmentId, target), value == null ? "" : value);
-            wrote.put(target, value == null ? "" : value);
-            if (!stored.contains(target)) {
-                stored.add(target);
-            }
+        forget.removeAll(writes.keySet());
+        forget.removeAll(left);
+        if (!SecretLedger.record(workspaceDir, environmentId, forget, renames, replaced, kept)) {
+            throw new NotStoredException(String.join(", ", writes.keySet()));
         }
+        writes.forEach((name, value) -> ApiSecrets.saveVariable(slot(workspaceDir, environmentId, name), value));
         // The platform's Keyring.save only QUEUES the write and reports
         // nothing back (read from its bytecode: save and delete post to a
         // private lane and return; read waits on that same lane). So each
@@ -459,19 +476,43 @@ public final class SecretVariables {
         // merely the order of two calls; and a keychain that did not keep
         // the value is known HERE, while the file still holds whatever it
         // held, instead of at the next Send.
-        for (Map.Entry<String, String> e : wrote.entrySet()) {
+        for (Map.Entry<String, String> e : writes.entrySet()) {
             if (!e.getValue().equals(ApiSecrets.readVariable(slot(workspaceDir, environmentId, e.getKey())))) {
+                // the slots may hold what they held: so must the ledger, or a
+                // renamed secret's approvals would stand beside another value
+                Set<String> fresh = new LinkedHashSet<>(writes.keySet());
+                fresh.removeAll(defined);
+                SecretLedger.forget(workspaceDir, environmentId, fresh);
+                SecretLedger.restoreHosts(workspaceDir, environmentId, hostsBefore);
                 // the name only: never what was being stored
                 throw new NotStoredException(e.getKey());
             }
         }
-        List<String> leaving = new ArrayList<>();
-        for (String name : left) {
-            if (!written.contains(name)) {
-                leaving.add(name);
-            }
+        List<String> leaving = new ArrayList<>(left);
+        leaving.removeAll(writes.keySet());
+        return new Pending(workspaceDir, environmentId, leaving, overwritten, new ArrayList<>(writes.keySet()),
+                hostsBefore);
+    }
+
+    /**
+     * The keychain gave no value for a secret this machine has stored one
+     * for: it is locked, or its prompt was denied. Nothing was changed. The
+     * message carries NAMES and nothing else.
+     */
+    public static final class NotGivenException extends IllegalStateException {
+
+        private static final long serialVersionUID = 1L;
+        private final String names;
+
+        NotGivenException(List<String> names) {
+            super("secret variable not given by the keychain: " + String.join(", ", names));
+            this.names = braced(names);
         }
-        return new Pending(workspaceDir, environmentId, leaving, overwritten, stored, hostsBefore);
+
+        /** {@code {{a}}, {{b}}}. */
+        public String names() {
+            return names;
+        }
     }
 
     /**
@@ -496,21 +537,24 @@ public final class SecretVariables {
     public static void finish(Pending pending) {
         for (String name : pending.leaving()) {
             ApiSecrets.deleteVariable(slot(pending.workspaceDir(), pending.environmentId(), name));
-            SecretLedger.forget(pending.workspaceDir(), pending.environmentId(), name);
         }
+        SecretLedger.forget(pending.workspaceDir(), pending.environmentId(), pending.leaving());
     }
 
     /**
      * Off the EDT, when the file write was REFUSED and the workspace read
      * again from disk: nothing is deleted, and a slot this edit wrote over
-     * while also leaving it (a rename plus a new secret of the old name)
-     * gets the value it had. Not for a write that merely failed: the edit
+     * with ANOTHER secret's value, or while also leaving it (a rename plus a
+     * new secret of the old name), gets the value it had and where that
+     * value had been. Not for a write that merely failed: the edit
      * is still on screen then, and a later write completes it.
      */
     public static void undo(Pending pending) {
-        pending.overwritten().forEach((name, value) -> ApiSecrets.saveVariable(
-                slot(pending.workspaceDir(), pending.environmentId(), name), value));
-        SecretLedger.restoreHosts(pending.workspaceDir(), pending.environmentId(), pending.hostsBefore());
+        // the ledger first: a value may not come back while another one's approvals stand under its name
+        if (SecretLedger.restoreHosts(pending.workspaceDir(), pending.environmentId(), pending.hostsBefore())) {
+            pending.overwritten().forEach((name, value) -> ApiSecrets.saveVariable(
+                    slot(pending.workspaceDir(), pending.environmentId(), name), value));
+        }
     }
 
     /**
@@ -530,11 +574,11 @@ public final class SecretVariables {
         for (String name : pending.stored()) {
             String slot = slot(pending.workspaceDir(), pending.environmentId(), name);
             ApiSecrets.deleteVariable(slot);
-            SecretLedger.forget(pending.workspaceDir(), pending.environmentId(), name);
             if (ApiSecrets.readVariable(slot).isEmpty()) {
                 gone.add(name);
             }
         }
+        SecretLedger.forget(pending.workspaceDir(), pending.environmentId(), pending.stored());
         return gone;
     }
 
@@ -558,7 +602,7 @@ public final class SecretVariables {
      */
     public static Map<String, String> read(File workspaceDir, String environmentId, List<String> names) {
         Map<String, String> values = new LinkedHashMap<>();
-        Set<String> defined = names.isEmpty() ? Set.of() : SecretLedger.defined(workspaceDir, environmentId);
+        Set<String> defined = SecretLedger.defined(workspaceDir, environmentId, names);
         for (String name : names) {
             values.put(name, !defined.contains(name) ? null
                     : ApiSecrets.readVariable(slot(workspaceDir, environmentId, name)));

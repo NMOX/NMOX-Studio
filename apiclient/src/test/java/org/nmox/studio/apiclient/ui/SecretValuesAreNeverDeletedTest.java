@@ -68,7 +68,7 @@ class SecretValuesAreNeverDeletedTest {
 
         for (int load = 0; load < 3; load++) {
             away.run(file);
-            fx.loaded(dir);
+            fx.save(fx.loaded(dir));
         }
 
         assertThat(RecordingKeyring.calls()).extracting(RecordingKeyring.Call::kind).doesNotContain("delete");

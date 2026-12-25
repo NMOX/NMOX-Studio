@@ -83,7 +83,7 @@ class SecretLedgerTest {
         assertThat(SecretLedger.originOf("https://example.com/a/b?c=d")).as("the path is not part of it")
                 .isEqualTo(SecretLedger.originOf("https://example.com/z"));
 
-        SecretLedger.define(dir, "e", "k");
+        StoredSecrets.define(dir, "e", "k");
         allow(dir,"e", "k", SecretLedger.originOf("https://api.example.com/x"));
         assertThat(SecretLedger.hosts(dir, "e", "k"))
                 .doesNotContain(SecretLedger.originOf("http://api.example.com:443/x"));
@@ -113,10 +113,10 @@ class SecretLedgerTest {
     void allowIsForDefinedNamesOnly() {
         allow(dir,"env-1", "api_key", "https://api.example.com:443");
         assertThat(SecretLedger.hosts(dir, "env-1", "api_key")).as("not defined: nothing to remember it for").isEmpty();
-        assertThat(SecretLedger.defined(dir, "env-1")).isEmpty();
+        assertThat(StoredSecrets.defined(dir, "env-1")).isEmpty();
 
-        SecretLedger.define(dir, "env-1", "api_key");
-        SecretLedger.define(dir, "env-2", "api_key");
+        StoredSecrets.define(dir, "env-1", "api_key");
+        StoredSecrets.define(dir, "env-2", "api_key");
         allow(dir,"env-1", "api_key", "https://api.example.com:443");
         allow(dir,"env-1", "api_key", "https://api.example.com:443");
         allow(dir,"env-1", "api_key", null);
@@ -130,7 +130,7 @@ class SecretLedgerTest {
     @Test
     @DisplayName("the host list is bounded: the newest thirty-two are kept, and an older one is asked about again")
     void theHostListIsBounded() {
-        SecretLedger.define(dir, "e", "k");
+        StoredSecrets.define(dir, "e", "k");
         for (int i = 0; i < SecretLedger.MAX_HOSTS + 5; i++) {
             allow(dir,"e", "k", "https://h" + i + ".example.com:443");
         }
@@ -146,20 +146,20 @@ class SecretLedgerTest {
     @Test
     @DisplayName("a retyped value keeps where the secret has been; forgetting the name forgets it; a rename carries it")
     void defineForgetCopy() {
-        SecretLedger.define(dir, "e", "k");
+        StoredSecrets.define(dir, "e", "k");
         allow(dir,"e", "k", "https://a.example.com:443");
-        SecretLedger.define(dir, "e", "k");
+        StoredSecrets.define(dir, "e", "k");
         assertThat(SecretLedger.hosts(dir, "e", "k")).containsExactly("https://a.example.com:443");
 
-        SecretLedger.copy(dir, "e", "k", "renamed");
+        StoredSecrets.renamed(dir, "e", Map.of("k", "renamed"));
         assertThat(SecretLedger.hosts(dir, "e", "renamed")).containsExactly("https://a.example.com:443");
-        assertThat(SecretLedger.defined(dir, "e")).containsExactlyInAnyOrder("k", "renamed");
+        assertThat(StoredSecrets.defined(dir, "e")).containsExactlyInAnyOrder("k", "renamed");
 
-        SecretLedger.forget(dir, "e", "k");
-        assertThat(SecretLedger.defined(dir, "e")).containsExactly("renamed");
+        SecretLedger.forget(dir, "e", List.of("k"));
+        assertThat(StoredSecrets.defined(dir, "e")).containsExactly("renamed");
         assertThat(SecretLedger.hosts(dir, "e", "k")).isEmpty();
-        SecretLedger.forget(dir, "e", "renamed");
-        assertThat(SecretLedger.defined(dir, "e")).isEmpty();
+        SecretLedger.forget(dir, "e", List.of("renamed"));
+        assertThat(StoredSecrets.defined(dir, "e")).isEmpty();
     }
 
     // ---- the document ----
@@ -167,7 +167,7 @@ class SecretLedgerTest {
     @Test
     @DisplayName("the ledger is one small document in personal state: names and hosts, nothing in the project folder")
     void whereItIsKept() throws Exception {
-        SecretLedger.define(dir, "e", "api_key");
+        StoredSecrets.define(dir, "e", "api_key");
         allow(dir,"e", "api_key", "https://api.example.com:443");
 
         try (Stream<Path> project = Files.list(dir.toPath())) {
@@ -185,12 +185,12 @@ class SecretLedgerTest {
     @Test
     @DisplayName("a ledger that cannot be parsed is an empty one: every name reads as not defined, which refuses and asks again")
     void aCorruptLedgerIsEmpty() throws Exception {
-        SecretLedger.define(dir, "e", "api_key");
+        StoredSecrets.define(dir, "e", "api_key");
         PersonalState.write(dir, SecretLedger.STUDIO, "{ this is not json");
-        assertThat(SecretLedger.defined(dir, "e")).isEmpty();
+        assertThat(StoredSecrets.defined(dir, "e")).isEmpty();
         assertThat(SecretLedger.hosts(dir, "e", "api_key")).isEmpty();
-        SecretLedger.define(dir, "e", "again");
-        assertThat(SecretLedger.defined(dir, "e")).containsExactly("again");
+        StoredSecrets.define(dir, "e", "again");
+        assertThat(StoredSecrets.defined(dir, "e")).containsExactly("again");
     }
 
     // ---- a request's Auth-tab credential ----
@@ -206,7 +206,7 @@ class SecretLedgerTest {
 
         assertThat(SecretLedger.tokenHosts(dir, "req-1")).containsExactly("https://api.example.com:443");
         assertThat(SecretLedger.tokenHosts(dir, "req-2")).as("another request has been nowhere").isEmpty();
-        assertThat(SecretLedger.defined(dir, "req-1")).as("a request id is not an environment").isEmpty();
+        assertThat(StoredSecrets.defined(dir, "req-1")).as("a request id is not an environment").isEmpty();
     }
 
     // ---- renames, and the cap ----
@@ -214,12 +214,12 @@ class SecretLedgerTest {
     @Test
     @DisplayName("two secrets that swap names keep their own approvals: the renames of one edit are one step")
     void aSwapIsAPermutation() {
-        SecretLedger.define(dir, "e", "a");
-        SecretLedger.define(dir, "e", "b");
+        StoredSecrets.define(dir, "e", "a");
+        StoredSecrets.define(dir, "e", "b");
         allow(dir,"e", "a", "https://a.example.com:443");
         allow(dir,"e", "b", "https://b.example.com:443");
 
-        SecretLedger.copyAll(dir, "e", Map.of("a", "b", "b", "a"));
+        StoredSecrets.renamed(dir, "e", Map.of("a", "b", "b", "a"));
 
         assertThat(SecretLedger.hosts(dir, "e", "b")).as("what was a").containsExactly("https://a.example.com:443");
         assertThat(SecretLedger.hosts(dir, "e", "a")).as("what was b").containsExactly("https://b.example.com:443");
@@ -236,12 +236,12 @@ class SecretLedgerTest {
         PersonalState.write(dir, SecretLedger.STUDIO, new org.json.JSONObject().put("version", 2)
                 .put("tick", SecretLedger.MAX_NAMES)
                 .put("environments", new org.json.JSONObject().put("e", env)).toString());
-        assertThat(SecretLedger.defined(dir, "e")).hasSize(SecretLedger.MAX_NAMES);
+        assertThat(StoredSecrets.defined(dir, "e")).hasSize(SecretLedger.MAX_NAMES);
         // name0 is the oldest; using it makes name1 the oldest
         SecretLedger.used(dir, "e", List.of("name0"), null);
-        SecretLedger.define(dir, "e", "one-more");
+        StoredSecrets.define(dir, "e", "one-more");
 
-        Set<String> defined = SecretLedger.defined(dir, "e");
+        Set<String> defined = StoredSecrets.defined(dir, "e");
         assertThat(defined).hasSize(SecretLedger.MAX_NAMES).contains("name0", "one-more", "name2")
                 .doesNotContain("name1");
     }
@@ -249,8 +249,8 @@ class SecretLedgerTest {
     @Test
     @DisplayName("used() writes only when the order changes: a run of sends of one request is one write")
     void usedIsQuietWhenNothingChanges() throws Exception {
-        SecretLedger.define(dir, "e", "a");
-        SecretLedger.define(dir, "e", "b");
+        StoredSecrets.define(dir, "e", "a");
+        StoredSecrets.define(dir, "e", "b");
         SecretLedger.used(dir, "e", List.of("a"), null);
         String once = PersonalState.read(dir, SecretLedger.STUDIO);
         SecretLedger.used(dir, "e", List.of("a"), null);

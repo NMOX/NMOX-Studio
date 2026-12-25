@@ -65,6 +65,15 @@ public final class VariableEdits {
             this.secret = wasSecret;
         }
 
+        /**
+         * Nothing is known of the value here: it was not loaded, or there
+         * was none to load, and none was typed. An empty text then is not a
+         * value somebody emptied, so it asks nothing of the keychain.
+         */
+        private boolean unknown() {
+            return value == null || (value.isEmpty() && loaded == null);
+        }
+
         /** True when this secret's value is in the keychain only: nothing here can show or write it. */
         public boolean hidden() {
             return secret && value == null;
@@ -136,9 +145,14 @@ public final class VariableEdits {
                 survivors.add(row.originalName);
             }
             if (!row.secret) {
-                plain.put(name, row.value == null ? "" : row.value);
+                String value = row.value == null ? "" : row.value;
+                plain.put(name, value);
                 if (row.wasSecret) {
-                    ops.add(Op.delete(row.originalName));
+                    // its value is in the plain map now, or the person saw
+                    // it and emptied it: the slot can go. A value that never
+                    // came out of the keychain stays there
+                    boolean hadIt = !value.isEmpty() || (row.loaded != null && !row.loaded.isEmpty());
+                    ops.add(hadIt ? Op.delete(row.originalName) : Op.clear(row.originalName));
                 }
                 continue;
             }
@@ -150,13 +164,13 @@ public final class VariableEdits {
                 ops.add(row.value == null || row.value.isEmpty()
                         ? Op.clear(name) : Op.save(name, row.value));
             } else if (!name.equals(row.originalName)) {
-                if (row.value == null) {
+                if (row.unknown()) {
                     ops.add(Op.move(row.originalName, name));
                 } else {
                     ops.add(Op.delete(row.originalName));
                     ops.add(Op.save(name, row.value));
                 }
-            } else if (row.value != null && !row.value.equals(row.loaded)) {
+            } else if (!row.unknown() && !row.value.equals(row.loaded)) {
                 ops.add(Op.save(name, row.value));
             }
         }

@@ -403,7 +403,7 @@ class SecretEditsWindowTest {
                 .isNotEqualTo(editId);
         assertThat(now.secrets).isEmpty();
         assertThat(StoredSecrets.slot(dir, editId, "api_key")).as("so the value was taken back out").isEmpty();
-        assertThat(org.nmox.studio.apiclient.api.SecretLedger.defined(dir, editId)).isEmpty();
+        assertThat(org.nmox.studio.apiclient.api.StoredSecrets.defined(dir, editId)).isEmpty();
         String words = REFUSED + " The values set in this edit were not kept: api_key. Set them again.";
         assertThat(fx.noticed).containsExactly("API Studio can't save its workspace | " + words);
         assertThat(strip(window)).isEqualTo(words).doesNotContain("are in this machine’s keychain");

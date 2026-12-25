@@ -46,7 +46,7 @@ class DeleteHygieneGateTest {
                         + "removing this recreates the orphaned-secret leak. The slot is the "
                         + "workspace folder's own for the request, taken on the EDT")
                 .contains("File forgetIn = boundDir();")
-                .contains("ApiSecrets.deleteToken(forgetIn, id)");
+                .contains("SavedTokens.clear(forgetIn, forget)");
         assertThat(body)
                 .as("never the bare-id slot an older release used: that one is nobody's "
                         + "provably, and deleting it left this folder's own token behind "
@@ -57,8 +57,9 @@ class DeleteHygieneGateTest {
                         + "secret, not only a single-request delete")
                 .contains("c.requests.forEach(r -> forget.add(r.id))");
         assertThat(body)
-                .as("keyring calls may block on OS prompts — off the EDT")
-                .contains("RP.post");
+                .as("keyring calls may block on OS prompts — off the EDT, and behind a store of the same "
+                        + "token that is still on its way")
+                .contains("SAVES.save(");
     }
 
     @Test

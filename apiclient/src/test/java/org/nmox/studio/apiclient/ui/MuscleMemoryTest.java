@@ -56,8 +56,8 @@ class MuscleMemoryTest {
         assertThat(body).as("an unhydrated source must still hand its secret over")
                 .contains("hydrateAuthNow(source, dir)");
         // 3.14: under this workspace folder's own slot for the copy
-        assertThat(body).contains("ApiSecrets.saveToken(dir, copy.id, copy.authToken)");
-        assertThat(body).as("keyring calls ride the RP, never the EDT")
-                .contains("RP.post(");
+        assertThat(body).contains("SavedTokens.copy(dir, source.id, copy.id, token)");
+        assertThat(body).as("keyring calls ride the RP or the save lane, never the EDT")
+                .contains("RP.post(").contains("SAVES.save(");
     }
 }

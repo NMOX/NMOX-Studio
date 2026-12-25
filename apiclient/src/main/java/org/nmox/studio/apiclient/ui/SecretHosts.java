@@ -42,19 +42,21 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
  * words. A header's NAME built from a secret is refused outright: no yes
  * makes a header name a place to keep one.
  *
- * <p><b>One question per site for saved tokens, not one per request.</b>
- * The same review counted three questions for three requests to one API.
- * The rule ({@link #ask}): a token that has been nowhere goes unasked to an
- * origin this workspace's saved tokens were approved for; one that has been
- * nowhere and is going somewhere new asks once, and that yes is the
- * workspace's; one that HAS been somewhere asks before it goes anywhere
- * else, whatever the workspace approved for the others, because a commit
- * that re-aims one request's token is exactly what this exists to catch. A
+ * <p><b>One question per site for saved tokens, not one per request, and an
+ * approval belongs to a value.</b> The third review counted three questions
+ * for three requests to one API; the fourth had a token typed for one
+ * service go unasked to another the workspace had approved, and counted
+ * thirty questions for thirty requests moved from staging to production.
+ * The rule is {@link SecretLedger.Tokens#mayGo}: unasked where this token
+ * has been; to its home (where its request went when it was typed) once the
+ * workspace approved that origin; and from any of those to an origin the
+ * person approved as the place that folder's tokens also go to. Everything
+ * else asks, and one yes covers all of it, in words the question shows. A
  * token an older release kept under the bare request id is nobody's
- * provably, so those have an approval list, and a question, of their own.
- * And nothing saved anywhere is not asked about at all: the window refuses
- * first, with "no token is saved" ({@link Saved#NONE} never reaches here
- * for a request that needs a token).
+ * provably, so those have an approval list, and a question, of their own
+ * until they are adopted. And nothing saved anywhere is not asked about at
+ * all: the window refuses first, with "no token is saved" ({@link
+ * Saved#NONE} never reaches here for a request that needs a token).
  *
  * <p><b>Where a request goes cannot itself be secret.</b> The origin is on
  * the question, on the strip and in the ledger file, so a secret variable
@@ -106,22 +108,39 @@ final class SecretHosts {
      * A request's Auth-tab credential in a question.
      *
      * @param been the origins it has been sent to from this workspace
+     * @param home the origin its request went to when it was typed or
+     *        arrived; null when that is not known
      * @param older it is the one an older release kept under the bare
      *        request id: known to exist ({@code ApiSecrets.holdsOlderToken}),
      *        not read until the answer is yes
-     * @param workspace a yes will also be remembered for the workspace's
-     *        saved tokens at this origin (it is asked for a token that has
-     *        been nowhere)
      */
-    record Token(List<String> been, boolean older, boolean workspace) {
+    record Token(List<String> been, String home, boolean older) {
+
+        /** The places it belongs to, other than {@code origin}: a yes lets the folder's tokens of those go there too. */
+        List<String> elsewhere(String origin) {
+            Set<String> from = new java.util.LinkedHashSet<>();
+            if (home != null) {
+                from.add(home);
+            }
+            from.addAll(been);
+            from.remove(origin);
+            return List.copyOf(from);
+        }
     }
 
     /** Which saved token, if any, this send would use for the Auth tab. */
     enum Saved {
         /** None, or Auth-tab text that is only {@code {{variables}}}: the variables are asked about, not the text. */
         NONE,
-        /** One typed here or kept in this workspace folder's own slot. */
+        /** The one in this workspace folder's own slot. */
         HERE,
+        /**
+         * One that is in the window and in no slot (a workspace that is
+         * read-only here, a keychain that did not keep it). What the ledger
+         * says about the request is about the slot's token, so nothing of
+         * it is used for this one or written about it.
+         */
+        TYPED,
         /** Only the one an older release kept under the bare request id. */
         OLDER
     }
@@ -153,28 +172,32 @@ final class SecretHosts {
     private final List<String> named;
     private final Saved saved;
     private final boolean takenOver;
+    private final String typedHome;
     /** The origin the user has already said yes to in this send. */
     private String approved;
     private boolean answeredYes;
 
     /** @param named the secrets the request names: {@code SecretVariables.named} */
     SecretHosts(SecretVariables.Snapshot snapshot, Request request, List<String> named) {
-        this(snapshot, request, named, Saved.NONE, false);
+        this(snapshot, request, named, Saved.NONE, null, false);
     }
 
     /**
      * @param request the request as it was when Send was pressed: a copy,
      *        never the model's own object
      * @param saved the Auth-tab credential this send would use
+     * @param typedHome for {@link Saved#TYPED}, where the request went when
+     *        the token was typed; null when that is not known
      * @param takenOver the folder's file is, by its request ids, not the
      *        one this machine knew here ({@code SecretLedger.takenOver})
      */
     SecretHosts(SecretVariables.Snapshot snapshot, Request request, List<String> named, Saved saved,
-            boolean takenOver) {
+            String typedHome, boolean takenOver) {
         this.snapshot = snapshot;
         this.request = request;
         this.named = named;
         this.saved = saved;
+        this.typedHome = typedHome;
         this.takenOver = takenOver;
     }
 
@@ -215,7 +238,7 @@ final class SecretHosts {
         }
         if (!named.isEmpty()) {
             List<String> missing = new ArrayList<>(named);
-            missing.removeAll(SecretLedger.defined(dir(), snapshot.environmentId()));
+            missing.removeAll(SecretLedger.defined(dir(), snapshot.environmentId(), named));
             if (!missing.isEmpty()) {
                 return Bundle.ApiClientTopComponent_secretMissing(SecretVariables.braced(missing));
             }
@@ -294,8 +317,22 @@ final class SecretHosts {
         return snapshot.workspaceDir();
     }
 
+    /**
+     * The origin a request resolves to at this moment, or null: a token's
+     * home when it is typed now. No secret's value is needed, or read: a
+     * secret in the address is refused at Send, and its stand-in here gives
+     * a home nothing will ever match.
+     */
+    static String originNow(SecretVariables.Snapshot snapshot, Request request) {
+        return SecretLedger.originOf(ApiClient.resolvedUrl(request, standIns(snapshot)));
+    }
+
     /** The plain variables, and every secret as a letter no address is changed by. */
     private Map<String, String> standIns() {
+        return standIns(snapshot);
+    }
+
+    private static Map<String, String> standIns(SecretVariables.Snapshot snapshot) {
         Map<String, String> vars = new LinkedHashMap<>(snapshot.plain());
         for (String name : snapshot.secrets()) {
             vars.put(name, "s");
@@ -365,15 +402,15 @@ final class SecretHosts {
         boolean unasked = false;
         if (saved != Saved.NONE) {
             SecretLedger.Tokens known = SecretLedger.tokens(dir(), request.id);
-            if (!known.been().contains(origin)) {
-                boolean older = saved == Saved.OLDER;
-                boolean nowhere = known.been().isEmpty();
-                if (nowhere && (older ? known.workspaceOlder() : known.workspace()).contains(origin)) {
-                    unasked = true; // it has been nowhere, and this workspace's tokens may go here
-                } else {
-                    token = new Token(known.been(), older, nowhere);
-                    history |= !nowhere;
-                }
+            if (saved == Saved.TYPED) {
+                known = known.of(typedHome);
+            }
+            boolean older = saved == Saved.OLDER;
+            if (!(older ? known.olderMayGo(origin) : known.mayGo(origin))) {
+                token = new Token(known.been(), older ? null : known.home(), older);
+                history |= !token.elsewhere(origin).isEmpty();
+            } else {
+                unasked = !known.been().contains(origin);
             }
         }
         if (!fresh.isEmpty() || token != null) {
@@ -396,15 +433,15 @@ final class SecretHosts {
             fresh.forEach((name, line) ->
                     SecretLedger.allow(dir(), snapshot.environmentId(), name, origin, line.now()));
             if (token != null) {
-                SecretLedger.allowToken(dir(), request.id, origin);
-                if (token.workspace()) {
-                    SecretLedger.allowWorkspaceTokens(dir(), origin, token.older());
-                }
+                SecretLedger.approveToken(dir(), saved == Saved.TYPED ? null : request.id,
+                        token.elsewhere(origin), origin, token.older());
             }
         }
         if (unasked) {
-            // from now on this token HAS been somewhere: re-aimed, it asks
-            SecretLedger.allowToken(dir(), request.id, origin);
+            // from now on this token HAS been there
+            if (saved != Saved.TYPED) {
+                SecretLedger.allowToken(dir(), request.id, origin);
+            }
         } else if (fresh.isEmpty() && token == null) {
             // nothing to ask: these are the ones in use, for the day the ledger must drop its oldest
             SecretLedger.used(dir(), snapshot.environmentId(), named, saved == Saved.NONE ? null : request.id);
@@ -433,9 +470,12 @@ final class SecretHosts {
         });
         Token token = ask.token();
         if (token != null) {
+            List<String> elsewhere = token.elsewhere(ask.host());
             text.append(token.older() ? Bundle.ApiClientTopComponent_secretHostTokenOlder(ask.host())
-                    : token.been().isEmpty() ? Bundle.ApiClientTopComponent_secretHostTokenFirst()
-                    : Bundle.ApiClientTopComponent_secretHostTokenBefore(String.join(", ", token.been())))
+                    : !token.been().isEmpty()
+                    ? Bundle.ApiClientTopComponent_secretHostTokenBefore(String.join(", ", token.been()))
+                    : elsewhere.isEmpty() ? Bundle.ApiClientTopComponent_secretHostTokenFirst()
+                    : Bundle.ApiClientTopComponent_secretHostTokenHome(token.home()))
                     .append('\n');
         }
         if (ask.cleartext()) {
@@ -449,9 +489,15 @@ final class SecretHosts {
             text.append(' ').append(Bundle.ApiClientTopComponent_secretHostYesSecret());
         }
         if (token != null) {
-            text.append(' ').append(!token.workspace() ? Bundle.ApiClientTopComponent_secretHostYesToken()
-                    : token.older() ? Bundle.ApiClientTopComponent_secretHostYesWorkspaceOlder()
-                    : Bundle.ApiClientTopComponent_secretHostYesWorkspace());
+            List<String> elsewhere = token.elsewhere(ask.host());
+            text.append(' ').append(Bundle.ApiClientTopComponent_secretHostYesWorkspace());
+            if (token.older()) {
+                text.append(' ').append(Bundle.ApiClientTopComponent_secretHostYesWorkspaceOlder());
+            }
+            if (!elsewhere.isEmpty()) {
+                text.append(' ').append(Bundle.ApiClientTopComponent_secretHostYesPairs(
+                        String.join(", ", elsewhere), ask.host()));
+            }
         }
         return text.toString();
     }

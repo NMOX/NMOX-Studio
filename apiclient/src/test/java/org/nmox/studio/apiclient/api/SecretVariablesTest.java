@@ -218,13 +218,13 @@ class SecretVariablesTest {
         SecretVariables.Pending pending = SecretVariables.store(dir, e.id,
                 List.of(Op.save("api_key", "first-value"), Op.save("token", "second-value")));
         assertThat(stored(dir, e, "api_key")).isEqualTo("first-value");
-        assertThat(SecretLedger.defined(dir, e.id)).containsExactlyInAnyOrder("api_key", "token");
+        assertThat(StoredSecrets.defined(dir, e.id)).containsExactlyInAnyOrder("api_key", "token");
 
         assertThat(SecretVariables.discard(pending)).containsExactlyInAnyOrder("api_key", "token");
 
         assertThat(stored(dir, e, "api_key")).isEmpty();
         assertThat(stored(dir, e, "token")).isEmpty();
-        assertThat(SecretLedger.defined(dir, e.id)).as("and the ledger no longer says this machine holds them")
+        assertThat(StoredSecrets.defined(dir, e.id)).as("and the ledger no longer says this machine holds them")
                 .isEmpty();
     }
 
@@ -422,7 +422,7 @@ class SecretVariablesTest {
                 .containsExactly(SecretLedger.Place.CREDENTIAL);
         assertThat(SecretLedger.places(dir, e.id, "a").get("https://a.example.com:443"))
                 .containsExactly(SecretLedger.Place.BODY);
-        assertThat(SecretLedger.defined(dir, e.id)).containsExactlyInAnyOrder("a", "b");
+        assertThat(StoredSecrets.defined(dir, e.id)).containsExactlyInAnyOrder("a", "b");
     }
 
     // ---- a name this machine did not define ----
@@ -452,7 +452,7 @@ class SecretVariablesTest {
 
         assertThat(pending.isEmpty()).isTrue();
         assertThat(stored(dir, e, "token")).as("nobody asked for it to be deleted").isEqualTo("left-behind");
-        assertThat(SecretLedger.defined(dir, e.id)).doesNotContain("token");
+        assertThat(StoredSecrets.defined(dir, e.id)).doesNotContain("token");
         assertThat(SecretVariables.resolve(Snapshot.of(dir, e), get("{{token}}")).missing())
                 .containsExactly("token");
     }

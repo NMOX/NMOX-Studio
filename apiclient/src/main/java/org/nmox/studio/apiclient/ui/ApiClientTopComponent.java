@@ -251,6 +251,8 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretPlaceUrl=the URL, in its path or query (servers and proxies usually log those)",
     "ApiClientTopComponent_secretPlaceBody=the body of the request, where the server may store or show it",
     "ApiClientTopComponent_secretHostTokenFirst=This request’s saved token or password has not been sent anywhere yet.",
+    // {0} is a place like https://api.example.com:443
+    "ApiClientTopComponent_secretHostTokenHome=This request’s saved token or password has not been sent anywhere yet. When it was typed, this request went to {0}.",
     // {0} is a list of places like https://api.example.com:443
     "ApiClientTopComponent_secretHostTokenBefore=This request’s saved token or password has only been sent to {0}.",
     // {0} is where the request goes: https://api.example.com:443
@@ -261,9 +263,11 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretHostElsewhere=The requests in this folder’s file are not the ones this machine knew here, and a secret above has been sent elsewhere before. If another project has taken this folder over, choose Don’t Send.",
     "ApiClientTopComponent_secretHostWhy=A request can arrive in an import or in a teammate’s commit, and it sends a secret wherever, and however, it says. Send only if {0} is where this secret belongs. Don’t Send changes nothing and is not remembered.",
     "ApiClientTopComponent_secretHostYesSecret=A yes is remembered for each secret named above, for this host (this scheme, name and port, whatever the path) and for the places named.",
-    "ApiClientTopComponent_secretHostYesToken=A yes is remembered for this request’s token at this host.",
-    "ApiClientTopComponent_secretHostYesWorkspace=A yes is also remembered for this workspace: a saved token that has not been sent anywhere yet goes to this host without another question. One that has been sent somewhere else still asks.",
-    "ApiClientTopComponent_secretHostYesWorkspaceOlder=A yes is also remembered for this workspace: its saved tokens that have not been sent anywhere yet, those an earlier version saved included, go to this host without another question.",
+    "ApiClientTopComponent_secretHostYesWorkspace=A yes is remembered for this token at this host, and for this folder: a saved token that is typed for a request to this host goes there without another question.",
+    // follows secretHostYesWorkspace
+    "ApiClientTopComponent_secretHostYesWorkspaceOlder=It also covers the tokens an earlier version saved for this folder’s requests, the first time each is sent.",
+    // {0} is a list of places like https://api.example.com:443, {1} is where this request goes
+    "ApiClientTopComponent_secretHostYesPairs=The saved tokens of this folder that were typed for {0}, or have been sent there, may then also go to {1} without another question.",
     "ApiClientTopComponent_secretHostSend=Send to {0}",
     "ApiClientTopComponent_secretHostDont=Don’t Send",
     "ApiClientTopComponent_secretHostRefused=Not sent — you chose not to send {0} to {1}.",
@@ -279,6 +283,8 @@ import org.openide.windows.TopComponent;
     // {0} is what the URL starts with: ws:// or ftp://
     "ApiClientTopComponent_schemeRefused=Not sent — API Studio sends http and https requests, and this URL starts with {0}. If the scheme was left out, start the URL with http:// or https://.",
     "ApiClientTopComponent_olderTokenNote=<html><small>A token saved by an earlier version of NMOX Studio will be used. You are asked before such a token first goes to a host.</small></html>",
+    "ApiClientTopComponent_tokenNotGivenNote=<html><small>This request has a saved token or password, and the keychain did not give it. Unlock the keychain, or allow the access, and press Send; or type it again.</small></html>",
+    "ApiClientTopComponent_tokenNotGiven=Not sent — this request has a saved token or password, and this machine’s keychain did not give it. Unlock the keychain, or allow the access, and press Send again; or type it again on the Auth tab.",
     // {0} is the workspace file's name
     "ApiClientTopComponent_fileTokenTitle=A token arrived in {0}",
     // {0} is a list of request names
@@ -319,6 +325,8 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretsStillThere=Nothing was removed from this machine’s keychain. These secret variables still have their values there: {0}.",
     "ApiClientTopComponent_secretsStoredAnyway=The values set in this edit are in this machine’s keychain: {0}.",
     "ApiClientTopComponent_secretsKeychainFailed=The change to the secret variables could not be stored on this machine, so it was not applied and the file was not written.",
+    // {0} is the variables as typed in a request: '{{'api_key'}}'
+    "ApiClientTopComponent_secretsNotGiven=Nothing was changed: this machine’s keychain gave no value for {0}, so it could not be renamed. Unlock the keychain, or allow the access, and try again.",
     "ApiClientTopComponent_variablesStale=These edits were not applied: the workspace was reloaded while the dialog was open. Open Variables… again.",
     "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
     "ApiClientTopComponent_plainCredentialsDetail=Click to open Variables… and tick Secret to move a value to this machine’s keychain: {0}.",
@@ -1135,6 +1143,7 @@ public final class ApiClientTopComponent extends TopComponent {
         rebuildTree();
         current = c.requests.get(0);
         restoreSelection();
+        noteHomes(c.requests);
         // a variable that arrived as a secret: its value goes to the keychain,
         // then the file is written, now (commitSecrets); with none, the
         // debounce is armed as for any edit
@@ -1233,8 +1242,11 @@ public final class ApiClientTopComponent extends TopComponent {
         secretHold++;
         KEYCHAIN.post(() -> {
             org.nmox.studio.apiclient.api.SecretVariables.Pending stored = null;
+            String why = Bundle.ApiClientTopComponent_secretsKeychainFailed();
             try {
                 stored = org.nmox.studio.apiclient.api.SecretVariables.store(dir, environmentId, ops);
+            } catch (org.nmox.studio.apiclient.api.SecretVariables.NotGivenException locked) {
+                why = Bundle.ApiClientTopComponent_secretsNotGiven(locked.names());
             } catch (RuntimeException ex) {
                 // the class only: a message could quote what it was storing
                 java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName()).log(
@@ -1242,6 +1254,7 @@ public final class ApiClientTopComponent extends TopComponent {
                         "API Studio could not store a secret variable: {0}", ex.getClass().getName());
             }
             org.nmox.studio.apiclient.api.SecretVariables.Pending pending = stored;
+            String notStored = why;
             java.util.concurrent.CompletableFuture<Written> written = new java.util.concurrent.CompletableFuture<>();
             SwingUtilities.invokeLater(() -> {
                 try {
@@ -1258,7 +1271,7 @@ public final class ApiClientTopComponent extends TopComponent {
                             if (workspace == edited) {
                                 loadWorkspace();
                             }
-                            verdict(Bundle.ApiClientTopComponent_secretsKeychainFailed(), FAIL_RED);
+                            verdict(notStored, FAIL_RED);
                         });
                         written.complete(Written.NOT_STORED);
                     } else if (workspace != edited || workspaceReadOnly) {
@@ -1618,6 +1631,7 @@ public final class ApiClientTopComponent extends TopComponent {
         rebuildTree();
         current = c.requests.get(0);
         restoreSelection();
+        noteHomes(c.requests);
         touch();
         reportImport(Bundle.ApiClientTopComponent_importedFromCapture(c.requests.size()) + ".", got.notes());
     }
@@ -1655,6 +1669,7 @@ public final class ApiClientTopComponent extends TopComponent {
         rebuildTree();
         current = got.request();
         restoreSelection();
+        noteHomes(List.of(got.request()));
         touch();
         reportImport(Bundle.ApiClientTopComponent_importedRequest(got.request().name), got.notes());
     }
@@ -1927,7 +1942,7 @@ public final class ApiClientTopComponent extends TopComponent {
             if (!loading && current != null) {
                 current.authType = (AuthType) authCombo.getSelectedItem();
                 touch();
-                refreshOlderNote();
+                refreshTokenNote();
             }
         });
         row.add(authCombo);
@@ -1936,21 +1951,27 @@ public final class ApiClientTopComponent extends TopComponent {
         panel.add(new JLabel(Bundle.ApiClientTopComponent_tokenLabel()));
         authField.getDocument().addDocumentListener(new SimpleDoc(() -> {
             if (!loading && current != null) {
+                if (authField.getPassword().length > 0) {
+                    emptied.remove(current);
+                } else if (keptTokens.containsKey(current)) {
+                    emptied.add(current);
+                }
                 current.authToken = new String(authField.getPassword());
                 // typed value is the truth — a later lazy hydration must
                 // not refill a deliberately cleared field from the keychain
                 hydratedAuth.add(current);
+                noteHomes(List.of(current));
                 touch();
                 if (blank(current.authToken)) {
-                    refreshOlderNote(); // cleared: an older release's token would be used again, and the line says so
+                    refreshTokenNote(); // cleared: an older release's token would be used again, and the line says so
                 } else {
-                    showOlderNote(false); // a token typed here is the one that will be used
+                    showTokenNote(null); // a token typed here is the one that will be used
                 }
             }
         }));
         panel.add(authField);
-        olderNote.setVisible(false);
-        panel.add(olderNote);
+        tokenNote.setVisible(false);
+        panel.add(tokenNote);
         panel.add(new JLabel(Bundle.ApiClientTopComponent_keychainNote()));
         return panel;
     }
@@ -2156,6 +2177,29 @@ public final class ApiClientTopComponent extends TopComponent {
         // the file's request ids: what says whether this folder still holds
         // the project this machine knew here (SecretLedger.takenOver)
         java.util.List<String> fileIds = requestIds(workspace);
+        // A token typed a moment ago is stored BEFORE the question, not by
+        // the debounce after it: what the ledger remembers is about the
+        // value in the keychain, and the question must be about this one.
+        // One that a save already put on the lane is waited for as well.
+        TokenPush push = workspaceReadOnly ? null : tokenPush(live);
+        java.util.concurrent.CompletableFuture<Boolean> inItsSlot = new java.util.concurrent.CompletableFuture<>();
+        if (blank(request.authToken) && push == null) {
+            inItsSlot.complete(true);
+        } else {
+            SAVES.save(() -> {
+                try {
+                    if (push != null) {
+                        push(snapshot.workspaceDir(), push);
+                    }
+                } finally {
+                    // false: a workspace that is read-only here, a keychain that did not keep it, a ledger
+                    // that cannot be written. Then it is not the token the ledger knows this request by
+                    inItsSlot.complete(blank(request.authToken)
+                            || request.authToken.equals(keptTokens.get(live)));
+                }
+            });
+        }
+        String home = blank(live.authToken) ? null : homeOf(live);
         inFlight = SEND_RP.post(() -> {
             boolean delivered = false;
             String failure = Bundle.ApiClientTopComponent_unexpectedError();
@@ -2175,6 +2219,19 @@ public final class ApiClientTopComponent extends TopComponent {
                     refused = credentialRefusal(request);
                 }
                 boolean needsToken = request.authType == AuthType.BEARER || request.authType == AuthType.BASIC;
+                boolean slotHasIt = false;
+                if (refused == null && needsToken) {
+                    try {
+                        slotHasIt = inItsSlot.get();
+                    } catch (InterruptedException cancelled) {
+                        // Cancel, while the keychain was being asked: nothing was dialled, and nothing is now
+                        Thread.currentThread().interrupt();
+                        refused = Bundle.ApiClientTopComponent_cancelled();
+                    } catch (java.util.concurrent.ExecutionException broken) {
+                        slotHasIt = false; // asked about as a token that is in no slot
+                    }
+                }
+                boolean looked = hydratedAuth.contains(live);
                 if (refused == null && needsToken && blank(request.authToken)) {
                     // this workspace folder's own slot for the request: the
                     // read that showing the request makes, made here for one
@@ -2182,12 +2239,29 @@ public final class ApiClientTopComponent extends TopComponent {
                     // BEFORE the question, so a {{variable}} it names is
                     // asked about like any other.
                     request.authToken = hydrateAuthNow(live, dir);
+                    if (looked && blank(request.authToken) && notGiven(live, dir)) {
+                        // the keychain was asked before and gave nothing,
+                        // though this folder has one: the person was told
+                        // to unlock it and press Send, so it is asked again,
+                        // once per press
+                        hydratedAuth.remove(live);
+                        request.authToken = hydrateAuthNow(live, dir);
+                    }
+                    SwingUtilities.invokeLater(() -> {
+                        if (current == live) {
+                            if (!String.valueOf(live.authToken).contentEquals(
+                                    java.nio.CharBuffer.wrap(authField.getPassword()))) {
+                                withLoading(() -> authField.setText(live.authToken));
+                            }
+                            refreshTokenNote();
+                        }
+                    });
                 }
                 boolean held = needsToken && !blank(request.authToken);
                 // the Auth tab's credential is a secret too (SecretHosts)
                 SecretHosts.Saved saved = !held ? SecretHosts.Saved.NONE
                         : SecretHosts.onlyReferences(request.authToken) ? SecretHosts.Saved.NONE
-                        : SecretHosts.Saved.HERE;
+                        : slotHasIt ? SecretHosts.Saved.HERE : SecretHosts.Saved.TYPED;
                 if (refused == null && needsToken && !held) {
                     // Nothing typed and nothing in this workspace's slot. Is
                     // there one an older release kept under the bare id? A
@@ -2198,7 +2272,8 @@ public final class ApiClientTopComponent extends TopComponent {
                     if (olderTokenWaits(dir, request.id)) {
                         saved = SecretHosts.Saved.OLDER;
                     } else {
-                        refused = credentialRefusal(request);
+                        refused = notGiven(live, dir) ? Bundle.ApiClientTopComponent_tokenNotGiven()
+                                : credentialRefusal(request);
                     }
                 }
                 java.util.List<String> named =
@@ -2208,7 +2283,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 }
                 boolean takenOver = refused == null && (!named.isEmpty() || saved != SecretHosts.Saved.NONE)
                         && org.nmox.studio.apiclient.api.SecretLedger.takenOver(dir, fileIds);
-                SecretHosts hosts = new SecretHosts(snapshot, request, named, saved, takenOver);
+                SecretHosts hosts = new SecretHosts(snapshot, request, named, saved, home, takenOver);
                 if (refused == null && !named.isEmpty()) {
                     // a value typed or imported a moment ago is still on its
                     // way to the keychain on its lane: wait for it
@@ -2232,7 +2307,7 @@ public final class ApiClientTopComponent extends TopComponent {
                         named = org.nmox.studio.apiclient.api.SecretVariables.named(request, snapshot.secrets());
                         hosts = new SecretHosts(snapshot, request, named,
                                 SecretHosts.onlyReferences(request.authToken) ? SecretHosts.Saved.NONE
-                                        : SecretHosts.Saved.HERE, takenOver);
+                                        : SecretHosts.Saved.HERE, null, takenOver);
                         if (!named.isEmpty()) {
                             awaitKeychain();
                         }
@@ -2559,7 +2634,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 withLoading(() -> authField.setText(r.authToken));
             }
         });
-        refreshOlderNote();
+        refreshTokenNote();
     }
 
     /**
@@ -2577,6 +2652,116 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     private final java.util.Set<Request> hydratedAuth
             = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /**
+     * The token this folder's own keychain slot holds for a request, or is
+     * about to hold (its write is on the save lane): never blank. In memory
+     * only, like the model's own copy.
+     *
+     * <p>THE difference between a field somebody emptied and a look-up that
+     * found nothing. A save used to push the token of every request that
+     * had been looked up, and an empty one is a delete: a review had a
+     * keychain answer nothing once (locked, or its prompt denied), and the
+     * next ordinary save deleted the token that was there. Now an empty
+     * token is pushed only over one that is in this map, which means it was
+     * on this screen, and only a person can have taken it off.
+     */
+    private final Map<Request, String> keptTokens = new java.util.concurrent.ConcurrentHashMap<>();
+    /** EDT-confined: for each token typed or brought in this session, where its request went at that moment. */
+    private final Map<Request, Home> homes = new java.util.HashMap<>();
+
+    /** @param origin null when the request's URL did not resolve */
+    private record Home(String token, String origin) {
+
+        /** Never the token. */
+        @Override
+        public String toString() {
+            return "Home[" + origin + "]";
+        }
+    }
+
+    /** EDT. The person typed these requests' tokens just now, or they arrived in an import. */
+    private void noteHomes(java.util.List<Request> requests) {
+        for (Request r : requests) {
+            if (!blank(r.authToken)) {
+                homes.put(r, new Home(r.authToken, originNow(r)));
+            }
+        }
+    }
+
+    private String originNow(Request r) {
+        return SecretHosts.originNow(org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(
+                boundDir(), workspace.active()), r);
+    }
+
+    /** EDT. The home of the token the request holds: noted as it was typed, else where the request goes now. */
+    private String homeOf(Request r) {
+        Home noted = homes.get(r);
+        return noted != null && noted.token().equals(r.authToken) ? noted.origin() : originNow(r);
+    }
+
+    /** One change to a request's keychain slot. @param token {@code ""}: the person emptied the field */
+    private record TokenPush(Request request, String id, String token, String home) {
+
+        /** Never the token. */
+        @Override
+        public String toString() {
+            return "TokenPush[" + id + (token.isEmpty() ? ", cleared" : "") + "]";
+        }
+    }
+
+    /**
+     * EDT. What the keychain owes this request, or null for nothing. The
+     * caller puts it on the save lane: every token goes there in the order
+     * the person made the changes.
+     */
+    private TokenPush tokenPush(Request r) {
+        String now = r.authToken == null ? "" : r.authToken;
+        String kept = keptTokens.get(r);
+        if (now.isEmpty()) {
+            return keptTokens.remove(r) == null ? null : new TokenPush(r, r.id, "", null);
+        }
+        if (now.equals(kept)) {
+            return null;
+        }
+        keptTokens.put(r, now);
+        return new TokenPush(r, r.id, now, homeOf(r));
+    }
+
+    /** Save lane. */
+    private void push(File dir, TokenPush push) {
+        if (push.token().isEmpty()) {
+            org.nmox.studio.apiclient.api.SavedTokens.clear(dir, List.of(push.id()));
+            return;
+        }
+        org.nmox.studio.apiclient.api.SavedTokens.Result how = org.nmox.studio.apiclient.api.SavedTokens.Result.NOT_KEPT;
+        try {
+            how = org.nmox.studio.apiclient.api.SavedTokens.store(dir, push.id(), push.token(), push.home());
+        } catch (RuntimeException ex) {
+            // the class only: a message could quote what it was storing. The file is still written
+            java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName()).log(
+                    java.util.logging.Level.WARNING, "the keychain did not take a request''s token: {0}",
+                    ex.getClass().getName());
+        }
+        if (how != org.nmox.studio.apiclient.api.SavedTokens.Result.SAVED) {
+            // it is not there: the next save or send tries again, and
+            // emptying the field meanwhile takes nothing out of the slot
+            keptTokens.remove(push.request(), push.token());
+        }
+    }
+
+    /**
+     * Off the EDT. The keychain gave nothing for this request, and the
+     * ledger says this folder's slot holds a token for it: locked, or its
+     * prompt was denied. Not when the person emptied the field: that is on
+     * its way to the ledger.
+     */
+    private boolean notGiven(Request r, File dir) {
+        return !keptTokens.containsKey(r) && !emptied.contains(r)
+                && org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, r.id).saved();
+    }
+
+    /** The requests whose token the person took out of the field and has not typed again. */
+    private final java.util.Set<Request> emptied = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** One look-up at a time: a second one waits for the first one's answer. Never taken on the EDT. */
     private final Object hydrating = new Object();
 
@@ -2630,6 +2815,7 @@ public final class ApiClientTopComponent extends TopComponent {
                     // typed, or cleared, while the keychain was being asked: that is the truth
                     if (!tok.isEmpty() && !hydratedAuth.contains(r)) {
                         r.authToken = tok;
+                        keptTokens.put(r, tok); // after the model has it: a token here and none there means emptied
                     }
                 }
                 hydratedAuth.add(r);
@@ -2658,9 +2844,10 @@ public final class ApiClientTopComponent extends TopComponent {
             SwingUtilities.invokeAndWait(() -> {
                 if (live.authToken == null || live.authToken.isBlank()) {
                     live.authToken = old;
+                    keptTokens.put(live, old);
                     if (current == live) {
                         withLoading(() -> authField.setText(old));
-                        showOlderNote(false);
+                        showTokenNote(null);
                     }
                 }
             });
@@ -2670,16 +2857,12 @@ public final class ApiClientTopComponent extends TopComponent {
         } catch (java.lang.reflect.InvocationTargetException broken) {
             return "";
         }
-        // a save asked for before the request had its token pushes "no
-        // token", which empties the copy: let those finish, and put it back
-        SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
-        if (old.equals(live.authToken) && !org.nmox.studio.apiclient.api.ApiSecrets.holdsToken(dir, live.id)) {
-            org.nmox.studio.apiclient.api.ApiSecrets.saveToken(dir, live.id, old);
-        }
         if (org.nmox.studio.apiclient.api.ApiSecrets.holdsToken(dir, live.id)) {
             // the copy is really there (a keychain can drop a save): from
             // now on this workspace's own slot is the request's token
-            org.nmox.studio.apiclient.api.SecretLedger.settleOlder(dir, List.of(live.id));
+            org.nmox.studio.apiclient.api.SecretLedger.settle(dir, List.of(live.id));
+        } else {
+            keptTokens.remove(live, old);
         }
         return old;
     }
@@ -2696,41 +2879,52 @@ public final class ApiClientTopComponent extends TopComponent {
                 && org.nmox.studio.apiclient.api.ApiSecrets.holdsOlderToken(requestId);
     }
 
-    /** The line under the Auth field: a token an older release saved will be used for this request. */
-    private final JLabel olderNote = new JLabel(Bundle.ApiClientTopComponent_olderTokenNote());
+    /** The line under the Auth field, for an empty field over a token that exists. */
+    private final JLabel tokenNote = new JLabel(Bundle.ApiClientTopComponent_olderTokenNote());
 
     /**
-     * EDT. After an upgrade the Auth field of a request whose token is
-     * still under the older release's slot is EMPTY: this workspace's slot
-     * holds nothing and the older one is not read before a yes. A review
-     * measured what that looked like (a token gone) and what people did
-     * (pasted it again). So the field says, in a line under it, that one
-     * will be used. Whether one is there is asked off the EDT, as a yes or
-     * a no.
+     * EDT. An empty Auth field says "no token", and twice that is not so.
+     * After an upgrade the token is still under the older release's slot,
+     * which is not read before a yes; a review measured what that looked
+     * like (a token gone) and what people did (pasted it again). And a
+     * keychain that is locked, or whose prompt was denied, gives nothing for
+     * a token this folder has. The line under the field says which. Whether
+     * one is there is asked off the EDT, as a yes or a no.
      */
-    private void refreshOlderNote() {
+    private void refreshTokenNote() {
         Request r = current;
-        boolean could = r != null && blank(r.authToken)
-                && (r.authType == AuthType.BEARER || r.authType == AuthType.BASIC);
-        if (!could) {
-            showOlderNote(false);
+        if (r == null || !usesToken(r) || !blank(r.authToken)) {
+            showTokenNote(null);
             return;
         }
         File dir = boundDir();
         RP.post(() -> {
             // its own slot first (the same read the selection makes, once per request)
-            boolean waits = hydrateAuthNow(r, dir).isBlank() && olderTokenWaits(dir, r.id);
-            SwingUtilities.invokeLater(() -> showOlderNote(waits && current == r && blank(r.authToken)
-                    && (r.authType == AuthType.BEARER || r.authType == AuthType.BASIC)));
+            String note = !hydrateAuthNow(r, dir).isBlank() ? null
+                    : olderTokenWaits(dir, r.id) ? Bundle.ApiClientTopComponent_olderTokenNote()
+                    : notGiven(r, dir) ? Bundle.ApiClientTopComponent_tokenNotGivenNote() : null;
+            SwingUtilities.invokeLater(() -> {
+                if (current == r) {
+                    showTokenNote(usesToken(r) && blank(r.authToken) ? note : null);
+                }
+            });
         });
     }
 
-    private void showOlderNote(boolean show) {
-        olderNote.setVisible(show);
+    private static boolean usesToken(Request r) {
+        return r.authType == AuthType.BEARER || r.authType == AuthType.BASIC;
+    }
+
+    /** @param note the line's text, or null for none */
+    private void showTokenNote(String note) {
+        if (note != null) {
+            tokenNote.setText(note);
+        }
+        tokenNote.setVisible(note != null);
         // a screen reader hears it with the field it is about, without the
         // markup (the label's own accessible name is stripped by the platform)
         authField.getAccessibleContext().setAccessibleDescription(
-                show ? Bundle.ApiClientTopComponent_olderTokenNote().replaceAll("<[^>]+>", "") : null);
+                note == null ? null : note.replaceAll("<[^>]+>", ""));
     }
 
     /** EDT: every request id of a workspace, in file order. */
@@ -2934,17 +3128,29 @@ public final class ApiClientTopComponent extends TopComponent {
         // task, so the copy carries the real token.
         final Request source = r;
         File dir = boundDir();
+        // one typed a moment ago is stored first: the copy takes over what is known of THAT one
+        TokenPush push = workspaceReadOnly ? null : tokenPush(source);
+        if (push != null) {
+            SAVES.save(() -> push(dir, push));
+        }
         RP.post(() -> {
             hydrateAuthNow(source, dir);
-            if (source.authToken != null && !source.authToken.isEmpty()) {
-                copy.authToken = source.authToken;
-                org.nmox.studio.apiclient.api.ApiSecrets.saveToken(dir, copy.id, copy.authToken);
+            SwingUtilities.invokeLater(() -> {
+                String token = source.authToken == null ? "" : source.authToken;
+                if (!token.isEmpty() && blank(copy.authToken)) {
+                    copy.authToken = token;
+                }
+                if (token.isEmpty() || !token.equals(copy.authToken)) {
+                    return; // none to copy, or another one was typed into the copy meanwhile
+                }
                 hydratedAuth.add(copy);
-                // the same token under a second id: where it has been goes
-                // with it, so the copy is not asked about where the
-                // original already goes, and IS asked when it is re-aimed
-                org.nmox.studio.apiclient.api.SecretLedger.copyToken(dir, source.id, copy.id);
-            }
+                keptTokens.put(copy, token);
+                SAVES.save(() -> org.nmox.studio.apiclient.api.SavedTokens.copy(dir, source.id, copy.id, token));
+                if (current == copy) {
+                    withLoading(() -> authField.setText(token));
+                    refreshTokenNote();
+                }
+            });
         });
         rebuildTree();
         current = copy;
@@ -3026,8 +3232,8 @@ public final class ApiClientTopComponent extends TopComponent {
             return;
         }
         if (!forget.isEmpty()) {
-            RP.post(() -> forget.forEach(
-                    id -> org.nmox.studio.apiclient.api.ApiSecrets.deleteToken(forgetIn, id)));
+            // on the save lane, behind any store of the same token still on its way
+            SAVES.save(() -> org.nmox.studio.apiclient.api.SavedTokens.clear(forgetIn, forget));
         }
         rebuildTree();
         touch();
@@ -3409,6 +3615,9 @@ public final class ApiClientTopComponent extends TopComponent {
             clearResponse();
             // hydration state belongs to the workspace whose ids it names
             hydratedAuth.clear();
+            keptTokens.clear();
+            homes.clear();
+            emptied.clear();
             if (!workspaceReadOnly) {
                 selfWrites.noteSync(new File(dir, WorkspaceIO.FILENAME));
             }
@@ -3563,6 +3772,8 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         File dir = boundDir();
         boolean writable = !workspaceReadOnly;
+        Map<Request, String> arrivedFor = new java.util.HashMap<>();
+        carried.keySet().forEach(r -> arrivedFor.put(r, originNow(r)));
         RP.post(() -> {
             // It never REPLACES a token this machine holds. A review wrote
             // "authToken" into a shared file under an existing request id:
@@ -3573,16 +3784,23 @@ public final class ApiClientTopComponent extends TopComponent {
             // always was, with no history of its own (it is asked about, or
             // not, like any token that has been nowhere); where a token is
             // already saved, here or by an older release, it is dropped.
+            // A keychain that gives nothing (locked, denied) is not an empty
+            // slot: the ledger remembers that there was one.
             // Either way the person is told, and the file is rewritten
             // without it.
             Map<Request, String> adopted = new java.util.LinkedHashMap<>();
             java.util.List<String> notUsed = new java.util.ArrayList<>();
+            java.util.Set<Request> stored = new java.util.HashSet<>();
             carried.forEach((r, token) -> {
                 if (org.nmox.studio.apiclient.api.ApiSecrets.holdsToken(dir, r.id)
+                        || org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, r.id).saved()
                         || olderTokenWaits(dir, r.id)) {
                     notUsed.add(r.name);
                 } else {
-                    org.nmox.studio.apiclient.api.ApiSecrets.saveToken(dir, r.id, token);
+                    if (org.nmox.studio.apiclient.api.SavedTokens.store(dir, r.id, token, arrivedFor.get(r))
+                            == org.nmox.studio.apiclient.api.SavedTokens.Result.SAVED) {
+                        stored.add(r);
+                    }
                     adopted.put(r, token);
                 }
             });
@@ -3594,6 +3812,10 @@ public final class ApiClientTopComponent extends TopComponent {
                 adopted.forEach((r, token) -> {
                     if (r.authToken == null || r.authToken.isEmpty()) {
                         r.authToken = token;
+                        homes.put(r, new Home(token, arrivedFor.get(r)));
+                        if (stored.contains(r)) {
+                            keptTokens.put(r, token);
+                        }
                     }
                     // the in-memory value IS the truth now: no read needed
                     hydratedAuth.add(r);
@@ -3602,7 +3824,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 save(); // rewrites .nmoxapi.json without any authToken
                 if (current != null && authField != null) {
                     withLoading(() -> authField.setText(current.authToken));
-                    refreshOlderNote();
+                    refreshTokenNote();
                 }
                 String leaving = writable ? " " + Bundle.ApiClientTopComponent_fileTokenLeaving(WorkspaceIO.FILENAME) : "";
                 if (!notUsed.isEmpty()) {
@@ -3712,19 +3934,20 @@ public final class ApiClientTopComponent extends TopComponent {
         // save is what lets a pre-3.4 file's legacy rows move over before
         // the shared write drops them
         savePersonal();
-        // Snapshot id->token on the EDT (the model is EDT-confined), push
-        // to the keychain off-EDT on the same lane BEFORE the file write,
-        // so the secret is durable before the tokenless JSON lands.
-        java.util.List<String[]> secrets = new java.util.ArrayList<>();
+        // What the keychain owes this save is worked out on the EDT (the
+        // model is EDT-confined) and pushed off it, on the same lane BEFORE
+        // the file write, so the secret is durable before the tokenless JSON
+        // lands. Only a token that is another one than the slot holds, and
+        // an EMPTY one only where the person emptied the field (tokenPush).
+        java.util.List<TokenPush> pushes = new java.util.ArrayList<>();
+        java.util.List<String> held = new java.util.ArrayList<>();
         for (var c : workspace.collections) {
             for (Request r : c.requests) {
-                // only requests whose token this session actually loaded
-                // or edited — pushing a never-hydrated request would
-                // overwrite its keychain entry with "" (v1.201.0: with
-                // lazy hydration, most requests are never consulted)
-                if (hydratedAuth.contains(r)
-                        || (r.authToken != null && !r.authToken.isEmpty())) {
-                    secrets.add(new String[]{r.id, r.authToken == null ? "" : r.authToken});
+                TokenPush push = tokenPush(r);
+                if (push != null) {
+                    pushes.add(push);
+                } else if (keptTokens.containsKey(r)) {
+                    held.add(r.id);
                 }
             }
         }
@@ -3732,27 +3955,19 @@ public final class ApiClientTopComponent extends TopComponent {
         SAVES.save(() -> {
             Written how = Written.FAILED;
             try {
-                java.util.List<String> own = new java.util.ArrayList<>();
-                for (String[] s : secrets) {
-                    // this workspace folder's own slot for the request, never the bare id
-                    org.nmox.studio.apiclient.api.ApiSecrets.saveToken(target.getParentFile(), s[0], s[1]);
-                    if (!s[1].isEmpty()) {
-                        own.add(s[0]);
-                    }
-                }
+                pushes.forEach(push -> push(target.getParentFile(), push));
                 // a request with a token of its own here no longer looks at
                 // what an older release kept for its id: cleared later, it
-                // stays cleared. Only once the token is really in this
-                // folder's slot (a keychain can drop a save), which is asked
-                // as a yes or a no, once per request: after that this is one
-                // ledger read and nothing else
+                // stays cleared. For one that was read and not typed that is
+                // written down here, once, and only if it is really in this
+                // folder's slot
                 java.util.List<String> kept = new java.util.ArrayList<>();
-                for (String id : org.nmox.studio.apiclient.api.SecretLedger.unsettled(target.getParentFile(), own)) {
+                for (String id : org.nmox.studio.apiclient.api.SecretLedger.unsettled(target.getParentFile(), held)) {
                     if (org.nmox.studio.apiclient.api.ApiSecrets.holdsToken(target.getParentFile(), id)) {
                         kept.add(id);
                     }
                 }
-                org.nmox.studio.apiclient.api.SecretLedger.settleOlder(target.getParentFile(), kept);
+                org.nmox.studio.apiclient.api.SecretLedger.settle(target.getParentFile(), kept);
                 how = writeSnapshot(target, json);
                 if (how == Written.WRITTEN) {
                     // what this window wrote is this folder's project, unless

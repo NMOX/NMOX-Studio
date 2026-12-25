@@ -21,9 +21,9 @@ import org.nmox.studio.apiclient.model.ApiModel.Workspace;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.nmox.studio.apiclient.ui.SecretHostQuestionWindowTest.WHY_AFTER;
 import static org.nmox.studio.apiclient.ui.SecretHostQuestionWindowTest.WHY_BEFORE;
-import static org.nmox.studio.apiclient.ui.SecretHostQuestionWindowTest.YES_TOKEN;
 import static org.nmox.studio.apiclient.ui.SecretHostQuestionWindowTest.YES_WORKSPACE;
 import static org.nmox.studio.apiclient.ui.SecretHostQuestionWindowTest.YES_WORKSPACE_OLDER;
+import static org.nmox.studio.apiclient.ui.SecretHostQuestionWindowTest.yesPairs;
 import static org.nmox.studio.apiclient.ui.SecretWindowFixture.everythingUnder;
 import static org.nmox.studio.apiclient.ui.SecretWindowFixture.strip;
 import static org.nmox.studio.apiclient.ui.SecretWindowFixture.workspace;
@@ -161,7 +161,7 @@ class SecretTokenQuestionsWindowTest {
         assertThat(fx.asked).as("questions for 30 requests to one host").hasSize(1);
         SecretHosts.Ask ask = fx.asked.get(0);
         assertThat(ask.token()).as("been nowhere, not an older release's, and the yes is the workspace's")
-                .isEqualTo(new SecretHosts.Token(List.of(), false, true));
+                .isEqualTo(new SecretHosts.Token(List.of(), fx.host(), false));
         assertThat(SecretHosts.question(ask)).isEqualTo(
                 "This request would send a secret to " + fx.host()
                 + " in a way that has not been agreed to on this machine:\n\n"
@@ -215,7 +215,7 @@ class SecretTokenQuestionsWindowTest {
 
         assertThat(fx.asked).as("questions for 30 requests after an upgrade").hasSize(1);
         SecretHosts.Ask ask = fx.asked.get(0);
-        assertThat(ask.token()).isEqualTo(new SecretHosts.Token(List.of(), true, true));
+        assertThat(ask.token()).isEqualTo(new SecretHosts.Token(List.of(), null, true));
         assertThat(SecretHosts.question(ask)).as("the question says what is true of every one of them")
                 .contains("An earlier version of NMOX Studio saved a token or password under this request’s internal"
                         + " id, and it would be sent to " + fx.host() + ".")
@@ -247,10 +247,10 @@ class SecretTokenQuestionsWindowTest {
 
         send(window, "R1", "typed-here-123456"); // new first: the general question
         assertThat(fx.asked).hasSize(1);
-        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), false, true));
+        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), fx.host(), false));
         send(window, "R0", null); // then an older one, same host: its own question
         assertThat(fx.asked).as("new first, then an older token: 2 questions for the host").hasSize(2);
-        assertThat(fx.asked.get(1).token()).isEqualTo(new SecretHosts.Token(List.of(), true, true));
+        assertThat(fx.asked.get(1).token()).isEqualTo(new SecretHosts.Token(List.of(), null, true));
         send(window, "R3", null);
         send(window, "R2", "typed-here-123456");
         assertThat(fx.asked).as("and after that nothing on this host asks").hasSize(2);
@@ -301,16 +301,16 @@ class SecretTokenQuestionsWindowTest {
 
         send(pulled, "R0", null);
 
-        assertThat(fx.asked).as("Y is approved for tokens that have been nowhere; this one has been to X").hasSize(1);
+        assertThat(fx.asked).as("Y is approved for tokens typed for Y; this one was typed for X, and nobody said X's may go to Y").hasSize(1);
         SecretHosts.Ask ask = fx.asked.get(0);
         assertThat(ask.host()).isEqualTo(fx.otherHost());
-        assertThat(ask.token()).as("where it has been, and a yes would be this token's alone")
-                .isEqualTo(new SecretHosts.Token(List.of(fx.host()), false, false));
+        assertThat(ask.token()).as("where it has been")
+                .isEqualTo(new SecretHosts.Token(List.of(fx.host()), fx.host(), false));
         assertThat(SecretHosts.question(ask)).isEqualTo(
                 "This request would send a secret to " + fx.otherHost()
                 + " in a way that has not been agreed to on this machine:\n\n"
                 + "This request’s saved token or password has only been sent to " + fx.host() + ".\n\n"
-                + WHY_BEFORE + fx.otherHost() + WHY_AFTER + YES_TOKEN);
+                + WHY_BEFORE + fx.otherHost() + WHY_AFTER + YES_WORKSPACE + yesPairs(fx.host(), fx.otherHost()));
         assertThat(fx.otherSeen).as("service Y received nothing of A's").isEmpty();
         assertThat(strip(pulled)).isEqualTo("Not sent — you chose not to send this request’s saved token or"
                 + " password to " + fx.otherHost() + ".");
@@ -342,28 +342,32 @@ class SecretTokenQuestionsWindowTest {
         send(window, "R1", null);
 
         assertThat(fx.asked).hasSize(1);
-        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(fx.host()), false, false));
+        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(fx.host()), fx.host(), false));
         assertThat(fx.otherSeen).as("only request C's own send").hasSize(1);
     }
 
     @Test
-    @DisplayName("a yes for a token that HAS history is that token's alone: it approves no origin for the workspace")
-    void aYesForATokenWithHistoryIsThatTokensAlone() throws Exception {
-        bearerRequests(fx.host() + "/a", fx.otherHost() + "/c");
+    @DisplayName("a yes for a token that HAS history says what else it covers, and covers that: the folder's tokens of the first host, and a token typed for the second")
+    void aYesForATokenWithHistoryCoversWhatItSays() throws Exception {
+        bearerRequests(fx.host() + "/a", fx.otherHost() + "/c", fx.host() + "/d");
         ApiClientTopComponent window = fx.loaded(dir);
+        send(window, "R2", "token-d-123456");
         send(window, "R0", "token-a-123456");
+        assertThat(fx.asked).hasSize(1);
         Request a = named(window, "R0");
         fx.onEdt(window, () -> a.url = fx.otherHost() + "/moved-on-purpose");
         send(window, "R0", null); // yes: A may go to the other host
         assertThat(fx.asked).hasSize(2);
-        assertThat(fx.asked.get(1).token().workspace()).isFalse();
-        assertThat(SecretLedger.workspaceTokens(dir)).as("the workspace's list is what its own question approved")
-                .containsExactly(fx.host());
+        assertThat(SecretHosts.question(fx.asked.get(1))).endsWith(yesPairs(fx.host(), fx.otherHost()));
+        assertThat(SecretLedger.workspaceTokens(dir)).containsExactly(fx.host(), fx.otherHost());
 
-        send(window, "R1", "token-c-123456"); // a token that has been nowhere, to the other host
+        send(window, "R1", "token-c-123456"); // typed for the other host, which that yes approved
+        Request d = named(window, "R2");
+        fx.onEdt(window, () -> d.url = fx.otherHost() + "/moved-too");
+        send(window, "R2", null); // the first host's token follows
 
-        assertThat(fx.asked).as("it asks: nobody approved the other host for the workspace").hasSize(3);
-        assertThat(fx.asked.get(2).token()).isEqualTo(new SecretHosts.Token(List.of(), false, true));
+        assertThat(fx.asked).as("the question said both of these").hasSize(2);
+        assertThat(fx.otherSeen).hasSize(3);
     }
 
     // ---- an import ----
@@ -404,7 +408,7 @@ class SecretTokenQuestionsWindowTest {
         fx.send(window);
         assertThat(fx.asked).hasSize(1);
         assertThat(fx.asked.get(0).host()).isEqualTo(fx.otherHost());
-        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), false, true));
+        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(), fx.otherHost(), false));
         assertThat(fx.otherSeen).isEmpty();
 
         fx.save(window);
@@ -453,7 +457,7 @@ class SecretTokenQuestionsWindowTest {
         fx.answer = false;
         fx.send(window);
         assertThat(fx.asked).hasSize(1);
-        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(fx.host()), false, false));
+        assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(fx.host()), fx.host(), false));
         assertThat(fx.otherSeen).isEmpty();
     }
 }

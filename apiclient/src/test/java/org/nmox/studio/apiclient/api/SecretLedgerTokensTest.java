@@ -51,7 +51,7 @@ class SecretLedgerTokensTest {
     @Test
     @DisplayName("a yes is for the places named: they add up per origin, and one origin's places are not another's")
     void placesAddUpPerOrigin() {
-        SecretLedger.define(dir, "e", "k");
+        StoredSecrets.define(dir, "e", "k");
         assertThat(SecretLedger.places(dir, "e", "k")).isEmpty();
 
         SecretLedger.allow(dir, "e", "k", X, EnumSet.of(Place.CREDENTIAL));
@@ -84,10 +84,10 @@ class SecretLedgerTokensTest {
     @Test
     @DisplayName("places go with a rename and come back with a refused edit; a place code nobody knows is no place")
     void placesGoWithARename() throws Exception {
-        SecretLedger.define(dir, "e", "old");
+        StoredSecrets.define(dir, "e", "old");
         SecretLedger.allow(dir, "e", "old", X, EnumSet.of(Place.BODY, Place.URL));
 
-        SecretLedger.copy(dir, "e", "old", "new");
+        StoredSecrets.renamed(dir, "e", Map.of("old", "new"));
         assertThat(SecretLedger.places(dir, "e", "new").get(X)).containsExactlyInAnyOrder(Place.BODY, Place.URL);
 
         SecretLedger.restoreHosts(dir, "e", Map.of("new", Map.of(Y, EnumSet.of(Place.CREDENTIAL))));
@@ -108,17 +108,17 @@ class SecretLedgerTokensTest {
         assertThat(SecretLedger.tokens(dir, "r").workspace()).isEmpty();
         assertThat(SecretLedger.tokens(dir, "r").workspaceOlder()).isEmpty();
 
-        SecretLedger.allowWorkspaceTokens(dir, X, false);
+        SecretLedger.approveToken(dir, null, List.of(), X, false);
         assertThat(SecretLedger.tokens(dir, "r").workspace()).containsExactly(X);
         assertThat(SecretLedger.tokens(dir, "r").workspaceOlder()).as("not for a token that may be another project's")
                 .isEmpty();
 
-        SecretLedger.allowWorkspaceTokens(dir, Y, true);
+        SecretLedger.approveToken(dir, null, List.of(), Y, true);
         assertThat(SecretLedger.tokens(dir, "r").workspace()).containsExactly(X, Y);
         assertThat(SecretLedger.tokens(dir, "r").workspaceOlder()).containsExactly(Y);
         assertThat(SecretLedger.workspaceTokens(dir)).containsExactly(X, Y);
 
-        SecretLedger.allowWorkspaceTokens(dir, null, true);
+        SecretLedger.approveToken(dir, null, List.of(), null, true);
         assertThat(SecretLedger.workspaceTokens(dir)).as("no origin, nothing remembered").containsExactly(X, Y);
         assertThat(SecretLedger.tokens(otherDir, "r").workspace()).as("another folder is another workspace").isEmpty();
         assertThat(SecretLedger.tokens(dir, "r").been()).as("approving the workspace is not this token's history")
@@ -129,7 +129,7 @@ class SecretLedgerTokensTest {
     @DisplayName("the workspace's list is bounded: the newest 256 origins are kept")
     void theWorkspaceListIsBounded() {
         for (int i = 0; i < SecretLedger.MAX_WORKSPACE_HOSTS + 3; i++) {
-            SecretLedger.allowWorkspaceTokens(dir, "https://h" + i + ".example.com:443", i % 2 == 0);
+            SecretLedger.approveToken(dir, null, List.of(), "https://h" + i + ".example.com:443", i % 2 == 0);
         }
         Set<String> kept = SecretLedger.workspaceTokens(dir);
         assertThat(SecretLedger.MAX_WORKSPACE_HOSTS).isEqualTo(256);
@@ -162,7 +162,7 @@ class SecretLedgerTokensTest {
         assertThat(SecretLedger.unsettled(dir, List.of("a", "b"))).containsExactly("a", "b");
         assertThat(SecretLedger.unsettled(dir, List.of())).isEmpty();
 
-        SecretLedger.settleOlder(dir, List.of("a"));
+        SecretLedger.settle(dir, List.of("a"));
 
         assertThat(SecretLedger.tokens(dir, "a").olderSettled()).isTrue();
         assertThat(SecretLedger.tokens(dir, "b").olderSettled()).isFalse();
@@ -175,11 +175,11 @@ class SecretLedgerTokensTest {
 
         // one write, and none when nothing changes
         String once = PersonalState.read(dir, SecretLedger.STUDIO);
-        SecretLedger.settleOlder(dir, List.of("a"));
-        SecretLedger.settleOlder(dir, List.of());
+        SecretLedger.settle(dir, List.of("a"));
+        SecretLedger.settle(dir, List.of());
         java.util.ArrayList<String> withNull = new java.util.ArrayList<>();
         withNull.add(null);
-        SecretLedger.settleOlder(dir, withNull);
+        SecretLedger.settle(dir, withNull);
         assertThat(PersonalState.read(dir, SecretLedger.STUDIO)).isEqualTo(once);
         assertThat(SecretLedger.unsettled(dir, withNull)).isEmpty();
     }
@@ -219,17 +219,30 @@ class SecretLedgerTokensTest {
     }
 
     @Test
-    @DisplayName("X14: the known ids are bounded at 2,000, newest kept")
+    @DisplayName("X14: the known ids are bounded at 500, newest kept, and one file's first 500 stand for it: a file does not choose how many are kept")
     void theKnownIdsAreBounded() {
         List<String> ids = new ArrayList<>();
-        for (int i = 0; i < SecretLedger.MAX_NAMES + 5; i++) {
+        for (int i = 0; i < SecretLedger.MAX_FILE_IDS; i++) {
             ids.add("id" + i);
         }
         SecretLedger.knownIds(dir, ids);
+        SecretLedger.knownIds(dir, List.of("n0", "n1", "n2", "n3", "n4"));
 
         assertThat(SecretLedger.takenOver(dir, List.of("id0", "id4"))).as("the oldest five fell off").isTrue();
         assertThat(SecretLedger.takenOver(dir, List.of("id5"))).isFalse();
-        assertThat(SecretLedger.takenOver(dir, List.of("id" + (SecretLedger.MAX_NAMES + 4)))).isFalse();
+        assertThat(SecretLedger.takenOver(dir, List.of("n4"))).isFalse();
+
+        // one file with more than that: the first ones, and the same file is the same project, without a write each time
+        List<String> many = new ArrayList<>();
+        for (int i = 0; i < 5 * SecretLedger.MAX_FILE_IDS; i++) {
+            many.add("m" + i);
+        }
+        SecretLedger.knownIds(dir, many);
+        assertThat(SecretLedger.takenOver(dir, many)).isFalse();
+        assertThat(SecretLedger.takenOver(dir, List.of("m" + SecretLedger.MAX_FILE_IDS))).isTrue();
+        String known = PersonalState.read(dir, SecretLedger.STUDIO);
+        assertThat(SecretLedger.sameProject(dir, many)).isTrue();
+        assertThat(PersonalState.read(dir, SecretLedger.STUDIO)).as("no write").isEqualTo(known);
     }
 
     @Test
@@ -257,7 +270,7 @@ class SecretLedgerTokensTest {
         assertThat(now.getJSONObject("requests").length()).isEqualTo(SecretLedger.MAX_NAMES);
 
         // settling and copying are bounded by the same rule
-        SecretLedger.settleOlder(dir, List.of("settled-new"));
+        SecretLedger.settle(dir, List.of("settled-new"));
         SecretLedger.copyToken(dir, "r0", "r0-copy");
         now = new org.json.JSONObject(PersonalState.read(dir, SecretLedger.STUDIO));
         assertThat(now.getJSONObject("requests").length()).isEqualTo(SecretLedger.MAX_NAMES);
@@ -270,19 +283,107 @@ class SecretLedgerTokensTest {
     @DisplayName("past the bound, entries that have been nowhere go first: two thousand tokens a file brought cannot make this machine forget where a token has been")
     void historyOutlivesEntriesThatHaveBeenNowhere() throws Exception {
         SecretLedger.allowToken(dir, "mine", X); // the oldest entry there is
-        SecretLedger.allowWorkspaceTokens(dir, Y, false);
+        SecretLedger.approveToken(dir, null, List.of(), Y, false);
         List<String> planted = new ArrayList<>();
         for (int i = 0; i < SecretLedger.MAX_NAMES + 5; i++) {
             planted.add("planted" + i);
         }
 
-        SecretLedger.settleOlder(dir, planted); // what a save does once the file's tokens were adopted
+        SecretLedger.settle(dir, planted); // what a save does once the file's tokens were adopted
 
         org.json.JSONObject now = new org.json.JSONObject(PersonalState.read(dir, SecretLedger.STUDIO));
-        assertThat(now.getJSONObject("requests").length()).as("still bounded").isEqualTo(SecretLedger.MAX_NAMES);
+        assertThat(now.getJSONObject("requests").length()).as("still bounded, and what a file adds by itself has a bound of its own")
+                .isEqualTo(SecretLedger.MAX_UNTRAVELLED + 1);
         assertThat(SecretLedger.tokens(dir, "mine").been())
                 .as("forgotten, it would go unasked to %s, which the workspace approved for others", Y)
                 .containsExactly(X);
         assertThat(SecretLedger.tokens(dir, "planted0").olderSettled()).as("the oldest of the others went").isFalse();
+    }
+
+    // ---- the rule: each way a token may go unasked, alone ----
+
+    @Test
+    @DisplayName("its own history, alone: where THIS token has been, whatever the workspace approved")
+    void itsOwnHistoryAlone() {
+        SecretLedger.allowToken(dir, "r", X);
+        SecretLedger.Tokens known = SecretLedger.tokens(dir, "r");
+        assertThat(known.workspace()).isEmpty();
+        assertThat(known.mayGo(X)).isTrue();
+        assertThat(known.mayGo(Y)).isFalse();
+        assertThat(SecretLedger.tokens(dir, "another").mayGo(X)).isFalse();
+    }
+
+    @Test
+    @DisplayName("its home, alone: only when the workspace approved that origin, and an approved origin only when it is its home")
+    void itsHomeAlone() {
+        SecretLedger.tokenStored(dir, "r", X);
+        assertThat(SecretLedger.tokens(dir, "r").home()).isEqualTo(X);
+        assertThat(SecretLedger.tokens(dir, "r").mayGo(X)).as("nobody approved it").isFalse();
+
+        SecretLedger.approveToken(dir, "other", List.of(), Y, false);
+        assertThat(SecretLedger.tokens(dir, "r").mayGo(Y)).as("approved, and not this token's home").isFalse();
+        SecretLedger.approveToken(dir, "other", List.of(), X, false);
+        assertThat(SecretLedger.tokens(dir, "r").mayGo(X)).as("both").isTrue();
+        assertThat(SecretLedger.tokens(dir, "r").been()).isEmpty();
+        assertThat(SecretLedger.tokens(dir, "no-home").mayGo(X)).as("a home nobody knows matches nothing").isFalse();
+    }
+
+    @Test
+    @DisplayName("a pair from its home, alone; one direction only, and from no place the token does not belong to")
+    void aPairFromItsHomeAlone() {
+        SecretLedger.tokenStored(dir, "at-x", X);
+        SecretLedger.tokenStored(dir, "at-y", Y);
+        SecretLedger.approveToken(dir, null, List.of(X), Y, false);
+
+        assertThat(SecretLedger.tokens(dir, "at-x").mayGo(Y)).isTrue();
+        assertThat(SecretLedger.tokens(dir, "at-y").mayGo(X)).as("Y to X was not what was asked").isFalse();
+        assertThat(SecretLedger.tokens(dir, "no-home").mayGo(Y)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a pair from its history, alone: a token with no known home that has been at X")
+    void aPairFromItsHistoryAlone() {
+        SecretLedger.allowToken(dir, "been-x", X);
+        SecretLedger.approveToken(dir, null, List.of(X), Y, false);
+
+        assertThat(SecretLedger.tokens(dir, "been-x").home()).isNull();
+        assertThat(SecretLedger.tokens(dir, "been-x").mayGo(Y)).isTrue();
+        assertThat(SecretLedger.tokens(dir, "been-x").mayGo("https://z.example.com:443")).isFalse();
+    }
+
+    @Test
+    @DisplayName("an older release's token before it is adopted: its own list, and neither the workspace's nor a pair")
+    void anOlderTokenHasItsOwnList() {
+        SecretLedger.approveToken(dir, null, List.of(X), Y, false);
+        assertThat(SecretLedger.tokens(dir, "r").olderMayGo(Y)).isFalse();
+        SecretLedger.approveToken(dir, null, List.of(), Y, true);
+        assertThat(SecretLedger.tokens(dir, "r").olderMayGo(Y)).isTrue();
+        assertThat(SecretLedger.tokens(dir, "r").olderMayGo(X)).isFalse();
+    }
+
+    @Test
+    @DisplayName("one yes is one write that says all of it: history, the origin, and a pair from each other place")
+    void oneYes() {
+        SecretLedger.approveToken(dir, "r", List.of(X, "https://z.example.com:443", Y), Y, false);
+        SecretLedger.Tokens known = SecretLedger.tokens(dir, "r");
+        assertThat(known.been()).containsExactly(Y);
+        assertThat(known.workspace()).containsExactly(Y);
+        assertThat(known.workspaceOlder()).isEmpty();
+        assertThat(known.pairs()).containsExactlyInAnyOrder(List.of(X, Y), List.of("https://z.example.com:443", Y));
+    }
+
+    @Test
+    @DisplayName("the pairs are bounded, newest kept: a forgotten one is asked about again")
+    void thePairsAreBounded() throws Exception {
+        org.json.JSONArray pairs = new org.json.JSONArray();
+        for (int i = 0; i < SecretLedger.MAX_PAIRS; i++) {
+            pairs.put(new org.json.JSONArray().put("https://h" + i + ".example.com:443").put(Y));
+        }
+        PersonalState.write(dir, SecretLedger.STUDIO, new org.json.JSONObject().put("tokens",
+                new org.json.JSONObject().put("pairs", pairs)).toString());
+        SecretLedger.approveToken(dir, null, List.of(X), Y, false);
+        Set<List<String>> kept = SecretLedger.tokens(dir, null).pairs();
+        assertThat(kept).hasSize(SecretLedger.MAX_PAIRS).contains(List.of(X, Y))
+                .doesNotContain(List.of("https://h0.example.com:443", Y));
     }
 }

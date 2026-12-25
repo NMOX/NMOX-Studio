@@ -81,13 +81,16 @@ class SecretHostQuestionWindowTest {
     /** What a yes is remembered for, by what was asked about. */
     static final String YES_SECRET = " A yes is remembered for each secret named above, for this host (this scheme,"
             + " name and port, whatever the path) and for the places named.";
-    static final String YES_TOKEN = " A yes is remembered for this request’s token at this host.";
-    static final String YES_WORKSPACE = " A yes is also remembered for this workspace: a saved token that has not"
-            + " been sent anywhere yet goes to this host without another question. One that has been sent somewhere"
-            + " else still asks.";
-    static final String YES_WORKSPACE_OLDER = " A yes is also remembered for this workspace: its saved tokens that"
-            + " have not been sent anywhere yet, those an earlier version saved included, go to this host without"
-            + " another question.";
+    static final String YES_WORKSPACE = " A yes is remembered for this token at this host, and for this folder: a"
+            + " saved token that is typed for a request to this host goes there without another question.";
+    static final String YES_WORKSPACE_OLDER = YES_WORKSPACE + " It also covers the tokens an earlier version saved"
+            + " for this folder’s requests, the first time each is sent.";
+
+    /** The last sentence when the token belongs to other places: what a yes says about the folder's tokens of those. */
+    static String yesPairs(String from, String to) {
+        return " The saved tokens of this folder that were typed for " + from + ", or have been sent there, may then"
+                + " also go to " + to + " without another question.";
+    }
 
     /** One secret's line of a question: where else it has been, where it has been here, and what is new. */
     static SecretHosts.Line line(List<String> been, Set<Place> before, Place first, Place... more) {
@@ -478,7 +481,7 @@ class SecretHostQuestionWindowTest {
         SecretHosts.Ask ask = fx.asked.get(0);
         assertThat(ask.secrets()).isEmpty();
         assertThat(ask.token()).as("it has been nowhere, it is this workspace's own, and a yes is the workspace's")
-                .isEqualTo(new SecretHosts.Token(List.of(), false, true));
+                .isEqualTo(new SecretHosts.Token(List.of(), fx.host(), false));
         assertThat(SecretHosts.question(ask)).isEqualTo(
                 "This request would send a secret to " + fx.host()
                 + " in a way that has not been agreed to on this machine:\n\n"
@@ -507,11 +510,11 @@ class SecretHostQuestionWindowTest {
 
         assertThat(fx.asked).hasSize(1);
         assertThat(fx.asked.get(0).host()).isEqualTo(fx.otherHost());
-        assertThat(fx.asked.get(0).token()).as("it HAS been somewhere: a yes is this token's alone")
-                .isEqualTo(new SecretHosts.Token(List.of(fx.host()), false, false));
+        assertThat(fx.asked.get(0).token()).as("it HAS been somewhere, and the question says where")
+                .isEqualTo(new SecretHosts.Token(List.of(fx.host()), fx.host(), false));
         assertThat(SecretHosts.question(fx.asked.get(0))).contains(
                 "This request’s saved token or password has only been sent to " + fx.host() + ".\n\n"
-                + WHY_BEFORE).endsWith(WHY_AFTER + YES_TOKEN);
+                + WHY_BEFORE).endsWith(WHY_AFTER + YES_WORKSPACE + yesPairs(fx.host(), fx.otherHost()));
         assertThat(fx.otherSeen).as("the other host received NOTHING").isEmpty();
         assertThat(strip(window)).isEqualTo("Not sent — you chose not to send this request’s saved token or password to "
                 + fx.otherHost() + ".");
@@ -588,7 +591,7 @@ class SecretHostQuestionWindowTest {
             assertThat(fx.asked).as("questions asked").hasSize(1);
             assertThat(fx.asked.get(0).host()).isEqualTo(fx.otherHost());
             assertThat(fx.asked.get(0).token()).as("an older release's, been nowhere from here")
-                    .isEqualTo(new SecretHosts.Token(List.of(), true, true));
+                    .isEqualTo(new SecretHosts.Token(List.of(), null, true));
             assertThat(SecretHosts.question(fx.asked.get(0))).isEqualTo(
                     "This request would send a secret to " + fx.otherHost()
                     + " in a way that has not been agreed to on this machine:\n\n"
