@@ -67,4 +67,13 @@ class PlainTextTest {
         org.assertj.core.api.Assertions.assertThat(PlainText.words("plain")).isEqualTo("plain");
         org.assertj.core.api.Assertions.assertThat(PlainText.words(null)).isEmpty();
     }
+
+    @Test
+    @DisplayName("a name's unseen characters are replaced by one that is seen, and every other is kept")
+    void visible() {
+        assertThat(PlainText.visible("x\u202Ecod\u2066\u200B\n\t\u2028")).isEqualTo("x\uFFFDcod\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD");
+        assertThat(PlainText.visible("caf\u00E9 \u05E9\u05DC\u05D5\u05DD \uD83D\uDE00 <b>")).isEqualTo("caf\u00E9 \u05E9\u05DC\u05D5\u05DD \uD83D\uDE00 <b>");
+        assertThat(PlainText.visible("half \uD83D")).isEqualTo("half \uFFFD");
+        assertThat(PlainText.visible(null)).isEmpty();
+    }
 }

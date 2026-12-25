@@ -55,10 +55,22 @@ final class FoldersAbove {
     private static final String[] SCRIPTS = {".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"};
 
     /**
+     * What a version manager looks upward for. Its shim can stand in front
+     * of ANY tool, one whose own search is known exactly included. Before
+     * {@link #NAMES}, which is made from it.
+     */
+    static final List<String> CHOOSES_A_VERSION = List.of(".tool-versions", "mise.toml", ".mise.toml", "mise.local.toml",
+            ".mise.local.toml", ".mise/config.toml", "mise/config.toml", ".config/mise.toml", ".config/mise/config.toml",
+            ".prototools",
+            ".perl-version", ".ruby-version", ".python-version", ".node-version", ".java-version", ".go-version", ".php-version");
+
+    /**
      * The names, each with what takes something from it and how that is
      * known. MEASURED: the tool ran, or read, the folder above's on a Mac
      * with nothing of the kind in the project. READ: the tool's
-     * documentation or source says it looks upward.
+     * documentation or source says it looks upward. BELIEVED: known of the
+     * tool, and neither run nor looked up here; a name too many costs one
+     * question.
      *
      * <p>The population is what the IDE starts itself: the devices, Run,
      * Build and Test, the focused test, the language servers that run what
@@ -67,10 +79,10 @@ final class FoldersAbove {
      * <li>looked for in the starting folder only. Measured: {@code
      * Makefile}, {@code mix.exs}, {@code .formatter.exs}, {@code shard.yml},
      * {@code bunfig.toml}, {@code php.ini}. Read: {@code composer.json},
-     * {@code vite.config.*}, {@code webpack.config.*},
+     * {@code webpack.config.*},
      * {@code playwright.config.*}, {@code build.sbt},
      * {@code rebar.config};</li>
-     * <li>found above and able to name no program: {@code tsconfig.json},
+     * <li>found above and able to name no program:
      * {@code .editorconfig}, {@code biome.json}, {@code rustfmt.toml},
      * {@code Move.toml}, {@code Clarinet.toml}.</li>
      * </ul>
@@ -118,6 +130,25 @@ final class FoldersAbove {
         put(m, "READ: Mocha looks upward, and its require key names programs", ".mocharc.js", ".mocharc.cjs",
                 ".mocharc.mjs", ".mocharc.yaml", ".mocharc.yml", ".mocharc.json", ".mocharc.jsonc");
         put(m, "READ: Hardhat and its language server look upward for it and run it", family("hardhat.config", SCRIPTS));
+        put(m, "MEASURED: bun runs the file its paths name in place of a package, ts-node the program its require names",
+                "tsconfig.json", "jsconfig.json");
+        put(m, "BELIEVED: next looks upward for it and runs it", family("next.config", SCRIPTS));
+        put(m, "BELIEVED: Vitest looks upward for either and runs it", family("vitest.config", SCRIPTS));
+        put(m, "BELIEVED: the same search", family("vite.config", SCRIPTS));
+        put(m, "BELIEVED: Svelte's language server looks upward for it and runs it", "svelte.config.js", "svelte.config.cjs",
+                "svelte.config.mjs");
+        put(m, "BELIEVED: GraphQL's language server looks upward; it can be a program or name a loader",
+                family("graphql.config", SCRIPTS));
+        put(m, "BELIEVED: the same search", family("graphql.config", ".json", ".yaml", ".yml", ".toml"));
+        put(m, "BELIEVED: the same search", rc(".graphqlrc"));
+        put(m, "BELIEVED: the same search", ".graphqlrc.toml");
+        put(m, "BELIEVED: Nuxt takes the one of the workspace around it, and it can name modules", ".nuxtrc");
+        put(m, "BELIEVED: Parcel looks upward, and it names plugins", ".parcelrc");
+        put(m, "BELIEVED: Solhint looks upward; it can be a program and names plugins", rc(".solhintrc"));
+        put(m, "BELIEVED: the same search", ".solhint.json", "solhint.config.js");
+        put(m, "BELIEVED: netlify looks upward for the site, whose build command it runs", "netlify.toml");
+        put(m, "BELIEVED: ReScript looks upward for the workspace, and it can name a program to pass the code through",
+                "rescript.json", "bsconfig.json");
         put(m, "MEASURED with deno.json: deno task runs the tasks of the nearest one; it names lint plugins", "deno.json", "deno.jsonc");
         // Rust
         put(m, "MEASURED with config.toml: names a program to run in place of the compiler", ".cargo/config.toml", ".cargo/config");
@@ -139,7 +170,7 @@ final class FoldersAbove {
         put(m, "READ: imported into a solution's build", "Directory.Solution.props", "Directory.Solution.targets");
         put(m, "MEASURED: chooses the SDK that is run", "global.json");
         put(m, "MEASURED: names where packages come from, and packages bring build steps", "nuget.config");
-        put(m, "MEASURED: names the tools dotnet runs", ".config/dotnet-tools.json");
+        put(m, "MEASURED: names the tools dotnet runs", ".config/dotnet-tools.json", "dotnet-tools.json");
         // Python
         put(m, "MEASURED: makes the folder pytest's root, whose conftest.py is run, and names plugins",
                 "pyproject.toml", "pytest.ini");
@@ -157,6 +188,9 @@ final class FoldersAbove {
         // the rest, by the tool that looks
         put(m, "READ: zig build looks upward for it and runs it", "build.zig");
         put(m, "READ: dune takes the outermost one as its root and runs the rules beneath", "dune-workspace", "dune-project");
+        put(m, "BELIEVED: a folder with one is an opam switch, and the programs in it are run", "_opam");
+        put(m, "BELIEVED: Haskell's language server looks upward for it, and it names a program to run", "hie.yaml");
+        put(m, "BELIEVED: fpm looks upward for the package it builds and runs", "fpm.toml");
         put(m, "READ: Stack and Cabal look upward for it; it names packages, whose Setup.hs is run", "stack.yaml", "cabal.project");
         put(m, "MEASURED: gleam builds the nearest one", "gleam.toml");
         put(m, "MEASURED: read by nim in every folder up to the root; config.nims is a program, nim.cfg names the C compiler",
@@ -168,8 +202,12 @@ final class FoldersAbove {
         put(m, "MEASURED: scarb builds the nearest one, with the macro plugins it names", "Scarb.toml");
         put(m, "READ: anchor looks upward for it, and its scripts are commands", "Anchor.toml");
         // version managers stand in front of any of the tools above
-        put(m, "READ: asdf and mise look upward for the version to run, and it can be a path or a command", ".tool-versions",
-                "mise.toml", ".mise.toml");
+        put(m, "READ: asdf and mise look upward for the version to run, and it can be a path or a command",
+                CHOOSES_A_VERSION.subList(0, 9).toArray(String[]::new));
+        put(m, "BELIEVED: proto looks upward, and it names plugins", CHOOSES_A_VERSION.get(9));
+        put(m, "MEASURED with .perl-version: plenv ran the perl of a folder it names by a path out of plenv's own;"
+                + " BELIEVED of the same program under other names (rbenv, pyenv, nodenv, jenv, goenv, phpenv)",
+                CHOOSES_A_VERSION.subList(10, CHOOSES_A_VERSION.size()).toArray(String[]::new));
         return Collections.unmodifiableMap(m);
     }
 
@@ -197,12 +235,42 @@ final class FoldersAbove {
     /** Stands for "something here could not be looked at": doubt is asked about, like a name. */
     static final String UNREADABLE = "?";
 
-    /** What of {@link #NAMES} lies directly in {@code folder}, in the table's order. */
+    /** The most entries of one folder that are read; a folder with more is one that could not be looked at. */
+    static final int ENTRIES = 50_000;
+
+    /**
+     * What of {@link #NAMES} lies directly in {@code folder}, in the table's
+     * order. In any letter case: a disk can tell {@code Rakefile} from
+     * {@code rakefile}, and rake, Grunt and NuGet each take more than one
+     * spelling (measured on such a disk).
+     */
     static List<String> present(File folder) {
         List<String> found = new ArrayList<>();
         boolean doubt = false;
         Path at = folder.toPath();
+        Set<String> entries = new java.util.HashSet<>();
+        boolean all = false; // every entry was read, so a name that is not among them is not there
+        try (java.nio.file.DirectoryStream<Path> list = Files.newDirectoryStream(at)) {
+            int read = 0;
+            for (Path entry : list) {
+                if (++read > ENTRIES) {
+                    doubt = true;
+                    break;
+                }
+                entries.add(entry.getFileName().toString().toLowerCase(Locale.ROOT));
+            }
+            all = !doubt;
+        } catch (java.io.IOException | java.nio.file.DirectoryIteratorException | SecurityException notListed) {
+            // each name is looked for by itself below, which says what could not be looked at
+        }
         for (String name : NAMES.keySet()) {
+            if (entries.contains(name.toLowerCase(Locale.ROOT))) {
+                found.add(name);
+                continue;
+            }
+            if (all && name.indexOf('/') < 0) {
+                continue;
+            }
             Path file = at.resolve(name);
             // the entry itself: a link that leads nowhere today leads somewhere tomorrow
             if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
@@ -222,10 +290,26 @@ final class FoldersAbove {
      * hold something a tool would take and that nobody was asked about,
      * nearest first; each with everything of the kind that lies in it.
      * Nothing is remembered here: every start looks at the disk again.
+     *
+     * <p>Then the same for the folders above {@code opened}, the name the
+     * project was opened by, where a link in it leads elsewhere. A tool that
+     * is told that name walks up from it (measured: Stylelint's language
+     * server, handed the link as its root, ran the settings beside the
+     * link).
      */
-    static List<Above> of(File root) {
-        List<Above> out = new ArrayList<>();
+    static List<Above> of(File root, File opened) {
+        Set<File> dirs = new java.util.LinkedHashSet<>();
         for (File dir = root.getParentFile(); dir != null; dir = dir.getParentFile()) {
+            dirs.add(dir);
+        }
+        for (Path at = OwnFolders.written(opened).getParent(); at != null; at = at.getParent()) {
+            File real = GitWhere.real(at.toFile());
+            if (real != null && !real.toPath().startsWith(root.toPath())) {
+                dirs.add(real);
+            }
+        }
+        List<Above> out = new ArrayList<>();
+        for (File dir : dirs) {
             if (WorkspaceTrust.neverOffered(dir)) {
                 continue;
             }
@@ -277,6 +361,18 @@ final class FoldersAbove {
     static boolean allows(File real, Collection<String> names) {
         Set<String> allowed = ALLOWED.get(real.getPath());
         return allowed != null && names.stream().allMatch(name -> allowed.contains(name.toLowerCase(Locale.ROOT)));
+    }
+
+    /** Whether a version manager's file, or something that could not be looked at, is among what was not allowed. */
+    static boolean choosesAVersion(List<Above> notAllowed) {
+        for (Above above : notAllowed) {
+            for (String name : above.names()) {
+                if ((name.equals(UNREADABLE) || CHOOSES_A_VERSION.contains(name)) && !allows(above.folder(), List.of(name))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

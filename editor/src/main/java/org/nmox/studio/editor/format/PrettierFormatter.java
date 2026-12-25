@@ -119,6 +119,13 @@ public final class PrettierFormatter {
         if (binary == null) {
             return null;
         }
+        if (VERSION_CHOSEN_ABOVE.test(dir)) {
+            if (org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false).answer()
+                    != org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.NOT_YET) {
+                saySaveNotFormatted(settings);
+            }
+            return null;
+        }
         if (sources.stream().anyMatch(PrettierFormatter::loadsCode)) {
             File above = codeFromAbove(dir, ON_SAVE);
             if (above != null) {
@@ -137,9 +144,15 @@ public final class PrettierFormatter {
      * lies above the folder is not part of this: Prettier's own search is
      * known here exactly ({@link #settingsFolders}, {@link #codeFromAbove}),
      * so a {@code pom.xml} up there does not stop a save from formatting.
+     * What a version manager in front of it looks for is not Prettier's own
+     * search, and is asked about besides ({@link #VERSION_CHOSEN_ABOVE}).
      */
     private static final java.util.function.Predicate<File> SILENTLY =
             org.nmox.studio.rack.service.WorkspaceTrust::mayStartHere;
+
+    /** Whether a version manager's file above, which nobody was asked about, could choose the program a shim runs. */
+    private static final java.util.function.Predicate<File> VERSION_CHOSEN_ABOVE =
+            org.nmox.studio.rack.service.WorkspaceTrust::versionChosenAbove;
 
     /** Whether the person allowed what lies in a folder above a project (3.23.0): the files there, and not the folder. */
     private static final java.util.function.Predicate<File> ALLOWED_ABOVE =
@@ -256,7 +269,7 @@ public final class PrettierFormatter {
         // question names the files there and is not about the whole folder,
         // which a yes until then trusted with every clone in it. Code that
         // the settings load by name counts too: the gesture ran that unasked
-        if (SILENTLY.test(dir) && (sources.stream().anyMatch(AT_A_GESTURE.negate())
+        if (SILENTLY.test(dir) && (VERSION_CHOSEN_ABOVE.test(dir) || sources.stream().anyMatch(AT_A_GESTURE.negate())
                 || sources.stream().anyMatch(PrettierFormatter::loadsCode) && codeFromAbove(dir, AT_A_GESTURE) != null)
                 && !aboveAsk.test(dir)) {
             return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);

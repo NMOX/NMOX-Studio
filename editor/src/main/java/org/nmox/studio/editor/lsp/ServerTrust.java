@@ -297,7 +297,8 @@ final class ServerTrust {
                 || !SPOKEN.add(ABOVE + projectDir.getAbsolutePath())) {
             return true; // the question itself is on its way, or this was said
         }
-        String folder = org.nmox.studio.core.util.PlainText.oneLine(found.get(0).folder().getPath(), 160);
+        String folder = org.nmox.studio.core.util.PlainText.oneLine(
+                org.nmox.studio.core.util.PlainText.visible(found.get(0).folder().getPath()), 160);
         LOG.info(binary + " was not started: it looks in the folders above the project, and nobody was asked about "
                 + found.get(0).names() + " in " + folder);
         if (LanguageServerHealth.forgeRun()) {

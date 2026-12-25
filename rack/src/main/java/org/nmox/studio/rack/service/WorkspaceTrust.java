@@ -372,10 +372,27 @@ public final class WorkspaceTrust {
      * beneath the folders in question, {@code dir}'s first, and each is
      * named itself: a listener takes the folder it is handed for trusted
      * with all that is in it, and the folders above are not.
+     *
+     * <p>The yes counts when this returns. The telling is a worker's: it
+     * looks up where every trusted folder really is, and with some thousand
+     * of them, or one on a disk that does not answer, that held the event
+     * thread a button was pressed on.
      */
     public static void allowAbove(File dir, List<Above> shown) {
         FoldersAbove.allow(shown);
         forgetGitAnswers();
+        WAKE.post(() -> wakeBeneath(dir, shown));
+    }
+
+    private static final org.openide.util.RequestProcessor WAKE =
+            new org.openide.util.RequestProcessor("rack-trust-wake", 1);
+
+    /** Test hook: returns once everybody was told. */
+    static void awaitWakeForTest() {
+        WAKE.post(() -> { }).waitFinished();
+    }
+
+    private static void wakeBeneath(File dir, List<Above> shown) {
         java.util.Set<File> wake = new java.util.LinkedHashSet<>();
         File root = trustedRoot(GitWhere.real(dir), null);
         wake.add(root != null ? root : dir);
@@ -398,6 +415,16 @@ public final class WorkspaceTrust {
     /** Whether everything a tool would take from {@code folder} itself, a folder above a project, was allowed by the person. */
     public static boolean allowedAbove(File folder) {
         return folder != null && FoldersAbove.allowed(folder);
+    }
+
+    /**
+     * Whether a formatter that looks above for itself ({@link #mayStartHere})
+     * must wait all the same: a version manager's file lies above, and a
+     * shim that stands in front of the formatter would do as it says.
+     */
+    public static boolean versionChosenAbove(File dir) {
+        Start start = start(dir, false);
+        return start.answer() == StartAnswer.NOT_YET || FoldersAbove.choosesAVersion(start.above());
     }
 
     /**
@@ -504,13 +531,13 @@ public final class WorkspaceTrust {
                     if (!question.test(start.folder())) {
                         // the answer is the person's own, and a button that then does nothing still
                         // reads as a broken button: every door says it, because this one does (3.17.0)
-                        return Bundle.WorkspaceTrust_keptSafe(PlainText.oneLine(dir.getAbsolutePath(), 160));
+                        return Bundle.WorkspaceTrust_keptSafe(plainly(dir.getAbsolutePath(), 160));
                     }
                     assumed = start.folder();
                 }
                 case ABOVE -> {
                     if (!aboveQuestion.test(dir, start.above())) {
-                        return Bundle.WorkspaceTrust_keptSafe(PlainText.oneLine(dir.getAbsolutePath(), 160));
+                        return Bundle.WorkspaceTrust_keptSafe(plainly(dir.getAbsolutePath(), 160));
                     }
                     allowAbove(dir, start.above()); // what was shown, and nothing found since
                 }
@@ -606,18 +633,18 @@ public final class WorkspaceTrust {
 
     /** Why nothing was started in {@code dir}, as a sentence for the status line. */
     public static String sentence(File dir, Start start) {
-        String where = PlainText.oneLine(dir.getAbsolutePath(), 160);
-        String other = start.folder() == null ? "" : PlainText.oneLine(start.folder().getPath(), 160);
+        String where = plainly(dir.getAbsolutePath(), 160);
+        String other = start.folder() == null ? "" : plainly(start.folder().getPath(), 160);
         return switch (start.answer()) {
             case NEVER -> Bundle.WorkspaceTrust_notOffered(other);
             case OUTSIDE -> neverOffered(start.folder()) ? Bundle.WorkspaceTrust_outsideNever(where, other)
                     : Bundle.WorkspaceTrust_outside(where, other);
-            case RENAME -> Bundle.WorkspaceTrust_rename(where, PlainText.oneLine(start.folder().getName(), 80));
+            case RENAME -> Bundle.WorkspaceTrust_rename(where, plainly(start.folder().getName(), 80));
             case UNSURE -> Bundle.WorkspaceTrust_unsure(where);
             case GONE -> Bundle.WorkspaceTrust_gone(where);
             case NOT_YET -> Bundle.WorkspaceTrust_notYet(where);
             case ABOVE -> Bundle.WorkspaceTrust_above(where,
-                    PlainText.oneLine(shownNames(start.above().get(0).names()), 120), other);
+                    plainly(shownNames(start.above().get(0).names()), 120), other);
             default -> Bundle.WorkspaceTrust_around(where, other);
         };
     }
@@ -647,6 +674,11 @@ public final class WorkspaceTrust {
     /** Stores the person's yes about {@code asked} as the dialog does: for a test that stands in for the person. */
     static boolean answeredYes(File asked) {
         return answeredYes(asked, askedWith(asked));
+    }
+
+    /** A name from the disk for a line of text: one line, no character that is not seen, and not too long. */
+    private static String plainly(String name, int max) {
+        return PlainText.oneLine(PlainText.visible(name), max);
     }
 
     /** The question about what lies above a folder: the dialog. Tests replace it. */
@@ -691,13 +723,58 @@ public final class WorkspaceTrust {
     }
 
     /**
-     * A path or a file's name for a dialog in any language: plain
-     * characters, begun with a mark that holds its first one in place. In
-     * Hebrew and Arabic {@code /Users} was drawn {@code Users/}.
+     * A path or a file's name for a dialog in any language: characters that
+     * can be seen, begun with a mark that holds its first one in place (in
+     * Hebrew and Arabic {@code /Users} was drawn {@code Users/}), and
+     * broken over lines where it is long.
      */
     private static String leftToRight(String name) {
-        return "\u200E" + PlainText.escape(name);
+        String seen = PlainText.visible(name);
+        StringBuilder out = new StringBuilder("\u200E");
+        int from = 0;
+        while (seen.length() - from > PATH_WIDTH) {
+            int cut = seen.lastIndexOf(File.separatorChar, from + PATH_WIDTH - 1) + 1;
+            if (cut <= from + PATH_WIDTH / 2) {
+                cut = seen.offsetByCodePoints(from, seen.codePointCount(from, from + PATH_WIDTH)); // no pair is parted
+            }
+            out.append(PlainText.escape(seen.substring(from, cut))).append("<br>\u200E");
+            from = cut;
+        }
+        return out.append(PlainText.escape(seen.substring(from))).toString();
     }
+
+    /** About how many characters of a path stand on one line of a question. */
+    private static final int PATH_WIDTH = 90;
+
+    /**
+     * A question's words as they are shown: a scroll pane where they are
+     * taller than a small screen, since a yes covers every one of them. The
+     * keys that scroll work while a button has the focus.
+     */
+    static javax.swing.JComponent shown(String words) {
+        // a JLabel renders <html> text (the v1.208.0 fetch class); every
+        // path in it was escaped, so it can only ever paint as characters
+        javax.swing.JLabel label = new javax.swing.JLabel(words);
+        java.awt.Dimension size = label.getPreferredSize();
+        if (size.height <= TALLEST) {
+            return label;
+        }
+        label.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+        javax.swing.JScrollPane pane = new javax.swing.JScrollPane(label);
+        pane.setBorder(null);
+        pane.getVerticalScrollBar().setUnitIncrement(16);
+        pane.setPreferredSize(new java.awt.Dimension(size.width + pane.getVerticalScrollBar().getPreferredSize().width + 8, TALLEST));
+        pane.getAccessibleContext().setAccessibleName(PlainText.words(words));
+        javax.swing.InputMap keys = pane.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        keys.put(javax.swing.KeyStroke.getKeyStroke("PAGE_DOWN"), "scrollDown");
+        keys.put(javax.swing.KeyStroke.getKeyStroke("PAGE_UP"), "scrollUp");
+        keys.put(javax.swing.KeyStroke.getKeyStroke("DOWN"), "unitScrollDown");
+        keys.put(javax.swing.KeyStroke.getKeyStroke("UP"), "unitScrollUp");
+        return pane;
+    }
+
+    /** How tall a question's words may be before they scroll. */
+    static final int TALLEST = 440;
 
     private static final String INDENT = "&nbsp;&nbsp;&nbsp;&nbsp;";
 
@@ -738,13 +815,11 @@ public final class WorkspaceTrust {
         // Swing window; DialogDisplayer is safe to call from any thread and
         // blocks until the user answers.
         // the message MEANS its markup; the project path is external (a
-        // directory can be named <img src=…>) and rides PlainText.escape
+        // directory can be named <img src=…>) and rides leftToRight
         Object trustOption = yes;
         Object keepSafe = Bundle.WorkspaceTrust_keepSafe();
         NotifyDescriptor nd = new NotifyDescriptor(
-                // a JLabel renders <html> text (the v1.208.0 fetch class); the
-                // path above is escaped so it can only ever paint as characters
-                new javax.swing.JLabel(words),
+                shown(words),
                 Bundle.WorkspaceTrust_title(),
                 NotifyDescriptor.DEFAULT_OPTION,
                 NotifyDescriptor.WARNING_MESSAGE,
@@ -761,14 +836,14 @@ public final class WorkspaceTrust {
      */
     static String questionText(File asked, File open, File with) {
         if (with != null) {
-            return Bundle.WorkspaceTrust_messageKept(PlainText.escape(asked.getAbsolutePath()),
-                    PlainText.escape(with.getAbsolutePath()));
+            return Bundle.WorkspaceTrust_messageKept(leftToRight(asked.getAbsolutePath()),
+                    leftToRight(with.getAbsolutePath()));
         }
         if (isBeneath(open, asked)) {
-            return Bundle.WorkspaceTrust_messageAround(PlainText.escape(asked.getAbsolutePath()),
-                    PlainText.escape(open.getAbsolutePath()));
+            return Bundle.WorkspaceTrust_messageAround(leftToRight(asked.getAbsolutePath()),
+                    leftToRight(open.getAbsolutePath()));
         }
-        return Bundle.WorkspaceTrust_message(PlainText.escape(asked.getAbsolutePath()));
+        return Bundle.WorkspaceTrust_message(leftToRight(asked.getAbsolutePath()));
     }
 
     /**
@@ -1096,7 +1171,7 @@ public final class WorkspaceTrust {
         if (root == null) {
             return new Start(StartAnswer.ASK, folder, Git.NOT_ASKED, "", false); // pointed elsewhere since
         }
-        List<Above> above = FoldersAbove.of(root);
+        List<Above> above = FoldersAbove.of(root, folder);
         return above.isEmpty() ? here
                 : new Start(StartAnswer.ABOVE, above.get(0).folder(), here.git(), here.said(), false, above);
     }

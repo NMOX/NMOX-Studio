@@ -2876,7 +2876,8 @@ keeps a chord in that profile too.
   Your home folder, `~/NMOX` and everything above your home folder are not
   asked about, so a project made in `~/NMOX` gets no such question. If the
   project is outside your home folder, every folder up to the root of the
-  disk is looked at. Not asked, because they take nothing from above: git,
+  disk is looked at, and if you opened it through a link, so are the
+  folders above the link. Not asked, because they take nothing from above: git,
   ssh and the Docker window's builds.
 - **What that does not cover.** The IDE knows these files by name, from a
   list. A tool that takes a program from above through a file not on it,

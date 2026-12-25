@@ -333,7 +333,7 @@ class SpawnSiteTrustLedgerTest {
             }
         }
         assertThat(readsTheStoredNames).as("the stored names are read by the one rule, by the list of those no longer counted, and to wake them, each through the one rule")
-                .containsExactly("allowAbove", "setAside", "trustedRoot");
+                .containsExactly("setAside", "trustedRoot", "wakeBeneath");
     }
 
     /**

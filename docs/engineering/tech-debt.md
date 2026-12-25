@@ -47,7 +47,7 @@ guess. These are decisions.
 
 ## Open — added by 3.20.0 (2026-12-25)
 
-### 154. What the look above a trusted project does not see
+### 155. What the look above a trusted project does not see
 
 Before a tool starts in a trusted folder, `FoldersAbove` looks at each
 folder above it for a fixed table of names, each with how it is known. The
@@ -58,7 +58,18 @@ home folder, `~/NMOX` and everything above home are gone past.
   the tool on a Mac; the rest were **read** in the tool's documentation,
   because it is not installed here: ESLint, Jest, Mocha, gulp, Grunt,
   Angular's `ng`, Hardhat, PostCSS, Babel, Bower, Gradle, Zig, Dune, Stack,
-  Alire, spago, Anchor, golangci-lint, asdf and mise.
+  Alire, spago, Anchor, golangci-lint, asdf and mise. A third group, added
+  after the review, is marked **believed**: Next, Vitest, Svelte, GraphQL,
+  Nuxt, Parcel, Solhint, Netlify, ReScript, opam, hie-bios, fpm, proto and
+  the rbenv family other than plenv.
+- **The one independent review** found four blockers, three things to fix
+  and a small one, and all were fixed. The blockers: `tsconfig.json` had
+  been written off as able to name no program (bun and ts-node each ran
+  one it named), other names and spellings were missing, a project opened
+  through a link was looked at only by its real path, and a save started
+  Prettier past a version manager's file. Its probes are
+  `AboveReviewProbeTest`, `AboveReviewEditorProbeTest` and
+  `AboveReviewStormProbeTest`.
 - **What a tool's own child looks for is not known.** Git is not held, so
   a trusted repository's hook that runs `npx` looks upward like any other
   program. So does a script that changes folder first.
@@ -76,7 +87,8 @@ home folder, `~/NMOX` and everything above home are gone past.
   app. They are in the preferences node `above`, beside `trusted`.
 - The fourteen translated guides describe the older behaviour, and no
   native reader has read the new sentences.
-- **Not run:** the assembled app was not walked for this, on any system.
+- Walked in the assembled app on a Mac, with a rack device. A language
+  server's own notice was not walked, and nothing was on Windows or Linux.
 
 ### 153. What a session in API Studio does not do
 
@@ -171,7 +183,7 @@ the owner.
 - ~~Tools read folders above a trusted project (npx, Maven, Cargo, Node's
   tools) and only git and Prettier on save were held.~~ **Closed**: what
   lies above is looked at before every start and asked about by name. What
-  that leaves is item 154.
+  that leaves is item 155.
 - A tool's own `git -c` overrides the IDE's git limits. `go build` finds
   the repository around it by its own walk, so an untrusted repository
   around a trusted folder is asked about.

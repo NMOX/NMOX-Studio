@@ -329,6 +329,7 @@ class FoldersAboveTest {
         try {
             answer = true;
             assertThat(WorkspaceTrust.requestTrust(project.toFile())).isTrue();
+            WorkspaceTrust.awaitWakeForTest();
         } finally {
             WorkspaceTrust.removeGrantListener(listener);
         }
@@ -352,6 +353,7 @@ class FoldersAboveTest {
         try {
             answer = true;
             assertThat(WorkspaceTrust.requestTrust(app.toFile())).isTrue();
+            WorkspaceTrust.awaitWakeForTest();
         } finally {
             WorkspaceTrust.removeGrantListener(listener);
         }
