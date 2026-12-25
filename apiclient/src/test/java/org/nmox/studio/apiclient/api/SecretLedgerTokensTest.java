@@ -338,6 +338,79 @@ class SecretLedgerTokensTest {
         assertThat(SecretLedger.tokens(dir, "at-x").mayGo(Y)).isTrue();
         assertThat(SecretLedger.tokens(dir, "at-y").mayGo(X)).as("Y to X was not what was asked").isFalse();
         assertThat(SecretLedger.tokens(dir, "no-home").mayGo(Y)).isFalse();
+        SecretLedger.tokenStored(dir, "at-z", "https://z.example.com:443");
+        assertThat(SecretLedger.tokens(dir, "at-z").mayGo(Y))
+                .as("typed for a place no pair starts at: X to Y is not Z to Y").isFalse();
+    }
+
+    @Test
+    @DisplayName("the same value again keeps what it has earned; another value starts with nothing, its home too when its URL did not resolve")
+    void sameValueAndAnotherValue() {
+        RecordingKeyring.reset();
+        MemoryKeyring.restore(true);
+        try {
+            assertThat(SavedTokens.store(dir, "r", "FAKE-ONE", X)).isEqualTo(SavedTokens.Result.SAVED);
+            SecretLedger.allowToken(dir, "r", Y);
+
+            assertThat(SavedTokens.store(dir, "r", "FAKE-ONE", "https://z.example.com:443"))
+                    .isEqualTo(SavedTokens.Result.SAVED);
+            assertThat(SecretLedger.tokens(dir, "r").home()).isEqualTo(X);
+            assertThat(SecretLedger.tokens(dir, "r").been()).containsExactly(Y);
+
+            assertThat(SavedTokens.store(dir, "r", "FAKE-TWO", null)).isEqualTo(SavedTokens.Result.SAVED);
+            assertThat(SecretLedger.tokens(dir, "r").home()).as("where the OLD one was typed for").isNull();
+            assertThat(SecretLedger.tokens(dir, "r").been()).isEmpty();
+        } finally {
+            RecordingKeyring.reset();
+            MemoryKeyring.force();
+        }
+    }
+
+    @Test
+    @DisplayName("a rename onto a name whose own value the keychain does not give is refused: what cannot be read could not be put back")
+    void aRenameOverAValueThatIsNotGivenIsRefused() {
+        RecordingKeyring.reset();
+        MemoryKeyring.restore(true);
+        try {
+            StoredSecrets.written(dir, "e", List.of(SecretVariables.Op.save("a", "FAKE-A"),
+                    SecretVariables.Op.save("b", "FAKE-B")));
+            String b = "nmox.api." + SecretVariables.slot(dir, "e", "b");
+            RecordingKeyring.denies = b::equals;
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> SecretVariables.store(dir, "e",
+                    List.of(SecretVariables.Op.delete("b"), SecretVariables.Op.move("a", "b"))))
+                    .isInstanceOf(SecretVariables.NotGivenException.class).hasMessageNotContaining("FAKE");
+
+            RecordingKeyring.denies = null;
+            assertThat(StoredSecrets.slot(dir, "e", "a").equals("FAKE-A")).isTrue();
+            assertThat(StoredSecrets.slot(dir, "e", "b").equals("FAKE-B")).isTrue();
+        } finally {
+            RecordingKeyring.reset();
+            MemoryKeyring.force();
+        }
+    }
+
+    @Test
+    @DisplayName("a file of thousands of requests: its first five hundred ids are kept, a load that brings nothing new writes nothing, and another file's join them within the bound")
+    void theFilesIdsAreBounded() throws Exception {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 3_000; i++) {
+            ids.add("id-" + i);
+        }
+        SecretLedger.knownIds(dir, ids);
+        String first = PersonalState.read(dir, SecretLedger.STUDIO);
+        assertThat(new org.json.JSONObject(first).getJSONObject("file").getJSONArray("ids").toList())
+                .hasSize(500).contains("id-0").doesNotContain("id-2999");
+        java.nio.file.attribute.FileTime then = java.nio.file.attribute.FileTime.fromMillis(1_000_000_000_000L);
+        java.nio.file.Files.setLastModifiedTime(PersonalState.fileFor(dir, SecretLedger.STUDIO), then);
+
+        assertThat(SecretLedger.sameProject(dir, ids)).isTrue();
+        assertThat(java.nio.file.Files.getLastModifiedTime(PersonalState.fileFor(dir, SecretLedger.STUDIO)))
+                .as("not written again").isEqualTo(then);
+
+        SecretLedger.knownIds(dir, List.of("one-more"));
+        assertThat(new org.json.JSONObject(PersonalState.read(dir, SecretLedger.STUDIO)).getJSONObject("file")
+                .getJSONArray("ids").toList()).hasSize(500).contains("one-more");
     }
 
     @Test
