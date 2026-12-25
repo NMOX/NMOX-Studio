@@ -395,9 +395,9 @@ class SecretNeverLeaksCensusTest {
                 "the Auth tab's credential as it was sent, to know that one WAS sent and how long it is: what"
                 + " makes Explain's default names-only. Returned to SecretRedaction.of and no further");
         row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
-                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables$Resolved.vars", 1,
-                "for the credential refusal (a boolean and fixed words come back) and nothing else: the sender"
-                + " takes the Resolved itself");
+                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables$Resolved.vars", 3,
+                "twice for the credential refusal (a boolean and fixed words come back), once for the URL's origin"
+                + " in the row below: the sender takes the Resolved itself");
         row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
                         + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/ApiClient.resolvedUrl", 1,
                 "only when the request sends a value kept from an answer: the URL as it will be dialled, read for its"
