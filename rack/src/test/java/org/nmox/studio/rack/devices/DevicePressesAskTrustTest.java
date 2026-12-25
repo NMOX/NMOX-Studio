@@ -364,7 +364,10 @@ class DevicePressesAskTrustTest {
         assertThat(running).startsWith("RUNNING");
         device.announceServingUnowned("http://localhost:4173");
 
-        answer = folder -> false;
+        CommandDevice.trustCheck = folder -> { // Keep Safe at the real question, which says so itself
+            asked.add(folder);
+            return WorkspaceTrust.requestTrust(folder);
+        };
         // what was said, heard as it is said: the status line is one line for the whole JVM
         List<String> said = new CopyOnWriteArrayList<>();
         org.nmox.studio.rack.service.Heard.into(said);
@@ -378,7 +381,8 @@ class DevicePressesAskTrustTest {
         assertThat(held).as("and nothing replaced it").hasSize(1);
         assertThat(device.statusLcd.getText()).as("the read-out is still the live run's: the refusal went to the status line")
                 .isEqualTo(running);
-        assertThat(said).containsExactly("ECHO: " + RackDevice.UNTRUSTED);
+        assertThat(said).containsExactly("Nothing was started in " + outside
+                + ": you chose Keep Safe. Start it again to be asked again.");
         assertThat(device.announcedUrl()).isEqualTo("http://localhost:4173");
         assertThat(hears.heard).as("the run in flight has not failed and is not done").isEmpty();
 

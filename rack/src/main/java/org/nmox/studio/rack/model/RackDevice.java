@@ -615,9 +615,45 @@ public abstract class RackDevice extends JPanel {
      * refused without the dialog, and a press asks again.
      */
     protected final String refusal(File workingDir) {
+        Refused refused = decide(workingDir);
+        lastRefused = refused;
+        return refused == null ? null : refused.reason();
+    }
+
+    /**
+     * Why nothing may start.
+     *
+     * @param reason what the faceplate shows
+     * @param sentence the same for the status line, or null: the device's name and the reason
+     * @param said whether the status line has it already: the question's own answer is said where it is given
+     */
+    private record Refused(String reason, String sentence, boolean said) {
+    }
+
+    private volatile Refused lastRefused;
+
+    /**
+     * Says a refusal in full on the status line, once per press (3.17.0). A
+     * read-out holds about thirty characters: "NOTHING IS STARTED IN THIS
+     * FOLD…" is where every one of these sentences was cut, and what to do
+     * about it came after the cut. Every place a device shows a refusal
+     * calls this.
+     */
+    protected final void sayRefusal(String reason) {
+        Refused last = lastRefused;
+        boolean decided = last != null && last.reason().equals(reason);
+        if (decided && last.said()) {
+            return;
+        }
+        org.nmox.studio.rack.service.SpokenRefusal.refused(
+                decided && last.sentence() != null ? last.sentence() : getTitle() + ": " + reason,
+                org.nmox.studio.rack.service.TrustAnswers.isRelayed());
+    }
+
+    private Refused decide(File workingDir) {
         File start = workingDir != null ? workingDir : projectDir();
         if (start == null) {
-            return UNTRUSTED;
+            return new Refused(UNTRUSTED, null, false);
         }
         File assumed = null;
         // each yes is followed by another look: the folder, then the repository it is part of
@@ -632,22 +668,23 @@ public abstract class RackDevice extends JPanel {
                 }
                 case NEVER -> {
                     return org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(start)
-                            && org.nmox.studio.rack.devices.OwnFolderStarts.allows(this) ? null : OPEN_A_PROJECT;
+                            && org.nmox.studio.rack.devices.OwnFolderStarts.allows(this)
+                            ? null : refused(OPEN_A_PROJECT, start, decided);
                 }
                 case OUTSIDE -> {
-                    return repositoryKeptIn(decided.folder());
+                    return refused(repositoryKeptIn(decided.folder()), start, decided);
                 }
                 case UNSURE -> {
-                    return GIT_DID_NOT_SAY;
+                    return refused(GIT_DID_NOT_SAY, start, decided);
                 }
                 case RENAME -> {
-                    return RENAME_THE_FOLDER;
+                    return refused(RENAME_THE_FOLDER, start, decided);
                 }
                 case GONE -> {
-                    return CANNOT_BE_READ;
+                    return refused(CANNOT_BE_READ, start, decided);
                 }
                 case NOT_YET -> {
-                    return STILL_CHECKING;
+                    return refused(STILL_CHECKING, start, decided);
                 }
                 default -> {
                     File ask = decided.folder();
@@ -661,13 +698,18 @@ public abstract class RackDevice extends JPanel {
                         repository = false;
                     }
                     if (!org.nmox.studio.rack.service.TrustAnswers.ask(ask, this::askTrust)) {
-                        return repository ? partOfRepository(ask) : UNTRUSTED;
+                        // said by the question itself, now or when Keep Safe was pressed
+                        return new Refused(repository ? partOfRepository(ask) : UNTRUSTED, null, true);
                     }
                     assumed = ask;
                 }
             }
         }
-        return UNTRUSTED;
+        return refused(UNTRUSTED, start, lastDecision);
+    }
+
+    private static Refused refused(String reason, File start, org.nmox.studio.rack.service.WorkspaceTrust.Start decided) {
+        return new Refused(reason, org.nmox.studio.rack.service.WorkspaceTrust.sentence(start, decided), false);
     }
 
     /** Asks the person about {@code folder}. A device family with a test seam of its own asks through it. */
@@ -735,6 +777,7 @@ public abstract class RackDevice extends JPanel {
             // keeps the device, and nothing is read from the folder. The
             // refusal is said where this run's lines go, and the caller
             // still hears an exit.
+            sayRefusal(refused);
             if (onLine != null) {
                 try {
                     onLine.accept(refused);

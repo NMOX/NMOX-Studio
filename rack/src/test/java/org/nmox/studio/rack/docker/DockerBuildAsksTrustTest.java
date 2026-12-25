@@ -32,7 +32,7 @@ class DockerBuildAsksTrustTest {
     }
 
     @Test
-    @DisplayName("Keep Safe starts nothing and says so in the rack's own words; a yes starts docker; the question is about the folder docker would start in")
+    @DisplayName("Keep Safe, or any other reason, starts nothing and is said as it was given; a yes starts docker; the question is about the folder docker would start in")
     void keepSafeIsSaid() throws Exception {
         File dir = new File("some-project").getAbsoluteFile();
         List<File> asked = new ArrayList<>();
@@ -41,21 +41,21 @@ class DockerBuildAsksTrustTest {
 
         boolean started = DockerizeGate.start(dir, folder -> {
             asked.add(folder);
-            return false;
+            return "the reason, whatever it was";
         }, said::add, () -> spawns[0]++);
 
         assertThat(started).isFalse();
         assertThat(asked).containsExactly(dir);
         assertThat(spawns[0]).as("docker build, in a folder nobody trusted").isZero();
         assertThat(said).as("a button that does nothing reads as a broken button")
-                .containsExactly(RackDevice.UNTRUSTED);
+                .containsExactly("the reason, whatever it was");
 
         said.clear();
-        assertThat(DockerizeGate.start(dir, folder -> true, said::add, () -> spawns[0]++)).isTrue();
+        assertThat(DockerizeGate.start(dir, folder -> null, said::add, () -> spawns[0]++)).isTrue();
         assertThat(spawns[0]).isEqualTo(1);
         assertThat(said).as("nothing to refuse").isEmpty();
 
-        assertThat(DockerizeGate.start(null, folder -> true, said::add, () -> spawns[0]++))
+        assertThat(DockerizeGate.start(null, folder -> null, said::add, () -> spawns[0]++))
                 .as("no folder is no place to start docker").isFalse();
         assertThat(spawns[0]).isEqualTo(1);
     }
@@ -71,7 +71,7 @@ class DockerBuildAsksTrustTest {
         for (File own : List.of(home, new File(home, "NMOX"))) {
             assertThat(DockerizeGate.start(own, folder -> {
                 asked.add(folder);
-                return true;
+                return null;
             }, said::add, () -> spawns[0]++)).as(own.getPath()).isFalse();
         }
 
@@ -88,7 +88,7 @@ class DockerBuildAsksTrustTest {
         int m = src.indexOf("private void dockerizeCommand(String... args) {");
         assertThat(m).isPositive();
         String body = src.substring(m, src.indexOf("\n    }\n", m));
-        int gate = body.indexOf("DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::requestTrust, this::status, () -> {");
+        int gate = body.indexOf("DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStart, this::status, () -> {");
         assertThat(gate).as("the gate, with the production question and the status line").isPositive();
         assertThat(body.indexOf("CommandExecutor.run(\"HARBOR\", dir,")).as("the spawn is what the gate runs, in the folder asked about")
                 .isGreaterThan(gate);

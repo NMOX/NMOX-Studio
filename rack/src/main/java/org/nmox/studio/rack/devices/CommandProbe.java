@@ -80,8 +80,11 @@ final class CommandProbe {
 
     /**
      * What a version read-out shows where the registry's answer will go:
-     * that the answer is on its way, or that it waits for trust. Memory
-     * only, so a faceplate may ask on the EDT.
+     * that the answer is on its way, or that it waits for trust. A
+     * faceplate asks this on the event thread, where the decision
+     * ({@code WorkspaceTrust.start}) reads the disk and may ask git on a
+     * worker and is waited for a quarter of a second at most. An answer not
+     * ready by then reads "needs trust" until the probe itself reports.
      */
     static String pending(File dir) {
         return dir != null && trusted.test(dir) ? "checking\u2026" : WAITS_FOR_TRUST;

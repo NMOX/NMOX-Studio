@@ -80,12 +80,12 @@ public class MasterControlDevice extends RackDevice {
      * there each device it reaches says for itself whether it starts.
      */
     void runSequence() {
+        org.nmox.studio.rack.service.SpokenRefusal.pressed(); // what its devices refuse is this press's answer
         java.io.File aimed = projectDir();
         if (aimed != null && !org.nmox.studio.rack.service.WorkspaceTrust.isTrusted(aimed)
                 && !org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(aimed)
                 && !org.nmox.studio.rack.service.TrustAnswers.ask(aimed, this::askTrust)) {
-            org.nmox.studio.rack.service.SpokenRefusal.say(getTitle() + ": " + UNTRUSTED);
-            return;
+            return; // the question says on the status line that nothing was started, and where
         }
         fireAll();
     }

@@ -155,6 +155,7 @@ public class PreflightDevice extends RackDevice {
         String refused = checks.isEmpty() ? null : refusal(dir);
         if (refused != null) {
             running.set(false);
+            sayRefusal(refused);
             onEdt(() -> {
                 checklistLcd.clear();
                 checklistLcd.appendLine(refused, SOFT);

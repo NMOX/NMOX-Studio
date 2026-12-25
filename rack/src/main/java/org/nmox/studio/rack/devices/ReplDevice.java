@@ -181,6 +181,7 @@ public class ReplDevice extends RackDevice {
         final String refused = refusal(dir);
         if (refused != null) {
             append(UNTRUSTED.equals(refused) ? NEEDS_TRUST : refused, ERR_TEXT);
+            sayRefusal(refused);
             return;
         }
         append("$ " + String.join(" ", command), INPUT_ECHO);
@@ -298,6 +299,7 @@ public class ReplDevice extends RackDevice {
         final String refusedInstall = refusal(dir);
         if (refusedInstall != null) {
             append(UNTRUSTED.equals(refusedInstall) ? NEEDS_TRUST : refusedInstall, ERR_TEXT);
+            sayRefusal(refusedInstall);
             return;
         }
         installing = true;

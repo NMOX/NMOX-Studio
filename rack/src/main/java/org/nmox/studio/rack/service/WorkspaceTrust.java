@@ -388,31 +388,42 @@ public final class WorkspaceTrust {
         if (dir == null) {
             return false;
         }
+        String refused = askToStart(dir);
+        if (refused != null) {
+            SpokenRefusal.say(refused);
+        }
+        return refused == null;
+    }
+
+    /**
+     * {@link #requestTrust} for a window that has a line of its own to say
+     * the refusal on: null when a tool may start, else why not, as a
+     * sentence.
+     */
+    public static String askToStart(File dir) {
+        Start start = null;
         File assumed = null;
         // each yes is followed by another look: the folder, then the repository it is part of
         for (int look = 0; look < 3; look++) {
-            Start start = start(dir, true, assumed);
+            start = start(dir, true, assumed);
             switch (start.answer()) {
                 case STARTS -> {
-                    return true;
+                    return null;
                 }
                 case ASK -> {
                     if (!question.test(start.folder())) {
                         // the answer is the person's own, and a button that then does nothing still
                         // reads as a broken button: every door says it, because this one does (3.17.0)
-                        SpokenRefusal.say(Bundle.WorkspaceTrust_keptSafe(
-                                PlainText.oneLine(dir.getAbsolutePath(), 160)));
-                        return false;
+                        return Bundle.WorkspaceTrust_keptSafe(PlainText.oneLine(dir.getAbsolutePath(), 160));
                     }
                     assumed = start.folder();
                 }
                 default -> {
-                    SpokenRefusal.say(sentence(dir, start));
-                    return false;
+                    return sentence(dir, start);
                 }
             }
         }
-        return false;
+        return sentence(dir, start);
     }
 
     /**
@@ -472,7 +483,7 @@ public final class WorkspaceTrust {
     }
 
     /** Why nothing was started in {@code dir}, as a sentence for the status line. */
-    static String sentence(File dir, Start start) {
+    public static String sentence(File dir, Start start) {
         String where = PlainText.oneLine(dir.getAbsolutePath(), 160);
         String other = start.folder() == null ? "" : PlainText.oneLine(start.folder().getPath(), 160);
         return switch (start.answer()) {
@@ -671,6 +682,7 @@ public final class WorkspaceTrust {
     /** Forgets what git said about where repositories are: the rack was aimed again, or a yes was stored. */
     public static void forgetGitAnswers() {
         GitWhere.forget();
+        SpokenRefusal.pressed(); // and what was refused before may be said again
         SEEN.clear();
         LOOKING.clear();
         OWED.clear();

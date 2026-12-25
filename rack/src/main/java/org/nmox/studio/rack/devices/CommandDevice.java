@@ -317,9 +317,10 @@ public abstract class CommandDevice extends RackDevice {
             // refusal goes to the status line, and the run's own DONE is the
             // one the patch bay hears. Until then the refusal replaced the
             // live run's read-out and said FAIL and DONE over it.
-            org.nmox.studio.rack.service.SpokenRefusal.say(getTitle() + ": " + reason);
+            sayRefusal(reason);
             return;
         }
+        sayRefusal(reason); // the read-out below holds the first words of it
         onEdt(() -> {
             statusLcd.setTextColor(RackStyle.LCD_AMBER);
             statusLcd.setText(reason);

@@ -178,6 +178,7 @@ public final class ExtensionDevice extends RackDevice {
                 // from a kill (the v2.0.0 walk saw "EXIT -1" where
                 // VERITAS says the truth) — the host owns this message
                 // for every extension, Java or JSON
+                sayRefusal(refused);
                 if (onLine != null) {
                     onLine.accept(refused);
                 }

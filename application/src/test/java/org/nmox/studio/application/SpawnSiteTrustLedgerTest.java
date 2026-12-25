@@ -95,7 +95,7 @@ class SpawnSiteTrustLedgerTest {
             + "`npx serve` ran the folder's own node_modules/.bin/serve, `git status` its "
             + "core.fsmonitor, `git commit` its hook"),
             Map.entry("org.nmox.studio.rack.docker.DockerPanelTopComponent",
-                "GATED: requestTrust before Build Image and Run Container, through DockerizeGate, "
+                "GATED: askToStart (requestTrust, with its reason) before Build Image and Run Container, through DockerizeGate, "
             + "which says a Keep Safe on the status line (3.17.0). This row read BLESSED for 'our "
             + "own fixed docker verbs', and `docker build .` is aimed at the folder: it builds the "
             + "Dockerfile found there, and the image is then run with a published port. The "
@@ -225,11 +225,12 @@ class SpawnSiteTrustLedgerTest {
         // the Docker window's one door: the question, then the spawn it guards
         String docker = codeOf("../rack/src/main/java/org/nmox/studio/rack/docker/DockerPanelTopComponent.java");
         int dockerGate = docker.indexOf(
-                "DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::requestTrust, this::status, () -> {");
+                "DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStart, this::status, () -> {");
         assertThat(dockerGate).as("Build Image and Run Container ask").isPositive();
         assertThat(docker.indexOf("CommandExecutor.run(")).as("and the spawn is what the gate runs").isGreaterThan(dockerGate);
         assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGate.java"))
-                .contains("if (dir == null || !question.test(dir)) {");
+                .contains("String refused = dir == null ? RackDevice.UNTRUSTED : question.apply(dir);")
+                .contains("if (refused != null) {");
         // the rack engine's own doors (3.17.0): exec asks before it hands over to
         // execDecided, and execDecided is the only place the process is made
         String device = codeOf("../rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java");

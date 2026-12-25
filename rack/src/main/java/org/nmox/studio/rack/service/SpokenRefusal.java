@@ -49,6 +49,33 @@ public final class SpokenRefusal {
         };
     }
 
+    /** What has been said since the last press: see {@link #refused}. */
+    private static final java.util.Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Says why a device started nothing. A press is always answered. What
+     * a cable, a clock or a saved file started is answered once for each
+     * thing there is to say, until the next press: a TEMPO wired to a
+     * device that may not start would otherwise hold the status line for as
+     * long as it ticks, and RUN SEQUENCE over six devices in a folder that
+     * is no project would say one sentence six times.
+     *
+     * @param relayed whether the start was nobody's own press ({@link TrustAnswers#isRelayed})
+     */
+    public static void refused(String text, boolean relayed) {
+        if (!relayed) {
+            pressed();
+        }
+        if (SAID.add(text) || !relayed) {
+            say(text);
+        }
+    }
+
+    /** A person pressed: what was said before is said again if it is so again. */
+    public static void pressed() {
+        SAID.clear();
+    }
+
     /** Says {@code text} on the status line as plain characters. Any thread. */
     public static void say(String text) {
         heard.accept(text);

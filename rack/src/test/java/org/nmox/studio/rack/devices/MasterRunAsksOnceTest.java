@@ -171,7 +171,21 @@ class MasterRunAsksOnceTest {
                 .allSatisfy(device -> assertThat(device.statusLcd.getText()).isEqualTo(untouched));
         // heard through the seam, not read back off the status line: that is one
         // line for the whole JVM, and under load it held another test's sentence
-        assertThat(said).containsExactly("MAESTRO: " + RackDevice.UNTRUSTED);
+        assertThat(said).as("the question says it, and this test's stand-in for it says nothing").isEmpty();
+    }
+
+    @Test
+    @DisplayName("Keep Safe at the real question: one sentence on the status line, naming the folder")
+    void keepSafeIsSaidOnce() throws Exception {
+        Path clone = Files.createDirectories(home.resolve("work/clone"));
+        CommandDevice.resetTrustCheck(); // the real one; with no screen the answer is no
+        wired(clone);
+
+        runSequence();
+        runSequence();
+
+        String sentence = "Nothing was started in " + clone + ": you chose Keep Safe. Start it again to be asked again.";
+        assertThat(said).as("once for each press").containsExactly(sentence, sentence);
     }
 
     @Test
@@ -232,5 +246,7 @@ class MasterRunAsksOnceTest {
         assertThat(asked).isEmpty();
         assertThat(held).isEmpty();
         assertThat(device.statusLcd.getText()).isEqualTo(RackDevice.OPEN_A_PROJECT);
+        assertThat(said).singleElement().asString().startsWith("Nothing is started in " + home.resolve("NMOX"))
+                .contains("Open Folder");
     }
 }
