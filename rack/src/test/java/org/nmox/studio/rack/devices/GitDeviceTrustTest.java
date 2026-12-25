@@ -314,7 +314,7 @@ class GitDeviceTrustTest {
     }
 
     @Test
-    @DisplayName("a trusted worktree of a repository kept somewhere nobody trusted: nothing starts, nobody is asked, and the read-out names where it is kept")
+    @DisplayName("a worktree of a repository nobody trusted: nothing starts before the person answers, and one yes covers both")
     void aWorktreeOfARepositoryElsewhere() throws Exception {
         Path main = hostile(home.resolve("elsewhere/main"));
         Path tree = home.resolve("work/tree");
@@ -324,10 +324,49 @@ class GitDeviceTrustTest {
         WorkspaceTrust.trust(tree.toFile());
         GitDevice git = gitAt(tree);
 
-        assertThat(branch(git)).isEqualTo("REPO NOT TRUSTED");
+        assertThat(branch(git)).isEqualTo("WAITS FOR TRUST");
         press(git, "STATUS");
 
-        assertThat(asked).as("a yes for this folder is already given, and would not change it").isEmpty();
+        assertThat(asked).as("asked about the worktree; the question names the main repository with it").containsExactly(tree.toFile());
+        assertThat(held).as("Keep Safe").isEmpty();
+        assertNothingRan();
+
+        answer = org.nmox.studio.rack.service.TrustFixtures::answersYes;
+        press(git, "STATUS");
+        assertThat(asked).as("one yes, no second question").hasSize(2);
+        assertThat(held).hasSize(1);
+        assertThat(WorkspaceTrust.isTrusted(main.toFile())).isTrue();
+    }
+
+    @Test
+    @DisplayName("no git on this computer: a git button says so and starts nothing, so a Mac without Apple's tools opens no window")
+    void noGitToStart() throws Exception {
+        Path repo = GitFixtures.repository(home.resolve("work/repo"));
+        WorkspaceTrust.trust(repo.toFile());
+        org.nmox.studio.rack.service.TrustFixtures.withoutGit();
+        try {
+            GitDevice git = gitAt(repo);
+            assertThat(branch(git)).isEqualTo("GIT NOT INSTALLED");
+            press(git, "STATUS");
+            assertThat(git.statusLcd.getText()).isEqualTo(GitDevice.NO_GIT);
+            assertThat(held).isEmpty();
+        } finally {
+            org.nmox.studio.rack.service.TrustFixtures.gitAgain();
+        }
+    }
+
+    @Test
+    @DisplayName("a folder whose .git points at a repository that knows nothing of it: nothing starts, nobody is asked, and the read-out names where it is kept")
+    void aPointerAtARepositoryElsewhere() throws Exception {
+        Path main = hostile(home.resolve("elsewhere/main"));
+        Path folder = Files.createDirectories(home.resolve("work/pointer"));
+        Files.writeString(folder.resolve(".git"), "gitdir: " + main.resolve(".git") + "\n");
+        Files.deleteIfExists(marker);
+        GitDevice git = gitAt(folder);
+
+        press(git, "STATUS");
+
+        assertThat(asked).as("a yes for this folder would not change it").isEmpty();
         assertThat(git.statusLcd.getText()).isEqualTo(RackDevice.repositoryKeptIn(main.toFile()))
                 .isEqualTo("THIS FOLDER\u2019S GIT REPOSITORY IS KEPT IN " + main
                         + ", WHICH IS NOT TRUSTED \u2014 OPEN THAT FOLDER AND TRUST IT");
@@ -335,8 +374,10 @@ class GitDeviceTrustTest {
         assertNothingRan();
 
         WorkspaceTrust.trust(main.toFile());
+        answer = org.nmox.studio.rack.service.TrustFixtures::answersYes;
         press(git, "STATUS");
-        assertThat(held).as("the remedy the sentence names works").hasSize(1);
+        assertThat(asked).as("the remedy the sentence names works").containsExactly(folder.toFile());
+        assertThat(held).hasSize(1);
     }
 
     // ---- git says where its repository is ----

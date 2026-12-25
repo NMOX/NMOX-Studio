@@ -170,7 +170,7 @@ class StartDecisionTest {
     }
 
     @Test
-    @DisplayName("(iii) a worktree whose repository is kept elsewhere: OUTSIDE, naming that folder; a yes to the worktree would not change it")
+    @DisplayName("(iii) a worktree whose repository nobody trusted, itself trusted by an earlier version: nothing starts, and one question names both and covers both")
     void aWorktreeWhoseRepositoryIsElsewhere() throws Exception {
         Path main = GitFixtures.repository(tmp.resolve("elsewhere/main"));
         Path worktree = home.resolve("code/worktree");
@@ -178,16 +178,17 @@ class StartDecisionTest {
         GitFixtures.git(main, "worktree", "add", "-q", worktree.toString());
         WorkspaceTrust.trust(worktree.toFile());
 
-        assertThat(start(worktree)).isEqualTo(outside(GitFixtures.real(main)));
+        assertThat(start(worktree).answer()).isEqualTo(StartAnswer.ASK);
         assertThat(WorkspaceTrust.mayStart(worktree.toFile())).isFalse();
 
-        WorkspaceTrust.question = folder -> true;
-        List<String> said = new CopyOnWriteArrayList<>();
-        SpokenRefusal.heard = said::add;
-        assertThat(WorkspaceTrust.requestTrust(worktree.toFile())).as("nothing is asked: the answer is in words").isFalse();
-        assertThat(said).containsExactly("Nothing is started in " + worktree + ": its git repository is kept in "
-                + GitFixtures.real(main) + ", which you have not trusted. Open " + GitFixtures.real(main)
-                + " and trust it, or open a folder that has a repository of its own.");
+        List<File> asked = new CopyOnWriteArrayList<>();
+        WorkspaceTrust.question = folder -> {
+            asked.add(folder);
+            return WorkspaceTrust.answeredYes(folder);
+        };
+        assertThat(WorkspaceTrust.requestTrust(worktree.toFile())).isTrue();
+        assertThat(asked).hasSize(1);
+        assertThat(start(worktree)).isEqualTo(starts(Git.HERE, null));
     }
 
     @Test
@@ -199,6 +200,12 @@ class StartDecisionTest {
         WorkspaceTrust.trust(folder.toFile());
 
         assertThat(start(folder)).isEqualTo(outside(GitFixtures.real(elsewhere)));
+        List<String> said = new CopyOnWriteArrayList<>();
+        SpokenRefusal.heard = said::add;
+        assertThat(WorkspaceTrust.requestTrust(folder.toFile())).as("nothing is asked: the answer is in words").isFalse();
+        assertThat(said).containsExactly("Nothing is started in " + folder + ": its git repository is kept in "
+                + GitFixtures.real(elsewhere) + ", which you have not trusted. Open " + GitFixtures.real(elsewhere)
+                + " and trust it, or open a folder that has a repository of its own.");
     }
 
     @Test
@@ -336,7 +343,7 @@ class StartDecisionTest {
         WorkspaceTrust.trust(repo.toFile());
         GitWhere.ask = (real, ceiling) -> GitWhere.Answer.of(GitWhere.Kind.NO_GIT);
 
-        assertThat(start(repo)).isEqualTo(new Start(StartAnswer.STARTS, null, Git.COULD_NOT_SAY, "", false));
+        assertThat(start(repo)).isEqualTo(new Start(StartAnswer.STARTS, null, Git.NOT_INSTALLED, "", false));
     }
 
     @Test
@@ -469,7 +476,7 @@ class StartDecisionTest {
     @Test
     @DisplayName("a yes, and a new aim, forget what git said: the next look asks again")
     void aYesAndAnAimForgetGitsAnswers() throws Exception {
-        Path folder = Files.createDirectories(home.resolve("code/later"));
+        Path folder = GitFixtures.repository(home.resolve("code/later"));
         WorkspaceTrust.trust(folder.toFile());
         AtomicInteger asked = new AtomicInteger();
         GitWhere.ask = (real, ceiling) -> {

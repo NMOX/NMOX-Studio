@@ -110,6 +110,9 @@ public class GitDevice extends CommandDevice {
     /** What a git button says in a folder git finds no repository from. */
     static final String NO_REPO = "NO REPOSITORY HERE \u2014 NOTHING FOR GIT TO DO";
 
+    /** What a git button says where there is no git to start. */
+    static final String NO_GIT = "GIT IS NOT INSTALLED ON THIS COMPUTER \u2014 INSTALL IT, THEN PRESS AGAIN";
+
     /**
      * What a git button says in a trusted folder that has no repository of
      * its own while one sits around it, at the home folder or above: the
@@ -145,6 +148,10 @@ public class GitDevice extends CommandDevice {
         if (decided != null && decided.starts()
                 && decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NONE) {
             return decided.folder() != null ? noRepositoryOfItsOwn(decided.folder()) : NO_REPO;
+        }
+        if (decided != null && decided.starts()
+                && decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NOT_INSTALLED) {
+            return NO_GIT;
         }
         return null;
     }
@@ -202,7 +209,8 @@ public class GitDevice extends CommandDevice {
         org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
                 org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false);
         // git found a repository and will not use it: its own words are on the read-out below after a press
-        String none = decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.COULD_NOT_SAY
+        String none = decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NOT_INSTALLED
+                ? "GIT NOT INSTALLED" : decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.COULD_NOT_SAY
                 && !decided.said().isEmpty() ? "GIT REFUSED" : "NO REPO";
         if (code != CommandProbe.NOT_TRUSTED) {
             return none; // git was started and gave no branch
@@ -216,6 +224,7 @@ public class GitDevice extends CommandDevice {
             case OUTSIDE -> "REPO NOT TRUSTED";
             case UNSURE, NOT_YET -> "GIT DID NOT SAY";
             case GONE -> "CANNOT BE READ";
+            case RENAME -> "RENAME THE FOLDER";
             default -> none;
         };
     }

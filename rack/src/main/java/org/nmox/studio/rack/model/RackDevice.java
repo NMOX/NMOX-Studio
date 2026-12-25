@@ -528,6 +528,10 @@ public abstract class RackDevice extends JPanel {
     public static final String OPEN_A_PROJECT = "NOTHING IS STARTED IN THIS FOLDER \u2014 OPEN A PROJECT:"
             + " FILE \u25b8 NEW PROJECT\u2026 OR FILE \u25b8 OPEN FOLDER\u2026";
 
+    /** What a device says when a folder's name has a character in it that git cannot be told apart from its own. */
+    public static final String RENAME_THE_FOLDER =
+            "A FOLDER NAME HERE HAS A COLON OR A LINE BREAK IN IT \u2014 RENAME IT, THEN PRESS AGAIN";
+
     /** What a device says when its folder is a link that leads nowhere, or cannot be read. */
     public static final String CANNOT_BE_READ = "THIS FOLDER CANNOT BE READ \u2014 NOTHING IS STARTED";
 
@@ -541,7 +545,9 @@ public abstract class RackDevice extends JPanel {
     /** What a device says in a trusted folder whose repository (a worktree's, a pointer's) is kept somewhere that is not. */
     public static String repositoryKeptIn(File elsewhere) {
         return "THIS FOLDER\u2019S GIT REPOSITORY IS KEPT IN " + oneLine(elsewhere)
-                + ", WHICH IS NOT TRUSTED \u2014 OPEN THAT FOLDER AND TRUST IT";
+                + (org.nmox.studio.rack.service.WorkspaceTrust.neverOffered(elsewhere)
+                        ? ", WHICH IS NEVER TRUSTED AS A WHOLE \u2014 NOTHING IS STARTED"
+                        : ", WHICH IS NOT TRUSTED \u2014 OPEN THAT FOLDER AND TRUST IT");
     }
 
     /** What a device says after Keep Safe for the repository its folder is part of. */
@@ -633,6 +639,9 @@ public abstract class RackDevice extends JPanel {
                 }
                 case UNSURE -> {
                     return GIT_DID_NOT_SAY;
+                }
+                case RENAME -> {
+                    return RENAME_THE_FOLDER;
                 }
                 case GONE -> {
                     return CANNOT_BE_READ;

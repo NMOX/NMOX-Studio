@@ -374,15 +374,15 @@ class WorkspaceTrustTest {
         File repo = Files.createDirectories(home.resolve("code/repo")).toFile();
         File part = Files.createDirectories(repo.toPath().resolve("packages/app")).toFile();
 
-        assertThat(WorkspaceTrust.questionText(repo, repo)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
-        assertThat(WorkspaceTrust.questionText(repo, null)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
-        assertThat(WorkspaceTrust.questionText(part, repo)).as("the open folder is ABOVE the one asked about: the plain question")
+        assertThat(WorkspaceTrust.questionText(repo, repo, null)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
+        assertThat(WorkspaceTrust.questionText(repo, null, null)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
+        assertThat(WorkspaceTrust.questionText(part, repo, null)).as("the open folder is ABOVE the one asked about: the plain question")
                 .isEqualTo(Bundle.WorkspaceTrust_message(part.getAbsolutePath()));
-        assertThat(WorkspaceTrust.questionText(repo, part))
+        assertThat(WorkspaceTrust.questionText(repo, part, null))
                 .isEqualTo(Bundle.WorkspaceTrust_messageAround(repo.getAbsolutePath(), part.getAbsolutePath()))
                 .contains("is part of the git").contains(part.getAbsolutePath());
         File named = new File(home.toFile(), "code/<img src=x>");
-        assertThat(WorkspaceTrust.questionText(named, null)).as("a folder's name is not markup")
+        assertThat(WorkspaceTrust.questionText(named, null, null)).as("a folder's name is not markup")
                 .contains("&lt;img src=x&gt;").doesNotContain("<img");
     }
 }

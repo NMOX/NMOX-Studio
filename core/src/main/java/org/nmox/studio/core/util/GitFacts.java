@@ -409,6 +409,15 @@ public final class GitFacts {
     /** Bytes read from HEAD / a gitdir pointer — a real one is tens of bytes. */
     static final int FIRST_LINE_CAP = 4_096;
 
+    /**
+     * The first line of one of git's own small files (a {@code .git}
+     * pointer, a {@code commondir}), or null: a regular file only, and no
+     * more of it than {@link #FIRST_LINE_CAP}.
+     */
+    public static String firstLineOf(File file) {
+        return readFirstLine(file);
+    }
+
     private static String readFirstLine(File file) {
         // a FIFO (or a device) planted in a hostile .git would block the open
         // forever on the lane that asked (3.2.0 review): regular files only

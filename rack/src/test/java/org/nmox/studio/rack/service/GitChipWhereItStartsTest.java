@@ -146,7 +146,7 @@ class GitChipWhereItStartsTest {
         File aimed = Files.createSymbolicLink(proj.resolve("vendor"), dressed).toFile();
         assertThat(GitFacts.repoRoot(aimed)).as("the fixture: by its name the link is inside the trusted project's repository")
                 .isEqualTo(proj.toFile());
-        assertThat(WorkspaceTrust.isTrusted(aimed)).as("and trusted by its name").isTrue();
+        assertThat(WorkspaceTrust.isTrusted(aimed)).as("and it is not trusted: it leads elsewhere").isFalse();
 
         GitChip chip = new GitChip();
         chip.aim(aimed);

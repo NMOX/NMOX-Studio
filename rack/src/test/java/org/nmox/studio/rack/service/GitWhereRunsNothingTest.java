@@ -239,8 +239,9 @@ class GitWhereRunsNothingTest {
     @Test
     @DisplayName("an answer is remembered while what is in sight stays the same, a fresh look asks again, and forgetting forgets")
     void rememberedUntilForgotten() throws Exception {
-        File real = GitFixtures.real(Files.createDirectories(tmp.resolve("later")));
-        File ceiling = real.getParentFile();
+        File real = GitFixtures.real(Files.createDirectories(tmp.resolve("above/later")));
+        Files.createDirectory(tmp.resolve("above/.git")); // something to find: with nothing in sight git is not asked
+        File ceiling = real.getParentFile().getParentFile();
         java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
         GitWhere.ask = (folder, above) -> {
             asked.incrementAndGet();
@@ -254,7 +255,7 @@ class GitWhereRunsNothingTest {
         GitWhere.of(real, ceiling, true);
         assertThat(asked).as("a person pressed").hasValue(2);
 
-        GitWhere.of(real, real, false);
+        GitWhere.of(real, ceiling.getParentFile(), false);
         assertThat(asked).as("another ceiling is another question").hasValue(3);
 
         Files.createDirectory(real.toPath().resolve(".git"));

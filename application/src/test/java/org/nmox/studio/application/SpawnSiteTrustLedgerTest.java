@@ -321,9 +321,10 @@ class SpawnSiteTrustLedgerTest {
                 "org.nmox.studio.rack.devices.MasterControlDevice", 1, // RUN SEQUENCE's question
                 "org.nmox.studio.rack.model.Rack", 1, // the cables
                 "org.nmox.studio.rack.service.RackService", 2))); // the at-rest notice; what resumes
-        assertThat(classes().count(calls(trust, "trustedRoot"))).isEqualTo(new java.util.TreeMap<>(Map.of(
-                "org.nmox.studio.rack.service.RackTrustGate", 1, // git's ceiling
-                trust.replace('/', '.'), 6))); // isTrusted, start's three, the words of a link that leads out, the overload
+        Map<String, Integer> rule = classes().count(calls(trust, "trustedRoot"));
+        rule.remove(trust.replace('/', '.'));
+        assertThat(rule).as("the rule itself, outside its own class: git's ceiling")
+                .isEqualTo(Map.of("org.nmox.studio.rack.service.RackTrustGate", 1));
         Set<String> readsTheStoredNames = new TreeSet<>();
         for (ClassCensus.Site site : classes().sites()) {
             if (site.ref().owner().equals(trust) && site.ref().name().equals("grants")) {
@@ -418,7 +419,9 @@ class SpawnSiteTrustLedgerTest {
                 + "measured (git 2.54.0, GitWhereRunsNothingTest): with core.fsmonitor, core.hooksPath "
                 + "and every hook, pager, editor, sshCommand, askPass, diff.external, a clean/smudge/"
                 + "process filter, an alias named rev-parse, uploadpack and receivepack, a credential "
-                + "helper, gpg.program and an include.path all naming a program, none was started"),
+                + "helper, gpg.program and an include.path all naming a program, none was started. The "
+                + "second call is `git --version` in the neutral folder, only after the first could "
+                + "not be started: whether there is a git at all"),
             Map.entry("org.nmox.studio.rack.engine.CommandExecutor",
                 "BLESSED-PRIMITIVE: deliberately un-gated (v1.103.0 law) — trust is the caller's job, "
                 + "and the CommandExecutor.run ledger above enumerates those callers. runs in: "
@@ -1155,7 +1158,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.rack.engine.CommandExecutor", 1), Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", 1),
             Map.entry("org.nmox.studio.web3.ui.Web3StudioTopComponent", 1), Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction", 1),
             Map.entry("org.nmox.studio.ui.browser.fx.ComplexTextShaping", 1), Map.entry("org.nmox.studio.rack.devices.CommandProbe", 1),
-            Map.entry("org.nmox.studio.infra.ops.OpsHub", 1), Map.entry("org.nmox.studio.infra.ops.ui.ReducedMotion", 1), Map.entry("org.nmox.studio.rack.service.GitWhere", 1),
+            Map.entry("org.nmox.studio.infra.ops.OpsHub", 1), Map.entry("org.nmox.studio.infra.ops.ui.ReducedMotion", 1), Map.entry("org.nmox.studio.rack.service.GitWhere", 2),
             Map.entry("org.nmox.studio.infra.ops.remote.ProcessRemoteRunner", 1), Map.entry("org.nmox.studio.rack.projectstudio.EnvironmentDoctor", 1),
             Map.entry("org.nmox.studio.ui.actions.GitSetupAction", 1), Map.entry("org.nmox.studio.rack.service.GitStatusLine", 9),
             Map.entry("org.nmox.studio.web3.ui.DocsContract", 1), Map.entry("org.nmox.studio.rack.projectstudio.ImagePress", 1),

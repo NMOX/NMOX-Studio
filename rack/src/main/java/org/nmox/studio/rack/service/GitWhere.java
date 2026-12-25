@@ -49,8 +49,15 @@ import org.nmox.studio.core.util.PlainText;
  * {@code GIT_DIR} this process happened to carry would answer for every
  * folder. An answer git GAVE is remembered per real folder for the session
  * and forgotten when the rack is aimed again or a grant changes
- * ({@link #forget}); a person's own press asks afresh. A git that did not
- * answer in time is asked again every time: its silence is not an answer.
+ * ({@link #forget}); a person's own press asks afresh, except that a press
+ * which was told "still checking" is owed the answer that arrives behind it
+ * ({@link #of(File, File, Long)}). A git that did not answer in time is
+ * asked again by every look: its silence is not an answer.
+ *
+ * <p><b>No process where there is nothing to find.</b> With no {@code .git}
+ * and no {@code HEAD} between the folder and the ceiling git finds no
+ * repository there, so it is not started to say so; and where there is no
+ * git that would answer ({@link GitProgram}) none is started either.
  */
 final class GitWhere {
 
@@ -62,7 +69,7 @@ final class GitWhere {
         LOCATED,
         /** Git found something and would not use it; {@link Answer#said} is its first line. */
         REFUSED,
-        /** Git could not be started: it is not installed. */
+        /** There is no git to ask, or it could not be started. */
         NO_GIT,
         /** Git did not answer within {@link #TIMEOUT}. Never remembered. */
         SILENT,
@@ -93,8 +100,11 @@ final class GitWhere {
 
     private static final Map<String, Remembered> ANSWERS = new ConcurrentHashMap<>();
 
+    /** Folders asked about at a time: one whose disk does not answer holds up nobody else's. */
+    static final int LANES = 4;
+
     private static final org.openide.util.RequestProcessor ASK =
-            new org.openide.util.RequestProcessor("rack-git-where", 1);
+            new org.openide.util.RequestProcessor("rack-git-where", LANES);
 
     private GitWhere() {
     }
@@ -108,26 +118,53 @@ final class GitWhere {
      *        person pressed, and a repository may have been made since
      */
     static Answer of(File real, File ceiling, boolean fresh) {
+        return of(real, ceiling, fresh ? (Long) System.nanoTime() : null);
+    }
+
+    /**
+     * {@link #of(File, File, boolean)}, where the press says how old an
+     * answer it takes: one asked for at {@code since} or later, by the
+     * clock of {@link System#nanoTime}. A press that was told "still
+     * checking" is owed the answer that arrived behind it. Without this
+     * every press threw that answer away and asked again, and where git
+     * takes longer than a press waits, the person was told to press again
+     * without end. Whatever the age, the answer is gone by only while
+     * {@link #inSight} says the same as when it was given.
+     *
+     * @param since null for a look, which takes any remembered answer git gave
+     */
+    static Answer of(File real, File ceiling, Long since) {
         String key = real.getPath() + '\n' + ceiling.getPath();
         String seen = inSight(real, ceiling);
-        if (!fresh) {
-            Remembered known = ANSWERS.get(key);
-            if (known != null && known.inSight().equals(seen)) {
-                return known.answer();
-            }
+        Remembered known = ANSWERS.get(key);
+        if (known != null && known.inSight().equals(seen)
+                && (since == null ? remembers(known.answer().kind()) : known.asked() - since >= 0)) {
+            return known.answer();
         }
+        if (!anythingInSight(real, ceiling)) {
+            return Answer.of(Kind.NONE);
+        }
+        long forgotten = FORGOTTEN.get();
+        long asked = System.nanoTime();
         Answer answer = ask.ask(real, ceiling);
-        if (remembers(answer.kind())) {
-            ANSWERS.put(key, new Remembered(answer, seen));
-        } else {
-            ANSWERS.remove(key);
+        String now = inSight(real, ceiling);
+        if (!now.equals(seen)) {
+            // a repository was made, or pointed elsewhere, while git was asked
+            asked = System.nanoTime();
+            answer = ask.ask(real, ceiling);
+        }
+        if (forgotten == FORGOTTEN.get()) {
+            ANSWERS.put(key, new Remembered(answer, now, asked));
         }
         return answer;
     }
 
-    /** An answer, and what was in sight when git gave it. */
-    private record Remembered(Answer answer, String inSight) {
+    /** An answer, what was in sight when git gave it, and when it was asked. */
+    private record Remembered(Answer answer, String inSight, long asked) {
     }
+
+    /** Moves with {@link #forget}: an answer asked for before it is not kept after it. */
+    private static final java.util.concurrent.atomic.AtomicLong FORGOTTEN = new java.util.concurrent.atomic.AtomicLong();
 
     /**
      * The {@code .git} entries between the folder and the ceiling, as a
@@ -140,13 +177,52 @@ final class GitWhere {
     static String inSight(File real, File ceiling) {
         StringBuilder line = new StringBuilder();
         for (File d = real; d != null && !d.equals(ceiling); d = d.getParentFile()) {
-            File entry = new File(d, ".git");
-            line.append(entry.isDirectory() ? 'd' : entry.isFile() ? 'f' : '-')
-                    .append(entry.lastModified()).append('/');
             // a folder dressed as a bare repository has no .git entry: its HEAD is the tell
-            line.append(new File(d, "HEAD").lastModified()).append(';');
+            line.append(mark(d, ".git")).append('/').append(mark(d, "HEAD")).append(';');
         }
         return line.toString();
+    }
+
+    /**
+     * What is there under the name, the entry itself and what it leads to:
+     * git accepts a {@code HEAD} that is a link leading nowhere, and to a
+     * look that follows links it is not there.
+     */
+    private static String mark(File folder, String name) {
+        java.nio.file.Path entry = folder.toPath().resolve(name);
+        try {
+            java.nio.file.attribute.BasicFileAttributes own = java.nio.file.Files.readAttributes(entry,
+                    java.nio.file.attribute.BasicFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            return (own.isDirectory() ? "d" : own.isSymbolicLink() ? "l" : "f")
+                    + own.lastModifiedTime().toMillis() + ',' + entry.toFile().lastModified();
+        } catch (java.nio.file.NoSuchFileException absent) {
+            return ABSENT;
+        } catch (IOException | SecurityException ex) {
+            return "?"; // cannot be told: git is asked
+        }
+    }
+
+    private static final String ABSENT = "-";
+
+    /**
+     * Whether git could find a repository from {@code real} at all: a
+     * {@code .git} or a {@code HEAD} in the folder or one above it, up to
+     * the ceiling. The ceiling reaches git as one entry of a list, and a
+     * folder with the list's separator in its path ({@code :}) breaks it;
+     * git then looks above, so there this looks all the way up too.
+     */
+    static boolean anythingInSight(File real, File ceiling) {
+        for (File d = real; d != null && !(d.equals(ceiling) && ceilingHolds(ceiling)); d = d.getParentFile()) {
+            if (!mark(d, ".git").equals(ABSENT) || !mark(d, "HEAD").equals(ABSENT)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether git can be kept from looking above {@code ceiling}: see {@link #anythingInSight}. */
+    static boolean ceilingHolds(File ceiling) {
+        return ceiling.getPath().indexOf(File.pathSeparatorChar) < 0;
     }
 
     /** Whether an answer of this kind is one git gave, and so worth keeping. */
@@ -161,6 +237,7 @@ final class GitWhere {
 
     /** Forgets every answer: the rack was aimed again, or a grant changed. */
     static void forget() {
+        FORGOTTEN.incrementAndGet();
         ANSWERS.clear();
     }
 
@@ -188,9 +265,24 @@ final class GitWhere {
         });
     }
 
+    /** {@link #COMMAND} with the git that will answer, or null when there is none. */
+    private static List<String> command() {
+        File git = GitProgram.find();
+        if (git == null) {
+            return null;
+        }
+        List<String> command = new java.util.ArrayList<>(COMMAND);
+        command.set(0, git.getPath());
+        return command;
+    }
+
     /** @param more added to the child's environment last: a test's stand-in for a repository git will not open */
     static Answer askGit(File real, File ceiling, java.util.function.Consumer<Map<String, String>> more) {
-        return askGit(COMMAND, real, ceiling, more);
+        List<String> command = command();
+        if (command == null) {
+            return Answer.of(Kind.NO_GIT);
+        }
+        return askGit(command, real, ceiling, more);
     }
 
     /** @param command {@link #COMMAND}; a test names a git that is not there */
@@ -203,9 +295,24 @@ final class GitWhere {
                 more.accept(environment);
             });
         } catch (IOException ex) {
-            return Answer.of(Kind.NO_GIT);
+            // "there is no git" lets a tool start, so it has to be so: the folder may have gone,
+            // or this thread been interrupted, and neither says anything about git
+            return Answer.of(startsAnywhere(command.get(0)) ? Kind.SILENT : Kind.NO_GIT);
         }
         return read(real, r.timedOut(), r.exitCode(), r.stdout(), r.stderr());
+    }
+
+    /** Whether {@code git} can be started at all: asked its version, in the neutral folder. */
+    private static boolean startsAnywhere(String git) {
+        if (Thread.currentThread().isInterrupted()) {
+            return true; // not found out: git is not called missing for that
+        }
+        try {
+            ProcessSupport.runBounded(List.of(git, "--version"), null, TIMEOUT);
+            return true;
+        } catch (IOException ex) {
+            return Thread.currentThread().isInterrupted();
+        }
     }
 
     /** What git's exit, output and complaint mean. */

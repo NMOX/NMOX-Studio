@@ -36,10 +36,16 @@ import org.openide.NotifyDescriptor;
     "WorkspaceTrust_message=<html><b>Do you trust the files in this folder?</b><br><br>Running this project''s tasks — npm installs, watchers, database<br>scripts, compilers — executes its code on your machine.<br><br>Project: <code>{0}</code></html>",
     "# {0} - the folder asked about, a path; {1} - the folder that is open, a path. Asked when the open folder is part of a git repository whose top folder is {0}.",
     "WorkspaceTrust_messageAround=<html><b>Do you trust the files in this folder?</b><br><br>The folder you opened, <code>{1}</code>, is part of the git<br>repository kept here. Tools started in your folder read this whole<br>repository''s settings, and those can name programs to run.<br><br>Repository: <code>{0}</code></html>",
+    "# {0} - the folder asked about, a path; {1} - the folder its git repository is kept in, a path. Asked for a linked git worktree: Trust Workspace covers both folders.",
+    "WorkspaceTrust_messageKept=<html><b>Do you trust the files in these two folders?</b><br><br>This folder keeps its git repository in another folder. Tools started<br>here read the settings of both, and those can name programs to run.<br><br>Folder: <code>{0}</code><br>Its repository: <code>{1}</code><br><br>One answer covers both.</html>",
     "# {0} - the folder, a path. File, New Project… and Open Folder… are the menu and its two items, as the bundles of the ui module name them.",
     "WorkspaceTrust_notOffered=Nothing is started in {0}. That folder holds your other projects, so it is never trusted as a whole. Open one project instead: File \u25b8 New Project\u2026 or File \u25b8 Open Folder\u2026",
     "# {0} - the folder a tool was to start in, a path; {1} - where its git repository is kept, a path",
     "WorkspaceTrust_outside=Nothing is started in {0}: its git repository is kept in {1}, which you have not trusted. Open {1} and trust it, or open a folder that has a repository of its own.",
+    "# {0} - the folder a tool was to start in, a path; {1} - where its git repository is kept, a path: the home folder or one above it",
+    "WorkspaceTrust_outsideNever=Nothing is started in {0}: its git repository is kept in {1}, and that folder is never trusted as a whole. Open a folder that has a repository of its own.",
+    "# {0} - the folder a tool was to start in, a path; {1} - the name of the folder with the odd character in it",
+    "WorkspaceTrust_rename=Nothing is started in {0}: the folder name \u201c{1}\u201d has a colon, a semicolon or a line break in it, and git cannot be used safely there. Rename that folder, then open the project again.",
     "# {0} - the folder a tool was to start in, a path; {1} - the top folder of the git repository it is part of, a path",
     "WorkspaceTrust_around=Nothing is started in {0}: it is part of the git repository at {1}, which you have not trusted.",
     "# {0} - the folder, a path",
@@ -471,12 +477,41 @@ public final class WorkspaceTrust {
         String other = start.folder() == null ? "" : PlainText.oneLine(start.folder().getPath(), 160);
         return switch (start.answer()) {
             case NEVER -> Bundle.WorkspaceTrust_notOffered(other);
-            case OUTSIDE -> Bundle.WorkspaceTrust_outside(where, other);
+            case OUTSIDE -> neverOffered(start.folder()) ? Bundle.WorkspaceTrust_outsideNever(where, other)
+                    : Bundle.WorkspaceTrust_outside(where, other);
+            case RENAME -> Bundle.WorkspaceTrust_rename(where, PlainText.oneLine(start.folder().getName(), 80));
             case UNSURE -> Bundle.WorkspaceTrust_unsure(where);
             case GONE -> Bundle.WorkspaceTrust_gone(where);
             case NOT_YET -> Bundle.WorkspaceTrust_notYet(where);
             default -> Bundle.WorkspaceTrust_around(where, other);
         };
+    }
+
+    /**
+     * The main repository that a yes to {@code asked} covers too, or null:
+     * {@code asked} is a linked worktree of a repository nobody trusted.
+     */
+    private static File askedWith(File asked) {
+        File real = GitWhere.real(asked);
+        KeptElsewhere.Question question = real == null ? null
+                : KeptElsewhere.question(real, part -> trustedRoot(part) != null);
+        return question != null && real.equals(question.ask()) ? question.with() : null;
+    }
+
+    /** The words of the question about {@code asked}, for a test that stands in for the person. */
+    static String wordsFor(File asked, File open) {
+        return questionText(asked, open, askedWith(asked));
+    }
+
+    /** Stores a yes to the question that was shown: the folder's, and the repository's it named with it. */
+    static boolean answeredYes(File asked, File with) {
+        // the repository first: who hears of the folder's yes may start git in it at once
+        return (with == null || trust(with)) && trust(asked);
+    }
+
+    /** Stores the person's yes about {@code asked} as the dialog does: for a test that stands in for the person. */
+    static boolean answeredYes(File asked) {
+        return answeredYes(asked, askedWith(asked));
     }
 
     /** The question itself: the dialog. Tests replace it. */
@@ -501,6 +536,7 @@ public final class WorkspaceTrust {
             return false;
         }
 
+        File with = askedWith(dir);
         // Platform dialog (themed with the rest of the IDE), not a bare
         // Swing window; DialogDisplayer is safe to call from any thread and
         // blocks until the user answers.
@@ -511,25 +547,30 @@ public final class WorkspaceTrust {
         NotifyDescriptor nd = new NotifyDescriptor(
                 // a JLabel renders <html> text (the v1.208.0 fetch class); the
                 // path above is escaped so it can only ever paint as characters
-                new javax.swing.JLabel(questionText(dir, openFolder())),
+                new javax.swing.JLabel(questionText(dir, openFolder(), with)),
                 Bundle.WorkspaceTrust_title(),
                 NotifyDescriptor.DEFAULT_OPTION,
                 NotifyDescriptor.WARNING_MESSAGE,
                 new Object[]{trustOption, keepSafe},
                 keepSafe);
         if (trustOption.equals(DialogDisplayer.getDefault().notify(nd))) {
-            trust(dir);
+            answeredYes(dir, with);
             return true;
         }
         return false;
     }
 
     /**
-     * The question's words. Where the folder asked about is ABOVE the one
+     * The question's words. For a linked worktree they name both folders
+     * the yes covers. Where the folder asked about is ABOVE the one
      * that is open, the person did not open it and is told why it is the
      * one in question: their folder is part of its repository.
      */
-    static String questionText(File asked, File open) {
+    static String questionText(File asked, File open, File with) {
+        if (with != null) {
+            return Bundle.WorkspaceTrust_messageKept(PlainText.escape(asked.getAbsolutePath()),
+                    PlainText.escape(with.getAbsolutePath()));
+        }
         if (open != null && !OwnFolders.written(open).equals(OwnFolders.written(asked))
                 && OwnFolders.written(open).startsWith(OwnFolders.written(asked))) {
             return Bundle.WorkspaceTrust_messageAround(PlainText.escape(asked.getAbsolutePath()),
@@ -562,6 +603,12 @@ public final class WorkspaceTrust {
         UNSURE,
         /** No: {@link Start#folder} is a link that leads nowhere, or cannot be read. */
         GONE,
+        /**
+         * No: {@link Start#folder}'s name has a character in it that git
+         * cannot be told apart from its own: the separator of a list of
+         * folders, or a line break.
+         */
+        RENAME,
         /** Asked on the event thread, and the answer was not ready within the short wait allowed there. */
         NOT_YET
     }
@@ -574,6 +621,8 @@ public final class WorkspaceTrust {
         NONE,
         /** A repository git will use from the folder. */
         HERE,
+        /** There may be a repository, and no git on this computer to use it. */
+        NOT_INSTALLED,
         /** Git would not or could not say; {@link Start#said} is its first line, where it gave one. */
         COULD_NOT_SAY
     }
@@ -623,6 +672,8 @@ public final class WorkspaceTrust {
     public static void forgetGitAnswers() {
         GitWhere.forget();
         SEEN.clear();
+        LOOKING.clear();
+        OWED.clear();
         GRANT_REAL.clear();
         GRANTS_VERSION.incrementAndGet();
         TRUSTED.clear();
@@ -691,30 +742,63 @@ public final class WorkspaceTrust {
         if (folder == null) {
             return new Start(StartAnswer.ASK, null, Git.NOT_ASKED, "", false);
         }
+        long now = System.nanoTime();
         if (!java.awt.EventQueue.isDispatchThread()) {
-            return decide(folder, fresh, assumed);
+            return decide(folder, fresh ? (Long) now : null, assumed);
         }
         String key = folder.getAbsolutePath() + '\n' + (assumed == null ? "" : assumed.getAbsolutePath());
         Seen before = SEEN.get(key);
-        long now = System.nanoTime();
         if (before != null && !fresh && now - before.at() < SEEN_FOR_NANOS) {
             return before.start();
         }
-        org.openide.util.RequestProcessor.Task task = GitWhere.later(
-                () -> SEEN.put(key, new Seen(decide(folder, fresh, assumed), System.nanoTime())));
+        // a press that was told "still checking" is owed the answer that arrives behind it
+        Looking behind = fresh ? OWED.get(key) : LOOKING.get(key);
+        Looking looking;
+        if (behind != null && !behind.task().isFinished()) {
+            looking = behind; // still being worked out: waited for again, not asked again
+        } else {
+            Long since = !fresh ? null : behind != null ? behind.since() : (Long) now;
+            java.util.concurrent.atomic.AtomicReference<Start> answer = new java.util.concurrent.atomic.AtomicReference<>();
+            long version = GRANTS_VERSION.get();
+            looking = new Looking(GitWhere.later(() -> {
+                Start decided = decide(folder, since, assumed);
+                if (version == GRANTS_VERSION.get()) {
+                    SEEN.put(key, new Seen(decided, System.nanoTime()));
+                }
+                answer.set(decided);
+            }), answer, since == null ? now : since);
+            LOOKING.put(key, looking);
+        }
         try {
-            task.waitFinished(fresh ? EDT_WAIT_PRESS_MS : EDT_WAIT_LOOK_MS);
+            looking.task().waitFinished(fresh ? EDT_WAIT_PRESS_MS : EDT_WAIT_LOOK_MS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }
-        Seen after = SEEN.get(key);
-        if (after != null && after != before) {
-            return after.start();
+        Start answered = looking.answer().get();
+        if (answered != null) {
+            if (fresh) {
+                OWED.remove(key);
+            }
+            return answered;
+        }
+        if (fresh) {
+            OWED.put(key, looking);
         }
         // a look (a tooltip, a menu) shows what was last known; a press does not act on it
         return before != null && !fresh ? before.start()
                 : new Start(StartAnswer.NOT_YET, null, Git.NOT_ASKED, "", false);
     }
+
+    /** A decision being worked out off the event thread: where its answer lands, and when the press it is for was made. */
+    private record Looking(org.openide.util.RequestProcessor.Task task,
+            java.util.concurrent.atomic.AtomicReference<Start> answer, long since) {
+    }
+
+    /** What is being worked out for a folder now: the next look waits for that, and does not start another. */
+    private static final Map<String, Looking> LOOKING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The presses that were told NOT YET and have not been answered since. */
+    private static final Map<String, Looking> OWED = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** What the event thread saw last for a folder, and when. */
     private record Seen(Start start, long at) {
@@ -731,7 +815,8 @@ public final class WorkspaceTrust {
     /** How long a look on the event thread waits before showing what was last known. */
     static final int EDT_WAIT_LOOK_MS = 250;
 
-    private static Start decide(File folder, boolean fresh, File assumed) {
+    /** @param since null for a look; for a press, when it was made: see {@link GitWhere#of(File, File, Long)} */
+    private static Start decide(File folder, Long since, File assumed) {
         File real = GitWhere.real(folder);
         if (real == null) {
             // nothing is there to start in or to ask git about: the store's answer for where it would be
@@ -753,39 +838,101 @@ public final class WorkspaceTrust {
             // spelled inside a trusted folder and leading out of it: the question is about where it leads
             File about = leadsOutOfATrustedFolder(folder) ? real : folder;
             File around = org.nmox.studio.core.util.GitFacts.repoRoot(real);
-            if (around != null && !around.equals(real) && !neverOffered(around)) {
-                return new Start(StartAnswer.ASK, around, Git.NOT_ASKED, "", true);
+            if (around != null && !neverOffered(around)) {
+                Start kept = askAboutKept(around, real, about, assumed);
+                if (kept != null) {
+                    return kept;
+                }
+                if (!around.equals(real)) {
+                    return new Start(StartAnswer.ASK, around, Git.NOT_ASKED, "", true);
+                }
             }
             return new Start(StartAnswer.ASK, about, Git.NOT_ASKED, "", false);
         }
         File ceiling = root.getParentFile() != null ? root.getParentFile() : root;
-        GitWhere.Answer where = GitWhere.of(real, ceiling, fresh);
+        GitWhere.Answer where = GitWhere.of(real, ceiling, since);
         switch (where.kind()) {
             case LOCATED -> {
                 for (File part : where.parts()) {
                     if (trustedRoot(part, assumed) == null) {
-                        // a directory called .git names the folder that holds it
-                        File kept = part != where.topLevel() && part.getName().equals(".git")
-                                && part.getParentFile() != null ? part.getParentFile() : part;
-                        return new Start(StartAnswer.OUTSIDE, kept, Git.HERE, "", true);
+                        return untrustedRepository(real, root, ceiling, where.topLevel(), part, assumed);
                     }
                 }
                 return new Start(StartAnswer.STARTS, null, Git.HERE, "", false);
             }
+            case NO_GIT -> {
+                return aroundTheTrusted(root, Git.NOT_INSTALLED, "");
+            }
             case SILENT, UNREADABLE -> {
+                if (where.kind() == GitWhere.Kind.UNREADABLE && oddName(real, LINE_BREAKS) != null) {
+                    return new Start(StartAnswer.RENAME, oddName(real, LINE_BREAKS), Git.COULD_NOT_SAY, "", false);
+                }
                 return new Start(StartAnswer.UNSURE, real, Git.COULD_NOT_SAY, "", false);
             }
             default -> {
-                // none found, or one git itself refuses to use, or no git at all
+                // none found, or one git itself refuses to use
             }
         }
+        return aroundTheTrusted(root, where.kind() == GitWhere.Kind.NONE ? Git.NONE : Git.COULD_NOT_SAY, where.said());
+    }
+
+    /** The third thing: whether a repository nobody was asked about sits above the trusted folder. */
+    private static Start aroundTheTrusted(File root, Git git, String said) {
         File around = root.getParentFile() == null ? null
                 : org.nmox.studio.core.util.GitFacts.repoRoot(root.getParentFile());
         if (around != null && !neverOffered(around)) {
             return new Start(StartAnswer.ASK, around, Git.NOT_ASKED, "", true);
         }
-        return new Start(StartAnswer.STARTS, around,
-                where.kind() == GitWhere.Kind.NONE ? Git.NONE : Git.COULD_NOT_SAY, where.said(), false);
+        return new Start(StartAnswer.STARTS, around, git, said, false);
+    }
+
+    /**
+     * What to ask about a working tree whose repository is kept somewhere
+     * else and is not trusted ({@link KeptElsewhere}), or null when that is
+     * not so. A submodule: the project around it. A linked worktree: the
+     * worktree, in a question that names the main repository too and whose
+     * yes covers both. One the folder cannot speak for: nothing is asked,
+     * because a yes would be followed by a refusal.
+     *
+     * @param real the folder the tool is to start in, and {@code about} the same folder as the person knows it
+     */
+    private static Start askAboutKept(File top, File real, File about, File assumed) {
+        KeptElsewhere.Question question = KeptElsewhere.question(top, part -> trustedRoot(part, assumed) != null);
+        if (question == null) {
+            return null;
+        }
+        if (question.ask() == null) {
+            return new Start(StartAnswer.OUTSIDE, question.kept(), Git.NOT_ASKED, "", true);
+        }
+        return question.ask().equals(real) ? new Start(StartAnswer.ASK, about, Git.NOT_ASKED, "", false)
+                : new Start(StartAnswer.ASK, question.ask(), Git.NOT_ASKED, "", true);
+    }
+
+    /** Git named a repository, and {@code part} of it is not inside a trusted folder. */
+    private static Start untrustedRepository(File real, File root, File ceiling, File top, File part, File assumed) {
+        if (!GitWhere.ceilingHolds(ceiling) && top != null && !root.equals(top)
+                && root.toPath().startsWith(top.toPath())) {
+            // git looked above the trusted folder, because the ceiling could not be told to it
+            return neverOffered(top)
+                    ? new Start(StartAnswer.RENAME, oddName(ceiling, File.pathSeparator), Git.HERE, "", false)
+                    : new Start(StartAnswer.ASK, top, Git.HERE, "", true);
+        }
+        Start kept = top == null ? null : askAboutKept(top, real, real, assumed);
+        return kept != null && kept.answer() == StartAnswer.ASK ? kept
+                : new Start(StartAnswer.OUTSIDE, KeptElsewhere.holder(part), Git.HERE, "", true);
+    }
+
+    private static final String LINE_BREAKS = "\n\r";
+
+    /** The folder at or above {@code folder} whose own name has one of {@code characters} in it; null for none. */
+    private static File oddName(File folder, String characters) {
+        for (File f = folder; f != null; f = f.getParentFile()) {
+            String name = f.getName();
+            if (characters.chars().anyMatch(c -> name.indexOf(c) >= 0)) {
+                return f;
+            }
+        }
+        return null;
     }
 
     /**
