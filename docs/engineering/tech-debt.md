@@ -20,6 +20,47 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.17.0 (2026-12-24)
+
+### 150. What the two consent units leave open
+
+<!-- TRUST -->
+
+**API Studio's secrets, open by decision.**
+- Leftover keychain values are never cleaned up: names that left the
+  file, and tokens whose request never reached it. The first cut deleted
+  a name unlisted for thirty days, and the review lost a value three ways
+  nobody had asked for. A later release could list them for the person to
+  clear.
+- Token slots from 3.16.0 and earlier (`nmox.api.<requestId>`) are never
+  cleaned up, because the id cannot prove whose they are.
+- **Copy as curl**, **Copy as fetch** and Duplicate neither carry nor
+  mention a token that is only in the older slot.
+- A secret variable whose keychain read is denied at Send is reported as
+  having no value on this machine.
+- The Variables window draws the same dots for a secret that has no value
+  here as for one that has: it does not open the keychain to look. The
+  ledger file knows which names have one, so it could say.
+- An autosave in the middle of typing a token files the half-typed text
+  as a value of its own, so the person may be asked once more.
+- Explain cannot tell `user:123?a=b@host` from a host and port, nor a
+  dotted user name with no colon and a password containing `/` from a
+  host and path. Those two are not masked.
+- Redaction cannot recognise a secret that is cut short, masked, reversed
+  or encoded twice; the preview says so.
+- Past the ledger's bounds the least used entries are forgotten, and a
+  forgotten token is asked about again.
+- **Not run:** the operating system's own keychain. The walk of the
+  assembled app used one held in memory, so as not to touch the owner's.
+  No native reader has read the new sentences; Vietnamese uses two words
+  for the keychain.
+
+**The keyboard on a question's default answer** (`DefaultAnswerFocus`).
+A question whose answers are handed over as buttons of its own making is
+not covered; the Rack Gallery is the only one, and its default is Close.
+On a Mac a plain OK and Cancel still opens on Cancel: moving that to OK
+would make a stray space a yes.
+
 ## Open — added by 3.16.0 (2026-12-24)
 
 ### 149. What the rebuilt Apply does not promise
@@ -153,19 +194,13 @@ reading of it:
   test runs, and one test plants a sentinel there. Planned: a private
   store per test JVM.
 
-**API Studio's secrets: reviewed three times, not shipped.** In 3.15.0,
-as in every release since 1.97.0:
-- A request's saved token or password lives in a keychain slot named by
-  the request's id alone. A `.nmoxapi.json` from elsewhere that reuses
-  the id is sent that token, to whatever host its URL names, with no
-  question.
-- A token carried in the file replaces the one saved for that request.
-- A redirect to another site is followed by the shared client; what it
-  carries across was **read, not measured** on main.
-- Explain sends the response body to the AI provider after KVASIR's own
-  consent; a server that echoes a credential back puts it in that text.
-- There are no secret variables: an environment's values are in the
-  file.
+**API Studio's secrets: CLOSED in 3.17.0.** In every release from 1.97.0
+to 3.16.0 a saved token lived in a keychain slot named by the request's
+id alone, so a file from elsewhere that reused the id was sent it; a
+token in the file replaced the saved one; a redirect to another site was
+followed with whatever it carried; Explain sent a body that could echo a
+credential; and a locked keychain could make a save delete a token. What
+is left is item 150.
 
 **DB Studio's in-grid Apply: CLOSED in 3.16.0.** Every item that stood
 here is fixed and tested on live servers, the live-test password in

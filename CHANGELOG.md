@@ -4,6 +4,61 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.17.0] - 2026-12-24
+
+**A yes you can see.** Two places where this studio acted on a file
+somebody else wrote now stop and ask you first: what a folder may start,
+and where a secret may go. Each was reviewed by an independent reader
+with probes of its own, and what that reading found was fixed before
+this release.
+
+<!-- TRUST -->
+
+### Added
+
+- **API Studio: secret variables.** Tick **Secret** beside an environment
+  variable and its value is kept in this machine's keychain, never in
+  `.nmoxapi.json`. The file records the name, and each teammate sets
+  their own value.
+- **API Studio asks before a secret goes somewhere new.** The question
+  names the host. For a secret variable a yes covers that host and the
+  place it is put: a credential, the URL or the body. Saved tokens ask
+  once per host, not once per request: moving a folder of thirty requests
+  from staging to production asks once more, and going back asks nothing.
+  A yes belongs to the value. Type a different secret and it starts
+  again.
+
+### Changed
+
+- **API Studio: a redirect to another site is not followed** when the
+  request carries a secret, a saved token, a credential in its URL, a
+  body the redirect would send again, or a header outside a short safe
+  list. The status line says where it pointed.
+- **Explain…** in API Studio sends no header values and no body by default
+  for a request that used a secret or a token, and masks
+  `user:password@` in a URL. You can include the response after seeing
+  exactly what would be sent.
+- **Saved tokens belong to a folder now.** A token was filed under the
+  request's id alone, so a file from elsewhere that reused the id was
+  sent yours. A token saved by an earlier version is used after a yes,
+  copied to its new place, and never deleted.
+
+### Fixed
+
+- **API Studio could delete a saved token.** When the keychain was
+  locked, or its prompt was denied, the next ordinary save removed the
+  token that was there. A token is now deleted only when you empty the
+  field yourself. When the keychain gives nothing, a line under the
+  field says so.
+- **API Studio: a token that arrives in the file never replaces yours.**
+- **A stray space could answer a security question with yes.** The
+  platform puts the keyboard on a question's first button and gives Enter
+  to its default one. In "Do you trust the files in this folder?" those
+  were **Trust** and **Keep Safe**, so a space typed as the question
+  appeared trusted the folder. Every question whose default is the safe
+  answer now opens with the keyboard on it. Found by a walk of the
+  assembled app: on a question of that shape, a space answered Trust.
+
 ## [3.16.0] - 2026-12-24
 
 **Apply writes what you were shown, or it writes nothing.** DB Studio has
