@@ -270,7 +270,7 @@ class OlderTokenWindowTest {
             // yes to the first question (the older token), no to the second (the variable it turned out to name)
             fx.onEdt(window, () -> window.hostQuestion = ask -> {
                 fx.asked.add(ask);
-                return fx.asked.size() == 1;
+                return fx.asked.size() == 1 ? SecretHosts.Answer.SEND : SecretHosts.Answer.DONT;
             });
             RecordingKeyring.forgetCalls();
 
@@ -291,7 +291,7 @@ class OlderTokenWindowTest {
 
             fx.onEdt(window, () -> window.hostQuestion = ask -> {
                 fx.asked.add(ask);
-                return true;
+                return SecretHosts.Answer.SEND;
             });
             fx.send(window);
             assertThat(fx.asked).as("the token is this folder's now; only the variable is still to be agreed").hasSize(3);

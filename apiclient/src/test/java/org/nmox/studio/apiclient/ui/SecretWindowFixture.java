@@ -284,7 +284,8 @@ final class SecretWindowFixture implements AutoCloseable {
                 made[0].reportDialog = (summary, notes) -> reported.add(List.copyOf(notes));
                 made[0].hostQuestion = ask -> {
                     asked.add(ask);
-                    return nobody ? null : answer;
+                    return nobody ? SecretHosts.Answer.NOBODY
+                            : answer ? SecretHosts.Answer.SEND : SecretHosts.Answer.DONT;
                 };
                 made[0].explainQuestion = (text, mayInclude) -> {
                     explainAsked.add(text + " | include offered: " + mayInclude);

@@ -2350,12 +2350,8 @@ public final class ApiClientTopComponent extends TopComponent {
         };
     }
 
-    /**
-     * EDT: puts the host question; a field so a headless test can answer
-     * it. True means send, false means don't, and null means there was
-     * nobody to ask.
-     */
-    volatile java.util.function.Function<SecretHosts.Ask, Boolean> hostQuestion =
+    /** EDT: puts the host question; a field so a headless test can answer it. */
+    volatile java.util.function.Function<SecretHosts.Ask, SecretHosts.Answer> hostQuestion =
             ApiClientTopComponent::showHostQuestion;
 
     /**
@@ -2365,27 +2361,26 @@ public final class ApiClientTopComponent extends TopComponent {
      * is a no.
      */
     private SecretHosts.Answer askHost(SecretHosts.Ask ask) {
-        Boolean[] yes = {false};
+        SecretHosts.Answer[] answer = {SecretHosts.Answer.DONT};
         try {
-            SwingUtilities.invokeAndWait(() -> yes[0] = hostQuestion.apply(ask));
+            SwingUtilities.invokeAndWait(() -> answer[0] = hostQuestion.apply(ask));
         } catch (InterruptedException cancelled) {
             Thread.currentThread().interrupt();
             return SecretHosts.Answer.DONT;
         } catch (java.lang.reflect.InvocationTargetException broken) {
             return SecretHosts.Answer.DONT;
         }
-        return yes[0] == null ? SecretHosts.Answer.NOBODY
-                : yes[0] ? SecretHosts.Answer.SEND : SecretHosts.Answer.DONT;
+        return answer[0];
     }
 
     /**
      * EDT. "Don't Send" is the default button, so Enter and Escape both
      * keep the secret here. With no display there is nobody to ask, and a
-     * question nobody saw is not answered yes: null, and the send says so.
+     * question nobody saw is not answered yes; the send says so.
      */
-    private static Boolean showHostQuestion(SecretHosts.Ask ask) {
+    private static SecretHosts.Answer showHostQuestion(SecretHosts.Ask ask) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
-            return null;
+            return SecretHosts.Answer.NOBODY;
         }
         String title = Bundle.ApiClientTopComponent_secretHostTitle(ask.host());
         String send = Bundle.ApiClientTopComponent_secretHostSend(ask.host());
@@ -2394,7 +2389,8 @@ public final class ApiClientTopComponent extends TopComponent {
                 org.nmox.studio.core.util.PlainDialogs.plain(SecretHosts.question(ask), title), title,
                 NotifyDescriptor.DEFAULT_OPTION, NotifyDescriptor.WARNING_MESSAGE,
                 new Object[]{send, dont}, dont);
-        return send.equals(DialogDisplayer.getDefault().notify(d));
+        return send.equals(DialogDisplayer.getDefault().notify(d))
+                ? SecretHosts.Answer.SEND : SecretHosts.Answer.DONT;
     }
 
     /**

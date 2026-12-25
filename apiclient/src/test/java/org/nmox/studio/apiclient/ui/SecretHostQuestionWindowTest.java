@@ -959,7 +959,7 @@ class SecretHostQuestionWindowTest {
             fx.asked.add(ask);
             live.method = "DELETE";
             live.url = fx.otherHost() + "/elsewhere?key={{api_key}}";
-            return true;
+            return SecretHosts.Answer.SEND;
         };
 
         fx.send(window);
@@ -1100,7 +1100,7 @@ class SecretHostQuestionWindowTest {
         real.setAccessible(true);
         fx.onEdt(window, () -> window.hostQuestion = ask -> {
             try {
-                return (Boolean) real.invoke(null, ask);
+                return (SecretHosts.Answer) real.invoke(null, ask);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
