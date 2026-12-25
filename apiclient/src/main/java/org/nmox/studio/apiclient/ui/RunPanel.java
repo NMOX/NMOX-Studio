@@ -98,7 +98,7 @@ final class RunPanel extends JPanel {
                 super.getTableCellRendererComponent(t, value, selected, focus, row, column);
                 String text = String.valueOf(value);
                 // a cell is one line and a refusal is a sentence: the rest of it is in the tip
-                setToolTipText(text.isEmpty() ? null : PlainText.plain(text));
+                setToolTipText(PlainText.plain(text.isEmpty() ? null : text));
                 if (!selected) {
                     boolean good = rows.get(t.convertRowIndexToModel(row)).verdict() == Verdict.PASSED;
                     setForeground(t.convertColumnIndexToModel(column) != RESULT ? t.getForeground()
