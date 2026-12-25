@@ -63,7 +63,7 @@ class FormFilesTest {
         assertThat(found("pics/a.png").get(0).real()).isEqualTo(a.toRealPath());
         assertThat(found(a.toString()).get(0).real()).isEqualTo(a.toRealPath());
         assertThat(FormFiles.find(form("pics/b.png"), dir).refusal())
-                .isEqualTo("Not sent: the file for \"photo\" is not on this machine: pics/b.png");
+                .isEqualTo("Not sent — the file for \"photo\" is not on this machine: pics/b.png");
         assertThat(FormFiles.find(form("pics"), dir).refusal()).contains("is not a file that can be read: pics");
         assertThat(FormFiles.find(form("pics/a.png", " "), dir).refusal()).contains("has no file. Choose one");
         assertThat(FormFiles.find(form("a\0b"), dir).refusal()).contains("is not on this machine");

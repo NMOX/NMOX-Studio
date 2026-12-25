@@ -33,8 +33,7 @@ import org.openide.util.NbBundle.Messages;
     "FormPanel_a11y=Form fields",
     "FormPanel_choose=Choose File…",
     "FormPanel_chooseTitle=Choose a File to Send",
-    "FormPanel_file=File",
-    "FormPanel_newRow=file"
+    "FormPanel_file=File"
 })
 final class FormPanel extends JPanel {
 
@@ -121,7 +120,7 @@ final class FormPanel extends JPanel {
         }
         Part part = row >= 0 && row < r.form.size() ? r.form.get(row) : null;
         if (part == null) {
-            part = new Part(Bundle.FormPanel_newRow(), "", true);
+            part = new Part("file", "", true);
             r.form.add(part);
         }
         part.file = true;

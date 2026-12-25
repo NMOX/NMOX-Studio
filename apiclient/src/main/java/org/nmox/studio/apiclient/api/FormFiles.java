@@ -38,13 +38,13 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "# {0} - the form row's name",
-    "FormFiles_none=Not sent: the form row \"{0}\" has no file. Choose one on the Body tab.",
+    "FormFiles_none=Not sent — the form row \"{0}\" has no file. Choose one on the Body tab.",
     "# {0} - the form row's name",
     "# {1} - the path",
-    "FormFiles_missing=Not sent: the file for \"{0}\" is not on this machine: {1}",
+    "FormFiles_missing=Not sent — the file for \"{0}\" is not on this machine: {1}",
     "# {0} - the form row's name",
     "# {1} - the path",
-    "FormFiles_notAFile=Not sent: what \"{0}\" names is not a file that can be read: {1}",
+    "FormFiles_notAFile=Not sent — what \"{0}\" names is not a file that can be read: {1}",
     "# {0} - where the request goes, scheme, host and port",
     "# {1} - how many files",
     "FormFiles_title={1,choice,0#Send Files to {0}?|1#Send a File to {0}?|1<Send Files to {0}?}",
@@ -53,16 +53,16 @@ import org.openide.util.NbBundle.Messages;
     "FormFiles_question={1,choice,0#This request sends files|1#This request sends a file|1<This request sends {1,number,0} files} from this computer to {0}. It has not been agreed to here before.",
     "# {0} - the size",
     "FormFiles_size={0,number,0} KB",
-    "FormFiles_check=A request can arrive in an import or in a teammate's commit, and it names both the file and the address. Send only if you know both.",
+    "FormFiles_check=A request can arrive in an import or in a teammate’s commit, and it names both the file and the address. Send only if you know both.",
     "# {0} - where the request goes, scheme, host and port",
     "FormFiles_remembered=If you send, the same file may go to {0} again without another question.",
     "# {0} - the files' names",
     "# {1} - where the request goes, scheme, host and port",
-    "FormFiles_declined=Not sent: you chose not to send {0} to {1}.",
+    "FormFiles_declined=Not sent — you chose not to send {0} to {1}.",
     "# {0} - the files' names",
     "# {1} - where the request goes, scheme, host and port",
-    "FormFiles_nobody=Not sent: this request sends {0} to {1}, which has not been agreed to on this computer, and there is nobody to ask. Send it once from the API Studio window.",
-    "FormFiles_noOrigin=Not sent: this request sends a file, and its URL names no host once the variables are filled in."
+    "FormFiles_nobody=Not sent — this request sends {0} to {1}, which has not been agreed to on this computer, and there is nobody to ask. Send it once from the API Studio window.",
+    "FormFiles_noOrigin=Not sent — this request sends a file, and its URL names no host once the variables are filled in."
 })
 public final class FormFiles {
 

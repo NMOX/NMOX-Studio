@@ -127,7 +127,7 @@ class FormWindowTest {
             answer = SecretHosts.Answer.DONT;
             send(f, window);
             assertThat(SecretWindowFixture.strip(window))
-                    .isEqualTo("Not sent: you chose not to send a.png to " + f.host() + ".");
+                    .isEqualTo("Not sent — you chose not to send a.png to " + f.host() + ".");
             answer = SecretHosts.Answer.NOBODY;
             send(f, window);
             assertThat(SecretWindowFixture.strip(window)).contains("there is nobody to ask");
@@ -146,7 +146,7 @@ class FormWindowTest {
             assertThat(asked).isEmpty();
             assertThat(f.stored).isEmpty();
             assertThat(SecretWindowFixture.strip(window))
-                    .isEqualTo("Not sent: the file for \"photo\" is not on this machine: gone.png");
+                    .isEqualTo("Not sent — the file for \"photo\" is not on this machine: gone.png");
         }
     }
 
