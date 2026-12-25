@@ -48,7 +48,7 @@ class NpmRunLaneTest {
     /** The one long-lived run; awaited in {@link #stopEverything} before cleanup. */
     private CompletableFuture<String> longRun;
 
-    /** A project the person works in: with no screen nobody answers yes to a question (3.15.0). */
+    /** A project the person works in: with no screen nobody answers yes to a question (3.17.0). */
     @org.junit.jupiter.api.BeforeEach
     void aTrustedProject() {
         org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();

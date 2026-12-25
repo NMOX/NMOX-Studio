@@ -80,7 +80,7 @@ public class NpmService {
 
     /**
      * The listing's argv. {@code --no-update-notifier} is part of the
-     * question (3.15.0): without it npm follows the listing with a request
+     * question (3.17.0): without it npm follows the listing with a request
      * to the registry for its own newest version. Measured with npm 10.9.4
      * and 11.21.3 against a listener: {@code GET <registry>/npm}, sent
      * because a window was opened, and with the flag nothing is sent.

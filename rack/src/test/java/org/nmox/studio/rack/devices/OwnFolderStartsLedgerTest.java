@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Which devices start a process in the home folder itself or the default
  * workspace itself, where nobody is asked: the ones on a list, each with
- * what was measured, and no other (3.15.0).
+ * what was measured, and no other (3.17.0).
  *
  * <p>It was a default. PREFLIGHT inherited it, planned {@code bun test}
  * for the default workspace from a {@code bunfig.toml} in a folder beneath,

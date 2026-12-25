@@ -47,7 +47,7 @@ public class GitDevice extends CommandDevice {
             new org.openide.util.RequestProcessor("rack-git-press", 1);
 
     /**
-     * A button's work, off the event thread. The first cut of 3.15.0
+     * A button's work, off the event thread. The first cut of 3.17.0
      * searched for the repository from the listener, up to three times a
      * press, and a folder on a slow or wedged mount held the whole window
      * while it did.
@@ -124,10 +124,10 @@ public class GitDevice extends CommandDevice {
 
     /**
      * The engine's decision ({@link #refusal}, which every device and every
-     * door shares since 3.15.0), and then the one thing only git asks: is
+     * door shares since 3.17.0), and then the one thing only git asks: is
      * there a repository for it to work in.
      *
-     * <p>The buttons asked nothing until 3.15.0, and its first cuts then
+     * <p>The buttons asked nothing until 3.17.0, and its first cuts then
      * gave git a rule of its own while every other device was free to
      * start git unasked. Now there is one rule. What is left here is the
      * read-out: where git finds no repository from the folder, the button
@@ -156,7 +156,7 @@ public class GitDevice extends CommandDevice {
 
     /**
      * Resumed like a press, off the event thread: the decision reads the
-     * disk and asks git where its repository is. Until 3.15.0 the resume
+     * disk and asks git where its repository is. Until 3.17.0 the resume
      * chip decided on the event thread.
      */
     @Override

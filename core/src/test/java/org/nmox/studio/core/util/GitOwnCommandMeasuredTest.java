@@ -18,7 +18,7 @@ import org.nmox.studio.core.process.ProcessSupport;
 
 /**
  * What {@link GitFacts#own} is for, measured with the git on this machine
- * (3.15.0): a repository whose index records a clone beneath it, which is
+ * (3.17.0): a repository whose index records a clone beneath it, which is
  * what {@code git add -A} in a home folder kept in git leaves behind, and
  * the clone's configuration naming a program as {@code core.fsmonitor}.
  * A status asked ANYWHERE in the outer repository starts a status inside

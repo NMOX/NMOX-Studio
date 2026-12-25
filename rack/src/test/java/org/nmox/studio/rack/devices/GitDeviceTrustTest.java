@@ -29,7 +29,7 @@ import org.nmox.studio.rack.ui.controls.RackButton;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The git device, under the one rule every device starts by (3.15.0): a
+ * The git device, under the one rule every device starts by (3.17.0): a
  * tool starts in a folder only where the folder is inside one the person
  * trusted AND the repository git says it would use from there is too.
  * What is the git device's own is the read-out: where git finds no

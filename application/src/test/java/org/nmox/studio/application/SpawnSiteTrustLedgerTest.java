@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * sweeps that each fixed every site they knew about. Enumeration
  * beats recollection.
  *
- * <p>Since 3.15.0 the populations are read from the COMPILED classes
+ * <p>Since 3.17.0 the populations are read from the COMPILED classes
  * ({@link ClassCensus}), not from source: regular expressions over source
  * were out-spelled twice, by a static import and by a method reference.
  * Source is still read where a row claims something about a file's text.
@@ -60,7 +60,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.tools.npm.NpmService",
                 "GATED: requestTrust before script runs; fixed-tool npm ls/--version excluded (v1.103.0)"),
             Map.entry("org.nmox.studio.editor.testing.RunFocusedTestAction",
-                "GATED: requestTrustForFile before the runner spawn (v1.223.0; 3.15.0 asks as for one file: "
+                "GATED: requestTrustForFile before the runner spawn (v1.223.0; 3.17.0 asks as for one file: "
             + "a test file lying directly in the home folder or the default workspace is the person's own)"),
             Map.entry("org.nmox.studio.rack.projectstudio.ProjectConfigDialog",
                 "GATED: requestTrust before npm add/remove — installs run project lifecycle scripts (v1.224.0)"),
@@ -76,7 +76,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.rack.model.RackDevice",
                 "GATED: every door from a device to a process asks Workspace Trust about the folder "
             + "the process will start in, whose .env is read into its environment (refusal and "
-            + "mayStartIn, both final; 3.15.0). exec asks it itself, before the last run is stopped "
+            + "mayStartIn, both final; 3.17.0). exec asks it itself, before the last run is stopped "
             + "or the lane is reached. execDecided, which holds the one CommandExecutor.run, is for "
             + "a caller that has just asked and wants its refusal to read as a refusal: its callers "
             + "are enumerated in CALLER_GATED below. In the home folder and the default workspace "
@@ -92,7 +92,7 @@ class SpawnSiteTrustLedgerTest {
             + "core.fsmonitor, `git commit` its hook"),
             Map.entry("org.nmox.studio.rack.docker.DockerPanelTopComponent",
                 "GATED: requestTrust before Build Image and Run Container, through DockerizeGate, "
-            + "which says a Keep Safe on the status line (3.15.0). This row read BLESSED for 'our "
+            + "which says a Keep Safe on the status line (3.17.0). This row read BLESSED for 'our "
             + "own fixed docker verbs', and `docker build .` is aimed at the folder: it builds the "
             + "Dockerfile found there, and the image is then run with a published port. The "
             + "panel's polled verbs are DockerClient's, in the other ledger"),
@@ -109,7 +109,7 @@ class SpawnSiteTrustLedgerTest {
      * How many {@code CommandExecutor.run} calls each classified file holds.
      * A row argues for the spawn somebody read; a second call added to a
      * file already listed was argued for by nobody, and a ledger keyed by
-     * file name alone could not see it (3.15.0 review).
+     * file name alone could not see it (3.17.0 review).
      */
     private static final Map<String, Integer> RUN_SITES = Map.ofEntries(
             Map.entry("org.nmox.studio.tools.npm.WebProjectActionProvider", 1), Map.entry("org.nmox.studio.tools.npm.NpmService", 1),
@@ -198,7 +198,7 @@ class SpawnSiteTrustLedgerTest {
         for (Map.Entry<String, String> e : paths.entrySet()) {
             assertThat(codeOf(e.getValue()))
                     .as(e.getKey() + " is classified GATED — the gate must exist in its CODE: a comment "
-                            + "that names it satisfied this check until 3.15.0")
+                            + "that names it satisfied this check until 3.17.0")
                     .contains(e.getKey().endsWith("RunFocusedTestAction")
                             ? "if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrustForFile(file, focused.dir())) {"
                             : "WorkspaceTrust.requestTrust(");
@@ -213,7 +213,7 @@ class SpawnSiteTrustLedgerTest {
         assertThat(docker.indexOf("CommandExecutor.run(")).as("and the spawn is what the gate runs").isGreaterThan(dockerGate);
         assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGate.java"))
                 .contains("if (dir == null || !question.test(dir)) {");
-        // the rack engine's own doors (3.15.0): exec asks before it hands over to
+        // the rack engine's own doors (3.17.0): exec asks before it hands over to
         // execDecided, and execDecided is the only place the process is made
         String device = codeOf("../rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java");
         assertThat(device).contains("WorkspaceTrust::requestTrust")
@@ -241,7 +241,7 @@ class SpawnSiteTrustLedgerTest {
     /**
      * Doors that do not ask, because whoever calls them has: each caller
      * is named with the number of its calls, so a new caller, or a second
-     * call in an old one, fails here until somebody has read it (3.15.0
+     * call in an old one, fails here until somebody has read it (3.17.0
      * review: a GATED-BY-CALLER row was a promise about files nobody listed).
      */
     private record CallerGated(String door, java.util.function.Predicate<ClassCensus.Site> call, String itself,
@@ -344,13 +344,13 @@ class SpawnSiteTrustLedgerTest {
                 + "package.yaml each ran the folder's own plugin under a global prettier). On save nothing "
                 + "is started unless the project and the folder holding the settings are both trusted; Format "
                 + "with Prettier asks about both. This row read 'project-local .bin/prettier only when "
-                + "isTrusted; else the global tool' until 3.15.0, and the global tool ran the clone's plugin"),
+                + "isTrusted; else the global tool' until 3.17.0, and the global tool ran the clone's plugin"),
             Map.entry("org.nmox.studio.editor.sass.SassCompiler",
                 "GATED: resolveBinary asks mayStart about the folder holding node_modules before the "
                 + "project-local .bin/sass (v1.230.0). The person's own sass reads the .scss it is given and "
                 + "what that imports, and runs none of it; in a project nobody trusted it is started in the "
                 + "neutral folder with both files by full path, because a version manager's shim reads the "
-                + "folder it is started in (3.15.0)"),
+                + "folder it is started in (3.17.0)"),
             Map.entry("org.nmox.studio.rack.docker.DockerClient",
                 "BLESSED: runs in: the neutral folder (the builder's default; the client names none). "
                 + "Measured with docker 29.10.2 in a hostile folder (.env naming DOCKER_HOST, "
@@ -358,12 +358,12 @@ class SpawnSiteTrustLedgerTest {
                 + "helper and plugin directories, a compose file): version, ps, images, volume ls, "
                 + "network ls, system df, stats and both prunes read no file of the folder and spoke "
                 + "only to the address the environment gave. `docker compose` is the verb that "
-                + "reads the folder (.env, compose.yaml), and the client never sends it (3.15.0; "
+                + "reads the folder (.env, compose.yaml), and the client never sends it (3.17.0; "
                 + "this row said 'fixed verbs', which answered another question)"),
             Map.entry("org.nmox.studio.rack.service.GitWhere",
                 "GATED: `git rev-parse --absolute-git-dir --git-common-dir --show-toplevel`, the one "
                 + "question git is asked about a folder before anything else of git's runs there "
-                + "(3.15.0). Started only in a folder whose real path is inside a trusted folder "
+                + "(3.17.0). Started only in a folder whose real path is inside a trusted folder "
                 + "(WorkspaceTrust.start checks that first), with no GIT_ variable inherited, "
                 + "bounded, never on the event thread. The repository it answers about may be one "
                 + "nobody trusted, which is the case the question is for, so what rev-parse runs was "
@@ -377,7 +377,7 @@ class SpawnSiteTrustLedgerTest {
                 + "the folder its caller names, which is why every caller is a row"),
             Map.entry("org.nmox.studio.rack.engine.InteractiveProcess",
                 "GATED-BY-CALLER: its one caller, the REPL device, asks Workspace Trust before START "
-                + "(3.15.0). This row read BLESSED, 'the user's chosen tool, not a project-controlled "
+                + "(3.17.0). This row read BLESSED, 'the user's chosen tool, not a project-controlled "
                 + "argv': the command is an LCD saved in the folder's own .nmoxrack.json, and the "
                 + "interpreter starts in the project folder and reads it. Measured there: `irb` ran "
                 + ".irbrc, `iex` ran .iex.exs, `python3 -i` imported the folder's readline.py"),
@@ -438,7 +438,7 @@ class SpawnSiteTrustLedgerTest {
                 + "is fixed and that was never the whole question: git honours the repository's own "
                 + ".git/config, which can name programs to run (core.fsmonitor for status, measured "
                 + "3.5.7). Every spawn is behind GitChip.mayRunProcess, which since 3.5.7 also "
-                + "requires the repository's folder to be trusted, and since 3.15.0 asks git's own "
+                + "requires the repository's folder to be trusted, and since 3.17.0 asks git's own "
                 + "rule (WorkspaceTrust.gitMayRun): the folder's real path and the repository git "
                 + "itself names from there, both inside a trusted folder, the home folder never. "
                 + "Every git argv is GitFacts.own's, which switches core.fsmonitor off: a clone "
@@ -450,7 +450,7 @@ class SpawnSiteTrustLedgerTest {
                 + "foundry.toml and sources the scene wrote a moment before, and no clone's"),
             Map.entry("org.nmox.studio.rack.projectstudio.ImagePress",
                 "BLESSED: the user's own cwebp with our fixed flags at an explicit gesture (v1.183.0). "
-                + "runs in: the neutral folder since 3.15.0 (it ran in the image's own folder, for "
+                + "runs in: the neutral folder since 3.17.0 (it ran in the image's own folder, for "
                 + "no reason: the tool, the picture and the output are all named by full path)"),
             Map.entry("org.nmox.studio.tools.npm.NpmService",
                 "BLESSED here: only the global package listing rides runBounded; script runs go "
@@ -459,7 +459,7 @@ class SpawnSiteTrustLedgerTest {
                 + "`npm ls -g --depth=0 --json` read none of the folder's files and honoured none of "
                 + "its .npmrc, while the same command without -g read the .npmrc and asked the "
                 + "registry it named with a value of the environment in the address. The neutral "
-                + "folder is there so that one flag is not the whole defence (3.15.0, which also "
+                + "folder is there so that one flag is not the whole defence (3.17.0, which also "
                 + "added --no-update-notifier: npm followed the listing with a request to the "
                 + "registry for its own newest version)"),
             Map.entry("org.nmox.studio.rack.engine.PortScanner",
@@ -500,12 +500,12 @@ class SpawnSiteTrustLedgerTest {
                 + "behind isTrusted (v1.102.0). Invisible to the substring scan until v2.85.0"));
 
     /**
-     * The third enumeration (3.15.0): a process made without
+     * The third enumeration (3.17.0): a process made without
      * {@code ProcessSupport}. Neither scan above sees one, and three files
      * do it: the language servers' launch, the Python and Go debug adapters,
      * and the Ops Hub's terminal door, which reaches the platform's own
      * {@code NativeProcessBuilder} by reflection and was in no ledger until
-     * the 3.15.0 review read for the class's name and not for a constructor.
+     * the 3.17.0 review read for the class's name and not for a constructor.
      */
     private static final Map<String, String> RAW_LEDGER = Map.ofEntries(
             Map.entry("org.nmox.studio.editor.lsp.LanguageServers",
@@ -669,7 +669,7 @@ class SpawnSiteTrustLedgerTest {
     }
 
     /**
-     * The census of CORE (3.15.0). Core was left out of the scans above
+     * The census of CORE (3.17.0). Core was left out of the scans above
      * because it hosts the primitives the other modules are counted for
      * calling, and so nothing counted core: a second way to make a process
      * added there would have been in no ledger. Every method of core that
@@ -716,7 +716,7 @@ class SpawnSiteTrustLedgerTest {
     }
 
     /**
-     * What is handed to the desktop (3.15.0): {@code Desktop.browse} gives
+     * What is handed to the desktop (3.17.0): {@code Desktop.browse} gives
      * an address to the person's browser and {@code Desktop.open} a file to
      * whatever the system opens it with. Neither is a process of ours and
      * neither asks Workspace Trust, so each says whose address or file it
@@ -742,7 +742,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.rack.blockstudio.BlockStudioTopComponent", "1: Block Studio's Preview, "
                     + "through the platform's URLDisplayer: http://127.0.0.1 and the port of the preview server this "
                     + "IDE started a moment before, at the person's press. The address is the IDE's; the page is the "
-                    + "component on the canvas, as in any browser. Counted by nothing until 3.15.0"),
+                    + "component on the canvas, as in any browser. Counted by nothing until 3.17.0"),
             Map.entry("org.nmox.studio.ui.report.ReportProblemAction", "1: the issue form, built from the report the person just read"),
             Map.entry("org.nmox.studio.ui.report.AskQuestionAction", "1: the questions page, a constant"));
 
@@ -767,7 +767,7 @@ class SpawnSiteTrustLedgerTest {
     }
 
     /**
-     * Every method called through reflection (3.15.0), with what it is. The
+     * Every method called through reflection (3.17.0), with what it is. The
      * call itself names nothing, so each row says which class and method it
      * reaches and where those names come from: a name out of a project's
      * file would be a way to run anything.
@@ -925,7 +925,7 @@ class SpawnSiteTrustLedgerTest {
 
     /**
      * Source without its comments: a gate named in a comment is not a gate.
-     * String-aware since the 3.15.0 review: two regular expressions took a
+     * String-aware since the 3.17.0 review: two regular expressions took a
      * {@code /*} inside a string literal for a comment's start and removed
      * the code after it, up to the next real comment's end (measured in
      * ProjectTemplates, LintDevice, Workspaces and SqlSplitter: a glob such

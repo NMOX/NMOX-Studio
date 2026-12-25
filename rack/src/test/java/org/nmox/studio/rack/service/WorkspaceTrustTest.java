@@ -22,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
  * never stored, and what an older version's yes for the home folder is
  * worth now (nothing, and the person is told).
  *
- * <p>Every test JVM has a preference store of its own (3.15.0,
+ * <p>Every test JVM has a preference store of its own (3.17.0,
  * {@code TestPreferencesGateTest}), so nothing here can reach the
  * developer's. The test that used to plant a sentinel in the real store to
  * prove the store was left alone is gone with its reason.

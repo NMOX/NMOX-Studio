@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * In this module's tests "trusted" means a grant in the store, and a test
- * that stores one starts from a store with none (3.15.0).
+ * that stores one starts from a store with none (3.17.0).
  *
  * <p>Two things made a test of trust pass for the wrong reason. With no
  * screen the question answered yes, so

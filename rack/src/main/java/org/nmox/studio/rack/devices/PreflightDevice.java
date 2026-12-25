@@ -117,7 +117,7 @@ public class PreflightDevice extends RackDevice {
         }).waitFinished();
     }
 
-    /** CHECK, from the button: off the event thread (3.15.0; it planned and decided on it until then). */
+    /** CHECK, from the button: off the event thread (3.17.0; it planned and decided on it until then). */
     private void primaryAction() {
         PRESS.post(this::check);
     }
@@ -127,7 +127,7 @@ public class PreflightDevice extends RackDevice {
      * project. With the rack at the home folder or the default workspace it
      * is the folder one level down that holds the manifest, when there is
      * one, and the question is about THAT folder: its files are what would
-     * run. Until 3.15.0 the plan was made from a manifest found one level
+     * run. Until 3.17.0 the plan was made from a manifest found one level
      * down and then run in the folder above, unasked; measured, a
      * {@code bunfig.toml} in a folder beneath the default workspace planned
      * {@code bun test} for the workspace, and that folder's test file ran.
@@ -148,7 +148,7 @@ public class PreflightDevice extends RackDevice {
         runDir = dir;
         List<Check> checks = PreflightPlan.forProject(dir);
         // The checklist IS the project's own code: `npm test`, `cargo test`,
-        // `forge test`. Until 3.15.0 it ran with nobody asked, because this
+        // `forge test`. Until 3.17.0 it ran with nobody asked, because this
         // device reaches the engine's exec without CommandDevice.launch,
         // where the question used to live. Decided once, before the first
         // check, so a refusal reads as a refusal and not as six failed checks.

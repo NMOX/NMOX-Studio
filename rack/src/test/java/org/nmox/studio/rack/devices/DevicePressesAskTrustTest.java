@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every device press that starts a process asks Workspace Trust first,
- * about the folder the process will start in (3.15.0).
+ * about the folder the process will start in (3.17.0).
  *
  * <p>The question used to live in {@code CommandDevice.launch}, written
  * beside the manifest check and skipped with it. Measured at the tool
@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code python3 -i} imported the folder's {@code readline.py}. PREFLIGHT
  * ran {@code npm test}. None of them asked.
  *
- * <p>Round three (3.15.0). "Trusted" in this class is a grant in the store
+ * <p>Round three (3.17.0). "Trusted" in this class is a grant in the store
  * and nothing else: the module's tests run with the question answering
  * Keep Safe when nobody is there to ask, every test here starts with the
  * store empty, and a yes is given by {@link #trusts()}, which stores the
@@ -91,7 +91,7 @@ class DevicePressesAskTrustTest {
         // the home folder first and whatever else happens: a test that failed
         // half way left a start whose report threw here, and the home of this
         // test then stayed the home of every test after it (seventeen
-        // failures in six other classes, 3.15.0)
+        // failures in six other classes, 3.17.0)
         try {
             if (rack != null) {
                 rack.shutdown();
@@ -582,7 +582,7 @@ class DevicePressesAskTrustTest {
         assertThat(askedBy).as("each device that starts a process when the folder is trusted asked first "
                 + "when it was not").containsAll(startsWhenTrusted);
         assertThat(startsWhenTrusted).as("the population is the catalog's, driven through each device's own "
-                + "command, and it holds the devices that never asked before 3.15.0")
+                + "command, and it holds the devices that never asked before 3.17.0")
                 .contains("GIT", "TUNNEL", "BENCH", "DEV_SERVER", "BUILD", "TEST").hasSizeGreaterThan(15);
     }
 

@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * prompt — the LSP client and format-on-save fire constantly): untrusted
  * → a server falls back to the user's own global tool, never the
  * committed local binary. Prettier starts nothing at all there since
- * 3.15.0: what it runs is named by the settings it reads, whichever
+ * 3.17.0: what it runs is named by the settings it reads, whichever
  * prettier reads them ({@code PrettierTrustTest} asserts that by running it).
  */
 class LspFormatTrustGateTest {

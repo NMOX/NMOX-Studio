@@ -72,7 +72,7 @@ final class GitChip {
     /**
      * The top folder of the repository that is THIS folder's, or null.
      *
-     * <p>A repository in sight ABOVE the trusted folder is not (3.15.0):
+     * <p>A repository in sight ABOVE the trusted folder is not (3.17.0):
      * git is kept from looking above the trusted folder, so nothing started
      * here will use it. The person who keeps their settings in a repository
      * at their home folder was shown that repository's branch over every
@@ -129,7 +129,7 @@ final class GitChip {
      * source-gate test and the panel say what they mean.
      */
     boolean mayRunProcess() {
-        // asked about the folder git is STARTED in, the aimed one (3.15.0).
+        // asked about the folder git is STARTED in, the aimed one (3.17.0).
         // Until then it was asked about the repository's root while three of
         // the menu's verbs ran in the aimed folder, and those are two
         // folders when the aimed one is a link: measured, a trusted
@@ -169,7 +169,7 @@ final class GitChip {
      * A repository is aimed and nothing may be spawned in it until a folder
      * is trusted: the chip says so and offers the question where there is
      * one to ask. Not this: a trusted repository that git itself will not
-     * open ({@link #gitSaid}), which 3.15.0's first cuts also called
+     * open ({@link #gitSaid}), which 3.17.0's first cuts also called
      * "waiting for trust" and offered a question whose yes changed nothing.
      */
     boolean waitsForTrust() {
@@ -194,7 +194,7 @@ final class GitChip {
      * The folder the Workspace Trust question is about while git waits
      * here, or null where nothing may be asked: git does not wait, or it
      * waits for a folder nobody is ever asked to trust, or for a
-     * repository kept somewhere else (3.15.0).
+     * repository kept somewhere else (3.17.0).
      */
     File folderToAsk() {
         if (!visible()) {

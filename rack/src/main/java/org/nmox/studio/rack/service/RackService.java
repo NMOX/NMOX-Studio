@@ -120,7 +120,7 @@ public class RackService {
             startSessionSnapshots();
             restartManifestPulse();
             // told at start, before a question about a project can surprise:
-            // an old yes for the home folder is no longer used (3.15.0)
+            // an old yes for the home folder is no longer used (3.17.0)
             OwnFolderNotices.atStart();
         }
         return rack;
@@ -449,7 +449,7 @@ public class RackService {
     static void resumeSession(Rack rack,
             java.util.List<org.nmox.studio.rack.model.RackDevice> matches,
             java.util.List<SessionState.Entry> recreate) {
-        // One click, one question (3.15.0), asked here about the folder
+        // One click, one question (3.17.0), asked here about the folder
         // before anything is re-created. Until then every device resumed
         // asked for itself: a session of five asked five times, and a Keep
         // Safe to the first did not stop the next four from asking.
@@ -1004,7 +1004,7 @@ public class RackService {
         // The home folder and the default workspace are never trusted, and
         // a rack kept there is still the person's own. In the form they last
         // saved it here it mounts as they saved it, switches included: the
-        // first cut of 3.15.0 rested every rack in these two folders, and a
+        // first cut of 3.17.0 rested every rack in these two folders, and a
         // person's own TEMPO, saved running, was off at every launch.
         if (WorkspaceTrust.isOwnFolder(folder) && savedHere(new File(folder, RackIO.DEFAULT_FILENAME), doc)) {
             mountedAsSaved = true;
@@ -1077,7 +1077,7 @@ public class RackService {
                 : Bundle.RackService_cablesAtRest(folder.getName()));
     }
 
-    // ---- whose rack is it, in the two folders that are never trusted (3.15.0) ----
+    // ---- whose rack is it, in the two folders that are never trusted (3.17.0) ----
 
     /**
      * Tells the rack whether what was just read from {@code patch} is the
@@ -1092,7 +1092,7 @@ public class RackService {
      * {@code .nmoxrack.json}, and nothing inside a file can prove who wrote
      * it. It mounts with its switches off and its cables carrying nothing
      * until the person saves the rack, which records it. A rack file kept
-     * from before 3.15.0 has no record either, and is told so in a notice
+     * from before 3.17.0 has no record either, and is told so in a notice
      * that names Save Patch ({@link OwnFolderNotices}).
      *
      * <p>The fingerprint is of the document that MOUNTED, not of the file
@@ -1203,7 +1203,7 @@ public class RackService {
             if (trusted.test(aimed)) {
                 rack.reannounceProject();
                 // Refusals speak, and so does what a yes did NOT do: the
-                // switches are still off, and until 3.15.0 nothing said so.
+                // switches are still off, and until 3.17.0 nothing said so.
                 Rested rested = takeRested(aimed);
                 if (rested != null) {
                     statusThatLingers(Bundle.RackService_trustedStillOff(String.valueOf(rested.off())));

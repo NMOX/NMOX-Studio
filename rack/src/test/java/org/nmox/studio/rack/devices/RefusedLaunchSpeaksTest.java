@@ -135,7 +135,7 @@ class RefusedLaunchSpeaksTest {
             Probe probe = wire(rack, device);
             device.primaryAction();
             settle(rack);
-            // 3.15.0: FAIL and DONE left these jacks, and a FAIL cabled to HTTP SEND made the
+            // 3.17.0: FAIL and DONE left these jacks, and a FAIL cabled to HTTP SEND made the
             // request a rack file described, in a folder whose person had just said Keep Safe
             assertThat(probe.received).as("a refusal in an untrusted folder causes nothing").isEmpty();
             assertThat(device.statusLcd.getText()).contains("UNTRUSTED WORKSPACE");

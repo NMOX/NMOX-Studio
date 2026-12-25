@@ -18,7 +18,7 @@ import org.openide.NotifyDescriptor;
  *
  * <p>Two questions live here. {@link #isTrusted} is the store's: has the
  * person said yes to this folder or one that holds it. {@link #start} is
- * the one every door that starts a tool asks (3.15.0): the store's answer
+ * the one every door that starts a tool asks (3.17.0): the store's answer
  * for the folder's REAL path, and then where git says the folder's
  * repository is.
  *
@@ -76,7 +76,7 @@ public final class WorkspaceTrust {
      * rest of the JVM: the in-memory set is cleared and every
      * subsequent write lands in this scratch child instead, leaving
      * the real grants untouched. Production never calls clearForTest,
-     * so nothing changes for users. (Since 3.15.0 a test JVM has a
+     * so nothing changes for users. (Since 3.17.0 a test JVM has a
      * preference store of its own as well: {@code TestPreferencesGateTest}.)
      */
     private static final Preferences testScratchNode = prefs.node("trusted-test");
@@ -180,7 +180,7 @@ public final class WorkspaceTrust {
 
     /**
      * Test hook: a yes as an earlier version stored it, with none of
-     * {@link #trust}'s checks. Before 3.15.0 nothing stopped a yes for the
+     * {@link #trust}'s checks. Before 3.17.0 nothing stopped a yes for the
      * home folder from being stored, and such entries are still out there.
      */
     static synchronized void storeAsAnOlderVersionDid(File dir) {
@@ -194,7 +194,7 @@ public final class WorkspaceTrust {
      * from the disk about the directory itself.
      *
      * <p>The name is compared with {@code .} and {@code ..} worked out
-     * (3.15.0): {@code App/../other} beside a trusted {@code App} begins
+     * (3.17.0): {@code App/../other} beside a trusted {@code App} begins
      * with the trusted name and is not inside it. A yes stored for the
      * home folder, the default workspace or a folder above home is not
      * counted, whichever version stored it ({@link #neverOffered}).
@@ -227,7 +227,7 @@ public final class WorkspaceTrust {
      * Stores a yes for the directory, then tells whoever was waiting.
      *
      * <p>Not for the home folder, the default workspace or a folder above
-     * home, whoever asks and however the folder is spelled (3.15.0): this
+     * home, whoever asks and however the folder is spelled (3.17.0): this
      * is the one place a yes is stored, so the refusal is here and not
      * only in the doors that lead to it.
      *
@@ -333,7 +333,7 @@ public final class WorkspaceTrust {
      * in the wrong window leaves it) made the home folder the "project" of
      * every folder beneath that had no manifest of its own, so F5 there
      * asked to trust the whole home folder, and once that question was
-     * withdrawn (3.15.0) would have refused for ever with a remedy that
+     * withdrawn (3.17.0) would have refused for ever with a remedy that
      * could not work.
      */
     public static File folderFor(File file, java.util.function.Predicate<File> isProject) {
@@ -402,7 +402,7 @@ public final class WorkspaceTrust {
     private static boolean askThePerson(File dir) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             // With no screen there is nobody to ask, and nobody answered
-            // (3.15.0). Until then the answer was yes, so that a launch with
+            // (3.17.0). Until then the answer was yes, so that a launch with
             // no display could run commands; it ran them in any folder at
             // all, asked by nobody. Nothing the product ships starts it
             // without a screen and then needs a tool started: the boot
@@ -541,12 +541,12 @@ public final class WorkspaceTrust {
     }
 
     /**
-     * THE question before a tool is started in a folder (3.15.0), for every
+     * THE question before a tool is started in a folder (3.17.0), for every
      * door: a rack device (the ones a person dropped in included), the git
      * device and the status line's chip, Run, a formatter, a language
      * server, a debug session.
      *
-     * <p>Until 3.15.0 the question was "is the folder trusted", and its
+     * <p>Until 3.17.0 the question was "is the folder trusted", and its
      * first cuts added a second one only for the git commands the IDE
      * issued itself. Every tool is free to start git, and measured, they
      * do: {@code git status} from a device a person dropped in,
@@ -731,7 +731,7 @@ public final class WorkspaceTrust {
 
     /**
      * The stored yeses that are no longer counted: the home folder, the
-     * default workspace, a folder above home (3.15.0). An earlier version
+     * default workspace, a folder above home (3.17.0). An earlier version
      * stored them when asked, and each made every clone beneath it trusted
      * with nobody asked. They are left in the store, which is the person's
      * record, and read past. Reads the disk.
@@ -769,13 +769,13 @@ public final class WorkspaceTrust {
     }
 
     /**
-     * Whether {@code folder} is one of the person's own two (3.15.0): the
+     * Whether {@code folder} is one of the person's own two (3.17.0): the
      * home folder EXACTLY, and the default workspace {@code ~/NMOX}
      * EXACTLY, which the rack aims at when nothing else has been opened;
      * the same folder under another spelling is the same folder.
      *
      * <p>They are the person's own and the product's own, a REPL or a tunnel
-     * started there with no project open ran unasked before 3.15.0, and the
+     * started there with no project open ran unasked before 3.17.0, and the
      * question itself is the hazard: a yes to "trust your home folder" would
      * be stored as a grant that covers every clone beneath it, and a yes to
      * {@code ~/NMOX} every project later made there, which New Project

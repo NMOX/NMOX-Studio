@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * MAESTRO's RUN SEQUENCE is the person's own press on everything it
- * starts (3.15.0): one question about the folder before a trigger leaves,
+ * starts (3.17.0): one question about the folder before a trigger leaves,
  * and a Keep Safe refuses the whole run in one sentence.
  *
  * <p>Until then the triggers left unasked and each device they reached

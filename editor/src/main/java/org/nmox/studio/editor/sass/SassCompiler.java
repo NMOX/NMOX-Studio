@@ -110,7 +110,7 @@ public final class SassCompiler {
     }
 
     /**
-     * Where sass is started (3.15.0): in the stylesheet's own folder once
+     * Where sass is started (3.17.0): in the stylesheet's own folder once
      * the project is trusted, otherwise in the neutral one. Both files are
      * named by full path, and a relative {@code @use} is resolved from the
      * stylesheet, so the folder only adds what the person has not agreed
@@ -165,7 +165,7 @@ public final class SassCompiler {
      */
     static String resolveBinary(File startDir) {
         String local = findLocalBinary(startDir);
-        // asked of the folder that HOLDS node_modules (3.15.0): the walk goes
+        // asked of the folder that HOLDS node_modules (3.17.0): the walk goes
         // up, and a folder above a trusted one is not trusted with it
         if (local != null && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(
                 new File(local).getParentFile().getParentFile().getParentFile())) {

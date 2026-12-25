@@ -11,7 +11,7 @@ import org.nmox.studio.core.process.ProcessSupport;
 import org.nmox.studio.core.util.PlainText;
 
 /**
- * Where git itself says a folder's repository is (3.15.0).
+ * Where git itself says a folder's repository is (3.17.0).
  *
  * <p>The IDE used to work this out for itself, by walking up from the
  * folder and looking for {@code .git}, and three times git disagreed with

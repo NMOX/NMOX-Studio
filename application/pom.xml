@@ -217,7 +217,7 @@
                      (java.lang.classfile, final in JDK 24): the spawn
                      census counts what the compiler emitted, because a
                      pattern over source had been out-spelled twice
-                     (ClassCensus, SpawnSiteTrustLedgerTest, 3.15.0). Only
+                     (ClassCensus, SpawnSiteTrustLedgerTest, 3.17.0). Only
                      the test compile moves; this module ships no classes
                      of its own, and the law at maven.compiler.target is
                      about the bytecode that ships. -->

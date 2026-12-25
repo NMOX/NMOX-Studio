@@ -79,7 +79,7 @@ public final class LanguageServers {
             // a file in no project: the server starts in the person's home, not
             // in whatever folder the IDE was launched from (3.14.0)
             // (null is the neutral folder.) Whatever git the server starts is
-            // kept below the trusted folder: see ProcessSupport.startIn (3.15.0)
+            // kept below the trusted folder: see ProcessSupport.startIn (3.17.0)
             org.nmox.studio.core.process.ProcessSupport.startIn(pb, dir);
             pb.environment().put("PATH", ToolLocator.augmentedPath());
             // stderr is drained into a bounded tail, never DISCARDed: a

@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 
 /**
  * A Keep Safe answer is remembered for the session, so that nothing but the
- * person's own press asks the same question again (3.15.0).
+ * person's own press asks the same question again (3.17.0).
  *
  * <p>The trust question is asked wherever a process is about to start, and
  * not every start is a press. A TEMPO tick, a REFLEX firing on a save and a

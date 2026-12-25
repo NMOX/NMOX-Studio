@@ -73,7 +73,7 @@ public class SshDevice extends CommandDevice {
      * with a saved rack, and ssh reads a word that begins with a dash as an
      * option. Measured with OpenSSH 10.5p1: a host of
      * {@code -oProxyCommand=…} ran the command it named on THIS machine,
-     * unasked, in the home folder (3.15.0's review). So such a host is
+     * unasked, in the home folder (3.17.0's review). So such a host is
      * refused in words ({@link #HOST_IS_AN_OPTION}), and {@code --} stands
      * before the host: measured, ssh then answers "hostname contains
      * invalid characters" and runs nothing.

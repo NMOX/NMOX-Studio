@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * NPM Explorer shows the project that was aimed or selected, and never the
- * folder the IDE happened to be started from (3.15.0).
+ * folder the IDE happened to be started from (3.17.0).
  *
  * <p>With nothing aimed it fell back to {@code user.dir}. Started by
  * {@code nmox .} in a clone, that folder is the clone: its scripts were

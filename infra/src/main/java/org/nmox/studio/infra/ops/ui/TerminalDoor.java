@@ -195,7 +195,7 @@ public final class TerminalDoor {
         }
         put.invoke(macros, "TERM", "xterm-256color");
         // The same limits on git every other child of the IDE carries
-        // (ProcessSupport.startIn, 3.15.0). This builder is the platform's,
+        // (ProcessSupport.startIn, 3.17.0). This builder is the platform's,
         // not a ProcessBuilder, so they are put by hand; what it cannot do
         // is DROP a GIT_ variable the IDE itself was started with.
         for (java.util.Map.Entry<String, String> limit : org.nmox.studio.core.process.ProcessSupport

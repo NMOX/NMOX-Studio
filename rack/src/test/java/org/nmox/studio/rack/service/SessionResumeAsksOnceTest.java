@@ -19,7 +19,7 @@ import org.nmox.studio.rack.model.RackDevice;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * One click on "Resume last session?" is one question (3.15.0). Every
+ * One click on "Resume last session?" is one question (3.17.0). Every
  * device it brings back used to ask for itself: a session of five asked
  * five times, and a Keep Safe to the first did not stop the next four.
  * Every question of this class goes through the one production seam, so a

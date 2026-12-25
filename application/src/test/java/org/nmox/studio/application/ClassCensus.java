@@ -32,7 +32,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * What the product's COMPILED classes call (3.15.0): every method a class
+ * What the product's COMPILED classes call (3.17.0): every method a class
  * invokes, every method it hands on as a reference, every class it names
  * as a literal and every string it carries, read from each module's
  * {@code target/classes} with the JDK's class-file API.

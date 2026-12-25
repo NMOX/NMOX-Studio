@@ -149,7 +149,7 @@ public final class LineBlame {
             // to run; nothing is spawned in a folder nobody has trusted (3.5.7).
             // Asked about the folder git is STARTED in, the file's own: git
             // decides from there which repository it uses, and the rule asks
-            // git (3.15.0; it was asked about the root a walk up the tree found).
+            // git (3.17.0; it was asked about the root a walk up the tree found).
             // Silent: the status line's git chip says why and offers the question.
             return null;
         }

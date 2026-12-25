@@ -9,7 +9,7 @@ import java.util.List;
  * <p>The status line is one line for the whole JVM. A test that read it
  * back read whatever any test before it had left a worker to say, and
  * {@code MasterRunAsksOnceTest} failed four whole-suite runs in six that
- * way (3.15.0).
+ * way (3.17.0).
  */
 public final class Heard {
 

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A tool the person started by hand for ONE file (3.15.0): Debug File,
+ * A tool the person started by hand for ONE file (3.17.0): Debug File,
  * Run Focused Test, Debug in Browser, Format with Prettier. Which folder
  * the question is about, and the one case where there is none.
  */

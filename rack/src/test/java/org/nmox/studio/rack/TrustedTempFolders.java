@@ -7,7 +7,7 @@ import org.nmox.studio.rack.service.WorkspaceTrust;
 
 /**
  * Every test of this module starts with ONE stored grant: the machine's
- * temporary folder, in the test store (3.15.0).
+ * temporary folder, in the test store (3.17.0).
  *
  * <p>Why it exists. A test JVM has no screen, and with no screen the
  * Workspace Trust question once answered yes. In tests that made every

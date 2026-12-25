@@ -16,7 +16,7 @@ import org.openide.util.RequestProcessor;
 /**
  * The two things a person is told about the folders nobody is asked to
  * trust: the home folder, the default workspace, a folder above home
- * (3.15.0). Each is a notice, which stays in the notifications list until
+ * (3.17.0). Each is a notice, which stays in the notifications list until
  * it is read; a status-line sentence is gone in fifteen seconds, and both
  * of these change what the person's own files do.
  *
@@ -35,7 +35,7 @@ import org.openide.util.RequestProcessor;
  * first question about a project can surprise them.
  */
 @NbBundle.Messages({
-    "# the notice when a rack file in the home folder or the default workspace opened with its switches off (3.15.0)",
+    "# the notice when a rack file in the home folder or the default workspace opened with its switches off (3.17.0)",
     "OwnFolderNotices_rackOffTitle=This rack opened with everything switched off",
     "# {0} = the folder's path. Save Patch is the name of the button on the rack's toolbar: keep it as the product shows it.",
     "OwnFolderNotices_rackOffDetail=The rack in {0} opened with nothing started, and its cables carry nothing yet. A rack kept in your home folder or in your NMOX folder starts by itself only when its file is as you last saved it here with Save Patch. This file was changed since then, or was saved by an earlier version of NMOX Studio, which kept no note of it. Switch on what you want, then press Save Patch on the rack\u2019s toolbar.",

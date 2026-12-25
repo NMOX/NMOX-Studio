@@ -1003,7 +1003,7 @@ public final class DockerPanelTopComponent extends TopComponent {
     /**
      * Long docker runs stream into the HARBOR output tab like any rack tool.
      *
-     * <p>Build Image and Run Container ask Workspace Trust first (3.15.0).
+     * <p>Build Image and Run Container ask Workspace Trust first (3.17.0).
      * The spawn ledger blessed them for a fixed argv, and the argv was never
      * the question: {@code docker build .} is started IN the project folder
      * and builds whatever {@code Dockerfile} is there, the clone's own as

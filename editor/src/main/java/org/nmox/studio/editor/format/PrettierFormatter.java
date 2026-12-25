@@ -22,7 +22,7 @@ import org.nmox.studio.core.process.ToolLocator;
  * preferring the project's own node_modules/.bin/prettier over a global
  * install so the output matches what the project pinned.
  *
- * <p><b>Prettier runs what its settings name (3.15.0).</b> Until then an
+ * <p><b>Prettier runs what its settings name (3.17.0).</b> Until then an
  * untrusted project was refused only its OWN prettier, and the person's
  * global one was started instead. Measured with prettier 3.9.6: a
  * {@code .prettierrc} or a {@code package.json} that lists
@@ -305,7 +305,7 @@ public final class PrettierFormatter {
      * <p>A committed node_modules/.bin/prettier is attacker-controlled
      * code in a cloned repo, so the project-LOCAL binary counts only where
      * {@code mayUse} says so of the folder that HOLDS that node_modules
-     * (3.15.0): the walk goes up, and a folder above a trusted one is not
+     * (3.17.0): the walk goes up, and a folder above a trusted one is not
      * trusted with it. Until then the question was about the folder the
      * walk began in.
      */

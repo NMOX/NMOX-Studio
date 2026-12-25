@@ -5,7 +5,7 @@ import org.openide.awt.StatusDisplayer;
 
 /**
  * A refusal said on the status line where a faceplate cannot say it, so
- * that it is seen (3.15.0).
+ * that it is seen (3.17.0).
  *
  * <p>A plain {@code setStatusText} is outranked by any message set with an
  * importance above zero, and the sentence a folder's rack arrives with
@@ -38,7 +38,7 @@ public final class SpokenRefusal {
      * Hears every refusal as it is said. Production has none. A test sets
      * one, because the status line is one line for the whole JVM: a test
      * that read it back was reading whatever any other test had said last,
-     * and failed four whole-suite runs in six under load (3.15.0).
+     * and failed four whole-suite runs in six under load (3.17.0).
      */
     static volatile java.util.function.Consumer<String> heard = text -> {
     };

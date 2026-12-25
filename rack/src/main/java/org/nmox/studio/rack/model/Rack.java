@@ -600,12 +600,12 @@ public final class Rack {
     private volatile boolean patchVouched = true;
 
     /**
-     * Whether a cable carries a signal now (3.15.0). In a folder nobody
+     * Whether a cable carries a signal now (3.17.0). In a folder nobody
      * trusted, none does: not a FAIL, not a DONE, not a TEMPO tick.
      *
      * <p>The cables of a rack are a project file's ({@code .nmoxrack.json}),
      * and so are the address, method and body of the HTTP device at the
-     * end of one. Until 3.15.0 an untrusted folder's rack arrived with its
+     * end of one. Until 3.17.0 an untrusted folder's rack arrived with its
      * switches off and its cables live, and a refused start still said
      * FAIL and DONE down them. Measured: GIT's FAIL cabled to PING's SEND,
      * the person pressed STATUS and answered Keep Safe, and the address the

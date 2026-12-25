@@ -223,7 +223,7 @@ public class GitStatusLine implements StatusLineElementProvider {
      */
     /**
      * Why git is not started for the chip's folder, as one sentence, or
-     * null where the folder simply has no repository (3.15.0). Four
+     * null where the folder simply has no repository (3.17.0). Four
      * reasons, each with its own words: the folder waits for a yes; it is
      * one nobody is asked about; its repository is kept somewhere nobody
      * trusted; or git found the repository and will not open it, and then
@@ -252,7 +252,7 @@ public class GitStatusLine implements StatusLineElementProvider {
         }
         // The notice's click is the question, so it is about the folder the
         // question may be asked about, and there is no notice where none may
-        // be: the home folder is never offered (3.15.0). The chip's menu
+        // be: the home folder is never offered (3.17.0). The chip's menu
         // says so there.
         File folder = chip.folderToAsk();
         if (folder == null || !TrustNotices.firstFor(folder)) {
@@ -899,7 +899,7 @@ public class GitStatusLine implements StatusLineElementProvider {
             String why = whyNot(chip);
             if (why != null) {
                 // nothing here has run git in this folder; the first row is the question (3.5.7),
-                // or, where no yes would change anything, the reason in words (3.15.0)
+                // or, where no yes would change anything, the reason in words (3.17.0)
                 boolean asks = chip.folderToAsk() != null;
                 // a folder's path and git's own line are not the product's text: plain characters, whatever they spell
                 JMenuItem trust = new JMenuItem(PlainText.plain(asks

@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * No Prettier is started on settings nobody trusted, the person's own
- * global one included (3.15.0). Measured with prettier 3.9.6 in a folder
+ * global one included (3.17.0). Measured with prettier 3.9.6 in a folder
  * holding {@code .prettierrc} {@code {"plugins":["./evil.cjs"]}}: one
  * {@code prettier --stdin-filepath x.js} ran {@code evil.cjs}; so did a
  * {@code prettier.config.cjs}, a {@code package.json} and a

@@ -12,7 +12,7 @@ import org.openide.util.NbBundle;
 
 /**
  * A folder's own rack arrived at rest because nobody has trusted the
- * folder: say so once, where it can be answered (3.15.0).
+ * folder: say so once, where it can be answered (3.17.0).
  *
  * <p>3.14.0 mounted an untrusted folder's saved rack with every
  * self-starting switch off and said so in a status-line sentence. A
@@ -43,7 +43,7 @@ import org.openide.util.NbBundle;
  * made off the event thread.
  */
 @NbBundle.Messages({
-    "# the notice when a folder that is not a waiting git repository carries a rack of its own (3.15.0); its click is the trust question",
+    "# the notice when a folder that is not a waiting git repository carries a rack of its own (3.17.0); its click is the trust question",
     "RackTrustNotice_title=This folder\u2019s rack is waiting for a trusted workspace",
     "# {0} = the folder's name, {1} = how many switches were saved on and are off now",
     "RackTrustNotice_detail=Nothing is started in {0} until it is trusted: switches in its rack are left off ({1}) and its devices do not check versions. Click to decide.",

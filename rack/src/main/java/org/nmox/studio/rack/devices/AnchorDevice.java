@@ -129,7 +129,7 @@ public class AnchorDevice extends CommandDevice {
                     } else if (code == CommandProbe.NOT_TRUSTED) {
                         // cargo was not asked: it reads the folder's own
                         // .cargo/config.toml first. Said, where a bare "?"
-                        // read as "could not find out" (3.15.0)
+                        // read as "could not find out" (3.17.0)
                         latestWaits = true;
                         showVersions();
                     }

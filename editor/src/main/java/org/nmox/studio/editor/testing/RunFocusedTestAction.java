@@ -197,7 +197,7 @@ public class RunFocusedTestAction extends BaseAction {
     static Focused commandFor(String mime, File file, String name, int line) {
         // up to the relevant manifest so runners resolve correctly, and no
         // higher than a folder that can be trusted: a stray manifest in the
-        // home folder is not the project of everything beneath it (3.15.0)
+        // home folder is not the project of everything beneath it (3.17.0)
         File root = org.nmox.studio.rack.service.WorkspaceTrust.folderFor(file, ProjectInspector::hasProjectManifest);
         String path = file.getAbsolutePath();
         return switch (mime) {

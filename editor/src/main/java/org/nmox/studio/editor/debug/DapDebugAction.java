@@ -555,7 +555,7 @@ public class DapDebugAction extends BaseAction {
      *  node_modules resolve the way a terminal run from the root would. */
     static File projectRoot(File file) {   // shared with BrowserDebugAction: webRoot = same root
         // no higher than a folder that can be trusted: a stray manifest in the
-        // home folder is not the project of everything beneath it (3.15.0)
+        // home folder is not the project of everything beneath it (3.17.0)
         return org.nmox.studio.rack.service.WorkspaceTrust.folderFor(file,
                 org.nmox.studio.rack.devices.ProjectInspector::hasProjectManifest);
     }

@@ -568,9 +568,9 @@ public abstract class RackDevice extends JPanel {
      * Why a process may NOT be started in {@code workingDir} now, in the
      * words the device shows, or null when it may: THE decision, one per
      * press, made by whoever is about to start something and before
-     * anything of the last run is touched (3.15.0).
+     * anything of the last run is touched (3.17.0).
      *
-     * <p>Until 3.15.0 the question lived in {@code CommandDevice.launch},
+     * <p>Until 3.17.0 the question lived in {@code CommandDevice.launch},
      * beside the manifest check and skipped with it, and the spawn ledger
      * said {@link #exec} was reachable only through it. It was not.
      * PREFLIGHT ran {@code npm test} from here directly, the REPL's INSTALL
@@ -739,7 +739,7 @@ public abstract class RackDevice extends JPanel {
      * then this, with the same folder. One decision per press, about one
      * folder, made before the last run is stopped or its announcements are
      * cleared; asked again in here it could only be reported as a run that
-     * failed (measured on the first cut of 3.15.0: FAIL [-1], a failure
+     * failed (measured on the first cut of 3.17.0: FAIL [-1], a failure
      * toast and a LIVE lamp over no process).
      *
      * <p>Every caller is a row in {@code SpawnSiteTrustLedgerTest}, which
@@ -807,7 +807,7 @@ public abstract class RackDevice extends JPanel {
             // The home folder and the default workspace were decided about
             // by nobody: a device on the short list starts there unasked
             // because it takes nothing from the folder, and that has to
-            // include this. Their .env is never read (3.15.0's review:
+            // include this. Their .env is never read (3.17.0's review:
             // it reached ssh), and the rack's variables only where this
             // copy saved the rack, which makes them the person's own.
             boolean ownRoot = root != null && org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(root);

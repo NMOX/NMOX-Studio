@@ -441,7 +441,7 @@ public final class NpmExplorerTopComponent extends TopComponent {
         // own published node is skipped: consuming our own output would
         // echo a stale project after the aim moved on.
         //
-        // No third fallback (3.15.0). There was one: the folder the IDE was
+        // No third fallback (3.17.0). There was one: the folder the IDE was
         // STARTED from (user.dir), adopted as the project when it held a
         // package.json. Nobody aimed at that folder. Started by `nmox .` in
         // a clone it is the clone, and the explorer listed its scripts one

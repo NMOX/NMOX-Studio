@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The engine's own spawn door asks Workspace Trust, so no device can reach
- * a process without the question (3.15.0).
+ * a process without the question (3.17.0).
  *
  * <p>The spawn ledger called {@code RackDevice.exec} GATED-BY-CALLER:
  * "reachable only through CommandDevice.launch, whose trustCheck gates
@@ -391,7 +391,7 @@ class ExecAsksTrustTest {
         assertThat(lines).containsExactly("MARK=from-the-project OVR=");
     }
 
-    // ---- a tool that starts git itself (3.15.0's third review: the central finding) ----
+    // ---- a tool that starts git itself (3.17.0's third review: the central finding) ----
 
     /** The same command with nothing of the IDE's around it: shows that the fixture's program does run. */
     private static void unfenced(Path dir, String... command) throws Exception {

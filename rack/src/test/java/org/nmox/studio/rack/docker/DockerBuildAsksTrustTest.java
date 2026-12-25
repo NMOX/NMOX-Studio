@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Build Image and Run Container ask Workspace Trust before docker is
- * started in the project folder (3.15.0).
+ * started in the project folder (3.17.0).
  *
  * <p>Measured with docker 29.10.2: the verbs the panel polls read no file
  * of the folder they are started in, and those run in the home folder

@@ -875,7 +875,8 @@ official client.
   project's own Prettier when the project configures one. A project
   that does not is told so on the status line, with the door that
   formats with Prettier's defaults (right-click ▸ Format with Prettier)
-  named; text you type while Prettier runs is never overwritten.
+  named; text you type while Prettier runs is never overwritten. In a
+  project you have not trusted, Format asks the trust question first.
 - **Toggle Block Comment** (⇧⌥A; Shift+Alt+A, and Ctrl+Shift+A on
   Linux) wraps the selection, or the caret's line, in the language's
   block delimiters and takes them off again. A range that already holds
@@ -929,7 +930,8 @@ official client.
   language block such as `"[typescript]": {…}` overrides them for its
   language. A project that says `"editor.formatOnSave": false` is not
   reformatted by Prettier when you save, whatever Prettier configuration
-  it carries (Format, ⇧⌥F, still formats on request).
+  it carries (Format, ⇧⌥F, still formats on request). A project you have
+  not trusted is not reformatted on save either (see the safety nets).
   Where the project also has an `.editorconfig`, the `.editorconfig`
   wins wherever both say something. VS Code's
   `editor.detectIndentation`, which lets a file's own indentation win,
@@ -1290,6 +1292,8 @@ which opens with the session.
 - Debugging runs your project's code, so the first time in a folder the
   IDE asks whether you trust it — the same gate the rack uses before it
   fires a device. **Keep Safe** stops the launch before anything runs.
+  A file lying directly in your home folder or in `~/NMOX` starts without
+  the question.
 
 ![The Workspace Trust gate stopping a debug launch in an untrusted folder](images/debug-workspace-trust.png)
 
@@ -1471,8 +1475,8 @@ the count comes from `git status`, on aim, on click, and every 30 seconds
 while visible. Git runs the programs a repository's own configuration
 names, so in a repository whose folder you have not trusted the chip
 shows the branch alone, its tooltip says why, and the first row of its
-menu is **Trust Workspace…** (greyed, with the reason, where the
-repository is your home folder: see the safety nets). Line blame waits
+menu is **Trust Workspace…** (greyed, with the reason, where there is
+nothing to ask about: see the safety nets). Line blame waits
 the same way. Opening such
 a repository says so once in a notification, and clicking the
 notification asks the trust question; say yes there, at the Run button
@@ -2647,30 +2651,55 @@ keeps a chord in that profile too.
   nowhere. Trust the folder and the cables wake.
 - **Two folders are never trusted as a whole: your home folder and the
   default workspace `~/NMOX`.** A yes there would cover every project
-  inside, so nobody is asked, and almost nothing of a project starts in
-  either folder itself: a device says `NOTHING IS STARTED HERE — OPEN A
-  PROJECT FOLDER`, and so does the Docker window. (HELM, which runs
-  `ssh` and takes nothing from the folder, is the one device that
-  starts there.) PREFLIGHT asks about the project folder one level down
-  whose checks it would run. A folder inside either is asked about like
-  any other. A rack you saved in one of these two folders is yours and
-  its cables carry; a `.nmoxrack.json` this copy of NMOX Studio did not
-  write arrives with its cables at rest until you save it. A grant on
-  your home folder made in an older version still counts.
+  inside, so nobody is asked and a project's tools are not started in
+  either folder itself: a device says `NOTHING IS STARTED IN THIS FOLDER
+  — OPEN A PROJECT: FILE ▸ NEW PROJECT… OR FILE ▸ OPEN FOLDER…`, and so
+  does the Docker window. (HELM, which runs `ssh` and takes nothing from
+  the folder, is the one device that starts there.) PREFLIGHT asks about
+  the project folder one level down whose checks it would run. A folder
+  inside either is asked about like any other. If an earlier version
+  stored a yes for your home folder it is no longer used, and a notice
+  says so once.
+- **A rack kept in one of those two folders opens the way you saved it.**
+  The IDE notes what it wrote when you press **Save Patch**. If the file
+  is still that, its switches come on and its cables carry. If something
+  else changed it, or an earlier version saved it, it opens with
+  everything switched off and a notice says why; switch on what you want
+  and press **Save Patch**.
+- **One file you open by hand.** Debug File, Debug in Browser, Run
+  Focused Test and Format with Prettier start at your own press on one
+  file. When that file lies directly in your home folder or directly in
+  `~/NMOX`, nothing is asked: it is your own folder and your own press,
+  and the tool reads what else lies there, as it would from a terminal.
+  A file in any folder below is asked about as part of that folder.
+- **Saving formats only with settings you have trusted.** Prettier's
+  settings can name a plugin, and a plugin is a program. So on save
+  Prettier runs only when you have trusted both the project and the
+  folder its settings are in, your own global Prettier included; otherwise the file
+  is saved as it is and the status line says so once for each folder.
+  **Format with Prettier** on the right-click menu asks the trust
+  question and formats after a yes.
 - **Git has a rule of its own.** Git runs the programs a repository's
   configuration names, and it decides for itself which repository a
-  folder belongs to. So the IDE starts git in a folder only when the
-  folder is inside one you trusted *and* the repository git says it
-  would use from there is too. If your home folder is a repository (a
-  dotfiles setup) and you open `~/notes`, trusting `~/notes` is not
-  enough: its repository is your home folder, which is never trusted as
-  a whole, and the git device says `THIS FOLDER’S REPOSITORY IS AT …,
-  WHICH IS NOT TRUSTED — GIT WAITS`. Give the project a repository of
-  its own, or work in a folder outside that repository. Where the
-  repository is an ordinary folder (you opened `packages/app` of a
-  clone), a git button asks about the repository's folder instead. With
-  nothing open the git device says `GIT WAITS — OPEN A PROJECT FOLDER`.
-  Every git the IDE starts itself runs with `core.fsmonitor` off.
+  folder belongs to. So before the IDE runs git in an open folder, or
+  any other project tool there, the folder must be one you trusted, and
+  then git is asked one question, where the repository is, by a command
+  that runs none of the repository's programs. If the folder is part of a larger
+  repository (you opened `packages/app` of a clone), you are asked about
+  the repository's top folder. If the folder's repository is kept
+  somewhere else that you have not trusted, nothing is started and the
+  message names that place. If your home folder is a repository (a
+  dotfiles setup) and you open and trust `~/notes`, tools run there and
+  your home repository is left alone: the git device says `THIS FOLDER
+  HAS NO GIT REPOSITORY OF ITS OWN — THE ONE AROUND IT, AT …, IS NOT USED
+  FROM HERE`.
+- **Every program the IDE starts carries the same limits on git.** The
+  tools you run start git too, so each one is started with git's
+  `core.fsmonitor` program switched off and with git told not to look
+  for a repository above the folder you trusted. Two things are outside
+  this: a tool that switches that program on again in its own git
+  command, and the platform's own windows (the **Team** menu and
+  **Window ▸ IDE Tools ▸ Terminal**), which are your own use of git.
 - **Version read-outs wait too.** Devices that show "installed → latest"
   say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the

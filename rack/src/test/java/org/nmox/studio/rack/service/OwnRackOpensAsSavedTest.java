@@ -27,12 +27,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A rack kept in the home folder or the default workspace, where nobody
- * is ever asked about trust (3.15.0): in the form the person last saved
+ * is ever asked about trust (3.17.0): in the form the person last saved
  * it with Save Patch it opens as they saved it, switches included; in any
  * other form it opens switched off, and they are told what happened and
  * the one thing to do, in a notice that stays, once per file.
  *
- * <p>The first cut of 3.15.0 opened every rack in those two folders
+ * <p>The first cut of 3.17.0 opened every rack in those two folders
  * switched off at every launch, the person's own included, and said the
  * file "was not saved by this copy of NMOX Studio": false, and blaming,
  * for a rack they had made in 3.14. Also here: what the status line says

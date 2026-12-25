@@ -20,7 +20,7 @@ import org.nmox.studio.core.util.GitFacts;
 
 /**
  * The status line's git chip, by production's own decision and real git
- * (3.15.0): it asks about the folder git is STARTED in, it says what is
+ * (3.17.0): it asks about the folder git is STARTED in, it says what is
  * true where git will not open a repository, and it shows nothing for a
  * repository that is not this folder's.
  *
@@ -151,7 +151,7 @@ class GitChipWhereItStartsTest {
         GitChip chip = new GitChip();
         chip.aim(aimed);
 
-        assertThat(chip.mayRunProcess()).as("until 3.15.0 this was asked about the root, the trusted project, and said yes")
+        assertThat(chip.mayRunProcess()).as("until 3.17.0 this was asked about the root, the trusted project, and said yes")
                 .isFalse();
         assertThat(chip.waitsForTrust()).isTrue();
         assertThat(chip.folderToAsk()).as("the question is about where the link leads").isEqualTo(dressed.toFile());

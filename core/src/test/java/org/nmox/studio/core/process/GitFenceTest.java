@@ -18,7 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * What every process the IDE starts carries for git (3.15.0):
+ * What every process the IDE starts carries for git (3.17.0):
  * {@link ProcessSupport#startIn}, {@link ProcessSupport#gitFence} and
  * {@link ProcessSupport#keepsInherited}, and then the git on this machine
  * under exactly those variables, with marker files, in the four shapes the

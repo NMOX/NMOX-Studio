@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A Keep Safe is remembered for the session by everything that is not a
- * person's press (3.15.0): a TEMPO tick raised the modal question once per
+ * person's press (3.17.0): a TEMPO tick raised the modal question once per
  * tick, with the switch that stops the clock behind the dialog.
  */
 class TrustAnswersTest {

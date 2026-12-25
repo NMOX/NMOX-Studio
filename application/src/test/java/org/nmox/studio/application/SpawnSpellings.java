@@ -15,7 +15,7 @@ import java.util.function.Function;
 
 /**
  * Never run: each method starts a process, or opens something, in a
- * spelling the source census could not count (3.15.0 review, finding 7).
+ * spelling the source census could not count (3.17.0 review, finding 7).
  * {@code SpawnSiteTrustLedgerTest.theCensusSeesEverySpelling} reads this
  * class as compiled and expects every one of them counted.
  */

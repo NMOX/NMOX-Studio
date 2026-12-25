@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * No test JVM writes the developer's own preference store (3.15.0).
+ * No test JVM writes the developer's own preference store (3.17.0).
  *
  * <p>{@code java.util.prefs} in a test is, unless something says otherwise,
  * the store of the person running the build: a property list on macOS, the

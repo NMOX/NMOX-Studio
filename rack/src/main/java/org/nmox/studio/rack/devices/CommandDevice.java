@@ -37,7 +37,7 @@ public abstract class CommandDevice extends RackDevice {
 
     /**
      * {@link #NO_MANIFEST}, except where the rack is aimed at the home
-     * folder or the default workspace (3.15.0): there the sentence is
+     * folder or the default workspace (3.17.0): there the sentence is
      * {@link RackDevice#OPEN_A_PROJECT}, which names the menu. It is the
      * first thing a newcomer reads, on a fresh install with nothing open,
      * when they press the first device they added; "no project manifest"
@@ -313,7 +313,7 @@ public abstract class CommandDevice extends RackDevice {
     protected final void refuseLaunch(String reason) {
         if (isLive()) {
             // A run of this device is in flight and the refused press did not
-            // touch it (3.15.0): the read-out is still that run's, so the
+            // touch it (3.17.0): the read-out is still that run's, so the
             // refusal goes to the status line, and the run's own DONE is the
             // one the patch bay hears. Until then the refusal replaced the
             // live run's read-out and said FAIL and DONE over it.
@@ -409,7 +409,7 @@ public abstract class CommandDevice extends RackDevice {
             refuseLaunch(noManifestSentence());
             return false;
         }
-        // Every launch, manifest or not (3.15.0): this question was written
+        // Every launch, manifest or not (3.17.0): this question was written
         // beside the manifest check and skipped with it, so GIT, TUNNEL,
         // VITALS, BENCH, SSH, ANVIL and a static DEVSERVER started their
         // tool in a folder nobody trusted without asking. It is asked about

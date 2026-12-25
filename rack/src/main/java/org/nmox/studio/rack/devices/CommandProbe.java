@@ -33,7 +33,7 @@ import org.nmox.studio.rack.service.WorkspaceTrust;
  * {@code core.fsmonitor}. So the question asked before every spawn is the
  * one asked before a Run: is this folder trusted. git asks its own form
  * of it ({@link WorkspaceTrust#gitMayRun}: the folder and the repository
- * git itself names from it, both inside a trusted folder; 3.15.0).
+ * git itself names from it, both inside a trusted folder; 3.17.0).
  * A probe that waits spawns nothing and answers {@link #NOT_TRUSTED};
  * the device says so on its faceplate, and probes again when the grant
  * arrives ({@code RackService} re-announces the project to the rack).

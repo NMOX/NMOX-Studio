@@ -68,7 +68,7 @@ public final class ProcessSupport {
      * were asked with no folder. What sits in the home folder is the
      * person's own configuration, which their tools read everywhere anyway.
      *
-     * <p>A home that is not an absolute path is no home (3.15.0): a JVM
+     * <p>A home that is not an absolute path is no home (3.17.0): a JVM
      * that cannot find one reports {@code ?}, and a relative name resolves
      * against the launch folder, the one place this method exists to avoid.
      */
@@ -98,11 +98,11 @@ public final class ProcessSupport {
 
     /**
      * Names the folder a process starts in, and with it what any git that
-     * process starts may find (3.15.0). THE way a folder is set: a
+     * process starts may find (3.17.0). THE way a folder is set: a
      * {@code ProcessBuilder.directory(File)} anywhere else in the product
      * fails the build ({@code SpawnSiteTrustLedgerTest}).
      *
-     * <p><b>Why here.</b> Until 3.15.0 the IDE guarded the git commands it
+     * <p><b>Why here.</b> Until 3.17.0 the IDE guarded the git commands it
      * issued itself, and every tool it started was free to start git on its
      * own: {@code git status} from a rack device a person dropped in,
      * {@code go build} (which stamps the binary with the repository's

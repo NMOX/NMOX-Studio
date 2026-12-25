@@ -8,7 +8,7 @@ import org.openide.awt.StatusDisplayer;
 
 /**
  * A refusal said on the status line is seen while another sentence lingers
- * there (3.15.0). Found by a test that passed alone and failed within
+ * there (3.17.0). Found by a test that passed alone and failed within
  * fifteen seconds of another: MAESTRO's refusal was a plain status text,
  * and the sentence a folder's rack arrives with outranked it.
  */

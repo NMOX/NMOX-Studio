@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.service.GitWhere.Kind;
 
 /**
- * The measurement the start decision rests on (3.15.0): asking git where a
+ * The measurement the start decision rests on (3.17.0): asking git where a
  * folder's repository is starts NOTHING that the repository names; and
  * what git's exit, output and complaint are read as, each outcome kept
  * apart from the others.

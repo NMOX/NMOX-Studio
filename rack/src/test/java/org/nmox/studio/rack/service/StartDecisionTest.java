@@ -23,7 +23,7 @@ import org.nmox.studio.rack.service.WorkspaceTrust.Start;
 import org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer;
 
 /**
- * THE question before a tool is started in a folder (3.15.0), through
+ * THE question before a tool is started in a folder (3.17.0), through
  * production {@code WorkspaceTrust.start} and the git on this machine: the
  * folder's real path is inside a folder the person trusted, the repository
  * git would use from there is inside one too, and no repository nobody was

@@ -42,7 +42,7 @@ public final class GitFacts {
     /**
      * A git command line as the IDE issues one on its own account: the
      * status lamp, the chip's count, a ship check, the step that stages
-     * before a commit (3.15.0).
+     * before a commit (3.17.0).
      *
      * <p>{@code -c core.fsmonitor=false}: git hands this setting on to the
      * git it starts inside a nested repository, and a status asked in a

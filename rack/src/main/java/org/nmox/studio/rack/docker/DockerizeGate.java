@@ -7,7 +7,7 @@ import org.nmox.studio.rack.model.RackDevice;
 
 /**
  * The one door from the Docker window to a docker process started IN the
- * project folder: Build Image and Run Container (3.15.0).
+ * project folder: Build Image and Run Container (3.17.0).
  *
  * <p>Asked first, about the folder docker will be started in, and a Keep
  * Safe is said: the first cut returned without a word, and a button that

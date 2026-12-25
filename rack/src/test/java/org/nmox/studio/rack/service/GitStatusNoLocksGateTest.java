@@ -36,7 +36,7 @@ class GitStatusNoLocksGateTest {
     private static final Pattern GIT_ARGV = Pattern.compile("\"git\"\\s*,\\s*\"(?:-[^\"]*|[a-z][a-z-]*)\"");
 
     /**
-     * The files that may spell a git argv themselves, and why (3.15.0).
+     * The files that may spell a git argv themselves, and why (3.17.0).
      * Everywhere else git is {@code GitFacts.own(...)}: measured, a status,
      * an add, a diff or a commit in a repository whose index records a
      * clone beneath it starts git INSIDE the clone, under the clone's own

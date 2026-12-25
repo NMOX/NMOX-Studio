@@ -9,7 +9,7 @@ public final class TrustFixtures {
     }
 
     /**
-     * A yes as a version before 3.15.0 stored it: for any folder at all,
+     * A yes as a version before 3.17.0 stored it: for any folder at all,
      * the home folder included. Such entries are in people's stores, and
      * are read past now.
      */

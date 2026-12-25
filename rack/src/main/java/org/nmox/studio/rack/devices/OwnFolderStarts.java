@@ -6,7 +6,7 @@ import org.nmox.studio.rack.model.RackDevice;
 
 /**
  * The devices that may start their process in the person's home folder
- * itself, or in the default workspace itself, with nobody asked (3.15.0).
+ * itself, or in the default workspace itself, with nobody asked (3.17.0).
  *
  * <p>Those two folders are never asked about: a yes would be stored as a
  * grant, and a grant there covers every clone beneath it. So a device

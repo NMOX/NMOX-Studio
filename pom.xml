@@ -148,7 +148,7 @@
                          @{argLine} keeps JaCoCo's agent (it sets that property).
 
                          The last line gives every test JVM a preference store of
-                         its own, in memory (3.15.0). Without it java.util.prefs is
+                         its own, in memory (3.17.0). Without it java.util.prefs is
                          the developer's REAL store: months of test runs left 3,415
                          temp-folder trust grants in it, and one test planted a
                          sentinel there that a concurrent suite then tripped over.

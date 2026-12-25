@@ -30,7 +30,7 @@ import org.nmox.studio.rack.ui.controls.RackButton;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A rack in a folder nobody trusted routes nothing (3.15.0).
+ * A rack in a folder nobody trusted routes nothing (3.17.0).
  *
  * <p>The cables of a rack are a project file's, and so is the address at
  * the end of one. Measured on the cut before this: GIT's FAIL cabled to

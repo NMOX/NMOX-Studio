@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A folder whose own rack arrived at rest gets a notice whose click is the
- * trust question (3.15.0).
+ * trust question (3.17.0).
  *
  * <p>3.14.0 said it on the status line only. In a repository the git
  * chip's notice asks at the same moment; a folder that is not a repository

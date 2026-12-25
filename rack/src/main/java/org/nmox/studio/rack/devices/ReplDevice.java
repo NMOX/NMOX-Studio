@@ -150,7 +150,7 @@ public class ReplDevice extends RackDevice {
     }
 
     /**
-     * What START and INSTALL say in a folder nobody trusted (3.15.0). Both
+     * What START and INSTALL say in a folder nobody trusted (3.17.0). Both
      * ran there unasked until then, and both are the folder's to steer: the
      * COMMAND and the install line are saved in the folder's own
      * {@code .nmoxrack.json}, and an interpreter reads the folder it starts

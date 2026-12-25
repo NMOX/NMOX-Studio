@@ -16,11 +16,11 @@ import org.openide.util.RequestProcessor;
 
 /**
  * Which folders are the home folder, the default workspace, or a folder
- * above home, however they are spelled (3.15.0).
+ * above home, however they are spelled (3.17.0).
  *
  * <p>Nobody is asked to trust one of these and no grant on one is kept or
  * honoured: a yes there covers every clone beneath it. The first cuts of
- * 3.15.0 compared NAMES, and the same folder has several. Measured on
+ * 3.17.0 compared NAMES, and the same folder has several. Measured on
  * macOS: a link that points at the home folder, the home folder written in
  * another letter case, and {@code /System/Volumes/Data/Users/…} (the same
  * directory, which resolving links does not turn into {@code /Users/…})

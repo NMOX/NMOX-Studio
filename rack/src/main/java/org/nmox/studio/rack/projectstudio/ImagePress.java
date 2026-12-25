@@ -170,7 +170,7 @@ public final class ImagePress {
             run = ProcessSupport.runBounded(java.util.List.of(
                     cwebp.getAbsolutePath(), "-quiet", "-q", String.valueOf(quality),
                     src.getAbsolutePath(), "-o", out.getAbsolutePath()),
-                    // the neutral folder (3.15.0): it ran in the picture's own, for
+                    // the neutral folder (3.17.0): it ran in the picture's own, for
                     // no reason, since the tool and both files are named by full path
                     null, java.time.Duration.ofSeconds(30));
         } catch (IOException ex) {

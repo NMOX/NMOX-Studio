@@ -29,7 +29,7 @@ public interface TrustGate {
 
     /**
      * The outermost folder the person has trusted that holds {@code real},
-     * a folder's real path; null when none does (3.15.0). Read by
+     * a folder's real path; null when none does (3.17.0). Read by
      * {@code ProcessSupport.gitFence}, which keeps every git a child
      * process starts from looking for a repository above it. Reads the
      * disk: never on the event thread.
@@ -40,7 +40,7 @@ public interface TrustGate {
 
     /**
      * Whether a tool may be started in {@code folder} now, with nobody
-     * asked (3.15.0): the folder is trusted, and so is the repository git
+     * asked (3.17.0): the folder is trusted, and so is the repository git
      * would use from it. For a caller that works in the background, on a
      * save or a timer, where a question would interrupt.
      */

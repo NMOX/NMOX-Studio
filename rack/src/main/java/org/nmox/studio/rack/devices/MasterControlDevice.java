@@ -68,7 +68,7 @@ public class MasterControlDevice extends RackDevice {
 
     /**
      * RUN SEQUENCE is the person's own press on everything it starts
-     * (3.15.0): the folder is asked about ONCE, here, before a trigger
+     * (3.17.0): the folder is asked about ONCE, here, before a trigger
      * leaves, and a Keep Safe refuses the whole run in one sentence. Until
      * then the triggers went out unasked and each device they reached
      * asked for itself, as something a cable had started: once per device,
