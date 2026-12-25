@@ -54,7 +54,19 @@ class PrettierTrustTest {
             asked.add(folder);
             return answer && WorkspaceTrust.trust(folder);
         };
+        PrettierFormatter.aboveAsk = dir -> {
+            List<WorkspaceTrust.Above> above = WorkspaceTrust.start(dir, true).above();
+            above.forEach(one -> askedAbove.add(one.folder()));
+            if (answer) {
+                WorkspaceTrust.allowAbove(dir, above);
+            }
+            return answer;
+        };
     }
+
+    /** The folders above a trusted project whose files the gesture's question named (3.23.0). */
+    private final List<File> askedAbove = new ArrayList<>();
+    private static final java.util.function.Predicate<File> ABOVE = PrettierFormatter.aboveAsk;
 
     private static final java.util.function.BiPredicate<File, File> PRODUCTION = PrettierFormatter.trustAsk;
     private static final java.util.function.Supplier<String> PATH = PrettierFormatter.onPath;
@@ -63,6 +75,7 @@ class PrettierTrustTest {
     @AfterEach
     void restore() {
         PrettierFormatter.trustAsk = PRODUCTION;
+        PrettierFormatter.aboveAsk = ABOVE;
         PrettierFormatter.onPath = PATH;
         PrettierFormatter.say = SAY;
         PrettierFormatter.forgetSaid();
@@ -144,7 +157,8 @@ class PrettierTrustTest {
         assertThat(said).hasSize(1);
 
         assertThat(prettier().formatOnDemand("const a=1", file).outcome()).isEqualTo(OnDemandOutcome.UNTRUSTED);
-        assertThat(asked).containsExactly(outer.toFile());
+        assertThat(asked).isEmpty();
+        assertThat(askedAbove).containsExactly(outer.toFile());
         assertThat(ran).isEmpty();
 
         Files.writeString(project.resolve(".prettierrc"), "");
@@ -257,7 +271,7 @@ class PrettierTrustTest {
     }
 
     @Test
-    @DisplayName("R317Prettier: settings that load code, in a trusted project under an untrusted folder with a node_modules: a save formats nothing and names that folder; the gesture formats")
+    @DisplayName("R317Prettier: settings that load code, in a trusted project under an untrusted folder with a node_modules: a save formats nothing and names that folder; the gesture asks about it")
     void codeByNameFromAbove() throws Exception {
         Path bundle = Files.createDirectories(home.resolve("downloads/bundle"));
         Files.createDirectories(bundle.resolve("node_modules/prettier-plugin-tailwindcss"));
@@ -291,7 +305,9 @@ class PrettierTrustTest {
                     + " of it could come from " + bundle + ", a folder above the project that you have not trusted. Format"
                     + " with Prettier, on the editor\u2019s right-click menu, formats this file now.");
             assertThat(prettier().formatOnDemand("const a=1", project.resolve("a.js").toFile()).outcome())
-                    .as("the gesture").isEqualTo(OnDemandOutcome.FORMATTED);
+                    .as("the gesture").isEqualTo(OnDemandOutcome.UNTRUSTED);
+            assertThat(askedAbove).as("ran it unasked until 3.23.0").containsExactly(bundle.toFile());
+            askedAbove.clear();
             Files.delete(written);
             file(project, "package.json", depends);
         }
@@ -302,6 +318,9 @@ class PrettierTrustTest {
             {".prettierrc", "---\n# ours\n'semi' : false\n"}, {".prettierrc.toml", "semi = false\n"}, {"package.json", "{\"prettier\":{\"semi\":false}}"}}) {
             Path written = file(project, settings[0], settings[1]);
             assertThat(saves(project)).as(String.join(" ", settings)).isTrue();
+            assertThat(prettier().formatOnDemand("const a=1", project.resolve("a.js").toFile()).outcome())
+                    .isEqualTo(OnDemandOutcome.FORMATTED);
+            assertThat(askedAbove).as("nothing would be taken from above, so nothing is asked").isEmpty();
             Files.delete(written);
             file(project, "package.json", depends);
         }
@@ -382,11 +401,19 @@ class PrettierTrustTest {
         assertThat(said).hasSize(1);
 
         assertThat(prettier().formatOnDemand("const a=1", file).outcome()).isEqualTo(OnDemandOutcome.UNTRUSTED);
-        assertThat(asked).containsExactly(outer.toFile());
+        assertThat(askedAbove).containsExactly(outer.toFile());
         assertThat(ran).isEmpty();
 
         answer = true;
         assertThat(prettier().formatOnDemand("const a=1", file).outcome()).isEqualTo(OnDemandOutcome.FORMATTED);
+        assertThat(prettier().formatOnDemand("const a=1", file).outcome()).isEqualTo(OnDemandOutcome.FORMATTED);
+        assertThat(askedAbove).as("after the yes, asked no more").hasSize(2);
+        assertThat(asked).as("and never about the whole folder").isEmpty();
+        assertThat(WorkspaceTrust.isTrusted(outer.toFile())).as("a yes to its files does not trust the folder").isFalse();
+        assertThat(prettier().format("const a=1", file)).as("the same yes covers a save").isEqualTo("const a = 1;\n");
+
+        file(outer, ".prettierrc.cjs", "");
+        assertThat(prettier().format("const a=1", file)).as("something new above is asked about again").isNull();
     }
 
     @Test
@@ -442,5 +469,22 @@ class PrettierTrustTest {
             assertThat(ran).containsExactly("/global/prettier");
         }
         assertThat(asked).isEmpty();
+    }
+
+    @Test
+    @DisplayName("every settings file this formatter knows is one the question about folders above can name: a yes there covers it, and nothing asks twice")
+    void everySettingsFileCanBeNamed() throws Exception {
+        Path outer = Files.createDirectories(home.resolve("unpacked"));
+        Path project = Files.createDirectories(outer.resolve("project"));
+        WorkspaceTrust.trust(project.toFile());
+        List<String> names = new ArrayList<>(PrettierFormatter.CONFIG_FILES);
+        names.addAll(PrettierFormatter.MORE_SETTINGS);
+        names.addAll(List.of("package.json", "package.yaml", "node_modules"));
+        for (String name : names) {
+            Path file = Files.createFile(outer.resolve(name));
+            assertThat(WorkspaceTrust.start(project.toFile(), true).above()).as(name)
+                    .containsExactly(new WorkspaceTrust.Above(outer.toFile(), List.of(name)));
+            Files.delete(file);
+        }
     }
 }

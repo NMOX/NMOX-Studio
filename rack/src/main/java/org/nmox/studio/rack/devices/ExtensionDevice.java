@@ -41,7 +41,7 @@ public final class ExtensionDevice extends RackDevice {
      * auto-allow real prompts, so proving "no trust, no spawn" needs a
      * deniable seam. Production never touches it.
      */
-    static Predicate<File> trustGate = WorkspaceTrust::requestTrust;
+    static Predicate<File> trustGate = WorkspaceTrust::requestTrustHere;
 
     /** A plugin's process waits behind the host's question, asked through this device's own seam. */
     @Override

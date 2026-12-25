@@ -100,6 +100,9 @@ class HeavyDirsLedgerTest {
             Map.entry("PrettierFormatter.java",
                     "not a walk downward: it asks whether a folder above a project HOLDS a node_modules, "
                     + "because Node would load a plugin from it (3.17.0)"),
+            Map.entry("FoldersAbove.java",
+                    "not a walk downward: node_modules is one row of the table of names a tool would take "
+                    + "from a folder above a trusted project, and is what the question is about (3.23.0)"),
             Map.entry("LanguageServers.java",
                 "NOT A SKIP — A RESOLVE: builds the PATH to node_modules to find the "
                 + "TypeScript the Angular Language Service must load, probing the nested "

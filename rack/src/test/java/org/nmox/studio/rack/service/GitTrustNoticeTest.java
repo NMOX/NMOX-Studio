@@ -216,7 +216,7 @@ class GitTrustNoticeTest {
                 .contains("WorkspaceTrust.removeGrantListener(onGrant);");
 
         assertThat(src).as("the folder's name reaches the notice as one line of ordinary characters")
-                .contains("org.nmox.studio.core.util.PlainText.oneLine(root.getName(), 80)");
+                .contains("org.nmox.studio.core.util.PlainText.visible(root.getName()), 80)");
         int notice = src.indexOf("static boolean announceWaiting(");
         assertThat(src.substring(notice, src.indexOf("\n    }\n", notice)))
                 .as("the notice and its click are about the folder that may be asked about")
@@ -229,7 +229,7 @@ class GitTrustNoticeTest {
         int ask = src.indexOf("private void askTrust() {");
         assertThat(src.substring(ask, src.indexOf("\n        }\n", ask)))
                 .as("the menu's row only asks: the count is the grant listener's, once (it ran git status twice)")
-                .contains("File folder = chip.folderToAsk();").contains("WorkspaceTrust.requestTrust(folder);")
+                .contains("File folder = chip.folderToAsk();").contains("WorkspaceTrust.requestTrustHere(folder);")
                 .doesNotContain("requestTrust(root)").doesNotContain("refreshCount");
     }
 }

@@ -83,6 +83,28 @@ public final class PlainText {
     }
 
     /**
+     * A name from the disk with every character that is not seen replaced by
+     * one that is (U+FFFD): control characters, and the format characters
+     * that turn the direction of a line, U+202E for one (3.23.0). In a
+     * question a folder's name with one of those turned round everything
+     * after it, the sentence that says what a yes covers included. For
+     * names only: a text of the product's own holds such marks on purpose.
+     */
+    public static String visible(String name) {
+        if (name == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(name.length());
+        name.codePoints().forEach(cp -> {
+            int type = Character.getType(cp);
+            boolean unseen = Character.isISOControl(cp) || type == Character.FORMAT || type == Character.SURROGATE
+                    || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR;
+            out.appendCodePoint(unseen ? 0xFFFD : cp);
+        });
+        return out.toString();
+    }
+
+    /**
      * A file or folder name as one line of ordinary characters, for a
      * sink that takes names from disk: control characters become a space
      * and a very long name is cut at {@code max} code points with an

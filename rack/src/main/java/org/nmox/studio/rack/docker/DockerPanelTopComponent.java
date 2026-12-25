@@ -1019,7 +1019,7 @@ public final class DockerPanelTopComponent extends TopComponent {
      */
     private void dockerizeCommand(String... args) {
         final File dir = projectDir();
-        DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStart, this::status, () -> {
+        DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStartHere, this::status, () -> {
             List<String> cmd = new ArrayList<>();
             cmd.add("docker");
             java.util.Collections.addAll(cmd, args);

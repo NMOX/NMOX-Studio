@@ -119,6 +119,13 @@ public final class PrettierFormatter {
         if (binary == null) {
             return null;
         }
+        if (VERSION_CHOSEN_ABOVE.test(dir)) {
+            if (org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false).answer()
+                    != org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.NOT_YET) {
+                saySaveNotFormatted(settings);
+            }
+            return null;
+        }
         if (sources.stream().anyMatch(PrettierFormatter::loadsCode)) {
             File above = codeFromAbove(dir, ON_SAVE);
             if (above != null) {
@@ -132,17 +139,34 @@ public final class PrettierFormatter {
         return formatted == null || formatted.equals(text) ? null : formatted;
     }
 
-    /** Whether a tool may be started for a folder with nobody asked. */
+    /**
+     * Whether Prettier may be started for a folder with nobody asked. What
+     * lies above the folder is not part of this: Prettier's own search is
+     * known here exactly ({@link #settingsFolders}, {@link #codeFromAbove}),
+     * so a {@code pom.xml} up there does not stop a save from formatting.
+     * What a version manager in front of it looks for is not Prettier's own
+     * search, and is asked about besides ({@link #VERSION_CHOSEN_ABOVE}).
+     */
     private static final java.util.function.Predicate<File> SILENTLY =
-            org.nmox.studio.rack.service.WorkspaceTrust::mayStart;
+            org.nmox.studio.rack.service.WorkspaceTrust::mayStartHere;
+
+    /** Whether a version manager's file above, which nobody was asked about, could choose the program a shim runs. */
+    private static final java.util.function.Predicate<File> VERSION_CHOSEN_ABOVE =
+            org.nmox.studio.rack.service.WorkspaceTrust::versionChosenAbove;
+
+    /** Whether the person allowed what lies in a folder above a project (3.23.0): the files there, and not the folder. */
+    private static final java.util.function.Predicate<File> ALLOWED_ABOVE =
+            org.nmox.studio.rack.service.WorkspaceTrust::allowedAbove;
 
     /** What a save may take settings, or a prettier, from: the home folder itself too, which is the person's own. */
     private static final java.util.function.Predicate<File> ON_SAVE =
-            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isHome(dir);
+            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isHome(dir)
+                    || ALLOWED_ABOVE.test(dir);
 
     /** The same for a gesture: the person's own two folders are never asked about, and what lies in them is theirs. */
     private static final java.util.function.Predicate<File> AT_A_GESTURE =
-            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(dir);
+            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isOwnFolder(dir)
+                    || ALLOWED_ABOVE.test(dir);
 
     private static final java.util.Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -173,7 +197,7 @@ public final class PrettierFormatter {
 
     /** On the event thread the answer can be late; the next save has it, and nothing false is said about this one. */
     private static boolean stillChecking(File dir) {
-        return org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false).answer()
+        return org.nmox.studio.rack.service.WorkspaceTrust.startHere(dir, false).answer()
                 == org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.NOT_YET;
     }
 
@@ -199,6 +223,10 @@ public final class PrettierFormatter {
      */
     static volatile java.util.function.BiPredicate<File, File> trustAsk =
             org.nmox.studio.rack.service.WorkspaceTrust::requestTrustForFile;
+
+    /** Asks about what lies above a trusted folder (a seam; the real one is the product's one question). */
+    static volatile java.util.function.Predicate<File> aboveAsk =
+            org.nmox.studio.rack.service.WorkspaceTrust::requestTrust;
 
     /**
      * {@code text} is non-null only for FORMATTED; {@code optedIn} says
@@ -236,7 +264,17 @@ public final class PrettierFormatter {
         if (!SILENTLY.test(dir) && !trustAsk.test(file, projectFolder(file))) {
             return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
         }
-        for (File settings : settingsFolders(dir)) {
+        List<File> sources = settingsFolders(dir);
+        // what Prettier would take from above a trusted project (3.23.0): the
+        // question names the files there and is not about the whole folder,
+        // which a yes until then trusted with every clone in it. Code that
+        // the settings load by name counts too: the gesture ran that unasked
+        if (SILENTLY.test(dir) && (VERSION_CHOSEN_ABOVE.test(dir) || sources.stream().anyMatch(AT_A_GESTURE.negate())
+                || sources.stream().anyMatch(PrettierFormatter::loadsCode) && codeFromAbove(dir, AT_A_GESTURE) != null)
+                && !aboveAsk.test(dir)) {
+            return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
+        }
+        for (File settings : sources) { // one that is not above the project: a link led there
             if (!AT_A_GESTURE.test(settings) && !trustAsk.test(null, settings)) {
                 return new OnDemand(OnDemandOutcome.UNTRUSTED, null, optedIn);
             }
@@ -315,7 +353,7 @@ public final class PrettierFormatter {
     }
 
     /** The settings files Prettier reads that {@link #CONFIG_FILES} does not count as a project choosing it. */
-    private static final List<String> MORE_SETTINGS = List.of(
+    static final List<String> MORE_SETTINGS = List.of(
             ".prettierrc.ts", ".prettierrc.mts", ".prettierrc.cts",
             "prettier.config.ts", "prettier.config.mts", "prettier.config.cts");
 

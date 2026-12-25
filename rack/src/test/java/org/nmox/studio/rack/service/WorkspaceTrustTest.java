@@ -374,15 +374,15 @@ class WorkspaceTrustTest {
         File repo = Files.createDirectories(home.resolve("code/repo")).toFile();
         File part = Files.createDirectories(repo.toPath().resolve("packages/app")).toFile();
 
-        assertThat(WorkspaceTrust.questionText(repo, repo, null)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
-        assertThat(WorkspaceTrust.questionText(repo, null, null)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
-        assertThat(WorkspaceTrust.questionText(part, repo, null)).as("the open folder is ABOVE the one asked about: the plain question")
+        assertThat(words(repo, repo)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
+        assertThat(words(repo, null)).isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
+        assertThat(words(part, repo)).as("the open folder is ABOVE the one asked about: the plain question")
                 .isEqualTo(Bundle.WorkspaceTrust_message(part.getAbsolutePath()));
-        assertThat(WorkspaceTrust.questionText(repo, part, null))
+        assertThat(words(repo, part))
                 .isEqualTo(Bundle.WorkspaceTrust_messageAround(repo.getAbsolutePath(), part.getAbsolutePath()))
                 .contains("is part of the git").contains(part.getAbsolutePath());
         File named = new File(home.toFile(), "code/<img src=x>");
-        assertThat(WorkspaceTrust.questionText(named, null, null)).as("a folder's name is not markup")
+        assertThat(words(named, null)).as("a folder's name is not markup")
                 .contains("&lt;img src=x&gt;").doesNotContain("<img");
     }
 
@@ -394,11 +394,18 @@ class WorkspaceTrustTest {
         File repo = disk.resolve("repo").toFile();
         File open = Files.createSymbolicLink(home.resolve("code"), disk).resolve("repo/packages/app").toFile();
 
-        assertThat(WorkspaceTrust.questionText(repo, open, null))
+        assertThat(words(repo, open))
                 .isEqualTo(Bundle.WorkspaceTrust_messageAround(repo.getAbsolutePath(), open.getAbsolutePath()));
-        assertThat(WorkspaceTrust.questionText(repo, home.resolve("code/repo").toFile(), null))
+        assertThat(words(repo, home.resolve("code/repo").toFile()))
                 .as("the same folder by another name is not a part of it")
                 .isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
+    }
+
+    /** The question without the marks and line breaks that a path is drawn with. */
+    private static String words(File asked, File open) {
+        String text = WorkspaceTrust.questionText(asked, open, null);
+        assertThat(text).as("each path is held left to right").contains("<code>\u200E");
+        return text.replace("<br>\u200E", "").replace("\u200E", "");
     }
 
     /** On Windows a question mark is enough, which is what a JVM that finds no home calls it. */

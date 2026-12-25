@@ -30,4 +30,13 @@ public final class TrustFixtures {
     public static void asAnOlderVersionStored(File folder) {
         WorkspaceTrust.storeAsAnOlderVersionDid(folder);
     }
+
+    /** Stands in for the person at the question about what lies above a folder (3.23.0). */
+    public static void whenAskedAbove(java.util.function.BooleanSupplier answer) {
+        WorkspaceTrust.aboveQuestion = (dir, above) -> answer.getAsBoolean();
+    }
+
+    public static void realQuestionsAgain() {
+        WorkspaceTrust.resetQuestion();
+    }
 }

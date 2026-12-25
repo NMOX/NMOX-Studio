@@ -90,7 +90,12 @@ public final class SassCompileAction implements ActionListener {
                     return;
                 }
             }
+            String refused = SassCompiler.isPartial(file) ? null : SassCompiler.askAboutAbove(file.getParentFile());
             SassCompiler.Result result = new SassCompiler().compile(file);
+            if (refused != null && result.outcome() == SassCompiler.Outcome.NO_SASS) {
+                EventQueue.invokeLater(() -> status(refused)); // the project has a sass, and the person kept safe
+                return;
+            }
             // the directory refresh stats the disk — do it here, not in
             // the EDT report (the review's other half of this finding)
             if (result.outcome() == SassCompiler.Outcome.COMPILED) {
