@@ -541,13 +541,9 @@ public final class PrettierFormatter {
      */
     static String findLocalBinary(File startDir) {
         for (File dir = startDir; dir != null; dir = dir.getParentFile()) {
-            File bin = new File(dir, "node_modules/.bin/prettier");
-            if (bin.canExecute()) {
+            File bin = ToolLocator.foundIn(new File(dir, "node_modules/.bin"), "prettier");
+            if (bin != null) {
                 return bin.getAbsolutePath();
-            }
-            File cmd = new File(dir, "node_modules/.bin/prettier.cmd");
-            if (cmd.isFile()) {
-                return cmd.getAbsolutePath();
             }
             if (isRepositoryRoot(dir)) {
                 return null;

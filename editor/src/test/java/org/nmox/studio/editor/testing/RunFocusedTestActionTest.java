@@ -272,7 +272,9 @@ class RunFocusedTestActionTest {
                 "{\"version\":1}", StandardCharsets.UTF_8);
         File bin = new File(project, "node_modules/.bin");
         assertThat(bin.mkdirs()).isTrue();
-        File localNg = new File(bin, "ng");
+        // npm writes both; on Windows the program is the .cmd
+        Files.writeString(new File(bin, "ng.cmd").toPath(), "@echo off\r\n", StandardCharsets.UTF_8);
+        File localNg = new File(bin, org.openide.util.BaseUtilities.isWindows() ? "ng.cmd" : "ng");
         Files.writeString(localNg.toPath(), "#!/bin/sh\n", StandardCharsets.UTF_8);
         File spec = new File(project, "app.spec.ts");
         Files.writeString(spec.toPath(), "it('x', () => {})", StandardCharsets.UTF_8);

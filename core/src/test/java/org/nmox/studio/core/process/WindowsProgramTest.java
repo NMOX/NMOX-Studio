@@ -13,11 +13,15 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * What Windows starts when a folder holds a tool twice, as npm writes every
  * one: {@code tool}, a script for a Unix shell, and {@code tool.cmd}. Real
- * starts, because the defect was that the name found was not a program.
+ * starts, because the defect was that the name found was not a program:
+ * before the fix both of the first two tests ended in "CreateProcess
+ * error=193, %1 is not a valid Win32 application" (measured 2026-12-25 on
+ * GitHub's windows-latest).
  */
 @EnabledOnOs(OS.WINDOWS)
 class WindowsProgramTest {
@@ -34,7 +38,7 @@ class WindowsProgramTest {
         try {
             System.setProperty("user.home", home.toString());
             ToolLocator.reset();
-            System.out.println("MEASURED resolve(nmoxprobe) = " + ToolLocator.resolve("nmoxprobe"));
+            assertThat(ToolLocator.resolve("nmoxprobe")).endsWith("nmoxprobe.cmd");
             Process p = ProcessSupport.builder(List.of("nmoxprobe")).redirectErrorStream(true).start();
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(p.waitFor()).isZero();
@@ -50,11 +54,41 @@ class WindowsProgramTest {
     void theRealNpmAnswers() throws Exception {
         for (String tool : List.of("npm", "npx")) {
             String resolved = ToolLocator.resolve(tool);
-            System.out.println("MEASURED resolve(" + tool + ") = " + resolved);
-            assertThat(new File(resolved)).as("%s is on this machine", tool).isAbsolute();
+            // the build's runner has them; a contributor's machine may not
+            assumeTrue(System.getenv("CI") != null || new File(resolved).isAbsolute(), tool + " is not here");
             ProcessSupport.BoundedResult r = ProcessSupport.runBounded(List.of(tool, "--version"), null, LIMIT);
             assertThat(r.exitCode()).as(r.toString()).isZero();
             assertThat(r.stdout().strip()).matches("\\d+\\.\\d+\\.\\d+.*");
+        }
+    }
+
+    /** The two shapes npm has written its shims in: with {@code %*} on a line of its own, and inside a block. */
+    private static final List<String> SHIMS = List.of(
+            "@ECHO off\r\nSETLOCAL\r\nnode  \"%~dp0show.js\" %*\r\n",
+            "@IF EXIST \"%~dp0\\node.exe\" (\r\n  \"%~dp0\\node.exe\"  \"%~dp0\\show.js\" %*\r\n) ELSE (\r\n"
+                    + "  @SETLOCAL\r\n  node  \"%~dp0\\show.js\" %*\r\n)\r\n");
+
+    @Test
+    @DisplayName("every argument reaches the program behind a shim as it was given, and none of it is run")
+    void argumentsArrive(@TempDir Path tmp) throws Exception {
+        assumeTrue(System.getenv("CI") != null || new File(ToolLocator.resolve("node")).isAbsolute(), "no node here");
+        // R&D: the folder of a program is read by cmd.exe as well
+        Path dir = Files.createDirectories(tmp.resolve("R&D"));
+        Files.writeString(dir.resolve("show.js"),
+                "for (const a of process.argv.slice(2)) console.log('[' + a + ']');\n");
+        List<String> args = List.of("plain", "a b", "", "x|y", "a&b", "a&echo>canary", "^name$", "(two)", "a)b",
+                "a\"b", "a\"&echo>canary", "a \"&echo>canary", "a\\\"b", "%OS%", "100%", "%%OS%%", "!OS!", "C:\\dir\\",
+                "C:\\R&D\\", "--filter=^adds \\(two\\)$", "<in>", "last");
+        StringBuilder expected = new StringBuilder();
+        args.forEach(a -> expected.append('[').append(a).append("]\n"));
+        for (String shim : SHIMS) {
+            Path cmd = dir.resolve("show.cmd");
+            Files.writeString(cmd, shim);
+            List<String> command = new java.util.ArrayList<>(List.of(cmd.toString()));
+            command.addAll(args);
+            ProcessSupport.BoundedResult r = ProcessSupport.runBounded(command, dir.toFile(), LIMIT);
+            assertThat(r.stdout().replace("\r\n", "\n")).as(r.stderr()).isEqualTo(expected.toString());
+            assertThat(dir.resolve("canary")).doesNotExist();
         }
     }
 }

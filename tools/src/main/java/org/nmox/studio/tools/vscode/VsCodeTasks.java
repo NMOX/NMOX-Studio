@@ -314,7 +314,7 @@ public final class VsCodeTasks {
 
         /** {@code os} and {@code env} as given, the filesystem and search path as they are. */
         static Host of(Os os, UnaryOperator<String> env) {
-            return new Host(os, env, f -> f.isFile() && f.canExecute(), name -> {
+            return new Host(os, env, ToolLocator::isProgram, name -> {
                 String found = ToolLocator.resolve(name);
                 // resolve() hands the bare name back when it found nothing
                 return found.equals(name) ? null : found;

@@ -97,6 +97,7 @@ A window open at startup takes a note; the work waits until someone can see it (
 
 The NetBeans Platform's own mechanisms, used the way the platform reads them.
 
+- [`ProgramLookupLedgerTest`](../../application/src/test/java/org/nmox/studio/application/ProgramLookupLedgerTest.java): Whether a file can be started is asked of `ToolLocator.isProgram`, or the asker is listed with its reason. `File.canExecute()` says yes to every file on Windows, so npm, npx, Prettier, Sass and the Angular CLI resolved to the Unix script npm writes beside its shim, and none of them started there (measured 2026-12-25 on a Windows runner: `CreateProcess error=193`).
 - [`SoftDependencyGateTest`](../../core/src/test/java/org/nmox/studio/core/spi/SoftDependencyGateTest.java): Soft dependencies on the rack ride the `core.spi` lookups, never a caught `LinkageError`; apiclient, web3 and infra name no rack package (v1.46.0).
 - [`LayerPositionCensusTest`](../../application/src/test/java/org/nmox/studio/application/LayerPositionCensusTest.java): No layer folder mixes positioned and unpositioned rows and no two rows share a position, read across the assembled cluster (v2.69.7).
 - [`KeymapProfileParityTest`](../../ui/src/test/java/org/nmox/studio/ui/KeymapProfileParityTest.java): Every NMOX chord is registered in all five keymap profiles (v2.3.0), and keeps a key in the generated VS Code profile.

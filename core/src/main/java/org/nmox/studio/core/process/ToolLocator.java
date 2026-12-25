@@ -6,9 +6,11 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.openide.util.BaseUtilities;
 
 /**
  * Finds developer tools when the IDE was launched from Finder or the
@@ -28,8 +30,18 @@ public final class ToolLocator {
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
     private static volatile String augmentedPath;
 
-    /** Windows PATHEXT, the two entries a developer toolchain actually ships. */
-    private static final List<String> WINDOWS_SUFFIXES = List.of(".exe", ".cmd");
+    /** What a tool is looked for as beside its bare name, off Windows. */
+    private static final List<String> SUFFIXES = List.of(".exe", ".cmd");
+
+    /**
+     * What a tool is called on Windows, in the order looked for: a native
+     * program, npm's shim, and the batch file that Gradle, Composer, Mix
+     * and Flutter ship beside a Unix script.
+     */
+    private static final List<String> WINDOWS_SUFFIXES = List.of(".exe", ".cmd", ".bat");
+
+    /** The endings Windows starts a file by. A file with none of them is not a program there. */
+    private static final List<String> WINDOWS_PROGRAMS = List.of(".exe", ".cmd", ".bat", ".com");
 
     private ToolLocator() {
     }
@@ -74,19 +86,52 @@ public final class ToolLocator {
      * callers must see a tool the user just installed — the LSP health
      * panel re-checks right after its install flow, and a rack console
      * re-probes when its GO button is pressed.
+     *
+     * <p><b>On Windows the bare name is not a program</b> (2026-12-25). npm
+     * writes every tool twice, {@code npm} (a script for a Unix shell) and
+     * {@code npm.cmd}, and {@code File.canExecute()} is true there for
+     * every file, so until then the script was the answer and its start
+     * failed: "%1 is not a valid Win32 application" (error 193, measured
+     * on a Windows runner with its own Node: npm and npx both).
      */
     public static File foundIn(File dir, String name) {
+        return foundIn(dir, name, BaseUtilities.isWindows());
+    }
+
+    static File foundIn(File dir, String name, boolean windows) {
         File bare = new File(dir, name);
-        if (bare.isFile() && bare.canExecute()) {
+        if (isProgram(bare, windows)) {
             return bare;
         }
-        for (String suffix : WINDOWS_SUFFIXES) {
+        for (String suffix : windows ? WINDOWS_SUFFIXES : SUFFIXES) {
             File shim = new File(dir, name + suffix);
             if (shim.isFile()) {
                 return shim;
             }
         }
         return null;
+    }
+
+    /**
+     * Whether this system can start {@code file}: a file with the execute
+     * bit, and on Windows, which has no such bit, a file whose name ends as
+     * a program's does. Every other question of this kind goes through
+     * here: {@code canExecute()} alone says yes to every file on Windows
+     * and to every folder elsewhere.
+     */
+    public static boolean isProgram(File file) {
+        return isProgram(file, BaseUtilities.isWindows());
+    }
+
+    static boolean isProgram(File file, boolean windows) {
+        if (!file.isFile()) {
+            return false;
+        }
+        if (!windows) {
+            return file.canExecute();
+        }
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        return WINDOWS_PROGRAMS.stream().anyMatch(name::endsWith);
     }
 
     /**

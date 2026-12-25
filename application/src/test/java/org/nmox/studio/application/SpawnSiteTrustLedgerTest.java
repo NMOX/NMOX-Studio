@@ -704,6 +704,11 @@ class SpawnSiteTrustLedgerTest {
         made.forEach((file, n) -> assertThat(fenced.getOrDefault(file, 0))
                 .as(file + " makes " + n + " ProcessBuilder(s): each is given to ProcessSupport.startIn")
                 .isGreaterThanOrEqualTo(n));
+        // and what cmd.exe would read in a batch file's arguments is quoted by one method, before the start
+        Map<String, Integer> quoted = classes().count(calls("org/nmox/studio/core/process/BatchCommand", "toStart"));
+        made.forEach((file, n) -> assertThat(quoted.getOrDefault(file, 0))
+                .as(file + " makes " + n + " ProcessBuilder(s): each command line goes through BatchCommand.toStart")
+                .isGreaterThanOrEqualTo(n));
     }
 
     @Test

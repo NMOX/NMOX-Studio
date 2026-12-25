@@ -21,6 +21,8 @@ import java.util.concurrent.TimeUnit;
  * <ul>
  *   <li>the command resolved against the augmented PATH — a Finder-launched
  *       IDE has a bare PATH with no node/npm/git on it;</li>
+ *   <li>on Windows, a batch file's arguments quoted for {@code cmd.exe},
+ *       which reads them again ({@link BatchCommand});</li>
  *   <li>that same PATH in the child's environment;</li>
  *   <li>empty stdin from the OS null device, so an interactive prompt can't
  *       hang a process that has no terminal attached;</li>
@@ -87,7 +89,8 @@ public final class ProcessSupport {
      * {@link #startIn}.
      */
     public static ProcessBuilder builder(List<String> command) {
-        ProcessBuilder pb = new ProcessBuilder(ToolLocator.resolveCommand(command))
+        ProcessBuilder pb = new ProcessBuilder(
+                        BatchCommand.toStart(ToolLocator.resolveCommand(command)))
                 .redirectInput(nullDevice());
         Map<String, String> env = pb.environment();
         env.put("PATH", ToolLocator.augmentedPath());
