@@ -68,6 +68,9 @@ final class FormPanel extends JPanel {
     private final Supplier<File> dir;
     private final Runnable onChange;
     private Request request;
+    /** Puts back what choosing OAuth 2 changed, for somebody who only looked. */
+    private Runnable goBack = () -> { };
+    private String before = TEXT;
 
     /**
      * @param text the text body's editor
@@ -107,18 +110,36 @@ final class FormPanel extends JPanel {
                 request.sendsForm = now.equals(FORM);
                 request.sendsFile = now.equals(FILE);
                 request.signsIn = now.equals(SIGN_IN);
+                boolean wasSignIn = !request.signsIn && SIGN_IN.equals(before);
                 if (request.signsIn) {
-                    OAuth.begin(request, TOKEN);
+                    goBack = beginSignIn(request);
+                } else if (wasSignIn) {
+                    goBack.run();
+                    goBack = () -> { };
                 }
+                before = now;
                 onChange.run();
-                if (request.signsIn) {
-                    onSignIn.accept(request);
+                if (request.signsIn || wasSignIn) {
+                    onSignIn.accept(request); // its method and its Keep rows
                 }
             }
             shown(now);
         });
         choose.addActionListener(e -> chooseFile());
         shown(TEXT);
+    }
+
+    /** @return what undoes it: the method that was there, and no Keep row that nobody has touched */
+    private static Runnable beginSignIn(Request r) {
+        String method = r.method;
+        boolean none = r.keeps.isEmpty();
+        OAuth.begin(r, TOKEN);
+        return () -> {
+            r.method = method;
+            if (none && r.keeps.size() == 1 && r.keeps.get(0).says(TOKEN, "access_token")) {
+                r.keeps.clear();
+            }
+        };
     }
 
     private JPanel filePanel() {
@@ -163,6 +184,8 @@ final class FormPanel extends JPanel {
         path.setText(r.bodyFile.value);
         signIn.show(r.signIn);
         kind.setSelectedIndex(KINDS.indexOf(kindOf(r)));
+        before = kindOf(r);
+        goBack = () -> { };
         shown(kindOf(r));
         request = r;
     }

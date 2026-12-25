@@ -650,7 +650,8 @@ public final class ApiClient {
         if (there.equals(here)) {
             return Stop.NONE;
         }
-        if (body && (request.sendsBodyFile()
+        if (body && (request.sendsSignIn() // a yes named the address the code goes to, port and all
+                || request.sendsBodyFile()
                 || request.sendsForm && request.form.stream().anyMatch(p -> FormBody.sent(p) && p.file))) {
             return Stop.BODY; // a file was agreed to for one origin, port and all (FormFiles): not even an upgrade takes it on
         }

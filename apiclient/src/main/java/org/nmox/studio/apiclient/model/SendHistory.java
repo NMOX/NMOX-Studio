@@ -58,7 +58,7 @@ public final class SendHistory {
         for (ApiModel.Pair p : request.params) {
             e.params.add(copy(p));
         }
-        for (ApiModel.Pair p : request.headers) {
+        for (ApiModel.Pair p : request.headersWritten == null ? request.headers : request.headersWritten) {
             e.headers.add(copy(p));
         }
         e.body = request.bodyEncoded ? "" : request.body; // made for the send from the sign-in, which is kept below

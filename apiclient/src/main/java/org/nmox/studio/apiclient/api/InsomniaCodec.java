@@ -195,6 +195,8 @@ public final class InsomniaCodec {
                                 templates(auth.optString("scope", "")),
                                 templates(auth.optString("redirectUrl", "")),
                                 !auth.optBoolean("credentialsInBody", false)));
+                        signIns.leftOut(java.util.stream.Stream.of("audience", "resource")
+                                .filter(name -> !auth.optString(name, "").isBlank()).toList());
                     }
                 }
                 default -> note(notes, Bundle.InsomniaCodec_authTypeNotImported(auth.optString("type")));

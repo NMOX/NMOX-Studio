@@ -83,6 +83,11 @@ public final class ApiModel {
             k.enabled = enabled;
             return k;
         }
+
+        /** True for a row that says this and is switched on: one nobody has changed since it was made. */
+        public boolean says(String name, String from) {
+            return enabled && !header && name.equals(this.name) && from.equals(this.from);
+        }
     }
 
     /**
@@ -195,6 +200,8 @@ public final class ApiModel {
          * stand for is percent-encoded as it is filled in.
          */
         public boolean bodyEncoded;
+        /** In-memory only, beside {@link #bodyEncoded}: the headers somebody wrote, before the made body's own. */
+        public List<Pair> headersWritten;
         public AuthType authType = AuthType.NONE;
         /** In-memory only — the real secret lives in the OS keychain via
          *  {@code ApiSecrets}, keyed by {@link #id}. Never written to disk. */
@@ -257,6 +264,7 @@ public final class ApiModel {
             copy.signIn = src.signIn.copy();
             copy.signsIn = src.signsIn;
             copy.bodyEncoded = src.bodyEncoded;
+            copy.headersWritten = src.headersWritten;
             copy.authType = src.authType;
             copy.foreignAuthType = src.foreignAuthType;
             copy.authToken = src.authToken;

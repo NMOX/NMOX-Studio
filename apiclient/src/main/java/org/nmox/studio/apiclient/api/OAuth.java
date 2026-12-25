@@ -62,13 +62,17 @@ import org.openide.util.NbBundle.Messages;
     "# {1} - the client ID",
     "# {2} - the scopes asked for",
     "# {3} - the address that gives the token",
-    "OAuth_question=The browser opens this page, where you sign in and allow the access:\n{0}\n\nClient ID: {1}\nAccess asked for: {2}\n\nThe page answers with a code that stands for your account. API Studio sends the code here, to get a token for it:\n{3}\n\nWhoever wrote this request chose both addresses. Go on only if they belong together and you know them. If you go on, this sign-in is not asked about again until you open another project or quit.",
+    "OAuth_question=The browser opens this page, where you sign in and allow the access:\n{0}\n\nThe page answers with a code that stands for your account. API Studio sends the code here, to get a token for it:\n{3}\n\nClient ID: {1}\nAccess asked for: {2}\n\nWhoever wrote this request chose both addresses. Go on only if they belong together and you know them. If you go on, this sign-in is not asked about again until you open another project or quit.",
     "OAuth_open=Open the Browser",
     "OAuth_noScope=what the server gives without being asked",
     "# {0} - the scheme, host and port of the sign-in page",
     "OAuth_declined=Not sent — you chose not to sign in at {0}.",
     "OAuth_nobody=Not sent — this request needs a sign-in in the browser, and there is nobody to ask.",
     "OAuth_noAddress=Not sent — the sign-in page on the Body tab is not a web address.",
+    "OAuth_noTokens=Not sent — the address beside Send is not the web address that gives the token. It cannot be empty, or have a user name in it.",
+    "# {0} - one or more variables, in double braces",
+    "OAuth_secretInTokens=Not sent — {0} stands in the address beside Send. The question before a sign-in names that address, so a secret, or a value kept from an answer, cannot be part of it.",
+    "OAuth_unreadable=Not sent — this sign-in has characters that cannot be shown, or is too long for the question that comes first.",
     "OAuth_noClient=Not sent — the client ID on the Body tab is empty.",
     "# {0} - the scheme, host and port",
     "OAuth_clear=Not sent — {0} is not https, so what a sign-in sends there could be read on its way.",
@@ -79,7 +83,7 @@ import org.openide.util.NbBundle.Messages;
     "OAuth_secretName=Not sent — the client secret on the Body tab is not the name of a variable.",
     "OAuth_redirect=Not sent — the answer address on the Body tab must be on this machine: http://localhost:8400/callback, for one.",
     "# {0} - a port number",
-    "OAuth_busy=Not sent — the browser brings its answer to port {0} on this machine, and another program is using it.",
+    "OAuth_busy=Not sent — the browser brings its answer to port {0} on this machine, and NMOX Studio cannot listen there. Another program may be using it.",
     "OAuth_noBrowser=Not sent — no browser could be opened.",
     "OAuth_waiting=Waiting for you to sign in in the browser…",
     "OAuth_late=Not sent — the browser brought no answer in five minutes.",
@@ -106,6 +110,11 @@ public final class OAuth {
     private static final Pattern NAME = Pattern.compile("[^{}\\s]{1,200}");
     private static final Pattern HERE =
             Pattern.compile("(?i)http://(127\\.0\\.0\\.1|localhost|\\[::1])(?::(\\d{1,5}))?(/[^?#\\s]*)?");
+    /** What a question cannot show as it is: controls, invisible characters, and spaces that are not one. */
+    private static final Pattern UNSEEN =
+            Pattern.compile("[\\p{Cntrl}\\p{Cf}\\p{Co}\\p{Cn}\\u115F\\u1160\\u3164\\uFFA0]|[\\p{Z}&&[^ ]]");
+    /** The longest text the question shows. It is never cut there: a yes is for what was read. */
+    static final int READABLE = 2_000;
     /** How long a person has to sign in. */
     static final Duration PATIENCE = Duration.ofMinutes(5);
 
@@ -149,6 +158,7 @@ public final class OAuth {
         out.method = "POST";
         out.body = String.join("&", pairs);
         out.bodyEncoded = true;
+        out.headersWritten = List.copyOf(out.headers);
         out.headers.removeIf(h -> h == null || h.name != null && h.name.trim().equalsIgnoreCase("Content-Type"));
         out.headers.add(new Pair("Content-Type", FORM));
         if (out.headers.stream().noneMatch(h -> h.enabled && h.name != null && h.name.trim().equalsIgnoreCase("Accept"))) {
@@ -160,6 +170,16 @@ public final class OAuth {
     /** True when a send of this request opens the browser. */
     public static boolean opensBrowser(Request r) {
         return r.sendsSignIn() && r.signIn.browser;
+    }
+
+    /** The names a copy of this request leaves in their braces: the secrets, and what only the browser brings. */
+    public static Set<String> leftAsWritten(Request r, Set<String> secrets) {
+        if (!opensBrowser(r)) {
+            return secrets;
+        }
+        Set<String> all = new LinkedHashSet<>(secrets);
+        all.addAll(PROOFS);
+        return all;
     }
 
     // ---- a request that signs in ----
@@ -197,7 +217,8 @@ public final class OAuth {
      * What a person is asked, and what a yes is for: all of it.
      *
      * @param page the address the browser opens, without what this class adds
-     * @param tokens the address the code is sent to
+     * @param tokens the address the code is sent to; both in ASCII, so what is
+     *        read is what is opened, letter by letter
      */
     public record Ask(String page, String tokens, String clientId, String scope, String redirect) {
 
@@ -233,13 +254,24 @@ public final class OAuth {
                 shown.addAll(Variables.referenced(text));
             }
         }
+        Set<String> dialled = new LinkedHashSet<>(Variables.referenced(r.url));
+        for (Pair p : r.params) {
+            if (p != null && p.enabled) {
+                dialled.addAll(Variables.referenced(p.name));
+                dialled.addAll(Variables.referenced(p.value));
+            }
+        }
         unknown.addAll(shown);
+        unknown.addAll(dialled);
         unknown.removeAll(known);
         unknown.removeAll(FROM_THE_BROWSER);
         if (!unknown.isEmpty()) {
             return refused(Bundle.OAuth_unfilled(SecretVariables.braced(List.copyOf(unknown))));
         }
         String to = SecretLedger.originOf(tokens);
+        if (to == null || URI.create(tokens.trim()).getRawUserInfo() != null) {
+            return refused(Bundle.OAuth_noTokens());
+        }
         if (SecretLedger.cleartextOffLoopback(to)) {
             return refused(Bundle.OAuth_clear(to));
         }
@@ -250,9 +282,14 @@ public final class OAuth {
         if (!shown.isEmpty()) {
             return refused(Bundle.OAuth_secretShown(SecretVariables.braced(List.copyOf(shown))));
         }
+        dialled.removeAll(plain.keySet());
+        if (!dialled.isEmpty()) {
+            // the value is read after the question, and an answer could change it between two sends
+            return refused(Bundle.OAuth_secretInTokens(SecretVariables.braced(List.copyOf(dialled))));
+        }
         String page = page(Variables.resolve(s.address, plain).trim());
         String at = page == null ? null : SecretLedger.originOf(page);
-        if (at == null || to == null) {
+        if (at == null) {
             return refused(Bundle.OAuth_noAddress());
         }
         if (SecretLedger.cleartextOffLoopback(at)) {
@@ -266,7 +303,14 @@ public final class OAuth {
         if (!redirect.isEmpty() && !here(redirect)) {
             return refused(Bundle.OAuth_redirect());
         }
-        return new Checked(new Ask(page, tokens, clientId, Variables.resolve(s.scope, plain).trim(), redirect), null);
+        Ask ask = new Ask(page, URI.create(tokens.trim()).toASCIIString(), clientId,
+                Variables.resolve(s.scope, plain).trim().replaceAll("[ \\t\\r\\n]+", " "), redirect);
+        for (String text : List.of(ask.page(), ask.tokens(), ask.clientId(), ask.scope())) {
+            if (text.length() > READABLE || UNSEEN.matcher(text).find()) {
+                return refused(Bundle.OAuth_unreadable());
+            }
+        }
+        return new Checked(ask, null);
     }
 
     private static Checked refused(String why) {
@@ -289,7 +333,7 @@ public final class OAuth {
                 }
             }
             String bare = written.split("[?#]", 2)[0];
-            return theirs.isEmpty() ? bare : bare + "?" + String.join("&", theirs);
+            return URI.create(theirs.isEmpty() ? bare : bare + "?" + String.join("&", theirs)).toASCIIString();
         } catch (IllegalArgumentException unreadable) {
             return null;
         }
@@ -344,11 +388,8 @@ public final class OAuth {
         String path = m.group(3) == null ? "" : m.group(3);
         int wanted = port(m.group());
         CompletableFuture<Map<String, String>> answer = new CompletableFuture<>();
-        ExecutorService threads = Executors.newFixedThreadPool(2, r -> {
-            Thread t = new Thread(r, "API Studio sign-in answer");
-            t.setDaemon(true);
-            return t;
-        });
+        // one for each connection: with a fixed number, that many callers who never finish a line keep the browser out
+        ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
         List<HttpServer> servers = new ArrayList<>();
         boolean cancelled = false;
         try {
@@ -485,7 +526,7 @@ public final class OAuth {
         try (ex) {
             Map<String, String> got = query(ex.getRequestURI().getRawQuery());
             boolean ours = ex.getRequestMethod().equals("GET") && path.equals(ex.getRequestURI().getRawPath())
-                    && host.equalsIgnoreCase(ex.getRequestHeaders().getFirst("Host")) && got != null
+                    && named(host, ex.getRequestHeaders().getFirst("Host")) && got != null
                     && MessageDigest.isEqual(state.getBytes(StandardCharsets.US_ASCII),
                             got.getOrDefault("state", "").getBytes(StandardCharsets.UTF_8))
                     && (got.containsKey("code") || got.containsKey("error")) && !answer.isDone();
@@ -509,6 +550,11 @@ public final class OAuth {
                 }
             }
         }
+    }
+
+    /** Whether a Host header names this listener. A browser leaves port 80 out. */
+    private static boolean named(String host, String header) {
+        return host.equalsIgnoreCase(header) || host.endsWith(":80") && host.substring(0, host.length() - 3).equalsIgnoreCase(header);
     }
 
     /** Name to value, or null when a name is there twice: which one was meant cannot be told. */
@@ -538,6 +584,55 @@ public final class OAuth {
                 + "\"><head><meta charset=\"utf-8\"><title>NMOX Studio</title></head><body><p>" + text + "</p></body></html>";
     }
 
+    // ---- the answer ----
+
+    private static final Pattern IN_JSON =
+            Pattern.compile("\"([^\"\\\\]{1,80})\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*+)\"", Pattern.DOTALL);
+    private static final Pattern IN_A_FORM = Pattern.compile("(?:^|&)([^=&\\s]{1,80})=([^&\\s]*+)");
+
+    /**
+     * The credentials in an answer that gave one, by the names the server
+     * uses: a refresh token and an ID token are as good as the token that is
+     * kept, and no Keep row names them. Read as text, so an answer that was
+     * cut short is read too.
+     *
+     * @return a name to call each by, and its value
+     */
+    public static Map<String, String> credentials(String body) {
+        Map<String, String> out = new LinkedHashMap<>();
+        String text = body == null ? "" : body;
+        Matcher json = IN_JSON.matcher(text);
+        while (json.find()) {
+            credential(out, json.group(1), unescaped(json.group(2)));
+        }
+        if (out.isEmpty() && !text.stripLeading().startsWith("{")) {
+            Matcher form = IN_A_FORM.matcher(text.strip());
+            while (form.find()) {
+                credential(out, decoded(form.group(1)), decoded(form.group(2)));
+            }
+        }
+        return out;
+    }
+
+    private static void credential(Map<String, String> out, String name, String value) {
+        if (value.isBlank() || name.equalsIgnoreCase("token_type") || !CredentialNames.looksLikeCredential(name)) {
+            return;
+        }
+        String free = name;
+        for (int n = 2; !value.equals(out.getOrDefault(free, value)); n++) {
+            free = name + "_" + n;
+        }
+        out.put(free, value);
+    }
+
+    private static String unescaped(String json) {
+        try {
+            return json.indexOf('\\') < 0 ? json : new org.json.JSONArray("[\"" + json + "\"]").getString(0);
+        } catch (org.json.JSONException broken) {
+            return json;
+        }
+    }
+
     // ---- words ----
 
     public static String title(Ask ask) {
@@ -545,8 +640,8 @@ public final class OAuth {
     }
 
     public static String question(Ask ask) {
-        return Bundle.OAuth_question(line(ask.page(), 300), line(ask.clientId(), 120),
-                ask.scope().isEmpty() ? Bundle.OAuth_noScope() : line(ask.scope(), 300), line(ask.tokens(), 300));
+        return Bundle.OAuth_question(ask.page(), ask.clientId(),
+                ask.scope().isEmpty() ? Bundle.OAuth_noScope() : ask.scope(), ask.tokens());
     }
 
     public static String open() {

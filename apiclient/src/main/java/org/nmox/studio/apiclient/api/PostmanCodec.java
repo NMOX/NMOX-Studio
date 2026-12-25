@@ -565,11 +565,35 @@ public final class PostmanCodec {
                 authValue(auth, "oauth2", "clientId"), authValue(auth, "oauth2", "clientSecret"),
                 authValue(auth, "oauth2", "scope"), authValue(auth, "oauth2", "redirect_uri"),
                 !"body".equals(authValue(auth, "oauth2", "client_authentication"))));
+        List<String> extras = new ArrayList<>();
+        for (String name : new String[]{"audience", "resource"}) {
+            if (!authValue(auth, "oauth2", name).isBlank()) {
+                extras.add(name);
+            }
+        }
+        for (String rows : new String[]{"authRequestParams", "tokenRequestParams"}) {
+            JSONArray written = array(authValue(auth, "oauth2", rows));
+            for (int i = 0; i < written.length(); i++) {
+                JSONObject row = written.optJSONObject(i);
+                if (row != null && row.optBoolean("enabled", true) && !row.optString("key").isBlank()) {
+                    extras.add(row.optString("key").trim());
+                }
+            }
+        }
+        w.signIns.leftOut(extras);
         if ("queryParams".equals(authValue(auth, "oauth2", "addTokenTo"))) {
             r.params.add(new Pair("access_token", token));
         } else {
             r.authType = AuthType.BEARER;
             r.authToken = token;
+        }
+    }
+
+    private static JSONArray array(String written) {
+        try {
+            return written.isBlank() ? new JSONArray() : new JSONArray(written);
+        } catch (org.json.JSONException notOne) {
+            return new JSONArray();
         }
     }
 

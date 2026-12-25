@@ -377,7 +377,7 @@ class OAuthTest {
             s.bind(new InetSocketAddress("127.0.0.1", 0));
             free = s.getLocalPort();
             String taken = "http://127.0.0.1:" + free + "/cb";
-            assertThat(signIn(taken, q -> { }).refusal()).contains(String.valueOf(free)).contains("another program");
+            assertThat(signIn(taken, q -> { }).refusal()).contains(String.valueOf(free)).contains("Another program");
         }
         String redirect = "http://localhost:" + free + "/cb";
         OAuth.Brought got = signIn(redirect, q -> get(q.get("redirect_uri") + "?code=c&state=" + q.get("state")));

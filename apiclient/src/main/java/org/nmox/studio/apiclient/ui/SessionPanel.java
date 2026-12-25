@@ -138,15 +138,17 @@ final class SessionPanel extends JPanel {
         return signIns;
     }
 
-    /** The window shows this project: another one's session is not its own. */
-    void aim(File dir) {
-        if (!Objects.equals(project, dir)) {
+    /** The window shows this project: another one's session is not its own. True when it is another one. */
+    boolean aim(File dir) {
+        boolean another = !Objects.equals(project, dir);
+        if (another) {
             project = dir;
             jar = new CookieJar();
             kept = new KeptValues();
             signIns = java.util.concurrent.ConcurrentHashMap.newKeySet();
         }
         refresh();
+        return another;
     }
 
     void refresh() {

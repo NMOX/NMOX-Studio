@@ -232,7 +232,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_signIn=Use an OAuth 2 Sign-In",
     "ApiClientTopComponent_signInTip=Send the token this collection's sign-in keeps. Without one, adds the request that signs in",
     "ApiClientTopComponent_signInItself=This request is the sign-in itself. Select one that needs its token",
-    "ApiClientTopComponent_signInHasAuth=This request has a credential already. Set Type to NONE first, if the sign-in’s token should go instead",
+    "ApiClientTopComponent_signInHasAuth=Empty the field on this tab and set Type to NONE first: this request has a credential already",
     "# {0} - a request''s name",
     "ApiClientTopComponent_signInAdded=Fill in these fields and the address beside Send. \"{0}\" will send the token",
     "# {0} - a request''s name",
@@ -433,6 +433,8 @@ public final class ApiClientTopComponent extends TopComponent {
     private String asking = "";
     /** EDT. A single send is out, or its answer is still on its way to the window. */
     private boolean sending;
+    /** EDT. What is on its way, or was last, is a sign-in in the browser. */
+    private boolean signsInNow;
     private final RunPanel runPanel = new RunPanel(OK_GREEN, FAIL_RED, this::showInTree);
     private final JTabbedPane responseTabs = new JTabbedPane();
     /**
@@ -834,7 +836,8 @@ public final class ApiClientTopComponent extends TopComponent {
         String base = curl
                 ? (withSecret ? Bundle.ApiClientTopComponent_curlCopiedWithSecret() : Bundle.ApiClientTopComponent_curlCopied())
                 : (withSecret ? Bundle.ApiClientTopComponent_fetchCopiedWithSecret() : Bundle.ApiClientTopComponent_fetchCopied());
-        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.mentioned(target, secrets);
+        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.mentioned(target,
+                org.nmox.studio.apiclient.api.OAuth.leftAsWritten(target, secrets));
         return left.isEmpty() ? base : base + " " + Bundle.ApiClientTopComponent_secretsLeftAsWritten(
                 org.nmox.studio.apiclient.api.SecretVariables.braced(left));
     }
@@ -2511,6 +2514,21 @@ public final class ApiClientTopComponent extends TopComponent {
         }
     }
 
+    /**
+     * EDT. The window that asked is closed, or shows another project: nobody
+     * is waiting for this sign-in here, so its answer is not listened for
+     * any more and no code is sent.
+     */
+    private void leaveSignIn() {
+        if (signsInNow && inFlight != null && !inFlight.isFinished() && inFlight.cancel()) {
+            // it had not begun, and says nothing itself
+            inFlight = null;
+            sending = false;
+            sendButton.setText(Bundle.ApiClientTopComponent_send());
+            verdict(Bundle.ApiClientTopComponent_cancelled(), Color.GRAY);
+        }
+    }
+
     /** EDT. Goes to a request, if the workspace still has it. */
     void showInTree(Request request) {
         DefaultMutableTreeNode node = findNode(request);
@@ -2551,6 +2569,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // and rule below reads what will go out.
         Request request = org.nmox.studio.apiclient.api.OAuth.asSent(Request.snapshot(live));
         java.util.Set<org.nmox.studio.apiclient.api.OAuth.Ask> agreedSignIns = session.signIns();
+        signsInNow = org.nmox.studio.apiclient.api.OAuth.opensBrowser(request);
         // the file's request ids: what says whether this folder still holds
         // the project this machine knew here (SecretLedger.takenOver)
         java.util.List<String> fileIds = requestIds(workspace);
@@ -2793,9 +2812,13 @@ public final class ApiClientTopComponent extends TopComponent {
                 List<TestRunner.Result> results = new java.util.ArrayList<>(TestRunner.run(request, response));
                 results.addAll(kept.take(request, response, outcome.origin(), environmentId, snapshot.secrets()));
                 // a login's own answer has the token in it: Explain holds it back like any other
-                redaction = resolved.redaction(request, outcome.cookies(),
-                        response.status() >= 400 ? Map.of()
-                                : KeptValues.credentials(kept.of(environmentId), request));
+                // and so are the ones beside it that no Keep row names, a refresh token for one
+                Map<String, String> given = new java.util.LinkedHashMap<>(response.status() >= 400 ? Map.of()
+                        : KeptValues.credentials(kept.of(environmentId), request));
+                if (request.sendsSignIn() || !given.isEmpty()) {
+                    org.nmox.studio.apiclient.api.OAuth.credentials(response.body()).forEach(given::putIfAbsent);
+                }
+                redaction = resolved.redaction(request, outcome.cookies(), given);
                 // the pretty re-parse belongs HERE: on the EDT it froze
                 // the paint thread for megabyte bodies (ledger 52a)
                 String display = response.reached()
@@ -3787,9 +3810,10 @@ public final class ApiClientTopComponent extends TopComponent {
                     new org.nmox.studio.apiclient.model.ApiModel.SignIn(), freeToken());
         }
         String token = "{{" + org.nmox.studio.apiclient.api.OAuth.keeps(signIn) + "}}";
-        boolean has = r.authType != AuthType.NONE && !(r.authType == AuthType.BEARER && token.equals(r.authToken));
+        boolean has = r.authType != AuthType.NONE && !(r.authType == AuthType.BEARER && token.equals(r.authToken))
+                || !blank(r.authToken) && !token.equals(r.authToken) || notGiven(r, boundDir());
         if (has) {
-            // a credential somebody typed is not written over: it may be the only copy
+            // a credential somebody typed is not written over, whatever Type says now: it may be the only copy
             status(Bundle.ApiClientTopComponent_signInHasAuth());
             return;
         }
@@ -4337,7 +4361,9 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     private void applyWorkspace(Loaded loaded, File dir) {
         WorkspaceIO.LoadOutcome outcome = loaded.outcome();
-        session.aim(dir);
+        if (session.aim(dir)) {
+            leaveSignIn();
+        }
         workspaceReadOnly = outcome.readOnly();
         readOnlyText = workspaceReadOnly ? readOnlyText(outcome) : "";
         // a conflicted file's stand-in is EMPTY, never the starter: the
@@ -4895,6 +4921,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // detaches too, and resets the equality guard so a reopen
         // re-publishes even the same aim
         aimFollower.closed();
+        leaveSignIn();
         if (servingBridge != null) {
             servingBridge.detach();
         }

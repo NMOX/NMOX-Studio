@@ -65,7 +65,15 @@ final class SignInPanel extends JPanel implements Scrollable {
         this.secrets = secrets;
         this.onChange = onChange;
         setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 8, 8, 8));
-        secret.setRenderer(PlainTables.plain(new javax.swing.DefaultListCellRenderer()));
+        secret.setRenderer(PlainTables.plain(new javax.swing.DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index,
+                    boolean selected, boolean focused) {
+                // the empty name, which no variable has: a secret may be called "None"
+                return super.getListCellRendererComponent(list, "".equals(value) ? Bundle.SignInPanel_noSecret() : value,
+                        index, selected, focused);
+            }
+        }));
         row(Bundle.SignInPanel_who(), who, null);
         forAPerson.add(row(Bundle.SignInPanel_address(), address, null));
         forAPerson.add(address);
@@ -93,7 +101,7 @@ final class SignInPanel extends JPanel implements Scrollable {
         typed(clientId, (s, v) -> s.clientId = v);
         typed(scope, (s, v) -> s.scope = v);
         typed(redirect, (s, v) -> s.redirect = v);
-        secret.addActionListener(e -> edit(secret.getSelectedIndex() <= 0 ? "" : (String) secret.getSelectedItem(),
+        secret.addActionListener(e -> edit(secret.getSelectedItem() instanceof String name ? name : "",
                 (s, v) -> s.secretVariable = v, s -> s.secretVariable));
         secret.addPopupMenuListener(new PopupMenuListener() {
             @Override
@@ -163,14 +171,14 @@ final class SignInPanel extends JPanel implements Scrollable {
         if (s == null) {
             return;
         }
-        List<String> names = new ArrayList<>(List.of(Bundle.SignInPanel_noSecret()));
+        List<String> names = new ArrayList<>(List.of(""));
         names.addAll(secrets.get());
-        if (!s.secretVariable.isBlank() && names.lastIndexOf(s.secretVariable) < 1) {
+        if (!s.secretVariable.isBlank() && !names.contains(s.secretVariable)) {
             names.add(s.secretVariable);
         }
         signIn = null;
         secret.setModel(new DefaultComboBoxModel<>(names.toArray(String[]::new)));
-        secret.setSelectedIndex(Math.max(0, names.lastIndexOf(s.secretVariable)));
+        secret.setSelectedIndex(Math.max(0, names.indexOf(s.secretVariable)));
         signIn = s;
     }
 
