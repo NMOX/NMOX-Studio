@@ -2634,9 +2634,13 @@ keeps a chord in that profile too.
   buttons, PREFLIGHT, a REPL's START and INSTALL, TUNNEL, BENCH, VITALS,
   a static server, and Build Image and Run Container in the Docker
   window. The question is about the folder the program will start in.
-  Answer **Keep Safe** and the device, or the Docker
-  window's status line, says `UNTRUSTED WORKSPACE — EXECUTION REFUSED`
-  and starts nothing. The answer is remembered until you quit: a clock
+  **Check My Work** in a learning space asks the same way: the space can
+  be somebody else's folder, and its checks run the programs in it.
+  Answer **Keep Safe** and nothing is started. A device's read-out is
+  short, so whatever stopped a start is also said in full on the status
+  line, with what to do about it, once for each press: `Nothing was
+  started in …: you chose Keep Safe. Start it again to be asked again.`
+  The answer is remembered until you quit: a clock
   or a cable that would start the same thing again is refused the same
   way without asking, and your own press asks again. MAESTRO's **RUN
   SEQUENCE** is one press on everything it is wired to: it asks once,
@@ -2665,7 +2669,9 @@ keeps a chord in that profile too.
   is still that, its switches come on and its cables carry. If something
   else changed it, or an earlier version saved it, it opens with
   everything switched off and a notice says why; switch on what you want
-  and press **Save Patch**.
+  and press **Save Patch**. **Load Patch** on that same file mounts it as
+  it was saved, and the status line says to press Save Patch if its
+  cables carry nothing yet.
 - **One file you open by hand.** Debug File, Debug in Browser, Run
   Focused Test and Format with Prettier start at your own press on one
   file. When that file lies directly in your home folder or directly in
@@ -2677,9 +2683,13 @@ keeps a chord in that profile too.
   Prettier runs only when you have trusted the project and every folder
   it could take settings from, your own global Prettier included.
   Prettier looks upward, past the project, until it finds a settings
-  file, so a project with none of its own can meet one in a folder above
-  it. Where one of those folders is not trusted, the file is saved as it
-  is and the status line says so once for each folder.
+  file or a `package.json` with a `prettier` key, so a project with none
+  of its own can meet one in a folder above it. Your home folder itself
+  counts as yours: `~/.prettierrc` works. When the settings load code (a
+  plugin, a shared configuration, a settings file that is a script), the
+  folders above the project where Node would look for that code must be
+  trusted too. Where one of those folders is not trusted, the file is
+  saved as it is and the status line says so once for each folder.
   **Format with Prettier** on the right-click menu asks the trust
   question and formats after a yes.
 - **Git has a rule of its own.** Git runs the programs a repository's
@@ -2689,9 +2699,15 @@ keeps a chord in that profile too.
   then git is asked one question, where the repository is, by a command
   that runs none of the repository's programs. If the folder is part of a larger
   repository (you opened `packages/app` of a clone), you are asked about
-  the repository's top folder. If the folder's repository is kept
-  somewhere else that you have not trusted, nothing is started and the
-  message names that place. If your home folder is a repository (a
+  the repository's top folder. If you opened a submodule, you are asked
+  about the project it belongs to. If you opened a linked worktree, one
+  question names both folders, yours and the main repository's, and one
+  yes covers both. If a folder only points at a repository kept somewhere
+  else, and that repository does not know the folder, nothing is started
+  and the message names that place. A folder whose path has a colon, a
+  semicolon or a line break in it cannot be limited this way, and the
+  message says which name to change. If git is not installed, no question
+  about git is asked and your other tools start. If your home folder is a repository (a
   dotfiles setup) and you open and trust `~/notes`, tools run there and
   your home repository is left alone: the git device says `THIS FOLDER
   HAS NO GIT REPOSITORY OF ITS OWN — THE ONE AROUND IT, AT …, IS NOT USED
@@ -2703,6 +2719,18 @@ keeps a chord in that profile too.
   this: a tool that switches that program on again in its own git
   command, and the platform's own **Team** menu and
   Terminal window, which are your own use of git.
+- **What this does not cover: folders above a project you trusted.**
+  Many tools look upward for settings and programs, past the folder you
+  said yes to. npm and `npx` take a program from any `node_modules/.bin`
+  above; ESLint, Stylelint, Prettier in a script, and whatever else runs
+  on Node look for settings, and load packages from a `node_modules`, in
+  every folder above; Maven takes `.mvn/jvm.config`,
+  `.mvn/extensions.xml` and a parent `pom.xml` from above; Cargo takes
+  `.cargo/config.toml`, which can name a program to run in place of the
+  compiler, and a workspace's `Cargo.toml`. Only git, and Prettier when
+  you save, are held to the folders you trusted. So if you unpack a
+  project inside a folder somebody else made, move it out of there before
+  you trust it, or read what lies above it first.
 - **Version read-outs wait too.** Devices that show "installed → latest"
   say **needs trust** where the version would be, because
   the tool they ask (`npm`, `mix`, `cargo`, `composer`) reads the
