@@ -45,9 +45,10 @@ class FormBodyTest {
     private HttpServer serve(List<Arrived> into) throws Exception {
         HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         s.createContext("/", ex -> {
+            List<String> types = ex.getRequestHeaders().get("Content-Type");
             byte[] body = ex.getRequestBody().readAllBytes();
             String path = ex.getRequestURI().getPath();
-            into.add(new Arrived(ex.getRequestMethod(), path, ex.getRequestHeaders().getFirst("Content-Type"), body));
+            into.add(new Arrived(ex.getRequestMethod(), path, types == null ? null : String.join(" AND ", types), body));
             if (path.startsWith("/to")) {
                 ex.getResponseHeaders().add("Location", path.startsWith("/to-other")
                         ? "http://127.0.0.1:" + other.getAddress().getPort() + "/landed" : "/landed");

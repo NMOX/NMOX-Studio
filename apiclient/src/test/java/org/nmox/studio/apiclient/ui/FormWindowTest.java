@@ -176,7 +176,7 @@ class FormWindowTest {
             plain.method = "POST";
             plain.url = "{{base}}/x";
             plain.body = "{\"kept\":1}";
-            ApiClientTopComponent window = open(f, plain, upload("up", "a.png"));
+            ApiClientTopComponent window = open(f, plain, upload("up", "a.png"), Request.snapshot(plain));
             FormPanel panel = (FormPanel) SecretWindowFixture.field(window, "formPanel");
             panel.chooser = () -> chosen;
             edt(() -> {
@@ -197,6 +197,10 @@ class FormWindowTest {
                 // another request, and back: each shows its own
                 window.showInTree(SecretWindowFixture.workspace(window).collections.get(0).requests.get(1));
                 assertThat(panel.table.getRowCount()).isEqualTo(3);
+                window.showInTree(SecretWindowFixture.workspace(window).collections.get(0).requests.get(2));
+                assertThat(panel.kind.getSelectedIndex()).isZero();
+                assertThat(SecretWindowFixture.workspace(window).collections.get(0).requests).extracting(q -> q.sendsForm)
+                        .as("looking at a request changes neither it nor the one before").containsExactly(true, true, false);
                 window.showInTree(r);
                 assertThat(panel.kind.getSelectedIndex()).isEqualTo(1);
                 // emptied by hand, a row goes; a Cancel in the chooser changes nothing
