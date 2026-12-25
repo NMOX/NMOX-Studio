@@ -280,7 +280,8 @@ public final class SecretRedaction {
     /**
      * Of the values kept from answers, those that are credentials: by the
      * variable's name, or because the request puts it in a header or the
-     * Auth tab. The id of a new product in the path is not one.
+     * Auth tab. The id of a new product in the path is not one; what a
+     * sign-in in the browser brought is.
      */
     private static Map<String, String> keptCredentials(SecretVariables.Resolved resolved, Request request) {
         if (resolved == null || resolved.kept().isEmpty()) {
@@ -288,7 +289,7 @@ public final class SecretRedaction {
         }
         Map<String, Set<SecretLedger.Place>> places = SecretVariables.places(request, resolved.kept().keySet());
         Map<String, String> out = new LinkedHashMap<>(resolved.kept());
-        out.keySet().removeIf(name -> !CredentialNames.looksLikeCredential(name)
+        out.keySet().removeIf(name -> !OAuth.PROOFS.contains(name) && !CredentialNames.looksLikeCredential(name)
                 && !places.getOrDefault(name, Set.of()).contains(SecretLedger.Place.CREDENTIAL));
         return out;
     }

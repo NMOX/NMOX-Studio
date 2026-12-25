@@ -39,7 +39,7 @@ public final class InsomniaCodec {
     }
 
     public record Imported(String name, List<ApiModel.Request> requests,
-                           Map<String, String> variables, List<String> notes) {
+                           Map<String, String> variables, java.util.Set<String> secrets, List<String> notes) {
 
         /** Names, never values: an exported environment can hold a key. */
         @Override
@@ -80,8 +80,10 @@ public final class InsomniaCodec {
         }
 
         List<ApiModel.Request> requests = new ArrayList<>();
+        List<JSONObject> written = new ArrayList<>();
         Map<String, String> variables = new LinkedHashMap<>();
         List<String> notes = new ArrayList<>();
+        java.util.Set<String> secrets = new java.util.LinkedHashSet<>();
         List<JSONObject> baseEnvs = new ArrayList<>();
         List<JSONObject> subEnvs = new ArrayList<>();
 
@@ -91,7 +93,7 @@ public final class InsomniaCodec {
                 continue;
             }
             switch (r.optString("_type")) {
-                case "request" -> requests.add(request(r, byId, notes));
+                case "request" -> written.add(r);
                 case "environment" -> {
                     // the base environment hangs off the WORKSPACE; sub
                     // environments hang off the base. The v1.189.0 review
@@ -116,14 +118,20 @@ public final class InsomniaCodec {
         for (JSONObject env : subEnvs) {
             mergeEnv(env, variables);
         }
+        // after the environments: a sign-in's client secret must not take the name of a variable that is there
+        ImportedSignIns signIns = new ImportedSignIns(variables, secrets, notes);
+        for (JSONObject r : written) {
+            requests.add(request(r, byId, signIns, notes));
+        }
+        signIns.addTo(requests);
         if (requests.isEmpty()) {
             throw new IllegalArgumentException("No HTTP requests found in this export.");
         }
-        return new Imported(workspaceName, requests, variables, notes);
+        return new Imported(workspaceName, requests, variables, secrets, notes);
     }
 
     private static ApiModel.Request request(JSONObject req,
-            Map<String, JSONObject> byId, List<String> notes) {
+            Map<String, JSONObject> byId, ImportedSignIns signIns, List<String> notes) {
         ApiModel.Request r = new ApiModel.Request();
         r.method = req.optString("method", "GET").toUpperCase(Locale.ROOT);
         r.url = templates(req.optString("url", ""));
@@ -174,6 +182,19 @@ public final class InsomniaCodec {
                     if (!user.isEmpty() || !pass.isEmpty()) {
                         r.authType = AuthType.BASIC;
                         r.authToken = user + ":" + pass;
+                    }
+                }
+                case "oauth2" -> {
+                    String grant = auth.optString("grantType", "authorization_code");
+                    if (signIns.known(grant, "authorization_code", "client_credentials")) {
+                        signIns.use(r, new ImportedSignIns.Written(grant.equals("authorization_code"),
+                                templates(auth.optString("authorizationUrl", "")),
+                                templates(auth.optString("accessTokenUrl", "")),
+                                templates(auth.optString("clientId", "")),
+                                templates(auth.optString("clientSecret", "")),
+                                templates(auth.optString("scope", "")),
+                                templates(auth.optString("redirectUrl", "")),
+                                !auth.optBoolean("credentialsInBody", false)));
                     }
                 }
                 default -> note(notes, Bundle.InsomniaCodec_authTypeNotImported(auth.optString("type")));

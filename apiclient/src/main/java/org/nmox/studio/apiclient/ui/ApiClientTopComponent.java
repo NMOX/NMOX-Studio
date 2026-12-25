@@ -1171,7 +1171,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 return;
             }
             java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.title(), got.requests(),
-                    got.variables(), got.notes(), false));
+                    got.variables(), got.secrets(), got.notes(), false));
         });
     }
 
@@ -1648,7 +1648,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 return;
             }
             java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.name(), got.requests(),
-                    got.variables(), got.notes(), false));
+                    got.variables(), got.secrets(), got.notes(), false));
         });
     }
 

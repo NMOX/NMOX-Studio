@@ -107,6 +107,7 @@ public final class PostmanCodec {
         final List<String> scriptNotes = new ArrayList<>();
         /** Everything else that did not arrive whole. */
         final List<String> notes = new ArrayList<>();
+        final ImportedSignIns signIns = new ImportedSignIns(variables, secrets, notes);
         int checks;
         int translated;
         int keeps;
@@ -167,6 +168,7 @@ public final class PostmanCodec {
             throw new IllegalArgumentException(
                     "No requests found in this collection.");
         }
+        w.signIns.addTo(w.requests);
 
         List<String> notes = new ArrayList<>();
         notes.addAll(w.secretNotes);
@@ -546,7 +548,28 @@ public final class PostmanCodec {
                     r.headers.add(new Pair(key, sent));
                 }
             }
+            case "oauth2" -> oauth2(auth, r, w);
             default -> note(notes, Bundle.PostmanCodec_authTypeNotImported(type));
+        }
+    }
+
+    /** What is not written out is what Postman's own dialog starts with: a person, and the header. */
+    private static void oauth2(JSONObject auth, ApiModel.Request r, Walk w) {
+        String grant = authValue(auth, "oauth2", "grant_type").replace("_with_pkce", "");
+        grant = grant.isEmpty() ? "authorization_code" : grant;
+        if (!w.signIns.known(grant, "authorization_code", "client_credentials")) {
+            return;
+        }
+        String token = w.signIns.token(new ImportedSignIns.Written(grant.equals("authorization_code"),
+                authValue(auth, "oauth2", "authUrl"), authValue(auth, "oauth2", "accessTokenUrl"),
+                authValue(auth, "oauth2", "clientId"), authValue(auth, "oauth2", "clientSecret"),
+                authValue(auth, "oauth2", "scope"), authValue(auth, "oauth2", "redirect_uri"),
+                !"body".equals(authValue(auth, "oauth2", "client_authentication"))));
+        if ("queryParams".equals(authValue(auth, "oauth2", "addTokenTo"))) {
+            r.params.add(new Pair("access_token", token));
+        } else {
+            r.authType = AuthType.BEARER;
+            r.authToken = token;
         }
     }
 

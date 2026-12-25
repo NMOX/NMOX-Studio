@@ -96,6 +96,8 @@ public final class OAuth {
     static final String VERIFIER = "oauth.code_verifier";
     static final String REDIRECT = "oauth.redirect_uri";
     private static final Set<String> FROM_THE_BROWSER = Set.of(CODE, VERIFIER, REDIRECT);
+    /** The two that get somebody a token: secret, whatever a server says back. */
+    static final Set<String> PROOFS = Set.of(CODE, VERIFIER);
     /** What this class says in the page's address; the same names in the file's own are left out. */
     private static final Set<String> OURS = Set.of("response_type", "response_mode", "client_id", "redirect_uri",
             "scope", "state", "code_challenge", "code_challenge_method", "request", "request_uri");
@@ -266,7 +268,7 @@ public final class OAuth {
             return refused(Bundle.OAuth_noClient());
         }
         String redirect = Variables.resolve(s.redirect, plain).trim();
-        if (!redirect.isEmpty() && port(redirect) < 0) {
+        if (!redirect.isEmpty() && !here(redirect)) {
             return refused(Bundle.OAuth_redirect());
         }
         return new Checked(new Ask(page, tokens, clientId, Variables.resolve(s.scope, plain).trim(), redirect), null);
@@ -296,6 +298,11 @@ public final class OAuth {
         } catch (IllegalArgumentException unreadable) {
             return null;
         }
+    }
+
+    /** True for an answer address the browser can bring its answer to: one on this machine. */
+    static boolean here(String redirect) {
+        return port(redirect) >= 0;
     }
 
     /** The port of an answer address on this machine, 0 when it names none, -1 for any other address. */
@@ -348,6 +355,7 @@ public final class OAuth {
             return t;
         });
         List<HttpServer> servers = new ArrayList<>();
+        boolean cancelled = false;
         try {
             int port = listen(servers, host.toLowerCase(Locale.ROOT), wanted);
             if (port < 0) {
@@ -372,8 +380,8 @@ public final class OAuth {
             values.put(VERIFIER, new KeptValues.One(verifier, ask.at()));
             values.put(REDIRECT, new KeptValues.One(redirect, ask.at()));
             return new Brought(values, null);
-        } catch (InterruptedException cancelled) {
-            Thread.currentThread().interrupt();
+        } catch (InterruptedException wait) {
+            cancelled = true;
             return null;
         } catch (TimeoutException late) {
             return new Brought(Map.of(), Bundle.OAuth_late());
@@ -382,6 +390,9 @@ public final class OAuth {
         } finally {
             servers.forEach(s -> s.stop(0));
             threads.shutdown();
+            if (cancelled) {
+                Thread.currentThread().interrupt(); // last: stopping a server takes the mark away
+            }
         }
     }
 
@@ -558,7 +569,7 @@ public final class OAuth {
 
     /** What a file or a server wrote, for one line of ours. */
     private static String line(String text, int most) {
-        String line = text.replaceAll("[\\p{Cntrl}\\p{Cf}\\u2028\\u2029]+", " ").trim();
+        String line = text.replaceAll("[\\s\\p{Cntrl}\\p{Cf}\\u2028\\u2029]+", " ").trim();
         return line.length() > most ? line.substring(0, most) + "…" : line;
     }
 
