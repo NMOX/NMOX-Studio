@@ -5,21 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
-  measure:
+  whole:
+    name: whole (${{ matrix.modules }})
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        modules: ['core,project,infra', 'editor', 'rack', 'tools,web3', 'ui', 'apiclient,dbstudio', 'application']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: maven
-      - name: What is there
-        shell: pwsh
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - shell: bash
         run: |
-          (Get-Command npm -All).Source
-          Get-ChildItem (Split-Path (Get-Command npm.cmd).Source) | Select-Object Name, Length
-      - name: Arguments through a .cmd
-        shell: bash
-        run: java -Dstdout.encoding=UTF-8 scripts/probes/BatchArgs.java
+          mvn -B -q install -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true
+          mvn -B test -pl ${{ matrix.modules }} -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
+  mutant:
+    name: mutant (${{ matrix.m }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [none, bare-first, no-quoting, program-raw, percent-raw, quote-escaped, brackets-raw, tail-slash, prettier-bare]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - shell: bash
+        run: |
+          bash scripts/probes/mutant.sh ${{ matrix.m }}
+          mvn -B test -pl core,editor -am -Dtest='WindowsProgramTest,PrettierFormatterTest#realRunnerRoundTripOnWindows' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
