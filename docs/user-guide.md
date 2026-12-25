@@ -975,7 +975,8 @@ official client.
   every later ⌘S keeps the .css fresh (and, with a local page open in
   the Browser, repaints it — scss to pixels with no terminal).
   Partials (`_name.scss`) are refused honestly; sass errors land on
-  the status bar in sass's own words.
+  the status bar in sass's own words. If the project's own `sass` waits
+  for an answer about the folders above the project, the gesture asks.
 - **stylelint findings arrive on their own**: give a project any
   stylelint config and diagnostics land in your stylesheets on
   file-open, rule names included — the modern linter that understands
@@ -2828,7 +2829,9 @@ keeps a chord in that profile too.
   counts as yours: `~/.prettierrc` works. When the settings load code (a
   plugin, a shared configuration, a settings file that is a script), the
   folders above the project where Node would look for that code must be
-  trusted too. Where one of those folders is not trusted, the file is
+  trusted too. A version manager's file above the project, such as
+  `.tool-versions` or `mise.toml`, holds it as well, because it chooses
+  the program that runs. Where one of those folders is not trusted, the file is
   saved as it is and the status line says so once for each folder.
   **Format with Prettier** on the right-click menu asks first and
   formats after a yes. For a folder above the project it asks about the
