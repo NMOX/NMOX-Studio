@@ -2364,7 +2364,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** EDT. Goes to a request, if the workspace still has it. */
-    private void showInTree(Request request) {
+    void showInTree(Request request) {
         DefaultMutableTreeNode node = findNode(request);
         if (node != null) {
             TreePath path = new TreePath(node.getPath());
