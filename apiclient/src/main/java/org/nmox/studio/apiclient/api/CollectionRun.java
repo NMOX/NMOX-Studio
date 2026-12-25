@@ -21,7 +21,10 @@ import org.openide.util.NbBundle.Messages;
  * starts. Choosing another environment half way does not send the rest of
  * a run somewhere else.
  */
-@Messages("CollectionRun_deleted=It was deleted while the collection ran.")
+@Messages({
+    "CollectionRun_deleted=It was deleted while the collection ran.",
+    "CollectionRun_cancelled=You cancelled it."
+})
 public final class CollectionRun {
 
     /** What a row says of its request. */
@@ -122,7 +125,8 @@ public final class CollectionRun {
             String notFollowed) {
         if (!response.reached()) {
             rows.add(new Row(request, request.name, Verdict.NO_ANSWER, 0, response.millis(),
-                    String.valueOf(response.error())));
+                    ApiClient.CANCELLED.equals(response.error()) ? Bundle.CollectionRun_cancelled()
+                            : String.valueOf(response.error())));
             return;
         }
         List<String> said = new ArrayList<>(results.stream().filter(r -> !r.passed())

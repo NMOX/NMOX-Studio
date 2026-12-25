@@ -21,7 +21,14 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
  * headers and auth. Pure enough to build the request in a unit test;
  * the send itself is a blocking call meant for a worker thread.
  */
+@org.openide.util.NbBundle.Messages({
+    "ApiClient_nothingThere=Nothing answers at this address.",
+    "ApiClient_noSuchHost=There is no server by this name."
+})
 public final class ApiClient {
+
+    /** The error of an answer that the user did not wait for. */
+    public static final String CANCELLED = "cancelled";
 
     /** Follows no redirect on its own: {@link #exchange} decides each one. */
     private final HttpClient client;
@@ -677,13 +684,29 @@ public final class ApiClient {
             // pool thread
             Thread.currentThread().interrupt();
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return new Outcome(ApiResponse.failure(ms, "cancelled"), hops, Stop.NONE, null, null);
+            return new Outcome(ApiResponse.failure(ms, CANCELLED), hops, Stop.NONE, null, null);
         } catch (Exception ex) {
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return new Outcome(ApiResponse.failure(ms,
-                    ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()),
-                    hops, Stop.NONE, null, null);
+            return new Outcome(ApiResponse.failure(ms, why(ex)), hops, Stop.NONE, null, null);
         }
+    }
+
+    /**
+     * What went wrong, in words. The JDK reports the two commonest failures,
+     * a server that is not running and a name that does not exist, as a
+     * {@code ConnectException} with no message. The address is not repeated:
+     * it can hold a secret.
+     */
+    static String why(Exception ex) {
+        if (ex instanceof java.net.ConnectException && ex.getMessage() == null) {
+            for (Throwable t = ex; t != null; t = t.getCause()) {
+                if (t instanceof java.nio.channels.UnresolvedAddressException) {
+                    return Bundle.ApiClient_noSuchHost();
+                }
+            }
+            return Bundle.ApiClient_nothingThere();
+        }
+        return ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
     }
 
     /** The last response of a send, its body read under the cap. */

@@ -35,6 +35,8 @@ import org.openide.util.NbBundle.Messages;
     "RunPanel_result=Result",
     "RunPanel_status=Status",
     "RunPanel_time=Time",
+    "# {0} - milliseconds",
+    "RunPanel_millis={0,number,0} ms",
     "RunPanel_detail=Details",
     "RunPanel_passed=Passed",
     "RunPanel_failed=Failed",
@@ -76,7 +78,7 @@ final class RunPanel extends JPanel {
                 case 0 -> r.name();
                 case RESULT -> word(r.verdict());
                 case 2 -> r.status() > 0 ? String.valueOf(r.status()) : "";
-                case 3 -> sent ? Bundle.ApiClientTopComponent_historyMillis(r.millis()) : "";
+                case 3 -> sent ? Bundle.RunPanel_millis(r.millis()) : "";
                 default -> r.detail();
             };
         }

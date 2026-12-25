@@ -99,7 +99,7 @@ class CollectionRunTest {
         assertThat(run.cutShort()).isTrue();
         assertThat(run.rows().get(0).verdict()).isEqualTo(CollectionRun.Verdict.NO_ANSWER);
         assertThat(run.rows().get(0).status()).isZero();
-        assertThat(run.rows().get(0).detail()).isEqualTo("cancelled");
+        assertThat(run.rows().get(0).detail()).isEqualTo("You cancelled it.");
         run.refused(one, "no");
         assertThat(run.cutShort()).as("nothing was left").isFalse();
     }

@@ -2783,7 +2783,7 @@ public final class ApiClientTopComponent extends TopComponent {
             responseBody.setText(r.error());
             refindInBody();
         } else if (!r.reached()) {
-            boolean cancelled = "cancelled".equals(r.error());
+            boolean cancelled = ApiClient.CANCELLED.equals(r.error());
             verdict(cancelled ? Bundle.ApiClientTopComponent_cancelledAfter(r.millis())
                     : Bundle.ApiClientTopComponent_noRouteVerdict(r.error(), r.millis()), cancelled ? Color.GRAY : FAIL_RED);
             responseBody.setText(cancelled ? "" : r.error());

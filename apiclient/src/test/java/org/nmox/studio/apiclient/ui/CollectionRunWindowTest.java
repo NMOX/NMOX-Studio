@@ -119,7 +119,7 @@ class CollectionRunWindowTest {
             assertThat(rows).extracting(CollectionRun.Row::verdict).containsExactly(CollectionRun.Verdict.PASSED,
                     CollectionRun.Verdict.FAILED, CollectionRun.Verdict.PASSED, CollectionRun.Verdict.NO_ANSWER);
             assertThat(rows.get(1).detail()).isEqualTo("Status is 404 (was 200)");
-            assertThat(rows.get(3).detail()).isNotBlank();
+            assertThat(rows.get(3).detail()).isEqualTo("Nothing answers at this address.");
             assertThat(SecretWindowFixture.strip(window)).isEqualTo("Shop: 2 of 4 passed");
             assertThat(((JButton) SecretWindowFixture.field(window, "sendButton")).getText()).isEqualTo("Send");
             assertThat((Request) SecretWindowFixture.field(window, "current")).as("the request on screen stays").isSameAs(selected);
