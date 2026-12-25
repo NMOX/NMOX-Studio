@@ -69,7 +69,8 @@ Willkommensseite.
    Zugangsdaten bereits entfernt und gezählt) und einen begrenzten Body —,
    und nichts wird gesendet, bevor Sie zustimmen. Lehnen Sie ab, läuft
    nichts; stimmen Sie zu, öffnet sich die Erklärung als Gespräch, in dem
-   Sie nachfragen können. Hat die Anfrage eine geheime Variable verwendet,
+   Sie nachfragen können. Hat die Anfrage eine geheime Variable oder ein
+   gespeichertes Token gesendet,
    bleiben die Header-Werte und der Body der Antwort draußen, es sei denn,
    Sie wählen **Antwort einbeziehen…**; dann sehen Sie zuerst den genauen
    Text.

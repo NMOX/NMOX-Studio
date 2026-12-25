@@ -67,8 +67,8 @@ en-têtes de sécurité du web.
    en-têtes sûrs (les en-têtes d’identification déjà retirés et comptés) et
    un corps plafonné — et rien n’est envoyé tant que vous ne l’avez pas dit.
    Refusez, et rien ne tourne ; acceptez, et l’explication s’ouvre comme une
-   conversation où poser des questions de suivi. Si la requête utilisait une
-   variable secrète, les valeurs des en-têtes et le corps de la réponse
+   conversation où poser des questions de suivi. Si la requête a envoyé une
+   variable secrète ou un jeton enregistré, les valeurs des en-têtes et le corps de la réponse
    restent en dehors, sauf si vous choisissez **Inclure la réponse…**, qui
    vous montre d’abord le texte exact.
 

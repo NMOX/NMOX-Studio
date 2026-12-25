@@ -66,7 +66,8 @@ Bienvenida.
    (las de credenciales ya eliminadas y contadas) y un cuerpo acotado— y no
    se envía nada hasta que lo digas. Si rechazas, no se ejecuta nada; si
    aceptas, la explicación se abre como una conversación en la que puedes
-   seguir preguntando. Si la petición usó una variable secreta, los valores
+   seguir preguntando. Si la petición envió una variable secreta o un
+   token guardado, los valores
    de las cabeceras y el cuerpo de la respuesta se quedan fuera, salvo que
    elijas **Incluir la respuesta…**, que te enseña antes el texto exacto.
 

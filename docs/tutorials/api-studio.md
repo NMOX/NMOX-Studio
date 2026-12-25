@@ -61,7 +61,7 @@ every response is graded against the web's security-header standards.
    dropped and counted), and a capped body — and nothing is sent until
    you say so. Decline and nothing runs; accept and the explanation
    opens as a conversation you can ask follow-ups in. When the request
-   used a secret variable, the response's header values and its body
+   sent a secret variable or a saved token, the response's header values and its body
    stay out unless you choose **Include the Response…**, which shows
    you the exact text first.
 

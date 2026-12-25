@@ -65,7 +65,7 @@ bezpieczeństwa w sieci.
    usunięte i policzone) oraz przyciętą treść — i nic nie zostanie wysłane,
    dopóki się nie zgodzisz. Odmów, a nic się nie wykona; zgódź się,
    a wyjaśnienie otworzy się jako rozmowa, w której możesz dopytywać. Jeśli
-   żądanie użyło tajnej zmiennej, wartości nagłówków i treść odpowiedzi
+   żądanie wysłało tajną zmienną albo zapisany token, wartości nagłówków i treść odpowiedzi
    zostają na miejscu, chyba że wybierzesz **Dołącz odpowiedź…**, które
    najpierw pokaże ci dokładny tekst.
 

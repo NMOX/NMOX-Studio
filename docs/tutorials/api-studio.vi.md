@@ -60,8 +60,8 @@ web.
    trạng thái, các tiêu đề an toàn (tiêu đề chứa thông tin xác thực đã bị loại
    bỏ và được đếm), và một phần thân có giới hạn — và không có gì được gửi cho
    tới khi bạn đồng ý. Từ chối thì chẳng có gì chạy; đồng ý thì lời giải thích
-   mở ra thành một cuộc hội thoại để bạn hỏi tiếp. Khi yêu cầu đã dùng một
-   biến bí mật, giá trị các tiêu đề và phần thân của phản hồi được để lại, trừ
+   mở ra thành một cuộc hội thoại để bạn hỏi tiếp. Khi yêu cầu đã gửi một
+   biến bí mật hoặc một token đã lưu, giá trị các tiêu đề và phần thân của phản hồi được để lại, trừ
    khi bạn chọn **Đính kèm phản hồi…**, khi đó bạn sẽ thấy trước đúng văn bản
    sẽ gửi.
 

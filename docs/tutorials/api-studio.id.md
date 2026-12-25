@@ -62,7 +62,8 @@ dimiliki alat lain — setiap tanggapan dinilai terhadap standar tajuk keamanan 
    kredensial sudah dibuang dan dihitung), dan badan yang dibatasi — dan tidak
    ada yang dikirim sampai Anda setuju. Tolak, dan tidak ada yang berjalan;
    setujui, dan penjelasannya terbuka sebagai percakapan tempat Anda bisa
-   bertanya lanjutan. Jika permintaan memakai variabel rahasia, nilai tajuk dan
+   bertanya lanjutan. Jika permintaan mengirim variabel rahasia atau token
+   tersimpan, nilai tajuk dan
    badan tanggapan tidak ikut dikirim, kecuali Anda memilih
    **Sertakan Respons…**, yang lebih dulu memperlihatkan teks persisnya.
 

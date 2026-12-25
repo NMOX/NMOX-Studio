@@ -69,8 +69,8 @@ Maligayang Pagdating.
    header ng credential ay inalis na at binilang), at body na may hangganan
    — at walang ipinapadala hanggang pumayag mo. Tumanggi, at walang
    tumatakbo; pumayag, at bumubukas ang paliwanag bilang usapan kung saan
-   maaari kang magtanong ng mga karugtong. Kapag gumamit ang kahilingan ng
-   sikretong variable, hindi kasama ang mga halaga ng header at ang body ng
+   maaari kang magtanong ng mga karugtong. Kapag nagpadala ang kahilingan ng
+   sikretong variable o naka-save na token, hindi kasama ang mga halaga ng header at ang body ng
    response, maliban kung piliin mo ang **Isama ang Tugon…**, na ipinapakita
    muna sa iyo ang eksaktong teksto.
 

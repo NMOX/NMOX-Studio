@@ -1692,42 +1692,71 @@ project folder on this machine, so a second checkout of the same
 repository asks for the value again; and a workspace that has a secret
 variable opens read-only in releases before this one.
 
-**A secret goes only to hosts you agreed to.** `.nmoxapi.json` is a
+**A secret goes only where you agreed to.** `.nmoxapi.json` is a
 shared file, so a request can arrive in an import or a teammate's commit
 and name a secret you already hold. The first time a request would send
 a secret to a host, API Studio stops and asks, naming the secret, the
-host, and the hosts it has been sent to before. A host here is the
-scheme, the name and the port together (`https://api.example.com:443`),
-read from the URL after its plain variables are filled in, whatever the
-path: a yes to `https` is not a yes to plain `http` on the same name,
-and plain `http` to anything but this machine adds a line saying the
-secret would travel unencrypted. **Don't Send** is the default; **Send
-to** *host* remembers that host for that secret on this machine, and a
-no is not remembered. What is remembered belongs to the project folder,
-so when a secret that has been somewhere is asked about for a new host,
-the question adds: if this is a different project in the same folder,
-choose **Don't Send**. A secret variable cannot supply the scheme, the
-host or the port: where a request goes is shown and remembered, so it
-cannot be secret, and such a request is refused before the keychain is
-read.
+host, the hosts it has been sent to before, and where the request puts
+it: as a credential (a header or the Auth tab), in the URL, where
+servers and proxies usually log it, or in the body. A yes covers that
+secret, at that host, in the places named; a later request that moves
+the same secret from a header into the URL is asked about again. A host
+here is the scheme, the name and the port together
+(`https://api.example.com:443`), read from the URL after its plain
+variables are filled in, whatever the path: a yes to `https` is not a
+yes to plain `http` on the same name, and plain `http` to anything but
+this machine adds a line saying the secret would travel unencrypted.
+**Don't Send** is the default, changes nothing, and is not remembered.
+What is remembered belongs to the project folder on this machine. When
+the requests in the folder's file are not the ones this machine knew
+there, and a secret being asked about has been sent elsewhere before,
+the question adds that another project may have taken the folder over.
 
-**The Auth tab's token is asked about the same way.** A Bearer token or
-Basic password typed on the Auth tab is kept in the keychain for this
-request in this project folder, and the first time it would go to a host
-the same question is asked, before the keychain is read at Send. A token
-saved by an earlier version was kept under the request's id alone: it is
-moved to this folder's entry after your first yes, and a second checkout
-of the same repository has to be given the token again.
+Some requests are refused instead of asked about, before the keychain is
+read: a secret variable in the scheme, the host or the port (where a
+request goes is shown and remembered, so it cannot be secret), one in a
+header's *name*, and a URL that is not `http` or `https`. A secret in the
+URL box is used exactly as stored, like any variable; when its value has
+a character a URL cannot carry, the request is not sent and the status
+line says to percent-encode the value, or to move it to a row on the
+**Params** tab, which encodes it for you.
+
+**The Auth tab's token is asked about once per host, not once per
+request.** A Bearer token or Basic password typed on the Auth tab is
+kept in the keychain for this request in this project folder. The first
+time a saved token would go to a host, the question is asked, and a yes
+is remembered for the workspace: its other saved tokens that have not
+been sent anywhere yet go to that host without another question, so a
+collection of thirty requests to one API asks once. A token that *has*
+been sent somewhere is asked about before it goes anywhere else,
+whatever the others were allowed; that is what stops a commit that
+re-aims one request. A duplicated request keeps its token's history.
+
+A token saved by an earlier version was kept under the request's id
+alone, and that id comes from the shared file, so it is not read until
+you say yes. Until then the Auth field is empty and a line under it says
+such a token will be used. After your yes it is copied to this folder's
+own entry; the older entry is left where it was, because another
+checkout may still need it. A token you type goes to this folder's entry
+and never over the older one.
+
+A token that arrives *in the file* (a file from a very old release, or
+somebody's edit) never replaces one this machine already holds: it is
+dropped and a notice names the request. When nothing is held for that
+request, the token is moved to the keychain and the notice says it came
+from the file, not from you.
 
 **Redirects follow one rule, for every request.** A redirect to the same
-host (same scheme, name and port) is followed, up to five in a row, and
-the status line says how many. A redirect to another site is followed
-only when the request carries nothing that could be a credential: no
-secret variable, no Auth-tab token, no header or query parameter whose
-name says credential (`Authorization`, `Cookie`, `X-Api-Key`, `token`),
-and, for a 307 or 308, no body. A redirect from `https` to plain `http` is
-never followed. Where one is not followed, the 3xx itself comes back and
-the status line says where the server pointed.
+host (same scheme, name and port), or from `http` to `https` on the same
+name, is followed, up to five in a row, and the status line says how
+many. A redirect to another site carries nothing you added. It is
+followed only when the request has no secret variable, no Auth-tab
+token, no credential in its URL, no header except `Accept`,
+`Accept-Language`, `Accept-Encoding`, `Content-Type`, `User-Agent`,
+`Cache-Control` and `Pragma`, and, for a 307 or 308, no body. A redirect
+from `https` to plain `http` is never followed. Where one is not
+followed, the 3xx itself comes back and the status line says why, names
+the header if it was one, and says where the server pointed.
 
 **An edit to a secret is keychain first, then the file,** and nothing
 leaves the keychain until the file is written: if `.nmoxapi.json`
@@ -1749,16 +1778,19 @@ then be replaced at its provider.
 **Explain… and a secret.** A server that echoes a secret back shows it
 in the response, as any client would. What **Explain…** sends to the AI
 service is another matter, and a server can send a secret back in a form
-nothing can recognise. So when the request used a secret variable,
-Explain by default sends no response header values and no body: only
-the method, the URL as written with its values masked, the status, and
-the names of the response headers. **Include the Response…** is the
+nothing can recognise. So when the request sent a secret, a secret
+variable or the Auth tab's token, Explain by default sends no response
+header values and no body: only the method, the URL as written with its
+values masked, the status, which of the usual response headers are
+present, and how many others there were. **Include the Response…** is the
 other choice, never the default: it shows the exact text that would be
-sent, with the known forms of the request's secrets taken out (as typed,
-percent- and form-encoded and decoded, JSON- and HTML-escaped, base64,
-the whole `Basic …` token), and the rest is yours to read; only from
-that view can it be sent. It is not offered when a secret is shorter
-than eight characters or the response is not text.
+sent. The request's secrets are taken out of it as written, in any
+letter case, and in their percent-encoded, escaped, hex and base64
+forms. That is a search for known forms, not a promise that the text is
+clean: look for a secret that came back cut short, masked to its last
+characters, reversed, split over two lines or encoded twice before you
+send it. Only from that view can it be sent, and it is not offered when a
+secret is shorter than eight characters or the response is not text.
 
 And when a `.http` file from your repo is already open in the editor,
 right-click it → **Open in API Studio** — it lands as a collection
@@ -1783,7 +1815,7 @@ KVASIR…** sends a redacted picture of it — method, URL with query
 values masked, status, headers with credential headers dropped and
 counted, capped body — to the same AI that explains rack failures,
 after a consent dialog that quotes exactly that list (a request that
-used a secret variable sends less by default: see above). It opens as a
+sent a secret or a saved token sends less by default: see above). It opens as a
 conversation, so you can ask follow-ups. Switching projects clears the
 armed response first: Explain can never disclose another project's
 traffic.

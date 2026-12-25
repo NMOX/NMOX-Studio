@@ -67,7 +67,8 @@ Bem-vindo.
    credenciais já retirados e contados) e um corpo limitado — e nada é
    enviado até você dizer que sim. Recuse e nada roda; aceite e a explicação
    abre como uma conversa em que você pode fazer perguntas de
-   acompanhamento. Se a requisição usou uma variável secreta, os valores dos
+   acompanhamento. Se a requisição enviou uma variável secreta ou um
+   token salvo, os valores dos
    cabeçalhos e o corpo da resposta ficam de fora, a menos que você escolha
    **Incluir a resposta…**, que mostra antes o texto exato.
 
