@@ -19,7 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JuniorFirstRunTest {
 
     private static String read(String relative) throws IOException {
-        return Files.readString(Path.of(relative), StandardCharsets.UTF_8);
+        return Files.readString(Path.of(relative), StandardCharsets.UTF_8)
+                .replace("\r\n", "\n"); // a Windows checkout
     }
 
     @Test
