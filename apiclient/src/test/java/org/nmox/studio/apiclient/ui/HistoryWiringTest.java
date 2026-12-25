@@ -28,7 +28,10 @@ class HistoryWiringTest {
         int send = s.indexOf("private void send()");
         int end = s.indexOf("\n    private ", send + 10);
         String body = s.substring(send, end);
-        assertThat(body.split("recordHistory\\(request", -1).length - 1)
+        assertThat(s.substring(s.indexOf("private void dispatch(")))
+                .as("what is told is the copy that was sent").contains("landing.answered(new Answer(request,")
+                .contains("landing.broke(request,");
+        assertThat(body.split("recordHistory\\((a\\.)?sent", -1).length - 1)
                 .as("success and failure paths each record the SENT request")
                 .isGreaterThanOrEqualTo(2);
     }

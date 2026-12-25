@@ -334,7 +334,8 @@ class SecretNeverLeaksCensusTest {
         row("api/SecretVariables.discard(" + PENDING + ")Ljava/util/List;", "api/ApiSecrets.readVariable", 1,
                 "reads a slot back after deleting it, to know the delete took: compared with empty, returned"
                 + " as the NAMES that are gone");
-        row(WINDOW + "send()V", "api/SecretVariables.resolve", 1,
+        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables.resolve", 1,
                 "Send, on the send worker, after every refusal that needs no value and after the host question");
         row(WINDOW + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
                 "the Variables dialog's reader: off the EDT, answered into the dialog's own rows");
@@ -363,7 +364,8 @@ class SecretNeverLeaksCensusTest {
                 "api/SecretVariables$Resolved.vars", 1,
                 "the Auth tab's credential as it was sent, to know that one WAS sent and how long it is: what"
                 + " makes Explain's default names-only. Returned to SecretRedaction.of and no further");
-        row(WINDOW + "send()V", "api/SecretVariables$Resolved.vars", 1,
+        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables$Resolved.vars", 1,
                 "for the credential refusal (a boolean and fixed words come back) and nothing else: the sender"
                 + " takes the Resolved itself");
         row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/SecretVariables$Resolved.vars", 1,
@@ -754,7 +756,8 @@ class SecretNeverLeaksCensusTest {
 
         assertThat(found.keySet()).as("the scan reads bytecode at all: the door, the send, a field read and a lambda's body")
                 .contains("api/ApiSecrets.fetch(Ljava/lang/String;)Ljava/lang/String; -> org/netbeans/api/keyring/Keyring.read",
-                        "ui/ApiClientTopComponent.send()V -> api/SecretVariables.resolve",
+                        "ui/ApiClientTopComponent.dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE
+                                + "model/ApiModel$Environment;L" + MODULE + "ui/ApiClientTopComponent$Landing;)V -> api/SecretVariables.resolve",
                         "api/VariableEdits.plan(L" + MODULE + "model/ApiModel$Environment;Ljava/util/List;)L"
                                 + MODULE + "api/VariableEdits$Plan; -> api/VariableEdits$Row.value",
                         "ui/ApiClientTopComponent.secretReader(L" + MODULE
