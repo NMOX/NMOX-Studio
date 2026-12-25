@@ -1060,6 +1060,17 @@ public final class WorkspaceTrust {
         return OwnFolders.isOneOf(folder, OwnFolders.own(h), "own");
     }
 
+    /**
+     * Whether {@code folder} is the home folder itself: not the default
+     * workspace, not a folder above home. What lies directly there was put
+     * there by the person, or by somebody who can write their shell's
+     * start file as well.
+     */
+    public static boolean isHome(File folder) {
+        File h = usableHome(System.getProperty("user.home"));
+        return folder != null && h != null && OwnFolders.isOneOf(folder, java.util.List.of(h), "home");
+    }
+
     /** The default workspace's name under home: {@code Rack}'s construction default and {@code RackService}'s fallback aim. */
     public static final String DEFAULT_WORKSPACE = "NMOX";
 

@@ -33,6 +33,11 @@ import org.nmox.studio.core.process.ToolLocator;
  * may not. On save that is said once per folder and nobody is asked; the
  * gesture asks.
  *
+ * <p>The home folder itself is the person's own: whoever can write
+ * {@code ~/.prettierrc} can write {@code ~/.zshrc}. And where the settings
+ * load code, a save also needs every folder Node would look in for it to be
+ * trusted ({@link #codeFromAbove}).
+ *
  * Everything that can go wrong — no opt-in, no binary, a syntax error
  * mid-edit, a hung process — degrades to "no change" and a log line,
  * never a dialog. A formatter that interrupts typing is worse than none.
@@ -41,7 +46,12 @@ import org.nmox.studio.core.process.ToolLocator;
     "# said once per folder when a save was not formatted; {0} - the name of the Format with Prettier action, as the editor's right-click menu shows it",
     "PrettierFormatter_saveNotFormatted=Saved without formatting. Prettier runs on save only with the settings of a "
             + "project you have trusted, because they can run code. {0}, on the editor\u2019s right-click menu, "
-            + "formats this file now."
+            + "formats this file now.",
+    "# said once per folder when a save was not formatted; {0} - the name of the Format with Prettier action, as the "
+            + "editor's right-click menu shows it; {1} - the path of a folder above the project",
+    "PrettierFormatter_saveCodeFromAbove=Saved without formatting. This project\u2019s Prettier settings load code, and "
+            + "some of it could come from {1}, a folder above the project that you have not trusted. {0}, on the "
+            + "editor\u2019s right-click menu, formats this file now."
 })
 public final class PrettierFormatter {
 
@@ -96,9 +106,10 @@ public final class PrettierFormatter {
         if (settings == null) {
             return null;
         }
-        String binary = binaryFor(dir, SILENTLY);
+        String binary = binaryFor(dir, ON_SAVE);
         // the silent question: format-on-save fires on every save and must never prompt
-        File stranger = settingsFolders(dir).stream().filter(SILENTLY.negate()).findFirst().orElse(null);
+        List<File> sources = settingsFolders(dir);
+        File stranger = sources.stream().filter(ON_SAVE.negate()).findFirst().orElse(null);
         if (!SILENTLY.test(dir) || stranger != null) {
             if ((binary != null || findLocalBinary(dir) != null) && !stillChecking(dir)) {
                 saySaveNotFormatted(stranger != null ? stranger : settings);
@@ -108,6 +119,15 @@ public final class PrettierFormatter {
         if (binary == null) {
             return null;
         }
+        if (sources.stream().anyMatch(PrettierFormatter::loadsCode)) {
+            File above = codeFromAbove(dir, ON_SAVE);
+            if (above != null) {
+                if (!stillChecking(above)) {
+                    saySaveNeedsCodeFromAbove(above);
+                }
+                return null;
+            }
+        }
         String formatted = runPrettier(text, file, dir, binary);
         return formatted == null || formatted.equals(text) ? null : formatted;
     }
@@ -115,6 +135,10 @@ public final class PrettierFormatter {
     /** Whether a tool may be started for a folder with nobody asked. */
     private static final java.util.function.Predicate<File> SILENTLY =
             org.nmox.studio.rack.service.WorkspaceTrust::mayStart;
+
+    /** What a save may take settings, or a prettier, from: the home folder itself too, which is the person's own. */
+    private static final java.util.function.Predicate<File> ON_SAVE =
+            dir -> SILENTLY.test(dir) || org.nmox.studio.rack.service.WorkspaceTrust.isHome(dir);
 
     /** The same for a gesture: the person's own two folders are never asked about, and what lies in them is theirs. */
     private static final java.util.function.Predicate<File> AT_A_GESTURE =
@@ -129,6 +153,14 @@ public final class PrettierFormatter {
     private static void saySaveNotFormatted(File settings) {
         if (SAID.add(settings.getAbsolutePath())) {
             say.accept(Bundle.PrettierFormatter_saveNotFormatted(Bundle.CTL_FormatWithPrettier()));
+        }
+    }
+
+    /** Says, once per folder per session, whose code a save would have run. */
+    private static void saySaveNeedsCodeFromAbove(File above) {
+        if (SAID.add("code\n" + above.getAbsolutePath())) {
+            say.accept(Bundle.PrettierFormatter_saveCodeFromAbove(Bundle.CTL_FormatWithPrettier(),
+                    org.nmox.studio.core.util.PlainText.oneLine(above.getAbsolutePath(), 160)));
         }
     }
 
@@ -294,11 +326,11 @@ public final class PrettierFormatter {
      * {@code .editorconfig}, up to the root of the disk. A trusted project
      * with no settings of its own therefore ran the plugin an untrusted
      * folder above it named (3.17.0). A settings file of the folder's own,
-     * an empty one included, ends the walk.
+     * an empty one included, ends the walk, and so does a
+     * {@code package.json} whose own {@code prettier} key holds settings.
      *
-     * <p>A manifest that may hold settings counts and does not end it.
-     * Doubt counts too: a {@code package.yaml}, a {@code package.json}
-     * that cannot be read or that spells anything with an escape.
+     * <p>Doubt counts and does not end it: a {@code package.yaml}, a
+     * {@code package.json} that cannot be read or parsed.
      */
     static List<File> settingsFolders(File startDir) {
         List<File> folders = new java.util.ArrayList<>();
@@ -309,23 +341,147 @@ public final class PrettierFormatter {
                 folders.add(dir);
                 return folders;
             }
-            if (new File(dir, "package.yaml").isFile() || mayHoldSettings(new File(dir, "package.json"))) {
+            Object own = settingsIn(new File(dir, "package.json"));
+            if (new File(dir, "package.yaml").isFile() || own != null) {
                 folders.add(dir);
+            }
+            if (own instanceof org.json.JSONObject || own instanceof String name && !name.isEmpty()) {
+                return folders;
             }
         }
         return folders;
     }
 
-    private static boolean mayHoldSettings(File packageJson) {
+    /** The answer of {@link #settingsIn} for a manifest that may hold settings, or may not. */
+    private static final Object DOUBT = new Object();
+
+    /**
+     * The value of a manifest's top-level {@code prettier} key, {@link #DOUBT}
+     * where it cannot be told, or null where there are no settings: no such
+     * key, or {@code null} or {@code false} there.
+     * Prettier goes past a manifest it cannot parse and past a value that
+     * counts as false, so only a manifest read strictly, with an object or a
+     * name there, is known to be where it stops.
+     */
+    private static Object settingsIn(File packageJson) {
         if (!packageJson.isFile()) {
-            return false;
+            return null;
+        }
+        String text;
+        try {
+            text = org.nmox.studio.core.util.BoundedReads.read(packageJson.toPath());
+        } catch (IOException ex) {
+            return DOUBT;
+        }
+        if (!text.contains("\"prettier\"") && !text.contains("\\u")) {
+            return null; // the ordinary manifest: nothing to parse on a save
         }
         try {
-            String text = org.nmox.studio.core.util.BoundedReads.read(packageJson.toPath());
-            return text.contains("\"prettier\"") || text.contains("\\u");
+            Object value = new org.json.JSONObject(text, new org.json.JSONParserConfiguration().withStrictMode(true))
+                    .opt("prettier");
+            if (value == null || value == org.json.JSONObject.NULL || Boolean.FALSE.equals(value)) {
+                return null;
+            }
+            return value instanceof org.json.JSONObject || value instanceof String ? value : DOUBT;
+        } catch (org.json.JSONException | StackOverflowError ex) {
+            return DOUBT;
+        }
+    }
+
+    // ---- code that settings load, and where Node looks for it (3.17.0) ----
+
+    /**
+     * Whether Prettier's settings in {@code folder} make it load code: they
+     * are a script, they name a shared configuration, or they list plugins.
+     * Doubt is a yes. A plugin given as a path inside the project counts:
+     * it is a script too, and what it requires by name is looked for in the
+     * same places.
+     */
+    static boolean loadsCode(File folder) {
+        Object own = settingsIn(new File(folder, "package.json"));
+        if (own == DOUBT || own instanceof String || own != null && own.toString().contains("\"plugins\"")) {
+            return true;
+        }
+        if (mayLoadCode(new File(folder, "package.yaml"), true)) {
+            return true;
+        }
+        for (String name : CONFIG_FILES) {
+            if (mayLoadCode(new File(folder, name), name.endsWith(".toml"))) {
+                return true;
+            }
+        }
+        return MORE_SETTINGS.stream().anyMatch(name -> new File(folder, name).isFile());
+    }
+
+    /** A line that can only begin a set of options: {@code semi: false}, or the brace of a JSON one. */
+    private static final java.util.regex.Pattern OPTIONS_BEGIN =
+            java.util.regex.Pattern.compile("^(\\{.*|[\"']?[A-Za-z]+[\"']?\\s*:(\\s.*)?)$");
+
+    /**
+     * @param table whether the file is a set of options whatever it says;
+     * the others may hold one string, the name of a shared configuration
+     */
+    private static boolean mayLoadCode(File settings, boolean table) {
+        if (!settings.isFile()) {
+            return false;
+        }
+        String name = settings.getName();
+        if (name.endsWith("js")) { // .js, .cjs, .mjs: Prettier runs it
+            return true;
+        }
+        String text;
+        try {
+            text = org.nmox.studio.core.util.BoundedReads.read(settings.toPath());
         } catch (IOException ex) {
             return true;
         }
+        if (text.contains("plugins") || text.contains("\\")) { // a key can be spelled with escapes
+            return true;
+        }
+        String first = text.lines().map(String::strip)
+                .filter(line -> !line.isEmpty() && !line.startsWith("#") && !line.equals("---"))
+                .findFirst().orElse(null);
+        return !table && first != null && !OPTIONS_BEGIN.matcher(first).matches();
+    }
+
+    /**
+     * The nearest folder from {@code startDir} up that Node could take a
+     * package from and {@code mayUse} says no to, or null. Node looks for a
+     * name in every {@code node_modules} up to the root of the disk, and
+     * before that in the nearest {@code package.json}, which can call itself
+     * by that name. Measured with prettier 3.8.4: a trusted project whose
+     * {@code .prettierrc} lists a plugin it has not installed ran the copy
+     * kept in the {@code node_modules} of an untrusted folder above it, and
+     * with no manifest of its own the file that folder's manifest named.
+     *
+     * <p>Both by the name the file was opened under, which a shared
+     * configuration is looked up from, and by the folder's real path, which
+     * is where Prettier is started and so where plugins are.
+     */
+    static File codeFromAbove(File startDir, java.util.function.Predicate<File> mayUse) {
+        java.nio.file.Path written = startDir.toPath().toAbsolutePath().normalize();
+        File found = codeFromAbove(written, mayUse);
+        if (found != null) {
+            return found;
+        }
+        try {
+            java.nio.file.Path real = written.toRealPath();
+            return real.equals(written) ? null : codeFromAbove(real, mayUse);
+        } catch (IOException ex) {
+            return startDir; // it cannot be started in either
+        }
+    }
+
+    private static File codeFromAbove(java.nio.file.Path start, java.util.function.Predicate<File> mayUse) {
+        boolean manifestSeen = false;
+        for (File dir = start.toFile(); dir != null; dir = dir.getParentFile()) {
+            boolean nearestManifest = !manifestSeen && new File(dir, "package.json").isFile();
+            manifestSeen |= nearestManifest;
+            if ((nearestManifest || new File(dir, "node_modules").isDirectory()) && !mayUse.test(dir)) {
+                return dir;
+            }
+        }
+        return null;
     }
 
     /** {@code .git} is a directory in a checkout, a file in worktrees and submodules. */

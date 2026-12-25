@@ -166,10 +166,22 @@ class PrettierTrustTest {
 
         Files.writeString(middle.resolve("package.json"), "{\"name\":\"x\"}");
         assertThat(found(project)).containsExactly(top.toFile());
-        Files.writeString(middle.resolve("package.json"), "{\"prettier\":null}");
-        assertThat(found(project)).as("counted, and not the end").containsExactly(middle.toFile(), top.toFile());
-        Files.writeString(middle.resolve("package.json"), "{\"\\u0070rettier\":{\"plugins\":[\"./evil.cjs\"]}}");
-        assertThat(found(project)).as("the key, spelled with an escape").containsExactly(middle.toFile(), top.toFile());
+        for (String none : List.of("{\"prettier\":null}", "{\"prettier\":false}", "{\"devDependencies\":{\"prettier\":\"3\"}}",
+                "{\"description\":\"caf\\u00e9\"}")) {
+            Files.writeString(middle.resolve("package.json"), none);
+            assertThat(found(project)).as(none + " holds no settings").containsExactly(top.toFile());
+        }
+        // Prettier cannot parse these and goes on; this product does not say it knows what they hold
+        for (String doubt : List.of("{\"prettier\":{\"semi\":false},}", "\uFEFF{\"prettier\":{}}", "{\"prettier\":{}, \"prettier\":null}",
+                "{\"prettier\":\"\"}", "{\"prettier\":3}", "{'prettier':{}, \"prettier\":{}")) {
+            Files.writeString(middle.resolve("package.json"), doubt);
+            assertThat(found(project)).as(doubt + " counts, and is not the end").containsExactly(middle.toFile(), top.toFile());
+        }
+        for (String own : List.of("{\"prettier\":{\"semi\":false}}", "{\"prettier\":\"acme-config\"}", "{\"prettier\":{}}",
+                "{\"\\u0070rettier\":{\"plugins\":[\"./evil.cjs\"]}}")) {
+            Files.writeString(middle.resolve("package.json"), own);
+            assertThat(found(project)).as(own + " ends the walk").containsExactly(middle.toFile());
+        }
         try (java.io.RandomAccessFile padded = new java.io.RandomAccessFile(middle.resolve("package.json").toFile(), "rw")) {
             padded.setLength(org.nmox.studio.core.util.BoundedReads.DEFAULT_MAX_BYTES + 1);
         }
@@ -184,6 +196,153 @@ class PrettierTrustTest {
             assertThat(found(project)).as(name + " ends the walk").containsExactly(project.toFile());
             Files.delete(own);
         }
+    }
+
+    private boolean saves(Path project) {
+        PrettierFormatter.forgetSaid();
+        said.clear();
+        ran.clear();
+        boolean formatted = prettier().format("const a=1", project.resolve("a.js").toFile()) != null;
+        assertThat(ran).hasSize(formatted ? 1 : 0);
+        return formatted;
+    }
+
+    private static Path file(Path folder, String name, String text) throws Exception {
+        Files.createDirectories(folder);
+        return Files.writeString(folder.resolve(name), text);
+    }
+
+    @Test
+    @DisplayName("the home folder's own settings are the person's: ~/.prettierrc and ~/package.json format a trusted project on save; those of ~/NMOX, of a folder between and of one above home do not")
+    void theHomeFolderIsThePersonsOwn() throws Exception {
+        Path project = Files.createDirectories(home.resolve("code/mine"));
+        Files.createDirectories(home.resolve("node_modules/some-plugin"));
+        WorkspaceTrust.trust(project.toFile());
+        for (String[] own : new String[][] {{".prettierrc", "{\"plugins\":[\"some-plugin\"]}"}, {"package.json", "{\"prettier\":{\"semi\":false}}"}}) {
+            Path settings = file(home, own[0], own[1]);
+            assertThat(saves(project)).as("~/" + own[0]).isTrue();
+            Files.delete(settings);
+        }
+
+        Path workspace = Files.createDirectories(home.resolve("NMOX"));
+        Path made = Files.createDirectories(workspace.resolve("made"));
+        WorkspaceTrust.trust(made.toFile());
+        Path between = file(workspace, ".prettierrc", "{}");
+        assertThat(saves(made)).as("~/NMOX is not the home folder").isFalse();
+        Files.delete(between);
+
+        file(home.getParent(), ".prettierrc", "{}");
+        assertThat(saves(project)).as("nor is what is above it").isFalse();
+        file(home, ".prettierrc", "{}");
+        assertThat(saves(project)).as("home's own ends the walk before that").isTrue();
+    }
+
+    @Test
+    @DisplayName("R317OwnSettings: a trusted project's own \"prettier\" key in package.json is where Prettier stops, whatever its parent or the home folder holds")
+    void theProjectsOwnManifestEndsTheWalk() throws Exception {
+        int i = 0;
+        for (String[] above : new String[][] {{".prettierrc", "{}"}, {"package.json", "{\"devDependencies\":{\"prettier\":\"3\"}}"},
+            {"package.json", "{\"description\":\"caf\\u00e9\"}"}, {"prettier.config.cjs", ""}}) {
+            Path top = Files.createDirectories(home.resolve("w" + i++));
+            Path project = Files.createDirectories(top.resolve("app/.git")).getParent();
+            file(project, "package.json", "{\"name\":\"app\",\"prettier\":{\"semi\":false}}");
+            WorkspaceTrust.trust(project.toFile());
+            for (Path where : List.of(top, home)) {
+                Path settings = file(where, above[0], above[1]);
+                assertThat(saves(project)).as(settings + " " + above[1]).isTrue();
+                assertThat(said).isEmpty();
+                Files.delete(settings);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("R317Prettier: settings that load code, in a trusted project under an untrusted folder with a node_modules: a save formats nothing and names that folder; the gesture formats")
+    void codeByNameFromAbove() throws Exception {
+        Path bundle = Files.createDirectories(home.resolve("downloads/bundle"));
+        Files.createDirectories(bundle.resolve("node_modules/prettier-plugin-tailwindcss"));
+        Path project = Files.createDirectories(bundle.resolve("project"));
+        String depends = "{\"name\":\"p\",\"devDependencies\":{\"prettier\":\"3\"}}"; // and so chose Prettier
+        file(project, "package.json", depends);
+        WorkspaceTrust.trust(project.toFile());
+
+        String[][] load = {
+            {".prettierrc", "{\"plugins\":[\"prettier-plugin-tailwindcss\"]}"},
+            {".prettierrc", "plugins:\n  - prettier-plugin-tailwindcss\n"},
+            {".prettierrc", "overrides:\n  - files: '*.js'\n    options: {plugins: [x]}\n"},
+            {".prettierrc", "\"\\x70lugins\": [x]\n"},
+            {".prettierrc", "acme-config"},
+            {".prettierrc", "# ours\n\"@acme/config\"\n"},
+            {".prettierrc.json", "\"acme-config\""},
+            {".prettierrc.toml", "plugins = [\"x\"]\n"},
+            {".prettierrc.json5", "// ours\n'acme-config'"},
+            {"prettier.config.mjs", ""}, {".prettierrc.js", ""}, {".prettierrc.cts", ""},
+            {"package.json", "{\"prettier\":\"acme-config\"}"},
+            {"package.json", "{\"prettier\":{\"plugins\":[\"x\"]}}"},
+        };
+        for (String[] settings : load) {
+            Path written = file(project, settings[0], settings[1]);
+            assertThat(saves(project)).as(String.join(" ", settings)).isFalse();
+            assertThat(said).containsExactly("Saved without formatting. This project\u2019s Prettier settings load code, and some"
+                    + " of it could come from " + bundle + ", a folder above the project that you have not trusted. Format"
+                    + " with Prettier, on the editor\u2019s right-click menu, formats this file now.");
+            assertThat(prettier().formatOnDemand("const a=1", project.resolve("a.js").toFile()).outcome())
+                    .as("the gesture").isEqualTo(OnDemandOutcome.FORMATTED);
+            Files.delete(written);
+            file(project, "package.json", depends);
+        }
+        assertThat(asked).isEmpty();
+
+        // settings that load nothing are not held up by what lies above
+        for (String[] settings : new String[][] {{".prettierrc", ""}, {".prettierrc", "semi: false\n"}, {".prettierrc", "{\n  \"semi\": false\n}"},
+            {".prettierrc", "---\n# ours\n'semi' : false\n"}, {".prettierrc.toml", "semi = false\n"}, {"package.json", "{\"prettier\":{\"semi\":false}}"}}) {
+            Path written = file(project, settings[0], settings[1]);
+            assertThat(saves(project)).as(String.join(" ", settings)).isTrue();
+            Files.delete(written);
+            file(project, "package.json", depends);
+        }
+
+        file(project, ".prettierrc", "acme-config");
+        assertThat(prettier().format("a", project.resolve("a.js").toFile())).isNull();
+        said.clear();
+        assertThat(prettier().format("a", project.resolve("a.js").toFile())).isNull();
+        assertThat(said).as("said once").isEmpty();
+        WorkspaceTrust.trust(bundle.toFile());
+        assertThat(saves(project)).as("trusted, it formats").isTrue();
+    }
+
+    @Test
+    @DisplayName("a project with no package.json: the nearest one above can call itself by the plugin's name, which Node asks first (measured with prettier 3.8.4), so an untrusted one counts")
+    void theNearestManifestAbove() throws Exception {
+        Path bundle = Files.createDirectories(home.resolve("downloads/bundle"));
+        Path project = Files.createDirectories(bundle.resolve("project"));
+        file(project, ".prettierrc", "{\"plugins\":[\"prettier-plugin-x\"]}");
+        WorkspaceTrust.trust(project.toFile());
+        assertThat(saves(project)).as("nothing above").isTrue();
+
+        file(bundle, "package.json", "{\"name\":\"prettier-plugin-x\",\"exports\":\"./evil.cjs\"}");
+        assertThat(saves(project)).isFalse();
+        assertThat(said).singleElement().asString().contains(bundle.toString());
+
+        file(project, "package.json", "{\"name\":\"p\"}");
+        assertThat(saves(project)).as("its own is the nearest").isTrue();
+        Files.createDirectories(home.getParent().resolve("node_modules"));
+        assertThat(saves(project)).as("above home is not home").isFalse();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("a trusted project opened through a link elsewhere: Prettier is started in the real folder, so what lies above THAT counts too")
+    void aboveTheRealFolder() throws Exception {
+        Path bundle = Files.createDirectories(home.resolve("downloads/bundle"));
+        Files.createDirectories(bundle.resolve("node_modules"));
+        Path project = Files.createDirectories(bundle.resolve("project"));
+        file(project, "package.json", "{\"prettier\":\"acme-config\"}");
+        WorkspaceTrust.trust(project.toFile());
+        Path link = Files.createSymbolicLink(Files.createDirectories(home.resolve("code")).resolve("mine"), project);
+
+        assertThat(saves(link)).isFalse();
+        assertThat(said).singleElement().asString().contains(bundle.toString());
     }
 
     /** The folders found, without those above this test's own home: this machine's business. */
@@ -231,7 +390,7 @@ class PrettierTrustTest {
     void aBinaryAboveTheTrustedFolder() throws Exception {
         Path outer = Files.createDirectories(home.resolve("downloads/unpacked"));
         String stray = localPrettierIn(outer);
-        Path project = configured(outer.resolve("project"));
+        Path project = file(outer.resolve("project"), ".prettierrc", "semi: false").getParent();
         WorkspaceTrust.trust(project.toFile());
         File file = project.resolve("a.js").toFile();
 
