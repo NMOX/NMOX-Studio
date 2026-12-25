@@ -375,7 +375,7 @@ class SecretVariablesWindowTest {
         StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
         ApiClientTopComponent window = fx.loaded(dir);
         // the HTTP client quoting the resolved URL in an exception it throws
-        window.sender = (request, resolved) -> {
+        window.sender = (request, resolved, jar) -> {
             throw new IllegalStateException("cannot dial http://x/?key=" + resolved.vars().get("api_key"),
                     new RuntimeException("cause: " + resolved.vars().get("api_key")));
         };

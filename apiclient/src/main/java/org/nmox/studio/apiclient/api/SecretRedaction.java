@@ -75,6 +75,9 @@ public final class SecretRedaction {
     /** What a request's own Auth-tab credential is replaced by: it has no name to be put back to. */
     static final String TOKEN_PLACEHOLDER = "[this request's token or password]";
 
+    /** What a cookie the jar sent is replaced by. */
+    static final String COOKIE_PLACEHOLDER = "[a cookie]";
+
     static final String WITHHELD = "failed (the message is withheld: it may quote a secret variable"
             + " whose value is too short to tell from ordinary text)";
 
@@ -192,9 +195,21 @@ public final class SecretRedaction {
      *        values' own forms are wanted (a refusal before anything was built)
      */
     public static SecretRedaction of(SecretVariables.Resolved resolved, Request request) {
+        return of(resolved, request, CookieJar.Sent.NOTHING);
+    }
+
+    /**
+     * @param cookies what the jar added to the send. A session cookie logs
+     *        somebody in, so the response is held back by default as for any
+     *        secret. One shorter than {@link #MIN_LENGTH} is not searched for
+     *        and does not withhold the rest: sites set {@code theme=1} too,
+     *        and the person reads what goes
+     */
+    static SecretRedaction of(SecretVariables.Resolved resolved, Request request, CookieJar.Sent cookies) {
         Map<String, String> values = resolved == null ? Map.of() : resolved.secretValues();
         String token = sentToken(request, resolved);
-        SecretRedaction r = new SecretRedaction(!values.isEmpty() || !token.isEmpty());
+        SecretRedaction r = new SecretRedaction(!values.isEmpty() || !token.isEmpty()
+                || !cookies.values().isEmpty());
         r.shortToken = !token.isEmpty() && token.length() < MIN_LENGTH;
         Map<String, String> found = new LinkedHashMap<>();
         values.forEach((name, value) -> {
@@ -221,6 +236,13 @@ public final class SecretRedaction {
                 wireForms(request, resolved, found);
             }
             tokenForms(request, resolved, found);
+        }
+        for (String cookie : cookies.values()) {
+            for (String base : bases(cookie)) {
+                if (base.length() >= MIN_LENGTH) {
+                    addValue(found, base, COOKIE_PLACEHOLDER);
+                }
+            }
         }
         found.forEach((text, with) -> {
             if (text.length() >= MIN_LENGTH && !text.equals(with)) {

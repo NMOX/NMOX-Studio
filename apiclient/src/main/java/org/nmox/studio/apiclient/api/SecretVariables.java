@@ -106,7 +106,12 @@ public final class SecretVariables {
          * {@link SecretRedaction}.
          */
         public SecretRedaction redaction(Request sent) {
-            return SecretRedaction.of(this, sent);
+            return redaction(sent, CookieJar.Sent.NOTHING);
+        }
+
+        /** The same, for a send that carried these cookies as well. */
+        public SecretRedaction redaction(Request sent, CookieJar.Sent cookies) {
+            return SecretRedaction.of(this, sent, cookies);
         }
 
         /** Names, never values: a record's own toString would print the map. */

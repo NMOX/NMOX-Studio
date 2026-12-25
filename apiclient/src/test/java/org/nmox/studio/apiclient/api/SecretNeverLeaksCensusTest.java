@@ -367,13 +367,13 @@ class SecretNeverLeaksCensusTest {
         row(WINDOW + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
                 "the Variables dialog's reader: off the EDT, answered into the dialog's own rows");
         // ---- what a send resolved ----
-        row("api/ApiClient.follow(" + REQUEST + RESOLVED + ")" + M + "api/ApiClient$Outcome;",
+        row("api/ApiClient.follow(" + REQUEST + RESOLVED + M + "api/CookieJar;)" + M + "api/ApiClient$Outcome;",
                 "api/SecretVariables$Resolved.vars", 1,
                 "the send itself: the values go on the wire, to the origin the user approved, and on from there"
                 + " only by the redirect rule (RedirectCarriesSecretsTest)");
-        row("api/ApiClient.follow(" + REQUEST + RESOLVED + ")" + M + "api/ApiClient$Outcome;",
+        row("api/ApiClient.follow(" + REQUEST + RESOLVED + M + "api/CookieJar;)" + M + "api/ApiClient$Outcome;",
                 "api/ApiClient.resolvedUrl", 1, "the URL the first hop dials");
-        row("api/ApiClient.follow(" + REQUEST + RESOLVED + ")" + M + "api/ApiClient$Outcome;",
+        row("api/ApiClient.follow(" + REQUEST + RESOLVED + M + "api/CookieJar;)" + M + "api/ApiClient$Outcome;",
                 "api/ApiClient.build", 1,
                 "one wire request per hop, to the URL the rule allowed; sent, never kept");
         row("api/ApiClient.build(" + REQUEST + "Ljava/util/Map;)Ljava/net/http/HttpRequest;",
@@ -421,7 +421,7 @@ class SecretNeverLeaksCensusTest {
                 "api/ApiClient.resolvedUrl", 1,
                 "the URL with a stand-in letter for every secret: no value has been read yet. Its origin is what"
                 + " the question shows");
-        row("api/SecretRedaction.of(" + RESOLVED + REQUEST + ")" + M + "api/SecretRedaction;",
+        row("api/SecretRedaction.of(" + RESOLVED + REQUEST + M + "api/CookieJar$Sent;)" + M + "api/SecretRedaction;",
                 "api/SecretVariables$Resolved.secretValues", 1,
                 "builds what to take OUT of any text: this is the redaction");
         row("api/SecretRedaction.wireForms(" + REQUEST + RESOLVED + "Ljava/util/Map;)V",

@@ -199,7 +199,7 @@ class RedirectCarriesSecretsTest {
     private Outcome send(Request r, Resolved resolved) {
         firstHeard.clear();
         otherHeard.clear();
-        return new ApiClient().exchange(r, resolved);
+        return new ApiClient().exchange(r, resolved, null);
     }
 
     // ---- same origin ----

@@ -201,6 +201,9 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_importButtonTooltip=Import curl / .http / OpenAPI / Postman / HAR, or export a collection to .http",
     "ApiClientTopComponent_collections=Collections",
     "ApiClientTopComponent_history=History",
+    "ApiClientTopComponent_cookies=Cookies",
+    "# {0} - how many",
+    "ApiClientTopComponent_cookiesSent=Cookies sent: {0,number,0}.",
     "ApiClientTopComponent_historyFailed=failed",
     "ApiClientTopComponent_historyMillis=({0,number,0} ms)",
     "ApiClientTopComponent_historyTooltip=Double-click restores a send as a new request (auth token not carried — re-enter it)",
@@ -436,8 +439,14 @@ public final class ApiClientTopComponent extends TopComponent {
     private Request current;
     private final ApiClient client = new ApiClient();
     /** The send itself; a field so a test can make it throw. */
-    volatile java.util.function.BiFunction<Request,
-            org.nmox.studio.apiclient.api.SecretVariables.Resolved, ApiClient.Outcome> sender = client::exchange;
+    volatile Sender sender = client::exchange;
+    final CookiePanel cookiePanel = new CookiePanel();
+
+    interface Sender {
+        ApiClient.Outcome apply(Request request, org.nmox.studio.apiclient.api.SecretVariables.Resolved resolved,
+                org.nmox.studio.apiclient.api.CookieJar jar);
+    }
+
     private final Timer saveDebounce;
     private boolean loading;
 
@@ -1830,6 +1839,7 @@ public final class ApiClientTopComponent extends TopComponent {
         javax.swing.JTabbedPane leftTabs = new javax.swing.JTabbedPane();
         leftTabs.addTab(Bundle.ApiClientTopComponent_collections(), panel);
         leftTabs.addTab(Bundle.ApiClientTopComponent_history(), buildHistoryPanel());
+        leftTabs.addTab(Bundle.ApiClientTopComponent_cookies(), cookiePanel);
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.add(leftTabs, BorderLayout.CENTER);
         return wrapper;
@@ -2508,6 +2518,8 @@ public final class ApiClientTopComponent extends TopComponent {
             });
         }
         String home = blank(live.authToken) ? null : homeOf(live);
+        // this project's, to the end of this send, wherever the window goes meanwhile
+        org.nmox.studio.apiclient.api.CookieJar jar = cookiePanel.jar();
         inFlight = SEND_RP.post(() -> {
             boolean delivered = false;
             boolean[] saidNo = new boolean[1];
@@ -2673,7 +2685,8 @@ public final class ApiClientTopComponent extends TopComponent {
                 // the resolved-aware send: it refuses a missing secret itself
                 // (the floor under the words above) and takes any secret's
                 // value back out of a failure message before it is shown
-                ApiClient.Outcome outcome = sender.apply(request, resolved);
+                ApiClient.Outcome outcome = sender.apply(request, resolved, jar);
+                redaction = resolved.redaction(request, outcome.cookies());
                 ApiResponse response = outcome.response();
                 List<TestRunner.Result> results = TestRunner.run(request, response);
                 // the pretty re-parse belongs HERE: on the EDT it froze
@@ -2687,11 +2700,20 @@ public final class ApiClientTopComponent extends TopComponent {
                 // pointed. A server wrote that URL and may have put the
                 // request's own secret in it, so it is redacted first.
                 String notFollowed = redirectStopped(outcome, redaction);
-                String followed = outcome.hops() == 0 ? null
-                        : Bundle.ApiClientTopComponent_redirectsFollowed(outcome.hops());
+                java.util.List<String> besides = new java.util.ArrayList<>();
+                if (outcome.hops() > 0) {
+                    besides.add(Bundle.ApiClientTopComponent_redirectsFollowed(outcome.hops()));
+                }
+                if (!outcome.cookies().values().isEmpty()) {
+                    besides.add(Bundle.ApiClientTopComponent_cookiesSent(outcome.cookies().values().size()));
+                }
+                String followed = besides.isEmpty() ? null : String.join("  ·  ", besides);
                 delivered = true;
-                SwingUtilities.invokeLater(() -> landing.answered(new Answer(request, response, results,
-                        display, followed, disclosable, notFollowed)));
+                SwingUtilities.invokeLater(() -> {
+                    cookiePanel.refresh();
+                    landing.answered(new Answer(request, response, results,
+                            display, followed, disclosable, notFollowed));
+                });
             } catch (RuntimeException ex) {
                 // neither the strip nor the log may carry a secret's value
                 // that an exception happened to quote
@@ -4010,6 +4032,7 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     private void applyWorkspace(Loaded loaded, File dir) {
         WorkspaceIO.LoadOutcome outcome = loaded.outcome();
+        cookiePanel.aim(dir);
         workspaceReadOnly = outcome.readOnly();
         readOnlyText = workspaceReadOnly ? readOnlyText(outcome) : "";
         // a conflicted file's stand-in is EMPTY, never the starter: the
