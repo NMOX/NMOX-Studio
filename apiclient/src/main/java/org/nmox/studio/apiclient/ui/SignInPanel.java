@@ -32,7 +32,7 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "SignInPanel_who=Token for",
-    "SignInPanel_person=A person, signing in in the browser",
+    "SignInPanel_person=A person, who signs in with the browser",
     "SignInPanel_app=The app itself, with its ID and secret",
     "SignInPanel_address=Sign-in page",
     "SignInPanel_clientId=Client ID",
