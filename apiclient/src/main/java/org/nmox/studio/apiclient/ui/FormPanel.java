@@ -11,19 +11,22 @@ import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.table.AbstractTableModel;
 import org.nmox.studio.apiclient.api.FormFiles;
 import org.nmox.studio.apiclient.model.ApiModel.Part;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.core.util.PlainTables;
+import org.nmox.studio.core.util.TextDirection;
 import org.openide.util.NbBundle.Messages;
 
 /**
- * The Body tab: the text editor, or the rows of a form. The choice is the
- * request's own, and changing it loses neither.
+ * The Body tab: the text editor, the rows of a form, or one file. The choice
+ * is the request's own, and changing it loses none of them.
  *
- * <p>Choosing a file writes its PATH into the row, from the project's
- * folder when the file is inside it, so the row means the same file on a
+ * <p>Choosing a file writes its PATH into the request, from the project's
+ * folder when the file is inside it, so it means the same file on a
  * teammate's machine. Nothing is read here.
  */
 @Messages({
@@ -33,16 +36,22 @@ import org.openide.util.NbBundle.Messages;
     "FormPanel_a11y=Form fields",
     "FormPanel_choose=Choose File…",
     "FormPanel_chooseTitle=Choose a File to Send",
-    "FormPanel_file=File"
+    "FormPanel_file=File",
+    "FormPanel_pathA11y=The file that is the body",
+    "FormPanel_wholeHint=The file goes as it is: a {{variable}} in it or in its path is not filled in. Its name decides the Content-Type, unless the Headers tab has one."
 })
 final class FormPanel extends JPanel {
 
     private static final String TEXT = "text";
     private static final String FORM = "form";
+    private static final String FILE = "file";
+    private static final List<String> KINDS = List.of(TEXT, FORM, FILE);
 
     final JComboBox<String> kind =
-            new JComboBox<>(new String[]{Bundle.FormPanel_text(), Bundle.FormPanel_form()});
+            new JComboBox<>(new String[]{Bundle.FormPanel_text(), Bundle.FormPanel_form(), Bundle.FormPanel_file()});
     final JTable table = PlainTables.disableHtml(new JTable());
+    /** The path of the file that is the whole body. */
+    final JTextField path = TextDirection.keepLeftToRight(new JTextField());
     final JButton choose = new JButton(Bundle.FormPanel_choose());
     /** EDT. Asks for a file; null is a Cancel. A field so that a test can answer. */
     Supplier<File> chooser;
@@ -76,43 +85,81 @@ final class FormPanel extends JPanel {
         add(top, BorderLayout.NORTH);
         body.add(text, TEXT);
         body.add(new JScrollPane(table), FORM);
+        body.add(filePanel(), FILE);
         add(body, BorderLayout.CENTER);
         kind.addActionListener(e -> {
-            boolean form = kind.getSelectedIndex() == 1;
-            if (request != null && request.sendsForm != form) {
-                request.sendsForm = form;
+            String now = KINDS.get(kind.getSelectedIndex());
+            if (request != null && !now.equals(kindOf(request))) {
+                request.sendsForm = now.equals(FORM);
+                request.sendsFile = now.equals(FILE);
                 onChange.run();
             }
-            shown(form);
+            shown(now);
         });
         choose.addActionListener(e -> chooseFile());
-        shown(false);
+        shown(TEXT);
     }
 
-    /** EDT. The rows of this request, and which of the two it sends. */
+    private JPanel filePanel() {
+        path.getAccessibleContext().setAccessibleName(Bundle.FormPanel_pathA11y());
+        path.getDocument().addDocumentListener(new ApiClientTopComponent.SimpleDoc(() -> {
+            if (request != null) {
+                request.bodyFile.value = path.getText();
+                onChange.run();
+            }
+        }));
+        JTextArea hint = TextDirection.followsReader(new JTextArea(Bundle.FormPanel_wholeHint()));
+        hint.getAccessibleContext().setAccessibleName(Bundle.FormPanel_pathA11y());
+        hint.setLineWrap(true);
+        hint.setWrapStyleWord(true);
+        hint.setEditable(false);
+        hint.setFocusable(false);
+        hint.setOpaque(false);
+        hint.setFont(javax.swing.UIManager.getFont("Label.font"));
+        hint.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
+        JPanel panel = new JPanel(new BorderLayout(0, 6));
+        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 8, 8, 8));
+        panel.add(path, BorderLayout.NORTH);
+        panel.add(hint, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private static String kindOf(Request r) {
+        return r.sendsForm ? FORM : r.sendsFile ? FILE : TEXT;
+    }
+
+    /** EDT. What this request has, and which of the three it sends. */
     void show(Request r) {
         request = null; // what the combo says next is the request's word, not an edit
         table.setModel(new Rows(r.form, onChange));
         table.getColumnModel().getColumn(0).setMaxWidth(60);
         table.getColumnModel().getColumn(Rows.FILE).setMaxWidth(80);
-        kind.setSelectedIndex(r.sendsForm ? 1 : 0);
-        shown(r.sendsForm);
+        path.setText(r.bodyFile.value);
+        kind.setSelectedIndex(KINDS.indexOf(kindOf(r)));
+        shown(kindOf(r));
         request = r;
     }
 
-    private void shown(boolean form) {
-        cards.show(body, form ? FORM : TEXT);
-        choose.setVisible(form);
+    private void shown(String what) {
+        cards.show(body, what);
+        choose.setVisible(!what.equals(TEXT));
     }
 
     /**
-     * EDT. The chosen file's path, in the row being filled in or in a new
-     * one. A row that holds a text is not that row: the text is somebody's
+     * EDT. The chosen file's path: as the body, or in the form's row being
+     * filled in or in a new one. A row that holds a text is not that row: the text is somebody's
      * work, and it is not written over.
      */
     private void chooseFile() {
         Request r = request;
         if (r == null) {
+            return;
+        }
+        if (r.sendsBodyFile()) {
+            File chosen = chooser.get();
+            if (chosen != null && request == r) {
+                path.setText(FormFiles.written(chosen, dir.get()));
+            }
             return;
         }
         int row = table.isEditing() ? table.getEditingRow() : table.getSelectedRow();

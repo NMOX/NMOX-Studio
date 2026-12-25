@@ -102,8 +102,8 @@ class HttpFileCodecTest {
     }
 
     @Test
-    @DisplayName("Body file references are refused into a note, never read")
-    void bodyFileRefused() {
+    @DisplayName("a body that is one file reference is that file, by its path; mixed into a text, or with variables to fill in, it is a note")
+    void bodyFile() {
         var got = HttpFileCodec.parse("""
                 POST https://h/x
                 Content-Type: application/json
@@ -111,7 +111,15 @@ class HttpFileCodecTest {
                 < ./payload.json
                 """);
         assertThat(got.requests().get(0).body).isEmpty();
-        assertThat(got.notes()).anySatisfy(n -> assertThat(n).contains("payload.json"));
+        assertThat(got.requests().get(0).sendsFile).isTrue();
+        assertThat(got.requests().get(0).bodyFile.value).isEqualTo("./payload.json");
+        assertThat(got.notes()).isEmpty();
+        for (String body : new String[] {"< ./head.xml\n< ./tail.xml", "<@ ./payload.json", "<@latin1 ./payload.json", "< {% client.log(1) %}"}) {
+            got = HttpFileCodec.parse("POST https://h/x\n\n" + body + "\n");
+            assertThat(got.requests().get(0).sendsFile).as(body).isFalse();
+            assertThat(got.requests().get(0).body).as(body).isEmpty();
+            assertThat(got.notes()).as(body).singleElement().asString().contains("not imported");
+        }
     }
 
     @Test

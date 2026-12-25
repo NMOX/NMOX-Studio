@@ -627,4 +627,37 @@ class SecretVariablesWindowTest {
         assertThat(now).as("written back at once, as the version that holds secrets")
                 .containsPattern("\"version\"\\s*:\\s*2").contains("\"secrets\"");
     }
+
+    @Test
+    @DisplayName("the Variables dialog learns which secrets have no value here from this machine's record, and asks the keychain nothing")
+    void whichHaveNoValue(@TempDir File dir) throws Exception {
+        Environment onDisk = fx.workspaceOnDisk(dir, "/pets");
+        StoredSecrets.written(dir, onDisk.id, List.of(Op.save("api_key", MARKER)));
+        ApiClientTopComponent window = fx.loaded(dir);
+        Environment env = workspace(window).active();
+        assertThat(env.secrets).contains("api_key");
+        VariablesPanel[] panel = new VariablesPanel[1];
+        List<List<String>> reads = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            env.secrets.add("other_key"); // what a teammate's file brings
+            panel[0] = new VariablesPanel(VariableEdits.rows(env), (names, back) -> reads.add(names), name -> true);
+            window.sayWhichHaveNoValue(env, panel[0]);
+        });
+        fx.await("the answer", () -> values(panel[0]).containsValue("Not set on this machine"));
+        assertThat(values(panel[0])).containsEntry("other_key", "Not set on this machine")
+                .containsEntry("api_key", VariablesTableModel.MASK);
+        assertThat(reads).isEmpty();
+    }
+
+    private static java.util.Map<String, String> values(VariablesPanel panel) throws Exception {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        SwingUtilities.invokeAndWait(() -> {
+            VariablesTableModel m = panel.model();
+            for (int i = 0; i < m.getRowCount(); i++) {
+                out.put(String.valueOf(m.getValueAt(i, VariablesTableModel.NAME)),
+                        String.valueOf(m.getValueAt(i, VariablesTableModel.VALUE)));
+            }
+        });
+        return out;
+    }
 }

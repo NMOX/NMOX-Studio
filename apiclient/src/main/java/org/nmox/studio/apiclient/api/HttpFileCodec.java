@@ -205,7 +205,11 @@ public final class HttpFileCodec {
                 String written = FormBody.written(r);
                 sb.append(written != null ? written : "# Body not exported: this dialect cannot hold one of the "
                         + "form's values — build the form again.\n");
-            } else if (!r.sendsForm && r.body != null && !r.body.isBlank()) {
+            } else if (r.sendsBodyFile()) {
+                String path = r.bodyFile.value == null ? "" : r.bodyFile.value;
+                sb.append(path.isBlank() ? "" : path.equals(FormBody.reference("< " + path)) ? "\n< " + path + "\n"
+                        : "# Body not exported: this dialect cannot hold the name of its file — choose the file again.\n");
+            } else if (r.sendsText() && r.body != null && !r.body.isBlank()) {
                 // 2026-07-26 review find, proven failing-first: a body LINE
                 // starting with ### reads back as a request separator — the
                 // round trip returned TWO requests with the body destroyed.
@@ -248,7 +252,11 @@ public final class HttpFileCodec {
         // angle bracket THEN whitespace/@. A bare "<" is a legitimate
         // XML/HTML body and must import as one (2026-07-26 review find:
         // startsWith("<") refused every XML payload)
-        if (b.startsWith("< ") || b.startsWith("<@")) {
+        String file = FormBody.reference(b);
+        if (file != null) {
+            FormBody.useFile(cur, file);
+            b = "";
+        } else if (b.startsWith("< ") || b.startsWith("<@")) {
             notes.add(Bundle.HttpFileCodec_bodyFileReference(b.split("\n", 2)[0]));
             b = "";
         }

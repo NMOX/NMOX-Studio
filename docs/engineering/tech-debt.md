@@ -65,7 +65,16 @@ guess. These are decisions.
   on real paths by CI's Windows lane; **no real share was tried**.
 - On Windows a link put in a file's place in the moment between the last
   look and the read would be followed. Elsewhere it is not.
-- No body that is one whole file, in the window or from an import.
+- (A body that is one whole file came in 3.21.0. A `curl -d @file` has
+  its line breaks taken out by curl and not here, and the import says so.
+  A body made of a file and more, `-d @a -d b=1`, is refused.)
+- A file from `curl -d @f` or `-T f` goes with the type its name says.
+  curl says `application/x-www-form-urlencoded` for the first and nothing
+  for the second. An imported `-d` text has the same difference.
+- Copy curl with **File** chosen and no file named gives a command without
+  a body, and does not say so. Send refuses the same request.
+- A choice of **Text** with GET still leaves the text out in silence, as it
+  always has. A file with GET is refused in words.
 
 ## Open — added by 3.18.0 (2026-12-25)
 
@@ -145,9 +154,6 @@ the owner.
   mention a token that is only in the older slot.
 - A secret variable whose keychain read is denied at Send is reported as
   having no value on this machine.
-- The Variables window draws the same dots for a secret that has no value
-  here as for one that has: it does not open the keychain to look. The
-  ledger file knows which names have one, so it could say.
 - An autosave in the middle of typing a token files the half-typed text
   as a value of its own, so the person may be asked once more.
 - Explain cannot tell `user:123?a=b@host` from a host and port, nor a
@@ -436,9 +442,9 @@ it did not run. The ranked product reading of the same list is
   changed.
 
 **API Studio, against what a Postman collection can hold.** No
-OAuth 2, no body that is one whole file. (Secret variables came in 3.17.0,
-forms and Run Collection in 3.19.0, cookies and kept values in 3.20.0:
-ledgers 152 and 153.) The Insomnia,
+OAuth 2. (Secret variables came in 3.17.0, forms and Run Collection in
+3.19.0, cookies and kept values in 3.20.0, a whole file as a body in
+3.21.0: ledgers 152 and 153.) The Insomnia,
 HAR, `.http` and curl importers still cut request names at 48
 characters. The fixtures are hand-written; **no real Postman export was
 imported.**

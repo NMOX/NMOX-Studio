@@ -339,8 +339,8 @@ class PostmanCodecEdgesTest {
     }
 
     @Test
-    @DisplayName("a file body is refused with a note, never silently read")
-    void fileBodyNoted() {
+    @DisplayName("a file body is the file's path, never read; an export that names none says so")
+    void fileBody() {
         PostmanCodec.Imported imported = PostmanCodec.parse("""
                 {"info": {"name": "C"}, "item": [
                   {"name": "F", "request": {"method": "POST",
@@ -349,7 +349,15 @@ class PostmanCodecEdgesTest {
                 ]}""");
 
         assertThat(imported.requests().get(0).body).isEmpty();
-        assertThat(imported.notes()).anySatisfy(n ->
-                assertThat(n).contains("file body not imported"));
+        assertThat(imported.requests().get(0).sendsFile).isTrue();
+        assertThat(imported.requests().get(0).bodyFile.value).isEqualTo("/tmp/x.bin");
+        assertThat(imported.notes()).isEmpty();
+        for (String none : new String[] {"", ", \"file\": {}", ", \"file\": {\"src\": null}", ", \"file\": {\"src\": []}"}) {
+            imported = PostmanCodec.parse("{\"info\": {\"name\": \"C\"}, \"item\": [{\"name\": \"F\", \"request\": {\"method\":"
+                    + " \"POST\", \"url\": \"https://a.example.com\", \"body\": {\"mode\": \"file\"" + none + "}}}]}");
+            assertThat(imported.requests().get(0).sendsFile).as(none).isTrue();
+            assertThat(imported.requests().get(0).bodyFile.value).as(none).isEmpty();
+            assertThat(imported.notes()).as(none).singleElement().asString().contains("choose it on the Body tab");
+        }
     }
 }

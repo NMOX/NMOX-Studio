@@ -282,7 +282,7 @@ public final class SecretVariables {
                     }
                 }
             }
-        } else if (ApiClient.sendsBody(request.method) && request.body != null && !request.body.isBlank()) {
+        } else if (ApiClient.sendsBody(request.method) && request.sendsText() && request.body != null && !request.body.isBlank()) {
             put(out, secrets, request.body, SecretLedger.Place.BODY);
         }
         if (request.authType == AuthType.BEARER || request.authType == AuthType.BASIC) {

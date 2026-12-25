@@ -70,6 +70,9 @@ public final class ApiClient {
         if (request.sendsForm) {
             return bodyMethod(method) && FormBody.used(request);
         }
+        if (request.sendsFile) {
+            return bodyMethod(method);
+        }
         String body = Variables.resolve(request.body, vars);
         return bodyMethod(method) && body != null && !body.isBlank();
     }
@@ -92,10 +95,13 @@ public final class ApiClient {
                 .timeout(FormBody.files(request, method).isEmpty() ? Duration.ofSeconds(30) : UPLOAD);
 
         boolean bodyMethod = bodyMethod(method);
-        String body = request.sendsForm ? "" : Variables.resolve(request.body, vars);
+        String body = request.sendsText() ? Variables.resolve(request.body, vars) : "";
+        boolean whole = request.sendsBodyFile() && bodyMethod;
         String boundary = request.sendsForm && hasBody(request, vars, method) ? FormBody.boundary() : null;
         if (boundary != null) {
             b.method(method, FormBody.publisher(request, vars, boundary));
+        } else if (whole) {
+            b.method(method, FormBody.whole(request));
         } else if (hasBody(request, vars, method)) {
             b.method(method, HttpRequest.BodyPublishers.ofString(body));
         } else {
@@ -117,7 +123,9 @@ public final class ApiClient {
                 hasContentType |= name.equalsIgnoreCase("Content-Type");
             }
         }
-        if (bodyMethod && !hasContentType && looksJson(body)) {
+        if (whole && !hasContentType) {
+            b.header("Content-Type", FormBody.typeOf(request.bodyFile.value));
+        } else if (bodyMethod && !hasContentType && looksJson(body)) {
             b.header("Content-Type", "application/json");
         }
         applyAuth(b, request, vars);
@@ -502,7 +510,7 @@ public final class ApiClient {
     private static boolean namesAPlainCredential(Request request) {
         java.util.List<String> texts = new java.util.ArrayList<>();
         texts.add(request.url);
-        texts.add(request.sendsForm ? "" : request.body);
+        texts.add(request.sendsText() ? request.body : "");
         for (org.nmox.studio.apiclient.model.ApiModel.Part p : request.form) {
             if (request.sendsForm && FormBody.sent(p)) {
                 texts.add(p.name);
@@ -637,7 +645,8 @@ public final class ApiClient {
         if (there.equals(here)) {
             return Stop.NONE;
         }
-        if (body && request.sendsForm && request.form.stream().anyMatch(p -> FormBody.sent(p) && p.file)) {
+        if (body && (request.sendsBodyFile()
+                || request.sendsForm && request.form.stream().anyMatch(p -> FormBody.sent(p) && p.file))) {
             return Stop.BODY; // a file was agreed to for one origin, port and all (FormFiles): not even an upgrade takes it on
         }
         if (upgradeOnTheSameHost(from, to)) {
@@ -774,7 +783,12 @@ public final class ApiClient {
             }
             return Bundle.ApiClient_nothingThere();
         }
-        return ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+        Throwable said = ex;
+        for (Throwable in = said.getCause(); in != null && said.getMessage() != null && (said.getMessage().equals(in.toString())
+                || said.getMessage().equals(in.getMessage())); in = said.getCause()) {
+            said = in; // the JDK's wrapping puts a class name in front of the words
+        }
+        return said.getMessage() == null ? said.getClass().getSimpleName() : said.getMessage();
     }
 
     /** The last response of a send, its body read under the cap. */

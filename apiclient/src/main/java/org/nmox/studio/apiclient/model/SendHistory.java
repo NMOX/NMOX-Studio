@@ -34,6 +34,8 @@ public final class SendHistory {
         public String body = "";
         public final List<ApiModel.Part> form = new ArrayList<>();
         public boolean sendsForm;
+        public ApiModel.Part bodyFile = new ApiModel.Part("", "", true);
+        public boolean sendsFile;
         /** Shape only; the token itself never enters history. */
         public ApiModel.AuthType authType = ApiModel.AuthType.NONE;
         /** HTTP status of the send; 0 = the send never reached a server. */
@@ -60,6 +62,8 @@ public final class SendHistory {
         e.body = request.body;
         request.form.forEach(p -> e.form.add(p.copy()));
         e.sendsForm = request.sendsForm;
+        e.bodyFile = request.bodyFile.copy();
+        e.sendsFile = request.sendsFile;
         e.authType = request.authType;
         e.status = status;
         e.durationMs = durationMs;
@@ -95,6 +99,8 @@ public final class SendHistory {
         r.body = e.body;
         e.form.forEach(p -> r.form.add(p.copy()));
         r.sendsForm = e.sendsForm;
+        r.bodyFile = e.bodyFile.copy();
+        r.sendsFile = e.sendsFile;
         r.authType = e.authType;
         return r;
     }

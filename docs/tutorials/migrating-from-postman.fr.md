@@ -123,9 +123,7 @@ le `.nmoxapi.json` versionnable ne garde que son nom.
   clé d’API devient elle aussi une variable secrète. Un en-tête
   `Authorization` d’un autre schéma reste une ligne dans `.nmoxapi.json`, et
   le rapport d’import le nomme : à vous de décider avant de versionner.
-- Refusé, et dit : un corps qui est un fichier entier (un formulaire
-  passe, avec ses lignes de fichier) ;
-  OAuth 2.0 et tout type d’authentification autre que Bearer, Basic et clé
+- Refusé, et dit : OAuth 2.0 et tout type d’authentification autre que Bearer, Basic et clé
   d’API ; tout script au-delà des vérifications prédéfinies et des valeurs conservées. Les exemples
   de réponse enregistrés et les descriptions ne sont pas importés, et le
   rapport les compte.

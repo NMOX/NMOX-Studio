@@ -21,8 +21,8 @@ import org.nmox.studio.core.util.PersonalState;
 import org.openide.util.NbBundle.Messages;
 
 /**
- * The files a request's form names: where they are on this machine, and
- * which sites each has been sent to.
+ * The files a request names, in its form or as its whole body: where they
+ * are on this machine, and which sites each has been sent to.
  *
  * <p>The path is in a file meant to be shared. A teammate's commit, or an
  * import, can name {@code ~/.ssh/id_ed25519} or the project's own
@@ -40,7 +40,10 @@ import org.openide.util.NbBundle.Messages;
 @Messages({
     "# {0} - the form row's name",
     "FormFiles_none=Not sent — the form row \"{0}\" has no file. Choose one on the Body tab.",
-    "# {0} - the form row's name",
+    "FormFiles_noneWhole=Not sent — the body is a file, and none is chosen. Choose one on the Body tab.",
+    "# {0} - the method",
+    "FormFiles_noBody=Not sent — the body is a file, and a request with {0} goes out without one. Choose POST, PUT or PATCH, or Text on the Body tab.",
+    "# {0} - the form row's name, or the request's when the file is its whole body",
     "# {1} - the path",
     "FormFiles_missing=Not sent — the file for \"{0}\" is not on this machine: {1}",
     "# {0} - the form row's name",
@@ -86,27 +89,34 @@ public final class FormFiles {
     private FormFiles() {
     }
 
-    /** One file of a form: the row, and the file it really is. */
-    public record One(Part part, Path real, long bytes) {
+    /** One file: the row, what the person knows it by, and the file it really is. */
+    public record One(Part part, String name, Path real, long bytes) {
     }
 
-    /** What the form's rows came to: the files, or why nothing is sent. */
+    /** What the rows came to: the files, or why nothing is sent. */
     public record Found(List<One> files, String refusal) {
     }
 
     /** Looks each file up. A relative path starts at the workspace's folder, {@code ~/} at the home folder. */
     public static Found find(Request request, File dir) {
         List<One> out = new ArrayList<>();
-        for (Part part : request.sendsForm && ApiClient.sendsBody(request.method) ? request.form : List.<Part>of()) {
+        boolean whole = request.sendsBodyFile();
+        if (whole && !ApiClient.sendsBody(request.method) && request.bodyFile.value != null && !request.bodyFile.value.isBlank()) {
+            return new Found(out, Bundle.FormFiles_noBody(said(request.method))); // sent without it, the answer would read as the file's
+        }
+        List<Part> rows = !ApiClient.sendsBody(request.method) ? List.of()
+                : whole ? List.of(request.bodyFile) : request.sendsForm ? request.form : List.of();
+        for (Part part : rows) {
             if (part == null || !part.enabled || !part.file) {
                 continue;
             }
             String typed = part.value == null ? "" : part.value;
-            boolean named = part.name != null && !part.name.isBlank();
-            String name = said(part.name);
+            String known = whole ? request.name : part.name; // a body has no row, so it goes by the request's name
+            boolean named = whole || known != null && !known.isBlank();
+            String name = said(known);
             String refusal = null;
             if (typed.isBlank()) {
-                refusal = named ? Bundle.FormFiles_none(name) : null;
+                refusal = whole ? Bundle.FormFiles_noneWhole() : named ? Bundle.FormFiles_none(name) : null;
             } else if (!named) {
                 refusal = Bundle.FormFiles_noName(said(typed)); // the row would be left out, and nobody told
             } else {
@@ -117,7 +127,7 @@ public final class FormFiles {
                     } else {
                         Path real = p.toRealPath();
                         if (Files.isRegularFile(real) && Files.isReadable(real)) {
-                            out.add(new One(part, real, Files.size(real)));
+                            out.add(new One(part, known, real, Files.size(real)));
                         } else {
                             refusal = Bundle.FormFiles_notAFile(name, said(typed));
                         }
@@ -164,10 +174,12 @@ public final class FormFiles {
         return p.isAbsolute() ? p : (dir == null ? Path.of(home) : dir.toPath()).resolve(p);
     }
 
-    /** The request with every file of its form named in full, for a command that may run in any folder. */
+    /** The request with every file it sends named in full, for a command that may run in any folder. */
     public static Request absolute(Request request, File dir) {
         Request copy = Request.snapshot(request);
-        for (Part p : copy.form) {
+        List<Part> rows = new ArrayList<>(copy.form);
+        rows.add(copy.bodyFile);
+        for (Part p : rows) {
             if (p.file && p.value != null && !p.value.isBlank()) {
                 try {
                     p.value = path(p.value, dir).normalize().toString();
@@ -257,7 +269,7 @@ public final class FormFiles {
     public static String question(Ask ask) {
         StringBuilder list = new StringBuilder();
         for (One f : ask.files()) {
-            list.append("\n\u2066\"").append(visible(ResponseDisclosure.cap(f.part().name, 100)).replace("\"", "\\\""))
+            list.append("\n\u2066\"").append(visible(ResponseDisclosure.cap(f.name() == null ? "" : f.name(), 100)).replace("\"", "\\\""))
                     .append("\": ")
                     .append(visible(f.real().toString())).append("\u2069  (")
                     .append(Bundle.FormFiles_size((f.bytes() + 1023) / 1024)).append(')');
@@ -325,7 +337,7 @@ public final class FormFiles {
         for (int i = 0; i < agreed.size(); i++) {
             One was = agreed.get(i);
             if (now.files().size() != agreed.size() || !now.files().get(i).real().equals(was.real())) {
-                return Bundle.FormFiles_changed(said(was.part().name), said(was.part().value));
+                return Bundle.FormFiles_changed(said(was.name()), said(was.part().value));
             }
         }
         now.files().forEach(f -> {

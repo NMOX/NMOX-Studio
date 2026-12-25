@@ -1630,7 +1630,7 @@ your canvas.
 ### API Studio (⌥⌘8)
 
 ![API Studio](images/tabs/api-studio.png)
-![A live 200 in 331ms — and the Standards tab grading the response's security headers: B](images/api-studio.png)
+![A live 200, and the Standards tab grading the response's security headers: B](images/api-studio.png)
 
 **Copy TS types** sits beside Copy curl and Copy fetch on the request
 bar: the JSON response on screen becomes TypeScript interfaces on the
@@ -1709,6 +1709,13 @@ the switch. `{{variables}}` work in names and in text, never in a path.
 Files are read as they are sent, so a large one does not have to fit in
 memory.
 
+Switch to **File** and the body is one file and nothing round it. That is
+how a picture goes to S3-style storage with a signed URL, and what Postman
+calls *binary*. The file goes as it is: a `{{variable}}` written inside it
+is not filled in. Its name decides the `Content-Type`, unless the Headers
+tab has one. Like the other bodies, it goes with POST, PUT and PATCH; with
+any other method, Send refuses and says why.
+
 A path in a request is text somebody else may have written, so **no file
 leaves this machine without a yes from you**. The first time a request
 would send a file to a host, API Studio asks, and names the host, and
@@ -1721,10 +1728,15 @@ request before anything is asked, and so does a path on another computer
 account. If the server sends the request on to another address, the file
 does not follow, not even from `http` to `https`: put the new address in
 the request and send it again. A `.nmoxapi.json` with a form in it opens
-read-only in releases before 3.19.0.
+read-only in releases before 3.19.0, and one with a whole-file body in
+releases before 3.21.0.
 
 Forms come in from `curl -F`, Postman, Insomnia, HAR and `.http` files,
 and go out through **Copy curl**, **Copy fetch** and the `.http` export.
+A whole file comes in from `curl --data-binary @file`, `-d @file` and
+`-T file`, from Postman, Insomnia and `.http`, and goes out the same way.
+An OpenAPI operation that takes a picture or a PDF arrives switched to
+**File**, and waits for you to choose one.
 A browser's recording has the name of a file and not where it was, so
 that row waits for **Choose File…**, and the import report says so.
 
@@ -1759,7 +1771,8 @@ tutorial](tutorials/migrating-from-postman.md) for the full walk.
 **A variable can be a secret.** **Variables…** is a table, a row per
 variable: tick **Secret** on a row and its value moves to your OS
 keychain. `.nmoxapi.json` records the name only, so a teammate who
-pulls the file gets the name and sets their own value. The value is
+pulls the file gets the name and sets their own value: until then the
+row reads *Not set on this machine*. The value is
 shown masked until you tick **Show secret values**. `{{name}}` is filled
 in from the keychain when you press **Send**, for what the request
 really sends: a row that is switched off, or a body a GET leaves out,
@@ -1943,8 +1956,8 @@ traffic.
 
 ### DB Studio (⌥⌘7)
 
-![A SQLite connection, one statement, six rows — with in-grid editing armed](images/db-grid.png)
-![A SQLite connection, a query, 8 rows in 1 ms — and the status bar giving the honest reason this grid is read-only](images/db-studio.png)
+![A SQLite connection, one statement, eight rows, and one edited price waiting for Apply](images/db-grid.png)
+![A SQLite connection, a query, 8 rows, and the line under the grid giving the reason this one is read-only](images/db-studio.png)
 
 Connect to SQLite, PostgreSQL, MySQL, MariaDB, MongoDB, or CouchDB —
 drivers are bundled, nothing to install. Passwords go **only** to your OS
@@ -3054,22 +3067,21 @@ six are done, or when you press **Hide this list**.
   - The portable zip does not carry it, and neither does a copy that
     updated itself from a version before 3.18.0: install the new version
     over it to have it.
-- **"… intelligence is waiting for a trusted workspace"**: most language
-  servers do more than read. rust-analyzer builds the project, and a build
-  runs its `build.rs`; R sources the project's `.Rprofile`; a Perl server
-  checks syntax by running `perl -c`. So in a folder you have not trusted,
-  a server of that kind does not start when you open a file. The
-  notification says which one, and clicking it asks the Workspace Trust
-  question; answer **Trust Workspace** and the server starts for the
-  files you already have open. In a git repository the notification is
-  the git chip's, which waits for the same answer: one question covers
-  both. Projects you created here, experiments and learning spaces are
-  trusted from the start. Servers that only read (JSON, HTML, CSS, YAML,
-  shell, Go, C and C++, Python) start anywhere, and so does TypeScript
-  and JavaScript intelligence unless the folder, or one above it, brings
-  its own TypeScript in `node_modules`. A lone file that belongs to no
-  project gets only the servers that read, and TypeScript and JavaScript
-  from your own TypeScript or the app's.
+- **"… intelligence is waiting for a trusted workspace"**: click the
+  notification and answer **Trust Workspace**. The server it names starts
+  for the files you already have open. In a git repository the question
+  comes from the git chip, and one answer covers both.
+  - Why it asks: most language servers do more than read. rust-analyzer
+    runs the project's `build.rs`, R sources its `.Rprofile`, and a Perl
+    server checks syntax with `perl -c`.
+  - What starts without asking: servers that only read (JSON, HTML, CSS,
+    YAML, shell, Go, C and C++, Python), and TypeScript and JavaScript,
+    unless the folder or one above it brings its own TypeScript in
+    `node_modules`.
+  - Projects you created here, experiments and learning spaces are
+    trusted from the start.
+  - A lone file that belongs to no project gets the servers that only
+    read, and your own TypeScript or the app's.
 - **Port already in use**: the error names the process squatting on it
   (SONAR will kill it).
 - **A device's GO does nothing**: check its LCD — devices explain

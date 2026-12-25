@@ -4,6 +4,47 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.21.0] - 2026-12-25
+
+**A file, whole.** The one kind of request body API Studio could not send
+was a file by itself, which is how a picture goes to S3-style storage and
+what Postman calls "binary".
+
+### Added
+
+- **API Studio: File on the Body tab**, beside Text and Form. The body is
+  one file, byte for byte, read as it is sent. The question that guards a
+  form's files guards this one: the first time a file would go to an
+  address, it names both, and **Don't Send** is the default.
+- **Imports keep such a body.** Postman's file body, Insomnia's, a `.http`
+  request whose body is `< ./file`, and curl's `--data-binary @file`,
+  `-d @file`, `--json @file` and `-T file` were refused or dropped. An
+  OpenAPI operation that takes a picture, a PDF or bytes arrives switched
+  to File. **Copy curl**, **Copy fetch** and the `.http` export write it.
+
+### Changed
+
+- A `.nmoxapi.json` with a whole-file body is marked version 5, and
+  earlier releases open it read-only. One without is written as before.
+- **The Variables window says which secrets have no value on this
+  machine.** A teammate's `.nmoxapi.json` brings their names and never
+  their values, and the window drew the same dots for both.
+
+### Fixed
+
+- A form's file that changed while it was being sent was cut at the size it
+  had, and the answer read as a success. The send now stops before the last
+  bytes go and says which file changed.
+- `curl --json @file` was imported as a request that sends the text
+  `@file`.
+
+### Documentation
+
+- The user guide's other fourteen languages know Run Collection, forms,
+  whole files, kept values and the Session tab.
+- The pictures of API Studio and DB Studio in the README, the guide and
+  the tour were from July. They show the current windows now.
+
 ## [3.20.0] - 2026-12-25
 
 **Log in once.** Every request in API Studio was a stranger to the one
@@ -27835,6 +27876,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.21.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.20.0...v3.21.0
 [3.20.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.17.0...v3.18.0

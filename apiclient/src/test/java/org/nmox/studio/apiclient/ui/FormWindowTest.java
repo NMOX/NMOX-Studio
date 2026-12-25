@@ -333,4 +333,63 @@ class FormWindowTest {
             assertThat(asked).isEmpty();
         }
     }
+
+    @Test
+    @DisplayName("File on the Body tab: chosen, asked about once, sent as it is, kept in the file, and neither the text nor the form is lost")
+    void theWholeBody() throws Exception {
+        File chosen = Files.writeString(project.toPath().resolve("b.png"), "PICTURE {{base}}").toFile();
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            Request r0 = upload("up", "a.png");
+            r0.sendsForm = false;
+            r0.body = "TEXT";
+            ApiClientTopComponent window = open(f, r0, upload("two", "a.png"));
+            FormPanel panel = (FormPanel) SecretWindowFixture.field(window, "formPanel");
+            panel.chooser = () -> chosen;
+            edt(() -> {
+                panel.kind.setSelectedIndex(2);
+                assertThat(panel.path.isShowing() || panel.path.getParent().isVisible()).isTrue();
+                assertThat(panel.choose.isVisible()).isTrue();
+            });
+            send(f, window);
+            assertThat(SecretWindowFixture.strip(window)).contains("the body is a file, and none is chosen");
+            assertThat(asked).isEmpty();
+            edt(() -> {
+                panel.choose.doClick();
+                Request r = first(window);
+                assertThat(panel.path.getText()).isEqualTo("b.png");
+                assertThat(r.bodyFile.value).isEqualTo("b.png");
+                assertThat(r.form).as("the form's rows are not the file's").hasSize(2);
+                assertThat(r.body).isEqualTo("TEXT");
+            });
+            send(f, window);
+            assertThat(asked).singleElement().satisfies(q -> assertThat(q.files()).singleElement()
+                    .satisfies(one -> assertThat(one.name()).isEqualTo("up")));
+            assertThat(f.stored).singleElement().asString().endsWith("PICTURE {{base}}");
+            send(f, window);
+            assertThat(asked).hasSize(1);
+            edt(() -> {
+                Request r = first(window);
+                window.showInTree(SecretWindowFixture.workspace(window).collections.get(0).requests.get(1));
+                assertThat(panel.kind.getSelectedIndex()).isEqualTo(1);
+                assertThat(panel.path.getText()).isEmpty();
+                window.showInTree(r);
+                assertThat(panel.kind.getSelectedIndex()).isEqualTo(2);
+                assertThat(panel.path.getText()).isEqualTo("b.png");
+                assertThat(SecretWindowFixture.workspace(window).collections.get(0).requests.get(1).bodyFile.value)
+                        .as("looking at a request changes neither").isEmpty();
+                panel.chooser = () -> null;
+                panel.choose.doClick();
+                assertThat(r.bodyFile.value).isEqualTo("b.png");
+                panel.kind.setSelectedIndex(0);
+                assertThat(r.sendsText()).isTrue();
+                panel.kind.setSelectedIndex(1);
+                assertThat(r.sendsForm).isTrue();
+                assertThat(r.sendsFile).isFalse();
+                panel.kind.setSelectedIndex(2);
+            });
+            edt(() -> SecretWindowFixture.call(window, "save"));
+            f.await("the file names it", () -> Files.readString(new File(project, WorkspaceIO.FILENAME).toPath(),
+                    StandardCharsets.UTF_8).contains("\"bodyFile\": \"b.png\""));
+        }
+    }
 }

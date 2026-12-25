@@ -134,6 +134,10 @@ public final class OpenApiCodec {
         return new Imported(title, requests, variables, notes);
     }
 
+    /** Types whose body is a file and never a text somebody types. */
+    private static final java.util.regex.Pattern ONE_FILE =
+            java.util.regex.Pattern.compile("(?i)(image|audio|video)/.+|application/(octet-stream|pdf|zip|gzip)");
+
     private static ApiModel.Request request(String path, String method,
             JSONObject op, JSONObject pathItem, List<String> notes) {
         ApiModel.Request r = new ApiModel.Request();
@@ -163,6 +167,14 @@ public final class OpenApiCodec {
                     notes.add(Bundle.OpenApiCodec_schemaNoExample(r.method, path));
                 }
                 r.headers.add(new Pair("Content-Type", "application/json"));
+            } else if (content != null && content.keySet().stream().anyMatch(ONE_FILE.asMatchPredicate())) {
+                List<String> types = content.keySet().stream().filter(ONE_FILE.asMatchPredicate()).toList();
+                FormBody.useFile(r, ""); // which file is the person's to say, and Send asks for it
+                if (types.size() == 1 && !types.get(0).contains("*")) {
+                    r.headers.add(new Pair("Content-Type", types.get(0))); // of several, the file's name decides
+                }
+                content.keySet().stream().filter(ONE_FILE.asMatchPredicate().negate()).sorted().findFirst()
+                        .ifPresent(other -> notes.add(Bundle.OpenApiCodec_contentTypeNotImported(r.method, path, other)));
             } else if (content != null && !content.keySet().isEmpty()) {
                 notes.add(Bundle.OpenApiCodec_contentTypeNotImported(r.method, path,
                         content.keySet().iterator().next()));

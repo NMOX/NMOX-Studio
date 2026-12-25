@@ -368,4 +368,38 @@ class VariablesPanelTest {
         assertThat(plan.secrets()).isEmpty();
         assertThat(plan.ops()).containsExactly(Op.delete("token"));
     }
+
+    @Test
+    @DisplayName("a secret with no value on this machine says so in place of the dots, until one is typed; showing the values and an open edit are left alone")
+    void noValueHere() throws Exception {
+        Fixture f = new Fixture();
+        f.onEdt(() -> {
+            VariablesTableModel m = f.model();
+            int token = f.rowOf("token");
+            int plain = f.rowOf("api_key");
+            assertThat(m.getValueAt(token, VariablesTableModel.VALUE)).as("before it is known").isEqualTo(VariablesTableModel.MASK);
+            JTable table = f.panel.table();
+            table.setRowSelectionInterval(plain, plain);
+            table.editCellAt(plain, VariablesTableModel.VALUE);
+            ((JTextComponent) table.getEditorComponent()).setText("half-typ");
+            m.noValue(java.util.Set.of("token", "api_key"));
+            assertThat(table.isEditing()).as("the answer arrives while somebody types").isTrue();
+            assertThat(table.getSelectedRow()).isEqualTo(plain);
+            table.getCellEditor().cancelCellEditing();
+            assertThat(m.getValueAt(token, VariablesTableModel.VALUE)).isEqualTo("Not set on this machine");
+            assertThat(m.getValueAt(plain, VariablesTableModel.VALUE)).isEqualTo("plain-k");
+            table.editCellAt(token, VariablesTableModel.VALUE);
+            assertThat(((JPasswordField) table.getEditorComponent()).getPassword()).as("the words are not a value").isEmpty();
+            table.getCellEditor().stopCellEditing();
+            assertThat(m.row(token).value).isNull();
+            m.setValueAt("renamed", token, VariablesTableModel.NAME);
+            assertThat(m.getValueAt(token, VariablesTableModel.VALUE)).isEqualTo("Not set on this machine");
+            m.reveal(Map.of());
+            assertThat(m.getValueAt(token, VariablesTableModel.VALUE)).as("shown, there is nothing to edit but nothing").isEqualTo("");
+            m.mask();
+            m.setValueAt(VALUE, token, VariablesTableModel.VALUE);
+            assertThat(m.getValueAt(token, VariablesTableModel.VALUE)).isEqualTo(VariablesTableModel.MASK);
+        });
+        assertThat(f.reads).isEmpty();
+    }
 }

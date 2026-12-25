@@ -107,4 +107,25 @@ class OpenApiCodecTest {
         assertThatThrownBy(() -> OpenApiCodec.parse("{nope"))
                 .hasMessageContaining("Not valid JSON");
     }
+
+    @Test
+    @DisplayName("an operation that takes a picture or bytes arrives as a file still to be chosen; a text we cannot write is a note")
+    void fileBodies() {
+        for (String type : new String[] {"image/png", "image/*", "application/octet-stream", "application/pdf"}) {
+            var got = OpenApiCodec.parse("{\"openapi\":\"3.1.0\",\"paths\":{\"/x\":{\"put\":{\"requestBody\":{\"content\":{\"" + type
+                    + "\":{}}}}}}}");
+            assertThat(got.requests().get(0).sendsBodyFile()).as(type).isTrue();
+            assertThat(got.requests().get(0).headers).as(type).hasSize(type.contains("*") ? 0 : 1);
+            assertThat(got.notes()).as(type).noneMatch(n -> n.contains("not imported"));
+        }
+        var got = OpenApiCodec.parse("{\"openapi\":\"3.1.0\",\"paths\":{\"/x\":{\"put\":{\"requestBody\":{\"content\":{"
+                + "\"text/csv\":{}}}}}}}");
+        assertThat(got.requests().get(0).sendsFile).isFalse();
+        assertThat(got.notes()).anyMatch(n -> n.contains("text/csv"));
+        got = OpenApiCodec.parse("{\"openapi\":\"3.1.0\",\"paths\":{\"/x\":{\"put\":{\"requestBody\":{\"content\":{"
+                + "\"image/png\":{},\"image/jpeg\":{},\"multipart/form-data\":{}}}}}}}");
+        assertThat(got.requests().get(0).sendsFile).isTrue();
+        assertThat(got.requests().get(0).headers).as("the file chosen says which of them it is").isEmpty();
+        assertThat(got.notes()).anyMatch(n -> n.contains("multipart/form-data"));
+    }
 }

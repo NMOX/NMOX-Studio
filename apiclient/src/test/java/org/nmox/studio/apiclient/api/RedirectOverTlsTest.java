@@ -291,6 +291,14 @@ class RedirectOverTlsTest {
     void aFileIsNotUpgraded(@TempDir Path dir) throws Exception {
         Files.writeString(dir.resolve("a.png"), "FILE-CONTENT-77");
         for (int status : new int[] {307, 308, 301}) {
+            tlsHeard.clear();
+            Request whole = new Request();
+            whole.method = "PUT";
+            whole.url = http() + "/up/" + status + "/same";
+            FormBody.useFile(whole, "a.png");
+            assertThat(FormFiles.attach(whole, dir.toFile(), FormFiles.find(whole, dir.toFile()).files())).isNull();
+            assertThat(client().exchange(whole, NONE, null).stop()).as("%d, the whole body", status).isEqualTo(Stop.BODY);
+            assertThat(tlsHeard).isEmpty();
             for (boolean file : new boolean[] {true, false}) {
                 tlsHeard.clear();
                 Request r = new Request();

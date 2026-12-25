@@ -125,10 +125,10 @@ class CurlCodecEdgesTest {
     // ---- refusals ----
 
     @Test
-    @DisplayName("-T uploads, malformed headers, and a dangling flag are refused by name")
+    @DisplayName("an upload of standard input, malformed headers, and a dangling flag are refused by name")
     void refusals() {
-        assertThatThrownBy(() -> CurlCodec.parse("curl -T file.bin https://a.example.com"))
-                .hasMessageContaining("File uploads (-T)");
+        assertThatThrownBy(() -> CurlCodec.parse("curl -T - https://a.example.com"))
+                .hasMessageContaining("standard input");
         assertThatThrownBy(() -> CurlCodec.parse("curl -H 'NoColonHere' https://a.example.com"))
                 .hasMessageContaining("Malformed header");
         assertThatThrownBy(() -> CurlCodec.parse("curl https://a.example.com -X"))
