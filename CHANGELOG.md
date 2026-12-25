@@ -40,6 +40,9 @@ Maven took settings from there that can run code.
   everything after it in the question. Such characters are now shown as a
   mark. Long paths are broken over lines, and long questions scroll.
 - In Hebrew and Arabic, the trust question drew `/Users` as `Users/`.
+- **Signing in with OAuth 2** lost the answer when the browser closed the
+  connection before the "you are signed in" page could be sent (since
+  3.22.0). The sign-in then waited until it ran out of time.
 
 ## [3.22.0] - 2026-12-25
 
