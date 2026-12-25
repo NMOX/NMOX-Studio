@@ -180,6 +180,12 @@ public final class SecretVariables {
             }
         }
         texts.add(request.body);
+        for (org.nmox.studio.apiclient.model.ApiModel.Part p : request.form) {
+            texts.add(p.name);
+            if (!p.file) {
+                texts.add(p.value); // a file's path is never filled in
+            }
+        }
         if (request.authType != AuthType.NONE) {
             texts.add(request.authToken);
         }
@@ -223,7 +229,16 @@ public final class SecretVariables {
                 put(out, secrets, h.value, SecretLedger.Place.CREDENTIAL);
             }
         }
-        if (ApiClient.sendsBody(request.method) && request.body != null && !request.body.isBlank()) {
+        if (ApiClient.sendsBody(request.method) && request.sendsForm) {
+            for (org.nmox.studio.apiclient.model.ApiModel.Part p : request.form) {
+                if (FormBody.sent(p)) {
+                    put(out, secrets, p.name, SecretLedger.Place.BODY);
+                    if (!p.file) {
+                        put(out, secrets, p.value, SecretLedger.Place.BODY);
+                    }
+                }
+            }
+        } else if (ApiClient.sendsBody(request.method) && request.body != null && !request.body.isBlank()) {
             put(out, secrets, request.body, SecretLedger.Place.BODY);
         }
         if (request.authType == AuthType.BEARER || request.authType == AuthType.BASIC) {

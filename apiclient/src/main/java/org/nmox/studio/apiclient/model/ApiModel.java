@@ -56,6 +56,45 @@ public final class ApiModel {
         }
     }
 
+    /**
+     * One row of a form body ({@code multipart/form-data}): a text, or a
+     * file named by its path. The path is as somebody typed or chose it,
+     * from the workspace's folder when the file is inside it.
+     */
+    public static final class Part {
+
+        public String name = "";
+        /** The text, or the file's path. */
+        public String value = "";
+        public boolean enabled = true;
+        public boolean file;
+        /** The part's own content type, or "" for the usual one. */
+        public String type = "";
+        /**
+         * In-memory only, for the length of one send: the file itself, once
+         * the person agreed to where it goes ({@code FormFiles}). Never
+         * written, never copied, and without it the row is not sent.
+         */
+        public java.nio.file.Path onDisk;
+
+        public Part() {
+        }
+
+        public Part(String name, String value, boolean file) {
+            this.name = name;
+            this.value = value;
+            this.file = file;
+        }
+
+        /** The row, without the file it stood for in a send. */
+        public Part copy() {
+            Part copy = new Part(name, value, file);
+            copy.enabled = enabled;
+            copy.type = type;
+            return copy;
+        }
+    }
+
     /** A saved request: everything needed to fire it and judge the result. */
     public static final class Request {
 
@@ -74,6 +113,9 @@ public final class ApiModel {
         public final List<Pair> params = new ArrayList<>();
         public final List<Pair> headers = new ArrayList<>();
         public String body = "";
+        /** The rows of the form, sent instead of {@link #body} when {@link #sendsForm}. Neither is lost to the other. */
+        public final List<Part> form = new ArrayList<>();
+        public boolean sendsForm;
         public AuthType authType = AuthType.NONE;
         /** In-memory only — the real secret lives in the OS keychain via
          *  {@code ApiSecrets}, keyed by {@link #id}. Never written to disk. */
@@ -111,6 +153,10 @@ public final class ApiModel {
                 copy.headers.add(q);
             }
             copy.body = src.body;
+            for (Part p : src.form) {
+                copy.form.add(p.copy());
+            }
+            copy.sendsForm = src.sendsForm;
             copy.authType = src.authType;
             copy.foreignAuthType = src.foreignAuthType;
             copy.authToken = src.authToken;
@@ -201,6 +247,8 @@ public final class ApiModel {
          * {@code "secrets"}). The window writes the file back once, so an
          * older release binds it read-only instead of dropping the names,
          * and the id this load minted is the one the next load reads.
+         * A file with a form that does not say version 3 is written back
+         * for the same reason.
          */
         public boolean rewriteSecrets;
 

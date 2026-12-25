@@ -13,6 +13,7 @@ import org.nmox.studio.apiclient.model.ApiModel.AuthType;
 import org.nmox.studio.apiclient.model.ApiModel.Collection;
 import org.nmox.studio.apiclient.model.ApiModel.Environment;
 import org.nmox.studio.apiclient.model.ApiModel.Pair;
+import org.nmox.studio.apiclient.model.ApiModel.Part;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
 import org.nmox.studio.apiclient.model.SendHistory;
@@ -47,7 +48,10 @@ public final class WorkspaceIO {
      * everyone who shares the file — a teammate's request descriptions and
      * retry counts, gone on a Send.
      */
-    public static final int FORMAT_VERSION = 2;
+    public static final int FORMAT_VERSION = 3;
+
+    /** What a workspace with a secret variable and no form is written as. */
+    static final int SECRETS_VERSION = 2;
 
     /**
      * The version a workspace with no secret variable is written as: the
@@ -57,18 +61,33 @@ public final class WorkspaceIO {
      * a file that HAS a secret variable says 2 and an older release binds
      * it read-only. A file without one stays byte for byte what it was, so
      * a team does not have to upgrade together for a feature it is not
-     * using.
+     * using. Version 3 added a request's form, and a file with one says so
+     * for the same reason.
      */
     public static final int PLAIN_VERSION = 1;
 
     /** The version this workspace must be written as: the lowest that loses nothing. */
     static int versionFor(Workspace w) {
+        if (hasForm(w)) {
+            return FORMAT_VERSION;
+        }
         for (Environment e : w.environments) {
             if (!e.secrets.isEmpty()) {
-                return FORMAT_VERSION;
+                return SECRETS_VERSION;
             }
         }
         return PLAIN_VERSION;
+    }
+
+    private static boolean hasForm(Workspace w) {
+        for (Collection c : w.collections) {
+            for (Request r : c.requests) {
+                if (r.sendsForm || !r.form.isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static final java.util.logging.Logger LOG =
@@ -199,6 +218,7 @@ public final class WorkspaceIO {
             hj.put("method", e.method);
             hj.put("url", e.url);
             hj.put("body", e.body);
+            putForm(hj, e.form, e.sendsForm);
             hj.put("authType", e.authType.name());
             hj.put("params", pairsJson(e.params));
             hj.put("headers", pairsJson(e.headers));
@@ -216,6 +236,7 @@ public final class WorkspaceIO {
         rj.put("method", r.method);
         rj.put("url", r.url);
         rj.put("body", r.body);
+        putForm(rj, r.form, r.sendsForm);
         rj.put("authType", r.authType.name());
         // authToken is DELIBERATELY not serialized (v1.97.0): the secret
         // lives in the OS keychain via ApiSecrets, keyed by r.id. The
@@ -228,6 +249,39 @@ public final class WorkspaceIO {
         }
         rj.put("tests", tests);
         return rj;
+    }
+
+    /** The form's rows, only where there are any: a request without one reads as it always did. */
+    private static void putForm(JSONObject into, List<Part> form, boolean sendsForm) {
+        if (form.isEmpty() && !sendsForm) {
+            return;
+        }
+        JSONArray rows = new JSONArray();
+        for (Part p : form) {
+            JSONObject row = new JSONObject().put("name", p.name == null ? "" : p.name)
+                    .put("value", p.value == null ? "" : p.value)
+                    .put("enabled", p.enabled).put("file", p.file);
+            if (p.type != null && !p.type.isBlank()) {
+                row.put("type", p.type);
+            }
+            rows.put(row);
+        }
+        into.put("form", rows).put("sendsForm", sendsForm);
+    }
+
+    /** What is not a row of a form is skipped: a merge or a hand can leave the field in any shape. */
+    private static boolean readForm(JSONObject from, List<Part> into) {
+        JSONArray rows = from.optJSONArray("form");
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row != null) {
+                Part p = new Part(row.optString("name", ""), row.optString("value", ""), row.optBoolean("file", false));
+                p.enabled = row.optBoolean("enabled", true);
+                p.type = row.optString("type", "");
+                into.add(p);
+            }
+        }
+        return from.optBoolean("sendsForm", false);
     }
 
     private static JSONArray pairsJson(List<Pair> pairs) {
@@ -286,9 +340,12 @@ public final class WorkspaceIO {
         for (int i = 0; i < w.environments.size(); i++) {
             Environment e = w.environments.get(i);
             if (!e.secrets.isEmpty() && version <= FORMAT_VERSION
-                    && (version < FORMAT_VERSION || !e.id.equals(writtenIds.get(i)))) {
+                    && (version < SECRETS_VERSION || !e.id.equals(writtenIds.get(i)))) {
                 w.rewriteSecrets = true;
             }
+        }
+        if (version < FORMAT_VERSION && hasForm(w)) {
+            w.rewriteSecrets = true;
         }
         return w;
     }
@@ -361,6 +418,7 @@ public final class WorkspaceIO {
             e.method = hj.optString("method", "GET");
             e.url = hj.optString("url", "");
             e.body = hj.optString("body", "");
+            e.sendsForm = readForm(hj, e.form);
             try {
                 e.authType = AuthType.valueOf(hj.optString("authType", "NONE"));
             } catch (IllegalArgumentException ex) {
@@ -437,6 +495,7 @@ public final class WorkspaceIO {
         r.method = rj.optString("method", "GET");
         r.url = rj.optString("url", "");
         r.body = rj.optString("body", "");
+        r.sendsForm = readForm(rj, r.form);
         String authType = rj.optString("authType", "NONE");
         try {
             r.authType = AuthType.valueOf(authType);
