@@ -34,6 +34,19 @@ class LaunchRefusalTest {
     }
 
     @Test
+    @DisplayName("a server npm installed in the project: this system's program of the two npm writes, and none where there is none")
+    void theProjectsOwnServer(@TempDir File bin) throws Exception {
+        assertThat(LanguageServers.inBin(bin, "ngserver")).isNull();
+        File script = new File(bin, "ngserver");
+        Files.writeString(script.toPath(), "#!/bin/sh\n");
+        assertThat(script.setExecutable(true)).isTrue();
+        assertThat(LanguageServers.inBin(bin, "ngserver")).isEqualTo(NAMED ? null : script);
+        File shim = new File(bin, "ngserver.cmd");
+        Files.writeString(shim.toPath(), "@echo off\r\n");
+        assertThat(LanguageServers.inBin(bin, "ngserver")).isEqualTo(NAMED ? shim : script);
+    }
+
+    @Test
     @DisplayName("an absolute path that does not exist is refused")
     void absoluteMissingRefused(@TempDir File dir) {
         String ghost = new File(dir, "no-such-server").getAbsolutePath();
