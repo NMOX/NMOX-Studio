@@ -199,8 +199,13 @@ public final class InsomniaCodec {
                 }
                 FormBody.use(r, form);
             } else {
-                r.body = templates(body.optString("text", ""));
-                if (!mime.isBlank() && !r.body.isBlank() && r.headers.stream()
+                String file = body.isNull("fileName") ? "" : body.optString("fileName", "");
+                if (file.isBlank()) {
+                    r.body = templates(body.optString("text", ""));
+                } else {
+                    FormBody.useFile(r, file);
+                }
+                if (!mime.isBlank() && (r.sendsFile || !r.body.isBlank()) && r.headers.stream()
                         .noneMatch(h -> "Content-Type".equalsIgnoreCase(h.name))) {
                     r.headers.add(new Pair("Content-Type", mime));
                 }

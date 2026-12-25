@@ -384,4 +384,155 @@ class FormBodyTest {
         same(i, off, new Part("f", "/a", true));
         assertThat(i.headers).isEmpty();
     }
+
+    // ---- the whole body is one file ----
+
+    private Request whole(String path, String method, Path onDisk) {
+        Request r = form(path, new Part("t", "not sent", false));
+        r.method = method;
+        FormBody.useFile(r, "pics/" + onDisk.getFileName());
+        r.bodyFile = file("", r.bodyFile.value, onDisk);
+        r.body = "{\"not\":\"sent\"}";
+        return r;
+    }
+
+    @Test
+    @DisplayName("one file as the body arrives byte for byte with nothing round it, typed by its name or by the request's own row")
+    void oneFile(@TempDir Path dir) throws Exception {
+        byte[] bytes = new byte[300_000];
+        new java.util.Random(7).nextBytes(bytes);
+        Request r = whole("/up", "PUT", Files.write(dir.resolve("photo.png"), bytes));
+        assertThat(ApiClient.build(r, Map.of()).timeout()).contains(ApiClient.UPLOAD);
+        assertThat(new ApiClient().send(r, Map.of()).status()).isEqualTo(204);
+        assertThat(seen.get(0).method()).isEqualTo("PUT");
+        assertThat(seen.get(0).type()).isEqualTo("image/png");
+        assertThat(seen.get(0).body()).isEqualTo(bytes);
+        r.headers.add(new Pair("content-type", "image/x-own"));
+        new ApiClient().send(r, Map.of());
+        assertThat(seen.get(1).type()).isEqualTo("image/x-own");
+
+        new ApiClient().send(whole("/up", "POST", Files.writeString(dir.resolve("a.unheard-of"), "{\"a\":\"{{v}}\"}")), Map.of("v", "x"));
+        assertThat(seen.get(2).type()).isEqualTo("application/octet-stream");
+        assertThat(seen.get(2).text()).as("a file goes as it is").isEqualTo("{\"a\":\"{{v}}\"}");
+        new ApiClient().send(whole("/up", "POST", Files.writeString(dir.resolve("empty.txt"), "")), Map.of());
+        assertThat(seen.get(3).body()).isEmpty();
+        new ApiClient().send(whole("/up", "GET", dir.resolve("photo.png")), Map.of());
+        assertThat(seen.get(4).body()).isEmpty();
+        assertThat(seen.get(4).type()).isNull();
+    }
+
+    @Test
+    @DisplayName("one file nobody agreed to is not sent, nor is one that was not chosen; a copy does not carry it; another site never gets it")
+    void oneFileNotAgreed(@TempDir Path dir) throws Exception {
+        Path key = Files.writeString(dir.resolve("id_ed25519"), "PRIVATE");
+        Request agreed = whole("/to307", "POST", key);
+        Request copy = Request.snapshot(agreed);
+        assertThat(copy.bodyFile.onDisk).isNull();
+        assertThat(copy.bodyFile.value).isEqualTo("pics/id_ed25519");
+        assertThat(new ApiClient().send(copy, Map.of()).reached()).isFalse();
+        FormBody.useFile(copy, "");
+        assertThat(new ApiClient().send(copy, Map.of()).reached()).isFalse();
+        assertThat(seen).isEmpty();
+        assertThat(new ApiClient().send(agreed, Map.of()).status()).isEqualTo(204);
+        assertThat(seen).hasSize(2).allMatch(a -> a.text().equals("PRIVATE"));
+        assertThat(new ApiClient().send(whole("/to-other307", "POST", key), Map.of()).status()).isEqualTo(307);
+        assertThat(otherSeen).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a workspace with a file as a body is version 5 and comes back whole, and so does the history")
+    void oneFileInTheWorkspace(@TempDir Path dir) throws Exception {
+        Request r = whole("/up", "PUT", Files.writeString(dir.resolve("a.png"), "x"));
+        r.form.clear();
+        ApiModel.Workspace w = workspace(r);
+        w.history.add(org.nmox.studio.apiclient.model.SendHistory.of(1, r, 200, 5));
+        String json = WorkspaceIO.toJson(w);
+        assertThat(new org.json.JSONObject(json).getInt("version")).isEqualTo(5);
+        assertThat(json).doesNotContain(dir.toString());
+        Request back = WorkspaceIO.fromJson(json).collections.get(0).requests.get(0);
+        assertThat(back.sendsBodyFile()).isTrue();
+        assertThat(back.bodyFile.value).isEqualTo("pics/a.png");
+        assertThat(back.body).as("the text beside it is kept").isEqualTo(r.body);
+        ApiModel.Workspace mine = new ApiModel.Workspace();
+        WorkspaceIO.applyPersonal(mine, WorkspaceIO.personalJson(w));
+        Request again = org.nmox.studio.apiclient.model.SendHistory.restore(mine.history.get(0));
+        assertThat(again.sendsBodyFile()).isTrue();
+        assertThat(again.bodyFile.value).isEqualTo("pics/a.png");
+        r.sendsFile = false; // the choice went back to Text: the path is still somebody's
+        assertThat(new org.json.JSONObject(WorkspaceIO.toJson(w)).getInt("version")).isEqualTo(5);
+        r.bodyFile.value = "";
+        r.keeps.add(new ApiModel.Keep("t", "token", false));
+        json = WorkspaceIO.toJson(w);
+        assertThat(new org.json.JSONObject(json).getInt("version")).as("what 3.20 reads, 3.20 can still save").isEqualTo(4);
+        assertThat(json).doesNotContain("bodyFile").doesNotContain("sendsFile");
+        // a merge can leave both choices set: the form goes, and only its files are looked for
+        Request both = form("/up", new Part("t", "v", false));
+        both.sendsFile = true;
+        both.bodyFile.value = "nowhere";
+        assertThat(FormFiles.find(both, dir.toFile()).refusal()).isNull();
+        new ApiClient().send(both, Map.of());
+        assertThat(seen.get(0).text()).contains("name=\"t\"");
+    }
+
+    @Test
+    @DisplayName("curl's file bodies: -d, --data-binary, --json and -T each name the one file, and what a request cannot hold is refused")
+    void oneFileFromCurl() {
+        for (String flag : List.of("--data-binary", "-d", "--data", "--json")) {
+            var got = CurlCodec.parse("curl https://h/up " + flag + " '@a b.json'");
+            assertThat(got.request().sendsBodyFile()).as(flag).isTrue();
+            assertThat(got.request().bodyFile.value).as(flag).isEqualTo("a b.json");
+            assertThat(got.request().body).isEmpty();
+            assertThat(got.request().method).isEqualTo("POST");
+            assertThat(got.notes()).as(flag).hasSize(flag.startsWith("-d") || flag.equals("--data") ? 1 : 0);
+        }
+        assertThat(CurlCodec.parse("curl https://h/up --data-raw @a.json").request().body).isEqualTo("@a.json");
+        for (String[] t : new String[][] {{"https://h/dir/", "https://h/dir/a%20b.png"}, {"https://h", "https://h/a%20b.png"},
+            {"https://h/dir/?x=1", "https://h/dir/a%20b.png?x=1"}, {"https://h/dir/c.png?sig=a/", "https://h/dir/c.png?sig=a/"},
+            {"h.example", "h.example/a%20b.png"}, {"h.example/c", "h.example/c"}}) {
+            Request r = CurlCodec.parse("curl -T 'pics/a b.png' '" + t[0] + "'").request();
+            assertThat(r.method).isEqualTo("PUT");
+            assertThat(r.url).isEqualTo(t[1]);
+            assertThat(r.bodyFile.value).isEqualTo("pics/a b.png");
+        }
+        assertThat(CurlCodec.parse("curl -X POST -T a https://h/x").request().method).isEqualTo("POST");
+        for (String no : List.of("-d @a -d b=1", "-d @a -d @b", "-T a -d @b", "-T a -d b", "-G -d @a", "-F f=1 -T a",
+                "-d @-", "-T -", "-T .", "--json @", "--data-binary @-")) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> CurlCodec.parse("curl https://h/x " + no))
+                    .as(no).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't imported");
+        }
+    }
+
+    @Test
+    @DisplayName("one file copied as curl and as fetch, exported as .http and read back, and from Insomnia")
+    void oneFileToTheOthers(@TempDir Path dir) throws Exception {
+        Request r = whole("/up", "PUT", Files.writeString(dir.resolve("it's a.png"), "x"));
+        r.form.clear();
+        String curl = CurlCodec.render(FormFiles.absolute(r, dir.toFile()), Map.of());
+        assertThat(curl).contains("-H 'Content-Type: image/png'").doesNotContain("not").doesNotContain("--data ");
+        Request back = CurlCodec.parse(curl).request();
+        assertThat(Path.of(back.bodyFile.value)).isEqualTo(dir.toAbsolutePath().normalize().resolve("pics/it's a.png"));
+        assertThat(back.method).isEqualTo("PUT");
+        assertThat(FetchCodec.render(r, Map.of())).contains("  body: fileInput.files[0], // it's a.png\n").doesNotContain("sent");
+        r.headers.add(new Pair("Content-Type", "image/x-own"));
+        assertThat(CurlCodec.render(r, Map.of())).contains("image/x-own").doesNotContain("image/png");
+        ApiModel.Collection c = workspace(r).collections.get(0);
+        String http = HttpFileCodec.render(c);
+        assertThat(http).endsWith("\n\n< pics/it's a.png\n");
+        assertThat(HttpFileCodec.parse(http).requests().get(0).bodyFile.value).isEqualTo("pics/it's a.png");
+        for (String cannot : List.of("a\nb", " a", "a ")) {
+            r.bodyFile.value = cannot;
+            assertThat(HttpFileCodec.render(c)).as(cannot).contains("# Body not exported").doesNotContain("\n< ");
+        }
+        r.method = "GET";
+        r.headers.clear();
+        assertThat(CurlCodec.render(r, Map.of())).as("a GET sends no file").doesNotContain("--data").doesNotContain("Content-Type");
+        assertThat(FetchCodec.render(r, Map.of())).doesNotContain("body");
+
+        Request i = InsomniaCodec.parse("{\"_type\":\"export\",\"__export_format\":4,\"resources\":[{\"_type\":\"request\",\"_id\":\"r\","
+                + "\"name\":\"R\",\"method\":\"POST\",\"url\":\"https://x/u\",\"headers\":[],\"body\":"
+                + "{\"mimeType\":\"application/octet-stream\",\"fileName\":\"/a.png\"}}]}").requests().get(0);
+        assertThat(i.sendsBodyFile()).isTrue();
+        assertThat(i.bodyFile.value).isEqualTo("/a.png");
+        assertThat(i.headers).singleElement().satisfies(h -> assertThat(h.value).isEqualTo("application/octet-stream"));
+    }
 }

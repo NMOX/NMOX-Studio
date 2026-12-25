@@ -231,4 +231,32 @@ class FormFilesTest {
         assertThat(FormFiles.written(new File(dir, "~/k.txt"), dir)).isEqualTo("./~/k.txt");
         assertThat(FormFiles.path("./~/k.txt", dir).normalize()).isEqualTo(new File(dir, "~/k.txt").toPath());
     }
+
+    @Test
+    @DisplayName("a file that is the whole body goes by the request's name: found, asked about, refused and swapped like a row's")
+    void wholeBody() throws Exception {
+        Files.writeString(dir.toPath().resolve("a.png"), "x");
+        Request r = new Request();
+        r.name = "Avatar";
+        r.method = "PUT";
+        FormBody.useFile(r, "a.png");
+        List<FormFiles.One> files = FormFiles.find(r, dir).files();
+        assertThat(FormFiles.question(new FormFiles.Ask(SHOP, files))).contains("\"Avatar\": " + files.get(0).real());
+        assertThat(FormFiles.unasked(dir, files, SHOP)).hasSize(1);
+        FormFiles.allow(dir, found("a.png"), SHOP);
+        assertThat(FormFiles.unasked(dir, files, SHOP)).as("the same file to the same address, however it goes").isEmpty();
+        assertThat(FormFiles.attach(r, dir, files)).isNull();
+        assertThat(r.bodyFile.onDisk).isEqualTo(files.get(0).real());
+        r.bodyFile.value = "b.png";
+        assertThat(FormFiles.find(r, dir).refusal())
+                .isEqualTo("Not sent — the file for \"Avatar\" is not on this machine: b.png");
+        Files.writeString(dir.toPath().resolve("b.png"), "x");
+        assertThat(FormFiles.attach(r, dir, files)).contains("leads to another file than a moment ago");
+        r.bodyFile.value = " ";
+        assertThat(FormFiles.find(r, dir).refusal())
+                .isEqualTo("Not sent — the body is a file, and none is chosen. Choose one on the Body tab.");
+        r.method = "GET";
+        assertThat(FormFiles.find(r, dir).refusal()).isNull();
+        assertThat(FormFiles.find(r, dir).files()).isEmpty();
+    }
 }

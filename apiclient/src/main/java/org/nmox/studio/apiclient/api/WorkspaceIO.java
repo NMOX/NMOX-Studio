@@ -49,7 +49,10 @@ public final class WorkspaceIO {
      * everyone who shares the file — a teammate's request descriptions and
      * retry counts, gone on a Send.
      */
-    public static final int FORMAT_VERSION = 4;
+    public static final int FORMAT_VERSION = 5;
+
+    /** What a workspace with a request that keeps a value, and none whose body is a file, is written as. */
+    static final int KEEPS_VERSION = 4;
 
     /** What a workspace with a form, and no request that keeps a value, is written as. */
     static final int FORMS_VERSION = 3;
@@ -65,15 +68,19 @@ public final class WorkspaceIO {
      * a file that HAS a secret variable says 2 and an older release binds
      * it read-only. A file without one stays byte for byte what it was, so
      * a team does not have to upgrade together for a feature it is not
-     * using. Version 3 added a request's form and version 4 the values a
-     * request keeps, and a file with one says so for the same reason.
+     * using. Version 3 added a request's form, version 4 the values a
+     * request keeps and version 5 a body that is one file, and a file with
+     * one says so for the same reason.
      */
     public static final int PLAIN_VERSION = 1;
 
     /** The version this workspace must be written as: the lowest that loses nothing. */
     static int versionFor(Workspace w) {
-        if (anyRequest(w, r -> !r.keeps.isEmpty())) {
+        if (anyRequest(w, r -> r.sendsFile || !blank(r.bodyFile.value))) {
             return FORMAT_VERSION;
+        }
+        if (anyRequest(w, r -> !r.keeps.isEmpty())) {
+            return KEEPS_VERSION;
         }
         if (hasForm(w)) {
             return FORMS_VERSION;
@@ -84,6 +91,10 @@ public final class WorkspaceIO {
             }
         }
         return PLAIN_VERSION;
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
     }
 
     private static boolean hasForm(Workspace w) {
@@ -223,6 +234,7 @@ public final class WorkspaceIO {
             hj.put("url", e.url);
             hj.put("body", e.body);
             putForm(hj, e.form, e.sendsForm);
+            putFile(hj, e.bodyFile, e.sendsFile);
             hj.put("authType", e.authType.name());
             hj.put("params", pairsJson(e.params));
             hj.put("headers", pairsJson(e.headers));
@@ -249,6 +261,7 @@ public final class WorkspaceIO {
         rj.put("url", r.url);
         rj.put("body", r.body);
         putForm(rj, r.form, r.sendsForm);
+        putFile(rj, r.bodyFile, r.sendsFile);
         rj.put("authType", r.authType.name());
         // authToken is DELIBERATELY not serialized (v1.97.0): the secret
         // lives in the OS keychain via ApiSecrets, keyed by r.id. The
@@ -287,6 +300,13 @@ public final class WorkspaceIO {
             rows.put(row);
         }
         into.put("form", rows).put("sendsForm", sendsForm);
+    }
+
+    /** The path of the file that is the body, only where there is one. */
+    private static void putFile(JSONObject into, Part file, boolean sendsFile) {
+        if (sendsFile || !blank(file.value)) {
+            into.put("bodyFile", file.value == null ? "" : file.value).put("sendsFile", sendsFile);
+        }
     }
 
     /** What is not a row of a form is skipped: a merge or a hand can leave the field in any shape. */
@@ -439,6 +459,8 @@ public final class WorkspaceIO {
             e.url = hj.optString("url", "");
             e.body = hj.optString("body", "");
             e.sendsForm = readForm(hj, e.form);
+            e.bodyFile.value = hj.optString("bodyFile", "");
+            e.sendsFile = hj.optBoolean("sendsFile", false);
             try {
                 e.authType = AuthType.valueOf(hj.optString("authType", "NONE"));
             } catch (IllegalArgumentException ex) {
@@ -516,6 +538,8 @@ public final class WorkspaceIO {
         r.url = rj.optString("url", "");
         r.body = rj.optString("body", "");
         r.sendsForm = readForm(rj, r.form);
+        r.bodyFile.value = rj.optString("bodyFile", "");
+        r.sendsFile = rj.optBoolean("sendsFile", false);
         String authType = rj.optString("authType", "NONE");
         try {
             r.authType = AuthType.valueOf(authType);

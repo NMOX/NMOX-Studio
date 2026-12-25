@@ -211,6 +211,14 @@ class SecretPlacesFollowTheWireTest {
         text.sendsForm = false;
         text.body = "x";
         holds("the form a text body is sent instead of", text, EnumSet.noneOf(Place.class), false);
+        Request whole = request("POST", r -> {
+            r.sendsFile = true;
+            r.bodyFile = new Part("", "{{k}}/a.txt", true);
+            r.bodyFile.onDisk = file;
+            r.body = "{{k}}";
+            r.form.add(new Part("n", "{{k}}", false));
+        });
+        holds("one file, and the text and the form it is sent instead of", whole, EnumSet.noneOf(Place.class), false);
         java.nio.file.Files.delete(file);
     }
 

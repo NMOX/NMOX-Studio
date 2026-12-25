@@ -147,6 +147,10 @@ public final class ApiModel {
         /** The rows of the form, sent instead of {@link #body} when {@link #sendsForm}. Neither is lost to the other. */
         public final List<Part> form = new ArrayList<>();
         public boolean sendsForm;
+        /** The one file that is the whole body when {@link #sendsBodyFile}; its value is the path. */
+        public Part bodyFile = new Part("", "", true);
+        /** The Body tab's File choice. A form wins over it: a merge can leave both set. */
+        public boolean sendsFile;
         public AuthType authType = AuthType.NONE;
         /** In-memory only — the real secret lives in the OS keychain via
          *  {@code ApiSecrets}, keyed by {@link #id}. Never written to disk. */
@@ -161,6 +165,16 @@ public final class ApiModel {
         public String foreignAuthType;
         public final List<Assertion> tests = new ArrayList<>();
         public final List<Keep> keeps = new ArrayList<>();
+
+        /** True when the body is {@link #body}, and neither the form nor a file. */
+        public boolean sendsText() {
+            return !sendsForm && !sendsFile;
+        }
+
+        /** True when the body is the one file, whether or not one is chosen. */
+        public boolean sendsBodyFile() {
+            return sendsFile && !sendsForm;
+        }
 
         /**
          * A deep copy for the duplicate-and-tweak workflow: every field
@@ -189,6 +203,8 @@ public final class ApiModel {
                 copy.form.add(p.copy());
             }
             copy.sendsForm = src.sendsForm;
+            copy.bodyFile = src.bodyFile.copy();
+            copy.sendsFile = src.sendsFile;
             copy.authType = src.authType;
             copy.foreignAuthType = src.foreignAuthType;
             copy.authToken = src.authToken;

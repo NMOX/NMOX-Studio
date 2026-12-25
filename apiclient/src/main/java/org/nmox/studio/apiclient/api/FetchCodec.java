@@ -28,7 +28,8 @@ public final class FetchCodec {
         StringBuilder sb = new StringBuilder(rows ? form(r, vars) : "").append("const response = await fetch(");
         sb.append(js(ApiClient.appendParamsForCopy(
                 Variables.resolve(r.url, vars), r.params, vars)));
-        boolean bodied = !r.sendsForm && r.body != null && !r.body.isBlank();
+        boolean file = r.sendsBodyFile() && ApiClient.sendsBody(r.method);
+        boolean bodied = r.sendsText() && r.body != null && !r.body.isBlank();
         boolean hasHeaders = r.headers.stream()
                 .anyMatch(h -> copied(h, rows))
                 || (r.authType == AuthType.BEARER && !r.authToken.isBlank())
@@ -67,6 +68,9 @@ public final class FetchCodec {
         if (rows) {
             sb.append("  body: form,\n");
         }
+        if (file) {
+            sb.append("  body: fileInput.files[0], // ").append(comment(r.bodyFile.value)).append('\n');
+        }
         if (bodied) {
             sb.append("  body: ").append(js(Variables.resolve(r.body, vars)))
                     .append(",\n");
@@ -90,14 +94,18 @@ public final class FetchCodec {
             sb.append("form.append(").append(js(Variables.resolve(p.name, vars))).append(", ");
             String type = p.type == null ? "" : p.type.trim();
             if (p.file) {
-                sb.append("fileInput.files[0]); // ").append(FormBody.fileName(p.value)
-                        .replaceAll("[\\p{Cntrl}\\u2028\\u2029]", " ")).append('\n');
+                sb.append("fileInput.files[0]); // ").append(comment(p.value)).append('\n');
                 continue;
             }
             String text = js(Variables.resolve(p.value == null ? "" : p.value, vars));
             sb.append(type.isEmpty() ? text : "new Blob([" + text + "], { type: " + js(type) + " })").append(");\n");
         }
         return sb.append('\n').toString();
+    }
+
+    /** A file's name behind {@code //}: it cannot end the line. */
+    private static String comment(String path) {
+        return FormBody.fileName(path).replaceAll("[\\p{Cntrl}\\u2028\\u2029]", " ");
     }
 
     /** A JS double-quoted string literal, escapes complete. */

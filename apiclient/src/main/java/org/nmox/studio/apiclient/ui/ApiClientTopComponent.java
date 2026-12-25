@@ -4946,7 +4946,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** A one-liner document listener that runs a callback on any edit. */
-    private static final class SimpleDoc implements javax.swing.event.DocumentListener {
+    static final class SimpleDoc implements javax.swing.event.DocumentListener {
         private final Runnable onChange;
 
         SimpleDoc(Runnable onChange) {

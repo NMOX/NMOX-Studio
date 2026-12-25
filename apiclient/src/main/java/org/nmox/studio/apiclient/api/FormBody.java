@@ -19,11 +19,12 @@ import org.nmox.studio.apiclient.model.ApiModel.Part;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 
 /**
- * A request's form as {@code multipart/form-data} (RFC 7578): the encoding
- * a browser uses for a form with a file in it. Files are streamed from the
+ * A request's body when it is not a text: its form as
+ * {@code multipart/form-data} (RFC 7578), the encoding a browser uses for a
+ * form with a file in it, or one file and nothing round it. Files are streamed from the
  * disk, never held in memory.
  *
- * <p>A file part is written from {@link Part#onDisk} and from nothing else.
+ * <p>A file is written from {@link Part#onDisk} and from nothing else.
  * {@link FormFiles} sets it for one send, once the person has agreed to
  * where the file goes; a part that has none fails the send. The path in the
  * request is text that anybody who shares the workspace can write.
@@ -43,10 +44,12 @@ public final class FormBody {
         return request.sendsForm && request.form.stream().anyMatch(FormBody::sent);
     }
 
-    /** The file rows this request would send with {@code method}. */
+    /** The files this request would send with {@code method}: its form's, or the one that is its body. */
     static List<Part> files(Request request, String method) {
         List<Part> out = new ArrayList<>();
-        if (used(request) && ApiClient.sendsBody(method)) {
+        if (request.sendsBodyFile() && ApiClient.sendsBody(method)) {
+            out.add(request.bodyFile);
+        } else if (used(request) && ApiClient.sendsBody(method)) {
             for (Part part : request.form) {
                 if (sent(part) && part.file) {
                     out.add(part);
@@ -64,9 +67,32 @@ public final class FormBody {
         request.form.clear();
         request.form.addAll(form);
         request.sendsForm = true;
+        request.sendsFile = false;
         request.body = "";
         request.headers.removeIf(h -> h.name != null && h.name.trim().equalsIgnoreCase("Content-Type")
                 && isForm(h.value));
+    }
+
+    /** The request's body becomes the file at {@code path}. */
+    static void useFile(Request request, String path) {
+        request.bodyFile = new Part("", path, true);
+        request.sendsFile = true;
+        request.sendsForm = false;
+        request.body = "";
+    }
+
+    /** The body file's bytes and nothing round them. */
+    static HttpRequest.BodyPublisher whole(Request request) throws FileNotFoundException {
+        if (request.bodyFile.onDisk == null) {
+            throw new FileNotFoundException(request.bodyFile.value);
+        }
+        return file(request.bodyFile.onDisk, request.bodyFile.bytes);
+    }
+
+    /** The path a {@code .http} body names when it is {@code < path} and nothing else, or null. */
+    static String reference(String body) {
+        Matcher ref = REFERENCE.matcher(body);
+        return ref.matches() ? ref.group(1).stripTrailing() : null;
     }
 
     static boolean isForm(String contentType) {

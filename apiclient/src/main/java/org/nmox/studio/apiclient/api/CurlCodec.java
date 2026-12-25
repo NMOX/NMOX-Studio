@@ -26,6 +26,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
 @org.openide.util.NbBundle.Messages({
     "CurlCodec_dataUrlencodeVerbatim=--data-urlencode imported verbatim — curl would URL-encode it on send.",
     "CurlCodec_cookieFilesNotImported=Cookie files (-b {0}) aren''t imported — paste name=value pairs.",
+    "CurlCodec_dataFileAsItIs=curl leaves out a file''s line breaks with -d; here the file goes as it is.",
     "CurlCodec_ignoredTransportFlag=Ignored {0} (transport/output flag).",
     "CurlCodec_ignoredUnknownFlag=Ignored unknown flag {0}.",
     "CurlCodec_ignoredExtraArgument=Ignored extra argument ''{0}'' — URL already set.",
@@ -69,6 +70,8 @@ public final class CurlCodec {
         boolean explicitMethod = false;
         boolean asGet = false;
         boolean json = false;
+        List<String> dataFiles = new ArrayList<>();
+        String upload = null;
 
         for (int i = 1; i < tokens.size(); i++) {
             String t = tokens.get(i);
@@ -81,17 +84,25 @@ public final class CurlCodec {
                 case "-d", "--data", "--data-raw", "--data-binary", "--data-ascii" -> {
                     String v = need(tokens, ++i, t);
                     if (v.startsWith("@") && !"--data-raw".equals(t)) {
-                        throw new IllegalArgumentException(
-                                "File bodies (" + v + ") aren't imported — paste the payload itself.");
+                        dataFiles.add(dataFile(v.substring(1)));
+                        if (!"--data-binary".equals(t)) {
+                            notes.add(Bundle.CurlCodec_dataFileAsItIs());
+                        }
+                    } else {
+                        dataParts.add(v);
                     }
-                    dataParts.add(v);
                 }
                 case "--data-urlencode" -> {
                     dataParts.add(need(tokens, ++i, t));
                     notes.add(Bundle.CurlCodec_dataUrlencodeVerbatim());
                 }
                 case "--json" -> {
-                    dataParts.add(need(tokens, ++i, t));
+                    String v = need(tokens, ++i, t);
+                    if (v.startsWith("@")) {
+                        dataFiles.add(dataFile(v.substring(1)));
+                    } else {
+                        dataParts.add(v);
+                    }
                     json = true;
                 }
                 case "-u", "--user" -> {
@@ -123,8 +134,7 @@ public final class CurlCodec {
                     int eq = formName(v);
                     form.add(new ApiModel.Part(v.substring(0, eq), v.substring(eq + 1), false));
                 }
-                case "-T", "--upload-file" -> throw new IllegalArgumentException(
-                        "File uploads (-T) aren't imported — paste the payload itself.");
+                case "-T", "--upload-file" -> upload = dataFile(need(tokens, ++i, t));
                 case "--url" -> r.url = need(tokens, ++i, t);
                 default -> {
                     if (IGNORED_FLAGS.contains(t)) {
@@ -154,6 +164,16 @@ public final class CurlCodec {
             }
             FormBody.use(r, form);
         }
+        if (upload != null || !dataFiles.isEmpty()) {
+            if (asGet || !form.isEmpty() || !dataParts.isEmpty() || dataFiles.size() > (upload == null ? 1 : 0)) {
+                throw new IllegalArgumentException(
+                        "A file as the body, and more to send with it, isn't imported — a request here sends the one file.");
+            }
+            FormBody.useFile(r, upload == null ? dataFiles.get(0) : upload);
+            if (upload != null) {
+                r.url = uploadUrl(r.url, upload);
+            }
+        }
         String body = String.join("&", dataParts);
         if (asGet && !body.isEmpty()) {
             r.url = r.url + (r.url.contains("?") ? "&" : "?") + body;
@@ -169,7 +189,7 @@ public final class CurlCodec {
             }
         }
         if (!explicitMethod) {
-            r.method = r.body.isEmpty() && form.isEmpty() ? "GET" : "POST";
+            r.method = upload != null ? "PUT" : r.sendsFile || !r.body.isEmpty() || !form.isEmpty() ? "POST" : "GET";
         }
         // no method prefix: the collections tree renderer already shows
         // the method, so a prefixed name displayed as "POST POST host/…"
@@ -177,6 +197,29 @@ public final class CurlCodec {
         // a command line names nothing: this name is made, so it is kept short
         r.name = ImportedNames.made(r.url.replaceFirst("^https?://", ""));
         return new Imported(r, notes);
+    }
+
+    /** The path a flag names, or a refusal of what no path is: standard input, and -T's list of files. */
+    private static String dataFile(String path) {
+        if (path.isBlank() || path.equals("-") || path.equals(".")) {
+            throw new IllegalArgumentException(
+                    "A body read from standard input isn't imported — paste the payload itself.");
+        }
+        return path;
+    }
+
+    /** What curl does with {@code -T} and an address that ends in a slash, or names only a host: the file's name goes on its end. */
+    private static String uploadUrl(String url, String path) {
+        int query = url.indexOf('?');
+        String at = query < 0 ? url : url.substring(0, query);
+        String rest = query < 0 ? "" : url.substring(query);
+        boolean hostOnly = at.replaceFirst("^[A-Za-z][A-Za-z0-9+.-]*://", "").indexOf('/') < 0;
+        if (!hostOnly && !at.endsWith("/")) {
+            return url;
+        }
+        String name = java.net.URLEncoder.encode(FormBody.fileName(path), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        return at + (hostOnly ? "/" : "") + name + rest;
     }
 
     private static int formName(String field) {
@@ -345,9 +388,10 @@ public final class CurlCodec {
      */
     public static String render(ApiModel.Request r, Map<String, String> vars) {
         StringBuilder sb = new StringBuilder("curl");
-        boolean form = r.sendsForm;
+        boolean file = r.sendsBodyFile() && ApiClient.sendsBody(r.method)
+                && r.bodyFile.value != null && !r.bodyFile.value.isBlank();
         boolean rows = FormBody.used(r) && ApiClient.sendsBody(r.method);
-        boolean bodied = !form && r.body != null && !r.body.isBlank();
+        boolean bodied = r.sendsText() && r.body != null && !r.body.isBlank();
         // -X whenever it carries information: any non-GET method, or a
         // GET with a body (bare --data would flip curl to POST)
         if (!"GET".equals(r.method) || bodied) {
@@ -380,6 +424,13 @@ public final class CurlCodec {
                             : "-F " + quote(name + formQuote(text) + type));
                 }
             }
+        }
+        if (file) {
+            if (r.headers.stream().noneMatch(h -> h.enabled && h.name != null
+                    && Variables.resolve(h.name, vars).equalsIgnoreCase("Content-Type"))) {
+                cont(sb).append("-H ").append(quote("Content-Type: " + FormBody.typeOf(r.bodyFile.value)));
+            }
+            cont(sb).append("--data-binary ").append(quote("@" + r.bodyFile.value));
         }
         if (bodied) {
             cont(sb).append("--data ").append(quote(Variables.resolve(r.body, vars)));

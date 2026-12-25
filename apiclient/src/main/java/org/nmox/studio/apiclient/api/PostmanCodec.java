@@ -60,7 +60,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
     "PostmanCodec_apiKeyAsSecret=API-key auth imported as a {0} row that sends the secret variable '{{'{1}'}}': the key itself is kept in this machine''s keychain, not in .nmoxapi.json.",
     "PostmanCodec_pathVariableOwn={0}: path variable :{1} has a different value here than '{{'{1}'}}' has elsewhere in this collection, and its name says credential, so it was imported as a secret variable of its own, '{{'{2}'}}'.",
     "PostmanCodec_authTypeNotImported=Auth type \"{0}\" not imported — set the request''s Auth field by hand.",
-    "PostmanCodec_fileBodyNotImported={0} {1}: file body not imported — paste the payload in.",
+    "PostmanCodec_fileBodyNotImported={0} {1}: the export does not name the file that is the body — choose it on the Body tab.",
     "PostmanCodec_authorizationKept={0}: its Authorization header stays a plain header row, saved in .nmoxapi.json — it is not a Bearer or Basic credential the Auth field (OS keychain) can hold.",
     "PostmanCodec_authorizationOff={0}: a switched-off Authorization header was not imported — its value would have been saved in .nmoxapi.json.",
     "PostmanCodec_authorizationSuperseded={0}: its Authorization header row was not imported — the request''s Auth setting takes its place, as it did in Postman.",
@@ -692,7 +692,14 @@ public final class PostmanCodec {
                 }
                 FormBody.use(r, form);
             }
-            case "file" -> note(w.notes, Bundle.PostmanCodec_fileBodyNotImported(r.method, r.url));
+            case "file" -> {
+                JSONObject file = body.optJSONObject("file");
+                String src = file == null || file.isNull("src") ? "" : file.optString("src", "");
+                FormBody.useFile(r, src);
+                if (src.isBlank()) {
+                    note(w.notes, Bundle.PostmanCodec_fileBodyNotImported(r.method, r.url));
+                }
+            }
             default -> {
             }
         }
