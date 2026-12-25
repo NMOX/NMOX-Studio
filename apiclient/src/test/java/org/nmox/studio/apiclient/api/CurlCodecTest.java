@@ -108,10 +108,14 @@ class CurlCodecTest {
     }
 
     @Test
-    @DisplayName("Honest refusals: forms, file bodies, ANSI-C quotes, no URL")
+    @DisplayName("Honest refusals: file bodies, ANSI-C quotes, no URL")
     void refusals() {
-        assertThatThrownBy(() -> CurlCodec.parse("curl -F 'f=@x' https://h"))
-                .hasMessageContaining("Multipart");
+        assertThatThrownBy(() -> CurlCodec.parse("curl -F 'f=<x' https://h"))
+                .hasMessageContaining("read from a file");
+        assertThatThrownBy(() -> CurlCodec.parse("curl -F f https://h"))
+                .hasMessageContaining("Malformed form field");
+        assertThatThrownBy(() -> CurlCodec.parse("curl -F f=1 -d a=1 https://h"))
+                .hasMessageContaining("only one of them");
         assertThatThrownBy(() -> CurlCodec.parse("curl -d @body.json https://h"))
                 .hasMessageContaining("File bodies");
         assertThatThrownBy(() -> CurlCodec.parse("curl $'https://h'"))

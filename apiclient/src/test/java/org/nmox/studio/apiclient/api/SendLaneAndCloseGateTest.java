@@ -42,24 +42,34 @@ class SendLaneAndCloseGateTest {
                 .contains("new RequestProcessor(\"API Studio Send\", 4, true)");
         int m = src.indexOf("private void send()");
         assertThat(m).isPositive();
-        String body = src.substring(m, src.indexOf("\n    private ", m + 10));
+        assertThat(src.substring(m, src.indexOf("\n    private ", m + 10)))
+                .as("an in-flight send is cancellable")
+                .contains("inFlight.cancel()");
+        String body = dispatch(src);
         assertThat(body)
                 .as("the send worker posts to the send lane")
                 .contains("SEND_RP.post(");
         assertThat(body.replace("SEND_RP.post", ""))
                 .as("no send work rides the shared housekeeping RP")
                 .doesNotContain("RP.post(");
-        assertThat(body)
-                .as("an in-flight send is cancellable")
-                .contains("inFlight.cancel()");
+        assertThat(src.split("SEND_RP\\.post\\(", -1).length - 1)
+                .as("Send and Run Collection leave by one door, where every question and refusal is").isEqualTo(1);
+        assertThat(src.split("sender\\.apply\\(", -1).length - 1)
+                .as("and nothing else in the window dials").isEqualTo(1);
+    }
+
+    /** The one door every send goes through. */
+    private static String dispatch(String src) {
+        int m = src.indexOf("private void dispatch(");
+        assertThat(m).isPositive();
+        return src.substring(m, src.indexOf("\n    private ", m + 10));
     }
 
     @Test
     @DisplayName("The pretty re-parse rides the worker; the EDT path never calls pretty()")
     void prettyHappensOffTheEdt() throws Exception {
         String src = source();
-        int m = src.indexOf("private void send()");
-        String sendBody = src.substring(m, src.indexOf("\n    private ", m + 10));
+        String sendBody = dispatch(src);
         assertThat(sendBody)
                 .as("the guarded pretty is computed on the send worker")
                 .contains("WorkspaceIO.prettyForDisplay(");

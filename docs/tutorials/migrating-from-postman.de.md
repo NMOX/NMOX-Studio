@@ -125,7 +125,8 @@ Namen.
   `Authorization`-Header in einem anderen Schema bleibt eine Zeile in
   `.nmoxapi.json`, und der Importbericht nennt ihn, sodass Sie entscheiden,
   bevor Sie einchecken.
-- Abgelehnt, und gesagt: multipart/form-data- und Datei-Bodies; OAuth 2.0
+- Abgelehnt, und gesagt: ein Body, der aus einer ganzen Datei besteht
+  (ein Formular kommt mit, samt seinen Dateizeilen); OAuth 2.0
   und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits
   der vorgefertigten Prüfungen. Gespeicherte Antwortbeispiele und
   Beschreibungen werden nicht importiert, und der Bericht zählt sie.

@@ -106,8 +106,8 @@ bí mật: giá trị của nó vào chùm khóa của hệ thống, và `.nmoxa
   thành biến bí mật. Một tiêu đề `Authorization` theo bất kỳ lược đồ nào khác
   vẫn là một hàng trong `.nmoxapi.json`, và báo cáo nhập gọi tên nó, để bạn
   quyết định trước khi đưa vào kho.
-- Bị từ chối, và được nói rõ: nội dung multipart form-data và nội dung dạng
-  tệp; OAuth 2.0 và mọi loại xác thực trừ Bearer, Basic và API key; mọi script
+- Bị từ chối, và được nói rõ: nội dung là nguyên một tệp (biểu mẫu thì
+  sang được, kèm các dòng tệp); OAuth 2.0 và mọi loại xác thực trừ Bearer, Basic và API key; mọi script
   ngoài các phép kiểm tra có sẵn. Ví dụ phản hồi đã lưu và mô tả không được
   nhập, và báo cáo đếm chúng.
 - Báo cáo nhập liệt kê những gì không sang

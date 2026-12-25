@@ -24,12 +24,13 @@ public final class FetchCodec {
 
     /** The fetch() call a client file would make for this request. */
     public static String render(ApiModel.Request r, Map<String, String> vars) {
-        StringBuilder sb = new StringBuilder("const response = await fetch(");
+        boolean rows = FormBody.used(r) && ApiClient.sendsBody(r.method);
+        StringBuilder sb = new StringBuilder(rows ? form(r, vars) : "").append("const response = await fetch(");
         sb.append(js(ApiClient.appendParamsForCopy(
                 Variables.resolve(r.url, vars), r.params, vars)));
-        boolean bodied = r.body != null && !r.body.isBlank();
+        boolean bodied = !r.sendsForm && r.body != null && !r.body.isBlank();
         boolean hasHeaders = r.headers.stream()
-                .anyMatch(h -> h.enabled && h.name != null && !h.name.isBlank())
+                .anyMatch(h -> copied(h, rows))
                 || (r.authType == AuthType.BEARER && !r.authToken.isBlank())
                 || (r.authType == AuthType.BASIC && !r.authToken.isBlank());
         boolean plainGet = "GET".equals(r.method) && !bodied && !hasHeaders;
@@ -43,7 +44,7 @@ public final class FetchCodec {
         if (hasHeaders) {
             sb.append("  headers: {\n");
             for (Pair h : r.headers) {
-                if (h.enabled && h.name != null && !h.name.isBlank()) {
+                if (copied(h, rows)) {
                     sb.append("    ").append(js(h.name)).append(": ")
                             .append(js(Variables.resolve(
                                     h.value == null ? "" : h.value, vars)))
@@ -63,11 +64,40 @@ public final class FetchCodec {
             }
             sb.append("  },\n");
         }
+        if (rows) {
+            sb.append("  body: form,\n");
+        }
         if (bodied) {
             sb.append("  body: ").append(js(Variables.resolve(r.body, vars)))
                     .append(",\n");
         }
         return sb.append("});\n").toString();
+    }
+
+    /** With a form the browser writes the Content-Type, because it makes the boundary. */
+    private static boolean copied(Pair h, boolean rows) {
+        return h.enabled && h.name != null && !h.name.isBlank()
+                && !(rows && h.name.trim().equalsIgnoreCase("Content-Type"));
+    }
+
+    /** The form, with a place for each file: code in a page cannot open a path. */
+    private static String form(ApiModel.Request r, Map<String, String> vars) {
+        StringBuilder sb = new StringBuilder("const form = new FormData();\n");
+        for (ApiModel.Part p : r.form) {
+            if (!FormBody.sent(p)) {
+                continue;
+            }
+            sb.append("form.append(").append(js(Variables.resolve(p.name, vars))).append(", ");
+            String type = p.type == null ? "" : p.type.trim();
+            if (p.file) {
+                sb.append("fileInput.files[0]); // ").append(FormBody.fileName(p.value)
+                        .replaceAll("[\\p{Cntrl}\\u2028\\u2029]", " ")).append('\n');
+                continue;
+            }
+            String text = js(Variables.resolve(p.value == null ? "" : p.value, vars));
+            sb.append(type.isEmpty() ? text : "new Blob([" + text + "], { type: " + js(type) + " })").append(");\n");
+        }
+        return sb.append('\n').toString();
     }
 
     /** A JS double-quoted string literal, escapes complete. */

@@ -359,13 +359,13 @@ class PostmanImportTellsTheTruthTest {
                 {"name":"R","event":[{"listen":"test","script":{"exec":["tests['x'] = true;"]}}],
                  "request":{"method":"POST","url":"https://x/r",
                    "header":[{"key":"Authorization","value":"Hawk id=1"}],
-                   "body":{"mode":"formdata","formdata":[]}},
+                   "body":{"mode":"file","file":{"src":"/x"}}},
                  "response":[{"name":"ok"}]}"""));
         List<String> heads = got.notes().stream().map(n -> n.substring(0, Math.min(24, n.length()))).toList();
         // "token" is a secret variable now, and the merge says so ahead of
         // all of these (ImportLandsInTheWindowTest reads the whole report)
         assertThat(heads).containsExactly(
                 "R: its Authorization hea", "0 of 1 Postman check tra",
-                "R: 1 check in its test s", "POST https://x/r: multip", "1 saved response example");
+                "R: 1 check in its test s", "POST https://x/r: file b", "1 saved response example");
     }
 }

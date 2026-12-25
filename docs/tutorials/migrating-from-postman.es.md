@@ -117,7 +117,8 @@ el `.nmoxapi.json` versionable solo conserva el nombre.
   también se convierte en una variable secreta. Una cabecera `Authorization`
   con cualquier otro esquema se queda como fila en `.nmoxapi.json`, y el
   informe de importación la nombra, para que decidas antes de versionar.
-- Rechazado, y dicho: los cuerpos multipart form-data y de archivo;
+- Rechazado, y dicho: un cuerpo que es un archivo entero (un formulario sí
+  pasa, con sus filas de archivo);
   OAuth 2.0 y todo tipo de autenticación salvo Bearer, Basic y API key;
   cualquier script más allá de las comprobaciones predefinidas. Los
   ejemplos de respuesta guardados y las descripciones no se importan, y

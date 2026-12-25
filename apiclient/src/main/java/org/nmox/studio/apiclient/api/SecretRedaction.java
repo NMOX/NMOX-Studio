@@ -359,6 +359,16 @@ public final class SecretRedaction {
         if (uses(request.body, names)) {
             add.accept(Variables.resolve(request.body, vars), request.body);
         }
+        for (org.nmox.studio.apiclient.model.ApiModel.Part p : request.form) {
+            if (uses(p.name, names)) {
+                add.accept(FormBody.quoted(Variables.resolve(p.name, vars)), p.name);
+            }
+            for (String authored : new String[]{p.name, p.file ? null : p.value}) {
+                if (uses(authored, names)) {
+                    add.accept(Variables.resolve(authored, vars), authored);
+                }
+            }
+        }
         if (request.authType != AuthType.NONE && uses(request.authToken, names)) {
             String token = Variables.resolve(request.authToken, vars);
             add.accept(token, request.authToken);

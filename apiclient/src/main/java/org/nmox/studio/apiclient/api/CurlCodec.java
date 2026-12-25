@@ -15,7 +15,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
  * command a terminal would run. Pure string work — no network, no IO,
  * no process.
  *
- * <p>Parsing is honest about its limits: multipart forms and
+ * <p>Parsing is honest about its limits: ANSI-C quoting and
  * {@code @file} bodies are refused with a reason (importing them would
  * silently drop or surprise-read files), unknown flags are ignored and
  * reported in the import notes rather than guessed at, and an
@@ -29,7 +29,9 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
     "CurlCodec_ignoredTransportFlag=Ignored {0} (transport/output flag).",
     "CurlCodec_ignoredUnknownFlag=Ignored unknown flag {0}.",
     "CurlCodec_ignoredExtraArgument=Ignored extra argument ''{0}'' — URL already set.",
-    "CurlCodec_authorizationKept=Authorization header kept as a header — consider the Auth field, which stores the secret in the OS keychain."
+    "CurlCodec_authorizationKept=Authorization header kept as a header — consider the Auth field, which stores the secret in the OS keychain.",
+    "# {0} - the option as written",
+    "CurlCodec_formOptionIgnored=Ignored in the form: {0}."
 })
 public final class CurlCodec {
 
@@ -63,6 +65,7 @@ public final class CurlCodec {
         ApiModel.Request r = new ApiModel.Request();
         List<String> notes = new ArrayList<>();
         List<String> dataParts = new ArrayList<>();
+        List<ApiModel.Part> form = new ArrayList<>();
         boolean explicitMethod = false;
         boolean asGet = false;
         boolean json = false;
@@ -114,8 +117,12 @@ public final class CurlCodec {
                 }
                 case "-A", "--user-agent" -> r.headers.add(new Pair("User-Agent", need(tokens, ++i, t)));
                 case "-e", "--referer" -> r.headers.add(new Pair("Referer", need(tokens, ++i, t)));
-                case "-F", "--form", "--form-string" -> throw new IllegalArgumentException(
-                        "Multipart form imports (-F) aren't supported — build the body by hand.");
+                case "-F", "--form" -> formRows(need(tokens, ++i, t), form, notes);
+                case "--form-string" -> {
+                    String v = need(tokens, ++i, t);
+                    int eq = formName(v);
+                    form.add(new ApiModel.Part(v.substring(0, eq), v.substring(eq + 1), false));
+                }
                 case "-T", "--upload-file" -> throw new IllegalArgumentException(
                         "File uploads (-T) aren't imported — paste the payload itself.");
                 case "--url" -> r.url = need(tokens, ++i, t);
@@ -141,6 +148,12 @@ public final class CurlCodec {
         if (r.url.isEmpty()) {
             throw new IllegalArgumentException("No URL found in the curl command.");
         }
+        if (!form.isEmpty()) {
+            if (!dataParts.isEmpty()) {
+                throw new IllegalArgumentException("A form (-F) and data (-d) in one command: curl sends only one of them.");
+            }
+            FormBody.use(r, form);
+        }
         String body = String.join("&", dataParts);
         if (asGet && !body.isEmpty()) {
             r.url = r.url + (r.url.contains("?") ? "&" : "?") + body;
@@ -156,7 +169,7 @@ public final class CurlCodec {
             }
         }
         if (!explicitMethod) {
-            r.method = r.body.isEmpty() ? "GET" : "POST";
+            r.method = r.body.isEmpty() && form.isEmpty() ? "GET" : "POST";
         }
         // no method prefix: the collections tree renderer already shows
         // the method, so a prefixed name displayed as "POST POST host/…"
@@ -164,6 +177,141 @@ public final class CurlCodec {
         // a command line names nothing: this name is made, so it is kept short
         r.name = ImportedNames.made(r.url.replaceFirst("^https?://", ""));
         return new Imported(r, notes);
+    }
+
+    private static int formName(String field) {
+        int eq = field.indexOf('=');
+        if (eq < 1) {
+            throw new IllegalArgumentException("Malformed form field (expected 'name=value'): " + field);
+        }
+        return eq;
+    }
+
+    /** One {@code -F}: a text, or one or more files ({@code name=@a.jpg;type=image/jpeg,b.jpg}). */
+    private static void formRows(String field, List<ApiModel.Part> form, List<String> notes) {
+        int eq = formName(field);
+        String rest = field.substring(eq + 1);
+        if (rest.startsWith("<")) {
+            throw new IllegalArgumentException(
+                    "A form text read from a file (" + rest + ") isn't imported — paste the text itself.");
+        }
+        if (rest.startsWith("(")) {
+            throw new IllegalArgumentException("A form inside a form (" + field + ") isn't imported.");
+        }
+        boolean file = rest.startsWith("@");
+        FormField f = new FormField(rest, file ? ',' : '\0', notes);
+        do {
+            f.at += file ? 1 : 0; // the @, then each comma
+            ApiModel.Part part = f.next();
+            part.name = field.substring(0, eq);
+            part.file = file;
+            form.add(part);
+        } while (file && f.at < rest.length());
+    }
+
+    /**
+     * The value of a {@code -F}, read the way curl reads it (its
+     * {@code get_param_part}): a word, quoted or up to a semicolon and
+     * without the spaces round it, then options, where what follows a type
+     * belongs to the type ({@code ;type=text/plain;charset=utf-8}).
+     */
+    private static final class FormField {
+
+        private final String s;
+        /** What ends one file and begins the next. */
+        private final char end;
+        private final List<String> notes;
+        private int at;
+
+        FormField(String s, char end, List<String> notes) {
+            this.s = s;
+            this.end = end;
+            this.notes = notes;
+        }
+
+        ApiModel.Part next() {
+            blanks();
+            ApiModel.Part part = new ApiModel.Part("", word(), false);
+            int from = -1;
+            while (at < s.length() && s.charAt(at) == ';') {
+                at++;
+                blanks();
+                int begin = at;
+                if (from < 0 && option("type=")) {
+                    at += 5;
+                    blanks();
+                    from = at;
+                    raw();
+                    part.type = s.substring(from, at).stripTrailing();
+                } else if (from >= 0 && !option("filename=") && !option("headers=") && !option("encoder=")) {
+                    raw();
+                    part.type = s.substring(from, at).stripTrailing();
+                } else {
+                    from = -1;
+                    at = option("filename=") ? at + 9 : option("headers=") || option("encoder=") ? at + 8 : at;
+                    word();
+                    if (at > begin) {
+                        notes.add(Bundle.CurlCodec_formOptionIgnored(s.substring(begin, at)));
+                    }
+                }
+            }
+            return part;
+        }
+
+        private boolean option(String name) {
+            return s.regionMatches(true, at, name, 0, name.length());
+        }
+
+        private void blanks() {
+            while (at < s.length() && (s.charAt(at) == ' ' || s.charAt(at) == '\t')) {
+                at++;
+            }
+        }
+
+        private void raw() {
+            while (at < s.length() && s.charAt(at) != ';' && s.charAt(at) != end) {
+                at++;
+            }
+        }
+
+        private String word() {
+            int begin = at;
+            if (at < s.length() && s.charAt(at) == '"') {
+                StringBuilder value = new StringBuilder();
+                for (at++; at < s.length(); at++) {
+                    char c = s.charAt(at);
+                    if (c == '"') {
+                        raw(); // whatever follows the quote, curl drops
+                        return value.toString();
+                    }
+                    if (c == '\\' && at + 1 < s.length() && "\\\"".indexOf(s.charAt(at + 1)) >= 0) {
+                        c = s.charAt(++at);
+                    }
+                    value.append(c);
+                }
+                at = begin; // never closed: it is an ordinary character
+            }
+            raw();
+            return s.substring(begin, at).stripTrailing();
+        }
+    }
+
+    /**
+     * The names of the form's rows that no curl command can hold, for the
+     * person who copies one: a name ends at its first {@code =} there, and a
+     * type is followed by options of its own. {@link #render} leaves them out.
+     */
+    public static String leftOut(ApiModel.Request r, Map<String, String> vars) {
+        return !FormBody.used(r) || !ApiClient.sendsBody(r.method) ? "" : FormFiles.said(String.join(", ",
+                r.form.stream().filter(p -> FormBody.sent(p) && !holds(p, vars)).map(p -> p.name).toList()));
+    }
+
+    private static final java.util.regex.Pattern TYPE = java.util.regex.Pattern.compile(
+            "[^/\\s;,]+/[^;,\\s]+(\\s*;(?!\\s*(type|filename|headers|encoder)=)[^;,]*)*", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private static boolean holds(ApiModel.Part p, Map<String, String> vars) {
+        return !Variables.resolve(p.name, vars).contains("=")
+                && (p.type == null || p.type.isBlank() || TYPE.matcher(p.type.trim()).matches());
     }
 
     /** An Authorization header becomes the keychain-backed Auth field. */
@@ -197,7 +345,9 @@ public final class CurlCodec {
      */
     public static String render(ApiModel.Request r, Map<String, String> vars) {
         StringBuilder sb = new StringBuilder("curl");
-        boolean bodied = r.body != null && !r.body.isBlank();
+        boolean form = r.sendsForm;
+        boolean rows = FormBody.used(r) && ApiClient.sendsBody(r.method);
+        boolean bodied = !form && r.body != null && !r.body.isBlank();
         // -X whenever it carries information: any non-GET method, or a
         // GET with a body (bare --data would flip curl to POST)
         if (!"GET".equals(r.method) || bodied) {
@@ -206,7 +356,8 @@ public final class CurlCodec {
         sb.append(' ').append(quote(
                 ApiClient.appendParamsForCopy(Variables.resolve(r.url, vars), r.params, vars)));
         for (Pair h : r.headers) {
-            if (h.enabled && h.name != null && !h.name.isBlank()) {
+            if (h.enabled && h.name != null && !h.name.isBlank()
+                    && !(rows && h.name.trim().equalsIgnoreCase("Content-Type"))) {
                 cont(sb).append("-H ").append(quote(
                         h.name + ": " + Variables.resolve(h.value == null ? "" : h.value, vars)));
             }
@@ -217,6 +368,19 @@ public final class CurlCodec {
         } else if (r.authType == AuthType.BASIC && !r.authToken.isBlank()) {
             cont(sb).append("-u ").append(quote(Variables.resolve(r.authToken, vars)));
         }
+        for (ApiModel.Part p : rows ? r.form : List.<ApiModel.Part>of()) {
+            if (FormBody.sent(p) && holds(p, vars)) {
+                String name = Variables.resolve(p.name, vars) + "=";
+                String type = p.type == null || p.type.isBlank() ? "" : ";type=" + p.type.trim();
+                if (p.file) {
+                    cont(sb).append("-F ").append(quote(name + "@" + formQuote(p.value) + type));
+                } else {
+                    String text = Variables.resolve(p.value == null ? "" : p.value, vars);
+                    cont(sb).append(type.isEmpty() ? "--form-string " + quote(name + text)
+                            : "-F " + quote(name + formQuote(text) + type));
+                }
+            }
+        }
         if (bodied) {
             cont(sb).append("--data ").append(quote(Variables.resolve(r.body, vars)));
         }
@@ -225,6 +389,11 @@ public final class CurlCodec {
 
     private static StringBuilder cont(StringBuilder sb) {
         return sb.append(" \\\n  ");
+    }
+
+    /** curl's own quoting inside a {@code -F}: a comma or a semicolon there is text. */
+    private static String formQuote(String s) {
+        return '"' + (s == null ? "" : s).replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
     /** Single-quote shell quoting; embedded quotes via the '\'' idiom. */

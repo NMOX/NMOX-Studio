@@ -613,7 +613,7 @@ class SecretVariablesWindowTest {
         Environment e = fx.workspaceOnDisk(dir, "/pets");
         Path file = SecretWindowFixture.file(dir);
         String json = Files.readString(file, StandardCharsets.UTF_8);
-        String merged = json.replaceFirst("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION, "\"version\": 1");
+        String merged = json.replaceFirst("\"version\"\\s*:\\s*2", "\"version\": 1");
         assertThat(merged).isNotEqualTo(json).contains("\"secrets\"");
         Files.writeString(file, merged, StandardCharsets.UTF_8);
 
@@ -624,7 +624,7 @@ class SecretVariablesWindowTest {
         assertThat(env.id).isEqualTo(e.id);
         assertThat((boolean) field(window, "workspaceReadOnly")).isFalse();
         String now = Files.readString(file, StandardCharsets.UTF_8);
-        assertThat(now).as("written back at once, as this build's version")
-                .containsPattern("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION).contains("\"secrets\"");
+        assertThat(now).as("written back at once, as the version that holds secrets")
+                .containsPattern("\"version\"\\s*:\\s*2").contains("\"secrets\"");
     }
 }

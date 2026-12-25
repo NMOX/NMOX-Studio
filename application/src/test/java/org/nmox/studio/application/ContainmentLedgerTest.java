@@ -142,6 +142,15 @@ class ContainmentLedgerTest {
                 + "repository) is the user's own choice of database and stays legal: "
                 + "refusing it is what Containment would do, and it would break those "
                 + "layouts. Nothing is written or run at the path here."),
+            Map.entry("FormFiles.java",
+                "A DIFFERENT QUESTION (3.19.0): which file does a form row name, and has the "
+                + "person agreed to it going to this address? A file outside the project is a "
+                + "legal answer, since people upload from their Downloads folder, so nothing "
+                + "is refused for where it lies: every file waits for a yes to its REAL path, "
+                + "inside the project or out (FormFilesTest, FormWindowTest). The prefix tests "
+                + "decide how a chosen path is written (from the project, from ~, or in full) "
+                + "and which files a long question lists first. Containment's null would refuse "
+                + "the ordinary upload."),
             Map.entry("TsNative.java",
                 "A DIFFERENT QUESTION (3.10.0): whose compiler is this? TypeScript 7's "
                 + "server is a binary found at a FIXED layout beside a typescript package "

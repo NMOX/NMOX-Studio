@@ -52,7 +52,7 @@ class LazyHydrationGateTest {
                 .as("selection shows the real token once loaded").contains("hydrateAuth(");
         // each names the workspace folder: the slot is this folder's own for
         // the request since 3.14 (a bare id was any folder's to claim)
-        String send = method(src, "private void send()");
+        String send = method(src, "private void dispatch(");
         assertThat(send)
                 .as("a send loads the token on the send lane, off the EDT")
                 .contains("File dir = snapshot.workspaceDir();")

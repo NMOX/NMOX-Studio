@@ -285,4 +285,26 @@ class RedirectOverTlsTest {
         assertThat(client().exchange(bare, NONE).stop()).as("nothing to carry, and still not").isEqualTo(Stop.CLEARTEXT);
         assertThat(plainHeard).isEmpty();
     }
+
+    @Test
+    @DisplayName("a file was agreed to for one origin: an upgrade to https on the same host is not followed with it, a form without one is")
+    void aFileIsNotUpgraded(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("a.png"), "FILE-CONTENT-77");
+        for (int status : new int[] {307, 308, 301}) {
+            for (boolean file : new boolean[] {true, false}) {
+                tlsHeard.clear();
+                Request r = new Request();
+                r.method = "POST";
+                r.url = http() + "/up/" + status + "/same";
+                r.sendsForm = true;
+                r.form.add(new org.nmox.studio.apiclient.model.ApiModel.Part("photo", file ? "a.png" : "text", file));
+                assertThat(FormFiles.attach(r, dir.toFile(), FormFiles.find(r, dir.toFile()).files())).isNull();
+                Outcome got = client().exchange(r, NONE);
+                boolean goes = !file || status == 301; // a 301 becomes a GET, which carries nothing
+                assertThat(got.stop()).as("%d, file %s", status, file).isEqualTo(goes ? Stop.NONE : Stop.BODY);
+                assertThat(tlsHeard).hasSize(goes ? 1 : 0);
+                assertThat(tlsHeard.toString()).doesNotContain("FILE-CONTENT-77");
+            }
+        }
+    }
 }

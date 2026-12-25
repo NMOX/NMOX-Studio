@@ -108,7 +108,8 @@ Anda, dan `.nmoxapi.json` yang bisa dikomit hanya menyimpan namanya.
   variabel rahasia. Tajuk `Authorization` dengan skema lain apa pun tetap
   menjadi baris di `.nmoxapi.json`, dan laporan impor menyebutnya, sehingga Anda
   memutuskan sebelum mengomit.
-- Ditolak, dan dikatakan: badan multipart form-data dan badan berkas; OAuth 2.0
+- Ditolak, dan dikatakan: badan yang berupa satu berkas utuh (formulir
+  ikut terbawa, beserta baris berkasnya); OAuth 2.0
   dan setiap tipe auth selain Bearer, Basic, dan kunci API; skrip apa pun di luar
   pemeriksaan bawaan. Contoh tanggapan tersimpan dan deskripsi tidak diimpor, dan
   laporan menghitungnya.

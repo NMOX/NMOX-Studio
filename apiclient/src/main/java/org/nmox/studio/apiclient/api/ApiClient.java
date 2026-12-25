@@ -21,7 +21,14 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
  * headers and auth. Pure enough to build the request in a unit test;
  * the send itself is a blocking call meant for a worker thread.
  */
+@org.openide.util.NbBundle.Messages({
+    "ApiClient_nothingThere=Nothing answers at this address.",
+    "ApiClient_noSuchHost=There is no server by this name."
+})
 public final class ApiClient {
+
+    /** The error of an answer that the user did not wait for. */
+    public static final String CANCELLED = "cancelled";
 
     /** Follows no redirect on its own: {@link #exchange} decides each one. */
     private final HttpClient client;
@@ -41,7 +48,11 @@ public final class ApiClient {
 
     /** Builds the wire request from a saved request + resolved variables. */
     public static HttpRequest build(Request request, Map<String, String> vars) {
-        return build(request, vars, resolvedUrl(request, vars), request.method);
+        try {
+            return build(request, vars, resolvedUrl(request, vars), request.method);
+        } catch (java.io.FileNotFoundException notAgreed) {
+            throw new java.io.UncheckedIOException(notAgreed);
+        }
     }
 
     private static boolean bodyMethod(String method) {
@@ -55,6 +66,9 @@ public final class ApiClient {
 
     /** True when {@link #build} puts a body on the wire for this method. */
     private static boolean hasBody(Request request, Map<String, String> vars, String method) {
+        if (request.sendsForm) {
+            return bodyMethod(method) && FormBody.used(request);
+        }
         String body = Variables.resolve(request.body, vars);
         return bodyMethod(method) && body != null && !body.isBlank();
     }
@@ -64,26 +78,37 @@ public final class ApiClient {
      * {@code method}. The first hop's are the request's own; a followed
      * redirect's are what the redirect named.
      */
-    private static HttpRequest build(Request request, Map<String, String> vars, String url, String method) {
+    private static HttpRequest build(Request request, Map<String, String> vars, String url, String method)
+            throws java.io.FileNotFoundException {
         // localhost may resolve to a stack the dev server did not bind
         // (v1.259.0/v1.260.0: HttpClient dials only the first address;
         // ng serve binds only [::1]) — probe-and-rewrite before dialing
         HttpRequest.Builder b = CleartextHttp.pinVersion(HttpRequest.newBuilder(
                 URI.create(LoopbackUrls.resolve(url.trim()))), url.trim())
-                .timeout(Duration.ofSeconds(30));
+                .timeout(FormBody.files(request, method).isEmpty() ? Duration.ofSeconds(30) : UPLOAD);
 
         boolean bodyMethod = bodyMethod(method);
-        String body = Variables.resolve(request.body, vars);
-        if (hasBody(request, vars, method)) {
+        String body = request.sendsForm ? "" : Variables.resolve(request.body, vars);
+        String boundary = request.sendsForm && hasBody(request, vars, method) ? FormBody.boundary() : null;
+        if (boundary != null) {
+            b.method(method, FormBody.publisher(request, vars, boundary));
+        } else if (hasBody(request, vars, method)) {
             b.method(method, HttpRequest.BodyPublishers.ofString(body));
         } else {
             b.method(method, HttpRequest.BodyPublishers.noBody());
         }
 
         boolean hasContentType = false;
+        if (boundary != null) {
+            // the boundary is made here, so no Content-Type row can know it
+            b.header("Content-Type", "multipart/form-data; boundary=" + boundary);
+        }
         for (Pair h : request.headers) {
             if (h != null && h.enabled && h.name != null && !h.name.isBlank()) {
                 String name = Variables.resolve(h.name, vars);
+                if (boundary != null && name.trim().equalsIgnoreCase("Content-Type")) {
+                    continue;
+                }
                 b.header(name, Variables.resolve(h.value == null ? "" : h.value, vars));
                 hasContentType |= name.equalsIgnoreCase("Content-Type");
             }
@@ -162,6 +187,13 @@ public final class ApiClient {
      * truncation is flagged honestly on the {@link ApiResponse}.
      */
     public static final int MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+    /**
+     * How long a request with a file in it may take to be answered: the
+     * JDK's limit covers the upload too, and thirty seconds is a few
+     * megabytes on a slow line. Cancel ends it at any time.
+     */
+    static final Duration UPLOAD = Duration.ofMinutes(10);
 
     /** Whether a request carries the credential its auth type needs (3.4). */
     public enum Credential {
@@ -450,7 +482,13 @@ public final class ApiClient {
     private static boolean namesAPlainCredential(Request request) {
         java.util.List<String> texts = new java.util.ArrayList<>();
         texts.add(request.url);
-        texts.add(request.body);
+        texts.add(request.sendsForm ? "" : request.body);
+        for (org.nmox.studio.apiclient.model.ApiModel.Part p : request.form) {
+            if (request.sendsForm && FormBody.sent(p)) {
+                texts.add(p.name);
+                texts.add(p.file ? "" : p.value);
+            }
+        }
         for (Pair p : request.params) {
             if (p != null && p.enabled) {
                 texts.add(p.name);
@@ -576,7 +614,13 @@ public final class ApiClient {
         if (hops >= MAX_HOPS) {
             return Stop.TOO_MANY;
         }
-        if (there.equals(here) || upgradeOnTheSameHost(from, to)) {
+        if (there.equals(here)) {
+            return Stop.NONE;
+        }
+        if (body && request.sendsForm && request.form.stream().anyMatch(p -> FormBody.sent(p) && p.file)) {
+            return Stop.BODY; // a file was agreed to for one origin, port and all (FormFiles): not even an upgrade takes it on
+        }
+        if (upgradeOnTheSameHost(from, to)) {
             return Stop.NONE;
         }
         if (carriesCredential(request, resolved, from)) {
@@ -677,13 +721,29 @@ public final class ApiClient {
             // pool thread
             Thread.currentThread().interrupt();
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return new Outcome(ApiResponse.failure(ms, "cancelled"), hops, Stop.NONE, null, null);
+            return new Outcome(ApiResponse.failure(ms, CANCELLED), hops, Stop.NONE, null, null);
         } catch (Exception ex) {
             long ms = (System.nanoTime() - start) / 1_000_000;
-            return new Outcome(ApiResponse.failure(ms,
-                    ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()),
-                    hops, Stop.NONE, null, null);
+            return new Outcome(ApiResponse.failure(ms, why(ex)), hops, Stop.NONE, null, null);
         }
+    }
+
+    /**
+     * What went wrong, in words. The JDK reports the two commonest failures,
+     * a server that is not running and a name that does not exist, as a
+     * {@code ConnectException} with no message. The address is not repeated:
+     * it can hold a secret.
+     */
+    static String why(Exception ex) {
+        if (ex instanceof java.net.ConnectException && ex.getMessage() == null) {
+            for (Throwable t = ex; t != null; t = t.getCause()) {
+                if (t instanceof java.nio.channels.UnresolvedAddressException) {
+                    return Bundle.ApiClient_noSuchHost();
+                }
+            }
+            return Bundle.ApiClient_nothingThere();
+        }
+        return ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
     }
 
     /** The last response of a send, its body read under the cap. */

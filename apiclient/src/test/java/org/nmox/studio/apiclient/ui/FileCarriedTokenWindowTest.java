@@ -94,7 +94,7 @@ class FileCarriedTokenWindowTest {
         String id = bearerOnDisk();
         plantInTheFile();
         String json = onDiskNow();
-        String newer = json.replaceFirst("\"version\"\\s*:\\s*" + WorkspaceIO.FORMAT_VERSION,
+        String newer = json.replaceFirst("\"version\"\\s*:\\s*\\d+",
                 "\"version\": " + (WorkspaceIO.FORMAT_VERSION + 1));
         assertThat(newer).as("the fixture restamped the version").isNotEqualTo(json);
         Files.writeString(file(dir), newer, StandardCharsets.UTF_8);

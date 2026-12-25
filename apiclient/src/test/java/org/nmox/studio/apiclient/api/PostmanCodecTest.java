@@ -112,7 +112,7 @@ class PostmanCodecTest {
     }
 
     @Test
-    @DisplayName("urlencoded renders faithfully; formdata is refused by name")
+    @DisplayName("urlencoded renders faithfully; formdata becomes the form")
     void bodyModes() {
         var got = PostmanCodec.parse(collection("""
                 {"name":"Form","request":{"method":"POST","url":"https://x/f",
@@ -128,7 +128,13 @@ class PostmanCodecTest {
                 .anyMatch(h -> "Content-Type".equalsIgnoreCase(h.name)
                         && h.value.contains("urlencoded"));
         assertThat(got.requests().get(1).body).isEmpty();
-        assertThat(got.notes()).anyMatch(n -> n.contains("form-data"));
+        ApiModel.Request upload = got.requests().get(1);
+        assertThat(upload.sendsForm).isTrue();
+        assertThat(upload.form).singleElement().satisfies(p -> {
+            assertThat(p.name).isEqualTo("file");
+            assertThat(p.file).isTrue();
+            assertThat(p.value).isEqualTo("/tmp/x.png");
+        });
     }
 
     @Test

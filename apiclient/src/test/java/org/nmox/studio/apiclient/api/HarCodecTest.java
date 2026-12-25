@@ -145,8 +145,8 @@ class HarCodecTest {
     }
 
     @Test
-    @DisplayName("Multipart bodies keep the curl import's stance: refused by name")
-    void multipartRefused() {
+    @DisplayName("A form that cannot be read is said to be missing, by the request's name")
+    void anUnreadableForm() {
         String e = """
                    {"request":{"method":"POST","url":"https://x/upload",
                     "headers":[],"queryString":[],
@@ -155,7 +155,7 @@ class HarCodecTest {
                     "response":{}}""";
         var got = HarCodec.parse(har(e));
         assertThat(got.requests().get(0).body).isEmpty();
-        assertThat(got.notes()).anyMatch(n -> n.contains("multipart"));
+        assertThat(got.notes()).anyMatch(n -> n.equals("POST https://x/upload: the form in it cannot be read, so the request has no body."));
     }
 
     @Test

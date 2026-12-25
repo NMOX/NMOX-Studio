@@ -125,6 +125,17 @@ class SecretNeverLeaksCensusTest {
         }
     }
 
+    /** The request with a form that names every secret the fixture has, in a name and in a text. */
+    private static Request withForm(Request request) {
+        Request r = Request.snapshot(request);
+        r.sendsForm = true;
+        for (String name : List.of("api_key", "marked")) {
+            r.form.add(new org.nmox.studio.apiclient.model.ApiModel.Part("f{{" + name + "}}", "v{{" + name + "}}", false));
+        }
+        r.form.add(new org.nmox.studio.apiclient.model.ApiModel.Part("photo", "a.png", true));
+        return r;
+    }
+
     private static final Map<String, Probe> PROBES = new TreeMap<>();
 
     static {
@@ -147,6 +158,18 @@ class SecretNeverLeaksCensusTest {
                 FetchCodec.render(f.request(), Snapshot.of(f.dir(), f.env()).plain())));
         PROBES.put("HttpFileCodec.render(Collection)", Probe.run(f ->
                 HttpFileCodec.render(f.workspace().collections.get(0))));
+        PROBES.put("FormBody.written(Request)", Probe.run(f -> FormBody.written(withForm(f.request()))));
+        PROBES.put("FormFiles.absolute(Request,File)", Probe.run(f -> CurlCodec.render(
+                FormFiles.absolute(withForm(f.request()), f.dir()), Snapshot.of(f.dir(), f.env()).plain())));
+        PROBES.put("FormFiles.find(Request,File)", Probe.excused(
+                "looks for the files a form names; what it returns holds a row and a path, and a path is never filled in"));
+        PROBES.put("FormFiles.attach(Request,File,List)", Probe.excused(
+                "gives each row its file; what it returns is a refusal that names a row and a path as they are written"));
+        PROBES.put("CurlCodec.leftOut(Request,Map)", Probe.run(f -> {
+            Request r = withForm(f.request());
+            r.form.forEach(p -> p.name += "="); // a name curl cannot write, so each is in the text
+            return CurlCodec.leftOut(r, Snapshot.of(f.dir(), f.env()).plain());
+        }));
         PROBES.put("ApiClient.appendParamsForCopy(String,List,Map)", Probe.run(f ->
                 ApiClient.appendParamsForCopy(f.request().url, f.request().params,
                         Snapshot.of(f.dir(), f.env()).plain())));
@@ -320,6 +343,10 @@ class SecretNeverLeaksCensusTest {
                 "Duplicate: compares the original's slot with the token being copied, so approvals go only with"
                 + " the value they are for");
         // ---- the readers of a variable's slot ----
+        row("api/CollectionRun.copy(L" + MODULE + "model/ApiModel$Environment;)L" + MODULE + "model/ApiModel$Environment;",
+                "model/ApiModel$Environment.variables", 2,
+                "a run: its own copy of the environment, in memory while it goes on, handed to dispatch and to nothing"
+                        + " else. A secret is a name in it, as in the model");
         row("api/SecretVariables.resolve(" + M + "api/SecretVariables$Snapshot;" + REQUEST + ")" + RESOLVED,
                 "api/ApiSecrets.readVariable", 1,
                 "a send: the values of the secrets this one request names, into Resolved, for this one send");
@@ -334,7 +361,8 @@ class SecretNeverLeaksCensusTest {
         row("api/SecretVariables.discard(" + PENDING + ")Ljava/util/List;", "api/ApiSecrets.readVariable", 1,
                 "reads a slot back after deleting it, to know the delete took: compared with empty, returned"
                 + " as the NAMES that are gone");
-        row(WINDOW + "send()V", "api/SecretVariables.resolve", 1,
+        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables.resolve", 1,
                 "Send, on the send worker, after every refusal that needs no value and after the host question");
         row(WINDOW + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
                 "the Variables dialog's reader: off the EDT, answered into the dialog's own rows");
@@ -363,7 +391,8 @@ class SecretNeverLeaksCensusTest {
                 "api/SecretVariables$Resolved.vars", 1,
                 "the Auth tab's credential as it was sent, to know that one WAS sent and how long it is: what"
                 + " makes Explain's default names-only. Returned to SecretRedaction.of and no further");
-        row(WINDOW + "send()V", "api/SecretVariables$Resolved.vars", 1,
+        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables$Resolved.vars", 1,
                 "for the credential refusal (a boolean and fixed words come back) and nothing else: the sender"
                 + " takes the Resolved itself");
         row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/SecretVariables$Resolved.vars", 1,
@@ -754,7 +783,8 @@ class SecretNeverLeaksCensusTest {
 
         assertThat(found.keySet()).as("the scan reads bytecode at all: the door, the send, a field read and a lambda's body")
                 .contains("api/ApiSecrets.fetch(Ljava/lang/String;)Ljava/lang/String; -> org/netbeans/api/keyring/Keyring.read",
-                        "ui/ApiClientTopComponent.send()V -> api/SecretVariables.resolve",
+                        "ui/ApiClientTopComponent.dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE
+                                + "model/ApiModel$Environment;L" + MODULE + "ui/ApiClientTopComponent$Landing;)V -> api/SecretVariables.resolve",
                         "api/VariableEdits.plan(L" + MODULE + "model/ApiModel$Environment;Ljava/util/List;)L"
                                 + MODULE + "api/VariableEdits$Plan; -> api/VariableEdits$Row.value",
                         "ui/ApiClientTopComponent.secretReader(L" + MODULE

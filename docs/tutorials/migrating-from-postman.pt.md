@@ -117,7 +117,8 @@ variável secreta: o valor vai para o chaveiro do seu sistema, e o
   API também vira uma variável secreta. Um cabeçalho `Authorization` em
   qualquer outro esquema continua como uma linha no `.nmoxapi.json`, e o
   relatório de importação o nomeia, para você decidir antes de versionar.
-- Recusado, e dito: corpos multipart form-data e de arquivo; OAuth 2.0 e
+- Recusado, e dito: um corpo que é um arquivo inteiro (um formulário
+  passa, com suas linhas de arquivo); OAuth 2.0 e
   todo tipo de autenticação exceto Bearer, Basic e chave de API; qualquer
   script além das verificações prontas. Exemplos de resposta salvos e
   descrições não são importados, e o relatório os conta.

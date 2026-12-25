@@ -60,7 +60,6 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
     "PostmanCodec_apiKeyAsSecret=API-key auth imported as a {0} row that sends the secret variable '{{'{1}'}}': the key itself is kept in this machine''s keychain, not in .nmoxapi.json.",
     "PostmanCodec_pathVariableOwn={0}: path variable :{1} has a different value here than '{{'{1}'}}' has elsewhere in this collection, and its name says credential, so it was imported as a secret variable of its own, '{{'{2}'}}'.",
     "PostmanCodec_authTypeNotImported=Auth type \"{0}\" not imported — set the request''s Auth field by hand.",
-    "PostmanCodec_formDataNotImported={0} {1}: multipart form-data body not imported (same stance as the curl import).",
     "PostmanCodec_fileBodyNotImported={0} {1}: file body not imported — paste the payload in.",
     "PostmanCodec_authorizationKept={0}: its Authorization header stays a plain header row, saved in .nmoxapi.json — it is not a Bearer or Basic credential the Auth field (OS keychain) can hold.",
     "PostmanCodec_authorizationOff={0}: a switched-off Authorization header was not imported — its value would have been saved in .nmoxapi.json.",
@@ -666,7 +665,28 @@ public final class PostmanCodec {
                     }
                 }
             }
-            case "formdata" -> note(w.notes, Bundle.PostmanCodec_formDataNotImported(r.method, r.url));
+            case "formdata" -> {
+                List<ApiModel.Part> form = new ArrayList<>();
+                JSONArray fields = body.optJSONArray("formdata");
+                for (int i = 0; fields != null && i < fields.length(); i++) {
+                    JSONObject f = fields.optJSONObject(i);
+                    if (f == null || f.optString("key", "").isBlank()) {
+                        continue;
+                    }
+                    boolean file = "file".equals(f.optString("type"));
+                    // one row can hold several files; Postman sends a part for each, all under the row's key
+                    JSONArray several = file ? f.optJSONArray("src") : null;
+                    int count = several == null || several.isEmpty() ? 1 : several.length();
+                    for (int n = 0; n < count; n++) {
+                        ApiModel.Part p = new ApiModel.Part(f.optString("key"), !file ? f.optString("value", "")
+                                : several != null ? several.optString(n, "") : f.isNull("src") ? "" : f.optString("src"), file);
+                        p.enabled = !f.optBoolean("disabled", false);
+                        p.type = f.optString("contentType", "");
+                        form.add(p);
+                    }
+                }
+                FormBody.use(r, form);
+            }
             case "file" -> note(w.notes, Bundle.PostmanCodec_fileBodyNotImported(r.method, r.url));
             default -> {
             }

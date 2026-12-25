@@ -20,6 +20,30 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.19.0 (2026-12-25)
+
+### 152. What Run Collection and form uploads do not do
+
+- A run goes one after the other, with no value carried from one answer
+  into the next request, no repeats, no data file and no folders inside a
+  collection.
+- A yes for a file is for the file at its real path and one origin. It is
+  for the path, not for what the file holds: the same path with new
+  contents goes without another question. That is how a build artifact is
+  uploaded twice a day, and it is written in the guide.
+- A form part has no headers of its own beyond the file's type, which is
+  taken from its name.
+- A part's type that came with an import is sent and not shown; choosing
+  another file, or typing another path, drops it.
+- Two files in one `curl -F` (`f=@a,b`) become two rows of the same name,
+  as a browser sends them. curl nests them in one `multipart/mixed` part.
+- A path on another computer (`\\host\share`) is refused by its root
+  before it is looked up. The rule is tested on its strings everywhere and
+  on real paths by CI's Windows lane; **no real share was tried**.
+- On Windows a link put in a file's place in the moment between the last
+  look and the read would be followed. Elsewhere it is not.
+- No body that is one whole file, in the window or from an import.
+
 ## Open — added by 3.18.0 (2026-12-25)
 
 ### 151. What the TypeScript the app carries does not do
@@ -389,9 +413,8 @@ it did not run. The ranked product reading of the same list is
   changed.
 
 **API Studio, against what a Postman collection can hold.** No
-collection runner, no multipart sending, no OAuth 2, no cookie jar, no
-keychain-backed variable: an imported credential-named variable is kept
-in the committable file and NAMED in the import report. The Insomnia,
+OAuth 2, no cookie jar, no body that is one whole file. (Secret variables
+came in 3.17.0, forms and Run Collection in 3.19.0: ledger 152.) The Insomnia,
 HAR, `.http` and curl importers still cut request names at 48
 characters. The fixtures are hand-written; **no real Postman export was
 imported.**
