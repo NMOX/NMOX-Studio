@@ -141,12 +141,22 @@ final class OwnFolders {
         return false;
     }
 
-    /** The name as written: absolute, with {@code .} and {@code ..} worked out, nothing read from the disk. */
+    /**
+     * The name as written: absolute, with {@code .} and {@code ..} worked out, nothing read from the disk.
+     *
+     * <p>A name no folder can have (on Windows one with a {@code ?} in it,
+     * which is what a JVM that finds no home calls it) still needs an answer
+     * here, since it is only compared: a path equal to that name's own and
+     * to no other, with nothing above it and nothing beneath it. It threw
+     * until 3.17.0's first Windows build, out of the question whether a
+     * folder is trusted.
+     */
     static Path written(File folder) {
         try {
             return folder.getAbsoluteFile().toPath().normalize();
         } catch (java.nio.file.InvalidPathException ex) {
-            return Path.of(folder.getAbsolutePath());
+            return Path.of("no-such-folder-" + java.util.HexFormat.of().formatHex(
+                    folder.getAbsolutePath().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         }
     }
 

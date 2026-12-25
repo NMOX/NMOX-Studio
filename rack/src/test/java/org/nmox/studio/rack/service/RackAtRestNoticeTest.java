@@ -365,6 +365,8 @@ class RackAtRestNoticeTest {
             Listens listens = new Listens();
             rack.addDevice(listens);
             int before = listens.told.get();
+            List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+            Heard.into(said); // not read off the status line: that is one line for the whole JVM
 
             WorkspaceTrust.trust(proj.toFile());   // what a yes at the dialog does, whichever door raised it
             service.awaitPatchIdle();              // the disk is read on the patch lane, the rest is the event thread's
@@ -372,10 +374,10 @@ class RackAtRestNoticeTest {
             assertThat(withdrawn).as("the notice asked a question that has been answered")
                     .containsExactly(proj.toFile().getAbsoluteFile());
             assertThat(listens.told.get()).as("the probes that waited are asked again").isGreaterThan(before);
-            assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText())
-                    .as("a yes does not start what arrived off, and says so")
-                    .isEqualTo(Bundle.RackService_trustedStillOff("1"));
+            assertThat(said).as("a yes does not start what arrived off, and says so")
+                    .contains(Bundle.RackService_trustedStillOff("1"));
         } finally {
+            Heard.stop();
             rack.shutdown();
         }
     }

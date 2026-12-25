@@ -206,6 +206,10 @@ class ExecAsksTrustTest {
 
         System.setProperty("user.home", "?");
         device.run(home.toFile(), new ArrayList<>(), new int[1]);
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            assertThat(asked).as("and no folder can have that name there").containsExactly(home.toFile());
+            return;
+        }
         device.run(new File("?").getAbsoluteFile(), new ArrayList<>(), new int[1]);
         assertThat(asked).as("a JVM that found no home has no folder to set apart, least of all one named ? "
                 + "in the launch folder").containsExactly(home.toFile(), new File("?").getAbsoluteFile());

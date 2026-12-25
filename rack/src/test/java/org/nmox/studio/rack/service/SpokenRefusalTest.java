@@ -34,6 +34,32 @@ class SpokenRefusalTest {
     }
 
     @Test
+    @DisplayName("the newest sentence is the one seen, from either of the two places that say one, with a more important message in front of both when they were said")
+    void theNewerSentenceIsTheOneSeen() throws Exception {
+        java.lang.reflect.Method lingers = RackService.class.getDeclaredMethod("statusThatLingers", String.class);
+        lingers.setAccessible(true);
+        StatusDisplayer.Message found = StatusDisplayer.getDefault().setStatusText("found 3 times", 700);
+        SpokenRefusal.say("you chose Keep Safe");
+        lingers.invoke(null, "this folder is trusted now");
+        found.clear(0);
+        seen("this folder is trusted now");
+
+        found = StatusDisplayer.getDefault().setStatusText("found 4 times", 700);
+        SpokenRefusal.say("you chose Keep Safe again");
+        found.clear(0);
+        seen("you chose Keep Safe again");
+    }
+
+    /** The platform takes a message away on a thread of its own. */
+    private static void seen(String text) throws InterruptedException {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (!text.equals(StatusDisplayer.getDefault().getStatusText()) && System.nanoTime() < deadline) {
+            Thread.sleep(20);
+        }
+        assertThat(StatusDisplayer.getDefault().getStatusText()).isEqualTo(text);
+    }
+
+    @Test
     @DisplayName("it is said as plain characters, and it is bounded")
     void plainAndBounded() {
         SpokenRefusal.say("<html><b>X</b>");

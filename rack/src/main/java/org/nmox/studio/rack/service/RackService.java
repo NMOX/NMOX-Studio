@@ -1478,6 +1478,7 @@ public class RackService {
             patchRefusalShown = org.openide.awt.StatusDisplayer.getDefault().setStatusText(
                     org.nmox.studio.core.util.PlainStatus.text(text), PATCH_REFUSAL_IMPORTANCE);
             patchRefusalShown.clear(PATCH_REFUSAL_LINGER_MS);
+            SpokenRefusal.hold(patchRefusalShown); // and the one before it goes
         } catch (RuntimeException | LinkageError ignored) {
             // status line unavailable (tests, stripped platform)
         }

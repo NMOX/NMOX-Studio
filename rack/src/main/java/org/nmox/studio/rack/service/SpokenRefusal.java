@@ -35,6 +35,30 @@ public final class SpokenRefusal {
     }
 
     /**
+     * Holds the sentence now lingering and takes the one before it off the
+     * strip, whichever of the two places said it.
+     *
+     * <p>The platform means to replace a message of the same importance,
+     * and compares only with the first in its list, over and over. With
+     * anything else in front (a find, an editor annotation, or a message
+     * already collected and not yet removed) the newer sentence goes to
+     * the END, behind the older one, and is not seen until that one's
+     * fifteen seconds are over: "you chose Keep Safe" stayed over "this
+     * folder is trusted now" (read from the platform's bytecode after a
+     * test failed on two CI machines and on no other, 3.17.0).
+     */
+    static void hold(StatusDisplayer.Message message) {
+        StatusDisplayer.Message before;
+        synchronized (SpokenRefusal.class) {
+            before = shown;
+            shown = message;
+        }
+        if (before != null) {
+            before.clear(0);
+        }
+    }
+
+    /**
      * Hears every refusal as it is said. Production has none. A test sets
      * one, because the status line is one line for the whole JVM: a test
      * that read it back was reading whatever any other test had said last,
@@ -82,8 +106,8 @@ public final class SpokenRefusal {
         try {
             StatusDisplayer.Message message =
                     StatusDisplayer.getDefault().setStatusText(PlainStatus.text(text), IMPORTANCE);
-            shown = message;
             message.clear(LINGER_MS);
+            hold(message);
         } catch (RuntimeException | LinkageError ignored) {
             // no status line (a stripped platform): the caller's own refusal still stands
         }

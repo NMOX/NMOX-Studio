@@ -400,4 +400,18 @@ class WorkspaceTrustTest {
                 .as("the same folder by another name is not a part of it")
                 .isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
     }
+
+    /** On Windows a question mark is enough, which is what a JVM that finds no home calls it. */
+    @Test
+    @DisplayName("a name no folder can have is compared and never thrown out of: equal to itself only, trusted by nothing, and no harm to what is stored beside it")
+    void aNameNoFolderCanHave(@TempDir Path dir) {
+        java.io.File never = new java.io.File(dir.toFile(), "a\0b");
+        java.io.File other = new java.io.File(dir.toFile(), "a\0c");
+        assertThat(OwnFolders.written(never)).isEqualTo(OwnFolders.written(never)).isNotEqualTo(OwnFolders.written(other));
+        assertThat(OwnFolders.written(never).startsWith(OwnFolders.written(dir.toFile()))).isFalse();
+        assertThat(OwnFolders.isOneOf(never, java.util.List.of(dir.toFile(), other), "test")).isFalse();
+        assertThat(OwnFolders.isOneOf(dir.toFile(), java.util.List.of(never, dir.toFile()), "test")).isTrue();
+        assertThat(WorkspaceTrust.place(never)).isNull();
+        assertThat(WorkspaceTrust.isTrusted(never)).isFalse();
+    }
 }
