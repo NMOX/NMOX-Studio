@@ -669,22 +669,24 @@ public final class WorkspaceTrust {
      * folder and every name, because the yes is for what is shown.
      */
     static String aboveText(File dir, List<Above> above) {
-        StringBuilder lines = new StringBuilder();
+        List<String> rows = new ArrayList<>();
         for (Above one : above) {
-            lines.append("<code>").append(leftToRight(one.folder().getPath())).append("</code><br>");
+            rows.add("<code>" + leftToRight(one.folder().getPath()) + "</code>");
+            List<String> row = new ArrayList<>();
             int width = 0;
-            for (int i = 0; i < one.names().size(); i++) {
-                String name = shownNames(one.names().subList(i, i + 1)) + (i + 1 < one.names().size() ? ", " : "");
-                if (width == 0 || width + name.length() > NAMES_WIDTH) {
-                    lines.append(width == 0 ? "" : "<br>").append("&nbsp;&nbsp;&nbsp;&nbsp;");
+            for (String name : one.names()) {
+                String shown = shownNames(List.of(name));
+                if (width > 0 && width + shown.length() > NAMES_WIDTH) {
+                    rows.add(INDENT + String.join(", ", row) + ",");
+                    row.clear();
                     width = 0;
                 }
-                lines.append(leftToRight(name));
-                width += name.length();
+                row.add(leftToRight(shown));
+                width += shown.length() + 2;
             }
-            lines.append("<br>");
+            rows.add(INDENT + String.join(", ", row));
         }
-        return Bundle.WorkspaceTrust_messageAbove(leftToRight(dir.getAbsolutePath()), lines);
+        return Bundle.WorkspaceTrust_messageAbove(leftToRight(dir.getAbsolutePath()), String.join("<br>", rows) + "<br>");
     }
 
     /**
@@ -695,6 +697,8 @@ public final class WorkspaceTrust {
     private static String leftToRight(String name) {
         return "\u200E" + PlainText.escape(name);
     }
+
+    private static final String INDENT = "&nbsp;&nbsp;&nbsp;&nbsp;";
 
     /** About how many characters of names stand on one line of the question. */
     private static final int NAMES_WIDTH = 52;
