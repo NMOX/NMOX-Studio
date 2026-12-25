@@ -112,6 +112,16 @@ class ResponseDisclosureTest {
     }
 
     @Test
+    @DisplayName("a password whose slash stands right before the at sign, or a user name in broken brackets: no host and port reads like that, so all of it is masked")
+    void aSlashRightBeforeTheAtSign() {
+        assertThat(ResponseDisclosure.maskUrl("https://deploy:hunter/@h.example.com/x")).isEqualTo("https://…@h.example.com/x");
+        assertThat(ResponseDisclosure.maskUrl("https://deploy:12a/@h.example.com/x")).isEqualTo("https://…@h.example.com/x");
+        assertThat(ResponseDisclosure.maskUrl("https://[deploy/@h.example.com/x")).isEqualTo("https://…@h.example.com/x");
+        assertThat(ResponseDisclosure.maskUrl("https://[deploy]/@h.example.com/x")).isEqualTo("https://…@h.example.com/x");
+        assertThat(ResponseDisclosure.maskUrl("http://[::1]:80/@me")).isEqualTo("http://[::1]:80/@me");
+    }
+
+    @Test
     @DisplayName("a URL with no password keeps its shape: ports, IPv6, @ in a path, an address in a query")
     void ordinaryUrlsKeepTheirShape() {
         for (String url : List.of("https://h", "http://localhost:3000/users/@me", "http://localhost:3000",
