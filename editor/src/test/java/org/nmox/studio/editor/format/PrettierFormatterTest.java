@@ -255,7 +255,8 @@ class PrettierFormatterTest {
         // findstr: every Windows has it. It passes the text through, and the shim adds what it was told
         Files.writeString(bin.resolve("prettier.cmd"), "@echo off\r\nfindstr .\r\necho %2\r\n");
         org.nmox.studio.rack.service.WorkspaceTrust.trust(root.toFile());
-        File file = root.resolve("a&echo ran^.js").toFile();
+        // no space in it: the JDK quotes an argument for a space, and for nothing else
+        File file = root.resolve("a&b^c.js").toFile();
 
         String out = new PrettierFormatter().format("shout\r\n", file);
 
