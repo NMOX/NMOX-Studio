@@ -78,7 +78,8 @@ may be this machine, in which case the request does not leave it.
 
 A saved rack can hold a clock wired to an HTTP request. From 3.14.0 a
 folder you have not trusted mounts its rack with every such switch off and
-says how many it left off.
+says how many it left off. From 3.17.0 the cables in that rack carry
+nothing either, so no press on one device can set off another.
 
 ## Does the AI see my code?
 

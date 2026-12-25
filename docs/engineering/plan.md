@@ -13,7 +13,7 @@ What it taught the method:*
 2. *Read the reason in every exemption. The spawn census excused Check My
    Work because it runs "in the pre-trusted learning home", and nothing
    made that so. Thirteen rows gave a reason about where a folder is or
-   who made it; half were enforced by nothing.*
+   who made it; seven were enforced by nothing.*
 3. *The walk still finds what tests and reviews do not. A stray space
    answered the trust question with Trust. The sentence that says why a
    save was not formatted could never be seen. A project opened through a
