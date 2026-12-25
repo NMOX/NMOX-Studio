@@ -345,7 +345,7 @@ class SecretHostQuestionWindowTest {
                 + " the trouble, and making it plain would not help")
                 .isEqualTo("Not sent — with the value of {{pw}} filled in, this URL no longer goes to the host you"
                         + " were asked about. The value holds a character that means something in a URL (such as @,"
-                        + " /, ? or #): percent-encode it in Variables….")
+                        + " /, ? or #): percent-encode it in Variables…")
                 .doesNotContain("steal").doesNotContain(String.valueOf(fx.otherPort)).doesNotContain("plain");
         assertThat(everythingUnder(personal)).doesNotContain("steal").doesNotContain(fx.otherHost());
     }

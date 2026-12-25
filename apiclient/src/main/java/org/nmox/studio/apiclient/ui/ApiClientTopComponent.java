@@ -275,7 +275,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretInHeaderName=Not sent — a header’s name uses a secret variable: {0}. A header’s name is not a place for a secret: servers log it and show it. Put the secret in the header’s value.",
     // {0} is ONE variable as typed in a request: '{{'api_key'}}'. Never suggest making it plain: the secret is where it should be, only its value needs encoding
     "ApiClientTopComponent_secretValueNotUrl=Not sent — the value of {0} has a character in it that a URL cannot carry (a space, for example). In the URL box a variable is used exactly as stored: percent-encode the value in Variables…, or move it to a row on the Params tab, which encodes it for you.",
-    "ApiClientTopComponent_secretValueMovesHost=Not sent — with the value of {0} filled in, this URL no longer goes to the host you were asked about. The value holds a character that means something in a URL (such as @, /, ? or #): percent-encode it in Variables….",
+    "ApiClientTopComponent_secretValueMovesHost=Not sent — with the value of {0} filled in, this URL no longer goes to the host you were asked about. The value holds a character that means something in a URL (such as @, /, ? or #): percent-encode it in Variables…",
     // {0} is what the URL starts with: ws:// or ftp://
     "ApiClientTopComponent_schemeRefused=Not sent — API Studio sends http and https requests, and this URL starts with {0}. If the scheme was left out, start the URL with http:// or https://.",
     "ApiClientTopComponent_olderTokenNote=<html><small>A token saved by an earlier version of NMOX Studio will be used. You are asked before such a token first goes to a host.</small></html>",
