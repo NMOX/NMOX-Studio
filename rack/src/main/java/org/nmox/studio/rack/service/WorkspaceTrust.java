@@ -819,8 +819,9 @@ public final class WorkspaceTrust {
         // directory can be named <img src=…>) and rides leftToRight
         Object trustOption = yes;
         Object keepSafe = Bundle.WorkspaceTrust_keepSafe();
+        javax.swing.JComponent body = shown(words);
         NotifyDescriptor nd = new NotifyDescriptor(
-                shown(words),
+                body,
                 Bundle.WorkspaceTrust_title(),
                 NotifyDescriptor.DEFAULT_OPTION,
                 NotifyDescriptor.WARNING_MESSAGE,

@@ -62,8 +62,11 @@ home folder, `~/NMOX` and everything above home are gone past.
   app. They are in the preferences node `above`, beside `trusted`.
 - The fourteen translated guides describe the older behaviour, and no
   native reader has read the new sentences.
-- Walked in the assembled app on a Mac, with a rack device. A language
-  server's own notice was not walked, and nothing was on Windows or Linux.
+- In Hebrew and Arabic a trust question's text reads right to left and is
+  set flush left, as it was before this release.
+- Walked in the assembled app on a Mac, in English and Hebrew, with a rack
+  device. A language server's own notice was not walked, and nothing was on
+  Windows or Linux.
 
 ## Open — added by 3.22.0 (2026-12-25)
 
