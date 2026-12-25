@@ -66,6 +66,7 @@ class GitFenceTest {
         pb.environment().put("GIT_DIR", "/somewhere/.git");
         pb.environment().put("GIT_WORK_TREE", "/somewhere");
         pb.environment().put("GIT_CONFIG_KEY_7", "core.fsmonitor");
+        pb.environment().put("Git_Namespace", "in Windows' spelling, which git reads there");
         pb.environment().put("GIT_AUTHOR_NAME", "A Person");
         pb.environment().put("NOT_GITS", "stays");
 
@@ -73,10 +74,21 @@ class GitFenceTest {
 
         assertThat(pb.directory()).isEqualTo(dir.toFile());
         Map<String, String> env = pb.environment();
-        assertThat(env).doesNotContainKeys("GIT_DIR", "GIT_WORK_TREE", "GIT_CONFIG_KEY_7");
+        assertThat(env).doesNotContainKeys("GIT_DIR", "GIT_WORK_TREE", "GIT_CONFIG_KEY_7", "Git_Namespace");
         assertThat(env).containsEntry("GIT_AUTHOR_NAME", "A Person").containsEntry("NOT_GITS", "stays");
         assertThat(env).containsAllEntriesOf(ProcessSupport.gitFence(dir.toFile()));
         assertThat(env).containsEntry("GIT_CEILING_DIRECTORIES", dir.toRealPath().toString());
+    }
+
+    @Test
+    @DisplayName("a folder reached through a link: the ceiling is the folder the link leads to")
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    void theCeilingIsTheRealFolder() throws Exception {
+        Path real = Files.createDirectory(tmp.resolve("real"));
+        Path link = Files.createSymbolicLink(tmp.resolve("link"), real);
+
+        assertThat(ProcessSupport.gitFence(link.toFile()))
+                .containsEntry("GIT_CEILING_DIRECTORIES", real.toRealPath().toString());
     }
 
     @Test
