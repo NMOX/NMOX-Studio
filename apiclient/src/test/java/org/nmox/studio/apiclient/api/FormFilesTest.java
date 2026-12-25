@@ -121,11 +121,19 @@ class FormFilesTest {
     }
 
     @Test
-    @DisplayName("a file inside the project is written from its folder, another in full")
+    @DisplayName("a file inside the project is written from its folder, one in the home folder from there, another in full")
     void written() {
         assertThat(FormFiles.written(new File(dir, "pics/a.png"), dir)).isEqualTo("pics/a.png");
         File outside = new File(personal, "b.png").getAbsoluteFile();
         assertThat(FormFiles.written(outside, dir)).isEqualTo(outside.toPath().normalize().toString());
+        String home = System.getProperty("user.home");
+        System.setProperty("user.home", personal.getAbsolutePath());
+        try {
+            assertThat(FormFiles.written(outside, dir)).as("no name of a person in a shared file").isEqualTo("~/b.png");
+            assertThat(FormFiles.path("~/b.png", dir)).isEqualTo(outside.toPath());
+        } finally {
+            System.setProperty("user.home", home);
+        }
     }
 
     @Test

@@ -131,16 +131,25 @@ public final class FormFiles {
         return copy;
     }
 
-    /** How a chosen file is written in the request: from the workspace's folder when it is inside it. */
+    /**
+     * How a chosen file is written in the request: from the workspace's
+     * folder when it is inside it, else from the home folder, because the
+     * request is shared and a home folder's path holds a person's name.
+     */
     public static String written(File chosen, File dir) {
         Path p = chosen.toPath().toAbsolutePath().normalize();
-        if (dir != null) {
-            Path root = dir.toPath().toAbsolutePath().normalize();
-            if (p.startsWith(root) && !p.equals(root)) {
-                return root.relativize(p).toString().replace(File.separatorChar, '/');
-            }
+        String inside = dir == null ? null : below(dir.toPath(), p);
+        if (inside != null) {
+            return inside;
         }
-        return p.toString();
+        String home = below(Path.of(System.getProperty("user.home")), p);
+        return home == null ? p.toString() : "~/" + home;
+    }
+
+    private static String below(Path folder, Path p) {
+        Path root = folder.toAbsolutePath().normalize();
+        return p.startsWith(root) && !p.equals(root)
+                ? root.relativize(p).toString().replace(File.separatorChar, '/') : null;
     }
 
     /** Those of {@code files} that have not been sent to {@code origin} with the person's yes. */
