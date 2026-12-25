@@ -20,7 +20,7 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
-## Open — added by 3.19.0 (2026-12-25)
+## Open — added by 3.20.0 (2026-12-25)
 
 ### 153. What a session in API Studio does not do
 
@@ -42,6 +42,8 @@ guess. These are decisions.
 - The one independent review found two blockers, eight things to fix and
   eight small ones. All but the scope rule above were fixed, and its
   probes are `SessionReviewTest` and `SessionReviewWindowTest`.
+
+## Open — added by 3.19.0 (2026-12-25)
 
 ### 152. What Run Collection and form uploads do not do
 
