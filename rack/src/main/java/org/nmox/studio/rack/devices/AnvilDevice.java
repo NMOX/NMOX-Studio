@@ -99,13 +99,7 @@ public class AnvilDevice extends CommandDevice {
 
     /** True when anvil resolves on the IDE's augmented PATH. */
     private static boolean anvilOnPath() {
-        for (String dir : org.nmox.studio.core.process.ToolLocator.augmentedPath()
-                .split(File.pathSeparator)) {
-            if (new File(dir, "anvil").canExecute()) {
-                return true;
-            }
-        }
-        return false;
+        return toolOnPath("anvil");
     }
 
     private void startChain() {

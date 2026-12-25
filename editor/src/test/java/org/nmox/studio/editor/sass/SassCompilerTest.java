@@ -167,6 +167,20 @@ class SassCompilerTest {
     }
 
     @Test
+    @DisplayName("sass and sass.cmd side by side, as npm writes them: this system's program of the two")
+    void theProgramOfTheTwo() throws Exception {
+        File bin = new File(dir, "node_modules/.bin");
+        assertThat(bin.mkdirs()).isTrue();
+        File script = new File(bin, "sass");
+        assertThat(script.createNewFile()).isTrue();
+        assertThat(script.setExecutable(true)).isTrue();
+        File cmd = new File(bin, "sass.cmd");
+        assertThat(cmd.createNewFile()).isTrue();
+        assertThat(SassCompiler.findLocalBinary(dir)).isEqualTo(
+                (org.openide.util.BaseUtilities.isWindows() ? cmd : script).getAbsolutePath());
+    }
+
+    @Test
     @DisplayName("failure carries sass's first stderr line, capped for a status bar")
     void failureFirstLine() {
         assertThat(SassCompiler.firstLine("Error: Undefined variable.\n  ╷\n3 │ color: $x"))

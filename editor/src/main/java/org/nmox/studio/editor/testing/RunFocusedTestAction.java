@@ -194,6 +194,18 @@ public class RunFocusedTestAction extends BaseAction {
     record Focused(List<String> command, File dir) {
     }
 
+    /**
+     * The workspace's own Angular CLI, else the name for the PATH to
+     * answer. On Windows the file npm calls {@code ng} is a script for a
+     * Unix shell, and the program is {@code ng.cmd} beside it.
+     */
+    static String ngFor(File ngRoot) {
+        File bin = new File(ngRoot, "node_modules/.bin");
+        File own = org.openide.util.BaseUtilities.isWindows()
+                ? org.nmox.studio.core.process.ToolLocator.foundIn(bin, "ng") : new File(bin, "ng");
+        return own != null && own.isFile() ? own.getAbsolutePath() : "ng";
+    }
+
     static Focused commandFor(String mime, File file, String name, int line) {
         // up to the relevant manifest so runners resolve correctly, and no
         // higher than a folder that can be trusted: a stray manifest in the
@@ -249,11 +261,10 @@ public class RunFocusedTestAction extends BaseAction {
                     if (!file.getName().endsWith(".spec.ts")) {
                         yield null; // only a spec file can be handed to ng test
                     }
-                    File localNg = new File(ngRoot, "node_modules/.bin/ng");
                     String rel = ngRoot.toPath().relativize(file.toPath())
                             .toString().replace('\\', '/');
                     List<String> cmd = new java.util.ArrayList<>(List.of(
-                            localNg.isFile() ? localNg.getAbsolutePath() : "ng",
+                            ngFor(ngRoot),
                             "test", "--watch=false", "--include=" + rel));
                     if (name != null) {
                         cmd.add("--filter=" + org.nmox.studio.rack.devices.TestDevice.regexLiteral(name));
@@ -273,8 +284,7 @@ public class RunFocusedTestAction extends BaseAction {
                     if (!file.getName().endsWith(".spec.ts")) {
                         yield null; // only a spec file can be focused via ng test
                     }
-                    File localNg = new File(ngRoot, "node_modules/.bin/ng");
-                    String ng = localNg.isFile() ? localNg.getAbsolutePath() : "ng";
+                    String ng = ngFor(ngRoot);
                     String rel = ngRoot.toPath().relativize(file.toPath())
                             .toString().replace('\\', '/');
                     yield new Focused(List.of(ng, "test", "--watch=false",
