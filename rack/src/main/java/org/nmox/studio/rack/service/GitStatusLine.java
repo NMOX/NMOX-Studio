@@ -286,7 +286,8 @@ public class GitStatusLine implements StatusLineElementProvider {
 
     /** The notice's two strings: what it says when only git waits, and when code intelligence waits with it. */
     static String[] noticeText(File root, List<String> intelligence) {
-        String folder = org.nmox.studio.core.util.PlainText.oneLine(root.getName(), 80);
+        String folder = org.nmox.studio.core.util.PlainText.oneLine(
+                org.nmox.studio.core.util.PlainText.visible(root.getName()), 80);
         if (intelligence.isEmpty()) {
             return new String[] {Bundle.GitStatusLine_trustNoticeTitle(), Bundle.GitStatusLine_trustNoticeDetail(folder)};
         }

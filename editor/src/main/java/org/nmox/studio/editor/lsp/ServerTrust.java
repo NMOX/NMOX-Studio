@@ -359,7 +359,8 @@ final class ServerTrust {
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", waitingHere(language, projectDir)),
                     icon(),
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_detail", binary,
-                            org.nmox.studio.core.util.PlainText.oneLine(projectDir.getName(), 80)),
+                            org.nmox.studio.core.util.PlainText.oneLine(
+                                    org.nmox.studio.core.util.PlainText.visible(projectDir.getName()), 80)),
                     e -> ask(projectDir));
         } catch (RuntimeException ex) {
             // the refusal is in the log above; a notice that cannot be built must
