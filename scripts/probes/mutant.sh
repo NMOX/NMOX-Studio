@@ -13,6 +13,8 @@ case "$1" in
   brackets-raw)  rep $C/BatchCommand.java '"&|<>()^%\""' '"&|<>^%\""' ;;
   tail-slash)    rep $C/BatchCommand.java 'return out.append("\\".repeat(backslashes))' 'return out' ;;
   prettier-bare) rep editor/src/main/java/org/nmox/studio/editor/format/PrettierFormatter.java 'ToolLocator.foundIn(new File(dir, "node_modules/.bin"), "prettier")' 'new File(dir, "node_modules/.bin/prettier").canExecute() ? new File(dir, "node_modules/.bin/prettier") : null' ;;
+  sass-bare) rep editor/src/main/java/org/nmox/studio/editor/sass/SassCompiler.java 'ToolLocator.foundIn(new File(dir, "node_modules/.bin"), "sass")' 'new File(dir, "node_modules/.bin/sass").canExecute() ? new File(dir, "node_modules/.bin/sass") : null' ;;
+  inbin-bare) rep editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java 'File found = ToolLocator.foundIn(bin, name);' 'File found = new File(bin, name); if (found.canExecute()) { return found; }' ;;
   *) exit 9 ;;
 esac
 git diff --stat -- core editor

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modules: ['core,project,infra', 'editor', 'rack', 'tools,web3', 'ui', 'apiclient,dbstudio', 'application']
+        modules: ['editor']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        m: [none, bare-first, no-quoting, program-raw, percent-raw, quote-escaped, brackets-raw, tail-slash, prettier-bare]
+        m: [no-quoting, sass-bare, inbin-bare]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -36,4 +36,4 @@ jobs:
       - shell: bash
         run: |
           bash scripts/probes/mutant.sh ${{ matrix.m }}
-          mvn -B test -pl core,editor -am -Dtest='WindowsProgramTest,PrettierFormatterTest#realRunnerRoundTripOnWindows' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
+          mvn -B test -pl core,editor -am -Dtest='WindowsProgramTest,PrettierFormatterTest#realRunnerRoundTripOnWindows,SassCompilerTest,LaunchRefusalTest' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
