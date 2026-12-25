@@ -230,6 +230,21 @@ class FoldersAboveTest {
     }
 
     @Test
+    @DisplayName("a yes to a file in one folder is not a yes to the same file in a folder beneath it, or above it")
+    void aYesIsForOneFolder() throws Exception {
+        put(outer, "package.json");
+        answer = true;
+        assertThat(WorkspaceTrust.requestTrust(project.toFile())).isTrue();
+
+        Path clone = Files.createDirectories(outer.resolve("other/clone"));
+        WorkspaceTrust.trust(clone.toFile());
+        put(outer.resolve("other"), "package.json");
+        put(outer.getParent(), "package.json");
+        assertThat(look(clone).above()).containsExactly(above(outer.resolve("other"), "package.json"),
+                above(outer.getParent(), "package.json"));
+    }
+
+    @Test
     @DisplayName("a file put there while the question was up is not covered by the yes: it is asked about")
     void whileTheQuestionWasUp() throws Exception {
         put(outer, "package.json");
