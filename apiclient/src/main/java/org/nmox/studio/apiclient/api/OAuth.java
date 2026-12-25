@@ -73,7 +73,7 @@ import org.openide.util.NbBundle.Messages;
     "# {0} - the scheme, host and port",
     "OAuth_clear=Not sent — {0} is not https, so what a sign-in sends there could be read on its way.",
     "# {0} - one or more variables, in double braces",
-    "OAuth_unfilled=Not sent — {0} has no value. Set it in Variables….",
+    "OAuth_unfilled=Not sent — {0} has no value. Set it in Variables…",
     "# {0} - one or more variables, in double braces",
     "OAuth_secretShown=Not sent — {0} would stand in the address the browser opens. A secret, or a value kept from an answer, does not go there.",
     "OAuth_secretName=Not sent — the client secret on the Body tab is not the name of a variable.",
@@ -85,8 +85,8 @@ import org.openide.util.NbBundle.Messages;
     "OAuth_late=Not sent — the browser brought no answer in five minutes.",
     "# {0} - what the server said",
     "OAuth_denied=Not sent — the sign-in page answered: {0}",
-    "OAuth_done=You are signed in. Close this page and go back to NMOX Studio.",
-    "OAuth_notDone=You are not signed in. NMOX Studio says why.",
+    "OAuth_done=NMOX Studio has the answer. You can close this page and go back to it.",
+    "OAuth_notDone=You were not signed in. NMOX Studio says why, and you can close this page.",
     "OAuth_other=NMOX Studio is not waiting for this answer.",
     "OAuth_name=Sign in"
 })

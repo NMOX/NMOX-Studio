@@ -1,8 +1,10 @@
 package org.nmox.studio.apiclient.ui;
 
+import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -15,6 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.Scrollable;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import org.nmox.studio.apiclient.model.ApiModel.SignIn;
@@ -42,7 +45,7 @@ import org.openide.util.NbBundle.Messages;
     "SignInPanel_hintA11y=How a token request works",
     "SignInPanel_hint=The address beside Send is the one that gives the token. Send this request, and the Keep tab holds the token for the others: they use it as {{access_token}} on their Auth tab."
 })
-final class SignInPanel extends JPanel {
+final class SignInPanel extends JPanel implements Scrollable {
 
     final JComboBox<String> who = new JComboBox<>(new String[]{Bundle.SignInPanel_person(), Bundle.SignInPanel_app()});
     final JTextField address = TextDirection.keepLeftToRight(new JTextField());
@@ -169,6 +172,33 @@ final class SignInPanel extends JPanel {
         secret.setModel(new DefaultComboBoxModel<>(names.toArray(String[]::new)));
         secret.setSelectedIndex(Math.max(0, names.lastIndexOf(s.secretVariable)));
         signIn = s;
+    }
+
+    // as wide as the tab and never wider: the sentence below wraps, and nothing is off to the side
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return false;
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        return clientId.getPreferredSize().height;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        return visible.height;
     }
 
     private void shown() {

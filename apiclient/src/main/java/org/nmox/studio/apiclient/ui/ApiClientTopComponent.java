@@ -234,7 +234,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_signInItself=This request is the sign-in itself. Select one that needs its token",
     "ApiClientTopComponent_signInHasAuth=This request has a credential already. Set Type to NONE first, if the sign-in’s token should go instead",
     "# {0} - a request''s name",
-    "ApiClientTopComponent_signInAdded=\"{0}\" now sends the token this request gets. Fill in the address beside Send and the fields here",
+    "ApiClientTopComponent_signInAdded=Fill in these fields and the address beside Send. \"{0}\" will send the token",
     "# {0} - a request''s name",
     "# {1} - the name of the request that signs in",
     "ApiClientTopComponent_signInUsed=\"{0}\" now sends the token that \"{1}\" gets",
@@ -2076,6 +2076,9 @@ public final class ApiClientTopComponent extends TopComponent {
         signIn.setToolTipText(Bundle.ApiClientTopComponent_signInTip());
         signIn.addActionListener(e -> useSignIn());
         panel.add(signIn);
+        for (java.awt.Component c : panel.getComponents()) {
+            ((javax.swing.JComponent) c).setAlignmentX(0f); // one edge, the side reading starts from
+        }
         return panel;
     }
 
@@ -3797,6 +3800,9 @@ public final class ApiClientTopComponent extends TopComponent {
             rebuildTree();
             current = signIn;
             restoreSelection();
+            if (formPanel.getParent() instanceof JTabbedPane tabs) {
+                tabs.setSelectedComponent(formPanel); // its fields are what is needed next
+            }
             touch();
         }
         status(fresh ? Bundle.ApiClientTopComponent_signInAdded(r.name)

@@ -24,7 +24,7 @@ import org.openide.util.NbBundle.Messages;
 @Messages({
     "# {0} - the name of the request that signs in",
     "ImportedSignIns_made=OAuth 2: the request \"{0}\" gets the token, and the requests that need it send it. Send that one first.",
-    "ImportedSignIns_redirect=OAuth 2: the import''s answer address was not on this machine, so it was left out. The server may have to be told http://127.0.0.1/callback, or the address you put on the Body tab.",
+    "ImportedSignIns_redirect=OAuth 2: the import's answer address was not on this machine, so it was left out. The server may have to be told http://127.0.0.1/callback, or the address you put on the Body tab.",
     "# {0} - the kind of sign-in, in the words of the protocol",
     "ImportedSignIns_grant=OAuth 2 \"{0}\" not imported: API Studio signs in in the browser, or with the app''s own ID and secret.",
     "ImportedSignIns_secret=OAuth 2: the client secret was made of several parts and was not imported. Choose a secret variable on the Body tab."

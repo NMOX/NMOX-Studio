@@ -314,7 +314,7 @@ class OAuthTest {
                 .matches("http://127\\.0\\.0\\.1:\\d+/callback");
         assertThat(got.toString()).doesNotContain("the+code");
         await(() -> page.get() != null);
-        assertThat(page.get().body()).contains("signed in").doesNotContain("the+code");
+        assertThat(page.get().body()).contains("has the answer").doesNotContain("the+code");
         assertThat(page.get().headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(page.get().headers().firstValue("Content-Security-Policy")).hasValue("default-src 'none'");
     }
