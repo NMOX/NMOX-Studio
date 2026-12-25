@@ -775,7 +775,7 @@ class SpawnSiteTrustLedgerTest {
     private static final Map<String, String> REFLECTION_LEDGER = Map.ofEntries(
             Map.entry("org.nmox.studio.core.TerminalPhosphor", "5: the platform Terminal's own TermOptions: getDefault, setBackground, setForeground, "
                     + "setSelectionBackground, storeTo. Class and methods are constants; colours are written"),
-            Map.entry("org.nmox.studio.dbstudio.engine.JdbcCore", "2: two getters of a bundled JDBC driver's own object, by constant names: a value's text, "
+            Map.entry("org.nmox.studio.dbstudio.engine.JdbcCore", "2: no-argument getters of a bundled JDBC driver's own connection (its client, socket and transaction state), by constant names: a value's text, "
                     + "and a column's schema"),
             Map.entry("org.nmox.studio.editor.lsp.ServerRestart", "1: the platform LSP client's own restart method, class and method constants. Servers it "
                     + "starts again go through LanguageServers.launch, which asks"),

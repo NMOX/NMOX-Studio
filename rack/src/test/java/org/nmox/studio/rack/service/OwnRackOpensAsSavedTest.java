@@ -234,9 +234,9 @@ class OwnRackOpensAsSavedTest {
         assertThat(notices).hasSize(1);
         assertThat(notices.get(0)[0]).isEqualTo("This rack opened with everything switched off");
         assertThat(notices.get(0)[1]).isEqualTo("The rack in " + home + " opened with nothing started, and its cables carry"
-                + " nothing yet. A rack kept in your home folder or in your NMOX folder starts by itself only as it was when"
-                + " you last pressed Save Patch in version 3.15 or later; a file changed since then, or saved by an earlier"
-                + " version, opens switched off. Switch on what you want, then press Save Patch on the rack\u2019s toolbar."
+                + " nothing yet. A rack kept in your home folder or in your NMOX folder starts by itself only when its file"
+                + " is as you last saved it here with Save Patch. This file was changed since then, or was saved by an earlier"
+                + " version of NMOX Studio, which kept no note of it. Switch on what you want, then press Save Patch on the rack\u2019s toolbar."
                 + " Switches that were on in the file: 1.");
         assertThat(String.join(" ", notices.get(0)) + said).as("for a stranger")
                 .doesNotContainIgnoringCase("vouch").doesNotContainIgnoringCase("at rest")

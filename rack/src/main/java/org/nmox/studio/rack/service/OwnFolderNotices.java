@@ -38,7 +38,7 @@ import org.openide.util.RequestProcessor;
     "# the notice when a rack file in the home folder or the default workspace opened with its switches off (3.15.0)",
     "OwnFolderNotices_rackOffTitle=This rack opened with everything switched off",
     "# {0} = the folder's path. Save Patch is the name of the button on the rack's toolbar: keep it as the product shows it.",
-    "OwnFolderNotices_rackOffDetail=The rack in {0} opened with nothing started, and its cables carry nothing yet. A rack kept in your home folder or in your NMOX folder starts by itself only as it was when you last pressed Save Patch in version 3.15 or later; a file changed since then, or saved by an earlier version, opens switched off. Switch on what you want, then press Save Patch on the rack\u2019s toolbar.",
+    "OwnFolderNotices_rackOffDetail=The rack in {0} opened with nothing started, and its cables carry nothing yet. A rack kept in your home folder or in your NMOX folder starts by itself only when its file is as you last saved it here with Save Patch. This file was changed since then, or was saved by an earlier version of NMOX Studio, which kept no note of it. Switch on what you want, then press Save Patch on the rack\u2019s toolbar.",
     "# appended to the sentence above when switches were on in the file; {0} = how many",
     "OwnFolderNotices_rackOffCount=Switches that were on in the file: {0}.",
     "# the notice, once, when an earlier version's stored yes for the home folder (or a folder that holds it) is no longer used",
