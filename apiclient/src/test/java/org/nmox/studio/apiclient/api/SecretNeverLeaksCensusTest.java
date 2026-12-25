@@ -158,6 +158,9 @@ class SecretNeverLeaksCensusTest {
                 FetchCodec.render(f.request(), Snapshot.of(f.dir(), f.env()).plain())));
         PROBES.put("HttpFileCodec.render(Collection)", Probe.run(f ->
                 HttpFileCodec.render(f.workspace().collections.get(0))));
+        PROBES.put("KeptValues.notYet(Request,Map,Set)", Probe.run(f -> KeptValues.notYet(f.request(),
+                f.env().secrets.stream().collect(java.util.stream.Collectors.toMap(n -> n, n -> "Log in")),
+                Set.of())));
         PROBES.put("FormBody.written(Request)", Probe.run(f -> FormBody.written(withForm(f.request()))));
         PROBES.put("FormFiles.absolute(Request,File)", Probe.run(f -> CurlCodec.render(
                 FormFiles.absolute(withForm(f.request()), f.dir()), Snapshot.of(f.dir(), f.env()).plain())));
@@ -395,6 +398,10 @@ class SecretNeverLeaksCensusTest {
                         + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables$Resolved.vars", 1,
                 "for the credential refusal (a boolean and fixed words come back) and nothing else: the sender"
                 + " takes the Resolved itself");
+        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/ApiClient.resolvedUrl", 1,
+                "only when the request sends a value kept from an answer: the URL as it will be dialled, read for its"
+                + " origin and dropped. A mismatch is refused in fixed words and the variables' names");
         row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/SecretVariables$Resolved.vars", 1,
                 "resolves the URL as it will be dialled, to compare its ORIGIN with the one that was approved");
         row("ui/SecretHosts.refusalAfterKeychain(" + RESOLVED + ")" + STRING, "api/ApiClient.resolvedUrl", 2,
