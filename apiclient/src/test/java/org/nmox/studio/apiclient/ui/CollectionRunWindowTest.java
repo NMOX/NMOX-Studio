@@ -247,6 +247,44 @@ class CollectionRunWindowTest {
     }
 
     @Test
+    @DisplayName("while a send is out, Run Collection sends nothing, says so, and leaves the send alone")
+    void whileASendIsOut() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port,
+                    request("one", "{{base}}/one"), request("two", "{{base}}/two")));
+            var real = window.sender;
+            CountDownLatch out = new CountDownLatch(1);
+            CountDownLatch goOn = new CountDownLatch(1);
+            List<String> sent = Collections.synchronizedList(new ArrayList<>());
+            window.sender = (request, resolved) -> {
+                sent.add(request.name);
+                out.countDown();
+                try {
+                    goOn.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException cancelled) {
+                    sent.add("cancelled");
+                }
+                return real.apply(request, resolved);
+            };
+            Request first = SecretWindowFixture.workspace(window).collections.get(0).requests.get(0);
+            SwingUtilities.invokeAndWait(() -> window.showInTree(first));
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    SecretWindowFixture.call(window, "send");
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+            });
+            assertThat(out.await(20, TimeUnit.SECONDS)).isTrue();
+            start(window);
+            assertThat(SecretWindowFixture.field(window, "run")).as("no run was started").isNull();
+            goOn.countDown();
+            f.settle(window);
+            assertThat(sent).containsExactly("one");
+        }
+    }
+
+    @Test
     @DisplayName("Enter on a row goes to its request, and an empty collection says that it is empty")
     void rowsLeadBack() throws Exception {
         try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
