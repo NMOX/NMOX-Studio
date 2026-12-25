@@ -1971,7 +1971,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 if (blank(current.authToken)) {
                     refreshTokenNote(); // cleared: an older release's token would be used again, and the line says so
                 } else {
-                    showTokenNote(null); // a token typed here is the one that will be used
+                    showTokenNote(TokenNote.NONE); // a token typed here is the one that will be used
                 }
             }
         }));
@@ -2514,8 +2514,9 @@ public final class ApiClientTopComponent extends TopComponent {
         String title = Bundle.ApiClientTopComponent_secretHostTitle(ask.host());
         String send = Bundle.ApiClientTopComponent_secretHostSend();
         String dont = Bundle.ApiClientTopComponent_secretHostDont();
+        javax.swing.JScrollPane question = questionPane(SecretHosts.question(ask), title); // PlainDialogs text in it
         NotifyDescriptor d = new NotifyDescriptor(
-                questionPane(SecretHosts.question(ask), title), title,
+                question, title,
                 NotifyDescriptor.DEFAULT_OPTION, NotifyDescriptor.WARNING_MESSAGE,
                 new Object[]{send, dont}, dont);
         return send.equals(DialogDisplayer.getDefault().notify(d))
@@ -2901,7 +2902,7 @@ public final class ApiClientTopComponent extends TopComponent {
                     keptTokens.put(live, old);
                     if (current == live) {
                         withLoading(() -> authField.setText(old));
-                        showTokenNote(null);
+                        showTokenNote(TokenNote.NONE);
                     }
                 }
             });
@@ -2948,18 +2949,18 @@ public final class ApiClientTopComponent extends TopComponent {
     private void refreshTokenNote() {
         Request r = current;
         if (r == null || !usesToken(r) || !blank(r.authToken)) {
-            showTokenNote(null);
+            showTokenNote(TokenNote.NONE);
             return;
         }
         File dir = boundDir();
         RP.post(() -> {
             // its own slot first (the same read the selection makes, once per request)
-            String note = !hydrateAuthNow(r, dir).isBlank() ? null
-                    : olderTokenWaits(dir, r.id) ? Bundle.ApiClientTopComponent_olderTokenNote()
-                    : notGiven(r, dir) ? Bundle.ApiClientTopComponent_tokenNotGivenNote() : null;
+            TokenNote note = !hydrateAuthNow(r, dir).isBlank() ? TokenNote.NONE
+                    : olderTokenWaits(dir, r.id) ? TokenNote.OLDER
+                    : notGiven(r, dir) ? TokenNote.NOT_GIVEN : TokenNote.NONE;
             SwingUtilities.invokeLater(() -> {
                 if (current == r) {
-                    showTokenNote(usesToken(r) && blank(r.authToken) ? note : null);
+                    showTokenNote(usesToken(r) && blank(r.authToken) ? note : TokenNote.NONE);
                 }
             });
         });
@@ -2969,16 +2970,20 @@ public final class ApiClientTopComponent extends TopComponent {
         return r.authType == AuthType.BEARER || r.authType == AuthType.BASIC;
     }
 
-    /** @param note the line's text, or null for none */
-    private void showTokenNote(String note) {
-        if (note != null) {
-            tokenNote.setText(note);
+    /** What the line under the Auth field says. */
+    private enum TokenNote { NONE, OLDER, NOT_GIVEN }
+
+    private void showTokenNote(TokenNote note) {
+        switch (note) {
+            case OLDER -> tokenNote.setText(Bundle.ApiClientTopComponent_olderTokenNote());
+            case NOT_GIVEN -> tokenNote.setText(Bundle.ApiClientTopComponent_tokenNotGivenNote());
+            case NONE -> { }
         }
-        tokenNote.setVisible(note != null);
+        tokenNote.setVisible(note != TokenNote.NONE);
         // a screen reader hears it with the field it is about, without the
         // markup (the label's own accessible name is stripped by the platform)
         authField.getAccessibleContext().setAccessibleDescription(
-                note == null ? null : note.replaceAll("<[^>]+>", ""));
+                note == TokenNote.NONE ? null : tokenNote.getText().replaceAll("<[^>]+>", ""));
     }
 
     /** EDT: every request id of a workspace, in file order. */
