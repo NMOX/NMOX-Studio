@@ -96,7 +96,7 @@ public class PreflightDevice extends RackDevice {
     }
 
     /** What the checklist says of a git check where git may not be started. */
-    static final String NOT_CHECKED = " \u2014 NOT CHECKED, GIT WAITS FOR A TRUSTED REPOSITORY";
+    static final String NOT_CHECKED = " \u2014 NOT CHECKED, GIT CANNOT READ THIS REPOSITORY";
 
     /** The built-in devices share one trust seam, so one test switch covers every one of them. */
     @Override
@@ -193,9 +193,11 @@ public class PreflightDevice extends RackDevice {
         Check check = checks.get(index);
         if (CommandProbe.isGit(check.command())
                 && !org.nmox.studio.rack.service.WorkspaceTrust.gitMayRun(runDir)) {
-            // git has its own rule: the folder may be trusted while the
-            // repository git would use from it is not. Not checked is said,
-            // and counted as an advisory: it is not a pass.
+            // the checklist saw a .git folder and git has no repository to work
+            // in here: it is damaged, of a format or an owner git does not
+            // accept, or git is not installed. (A repository nobody trusted was
+            // refused above, with the whole run.) Not checked is said, and
+            // counted as an advisory: it is not a pass.
             onEdt(() -> checklistLcd.appendLine("! " + check.name() + NOT_CHECKED, SOFT));
             emit("out", Signal.data("preflight " + check.name() + ": not checked"));
             runCheck(checks, index + 1, failures, warnings + 1);

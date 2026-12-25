@@ -753,6 +753,28 @@ class DevicePressesAskTrustTest {
     }
 
     @Test
+    @DisplayName("M31: PREFLIGHT in a trusted folder whose .git is no repository: git is not started, the line says not checked, and it is an advisory")
+    void preflightStartsNoGitWhereThereIsNoRepository() throws Exception {
+        Path dir = Files.createDirectories(home.resolve("work/damaged"));
+        Files.createDirectory(dir.resolve(".git"));
+        WorkspaceTrust.trust(dir.toFile());
+        PreflightDevice preflight = new PreflightDevice();
+        aimed(dir).addDevice(preflight);
+        ExecLaneProbe.hold(held);
+        assertThat(PreflightPlan.forProject(dir.toFile())).as("the fixture: the checklist is git's status and nothing else")
+                .singleElement().satisfies(check -> assertThat(CommandProbe.isGit(check.command())).isTrue());
+
+        press(preflight, "CHECK");
+        PreflightDevice.awaitPresses();
+        flushEdt();
+
+        assertThat(asked).as("the folder is trusted").isEmpty();
+        assertThat(held).isEmpty();
+        assertThat(faceplate(preflight)).anySatisfy(text -> assertThat(text).contains(PreflightDevice.NOT_CHECKED));
+        assertThat(faceplate(preflight)).contains("READY (1 ADVISORY)");
+    }
+
+    @Test
     @DisplayName("the same for a pytest project: conftest.py is the folder's own program, and the decision is made before python is")
     void preflightAsksAboutAPytestProject() throws Exception {
         Path py = Files.createDirectories(home.resolve("NMOX/py"));
