@@ -783,7 +783,12 @@ public final class ApiClient {
             }
             return Bundle.ApiClient_nothingThere();
         }
-        return ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+        Throwable said = ex;
+        for (Throwable in = said.getCause(); in != null && said.getMessage() != null && (said.getMessage().equals(in.toString())
+                || said.getMessage().equals(in.getMessage())); in = said.getCause()) {
+            said = in; // the JDK's wrapping puts a class name in front of the words
+        }
+        return said.getMessage() == null ? said.getClass().getSimpleName() : said.getMessage();
     }
 
     /** The last response of a send, its body read under the cap. */

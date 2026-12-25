@@ -1713,7 +1713,8 @@ Switch to **File** and the body is one file and nothing round it. That is
 how a picture goes to S3-style storage with a signed URL, and what Postman
 calls *binary*. The file goes as it is: a `{{variable}}` written inside it
 is not filled in. Its name decides the `Content-Type`, unless the Headers
-tab has one. Like the other bodies, it goes with POST, PUT and PATCH.
+tab has one. Like the other bodies, it goes with POST, PUT and PATCH; with
+any other method, Send refuses and says why.
 
 A path in a request is text somebody else may have written, so **no file
 leaves this machine without a yes from you**. The first time a request

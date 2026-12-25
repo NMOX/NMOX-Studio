@@ -68,6 +68,13 @@ guess. These are decisions.
 - (A body that is one whole file came in 3.21.0. A `curl -d @file` has
   its line breaks taken out by curl and not here, and the import says so.
   A body made of a file and more, `-d @a -d b=1`, is refused.)
+- A file from `curl -d @f` or `-T f` goes with the type its name says.
+  curl says `application/x-www-form-urlencoded` for the first and nothing
+  for the second. An imported `-d` text has the same difference.
+- Copy curl with **File** chosen and no file named gives a command without
+  a body, and does not say so. Send refuses the same request.
+- A choice of **Text** with GET still leaves the text out in silence, as it
+  always has. A file with GET is refused in words.
 
 ## Open — added by 3.18.0 (2026-12-25)
 

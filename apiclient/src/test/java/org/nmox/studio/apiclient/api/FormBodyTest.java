@@ -274,15 +274,16 @@ class FormBodyTest {
 
     @Test
     @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
-    @DisplayName("what is read is the file agreed to: a link put in its place is not followed, and what is added to it since is not sent")
+    @DisplayName("what is read is the file agreed to: a link put in its place is not followed, and one that has grown since is not sent")
     void theFileItself(@TempDir Path dir) throws Exception {
         Path a = Files.writeString(dir.resolve("a.txt"), "agreed");
         Path key = Files.writeString(dir.resolve("key"), "SECRET-KEY");
         Request r = form("/up", new Part("f", a.toString(), true));
         assertThat(FormFiles.attach(r, null, FormFiles.find(r, null).files())).isNull();
         Files.writeString(a, "agreed and more");
-        new ApiClient().send(r, Map.of());
-        assertThat(new String(seen.get(0).body(), java.nio.charset.StandardCharsets.UTF_8)).contains("\r\n\r\nagreed\r\n");
+        assertThat(new ApiClient().send(r, Map.of()).reached()).isFalse();
+        assertThat(seen).allSatisfy(got -> assertThat(new String(got.body(), java.nio.charset.StandardCharsets.UTF_8))
+                .doesNotContain("and more"));
         seen.clear();
         Files.delete(a);
         Files.createSymbolicLink(a, key);
@@ -450,7 +451,7 @@ class FormBodyTest {
                 seen.clear();
                 ApiResponse got = new ApiClient().send(r, Map.of());
                 assertThat(got.reached()).as("%d", now).isFalse();
-                assertThat(got.error()).contains("Not sent whole — a.bin changed while it was being sent");
+                assertThat(got.error()).isEqualTo("Not sent whole — a.bin changed while it was being sent. Press Send again.");
                 Files.write(f, new byte[200_000]);
             }
         }
@@ -546,6 +547,8 @@ class FormBodyTest {
         r.method = "GET";
         r.headers.clear();
         assertThat(CurlCodec.render(r, Map.of())).as("a GET sends no file").doesNotContain("--data").doesNotContain("Content-Type");
+        assertThat(FetchCodec.render(r, Map.of())).doesNotContain("body");
+        r.method = "DELETE";
         assertThat(FetchCodec.render(r, Map.of())).doesNotContain("body");
 
         Request i = InsomniaCodec.parse("{\"_type\":\"export\",\"__export_format\":4,\"resources\":[{\"_type\":\"request\",\"_id\":\"r\","

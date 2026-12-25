@@ -26,13 +26,15 @@ what Postman calls "binary".
 
 - A `.nmoxapi.json` with a whole-file body is marked version 5, and
   earlier releases open it read-only. One without is written as before.
-
 - **The Variables window says which secrets have no value on this
   machine.** A teammate's `.nmoxapi.json` brings their names and never
   their values, and the window drew the same dots for both.
 
 ### Fixed
 
+- A form's file that changed while it was being sent was cut at the size it
+  had, and the answer read as a success. The send now stops before the last
+  bytes go and says which file changed.
 - `curl --json @file` was imported as a request that sends the text
   `@file`.
 
