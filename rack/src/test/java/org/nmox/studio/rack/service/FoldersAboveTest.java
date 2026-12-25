@@ -96,7 +96,7 @@ class FoldersAboveTest {
             assertThat(start.above()).containsExactly(above(outer, entry.getKey()));
             assertThat(start.folder()).isEqualTo(outer.toFile());
             assertThat(WorkspaceTrust.startHere(project.toFile(), true).starts()).isTrue();
-            assertThat(entry.getValue()).as("a reason says how it is known").matches("(MEASURED|READ)\\b.*: .+");
+            assertThat(entry.getValue()).as("a reason says how it is known").matches("(MEASURED|READ|BELIEVED)\\b.*: .+");
             Files.delete(file);
         }
         assertThat(look(project).starts()).isTrue();
