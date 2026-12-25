@@ -3065,22 +3065,21 @@ six are done, or when you press **Hide this list**.
   - The portable zip does not carry it, and neither does a copy that
     updated itself from a version before 3.18.0: install the new version
     over it to have it.
-- **"… intelligence is waiting for a trusted workspace"**: most language
-  servers do more than read. rust-analyzer builds the project, and a build
-  runs its `build.rs`; R sources the project's `.Rprofile`; a Perl server
-  checks syntax by running `perl -c`. So in a folder you have not trusted,
-  a server of that kind does not start when you open a file. The
-  notification says which one, and clicking it asks the Workspace Trust
-  question; answer **Trust Workspace** and the server starts for the
-  files you already have open. In a git repository the notification is
-  the git chip's, which waits for the same answer: one question covers
-  both. Projects you created here, experiments and learning spaces are
-  trusted from the start. Servers that only read (JSON, HTML, CSS, YAML,
-  shell, Go, C and C++, Python) start anywhere, and so does TypeScript
-  and JavaScript intelligence unless the folder, or one above it, brings
-  its own TypeScript in `node_modules`. A lone file that belongs to no
-  project gets only the servers that read, and TypeScript and JavaScript
-  from your own TypeScript or the app's.
+- **"… intelligence is waiting for a trusted workspace"**: click the
+  notification and answer **Trust Workspace**. The server it names starts
+  for the files you already have open. In a git repository the question
+  comes from the git chip, and one answer covers both.
+  - Why it asks: most language servers do more than read. rust-analyzer
+    runs the project's `build.rs`, R sources its `.Rprofile`, and a Perl
+    server checks syntax with `perl -c`.
+  - What starts without asking: servers that only read (JSON, HTML, CSS,
+    YAML, shell, Go, C and C++, Python), and TypeScript and JavaScript,
+    unless the folder or one above it brings its own TypeScript in
+    `node_modules`.
+  - Projects you created here, experiments and learning spaces are
+    trusted from the start.
+  - A lone file that belongs to no project gets the servers that only
+    read, and your own TypeScript or the app's.
 - **Port already in use**: the error names the process squatting on it
   (SONAR will kill it).
 - **A device's GO does nothing**: check its LCD — devices explain
