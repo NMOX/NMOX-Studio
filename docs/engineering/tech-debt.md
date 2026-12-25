@@ -20,6 +20,34 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by the Windows program lookup (2026-12-25)
+
+### 156. What starting a tool on Windows does not do
+
+Measured on GitHub's `windows-latest` with its own Node, before and after:
+`npm` resolved to the Unix script beside `npm.cmd` and ended in
+`CreateProcess error=193`. `ToolLocator.isProgram` and `foundIn` are the one
+rule now, `BatchCommand` quotes what cmd.exe would read, and
+`ProgramLookupLedgerTest` holds every other asker. What is left:
+
+- **A project on a network folder** (`\\server\share`): cmd.exe cannot
+  start there. It says so and runs in the Windows folder instead (measured),
+  so an npm tool does not see the project. A `.exe` is not affected.
+- **A line break in an argument** ends the command line for cmd.exe, which
+  drops the rest and runs none of it (measured). Nothing here sends one on
+  purpose.
+- **A folder with `&` in its name above a `node_modules`**: npm's own shim
+  puts its folder in a variable unquoted, so npm's tools fail there
+  (measured with the shim's text). The shim is npm's to fix.
+- **A program under a folder named `%NAME%`**, where that variable is set,
+  is not found (measured).
+- **A tool named by a relative path** is not looked up at all, so PHP's
+  `./vendor/bin/phpunit`, `vendor/bin/pint` and `vendor/bin/phpstan` name
+  Composer's Unix script on Windows, where `phpunit.bat` lies beside it.
+  Read, not measured.
+- **Walked by tests, not by hand**: no person opened the assembled app on
+  Windows and pressed Run for this.
+
 ## Open — added by 3.22.0 (2026-12-25)
 
 ### 154. What an OAuth 2 sign-in in API Studio does not do

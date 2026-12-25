@@ -4,6 +4,24 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **On Windows, npm, npx and every tool npm installs can start.** npm writes
+  each tool twice, a script for Unix shells and a `.cmd` for Windows, and
+  the IDE picked the script, which Windows refuses to run ("%1 is not a
+  valid Win32 application"). That stopped **Run**, **Build** and **Test** in
+  a Node project, format on save with Prettier, Compile to CSS, Run Focused
+  Test in Angular, and the language servers npm installs. The same choice is
+  now right for tools that come as a `.bat`, such as Gradle and Composer.
+- **On Windows, a file or test name reaches such a tool as it is written.**
+  Windows reads a `.cmd`'s arguments a second time, so `^adds$` lost its `^`
+  and a `|` or `&` in a name would have started another program.
+- **On Windows, ANVIL finds `anvil.exe`**, and Contract Studio finds
+  `forge.exe` in Foundry's own folder. Both looked for the name without
+  `.exe`.
+
 ## [3.22.0] - 2026-12-25
 
 **Sign in, and go on.** The last kind of credential a Postman collection
