@@ -898,9 +898,10 @@ official client.
   while one is live.
   On a very large project the footer says the listing is partial rather
   than pretending it read everything.
-- **LSP**: open a file whose language server is installed (typescript,
-  gopls, rust-analyzer, pyright, …) and you get diagnostics, hover, and
-  go-to-definition. The server's errors and warnings are also rows in
+- **LSP**: open a file whose language server is installed (gopls,
+  rust-analyzer, pyright, …) and you get diagnostics, hover, and
+  go-to-definition. JavaScript and TypeScript need no install: the app
+  brings a server for them (chapter 12 says where it does not). The server's errors and warnings are also rows in
   **Action Items** (⌘6), named after the server (`[lsp:gopls]`), for every
   file the server has reported on. Some servers report only on the files
   you have open; gopls reports on the whole package.
@@ -1909,11 +1910,21 @@ trigger or a rule on the table left it as it was, or when the key as the
 grid shows it does not find the row (PostgreSQL row security that lets
 you read a row and not change it, for one). The count
 is of this table's rows: rows that a trigger or a rule changes elsewhere
-are not counted. **Apply does not notice another person's edit to the
-same cell.** The row is found by its key alone, so if someone stored a
-new value there after the grid loaded, yours replaces it and nothing says
-so. On a table other people are writing to, run the query again before
-you edit. Before anything runs, every statement is read the way
+are not counted. **Apply does not overwrite another person's edit.**
+Before the first statement it reads the cells you edited again. If one of
+them no longer holds what the grid showed, nothing runs, and the status
+line names the column, the value the grid loaded and the value that is
+there now. Your edits stay in the grid; note them, then run the query
+again. On PostgreSQL, MySQL and MariaDB the rows are locked from that
+reading until the end, so if another session holds one of them, Apply
+waits for it, until the server's own limit or until you press **Cancel**.
+SQLite locks the whole file and waits up to three seconds for another
+program. A MySQL or MariaDB table without transactions (MyISAM) cannot be
+locked this way, and a value stored in the instant between is lost. Only
+the cells you edited are compared, as the grid shows them: a change to
+another column of the same row is left as it is and stops nothing, and a
+MySQL `FLOAT`, shown with six digits, can change without a difference to
+see. Before anything runs, every statement is read the way
 the session reads it (backslashes and quotes included), and one that
 does not read as a single UPDATE stops them all.
 **What is stored is what you typed, or nothing is.** A database can store
@@ -2933,13 +2944,37 @@ six are done, or when you press **Hide this list**.
   the compiler, run as `tsc --lsp`. Your own TypeScript 7 serves any
   project at once. A project's own compiler, the one in its
   `node_modules`, is the project's code, so it starts once you trust the
-  project; until then your own serves it, if you have one. That server
+  project; until then your own serves it, or the one that comes with the
+  app. That server
   reports a file's errors only when asked, and the editor asks for you:
   on open, after an edit, and when a file changed on disk. TypeScript 5
   and 6 are served by typescript-language-server as before. An install
   the IDE runs for you no longer names a TypeScript version into a
   project that has one: Angular 22 needs TypeScript 6, and a pinned 5
   would have rewritten your `package.json`.
+- **The TypeScript that comes with the app** (from 3.18.0, in the
+  installers for macOS on Apple silicon, Windows x64 and Linux x86-64)
+  is TypeScript 7.1.2's own compiler. It serves JavaScript and TypeScript
+  where nothing else does, and makes way for your own server or your
+  project's compiler as soon as one may start.
+  **Tools ▸ Language Servers…** says so under its TypeScript row when
+  your copy has it.
+  - In a project with TypeScript 7 installed, or none, it reports every
+    error. Version 7 refuses some settings that 5 and 6 accept, so in a
+    project with TypeScript 6 installed it reports errors until it meets
+    such a setting, and with 5 or older it reports none.
+    Hover, completion and go-to-definition work in all of them, and a
+    notice offers the server that knows your version.
+  - What counts is the TypeScript INSTALLED for the project, in its own
+    folder or one above it. Before `npm install` there is none, so every
+    error is shown; when the install brings an older version, the server
+    starts again within a few seconds and goes by that one.
+  - It downloads nothing. TypeScript's own habit of fetching type
+    packages for JavaScript projects is switched off in it, so a library
+    without types of its own has none here until you install them.
+  - The portable zip does not carry it, and neither does a copy that
+    updated itself from a version before 3.18.0: install the new version
+    over it to have it.
 - **"… intelligence is waiting for a trusted workspace"**: most language
   servers do more than read. rust-analyzer builds the project, and a build
   runs its `build.rs`; R sources the project's `.Rprofile`; a Perl server
@@ -2952,9 +2987,10 @@ six are done, or when you press **Hide this list**.
   both. Projects you created here, experiments and learning spaces are
   trusted from the start. Servers that only read (JSON, HTML, CSS, YAML,
   shell, Go, C and C++, Python) start anywhere, and so does TypeScript
-  and JavaScript intelligence unless the folder, or one above it, brings its own TypeScript
-  in `node_modules`. A lone file that belongs to no project gets only the
-  servers that read.
+  and JavaScript intelligence unless the folder, or one above it, brings
+  its own TypeScript in `node_modules`. A lone file that belongs to no
+  project gets only the servers that read, and TypeScript and JavaScript
+  from your own TypeScript or the app's.
 - **Port already in use**: the error names the process squatting on it
   (SONAR will kill it).
 - **A device's GO does nothing**: check its LCD — devices explain

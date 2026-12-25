@@ -106,6 +106,29 @@ final class PullDiagnostics {
     /** The one registration accepted on the client's behalf; see {@link #accepts}. */
     static final String CONFIGURATION_WATCH = "workspace/didChangeConfiguration";
 
+    /**
+     * Which of the server's problems reach the client. A TypeScript 7 that
+     * stands in for a project's own older TypeScript ({@link TsNative#shownFor})
+     * would report errors that project does not have.
+     */
+    enum Shown {
+        /** Every one: the project is written for this version, or for none. */
+        ALL,
+        /** Every one until the server names a setting it no longer has; none while it does. */
+        WHILE_SETTINGS_FIT,
+        /** None, and none is asked for. */
+        NONE
+    }
+
+    /**
+     * The codes TypeScript 7 gives a setting that was removed
+     * ("Option 'baseUrl' has been removed", 5102, and "Option
+     * 'moduleResolution=node10' has been removed", 5108; measured on
+     * 7.1.2). It publishes them for the tsconfig by itself, unasked.
+     */
+    static final java.util.Set<Integer> REMOVED_SETTING = java.util.Set.of(5102, 5108);
+    private static final byte[] PUBLISH_BYTES = "publishDiagnostics".getBytes(StandardCharsets.US_ASCII);
+
     /** Runs {@link #work} once, some milliseconds from now; arming again moves the time. */
     interface Timer {
         void in(int millis);
@@ -133,6 +156,12 @@ final class PullDiagnostics {
     private boolean ended;
     /** A refusal has been said in the log; the rest are at FINE. */
     private boolean refusalSaid;
+    private final Shown shown;
+    /** Told once, the first time problems are held back because of the project's settings. */
+    private final Runnable heldBack;
+    private boolean heldBackSaid;
+    /** The settings files that name something this server no longer has. */
+    private final LinkedHashSet<String> misfits = new LinkedHashSet<>();
     /** The client's framing was lost: nothing is asked any more. */
     private volatile boolean deaf;
 
@@ -140,12 +169,24 @@ final class PullDiagnostics {
     private final Object writeLock = new Object();
 
     PullDiagnostics(OutputStream rawToServer, InputStream rawFromServer, String name) {
-        this(rawToServer, rawFromServer, name, null, System::currentTimeMillis);
+        this(rawToServer, rawFromServer, name, Shown.ALL, null);
+    }
+
+    /** @param heldBack run once when {@link Shown#WHILE_SETTINGS_FIT} first holds problems back; may be null */
+    PullDiagnostics(OutputStream rawToServer, InputStream rawFromServer, String name, Shown shown, Runnable heldBack) {
+        this(rawToServer, rawFromServer, name, null, System::currentTimeMillis, shown, heldBack);
     }
 
     /** @param timer null for the real one; a test passes one it steps by hand */
     PullDiagnostics(OutputStream rawToServer, InputStream rawFromServer, String name,
             Timer timer, LongSupplier millis) {
+        this(rawToServer, rawFromServer, name, timer, millis, Shown.ALL, null);
+    }
+
+    PullDiagnostics(OutputStream rawToServer, InputStream rawFromServer, String name,
+            Timer timer, LongSupplier millis, Shown shown, Runnable heldBack) {
+        this.shown = shown;
+        this.heldBack = heldBack;
         this.name = name;
         this.rawToServer = rawToServer;
         this.millis = millis;
@@ -236,6 +277,9 @@ final class PullDiagnostics {
     }
 
     private void observed(String method, String uri) {
+        if (shown == Shown.NONE) {
+            return; // nothing would be shown, so nothing is asked
+        }
         int delay;
         synchronized (state) {
             if (ended) {
@@ -462,8 +506,8 @@ final class PullDiagnostics {
                 published.remove(asked.uri());
                 return publish(asked.uri(), new JSONArray());
             }
-            if (!stillOpen) {
-                return null;
+            if (!stillOpen || !misfits.isEmpty()) {
+                return null; // held back: every open document is asked about again when the settings fit
             }
             JSONObject error = message.optJSONObject("error");
             if (error != null) {
@@ -560,6 +604,61 @@ final class PullDiagnostics {
                 .put("method", "textDocument/publishDiagnostics")
                 .put("params", new JSONObject().put("uri", uri).put("diagnostics", items == null ? new JSONArray() : items));
         return frame(notification.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * A {@code publishDiagnostics} the server sent by itself, which for
+     * this server is one about a settings file, when not all are shown.
+     *
+     * @return the frames for the client in its place (none, or the empty
+     *         lists that take back what was shown), or null to pass it on
+     */
+    private byte[] settingsReport(JSONObject message) {
+        if (shown == Shown.NONE) {
+            return new byte[0];
+        }
+        JSONObject params = message.optJSONObject("params");
+        String uri = params == null ? "" : params.optString("uri", "");
+        JSONArray items = params == null ? null : params.optJSONArray("diagnostics");
+        boolean removed = false;
+        for (int i = 0; items != null && i < items.length() && !removed; i++) {
+            JSONObject item = items.optJSONObject(i);
+            removed = item != null && REMOVED_SETTING.contains(item.optInt("code"));
+        }
+        ByteArrayOutputStream frames = new ByteArrayOutputStream();
+        boolean say = false;
+        int delay = -1;
+        synchronized (state) {
+            boolean held = !misfits.isEmpty();
+            if (removed) {
+                if (misfits.size() < MAX_OPEN) {
+                    misfits.add(uri);
+                }
+                if (!held) {
+                    for (String painted : published.keySet()) {
+                        byte[] empty = publish(painted, new JSONArray());
+                        frames.write(empty, 0, empty.length);
+                    }
+                    published.clear();
+                    say = !heldBackSaid;
+                    heldBackSaid = true;
+                }
+            } else if (misfits.remove(uri) && misfits.isEmpty() && !ended) {
+                for (String each : open) {
+                    dirty.putIfAbsent(each, 0);
+                }
+                delay = within(OPEN_MILLIS);
+            }
+        }
+        if (delay >= 0) {
+            timer.in(delay);
+        }
+        if (say && heldBack != null) {
+            heldBack.run();
+        }
+        // the report about the settings itself is held back with the rest: it advises the
+        // project to remove what its own TypeScript needs
+        return removed ? frames.toByteArray() : null;
     }
 
     /**
@@ -777,7 +876,8 @@ final class PullDiagnostics {
         boolean asksAgain = indexOf(body, REFRESH_BYTES) >= 0 || indexOf(body, REFRESH_ESCAPED) >= 0;
         boolean registers = indexOf(body, REGISTER_BYTES) >= 0;
         boolean logs = indexOf(body, LOG_BYTES) >= 0 || indexOf(body, LOG_ESCAPED) >= 0;
-        if (!mine && !asksAgain && !registers && !logs) {
+        boolean publishes = shown != Shown.ALL && indexOf(body, PUBLISH_BYTES) >= 0;
+        if (!mine && !asksAgain && !registers && !logs && !publishes) {
             return body;
         }
         JSONObject message;
@@ -789,6 +889,10 @@ final class PullDiagnostics {
         String method = message.optString("method");
         if (logs && "window/logMessage".equals(method) && chatter(message)) {
             return new byte[0];
+        }
+        if (publishes && "textDocument/publishDiagnostics".equals(method)) {
+            byte[] instead = settingsReport(message);
+            return instead == null ? body : instead;
         }
         if (registers && "client/registerCapability".equals(method) && message.has("id") && accepts(message)) {
             reply(message);

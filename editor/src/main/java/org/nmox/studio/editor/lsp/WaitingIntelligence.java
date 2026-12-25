@@ -84,8 +84,8 @@ public final class WaitingIntelligence implements TrustWaiters {
     static final Set<String> JAVASCRIPT = Set.of("js", "jsx", "mjs", "cjs");
     static final Set<String> STYLES = Set.of("css", "scss", "less");
 
-    /** Whether the user has a TypeScript 7 compiler of their own, which serves a project that is not trusted. Swapped by tests. */
-    static Predicate<File> ownCompiler = dir -> TsNative.ownExe(LanguageServers.tscOnPath(), dir) != null;
+    /** Whether there is a TypeScript 7 that is no project's (the user's own, or the app's), which serves a project that is not trusted. Swapped by tests. */
+    static Predicate<File> ownCompiler = dir -> TsNative.reader(LanguageServers.tscOnPath.get(), dir) != null;
 
     /** Whether a binary is on the PATH: a stat, never a run. Swapped by tests. */
     static Predicate<String> onPath = LanguageServerCatalog::isInstalled;
@@ -151,7 +151,8 @@ public final class WaitingIntelligence implements TrustWaiters {
      * Whether a TypeScript or JavaScript file's server would wait here:
      * {@code LanguageServers.launchNpm}'s decision without its launch. A
      * workspace with a TypeScript of its own that has a tsserver waits,
-     * because the server loads it. One whose TypeScript is 7 waits only
+     * because the server loads it, unless that server is not installed and
+     * a TypeScript 7 serves in its place. One whose TypeScript is 7 waits only
      * when the user has no compiler of their own to serve it with
      * ({@link TsNative#choose}). A workspace with no TypeScript does not
      * wait: the user's own serves it.
@@ -162,7 +163,10 @@ public final class WaitingIntelligence implements TrustWaiters {
             return TsNative.choose(TsNative.exe(found.typescriptDir()) != null, true, false, ownCompiler.test(dir))
                     == TsNative.Choice.WAIT_FOR_TRUST;
         }
-        return ServerTrust.runsHere("typescript-language-server", dir);
+        // with no server for the project's own TypeScript there is nothing trust would
+        // start, and a TypeScript 7 of the user's or the app's serves already
+        return ServerTrust.runsHere(LanguageServers.TYPESCRIPT_BINARY, dir)
+                && (onPath.test(LanguageServers.TYPESCRIPT_BINARY) || !ownCompiler.test(dir));
     }
 
     /**

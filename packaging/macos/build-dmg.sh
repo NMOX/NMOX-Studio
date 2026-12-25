@@ -47,6 +47,7 @@ chmod +x "$BUNDLE/Contents/Resources/nmoxstudio/bin/nmoxstudio" \
 
 echo "==> Bundling Java runtime"
 ./packaging/tools/bundle-jre.sh "$BUNDLE/Contents/Resources/nmoxstudio"
+./packaging/tools/bundle-typescript.sh "$BUNDLE/Contents/Resources/nmoxstudio"
 
 echo "==> Building icns"
 iconutil -c icns packaging/icons/nmox-studio.iconset \

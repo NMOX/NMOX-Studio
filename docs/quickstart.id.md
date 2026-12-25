@@ -83,15 +83,20 @@ jumlah berkas yang berubah, serta hover, pelengkapan kode, dan ke-definisi
 untuk bahasa-bahasa yang servernya menjalankan kode proyek. Klik
 pemberitahuan itu untuk memutuskan.
 
-Hover, pelengkapan kode, dan ke-definisi datang dari server bahasa, yang
-tidak disertakan NMOX Studio. Untuk TypeScript dan JavaScript itu berarti
-satu pemasangan: pertama kali Anda membuka berkas `.ts` atau `.js` tanpa
-server itu, sebuah pemberitahuan menyebut `typescript-language-server`, dan
-satu klik memasangnya dengan npm, bersama server ESLint bila proyek punya
-konfigurasi ESLint. (Tanpa npm di PATH Anda, klik itu menyalin perintahnya.)
-Berkas yang sedang terbuka mendapat kecerdasannya begitu pemasangan selesai;
-Anda tidak perlu membukanya lagi. Proyek yang sudah memasang TypeScript 7
-memakai kompilernya sendiri dan tidak perlu apa-apa lagi.
+Hover, pelengkapan kode, dan ke-definisi datang dari server bahasa. Server
+untuk TypeScript dan JavaScript disertakan dalam pemasang untuk macOS,
+Windows, dan Linux: berkas `.ts` atau `.js` sudah memilikinya sejak pertama
+kali Anda membukanya, tanpa memasang apa pun lagi. Proyek yang sudah
+memasang TypeScript 7 memakai kompilernya sendiri begitu Anda memercayainya.
+
+Bila proyek memasang TypeScript 5 atau 6, server bawaan memberi hover dan
+pelengkapan kode, dan sebuah pemberitahuan menyebut
+`typescript-language-server` untuk sisanya: galat dari versi yang dipakai
+proyek Anda. Satu klik memasangnya dengan npm, bersama server ESLint bila
+proyek punya konfigurasi ESLint. (Tanpa npm di PATH Anda, klik itu menyalin
+perintahnya.) Berkas yang sedang terbuka mendapat kecerdasannya begitu
+pemasangan selesai; Anda tidak perlu membukanya lagi. Zip portabel tidak
+membawa TypeScript: di sana sebuah pemberitahuan menawarkan pemasangan yang kurang.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Jalankan (satu menit)

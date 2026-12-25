@@ -194,4 +194,80 @@ class TsNativeTest {
                 .as("nothing is started while it waits").doesNotContain("launch(");
         assertThat(body.substring(body.indexOf("default ->"))).contains("LanguageServerHealth.reportNoCompiler(v.version());");
     }
+
+    @Test
+    @DisplayName("the reader is the user's own compiler, and the app's where the user has none")
+    void theReader(@org.junit.jupiter.api.io.TempDir Path root) throws Exception {
+        java.util.function.Supplier<File> real = TsNative.bundled;
+        File app = root.resolve("app/typescript/lib/tsc").toFile();
+        try {
+            TsNative.bundled = () -> app;
+            assertThat(TsNative.reader(null, root.toFile())).isEqualTo(app);
+            TsNative.bundled = () -> null;
+            assertThat(TsNative.reader(null, root.toFile())).as("the portable zip, on a machine with no TypeScript").isNull();
+        } finally {
+            TsNative.bundled = real;
+        }
+        String src = Files.readString(Path.of("src/main/java/org/nmox/studio/editor/lsp/TsNative.java"));
+        assertThat(src).as("the user's own comes first").contains("return own != null ? own : bundled.get();");
+    }
+
+    @Test
+    @DisplayName("a reader stands in for a TypeScript 5 or 6 until its server is installed and may run")
+    void standingIn() {
+        assertThat(TsNative.standsIn(false, true, true, true)).as("no server for it").isTrue();
+        assertThat(TsNative.standsIn(false, false, false, true)).isTrue();
+        assertThat(TsNative.standsIn(true, true, false, true)).as("a server that waits for trust").isTrue();
+        assertThat(TsNative.standsIn(true, true, true, true)).as("a trusted project is served by its own").isFalse();
+        assertThat(TsNative.standsIn(true, false, false, true)).as("the server runs nothing of the project's").isFalse();
+        assertThat(TsNative.standsIn(false, true, true, false)).as("nothing to stand in").isFalse();
+        assertThat(TsNative.standsIn(true, true, false, false)).isFalse();
+    }
+
+    @Test
+    @DisplayName("the app's own compiler fetches nothing anywhere, and nobody's does in a folder that is not trusted")
+    void fetching(@org.junit.jupiter.api.io.TempDir Path root) throws Exception {
+        java.util.function.Supplier<File> real = TsNative.bundled;
+        File app = root.resolve("app/tsc").toFile();
+        File mine = root.resolve("mine/tsc").toFile();
+        try {
+            TsNative.bundled = () -> app;
+            assertThat(TsNative.offline(app, true)).isTrue();
+            assertThat(TsNative.offline(app, false)).isTrue();
+            assertThat(TsNative.offline(mine, false)).isTrue();
+            assertThat(TsNative.offline(mine, true)).as("a server the person installed, where they trust it").isFalse();
+            TsNative.bundled = () -> null;
+            assertThat(TsNative.offline(mine, true)).isFalse();
+        } finally {
+            TsNative.bundled = real;
+        }
+        assertThat(TsNative.fetchNothing().toString()).isEqualTo("{\"userPreferences\":{\"disableAutomaticTypeAcquisition\":true}}");
+        String src = Files.readString(Path.of("src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java"));
+        assertThat(src).as("and no npm to find").contains("asking != null && asking.offline() ? \"\" : ToolLocator.augmentedPath()");
+        assertThat(src.split("TsNative\\.offline\\(", -1)).as("each of the three launches decides it").hasSize(4);
+    }
+
+    @Test
+    @DisplayName("which errors are shown goes by the project's version")
+    void shownFor() {
+        for (String all : new String[] {"7.0.2", "7.1.2", "8.0.0-beta", "10.1.0"}) {
+            assertThat(TsNative.shownFor(all)).as(all).isEqualTo(PullDiagnostics.Shown.ALL);
+        }
+        for (String six : new String[] {"6.0.3", "6.1.0-rc"}) {
+            assertThat(TsNative.shownFor(six)).as(six).isEqualTo(PullDiagnostics.Shown.WHILE_SETTINGS_FIT);
+        }
+        for (String none : new String[] {"5.9.3", "4.9.5", "0.8.0", "?", "", "next", "60000000000.1"}) {
+            assertThat(TsNative.shownFor(none)).as(none).isEqualTo(PullDiagnostics.Shown.NONE);
+        }
+        assertThat(TsNative.shownFor(null)).isEqualTo(PullDiagnostics.Shown.NONE);
+    }
+
+    @Test
+    @DisplayName("a compiler's version is read from its own package, two folders up")
+    void versionOf(@org.junit.jupiter.api.io.TempDir Path root) throws Exception {
+        Path lib = Files.createDirectories(root.resolve("typescript/lib"));
+        Files.writeString(root.resolve("typescript/package.json"), "{\"name\":\"x\",\"version\":\"7.1.2\"}");
+        assertThat(TsNative.versionOf(lib.resolve("tsc").toFile())).isEqualTo("7.1.2");
+        assertThat(TsNative.versionOf(null)).isEqualTo("?");
+    }
 }

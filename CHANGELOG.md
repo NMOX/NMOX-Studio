@@ -4,6 +4,62 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.18.0] - 2026-12-25
+
+**JavaScript and TypeScript work the moment you open a file.** The
+installers bring TypeScript 7's own compiler, so completion, hover,
+go-to-definition and errors are there with no Node, no npm and no
+language server on the machine. Until now the first `.ts` file of a new
+install opened with a notice and nothing else.
+
+**Apply does not overwrite another person's edit.** DB Studio found the
+row by its key and wrote your value there, and a value somebody else had
+stored since the grid loaded was gone with nothing said. Before the first
+statement it reads the cells you edited again. If one holds something
+newer, nothing runs, and the status line gives the column, the value you
+saw and the value that is there now.
+
+### Added
+
+- **TypeScript 7.1.2 in the installers** for macOS on Apple silicon,
+  Windows x64 and Linux x86-64. It serves where nothing else does, and
+  makes way for your own server, or for your project's compiler once you
+  trust the project.
+- **It is honest about versions.** In a project with TypeScript 7
+  installed, or none, it reports every error. Version 7 refuses settings
+  that 5 and 6 accept, so with 6 installed it reports errors until it
+  meets such a setting, and with 5 or older it reports none. A notice
+  offers the server that knows your version.
+- **It downloads nothing and runs nothing of the project's.** TypeScript
+  fetches type packages for JavaScript projects by itself; that is
+  switched off here, and the compiler is started with no way to find
+  `npm`.
+- **Tools ▸ Language Servers…** says that your copy has it.
+- **It steps aside by itself.** When `npm install` brings a TypeScript to
+  a project you have open, or the project is trusted, the right server
+  starts within a few seconds, and no file has to be opened again. An
+  install from Tools ▸ Language Servers… does the same now.
+- **A workspace that keeps its TypeScript at its root** is served by it.
+  Until now only the package's own folder was looked in.
+
+### Fixed
+
+- **DB Studio: a newer value is not overwritten**, on SQLite, PostgreSQL,
+  MySQL and MariaDB. Nobody can store a value between that reading and
+  the end: the rows are locked, and on SQLite the file. A MySQL or MariaDB
+  table without transactions (MyISAM) has no such lock.
+- **A row deleted and stored again under the same key** by somebody else
+  is not written over either: Apply stops when its row is not there.
+- **A connection closed while Apply was still asking** is reported as
+  that, with "Nothing was changed", and no longer as a rollback that
+  failed.
+
+### Not included
+
+- The portable zip, and a copy that updates itself in the app from a
+  version before 3.18.0, have no TypeScript of their own. They show the
+  notice as before.
+
 ## [3.17.0] - 2026-12-24
 
 **A yes you can see.** Two places where this studio acted on a file
@@ -27706,6 +27762,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.18.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.15.0...v3.16.0
 [3.15.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.14.0...v3.15.0

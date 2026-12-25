@@ -1,5 +1,23 @@
 # The Plan
 
+*Currency addendum 2026-12-25 (3.18.0). TypeScript in the installers, and
+an Apply that notices another person's edit. What it taught the method:*
+
+1. *A stand-in is judged by how it leaves. The compiler in the app worked
+   from the first day; the review's blockers were all about the moment
+   something better arrives: an install finishing, a trust answer, a
+   TypeScript one folder up. When a thing serves "until", write the test
+   of the until.*
+2. *Look where the tool looks. The IDE asked for the project's own
+   `node_modules`; the server it starts walks up to the root of the disk.
+   The gap ran a stranger's code, in 3.17.0's own trust unit.*
+3. *Nothing found is an answer too. Apply took "no such row" for "the
+   UPDATE will not find it either", and PostgreSQL finds it. A question
+   asked for safety has three answers, and each needs its own line.*
+4. *A test that begins to pass by accident hides its subject. The live
+   Cancel test read a cached table and pressed Cancel before the wait it
+   was about. Repairing it uncovered a line no test held.*
+
 *Currency addendum 2026-12-24 (3.17.0). Workspace Trust and API Studio's
 secrets, each refused by three reviews before 3.15.0, shipped together.
 What it taught the method:*

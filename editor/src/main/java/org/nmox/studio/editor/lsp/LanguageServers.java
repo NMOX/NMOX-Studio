@@ -51,19 +51,39 @@ public final class LanguageServers {
      */
     static LanguageServerProvider.LanguageServerDescription launch(Lookup lookup,
             List<String> command, org.json.JSONObject initOptions) {
-        return launch(lookup, command, initOptions, false);
+        return launch(lookup, command, initOptions, null);
     }
 
     /**
-     * As above; {@code asksForProblems} puts {@link PullDiagnostics}
-     * between the client and a server that reports a file's problems
-     * only when asked. One server needs it today, TypeScript 7's, and it
-     * is switched on per server because it was measured per server: a
-     * server that also publishes by itself would have every problem
-     * reported twice.
+     * How {@link PullDiagnostics} sits between the client and a server
+     * that reports a file's problems only when asked. One server needs it
+     * today, TypeScript 7's, and it is switched on per server because it
+     * was measured per server: a server that also publishes by itself
+     * would have every problem reported twice.
+     *
+     * @param shown which of the problems reach the client
+     * @param heldBack told when a project's settings hold them back; may be null
+     * @param standIn whether this server is not the project's own, and
+     *        makes way when the project's may serve or has arrived ({@link StandIns})
+     * @param offline whether it may start no program, and so fetch
+     *        nothing ({@link TsNative#offline})
      */
+    record Asking(PullDiagnostics.Shown shown, Runnable heldBack, boolean standIn, boolean offline) {
+
+        /** TypeScript 7 for a project that is written for it, or that names no TypeScript. */
+        static Asking all(boolean standIn, boolean offline) {
+            return new Asking(PullDiagnostics.Shown.ALL, null, standIn, offline);
+        }
+    }
+
+    /** Starts a TypeScript 7 ({@link TsNative}): every launch of one goes through here. */
+    private static LanguageServerProvider.LanguageServerDescription launchTypeScript7(Lookup lookup, File exe, Asking asking) {
+        return launch(lookup, TsNative.command(exe), asking.offline() ? TsNative.fetchNothing() : null, asking);
+    }
+
+    /** As above, for a server that is asked for problems; {@code asking} is null for every other. */
     static LanguageServerProvider.LanguageServerDescription launch(Lookup lookup,
-            List<String> command, org.json.JSONObject initOptions, boolean asksForProblems) {
+            List<String> command, org.json.JSONObject initOptions, Asking asking) {
         try {
             File dir = projectDir(lookup);
             // nothing a project controls runs before the project is trusted:
@@ -81,17 +101,20 @@ public final class LanguageServers {
             // (null is the neutral folder.) Whatever git the server starts is
             // kept below the trusted folder: see ProcessSupport.startIn (3.17.0)
             org.nmox.studio.core.process.ProcessSupport.startIn(pb, dir);
-            pb.environment().put("PATH", ToolLocator.augmentedPath());
+            pb.environment().put("PATH", asking != null && asking.offline() ? "" : ToolLocator.augmentedPath());
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status
             // line (3.4) — see ServerStderr
             Process process = pb.start();
             ServerStderr.watch(process, new File(command.get(0)).getName(), ServerStderr::toStatusLine);
+            if (asking != null && asking.standIn() && dir != null) {
+                StandIns.add(dir, process);
+            }
             java.io.OutputStream serverIn = process.getOutputStream();
             java.io.InputStream serverOut = process.getInputStream();
-            if (asksForProblems) {
+            if (asking != null) {
                 PullDiagnostics asks = new PullDiagnostics(serverIn, serverOut,
-                        new File(command.get(0)).getName());
+                        new File(command.get(0)).getName(), asking.shown(), asking.heldBack());
                 serverIn = asks.toServer();
                 serverOut = asks.fromServer();
             }
@@ -243,10 +266,11 @@ public final class LanguageServers {
             }
             if (v.kind() == TsServerPrecheck.Kind.NOT_FOUND) {
                 // no TypeScript where the older server would look: the
-                // user's own TypeScript 7 serves, if there is one
-                File own = TsNative.ownExe(tscOnPath(), dir);
-                if (own != null) {
-                    return launch(lookup, TsNative.command(own), null, true);
+                // user's own TypeScript 7 serves, or the one the app carries
+                File reader = TsNative.reader(tscOnPath.get(), dir);
+                if (reader != null) {
+                    boolean trusted = dir != null && ServerTrust.trusted.test(dir);
+                    return launchTypeScript7(lookup, reader, Asking.all(true, TsNative.offline(reader, trusted)));
                 }
                 if (!haveServer) {
                     // nothing on this machine serves TypeScript or JavaScript:
@@ -254,6 +278,12 @@ public final class LanguageServers {
                     LanguageServerHealth.reportMissing("typescript", LanguageServerHealth.OWN_TYPESCRIPT,
                             eslintToInstall(dir));
                     return null;
+                }
+            }
+            if (v.kind() == TsServerPrecheck.Kind.SERVEABLE) {
+                LanguageServerProvider.LanguageServerDescription standIn = standIn(lookup, dir, v, haveServer);
+                if (standIn != null) {
+                    return standIn;
                 }
             }
             if (dir == null && haveServer) {
@@ -282,6 +312,40 @@ public final class LanguageServers {
         }
         return server;
     }
+
+    /**
+     * A TypeScript 7 for a project whose own TypeScript is 5 or 6, while
+     * that one's server is not installed or may not run here yet
+     * ({@link TsNative#standsIn}); null when the project's own is to
+     * serve, or there is no TypeScript 7. It ends when the project is
+     * trusted or its server is installed, and the project's takes over.
+     */
+    private static LanguageServerProvider.LanguageServerDescription standIn(
+            Lookup lookup, File dir, TsServerPrecheck.Verdict v, boolean haveServer) {
+        boolean runsProject = ServerTrust.runsHere(TYPESCRIPT_BINARY, dir);
+        boolean trusted = dir != null && ServerTrust.trusted.test(dir);
+        File reader = TsNative.reader(tscOnPath.get(), dir);
+        if (!TsNative.standsIn(haveServer, runsProject, trusted, reader != null)) {
+            return null;
+        }
+        if (haveServer) {
+            // installed, and waiting only for the project to be trusted: that is
+            // asked as it always was, and the reader gives what it can meanwhile
+            ServerTrust.waits(TYPESCRIPT_BINARY, dir);
+            ServerTrust.tookRefusal();
+        }
+        PullDiagnostics.Shown shown = TsNative.shownFor(v.version());
+        Runnable say = haveServer ? null : () -> LanguageServerHealth.reportErrorsNotShown(
+                v.version(), TsNative.versionOf(reader), eslintToInstall(dir));
+        LanguageServerProvider.LanguageServerDescription server = launchTypeScript7(lookup, reader,
+                new Asking(shown, shown == PullDiagnostics.Shown.WHILE_SETTINGS_FIT ? say : null, true, TsNative.offline(reader, trusted)));
+        if (server != null && shown == PullDiagnostics.Shown.NONE && say != null) {
+            say.run();
+        }
+        return server;
+    }
+
+    static final String TYPESCRIPT_BINARY = "typescript-language-server";
 
     static final String ESLINT_BINARY = "vscode-eslint-language-server";
 
@@ -314,7 +378,7 @@ public final class LanguageServers {
      * own server and its own notice. Disk only.
      */
     static LanguageServerCatalog.Server typeScriptToInstall(File dir) {
-        String bin = "typescript-language-server";
+        String bin = TYPESCRIPT_BINARY;
         if (serverIsThere(bin, dir)) {
             return null;
         }
@@ -325,27 +389,32 @@ public final class LanguageServers {
         if (found.kind() == TsServerPrecheck.Kind.NOT_FOUND) {
             return WaitingIntelligence.ownCompiler.test(dir) ? null : LanguageServerHealth.OWN_TYPESCRIPT;
         }
-        return LanguageServerCatalog.forBinary(bin);
+        // a TypeScript 7 serves it already, and says what it leaves out itself
+        return WaitingIntelligence.ownCompiler.test(dir) ? null : LanguageServerCatalog.forBinary(bin);
     }
 
     /**
      * TypeScript 7 where the server looks: start TypeScript's own server
      * ({@link TsNative}), from the project when the project is trusted
-     * and from the user's own install when it is not. The decision is
+     * and from the user's own install, or the app's, when it is not. The decision is
      * {@link TsNative#choose}; this method only gathers its four facts
      * and does what it says.
      */
     private static LanguageServerProvider.LanguageServerDescription nativeTypeScript(
             Lookup lookup, File dir, TsServerPrecheck.Verdict v) {
         File found = TsNative.exe(v.typescriptDir());
-        File own = TsNative.ownExe(tscOnPath(), dir);
+        File own = TsNative.reader(tscOnPath.get(), dir);
         boolean trusted = dir != null && ServerTrust.trusted.test(dir);
         TsNative.Choice choice = TsNative.choose(found != null, v.workspace(), trusted, own != null);
         switch (choice) {
             case FOUND, OWN -> {
                 File exe = choice == TsNative.Choice.FOUND ? found : own;
+                boolean reader = choice == TsNative.Choice.OWN;
+                if (reader && found != null && dir != null) {
+                    ServerTrust.handsOver(found.getAbsolutePath(), dir);
+                }
                 LanguageServerProvider.LanguageServerDescription server =
-                        launch(lookup, TsNative.command(exe), null, true);
+                        launchTypeScript7(lookup, exe, Asking.all(reader, TsNative.offline(exe, trusted)));
                 if (server == null && !ServerTrust.tookRefusal()) {
                     LanguageServerHealth.reportNoCompiler(v.version());
                 }
@@ -365,8 +434,11 @@ public final class LanguageServers {
         }
     }
 
+    /** {@link #findTsc}. Swapped by tests: a machine that has a TypeScript is not every machine. */
+    static java.util.function.Supplier<File> tscOnPath = LanguageServers::findTsc;
+
     /** The {@code tsc} launcher on the PATH, looked for afresh: one the user just installed is seen. */
-    static File tscOnPath() {
+    static File findTsc() {
         for (String pathDir : ToolLocator.augmentedPath().split(File.pathSeparator)) {
             File tsc = ToolLocator.foundIn(new File(pathDir), TsNative.BINARY);
             if (tsc != null) {

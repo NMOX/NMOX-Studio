@@ -201,6 +201,107 @@ final class TsNative {
         return TsServerPrecheck.check(null, tscOnPath).typescriptDir();
     }
 
+    /** Where the installers put the compiler this product carries ({@code packaging/tools/bundle-typescript.sh}). */
+    static final String BUNDLED = "typescript/lib/";
+
+    /**
+     * The compiler the installed app carries, or null: the portable zip
+     * and a build from source have none. Swapped by tests.
+     */
+    static java.util.function.Supplier<File> bundled = () -> bundledExe(org.openide.modules.InstalledFileLocator.getDefault()
+            .locate(BUNDLED + (org.openide.util.BaseUtilities.isWindows() ? "tsc.exe" : "tsc"), null, false));
+
+    static File bundledExe(File exe) {
+        return exe != null && exe.isFile() && exe.canExecute() ? exe : null;
+    }
+
+    /**
+     * A TypeScript 7 that is no project's, so that it only reads one: the
+     * user's own when there is one, else the one the app carries (3.18.0).
+     * With it a JavaScript or TypeScript file has completion, hover and
+     * go-to-definition on a machine with no Node, no npm and no server.
+     *
+     * @param tscOnPath the resolved {@code tsc} launcher, or null
+     * @param insideOf the workspace, or null
+     */
+    static File reader(File tscOnPath, File insideOf) {
+        File own = ownExe(tscOnPath, insideOf);
+        return own != null ? own : bundled.get();
+    }
+
+    /**
+     * Whether a TypeScript 7 is kept from fetching anything.
+     *
+     * <p>For a JavaScript project it runs {@code npm install} in a cache of
+     * its own, unasked, to fetch type packages named after the packages the
+     * project uses (measured on 7.1.2 with an {@code npm} that writes down
+     * how it was called). A server a person installed does that in a folder
+     * they trust, as the FAQ says servers may. The one this app carries is
+     * nobody's choice, and an untrusted folder's package names are not to
+     * be sent anywhere, so in both cases it is off.
+     */
+    static boolean offline(File exe, boolean trusted) {
+        return !trusted || exe.equals(bundled.get());
+    }
+
+    /**
+     * The setting that turns the fetching off. The launch also gives such a
+     * server an empty PATH: a version that does not know the setting finds
+     * no {@code npm}.
+     */
+    static org.json.JSONObject fetchNothing() {
+        return new org.json.JSONObject().put("userPreferences",
+                new org.json.JSONObject().put("disableAutomaticTypeAcquisition", true));
+    }
+
+    /**
+     * Whether {@link #reader} serves a project whose own TypeScript has a
+     * tsserver (5 or 6). That TypeScript is served by
+     * typescript-language-server, which has to be installed, and which
+     * loads the project's TypeScript, so the project has to be trusted.
+     * Until both are so, a reader gives the help it can.
+     *
+     * @param haveServer whether typescript-language-server is here
+     * @param runsProject whether it would run the project's TypeScript
+     */
+    static boolean standsIn(boolean haveServer, boolean runsProject, boolean trusted, boolean reader) {
+        return reader && (!haveServer || (runsProject && !trusted));
+    }
+
+    /**
+     * Which problems TypeScript 7 may report for a project written for
+     * another version. Measured on 7.1.2: it is right about completion,
+     * hover and definitions in all of them, and wrong about errors in some.
+     *
+     * <ul>
+     * <li>5 and older: the defaults changed in 6 ({@code strict} is on,
+     * {@code types} is empty), so a correct project shows
+     * "Cannot find name" for every ambient type and "implicitly has an
+     * 'any' type" for code it allows. None are shown.</li>
+     * <li>6 has 7's defaults, and settings 7 has removed
+     * ({@code baseUrl}, {@code moduleResolution: node}). Its errors are
+     * right until the server says one of those is there.</li>
+     * <li>7 and later, and a version that cannot be read as an older one
+     * than 7: all of them.</li>
+     * </ul>
+     */
+    static PullDiagnostics.Shown shownFor(String version) {
+        java.util.regex.Matcher major = java.util.regex.Pattern.compile("^(\\d{1,4})\\b").matcher(version == null ? "" : version.strip());
+        if (!major.find()) {
+            // "?": a package.json without a version. It has a tsserver, so it is older than 7
+            return PullDiagnostics.Shown.NONE;
+        }
+        int n = Integer.parseInt(major.group(1));
+        return n >= 7 ? PullDiagnostics.Shown.ALL : n == 6 ? PullDiagnostics.Shown.WHILE_SETTINGS_FIT : PullDiagnostics.Shown.NONE;
+    }
+
+    /** The version of the TypeScript a compiler belongs to, from the package.json beside its {@code lib}. */
+    static String versionOf(File exe) {
+        File lib = exe == null ? null : exe.getParentFile();
+        return lib == null || lib.getParentFile() == null ? "?"
+                : TsServerPrecheck.version(new File(lib.getParentFile(), "package.json"));
+    }
+
     /** Whether a file is under a directory, by the path as written or by the real one. */
     static boolean inside(File file, File dir) {
         if (file == null || dir == null) {

@@ -1825,4 +1825,97 @@ class PostgresLiveTest {
             pool.shutdownNow();
         }
     }
+
+    /**
+     * Ledger 149. The holder's change is not committed when Apply asks, so
+     * only a question that waits for the lock can hear of it: a plain
+     * SELECT answers with the old value at once.
+     */
+    @Test
+    @DisplayName("live: a value somebody else stored after the grid loaded is not overwritten, committed before Apply or while Apply waits for it; nor is a row somebody deleted and stored again under the same key; a Cancel ends the wait; and a grid read again may replace it")
+    void aNewerValueIsNotOverwritten() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        String stays = " Nothing was run. Run the query again to see the table as it is.";
+        try (DbClient client = client(); DbClient theirs = client(); DbClient watcher = client()) {
+            assertThat(client.open()).isNull();
+            assertThat(theirs.open()).isNull();
+            assertThat(watcher.open()).isNull();
+            String mine = rows(client, "SELECT pg_backend_pid();").get(0).get(0);
+
+            EditSession before = armed(client, "SELECT * FROM nmox_live.plain ORDER BY id;").session();
+            before.edit(0, 1, "mine 1");
+            before.edit(1, 1, "mine 2");
+            run(theirs, "UPDATE nmox_live.plain SET body = 'theirs' WHERE id = 2;");
+            assertThat(before.applyTo(client, before.statements(DbEngine.POSTGRES))).isEqualTo(ApplyOutcome.nothingChanged(
+                    "Statement 2 of 2 would overwrite a newer value: body was \"two\" when this grid loaded and is"
+                    + " \"theirs\" now." + stays));
+            assertThat(rows(watcher, "SELECT * FROM nmox_live.plain ORDER BY id;")).containsExactly(List.of("1", "one"), List.of("2", "theirs"));
+
+            for (String then : new String[]{"commit", "replaced", "cancel"}) {
+                EditSession held = armed(client, "SELECT * FROM nmox_live.plain ORDER BY id;").session();
+                String was = held.valueAt(0, 1);
+                held.edit(0, 1, "mine 1");
+                run(theirs, then.equals("replaced")
+                        ? "BEGIN; DELETE FROM nmox_live.plain WHERE id = 1; INSERT INTO nmox_live.plain VALUES (1, 'again');"
+                        : "BEGIN; UPDATE nmox_live.plain SET body = 'later' WHERE id = 1;");
+                java.util.concurrent.Future<ApplyOutcome> applying = pool.submit(
+                        () -> held.applyTo(client, held.statements(DbEngine.POSTGRES)));
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+                while (!rows(watcher, "SELECT count(*) FROM pg_stat_activity WHERE pid = " + mine + " AND wait_event_type = 'Lock';").equals(List.of(List.of("1")))) {
+                    assertThat(applying.isDone()).as("it waits for the holder").isFalse();
+                    assertThat(System.nanoTime()).as("Apply never came to wait").isLessThan(deadline);
+                    Thread.sleep(300);
+                }
+                if (then.equals("cancel")) {
+                    client.cancel();
+                    assertThat(applying.get(15, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(
+                            ApplyOutcome.nothingChanged("Apply was cancelled at statement 1 of 1. " + ROLLED_BACK));
+                    run(theirs, "ROLLBACK;");
+                } else if (then.equals("replaced")) {
+                    run(theirs, "COMMIT;");
+                    ApplyOutcome gone = applying.get(15, java.util.concurrent.TimeUnit.SECONDS);
+                    assertThat(gone.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+                    assertThat(gone.message()).startsWith("Statement 1 of 1 changed no row").endsWith(ROLLED_BACK);
+                } else {
+                    run(theirs, "COMMIT;");
+                    assertThat(applying.get(15, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(
+                            ApplyOutcome.nothingChanged("Statement 1 of 1 would overwrite a newer value: body was \"" + was
+                            + "\" when this grid loaded and is \"later\" now." + stays));
+                }
+                assertThat(rows(watcher, "SELECT * FROM nmox_live.plain ORDER BY id;").get(0)).as(then)
+                        .containsExactly("1", then.equals("commit") ? "later" : "again");
+            }
+
+            EditSession again = armed(client, "SELECT * FROM nmox_live.plain ORDER BY id;").session();
+            again.edit(0, 1, "mine 1");
+            assertThat(again.applyTo(client, again.statements(DbEngine.POSTGRES))).isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            assertThat(rows(watcher, "SELECT * FROM nmox_live.plain ORDER BY id;")).containsExactly(List.of("1", "mine 1"), List.of("2", "theirs"));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Every type is compared as the grid's own text, so an untouched cell never reads as changed. */
+    @Test
+    @DisplayName("live: a cell nobody touched is never called newer, whatever its type")
+    void anUntouchedCellIsNotCalledNewer() throws SQLException {
+        String[][] cells = {{"json", "'{\"b\": 1, \"a\": 2}'"}, {"jsonb", "'{\"b\": 1, \"a\": 2}'"}, {"xml", "'<a>1</a>'"},
+            {"uuid", "'6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b'"}, {"inet", "'10.0.0.1/8'"}, {"money", "'12.34'"},
+            {"bit(4)", "B'1010'"}, {"varbit", "B'101'"}, {"int[]", "'{1,2,3}'"}, {"text[]", "'{a,NULL,\"b c\"}'"},
+            {"int4range", "'[1,5)'"}, {"tsvector", "'a:1 b:2'"}, {"point", "'(1,2)'"}, {"float4", "0.1"},
+            {"float8", "1.2345678901234567e-300"}, {"numeric", "1.500"}, {"timestamptz", "'2026-01-02 03:04:05.678901+05'"},
+            {"timestamp", "'infinity'"}, {"timetz", "'10:30+05'"}, {"interval", "'1 mon 2 days 03:04:05'"},
+            {"char(5)", "'ab'"}, {"bool", "true"}, {"macaddr", "'08:00:2b:01:02:03'"}, {"date", "'0044-03-15 BC'"}};
+        try (DbClient client = client()) {
+            assertThat(client.open()).isNull();
+            for (String[] cell : cells) {
+                run(client, "DROP TABLE IF EXISTS nmox_live.untouched; CREATE TABLE nmox_live.untouched (id int PRIMARY KEY, v "
+                        + cell[0] + "); INSERT INTO nmox_live.untouched VALUES (1, " + cell[1] + ");");
+                EditSession session = armed(client, "SELECT * FROM nmox_live.untouched;").session();
+                session.edit(0, 1, "NULL");
+                assertThat(session.applyTo(client, session.statements(DbEngine.POSTGRES))).as(cell[0])
+                        .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            }
+        }
+    }
 }

@@ -131,6 +131,12 @@ import org.openide.util.NbBundle.Messages;
  *       preview says so.</li>
  * </ul>
  *
+ * <p><b>Somebody else's change.</b> The key finds the row whatever its
+ * other cells hold by then. So each edited cell is asked for once more
+ * before anything runs, with the row locked, and one that no longer reads
+ * as the grid showed it is a refusal that names both values
+ * ({@link AsShown}).
+ *
  * <p><b>The backslash mode.</b> The edit gate reads a MySQL or MariaDB
  * session's {@code sql_mode} when it arms the grid, and Apply runs later.
  * A statement written for the default mode and run under
@@ -211,6 +217,9 @@ import org.openide.util.NbBundle.Messages;
     // {2} the column, {3} what was typed, {4} the labels it was declared with
     "JdbcApply_notALabel=Statement {0,number,0} of {1,number,0} puts \"{3}\" into {2}, which takes one of these values only: {4}. Nothing was run.",
     "JdbcApply_notLabels=Statement {0,number,0} of {1,number,0} puts \"{3}\" into {2}, which takes only these values, with commas between them: {4}. Nothing was run.",
+    // 3.18: someone else stored a value in an edited cell after the grid loaded ({@link AsShown}).
+    // {2} the column, {3} what the grid showed, {4} what the table holds
+    "JdbcApply_changedSince=Statement {0,number,0} of {1,number,0} would overwrite a newer value: {2} was \"{3}\" when this grid loaded and is \"{4}\" now. Nothing was run. Run the query again to see the table as it is.",
     "JdbcApply_warningsUnread=DB Studio could not read whether the server changed the value of statement {0,number,0} of {1,number,0} to fit the column.",
     // the four that carry the driver's own words close after them, so the
     // sentence joined on behind does not read as more of what the driver said
@@ -402,12 +411,18 @@ final class JdbcApply {
          * {@code setAutoCommit(true)} commits it. Either one ends work
          * Apply did not start. A {@code BEGIN} of Apply's own fails the
          * same way and changes nothing, which is the refusal wanted.
+         *
+         * <p>{@code IMMEDIATE}: Apply reads the edited rows before it
+         * writes, and SQLite does not wait for another writer on behalf of
+         * a transaction that has read; it fails at once. Taking the right
+         * to write first waits as an UPDATE always did (measured in the
+         * 3.18 review), and nobody can write between the reading and it.
          */
         SQLITE {
             @Override
             void begin(Connection c) throws SQLException {
                 try (Statement st = c.createStatement()) {
-                    st.execute("BEGIN");
+                    st.execute("BEGIN IMMEDIATE");
                 } catch (SQLException e) {
                     if (saysAlreadyOpen(e)) {
                         throw new AlreadyOpen();
@@ -838,6 +853,8 @@ final class JdbcApply {
         boolean unread;
         /** The last statement sent threw. */
         boolean lastFailed;
+        /** A row was asked for by its key and is not there. */
+        boolean rowMissing;
     }
 
     /**
@@ -977,6 +994,12 @@ final class JdbcApply {
                     head = notALabel(c, table, at(readBacks, i), i + 1, total);
                     saysNothingRan = head != null;
                 }
+                // the last question before anything runs, and all of them before the first
+                // statement: a trigger of Apply's own is not somebody else
+                for (int i = 0; head == null && i < total; i++) {
+                    head = changedSince(c, at(readBacks, i), i + 1, total, hook, cancelled, tally);
+                    saysNothingRan = head != null && !tally.lastFailed && !tally.rowMissing;
+                }
             }
             // "would have changed" is said only where what ran is known to be undone
             boolean mayBeKept = engine != null && !engine.transactional().yes();
@@ -1080,7 +1103,9 @@ final class JdbcApply {
                     }
                 }
                 if (rollbackError != null) {
-                    said.add(Bundle.JdbcApply_rollbackFailed(rollbackError));
+                    // a connection taken away while Apply was still asking: nothing had run to roll back
+                    said.add(tally.sent == 0 && closed(c) ? Bundle.JdbcApply_connectionLost()
+                            : Bundle.JdbcApply_rollbackFailed(rollbackError));
                 }
                 // unread with nothing sent is no doubt at all: nothing of Apply's ran
                 if (tally.ranMore || tally.lost || (tally.unread && tally.sent > 0)) {
@@ -1114,7 +1139,9 @@ final class JdbcApply {
             try {
                 tx.end(c);
             } catch (SQLException | RuntimeException e) {
-                said.add(Bundle.JdbcApply_notRestored(JdbcCore.message(e)));
+                if (!closed(c)) { // one that is gone has no autocommit to be left in, and its end is said by who ended it
+                    said.add(Bundle.JdbcApply_notRestored(JdbcCore.message(e)));
+                }
                 suspect = true;
             }
         }
@@ -1223,7 +1250,41 @@ final class JdbcApply {
             // a Cancel that missed its limit took the connection away under the question
             return cancelled.getAsBoolean() ? Bundle.JdbcApply_cancelled(n, total) : Bundle.JdbcApply_rowUnread(n, total);
         }
-        return stored.changed().known() ? null : Bundle.JdbcApply_warningsUnread(n, total);
+        if (stored.changed().known()) {
+            return null;
+        }
+        return cancelled.getAsBoolean() ? Bundle.JdbcApply_cancelled(n, total) : Bundle.JdbcApply_warningsUnread(n, total);
+    }
+
+    /**
+     * The refusal of an edit whose cell no longer holds what the grid
+     * showed when it was typed, or whose row is gone, or null. The row
+     * stays locked until the transaction ends, so what was asked is still
+     * true when the statement runs; not on a table without transactions,
+     * where the time between is short and nothing is held.
+     */
+    private static String changedSince(Connection c, ReadBack readBack, int n, int total,
+            JdbcCore.CancelHook hook, BooleanSupplier cancelled, Tally tally) {
+        if (readBack == null || readBack.before() == null) {
+            return null;
+        }
+        tally.lastFailed = false;
+        try {
+            if (cancelled.getAsBoolean()) {
+                throw new SQLException("cancelled"); // between two questions; said as any Cancel is, below
+            }
+            AsShown.Change change = readBack.before().ask(c, hook);
+            if (change == AsShown.NO_ROW) {
+                tally.rowMissing = true;
+                return Bundle.JdbcApply_zeroRows(n, total);
+            }
+            return change == null ? null
+                    : Bundle.JdbcApply_changedSince(n, total, change.column(), change.was(), change.now());
+        } catch (SQLException | RuntimeException e) {
+            tally.lastFailed = true; // it may have taken the transaction with it, like any statement
+            return cancelled.getAsBoolean() ? Bundle.JdbcApply_cancelled(n, total)
+                    : Bundle.JdbcApply_failed(n, total, JdbcCore.message(e));
+        }
     }
 
     /**
@@ -1329,6 +1390,15 @@ final class JdbcApply {
             c.clearWarnings();
         } catch (SQLException | RuntimeException e) {
             LOG.log(Level.FINE, "warnings could not be cleared before the rollback", e);
+        }
+    }
+
+    /** The driver's own word, with nothing asked of the server. */
+    private static boolean closed(Connection c) {
+        try {
+            return c.isClosed();
+        } catch (SQLException | RuntimeException e) {
+            return false;
         }
     }
 

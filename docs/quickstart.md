@@ -85,15 +85,20 @@ what is waiting until you do: the changed-file count, and hover, completion
 and go-to-definition for the languages whose servers run the project's
 code. Click the notice to decide.
 
-Hover, completion and go-to-definition come from language servers, which
-NMOX Studio does not bundle. For TypeScript and JavaScript that is one
-install: the first time you open a `.ts` or `.js` file without it, a notice
-names `typescript-language-server`, and a click installs it with npm,
-together with ESLint's server when the project has an ESLint configuration.
-(Without npm on your PATH the click copies the command instead.) The files
-you have open get their intelligence when the install finishes; you don't
-reopen them. A project that has TypeScript 7 installed uses its own
-compiler and needs nothing more.
+Hover, completion and go-to-definition come from language servers. The one
+for TypeScript and JavaScript comes with the installers for macOS, Windows
+and Linux, so a `.ts` or `.js` file has them the first time you open it,
+with nothing else on the machine. A project that has TypeScript 7 installed
+uses its own compiler once you trust it.
+
+A project with TypeScript 5 or 6 installed gets hover and completion from the
+one that comes with the app, and a notice names `typescript-language-server`
+for the rest: the errors of the version your project uses. A click installs
+it with npm, together with ESLint's server when the project has an ESLint
+configuration. (Without npm on your PATH the click copies the command
+instead.) The files you have open get their intelligence when the install
+finishes; you don't reopen them. The portable zip carries no TypeScript:
+there a notice offers to install what is missing.
 
 ## 3. Run it (one minute)
 

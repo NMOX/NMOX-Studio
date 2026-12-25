@@ -80,14 +80,18 @@ hoàn thành mã và đi tới định nghĩa cho những ngôn ngữ có máy c
 dự án. Bấm vào thông báo để quyết định.
 
 Chú giải khi rê chuột, gợi ý hoàn thành mã và đi tới định nghĩa đến từ các
-máy chủ ngôn ngữ, thứ NMOX Studio không đóng gói kèm. Với TypeScript và
-JavaScript, đó là một lần cài: lần đầu bạn mở một tệp `.ts` hoặc `.js` khi
-chưa có nó, một thông báo nêu tên `typescript-language-server`, và một cú
-bấm sẽ cài nó bằng npm, cùng với máy chủ của ESLint khi dự án có cấu hình
-ESLint. (Nếu PATH của bạn không có npm, cú bấm sẽ sao chép câu lệnh.) Các
-tệp đang mở có được trí tuệ của chúng khi cài xong; bạn không phải mở lại.
-Một dự án đã cài TypeScript 7 dùng trình biên dịch của chính nó và không cần
-gì thêm.
+máy chủ ngôn ngữ. Máy chủ cho TypeScript và JavaScript có sẵn trong bộ cài
+cho macOS, Windows và Linux: một tệp `.ts` hoặc `.js` có đủ những thứ đó
+ngay lần đầu bạn mở, không phải cài gì thêm. Một dự án đã cài TypeScript 7
+dùng trình biên dịch của chính nó ngay khi bạn tin cậy dự án.
+
+Nếu dự án cài TypeScript 5 hoặc 6, máy chủ có sẵn cho chú giải và gợi ý hoàn
+thành mã, và một thông báo nêu tên `typescript-language-server` cho phần còn
+lại: các lỗi của phiên bản mà dự án của bạn dùng. Một cú bấm sẽ cài nó bằng
+npm, cùng với máy chủ của ESLint khi dự án có cấu hình ESLint. (Nếu PATH của
+bạn không có npm, cú bấm sẽ sao chép câu lệnh.) Các tệp đang mở có được trí
+tuệ của chúng khi cài xong; bạn không phải mở lại. Bản zip di động không kèm
+TypeScript: ở đó một thông báo đề nghị cài phần còn thiếu.
 
 <a id="3-run-it-one-minute"></a>
 ## 3. Chạy nó (một phút)

@@ -130,7 +130,7 @@ final class ServerTrust {
         runs(m, "typescript-language-server",
                 "loads the TypeScript in the workspace's node_modules when there is one; see runsHere");
         runs(m, TsNative.BINARY, "TypeScript 7's own server: the compiler binary is the project's when it comes from"
-                + " the project's node_modules, and the user's own reads only: it loads no plugin a tsconfig names,"
+                + " the project's node_modules, and the user's own, or the one the app carries, reads only: it loads no plugin a tsconfig names,"
                 + " where the tsserver of TypeScript 5 does (measured, 3.10.0: scripts/probes/tsc-lsp-trust); see runsHere");
         // -- held: not established either way
         held(m, "gleam", "compiles the project and fetches its dependencies; not established that nothing of the project runs");
@@ -207,8 +207,7 @@ final class ServerTrust {
         if ("typescript-language-server".equals(binary)) {
             // the same folders the server looks in, which are not only the project's. A file in
             // no project is LanguageServers' to answer: it names the person's own TypeScript
-            return projectDir != null && TsServerPrecheck.aroundWorkspace(projectDir,
-                    new File(System.getProperty("user.home", "")).getAbsoluteFile()) != null;
+            return projectDir != null && TsServerPrecheck.aroundWorkspace(projectDir) != null;
         }
         if (TsNative.BINARY.equals(binary)) {
             // the one thing of the project's that this server can run is itself
@@ -266,6 +265,15 @@ final class ServerTrust {
     static void refusesLoneFile(String binary) {
         REFUSED.set(Boolean.TRUE);
         speak(binary, null, Verdict.NO_PROJECT);
+    }
+
+    /**
+     * As {@link #waits}, with nothing said: another server gives this
+     * project everything meanwhile, so there is no news in the wait, only
+     * a hand-over to make once the project is trusted (3.18.0).
+     */
+    static void handsOver(String command, File projectDir) {
+        WAITING.putIfAbsent(projectDir, binaryOf(command));
     }
 
     private static void speak(String binary, File projectDir, Verdict verdict) {
@@ -386,9 +394,14 @@ final class ServerTrust {
             return false;
         }
         String waited = binary;
-        lane.accept(() -> status.accept(restart.getAsBoolean()
-                ? NbBundle.getMessage(ServerTrust.class, "ServerTrust_started")
-                : NbBundle.getMessage(ServerTrust.class, "ServerTrust_reopen", waited)));
+        lane.accept(() -> {
+            // a TypeScript 7 that served meanwhile makes way first: the client
+            // starts another server only where the last one is gone
+            StandIns.end(trustedDir);
+            status.accept(restart.getAsBoolean()
+                    ? NbBundle.getMessage(ServerTrust.class, "ServerTrust_started")
+                    : NbBundle.getMessage(ServerTrust.class, "ServerTrust_reopen", waited));
+        });
         return true;
     }
 

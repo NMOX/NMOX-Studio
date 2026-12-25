@@ -214,7 +214,7 @@ class ServerTrustLedgerTest {
     void theLaunchAsksFirst() throws Exception {
         String src = Files.readString(SOURCE, StandardCharsets.UTF_8).replace("\r\n", "\n");
         int launch = src.indexOf("static LanguageServerProvider.LanguageServerDescription launch(Lookup lookup,\n"
-                + "            List<String> command, org.json.JSONObject initOptions, boolean asksForProblems) {");
+                + "            List<String> command, org.json.JSONObject initOptions, Asking asking) {");
         assertThat(launch).as("the one method every server is launched by").isPositive();
         String body = src.substring(launch, src.indexOf("\n    }\n", launch));
         int asks = body.indexOf("if (ServerTrust.refuses(command.get(0), dir)) {");

@@ -94,6 +94,20 @@ class WaitingIntelligenceTest {
     }
 
     @Test
+    @DisplayName("with no server for its TypeScript and a TypeScript 7 serving meanwhile, trust would start nothing: not named")
+    void nothingToWaitFor() throws Exception {
+        File project = project("served");
+        file(project, "src/main.ts");
+        typescript5(project);
+        WaitingIntelligence.onPath = binary -> !"typescript-language-server".equals(binary);
+        assertThat(WaitingIntelligence.names(project)).as("nothing serves it").containsExactly("TypeScript / JavaScript");
+        WaitingIntelligence.ownCompiler = folder -> true;
+        assertThat(WaitingIntelligence.names(project)).isEmpty();
+        WaitingIntelligence.onPath = binary -> true;
+        assertThat(WaitingIntelligence.names(project)).as("its own server is here, and waits").containsExactly("TypeScript / JavaScript");
+    }
+
+    @Test
     @DisplayName("the git chip's notice reaches this through the lookup: the registration is in the module's services")
     void theNoticeFindsItThroughTheLookup() throws Exception {
         File project = project("looked-up");

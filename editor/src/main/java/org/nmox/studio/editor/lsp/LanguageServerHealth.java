@@ -94,6 +94,52 @@ public final class LanguageServerHealth {
     }
 
     /**
+     * A TypeScript 7 serves a project written for an older one, and that
+     * project's errors are not shown ({@link TsNative#shownFor}): said
+     * once, with the install that changes it (3.18.0).
+     *
+     * @param project the version the project has
+     * @param serving the version that serves meanwhile
+     * @param also ESLint's server when the project uses it and it is
+     *        missing too: one notice and one click for both, or null
+     */
+    static void reportErrorsNotShown(String project, String serving, Server also) {
+        Server own = LanguageServerCatalog.forBinary(LanguageServers.TYPESCRIPT_BINARY);
+        String alsoKey = also == null ? null : reportKey(also);
+        Server both = also == null || REPORTED.contains(alsoKey) ? null : together(own, also);
+        if (!REPORTED.add(own.binary())) {
+            return;
+        }
+        java.util.List<String> keys = new java.util.ArrayList<>(java.util.List.of(own.binary()));
+        Server installed = own;
+        if (both != null && clickInstalls(both)) {
+            REPORTED.add(alsoKey);
+            keys.add(alsoKey);
+            installed = both;
+        }
+        Server s = installed;
+        java.util.logging.Logger.getLogger(LanguageServerHealth.class.getName()).info(
+                "TypeScript " + serving + " serves a project that uses TypeScript " + project
+                + "; its errors are not shown \u2014 " + s.install());
+        if (forgeRun()) {
+            return; // a docs picture shows the product, not this machine's toolchain
+        }
+        notice.show(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsQuietTitle"),
+                NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsQuiet", project, serving, s.binary(),
+                        clickInstalls(s) ? NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsClickInstall", s.install())
+                                : NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsRun", s.install())),
+                () -> {
+                    if (clickInstalls(s)) {
+                        runInstall(s, java.util.List.copyOf(keys));
+                    } else {
+                        Toolkit.getDefaultToolkit().getSystemClipboard()
+                                .setContents(new StringSelection(s.install()), null);
+                        StatusDisplayer.getDefault().setStatusText(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_copied", s.install()));
+                    }
+                });
+    }
+
+    /**
      * True under the docs forge ({@code -Dnmox.shots.dir}, the UpdateCheck
      * precedent): a balloon about THIS machine's missing or wrong toolchain
      * would be painted into every documentation picture. The log still speaks.
@@ -296,15 +342,28 @@ public final class LanguageServerHealth {
                 switch (result) {
                     case INSTALLED -> {
                         reported.forEach(REPORTED::remove);
-                        lane.accept(() -> status.accept(restart.getAsBoolean()
-                                ? NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installedStarted", server.binary())
-                                : NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installed", server.binary())));
+                        startInstalled(server.binary());
                     }
                     case NEEDS_PROJECT -> status.accept(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_needsProject", server.binary()));
                     case NEEDS_TOOLCHAIN -> status.accept(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_needsToolchain", server.installer()));
                     default -> status.accept(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installFailed", server.binary(), String.valueOf(exitCode)));
                 }
             }
+        });
+    }
+
+    /**
+     * What was installed starts for the editors already open, whichever
+     * door it was installed through: the notice, or Tools ▸ Language
+     * Servers…, which until 3.18.0 left the open files as they were.
+     */
+    static void startInstalled(String binaries) {
+        lane.accept(() -> {
+            // a TypeScript 7 that stood in for this server makes way for it
+            StandIns.end(null);
+            status.accept(restart.getAsBoolean()
+                    ? NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installedStarted", binaries)
+                    : NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_installed", binaries));
         });
     }
 

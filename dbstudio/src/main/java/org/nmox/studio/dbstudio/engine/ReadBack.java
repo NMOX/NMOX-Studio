@@ -47,8 +47,10 @@ import org.nmox.studio.dbstudio.model.DbEngine;
  * @param query the SELECT that reads the cells: two columns for each, the
  *              stored value as text and what {@link #differs} judges by
  * @param cells the edited cells, in the order the query reads them
+ * @param before what the grid showed in them, asked before anything runs;
+ *               null when there was no grid
  */
-record ReadBack(DbEngine engine, String query, List<Cell> cells) {
+record ReadBack(DbEngine engine, String query, List<Cell> cells, AsShown before) {
 
     /** How much of a stored value a sentence quotes. */
     private static final int MAX_SHOWN = 80;
@@ -119,6 +121,16 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells) {
 
     ReadBack {
         cells = List.copyOf(cells);
+    }
+
+    /** The question alone, with no grid behind it. */
+    ReadBack(DbEngine engine, String query, List<Cell> cells) {
+        this(engine, query, cells, null);
+    }
+
+    /** The same question for a grid that showed {@code shown} in the edited cells. */
+    ReadBack after(AsShown shown) {
+        return new ReadBack(engine, query, cells, shown);
     }
 
     /**

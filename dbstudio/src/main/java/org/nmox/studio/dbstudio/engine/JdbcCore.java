@@ -1713,6 +1713,31 @@ final class JdbcCore {
         }
     }
 
+    /**
+     * The one row a query answers with, made into cells the way the grid's
+     * own are ({@link #read}); empty when it answers with none, null when
+     * with more than one. For {@link AsShown}, which may have to wait for a lock:
+     * unlike {@link #oneRow} it can be cancelled, and it throws.
+     */
+    static List<CellMarks.Cell> shownRow(Connection connection, String query, int width, CancelHook hook)
+            throws SQLException {
+        try (Statement st = connection.createStatement()) {
+            hook.park(st);
+            try (ResultSet rs = st.executeQuery(query)) {
+                if (!rs.next()) {
+                    return List.of();
+                }
+                List<CellMarks.Cell> row = new ArrayList<>();
+                for (int i = 1; i <= width; i++) {
+                    row.add(read(rs, i));
+                }
+                return rs.next() ? null : row;
+            } finally {
+                hook.unpark();
+            }
+        }
+    }
+
     /** A failure without the server's words: its class and, from a server, the SQLSTATE and the number. */
     static String codeOf(Exception e) {
         return e.getClass().getSimpleName()
