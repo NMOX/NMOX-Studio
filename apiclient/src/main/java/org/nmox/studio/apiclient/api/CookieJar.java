@@ -196,14 +196,13 @@ public final class CookieJar {
                 : until != null ? Math.min(until, now + LONGEST) : 0;
         Key key = new Key(name, domain, path == null ? defaultPath(from) : path);
         Kept old = kept.get(key);
-        if (old != null && old.secure && !https(from) && !loopback(host)) {
-            return; // whoever answers in clear does not replace what came encrypted
-        }
         if (!https(from) && !loopback(host) && kept.entrySet().stream().anyMatch(e -> e.getValue().secure
                 && e.getKey().name().equals(name) && onPath(key.path(), e.getKey().path())
                 && (under(key.domain(), e.getKey().domain()) || under(e.getKey().domain(), key.domain())
                         || key.domain().equals(e.getKey().domain())))) {
-            return; // nor stands in front of it: the longer path is sent first
+            // whoever answers in clear does not replace what came encrypted, nor
+            // stands in front of it: the longer path is sent first
+            return;
         }
         kept.remove(key);
         if ((age != null || until != null) && expires <= now) {

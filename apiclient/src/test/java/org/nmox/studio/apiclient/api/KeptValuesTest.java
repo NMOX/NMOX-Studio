@@ -121,6 +121,45 @@ class KeptValuesTest {
     }
 
     @Test
+    @DisplayName("a yes is for the row and the request it was shown with: another row, a header of the name, or an edited request asks again")
+    void yesIsForWhatWasShown() {
+        String body = "{\"locale\":\"en\",\"token\":\"t\"}";
+        Request settings = keeping(new Keep("v", "locale", false));
+        settings.url = "https://auth.test/me";
+        java.util.function.Consumer<Request> answered =
+                r -> kept.take(r, answer(200, body), AUTH, "e1", Set.of());
+        java.util.function.Supplier<KeptValues.Ask> ask =
+                () -> kept.unasked(kept.of("e1"), "e1", "https://api.test:443");
+        answered.accept(settings);
+        kept.allow(ask.get(), "e1");
+        answered.accept(settings);
+        assertThat(ask.get().from()).as("the same again").isEmpty();
+        settings.keeps.get(0).from = "token";
+        answered.accept(settings);
+        assertThat(ask.get().from()).as("another place in the same answer").containsKey("v");
+        settings.keeps.get(0).from = "Location";
+        settings.keeps.get(0).header = true;
+        answered.accept(settings);
+        assertThat(KeptValues.question(ask.get())).contains("the header Location of the answer to \"Log in\"");
+        settings.keeps.get(0).from = "locale";
+        settings.keeps.get(0).header = false;
+        answered.accept(settings);
+        assertThat(ask.get().from()).as("back to what was agreed").isEmpty();
+        settings.url = "https://auth.test/me?as=admin";
+        answered.accept(settings);
+        assertThat(ask.get().from()).as("another request, the same row").containsKey("v");
+    }
+
+    @Test
+    @DisplayName("a login's token is a credential by the variable's name or by its place in the answer, whatever the file calls it")
+    void credentialInTheAnswer() {
+        Request login = keeping(new Keep("x", "data.access_token", false), new Keep("password", "p", false),
+                new Keep("id", "id", false));
+        kept.take(login, answer(200, "{\"data\":{\"access_token\":\"a\"},\"p\":\"b\",\"id\":7}"), AUTH, "e1", Set.of());
+        assertThat(KeptValues.credentials(kept.of("e1"), login)).containsOnlyKeys("x", "password");
+    }
+
+    @Test
     @DisplayName("a value nobody has kept yet is refused by the name of the request that gives it; one the environment has is not")
     void notYet() {
         Workspace w = new Workspace();
@@ -151,6 +190,10 @@ class KeptValuesTest {
         Resolved id = Resolved.plain(Map.of()).with(Map.of("id", new KeptValues.One("product-0042", AUTH)));
         assertThat(id.vars()).containsEntry("id", "product-0042");
         assertThat(id.toString()).doesNotContain("0042");
+        SecretVariables.Snapshot s = new SecretVariables.Snapshot(null, "e1", Map.of("id", "1", "h", "2"), Set.of("k"))
+                .keeping(Set.of("id", "k"));
+        assertThat(s.plain()).as("a plain variable of the name stands back").containsOnlyKeys("h");
+        assertThat(s.kept()).as("a secret one does not").containsExactly("id");
         assertThat(ApiClient.stop(me, id, "https://api.test/x", "https://api.test/y", false, 0)).isEqualTo(ApiClient.Stop.NONE);
         assertThat(ApiClient.stop(me, id, "https://api.test/x", "https://else.test/y", false, 0))
                 .isEqualTo(ApiClient.Stop.CREDENTIAL);
@@ -230,6 +273,9 @@ class KeptValuesTest {
         }
         assertThat(script("pm.test('b', () => { let j = pm.response.json(); pm.environment.set('t', j.t); go(); });"))
                 .as("a block that is not translated keeps nothing").containsExactly("and more");
+        String global = "pm.globals.set('g', pm.response.json().g);";
+        assertThat(PostmanChecks.translate(global, Set.of("g")).keeps()).as("the collection's own stands before it").isEmpty();
+        assertThat(PostmanChecks.translate(global, Set.of("h")).keeps()).hasSize(1);
         assertThat(script("pm.test('b', () => { let j = pm.response.json(); pm.response.to.have.status(200); });\n"
                 + "pm.environment.set('t', j.t);")).as("a name ends with its block").containsExactly("and more");
     }
