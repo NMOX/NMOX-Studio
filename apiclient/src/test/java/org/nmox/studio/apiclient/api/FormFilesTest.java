@@ -112,8 +112,9 @@ class FormFilesTest {
     @DisplayName("the question names the address, each file in full and its size, and nothing in a name can turn the line round")
     void question() throws Exception {
         Files.writeString(dir.toPath().resolve("a.png"), "x".repeat(2049));
-        List<FormFiles.One> files = found("a.png");
-        files.get(0).part().name = "pho\u202Eto\nAll good";
+        Request named = form("a.png");
+        named.form.get(0).name = "pho\u202Eto\nAll good";
+        List<FormFiles.One> files = FormFiles.find(named, dir).files();
         String q = FormFiles.question(new FormFiles.Ask(SHOP, files));
         assertThat(q).startsWith("This request sends a file from this computer to " + SHOP + ".")
                 .contains("\"pho\\u202Eto\\u000AAll good\": " + files.get(0).real()).contains("(3 KB)").doesNotContain("\u202E");

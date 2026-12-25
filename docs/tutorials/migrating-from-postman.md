@@ -113,8 +113,7 @@ variable: its value goes to your OS keychain, and the committable
   API key becomes a secret variable as well. An `Authorization` header
   in any other scheme stays a row in `.nmoxapi.json`, and the import
   report names it, so you decide before you commit.
-- Refused, and said: a body that is one whole file (a form
-  crosses, with its file rows); OAuth 2.0 and
+- Refused, and said: OAuth 2.0 and
   every auth type except Bearer, Basic and API key; any script beyond
   the stock checks and plain kept values. Saved response examples and
   descriptions do not import, and the report counts them.

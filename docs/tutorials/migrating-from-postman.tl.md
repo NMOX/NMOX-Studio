@@ -126,9 +126,7 @@ lang nito ang nananatili sa `.nmoxapi.json` na maaaring i-commit.
   `Authorization` sa anumang ibang scheme ay nananatiling hilera sa
   `.nmoxapi.json`, at pinapangalanan ito ng ulat ng import, kaya ikaw ang
   magpapasya bago ka mag-commit.
-- Tinatanggihan, at sinasabi: body na isang buong file (tumatawid ang form,
-  kasama ang mga hanay nitong file);
-  OAuth 2.0 at bawat uri ng auth maliban sa Bearer, Basic at API key;
+- Tinatanggihan, at sinasabi: OAuth 2.0 at bawat uri ng auth maliban sa Bearer, Basic at API key;
   anumang script na lampas sa mga nakahandang check at mga itinatagong halaga. Hindi ini-import ang
   mga naka-save na halimbawa ng tugon at ang mga paglalarawan, at
   binibilang ang mga ito ng ulat.

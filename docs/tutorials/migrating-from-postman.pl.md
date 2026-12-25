@@ -119,9 +119,7 @@ pęku kluczy systemu, a wersjonowany `.nmoxapi.json` zachowuje tylko nazwę.
   API także staje się tajną zmienną. Nagłówek `Authorization` w dowolnym
   innym schemacie zostaje wierszem w `.nmoxapi.json`, a raport z importu go
   wymienia, więc decydujesz, zanim wrzucisz plik do repozytorium.
-- Odrzucone, i powiedziane: treść, która jest całym plikiem (formularz
-  przechodzi razem z wierszami plików);
-  OAuth 2.0 i każdy typ uwierzytelniania poza Bearer, Basic i kluczem API;
+- Odrzucone, i powiedziane: OAuth 2.0 i każdy typ uwierzytelniania poza Bearer, Basic i kluczem API;
   każdy skrypt wykraczający poza gotowe sprawdzenia i zachowywane wartości. Zapisane przykłady
   odpowiedzi i opisy się nie importują, a raport je liczy.
 - Raport z importu wypisuje, co nie przeszło,

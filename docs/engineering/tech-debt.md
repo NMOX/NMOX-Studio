@@ -65,7 +65,9 @@ guess. These are decisions.
   on real paths by CI's Windows lane; **no real share was tried**.
 - On Windows a link put in a file's place in the moment between the last
   look and the read would be followed. Elsewhere it is not.
-- No body that is one whole file, in the window or from an import.
+- (A body that is one whole file came in 3.21.0. A `curl -d @file` has
+  its line breaks taken out by curl and not here, and the import says so.
+  A body made of a file and more, `-d @a -d b=1`, is refused.)
 
 ## Open — added by 3.18.0 (2026-12-25)
 
@@ -436,9 +438,9 @@ it did not run. The ranked product reading of the same list is
   changed.
 
 **API Studio, against what a Postman collection can hold.** No
-OAuth 2, no body that is one whole file. (Secret variables came in 3.17.0,
-forms and Run Collection in 3.19.0, cookies and kept values in 3.20.0:
-ledgers 152 and 153.) The Insomnia,
+OAuth 2. (Secret variables came in 3.17.0, forms and Run Collection in
+3.19.0, cookies and kept values in 3.20.0, a whole file as a body in
+3.21.0: ledgers 152 and 153.) The Insomnia,
 HAR, `.http` and curl importers still cut request names at 48
 characters. The fixtures are hand-written; **no real Postman export was
 imported.**

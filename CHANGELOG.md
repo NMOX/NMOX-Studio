@@ -4,6 +4,39 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.21.0] - 2026-12-25
+
+**A file, whole.** The one kind of request body API Studio could not send
+was a file by itself, which is how a picture goes to S3-style storage and
+what Postman calls "binary".
+
+### Added
+
+- **API Studio: File on the Body tab**, beside Text and Form. The body is
+  one file, byte for byte, read as it is sent. The question that guards a
+  form's files guards this one: the first time a file would go to an
+  address, it names both, and **Don't Send** is the default.
+- **Imports keep such a body.** Postman's file body, Insomnia's, a `.http`
+  request whose body is `< ./file`, and curl's `--data-binary @file`,
+  `-d @file`, `--json @file` and `-T file` were refused or dropped. An
+  OpenAPI operation that takes a picture, a PDF or bytes arrives switched
+  to File. **Copy curl**, **Copy fetch** and the `.http` export write it.
+
+### Changed
+
+- A `.nmoxapi.json` with a whole-file body is marked version 5, and
+  earlier releases open it read-only. One without is written as before.
+
+### Fixed
+
+- `curl --json @file` was imported as a request that sends the text
+  `@file`.
+
+### Documentation
+
+- The user guide's other fourteen languages know Run Collection, forms,
+  whole files, kept values and the Session tab.
+
 ## [3.20.0] - 2026-12-25
 
 **Log in once.** Every request in API Studio was a stranger to the one

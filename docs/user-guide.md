@@ -1709,6 +1709,12 @@ the switch. `{{variables}}` work in names and in text, never in a path.
 Files are read as they are sent, so a large one does not have to fit in
 memory.
 
+Switch to **File** and the body is one file and nothing round it. That is
+how a picture goes to S3-style storage with a signed URL, and what Postman
+calls *binary*. The file goes as it is: a `{{variable}}` written inside it
+is not filled in. Its name decides the `Content-Type`, unless the Headers
+tab has one. Like the other bodies, it goes with POST, PUT and PATCH.
+
 A path in a request is text somebody else may have written, so **no file
 leaves this machine without a yes from you**. The first time a request
 would send a file to a host, API Studio asks, and names the host, and
@@ -1721,10 +1727,15 @@ request before anything is asked, and so does a path on another computer
 account. If the server sends the request on to another address, the file
 does not follow, not even from `http` to `https`: put the new address in
 the request and send it again. A `.nmoxapi.json` with a form in it opens
-read-only in releases before 3.19.0.
+read-only in releases before 3.19.0, and one with a whole-file body in
+releases before 3.21.0.
 
 Forms come in from `curl -F`, Postman, Insomnia, HAR and `.http` files,
 and go out through **Copy curl**, **Copy fetch** and the `.http` export.
+A whole file comes in from `curl --data-binary @file`, `-d @file` and
+`-T file`, from Postman, Insomnia and `.http`, and goes out the same way.
+An OpenAPI operation that takes a picture or a PDF arrives switched to
+**File**, and waits for you to choose one.
 A browser's recording has the name of a file and not where it was, so
 that row waits for **Choose File…**, and the import report says so.
 
