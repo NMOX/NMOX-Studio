@@ -51,6 +51,12 @@ public final class LearningSpace {
         return dir != null && new File(dir, MARKER).isFile();
     }
 
+    /** Whether {@code slug} names one folder: no separator, not {@code .} or {@code ..}, not blank. */
+    static boolean isOneName(String slug) {
+        return !slug.isBlank() && !slug.equals(".") && !slug.equals("..")
+                && slug.indexOf('/') < 0 && slug.indexOf('\\') < 0 && slug.indexOf(':') < 0;
+    }
+
     /** Existing learning spaces, most recently opened first. */
     public static List<File> list() {
         File[] kids = root().listFiles(File::isDirectory);
@@ -72,6 +78,11 @@ public final class LearningSpace {
      * pre-trusted and rack-wired.
      */
     public static File create(LearningCatalog.Space space) throws IOException {
+        // a slug comes from a catalog, and a dropped-in one is data from anywhere: it must
+        // name a folder directly in the root, which is the folder the yes below is about
+        if (!isOneName(space.slug())) {
+            throw new IOException("Not a name for a folder in " + root() + ": " + space.slug());
+        }
         File dir = new File(root(), space.slug());
         Files.createDirectories(dir.toPath());
         WorkspaceTrust.trust(root()); // parent-path match pre-trusts every space

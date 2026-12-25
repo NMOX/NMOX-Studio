@@ -312,4 +312,20 @@ class LearningSpaceTest {
         assertThat(CommandLineDevice.splitArgs(LearningSpace.commandLine(List.of("x", ""))))
                 .containsExactly("x", "");
     }
+
+    @Test
+    @DisplayName("a dropped-in catalog's space must name one folder in ~/.nmox/learn: that is what its yes is about (3.17.0)")
+    void aSlugNamesOneFolder() {
+        for (String slug : new String[]{"", " ", ".", "..", "../x", "a/b", "a\\b", "C:x"}) {
+            assertThat(LearningSpace.isOneName(slug)).as("[" + slug + "]").isFalse();
+        }
+        for (LearningCatalog.Space space : LearningCatalog.all()) {
+            assertThat(LearningSpace.isOneName(space.slug())).as(space.slug()).isTrue();
+        }
+        LearningCatalog.Space go = LearningCatalog.find("go");
+        LearningCatalog.Space escaping = new LearningCatalog.Space("../../work", go.name(), go.category(), go.family(),
+                go.blurb(), go.driver(), go.install(), go.files(), go.tutorial(), go.checkpoints());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> LearningSpace.create(escaping))
+                .isInstanceOf(java.io.IOException.class).hasMessageContaining("Not a name for a folder");
+    }
 }

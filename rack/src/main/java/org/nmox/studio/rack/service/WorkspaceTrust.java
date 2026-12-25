@@ -28,6 +28,8 @@ import org.openide.NotifyDescriptor;
  * not "normalize" this to NbPreferences.
  */
 @org.openide.util.NbBundle.Messages({
+    "# {0} - the folder a tool was to be started in, a path. Said on the status line after the person answered the question with the button Keep Safe.",
+    "WorkspaceTrust_keptSafe=Nothing was started in {0}: you chose Keep Safe. Start it again to be asked again.",
     "WorkspaceTrust_message=<html><b>Do you trust the files in this folder?</b><br><br>Running this project''s tasks — npm installs, watchers, database<br>scripts, compilers — executes its code on your machine.<br><br>Project: <code>{0}</code></html>",
     "# {0} - the folder asked about, a path; {1} - the folder that is open, a path. Asked when the open folder is part of a git repository whose top folder is {0}.",
     "WorkspaceTrust_messageAround=<html><b>Do you trust the files in this folder?</b><br><br>The folder you opened, <code>{1}</code>, is part of the git<br>repository kept here. Tools started in your folder read this whole<br>repository''s settings, and those can name programs to run.<br><br>Repository: <code>{0}</code></html>",
@@ -309,6 +311,10 @@ public final class WorkspaceTrust {
                 }
                 case ASK -> {
                     if (!question.test(start.folder())) {
+                        // the answer is the person's own, and a button that then does nothing still
+                        // reads as a broken button: every door says it, because this one does (3.17.0)
+                        SpokenRefusal.say(Bundle.WorkspaceTrust_keptSafe(
+                                PlainText.oneLine(dir.getAbsolutePath(), 160)));
                         return false;
                     }
                     assumed = start.folder();

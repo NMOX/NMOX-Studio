@@ -11,6 +11,7 @@ import org.nmox.studio.rack.projectstudio.Checkpoints;
 import org.nmox.studio.rack.projectstudio.LearningCatalog;
 import org.nmox.studio.rack.projectstudio.LearningSpace;
 import org.nmox.studio.rack.service.RackService;
+import org.nmox.studio.rack.service.WorkspaceTrust;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
@@ -28,8 +29,15 @@ import org.openide.util.NbBundle.Messages;
  * catalog entry has no checkpoints yet). SPAWN CLASSIFICATION
  * (v1.224.0 ledger): command checkpoints execute catalog-validated
  * argv (bare tool names, no shell — Checkpoints.parse enforces the
- * device-file law) inside the pre-trusted ~/.nmox/learn home, at the
- * learner's explicit button press, bounded by runBounded's leash.
+ * device-file law) in the folder the studio is aimed at, at the learner's
+ * explicit button press, bounded by runBounded's leash. A checkpoint's
+ * tool runs the FOLDER's code ({@code go test}, {@code cargo test}), and
+ * what makes a folder a learning space is a marker file inside it, which
+ * any clone can carry: until 3.17.0 a stranger's folder with a
+ * {@code .nmox-learn} in it ran its tests here with nobody asked. So
+ * Workspace Trust is asked first. A space the studio made lies in
+ * {@code ~/.nmox/learn}, which was trusted when it was made, and is not
+ * asked about again.
  */
 @ActionID(category = "File", id = "org.nmox.studio.ui.actions.CheckMyWorkAction")
 @ActionRegistration(displayName = "#CTL_CheckMyWorkAction")
@@ -51,6 +59,24 @@ import org.openide.util.NbBundle.Messages;
 })
 public final class CheckMyWorkAction implements ActionListener {
 
+    /** How a checkpoint's command is run. Tests replace it to see what would have been started. */
+    static volatile Checkpoints.Runner runner = CheckMyWorkAction::runTool;
+
+    private static Checkpoints.Runner.Run runTool(File dir, List<String> argv) {
+        ProcessSupport.BoundedResult r;
+        try {
+            r = ProcessSupport.runBounded(argv, dir, Duration.ofSeconds(120));
+        } catch (Exception ex) {
+            return new Checkpoints.Runner.Run(-1, String.valueOf(ex.getMessage()));
+        }
+        return new Checkpoints.Runner.Run(r.exitCode(), r.stdout() + "\n" + r.stderr());
+    }
+
+    /** Puts the real runner back. */
+    static void resetRunner() {
+        runner = CheckMyWorkAction::runTool;
+    }
+
     @Override
     public void actionPerformed(ActionEvent e) {
         File dir = RackService.getDefault().getRack().getProjectDir();
@@ -70,17 +96,10 @@ public final class CheckMyWorkAction implements ActionListener {
         }
         // file checks read disk, command checks spawn — off the EDT
         ManageLearningSpacesAction.SPACES_RP.post(() -> {
-            Checkpoints.Runner runner = (d, argv) -> {
-                ProcessSupport.BoundedResult r;
-                try {
-                    r = ProcessSupport.runBounded(argv, d, Duration.ofSeconds(120));
-                } catch (Exception ex) {
-                    return new Checkpoints.Runner.Run(-1,
-                            String.valueOf(ex.getMessage()));
-                }
-                return new Checkpoints.Runner.Run(r.exitCode(),
-                        r.stdout() + "\n" + r.stderr());
-            };
+            // the folder says it is a learning space; the person says whether its code may run
+            if (!WorkspaceTrust.requestTrust(dir)) {
+                return; // said on the status line by the question itself
+            }
             StringBuilder report = new StringBuilder();
             int passed = 0;
             java.util.List<Checkpoints.Checkpoint> failed = new java.util.ArrayList<>();

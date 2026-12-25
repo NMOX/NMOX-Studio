@@ -1805,8 +1805,17 @@ public enum ProjectTemplates {
      * first commit so TIMELINE and the platform's git colors work from
      * minute one. Best-effort - a machine without git still gets its
      * project, just unversioned.
+     *
+     * <p>Only for a folder that has no repository yet (3.17.0). {@code git
+     * add} runs the filters a {@code .git/config} names, and these commands
+     * ask nobody because the {@code .git} they read is the one {@code git
+     * init} has just made. A dropped-in template can carry a file, and a
+     * promoted experiment a repository somebody cloned into it.
      */
     public static void initGitRepo(File dir) {
+        if (Files.exists(dir.toPath().resolve(".git"), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            return; // versioned already, by whoever put it there
+        }
         if (run(dir, "git", "init") != 0) {
             return;
         }

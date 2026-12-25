@@ -109,6 +109,14 @@ class UserTemplatesTest {
         assertThat(UserTemplates.pathProblem("a\\b")).contains("backslash");
         assertThat(UserTemplates.pathProblem("C:evil")).contains("drive");
         assertThat(UserTemplates.pathProblem("  ")).contains("blank");
+        // each spelling a file system takes for .git (3.17.0): the wizard runs git before anybody is asked
+        for (String git : new String[]{".git/config", "sub/.git/config", ".GIT/config", ".git", ".git./config",
+            ".git /config", "GIT~1/config", ".g\u200cit/config", ".git::$INDEX_ALLOCATION/config"}) {
+            assertThat(UserTemplates.pathProblem(git)).as(git).contains("git's own folder");
+        }
+        for (String fine : new String[]{".gitignore", ".gitattributes", ".github/workflows/x.yml", "git/x", "a.git/x"}) {
+            assertThat(UserTemplates.pathProblem(fine)).as(fine).isNull();
+        }
         assertThat(UserTemplates.pathProblem("has..dots/in.name"))
                 .as("only a whole .. SEGMENT is a traversal; dots in a name are fine")
                 .isNull();
@@ -327,6 +335,16 @@ class UserTemplatesTest {
         assertThat(src)
                 .as("the optional install spawn on a custom template must ask"
                         + " first (the v1.224.0 spawn-ledger law)")
-                .contains("(!custom || WorkspaceTrust.requestTrust(dir))");
+                .contains("if (!WorkspaceTrust.requestTrust(dir)) {");
+    }
+
+    @Test
+    @DisplayName("the project's name cannot finish a path into git's own folder either (3.17.0)")
+    void theNameDoesNotMakeAGitFolder(@TempDir Path work) {
+        UserTemplates.Custom t = new UserTemplates.Custom("x", "", java.util.Map.of(".{{name}}/config", "[core]"), work.toFile());
+        assertThat(UserTemplates.pathProblem(".{{name}}/config")).as("clean as declared").isNull();
+        assertThatThrownBy(() -> UserTemplates.generate(t, work.resolve("git").toFile(), "git"))
+                .isInstanceOf(IOException.class).hasMessageContaining("git's own folder");
+        assertThat(work.resolve("git/.git")).doesNotExist();
     }
 }

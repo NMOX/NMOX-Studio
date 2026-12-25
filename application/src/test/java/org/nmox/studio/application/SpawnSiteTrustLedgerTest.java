@@ -67,12 +67,16 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller",
                 "GATED: requestTrust on the project-local branch; global installs are our own fixed argv in $HOME (v1.224.0)"),
             Map.entry("org.nmox.studio.rack.projectstudio.NewProjectDialog",
-                "GATED: template scaffold + install in a directory the wizard itself just created — "
-            + "trust pre-granted in place (v1.62.0 blessing)"),
+                "GATED: requestTrust before the dependency install, for the product's own templates and "
+            + "for dropped-in ones (3.17.0). The wizard makes the folder (targetState refuses one that is "
+            + "there, generate one that is not empty) and stores the yes for its own templates, so for them "
+            + "the folder itself is not asked about; what lies ABOVE it is not the wizard's, and a "
+            + "project made inside an untrusted clone is asked about. This row read 'in a directory the "
+            + "wizard itself just created, trust pre-granted', and nothing looked at the folder around it"),
             Map.entry("org.nmox.studio.ui.actions.NewExperimentAction",
-                "GATED: the experiment install — the product's own template in the pre-trusted "
-            + "experiments home, at the user's explicit request; package.json guard; "
-            + "the NewProjectDialog blessing verbatim (v2.36.0)"),
+                "GATED: requestTrust before the experiment's install (3.17.0). The experiments home was "
+            + "trusted when Experiments.create made it, so nothing is asked there; until 3.17.0 this row "
+            + "said 'in the pre-trusted experiments home' and the code took the home's word for it"),
             Map.entry("org.nmox.studio.rack.model.RackDevice",
                 "GATED: every door from a device to a process asks Workspace Trust about the folder "
             + "the process will start in, whose .env is read into its environment (refusal and "
@@ -194,7 +198,10 @@ class SpawnSiteTrustLedgerTest {
                 "org.nmox.studio.rack.projectstudio.ProjectConfigDialog", "../rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectConfigDialog.java",
                 "org.nmox.studio.editor.lsp.LanguageServerInstaller", "../editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServerInstaller.java",
                 "org.nmox.studio.tools.vscode.VsCodeTaskSearchProvider", "../tools/src/main/java/org/nmox/studio/tools/vscode/VsCodeTaskSearchProvider.java",
-                "org.nmox.studio.ui.actions.NgSchematicAction", "../ui/src/main/java/org/nmox/studio/ui/actions/NgSchematicAction.java");
+                "org.nmox.studio.ui.actions.NgSchematicAction", "../ui/src/main/java/org/nmox/studio/ui/actions/NgSchematicAction.java",
+                "org.nmox.studio.rack.projectstudio.NewProjectDialog", "../rack/src/main/java/org/nmox/studio/rack/projectstudio/NewProjectDialog.java",
+                "org.nmox.studio.ui.actions.NewExperimentAction", "../ui/src/main/java/org/nmox/studio/ui/actions/NewExperimentAction.java",
+                "org.nmox.studio.ui.actions.CheckMyWorkAction", "../ui/src/main/java/org/nmox/studio/ui/actions/CheckMyWorkAction.java");
         for (Map.Entry<String, String> e : paths.entrySet()) {
             assertThat(codeOf(e.getValue()))
                     .as(e.getKey() + " is classified GATED — the gate must exist in its CODE: a comment "
@@ -202,6 +209,16 @@ class SpawnSiteTrustLedgerTest {
                     .contains(e.getKey().endsWith("RunFocusedTestAction")
                             ? "if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrustForFile(file, focused.dir())) {"
                             : "WorkspaceTrust.requestTrust(");
+        }
+        // these three once rested on where the folder is or who made it; the question comes before the spawn
+        for (String asker : java.util.List.of("org.nmox.studio.rack.projectstudio.NewProjectDialog",
+                "org.nmox.studio.ui.actions.NewExperimentAction", "org.nmox.studio.ui.actions.CheckMyWorkAction")) {
+            String src = codeOf(paths.get(asker));
+            int asks = src.indexOf("WorkspaceTrust.requestTrust(dir)) {");
+            int runs = asker.endsWith("CheckMyWorkAction") ? src.indexOf("Checkpoints.run(dir, c, runner)")
+                    : src.indexOf("CommandExecutor.run(");
+            assertThat(asks).as(asker + " asks").isPositive();
+            assertThat(runs).as(asker + " asks first").isGreaterThan(asks);
         }
         assertThat(code("// WorkspaceTrust.requestTrust(dir)\n/* WorkspaceTrust.requestTrust(dir) */ spawn();"))
                 .as("the stripper this gate reads through").doesNotContain("requestTrust");
@@ -386,9 +403,11 @@ class SpawnSiteTrustLedgerTest {
                 "GATED: forge build/test behind the TrustGate facade (v1.224.0)"),
             // the runBounded callers, visible since the scan widened (v2.39.1):
             Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction",
-                "GATED-BY-VALIDATION: catalog checkpoints execute argv the parser law-checked "
-                + "(bare tool name, no shell — the device-file law) in the pre-trusted "
-                + "~/.nmox/learn home, at the learner's button press, under the leash (v2.39.1)"),
+                "GATED: requestTrust on the aimed folder before any check runs (3.17.0). The argv is the "
+                + "catalog's, law-checked by the parser (a bare tool name, no shell), and the tool runs "
+                + "the FOLDER's code (`go test`). This row read 'in the pre-trusted ~/.nmox/learn home', "
+                + "and the code asked only whether the folder holds a file called .nmox-learn: a clone "
+                + "dressed with one ran its tests unasked (measured by the 3.17.0 review)"),
             Map.entry("org.nmox.studio.ui.browser.fx.ComplexTextShaping",
                 "BLESSED: the IDE's own runtime `java` running our own ShapingAttach class from the "
                 + "jar it just wrote, with this process's pid — nothing project-controlled; only when "
@@ -446,7 +465,8 @@ class SpawnSiteTrustLedgerTest {
                 + "recorded in the index is statused under its own configuration"),
             Map.entry("org.nmox.studio.web3.ui.DocsContract",
                 "BLESSED: the docs forge's fixed `forge build` in a throwaway fixture project the "
-                + "scene itself just wrote, only when -Dnmox.shots.staged runs the forge (v2.164.0). "
+                + "scene itself just wrote, only when -Dnmox.shots.staged runs the forge (v2.164.0) and "
+                + "only when the folder was not there before the scene made it (3.17.0). "
                 + "runs in: the project folder, which here is that fixture: forge reads the "
                 + "foundry.toml and sources the scene wrote a moment before, and no clone's"),
             Map.entry("org.nmox.studio.rack.projectstudio.ImagePress",
@@ -483,7 +503,11 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.rack.projectstudio.ProjectTemplates",
                 "BLESSED: fixed `git` argv in the directory the wizard itself just wrote — "
                 + "init/add/commit for the scaffold (v1.62.0) and the lockfile fold's "
-                + "log/remote/status/add/amend (v2.85.0); never project-controlled. runs in: the "
+                + "log/remote/status/add/amend (v2.85.0); never project-controlled. It holds because "
+                + "initGitRepo does nothing in a folder that has a .git already (a promoted experiment, "
+                + "3.17.0) and a dropped-in template that carries a .git is refused whole "
+                + "(UserTemplates.isGitDirectory): measured, `git add -A` ran the filter such a "
+                + "template's .git/config named, before anybody was asked. runs in: the "
                 + "project folder, which the wizard created empty, and git reads the .git that its "
                 + "own `git init` put there a moment before. Measured with git 2.54.0 for a new "
                 + "folder INSIDE a hostile repository (core.fsmonitor, core.hooksPath and "
