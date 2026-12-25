@@ -2756,7 +2756,8 @@ public final class ApiClientTopComponent extends TopComponent {
                 if (!outcome.cookies().values().isEmpty()) {
                     besides.add(Bundle.ApiClientTopComponent_cookiesSent(outcome.cookies().values().size()));
                 }
-                String followed = besides.isEmpty() ? null : String.join("  ·  ", besides);
+                String followed = besides.isEmpty() ? null : besides(besides,
+                        !java.awt.ComponentOrientation.getOrientation(java.util.Locale.getDefault()).isLeftToRight());
                 delivered = true;
                 SwingUtilities.invokeLater(() -> {
                     session.refresh();
@@ -2778,6 +2779,16 @@ public final class ApiClientTopComponent extends TopComponent {
                 }
             }
         });
+    }
+
+    /**
+     * The strip's notes in a row. In a right-to-left language each is
+     * isolated: two Hebrew sentences with a dot between them are one run to
+     * the bidi algorithm, and the first one's number came out at its far end.
+     */
+    static String besides(java.util.List<String> notes, boolean rightToLeft) {
+        return notes.stream().map(n -> rightToLeft ? "\u2068" + n + "\u2069" : n)
+                .collect(java.util.stream.Collectors.joining("  ·  "));
     }
 
     private static boolean blank(String text) {
