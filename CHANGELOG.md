@@ -4,6 +4,21 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.19.0] - Unreleased
+
+**Run a whole collection.** API Studio sent one request at a time, so
+checking an API meant pressing Send once for each.
+
+### Added
+
+- **API Studio: Run Collection**, in the collection's context menu and on
+  ⇧⌘Enter (Ctrl+Shift+Enter elsewhere). It sends every request in order
+  and lists what each came to: the status, the time and the checks that
+  did not hold. Enter on a row goes to its request. **Cancel** ends the
+  run. Every request goes out the way Send sends it, with the same
+  questions about secrets and the same rules for redirects, and one
+  **Don't Send** stops the run.
+
 ## [3.18.0] - 2026-12-25
 
 **JavaScript and TypeScript work the moment you open a file.** The

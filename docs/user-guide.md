@@ -1644,10 +1644,23 @@ A Postman-style client that lives with your project. Build requests
 `{{variables}}` per environment. Every response is graded on its security
 headers — an A–F chip tells you at a glance whether your API sends HSTS,
 CSP, and friends. Write assertions per request: they run each time you
-send it. (There is no collection runner; **Send** sends the request you
-are on.) Everything persists to `.nmoxapi.json` in your project —
+send it. Everything persists to `.nmoxapi.json` in your project —
 commit it, and your teammate has your workspace. When a dev server starts
 in the rack, API Studio offers to set `{{baseUrl}}` for you.
+
+**Run Collection** sends every request of a collection, one after the
+other, in the order you see: right-click the collection or one of its
+requests, or press ⇧⌘Enter (Ctrl+Shift+Enter elsewhere). The **Run** tab
+beside the response gets a row for each, with the status, the time and
+the checks that did not hold; Enter or a double-click on a row goes to
+its request. A request passes when all of its assertions hold, or, if it
+has none, when the status is a 2xx or a 3xx. The environment you start
+with is used to the end. Each request is sent the way **Send** sends it,
+with the same questions about secrets: if you answer **Don't Send**, the
+run stops there. The Send button reads **Cancel** meanwhile and ends the
+whole run. A run sends requests that change things too, a DELETE
+included. It does not carry a value from one answer into the next
+request.
 
 The **Import…** menu reads everything you already have: a pasted curl
 command (devtools' "Copy as cURL" — an `Authorization: Bearer/Basic`

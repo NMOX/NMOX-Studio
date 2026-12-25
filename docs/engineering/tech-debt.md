@@ -388,10 +388,11 @@ it did not run. The ranked product reading of the same list is
   preferences, which no uninstaller removes. Said in `INSTALL.md`; not
   changed.
 
-**API Studio, against what a Postman collection can hold.** No
-collection runner, no multipart sending, no OAuth 2, no cookie jar, no
-keychain-backed variable: an imported credential-named variable is kept
-in the committable file and NAMED in the import report. The Insomnia,
+**API Studio, against what a Postman collection can hold.** No multipart
+sending, no OAuth 2, no cookie jar. (Secret variables came in 3.17.0,
+Run Collection in 3.19.0: one after the other, with no value carried from
+one answer into the next request, no repeats, no data file and no folders
+inside a collection.) The Insomnia,
 HAR, `.http` and curl importers still cut request names at 48
 characters. The fixtures are hand-written; **no real Postman export was
 imported.**
