@@ -17,6 +17,7 @@ import org.netbeans.modules.lsp.client.debugger.api.DAPConfiguration;
 import org.nmox.studio.core.spi.DebugLauncher;
 import org.nmox.studio.editor.debug.dap.DapProxy;
 import org.nmox.studio.editor.debug.dap.JsDebugServer;
+import org.nmox.studio.core.process.BatchCommand;
 import org.nmox.studio.core.process.ToolLocator;
 import org.openide.awt.StatusDisplayer;
 import org.openide.filesystems.FileObject;
@@ -318,8 +319,8 @@ public class DapDebugAction extends BaseAction {
     private static void debugPython(File file, File workingDir, List<String> args, Map<String, String> env,
             String python) throws IOException {
         File cwd = workingDir != null ? workingDir : file.getParentFile();
-        ProcessBuilder pb = new ProcessBuilder(ToolLocator.resolveCommand(
-                List.of("python3", "-m", "debugpy.adapter")));
+        ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
+                List.of("python3", "-m", "debugpy.adapter"))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
         pb.environment().put("PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
@@ -341,8 +342,8 @@ public class DapDebugAction extends BaseAction {
     /** delve serves DAP on a TCP port; we connect a socket to it. */
     private static void debugGo(File file) throws IOException, InterruptedException {
         int port = freePort();
-        ProcessBuilder pb = new ProcessBuilder(ToolLocator.resolveCommand(
-                List.of("dlv", "dap", "--listen=127.0.0.1:" + port)));
+        ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
+                List.of("dlv", "dap", "--listen=127.0.0.1:" + port))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
         pb.environment().put("PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);

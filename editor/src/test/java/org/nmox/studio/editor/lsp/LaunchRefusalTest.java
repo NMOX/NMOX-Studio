@@ -20,10 +20,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class LaunchRefusalTest {
 
+    /** Windows starts a file by its ending, everything else by its execute bit. */
+    private static final boolean NAMED = org.openide.util.BaseUtilities.isWindows();
+
     @Test
     @DisplayName("an absolute executable path launches — the ngserver case")
     void absoluteExecutableAccepted(@TempDir File dir) throws Exception {
-        File bin = new File(dir, "ngserver");
+        File bin = new File(dir, NAMED ? "ngserver.cmd" : "ngserver");
         Files.writeString(bin.toPath(), "#!/bin/sh\n");
         assertThat(bin.setExecutable(true)).isTrue();
         assertThat(LanguageServers.refusesCommand(
@@ -48,7 +51,7 @@ class LaunchRefusalTest {
     @Test
     @DisplayName("a name the locator resolved elsewhere is accepted")
     void resolvedNameAccepted(@TempDir File dir) throws Exception {
-        File bin = new File(dir, "tool");
+        File bin = new File(dir, NAMED ? "tool.cmd" : "tool");
         Files.writeString(bin.toPath(), "#!/bin/sh\n");
         assertThat(bin.setExecutable(true)).isTrue();
         // resolved != original means ToolLocator found it — no refusal
