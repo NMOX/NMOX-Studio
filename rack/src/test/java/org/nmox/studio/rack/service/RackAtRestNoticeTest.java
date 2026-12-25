@@ -367,7 +367,7 @@ class RackAtRestNoticeTest {
             int before = listens.told.get();
 
             WorkspaceTrust.trust(proj.toFile());   // what a yes at the dialog does, whichever door raised it
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+            service.awaitPatchIdle();              // the disk is read on the patch lane, the rest is the event thread's
 
             assertThat(withdrawn).as("the notice asked a question that has been answered")
                     .containsExactly(proj.toFile().getAbsoluteFile());

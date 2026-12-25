@@ -1198,18 +1198,27 @@ public class RackService {
      * remount would kill; Load Patch reads the file as saved.
      */
     private void onTrustGranted(File granted) {
-        java.awt.EventQueue.invokeLater(() -> {
+        // whether the yes is about the aimed folder is read from the disk, and
+        // not on the event thread: it waits a moment and no longer, and a slow
+        // disk would have left every device waiting for a yes already given
+        PATCH_RP.post(() -> {
             File aimed = rack.getProjectDir();
             if (trusted.test(aimed)) {
-                rack.reannounceProject();
-                // Refusals speak, and so does what a yes did NOT do: the
-                // switches are still off, and until 3.17.0 nothing said so.
-                Rested rested = takeRested(aimed);
-                if (rested != null) {
-                    statusThatLingers(Bundle.RackService_trustedStillOff(String.valueOf(rested.off())));
-                }
+                java.awt.EventQueue.invokeLater(() -> trustedNow(aimed));
             }
         });
+    }
+
+    private void trustedNow(File aimed) {
+        if (aimed.equals(rack.getProjectDir())) { // else it was aimed away since, and that aim announced itself
+            rack.reannounceProject();
+            // Refusals speak, and so does what a yes did NOT do: the
+            // switches are still off, and until 3.17.0 nothing said so.
+            Rested rested = takeRested(aimed);
+            if (rested != null) {
+                statusThatLingers(Bundle.RackService_trustedStillOff(String.valueOf(rested.off())));
+            }
+        }
     }
 
     /** The folder whose rack last arrived at rest here, and how many switches that left off. */

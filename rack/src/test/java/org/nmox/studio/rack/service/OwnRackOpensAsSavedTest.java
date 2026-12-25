@@ -75,6 +75,10 @@ class OwnRackOpensAsSavedTest {
         home = Files.createDirectory(tmp.resolve("home"));
         System.setProperty("user.home", home.toString());
         patch = home.resolve(RackIO.DEFAULT_FILENAME).toFile();
+        // The suite trusts the temp folder before each test, and every rack an earlier test
+        // left behind answers that yes on the patch lane: "This folder is trusted now" was
+        // said into the list below once in twenty runs. Let them finish first.
+        new RackService().awaitPatchIdle();
         WorkspaceTrust.clearForTest();
         TrustNotices.forgetForTest();
         RackTrustNotice.forgetForTest();
