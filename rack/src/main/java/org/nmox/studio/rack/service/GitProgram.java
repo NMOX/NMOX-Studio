@@ -25,18 +25,18 @@ import org.nmox.studio.core.process.ToolLocator;
  */
 final class GitProgram {
 
-    private static final Path CHOSEN = Path.of("/var/db/xcode_select_link");
-
-    private static final List<Path> INSTALLED = List.of(
-            Path.of("/Applications/Xcode.app/Contents/Developer"), Path.of("/Library/Developer/CommandLineTools"));
+    /** Apple's own places, the same on every Mac: a link to the chosen developer folder, then the two it is installed to. */
+    private static final List<String> APPLES = List.of("/var/db/xcode_select_link",
+            "/Applications/Xcode.app/Contents/Developer", "/Library/Developer/CommandLineTools");
 
     private GitProgram() {
     }
 
     /** The git to start, or null when there is none that would answer. Reads the disk. */
     static File find() {
+        List<Path> places = APPLES.stream().map(Path::of).toList();
         return ToolLocator.look("git", answers(org.openide.util.Utilities.isMac(),
-                System.getenv("DEVELOPER_DIR"), CHOSEN, INSTALLED));
+                System.getenv("DEVELOPER_DIR"), places.get(0), places.subList(1, places.size())));
     }
 
     /** Whether a git of this name would answer: any does, but for Apple's placeholder with nothing behind it. */

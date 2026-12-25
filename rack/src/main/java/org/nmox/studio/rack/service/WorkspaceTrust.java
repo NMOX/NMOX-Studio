@@ -769,7 +769,8 @@ public final class WorkspaceTrust {
         if (behind != null && !behind.task().isFinished()) {
             looking = behind; // still being worked out: waited for again, not asked again
         } else {
-            Long since = !fresh ? null : behind != null ? behind.since() : (Long) now;
+            long pressed = fresh && behind != null ? behind.since() : now;
+            Long since = fresh ? Long.valueOf(pressed) : null;
             java.util.concurrent.atomic.AtomicReference<Start> answer = new java.util.concurrent.atomic.AtomicReference<>();
             long version = GRANTS_VERSION.get();
             looking = new Looking(GitWhere.later(() -> {
@@ -778,7 +779,7 @@ public final class WorkspaceTrust {
                     SEEN.put(key, new Seen(decided, System.nanoTime()));
                 }
                 answer.set(decided);
-            }), answer, since == null ? now : since);
+            }), answer, pressed);
             LOOKING.put(key, looking);
         }
         try {
