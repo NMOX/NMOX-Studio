@@ -69,6 +69,7 @@ final class FormPanel extends JPanel {
                 .showOpenDialog();
         kind.getAccessibleContext().setAccessibleName(Bundle.FormPanel_kindA11y());
         table.getAccessibleContext().setAccessibleName(Bundle.FormPanel_a11y());
+        table.putClientProperty("terminateEditOnFocusLost", true);
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
         top.add(kind);
         top.add(choose);
@@ -104,26 +105,34 @@ final class FormPanel extends JPanel {
         choose.setVisible(form);
     }
 
-    /** EDT. The chosen file's path, in the selected row or in a new one. */
+    /**
+     * EDT. The chosen file's path, in the row being filled in or in a new
+     * one. A row that holds a text is not that row: the text is somebody's
+     * work, and it is not written over.
+     */
     private void chooseFile() {
         Request r = request;
         if (r == null) {
             return;
         }
+        int row = table.isEditing() ? table.getEditingRow() : table.getSelectedRow();
         if (table.isEditing()) {
             table.getCellEditor().stopCellEditing(); // a name just typed is kept
         }
-        int row = table.getSelectedRow();
+        Part part = row >= 0 && row < r.form.size() ? r.form.get(row) : null;
         File chosen = chooser.get();
         if (chosen == null || request != r) {
             return;
         }
-        Part part = row >= 0 && row < r.form.size() ? r.form.get(row) : null;
-        if (part == null) {
-            part = new Part("file", "", true);
+        if (part == null || !r.form.contains(part) || !part.file && !Rows.blank(part.value)) {
+            part = new Part();
             r.form.add(part);
         }
+        if (part.name == null || part.name.isBlank()) {
+            part.name = "file"; // a row with no name is not sent
+        }
         part.file = true;
+        part.type = ""; // the type said what the file before this one was
         part.value = FormFiles.written(chosen, dir.get());
         ((AbstractTableModel) table.getModel()).fireTableDataChanged();
         int at = r.form.indexOf(part);
@@ -186,6 +195,7 @@ final class FormPanel extends JPanel {
 
         @Override
         public void setValueAt(Object value, int row, int col) {
+            int before = parts.size();
             Part p;
             if (row < parts.size()) {
                 p = parts.get(row);
@@ -198,14 +208,25 @@ final class FormPanel extends JPanel {
             switch (col) {
                 case 0 -> p.enabled = Boolean.TRUE.equals(value);
                 case 1 -> p.name = String.valueOf(value);
-                case FILE -> p.file = Boolean.TRUE.equals(value);
-                default -> p.value = String.valueOf(value);
+                case FILE -> {
+                    p.type = p.file == Boolean.TRUE.equals(value) ? p.type : "";
+                    p.file = Boolean.TRUE.equals(value);
+                }
+                default -> {
+                    p.type = p.file && !String.valueOf(value).equals(p.value) ? "" : p.type;
+                    p.value = String.valueOf(value);
+                }
             }
-            // emptied by hand: the row goes. Not one just ticked as a file, which has nothing in it yet
-            if (!p.file && blank(p.name) && blank(p.value)) {
-                parts.remove(p);
+            // each change is told as what it is: "everything changed" would lose the selected row
+            if (blank(p.name) && blank(p.value) && (col == 1 || col == 3 || col == FILE && !p.file)) {
+                parts.remove(row); // emptied by hand. Not a row just ticked as a file, which has nothing in it yet
+                fireTableRowsDeleted(row, row);
+            } else {
+                fireTableRowsUpdated(row, row);
+                if (parts.size() > before) {
+                    fireTableRowsInserted(parts.size(), parts.size());
+                }
             }
-            fireTableDataChanged();
             onChange.run();
         }
 

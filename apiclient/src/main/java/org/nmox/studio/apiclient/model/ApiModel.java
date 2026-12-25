@@ -76,6 +76,8 @@ public final class ApiModel {
          * written, never copied, and without it the row is not sent.
          */
         public java.nio.file.Path onDisk;
+        /** Its size when it was looked up; no more than this is sent. */
+        public long bytes;
 
         public Part() {
         }

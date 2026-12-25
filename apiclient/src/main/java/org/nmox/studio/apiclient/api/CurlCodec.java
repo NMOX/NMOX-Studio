@@ -31,7 +31,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
     "CurlCodec_ignoredExtraArgument=Ignored extra argument ''{0}'' — URL already set.",
     "CurlCodec_authorizationKept=Authorization header kept as a header — consider the Auth field, which stores the secret in the OS keychain.",
     "# {0} - the option as written",
-    "CurlCodec_formOptionIgnored=Ignored in the form: {0}. A file is sent under its own name."
+    "CurlCodec_formOptionIgnored=Ignored in the form: {0}."
 })
 public final class CurlCodec {
 
@@ -187,59 +187,131 @@ public final class CurlCodec {
         return eq;
     }
 
-    private static final java.util.regex.Pattern FORM_OPTION =
-            java.util.regex.Pattern.compile("(?i);\\s*(type|filename|headers|encoder)=");
-
-    /** One {@code -F}: a text, or one or more files ({@code name=@a.jpg,b.jpg;type=image/jpeg}), as curl's manual has it. */
+    /** One {@code -F}: a text, or one or more files ({@code name=@a.jpg;type=image/jpeg,b.jpg}). */
     private static void formRows(String field, List<ApiModel.Part> form, List<String> notes) {
         int eq = formName(field);
-        String name = field.substring(0, eq);
         String rest = field.substring(eq + 1);
         if (rest.startsWith("<")) {
             throw new IllegalArgumentException(
                     "A form text read from a file (" + rest + ") isn't imported — paste the text itself.");
         }
+        if (rest.startsWith("(")) {
+            throw new IllegalArgumentException("A form inside a form (" + field + ") isn't imported.");
+        }
         boolean file = rest.startsWith("@");
-        List<String> values = new ArrayList<>();
-        int at = file ? 1 : 0;
-        while (true) {
-            StringBuilder value = new StringBuilder();
-            if (at < rest.length() && rest.charAt(at) == '"') {
-                for (at++; at < rest.length() && rest.charAt(at) != '"'; at++) {
-                    if (rest.charAt(at) == '\\' && at + 1 < rest.length() && "\\\"".indexOf(rest.charAt(at + 1)) >= 0) {
-                        at++;
-                    }
-                    value.append(rest.charAt(at));
-                }
-                at = Math.min(at + 1, rest.length());
-            } else {
-                java.util.regex.Matcher option = FORM_OPTION.matcher(rest);
-                int end = option.find(at) ? option.start() : rest.length();
-                int comma = file ? rest.indexOf(',', at) : -1;
-                end = comma >= 0 && comma < end ? comma : end;
-                value.append(rest, at, end);
-                at = end;
-            }
-            values.add(value.toString());
-            if (!file || at >= rest.length() || rest.charAt(at) != ',') {
-                break;
-            }
-            at++;
-        }
-        String type = "";
-        for (String option : rest.substring(at).split(";")) {
-            String o = option.trim();
-            if (o.regionMatches(true, 0, "type=", 0, 5)) {
-                type = o.substring(5).trim();
-            } else if (!o.isEmpty()) {
-                notes.add(Bundle.CurlCodec_formOptionIgnored(o));
-            }
-        }
-        for (String value : values) {
-            ApiModel.Part part = new ApiModel.Part(name, value, file);
-            part.type = type;
+        FormField f = new FormField(rest, file ? ',' : '\0', notes);
+        do {
+            f.at += file ? 1 : 0; // the @, then each comma
+            ApiModel.Part part = f.next();
+            part.name = field.substring(0, eq);
+            part.file = file;
             form.add(part);
+        } while (file && f.at < rest.length());
+    }
+
+    /**
+     * The value of a {@code -F}, read the way curl reads it (its
+     * {@code get_param_part}): a word, quoted or up to a semicolon and
+     * without the spaces round it, then options, where what follows a type
+     * belongs to the type ({@code ;type=text/plain;charset=utf-8}).
+     */
+    private static final class FormField {
+
+        private final String s;
+        /** What ends one file and begins the next. */
+        private final char end;
+        private final List<String> notes;
+        private int at;
+
+        FormField(String s, char end, List<String> notes) {
+            this.s = s;
+            this.end = end;
+            this.notes = notes;
         }
+
+        ApiModel.Part next() {
+            blanks();
+            ApiModel.Part part = new ApiModel.Part("", word(), false);
+            int from = -1;
+            while (at < s.length() && s.charAt(at) == ';') {
+                at++;
+                blanks();
+                int begin = at;
+                if (from < 0 && option("type=")) {
+                    at += 5;
+                    blanks();
+                    from = at;
+                    raw();
+                    part.type = s.substring(from, at).stripTrailing();
+                } else if (from >= 0 && !option("filename=") && !option("headers=") && !option("encoder=")) {
+                    raw();
+                    part.type = s.substring(from, at).stripTrailing();
+                } else {
+                    from = -1;
+                    at = option("filename=") ? at + 9 : option("headers=") || option("encoder=") ? at + 8 : at;
+                    word();
+                    if (at > begin) {
+                        notes.add(Bundle.CurlCodec_formOptionIgnored(s.substring(begin, at)));
+                    }
+                }
+            }
+            return part;
+        }
+
+        private boolean option(String name) {
+            return s.regionMatches(true, at, name, 0, name.length());
+        }
+
+        private void blanks() {
+            while (at < s.length() && (s.charAt(at) == ' ' || s.charAt(at) == '\t')) {
+                at++;
+            }
+        }
+
+        private void raw() {
+            while (at < s.length() && s.charAt(at) != ';' && s.charAt(at) != end) {
+                at++;
+            }
+        }
+
+        private String word() {
+            int begin = at;
+            if (at < s.length() && s.charAt(at) == '"') {
+                StringBuilder value = new StringBuilder();
+                for (at++; at < s.length(); at++) {
+                    char c = s.charAt(at);
+                    if (c == '"') {
+                        raw(); // whatever follows the quote, curl drops
+                        return value.toString();
+                    }
+                    if (c == '\\' && at + 1 < s.length() && "\\\"".indexOf(s.charAt(at + 1)) >= 0) {
+                        c = s.charAt(++at);
+                    }
+                    value.append(c);
+                }
+                at = begin; // never closed: it is an ordinary character
+            }
+            raw();
+            return s.substring(begin, at).stripTrailing();
+        }
+    }
+
+    /**
+     * The names of the form's rows that no curl command can hold, for the
+     * person who copies one: a name ends at its first {@code =} there, and a
+     * type is followed by options of its own. {@link #render} leaves them out.
+     */
+    public static String leftOut(ApiModel.Request r, Map<String, String> vars) {
+        return !FormBody.used(r) || !ApiClient.sendsBody(r.method) ? "" : FormFiles.said(String.join(", ",
+                r.form.stream().filter(p -> FormBody.sent(p) && !holds(p, vars)).map(p -> p.name).toList()));
+    }
+
+    private static final java.util.regex.Pattern TYPE = java.util.regex.Pattern.compile(
+            "[^/\\s;,]+/[^;,\\s]+(\\s*;(?!\\s*(type|filename|headers|encoder)=)[^;,]*)*", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private static boolean holds(ApiModel.Part p, Map<String, String> vars) {
+        return !Variables.resolve(p.name, vars).contains("=")
+                && (p.type == null || p.type.isBlank() || TYPE.matcher(p.type.trim()).matches());
     }
 
     /** An Authorization header becomes the keychain-backed Auth field. */
@@ -297,7 +369,7 @@ public final class CurlCodec {
             cont(sb).append("-u ").append(quote(Variables.resolve(r.authToken, vars)));
         }
         for (ApiModel.Part p : rows ? r.form : List.<ApiModel.Part>of()) {
-            if (FormBody.sent(p)) {
+            if (FormBody.sent(p) && holds(p, vars)) {
                 String name = Variables.resolve(p.name, vars) + "=";
                 String type = p.type == null || p.type.isBlank() ? "" : ";type=" + p.type.trim();
                 if (p.file) {

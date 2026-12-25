@@ -81,6 +81,7 @@ class FormBodyTest {
     private static Part file(String name, String value, Path onDisk) {
         Part p = new Part(name, value, true);
         p.onDisk = onDisk;
+        p.bytes = onDisk.toFile().length();
         return p;
     }
 
@@ -217,16 +218,77 @@ class FormBodyTest {
     @Test
     @DisplayName("a curl form is read as curl reads it")
     void curl() {
-        Request r = CurlCodec.parse("curl https://h/up -H 'Content-Type: multipart/form-data' -F 'a=1; 2' "
+        Request r = CurlCodec.parse("curl https://h/up -H 'Content-Type: multipart/form-data' -F 'a= 1 ' "
                 + "-F 'photos=@x.png,\"b,c.png\";type=image/png' -F 'j=\"{\\\"k\\\":\\\"@;type=\\\"}\";type=application/json' "
                 + "--form-string 'l=@not;type=a'").request();
         assertThat(r.method).isEqualTo("POST");
         assertThat(r.headers).isEmpty();
-        same(r, new Part("a", "1; 2", false), typed(new Part("photos", "x.png", true), "image/png"),
+        same(r, new Part("a", "1", false), new Part("photos", "x.png", true),
                 typed(new Part("photos", "b,c.png", true), "image/png"),
                 typed(new Part("j", "{\"k\":\"@;type=\"}", false), "application/json"), new Part("l", "@not;type=a", false));
         assertThat(CurlCodec.parse("curl https://h -F 'f=@a.png;filename=b.png'").notes())
-                .containsExactly("Ignored in the form: filename=b.png. A file is sent under its own name.");
+                .containsExactly("Ignored in the form: filename=b.png.");
+    }
+
+    @Test
+    @DisplayName("curl's own grammar: each file with its type, a type with its parameters, a text up to its semicolon")
+    void curlOptions() {
+        CurlCodec.Imported in = CurlCodec.parse("curl https://h -F 'f=@a.jpg;type=image/png,b.jpg' "
+                + "-F 'g=@a.jpg;type=image/png , b.jpg;type=image/gif' -F 't=one;two' -F 'u=x;type=text/plain; charset=utf-8;filename=z' "
+                + "-F 'v=\"open' -F 'w=\"q\"dropped;type=a/b'");
+        same(in.request(), typed(new Part("f", "a.jpg", true), "image/png"), new Part("f", "b.jpg", true),
+                typed(new Part("g", "a.jpg", true), "image/png"), typed(new Part("g", "b.jpg", true), "image/gif"),
+                new Part("t", "one", false), typed(new Part("u", "x", false), "text/plain; charset=utf-8"),
+                new Part("v", "\"open", false), typed(new Part("w", "q", false), "a/b"));
+        assertThat(in.notes()).containsExactly("Ignored in the form: two.", "Ignored in the form: filename=z.");
+    }
+
+    @Test
+    @DisplayName("Copy curl leaves out a row curl would read as another one, and names it")
+    void curlCannotHold() {
+        Request r = form("/up", new Part("a=b", "x.png", true), new Part("c=d", "text", false), new Part("ok", "1", false),
+                typed(new Part("e", "x.png", true), "image/png;filename=evil.sh"), typed(new Part("two", "x.png", true), "image/png,b"),
+                typed(new Part("cs", "t", false), "text/plain; charset=utf-8"));
+        assertThat(CurlCodec.leftOut(r, Map.of())).isEqualTo("a=b, c=d, e, two");
+        same(CurlCodec.parse(CurlCodec.render(r, Map.of())).request(), new Part("ok", "1", false),
+                typed(new Part("cs", "t", false), "text/plain; charset=utf-8"));
+        assertThat(CurlCodec.leftOut(form("/up", new Part("{{n}}", "1", false)), Map.of("n", "a=b"))).isEqualTo("{{n}}");
+        r.method = "GET";
+        assertThat(CurlCodec.leftOut(r, Map.of())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a .http form with something a row cannot hold stays the text it was")
+    void httpFileKeepsWhatARowCannotHold() {
+        String head = "POST http://h/u\nContent-Type: multipart/form-data; boundary=b\n\n--b\nContent-Disposition: form-data; name=\"f\"";
+        for (String cannot : List.of("; filename=\"shown.jpg\"\n\n< ./raw.jpg", "\n\n< ./raw.jpg", "; filename=\"a.json\"\n\n<@ ./a.json",
+                "\n\n<@latin1 ./a.json", "\nContent-Transfer-Encoding: base64\n\naGk=", "\nX-Part: keep\n\nv",
+                "; filename=\"raw.jpg\"; filename*=UTF-8''other.jpg\n\n< ./raw.jpg")) {
+            Request kept = HttpFileCodec.parse(head + cannot + "\n--b--\n").requests().get(0);
+            assertThat(kept.sendsForm).as(cannot).isFalse();
+            assertThat(kept.body).as(cannot).contains(cannot.strip().lines().reduce((x, y) -> y).orElseThrow());
+        }
+        assertThat(HttpFileCodec.parse(head + "\nContent-Transfer-Encoding: binary\nContent-Length: 1\n\nv\n--b--\n")
+                .requests().get(0).sendsForm).isTrue();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("what is read is the file agreed to: a link put in its place is not followed, and what is added to it since is not sent")
+    void theFileItself(@TempDir Path dir) throws Exception {
+        Path a = Files.writeString(dir.resolve("a.txt"), "agreed");
+        Path key = Files.writeString(dir.resolve("key"), "SECRET-KEY");
+        Request r = form("/up", new Part("f", a.toString(), true));
+        assertThat(FormFiles.attach(r, null, FormFiles.find(r, null).files())).isNull();
+        Files.writeString(a, "agreed and more");
+        new ApiClient().send(r, Map.of());
+        assertThat(new String(seen.get(0).body(), java.nio.charset.StandardCharsets.UTF_8)).contains("\r\n\r\nagreed\r\n");
+        seen.clear();
+        Files.delete(a);
+        Files.createSymbolicLink(a, key);
+        assertThat(new ApiClient().send(r, Map.of()).reached()).isFalse();
+        assertThat(seen).allSatisfy(got -> assertThat(new String(got.body(), java.nio.charset.StandardCharsets.UTF_8))
+                .doesNotContain("SECRET-KEY"));
     }
 
     @Test

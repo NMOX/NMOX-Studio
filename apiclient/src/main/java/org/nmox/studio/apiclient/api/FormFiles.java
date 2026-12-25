@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,6 +46,14 @@ import org.openide.util.NbBundle.Messages;
     "# {0} - the form row's name",
     "# {1} - the path",
     "FormFiles_notAFile=Not sent — what \"{0}\" names is not a file that can be read: {1}",
+    "# {0} - the path",
+    "FormFiles_noName=Not sent — a file in the form has no name for the server: {0}. Give its row one on the Body tab.",
+    "# {0} - the form row's name",
+    "# {1} - the path",
+    "FormFiles_share=Not sent — the file for \"{0}\" is on another computer: {1}. Copy it to this one first.",
+    "# {0} - the form row's name",
+    "# {1} - the path",
+    "FormFiles_changed=Not sent — the path for \"{0}\" leads to another file than a moment ago: {1}. Press Send again.",
     "# {0} - where the request goes, scheme, host and port",
     "# {1} - how many files",
     "FormFiles_title={1,choice,0#Send Files to {0}?|1#Send a File to {0}?|1<Send Files to {0}?}",
@@ -88,22 +97,61 @@ public final class FormFiles {
     /** Looks each file up. A relative path starts at the workspace's folder, {@code ~/} at the home folder. */
     public static Found find(Request request, File dir) {
         List<One> out = new ArrayList<>();
-        for (Part part : FormBody.files(request, request.method)) {
-            String typed = part.value == null ? "" : part.value.trim();
-            if (typed.isEmpty()) {
-                return new Found(List.of(), Bundle.FormFiles_none(part.name));
+        for (Part part : request.sendsForm && ApiClient.sendsBody(request.method) ? request.form : List.<Part>of()) {
+            if (part == null || !part.enabled || !part.file) {
+                continue;
             }
-            try {
-                Path real = path(typed, dir).toRealPath();
-                if (!Files.isRegularFile(real) || !Files.isReadable(real)) {
-                    return new Found(List.of(), Bundle.FormFiles_notAFile(part.name, typed));
+            String typed = part.value == null ? "" : part.value;
+            boolean named = part.name != null && !part.name.isBlank();
+            String name = said(part.name);
+            String refusal = null;
+            if (typed.isBlank()) {
+                refusal = named ? Bundle.FormFiles_none(name) : null;
+            } else if (!named) {
+                refusal = Bundle.FormFiles_noName(said(typed)); // the row would be left out, and nobody told
+            } else {
+                try {
+                    Path p = path(typed, dir);
+                    if (elsewhere(p, dir)) {
+                        refusal = Bundle.FormFiles_share(name, said(typed));
+                    } else {
+                        Path real = p.toRealPath();
+                        if (Files.isRegularFile(real) && Files.isReadable(real)) {
+                            out.add(new One(part, real, Files.size(real)));
+                        } else {
+                            refusal = Bundle.FormFiles_notAFile(name, said(typed));
+                        }
+                    }
+                } catch (NoSuchFileException | InvalidPathException absent) {
+                    refusal = Bundle.FormFiles_missing(name, said(typed));
+                } catch (IOException shut) {
+                    refusal = Bundle.FormFiles_notAFile(name, said(typed));
                 }
-                out.add(new One(part, real, Files.size(real)));
-            } catch (IOException | InvalidPathException absent) {
-                return new Found(List.of(), Bundle.FormFiles_missing(part.name, typed));
+            }
+            if (refusal != null) {
+                return new Found(List.of(), refusal);
             }
         }
         return new Found(out, null);
+    }
+
+    /**
+     * True for a path on another computer ({@code \\\\host\\share}, on
+     * Windows) that neither the workspace nor the home folder is on. Looking
+     * such a path up signs in to that host with the person's own account,
+     * and the path is a teammate's text: so it is refused before the look.
+     */
+    private static boolean elsewhere(Path p, File dir) {
+        return onAnotherHost(root(p), root(dir == null ? null : dir.toPath().toAbsolutePath()),
+                root(Path.of(System.getProperty("user.home"))));
+    }
+
+    static boolean onAnotherHost(String root, String... ours) {
+        return root.startsWith("\\\\") && java.util.Arrays.stream(ours).noneMatch(root::equalsIgnoreCase);
+    }
+
+    private static String root(Path p) {
+        return p == null || p.getRoot() == null ? "" : p.getRoot().toString();
     }
 
     /** The path as typed, made absolute; nothing is looked up. */
@@ -122,7 +170,7 @@ public final class FormFiles {
         for (Part p : copy.form) {
             if (p.file && p.value != null && !p.value.isBlank()) {
                 try {
-                    p.value = path(p.value.trim(), dir).normalize().toString();
+                    p.value = path(p.value, dir).normalize().toString();
                 } catch (InvalidPathException asTyped) {
                     continue;
                 }
@@ -140,7 +188,7 @@ public final class FormFiles {
         Path p = chosen.toPath().toAbsolutePath().normalize();
         String inside = dir == null ? null : below(dir.toPath(), p);
         if (inside != null) {
-            return inside;
+            return inside.startsWith("~") ? "./" + inside : inside; // a folder of that name, not the home folder
         }
         String home = below(Path.of(System.getProperty("user.home")), p);
         return home == null ? p.toString() : "~/" + home;
@@ -159,8 +207,19 @@ public final class FormFiles {
         }
         synchronized (LOCK) {
             Set<String> known = load(dir).keySet();
+            Path project = project(dir);
             return files.stream().filter(f -> !known.contains(key(f, origin))
-                    && !SESSION.contains(session(dir, key(f, origin)))).toList();
+                    && !SESSION.contains(session(dir, key(f, origin))))
+                    .sorted(java.util.Comparator.comparing(f -> project != null && f.real().startsWith(project)))
+                    .toList(); // those from outside the project first: a long list scrolls
+        }
+    }
+
+    private static Path project(File dir) {
+        try {
+            return dir == null ? null : dir.toPath().toRealPath();
+        } catch (IOException gone) {
+            return null;
         }
     }
 
@@ -198,7 +257,8 @@ public final class FormFiles {
     public static String question(Ask ask) {
         StringBuilder list = new StringBuilder();
         for (One f : ask.files()) {
-            list.append("\n\u2066").append(visible(ResponseDisclosure.cap(f.part().name, 100))).append(": ")
+            list.append("\n\u2066\"").append(visible(ResponseDisclosure.cap(f.part().name, 100)).replace("\"", "\\\""))
+                    .append("\": ")
                     .append(visible(f.real().toString())).append("\u2069  (")
                     .append(Bundle.FormFiles_size((f.bytes() + 1023) / 1024)).append(')');
         }
@@ -228,12 +288,21 @@ public final class FormFiles {
         return ResponseDisclosure.cap(names, 200);
     }
 
+    /** A teammate's text inside a sentence of ours. */
+    static String said(String text) {
+        return visible(ResponseDisclosure.cap(text == null ? "" : text, 200));
+    }
+
+    /** Whatever turns the line round, breaks it or takes room without showing is spelled out; an ordinary space is not. */
     private static String visible(String text) {
         StringBuilder sb = new StringBuilder();
         text.codePoints().forEach(c -> {
-            boolean turns = c == 0x061C || c == 0x200E || c == 0x200F || c >= 0x202A && c <= 0x202E
-                    || c >= 0x2066 && c <= 0x2069 || c == 0x2028 || c == 0x2029;
-            if (turns || Character.isISOControl(c)) {
+            int kind = Character.getType(c);
+            boolean unseen = kind == Character.FORMAT || kind == Character.CONTROL || kind == Character.UNASSIGNED
+                    || kind == Character.LINE_SEPARATOR || kind == Character.PARAGRAPH_SEPARATOR
+                    || kind == Character.SPACE_SEPARATOR && c != ' '
+                    || c == 0x2800 || c == 0x3164 || c == 0xFFA0 || c == 0x115F || c == 0x1160;
+            if (unseen) {
                 sb.append(String.format("\\u%04X", c));
             } else {
                 sb.appendCodePoint(c);
@@ -242,9 +311,28 @@ public final class FormFiles {
         return sb.toString();
     }
 
-    /** From here on each row is sent from its real file. The rows are one send's own copies. */
-    public static void attach(List<One> files) {
-        files.forEach(f -> f.part().onDisk = f.real());
+    /**
+     * Looks once more, and from here on each row is sent from its real file;
+     * or why not. The question may have been up for minutes, and a checkout
+     * can put a link where the file was: what goes is what {@code agreed}
+     * names, or nothing. The rows are one send's own copies.
+     */
+    public static String attach(Request request, File dir, List<One> agreed) {
+        Found now = find(request, dir);
+        if (now.refusal() != null) {
+            return now.refusal();
+        }
+        for (int i = 0; i < agreed.size(); i++) {
+            One was = agreed.get(i);
+            if (now.files().size() != agreed.size() || !now.files().get(i).real().equals(was.real())) {
+                return Bundle.FormFiles_changed(said(was.part().name), said(was.part().value));
+            }
+        }
+        now.files().forEach(f -> {
+            f.part().onDisk = f.real();
+            f.part().bytes = f.bytes();
+        });
+        return null;
     }
 
     static void forgetSession() {

@@ -220,6 +220,105 @@ class FormWindowTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("a link put in the file's place while the question is up: nothing goes, and the next send asks about what it leads to")
+    void swappedMeanwhile() throws Exception {
+        Path a = Files.writeString(project.toPath().resolve("a.png"), "PICTURE");
+        Path key = Files.writeString(personal.resolve("id_ed25519"), "SECRET-KEY");
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, upload("up", "a.png"));
+            window.fileQuestion = ask -> {
+                asked.add(ask);
+                try {
+                    if (asked.size() == 1) {
+                        Files.delete(a);
+                        Files.createSymbolicLink(a, key);
+                    }
+                } catch (java.io.IOException ex) {
+                    throw new IllegalStateException(ex);
+                }
+                return asked.size() == 1 ? SecretHosts.Answer.SEND : SecretHosts.Answer.DONT;
+            };
+            send(f, window);
+            assertThat(f.stored).isEmpty();
+            assertThat(SecretWindowFixture.strip(window)).contains("leads to another file than a moment ago");
+            send(f, window);
+            assertThat(asked).hasSize(2);
+            assertThat(asked.get(1).files().get(0).real()).isEqualTo(key.toRealPath());
+            assertThat(f.stored).isEmpty();
+        }
+    }
+
+    /** Types into a cell and leaves its editor open, as a person does on the way to a button. */
+    private static void type(FormPanel panel, int row, int col, String text) {
+        panel.table.changeSelection(row, col, false, false);
+        panel.table.editCellAt(row, col);
+        ((javax.swing.JTextField) panel.table.getEditorComponent()).setText(text);
+    }
+
+    @Test
+    @DisplayName("Choose File fills the row being filled in, never writes over a text, and forgets the type of the file before")
+    void chooseIntoTheRow() throws Exception {
+        File chosen = Files.writeString(project.toPath().resolve("b.pdf"), "x").toFile();
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            Request r0 = new Request();
+            r0.method = "POST";
+            r0.sendsForm = true;
+            ApiClientTopComponent window = open(f, r0);
+            FormPanel panel = (FormPanel) SecretWindowFixture.field(window, "formPanel");
+            panel.chooser = () -> chosen;
+            edt(() -> {
+                Request r = first(window);
+                type(panel, 0, 1, "avatar");
+                panel.choose.doClick();
+                assertThat(r.form).usingRecursiveFieldByFieldElementComparator().containsExactly(new Part("avatar", "b.pdf", true));
+                // ticked as a file first, then chosen
+                panel.table.changeSelection(1, FormPanel.Rows.FILE, false, false);
+                panel.table.setValueAt(true, 1, FormPanel.Rows.FILE);
+                assertThat(panel.table.getSelectedRow()).as("an edit keeps the row selected").isEqualTo(1);
+                panel.choose.doClick();
+                assertThat(r.form.get(1)).usingRecursiveComparison().isEqualTo(new Part("file", "b.pdf", true));
+                // a row with a text keeps it
+                type(panel, 2, 1, "title");
+                type(panel, 2, 3, "A chair");
+                panel.choose.doClick();
+                assertThat(r.form.get(2)).usingRecursiveComparison().isEqualTo(new Part("title", "A chair", false));
+                assertThat(r.form).hasSize(4);
+                // the type a recording gave belongs to the file it recorded
+                r.form.get(0).type = "image/jpeg";
+                panel.table.setRowSelectionInterval(0, 0);
+                panel.choose.doClick();
+                assertThat(r.form.get(0).type).isEmpty();
+                r.form.get(0).type = "image/jpeg";
+                panel.table.setValueAt("c.pdf", 0, 3);
+                assertThat(r.form.get(0).type).isEmpty();
+                r.form.get(2).type = "text/markdown";
+                panel.table.setValueAt("A table", 2, 3);
+                assertThat(r.form.get(2).type).isEqualTo("text/markdown");
+                // emptied, a file row goes too
+                panel.table.setValueAt("", 0, 1);
+                panel.table.setValueAt("", 0, 3);
+                assertThat(r.form).extracting(p -> p.name).containsExactly("file", "title", "file");
+                assertThat(panel.table.getRowCount()).isEqualTo(4);
+            });
+        }
+    }
+
+    @Test
+    @DisplayName("Send takes what is on the screen: a path still being typed is the one asked about")
+    void stillTyping() throws Exception {
+        Files.writeString(project.toPath().resolve("a.png"), "OLD");
+        Files.writeString(project.toPath().resolve("b.png"), "NEW");
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, upload("up", "a.png"));
+            FormPanel panel = (FormPanel) SecretWindowFixture.field(window, "formPanel");
+            edt(() -> type(panel, 1, 3, "b.png"));
+            send(f, window);
+            assertThat(f.stored).singleElement().asString().contains("NEW").doesNotContain("OLD");
+        }
+    }
+
+    @Test
     @DisplayName("Copy curl names the file in full, and asks nothing")
     void copyCurl() throws Exception {
         try (SecretWindowFixture f = new SecretWindowFixture(personal)) {

@@ -614,7 +614,13 @@ public final class ApiClient {
         if (hops >= MAX_HOPS) {
             return Stop.TOO_MANY;
         }
-        if (there.equals(here) || upgradeOnTheSameHost(from, to)) {
+        if (there.equals(here)) {
+            return Stop.NONE;
+        }
+        if (body && request.sendsForm && request.form.stream().anyMatch(p -> FormBody.sent(p) && p.file)) {
+            return Stop.BODY; // a file was agreed to for one origin, port and all (FormFiles): not even an upgrade takes it on
+        }
+        if (upgradeOnTheSameHost(from, to)) {
             return Stop.NONE;
         }
         if (carriesCredential(request, resolved, from)) {

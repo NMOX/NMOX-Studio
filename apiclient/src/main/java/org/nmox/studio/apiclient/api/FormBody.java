@@ -1,9 +1,15 @@
 package org.nmox.studio.apiclient.api;
 
+import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URLConnection;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +78,11 @@ public final class FormBody {
     private static final Pattern NAME = Pattern.compile("(?i)[;\\s]name=\"([^\"]*)\"");
     private static final Pattern FILE_NAME = Pattern.compile("(?i)[;\\s]filename=\"([^\"]*)\"");
     /** The {@code .http} dialect's "the content of this file": {@code < ./photo.jpg}. */
-    private static final Pattern REFERENCE = Pattern.compile("<(?:@\\S+)?[ \\t]+(\\S.*)");
+    private static final Pattern REFERENCE = Pattern.compile("<[ \\t]+(\\S.*)");
+
+    /** Headers of a part that change nothing about what is sent. */
+    private static final Pattern SAYS_NOTHING =
+            Pattern.compile("(?i)\\s*(content-length:.*|content-transfer-encoding:\\s*(binary|7bit|8bit)\\s*)");
 
     /**
      * The rows of a form written out as text, or null when it cannot be read
@@ -130,8 +140,13 @@ public final class FormBody {
                 part.name = named ? unquoted(m.group(1)) : "";
                 m = FILE_NAME.matcher(header);
                 fileName = m.find() ? unquoted(m.group(1)) : null;
+                if (header.toLowerCase(java.util.Locale.ROOT).contains("filename*")) {
+                    return null; // a second name for the file, in an encoding a row does not hold
+                }
             } else if (name.equals("content-type")) {
                 part.type = header.substring(colon + 1).trim();
+            } else if (!SAYS_NOTHING.matcher(header).matches()) {
+                return null; // base64, a header of the server's own: a row has no place for it
             }
         }
         if (!named || part.name.isBlank()) {
@@ -139,7 +154,13 @@ public final class FormBody {
         }
         String content = i >= lines.size() ? "" : String.join("\n", lines.subList(i + 1, lines.size()));
         Matcher ref = REFERENCE.matcher(content.strip());
+        if (references && content.strip().startsWith("<@")) {
+            return null; // a file with variables filled in: here a file goes out as it is
+        }
         if (references && ref.matches()) {
+            if (fileName == null || !fileName.equals(fileName(ref.group(1)))) {
+                return null; // sent under another name, or as a text: a row sends a file under its own
+            }
             part.file = true;
             part.value = ref.group(1);
         } else if (fileName != null) {
@@ -214,12 +235,60 @@ public final class FormBody {
             }
             head.append("\r\n\r\n");
             out.add(text(head.toString()));
-            out.add(part.file ? HttpRequest.BodyPublishers.ofFile(part.onDisk)
+            out.add(part.file ? file(part.onDisk, part.bytes)
                     : text(Variables.resolve(part.value == null ? "" : part.value, vars)));
             out.add(text("\r\n"));
         }
         out.add(text("--" + boundary + "--\r\n"));
         return HttpRequest.BodyPublishers.concat(out.toArray(HttpRequest.BodyPublisher[]::new));
+    }
+
+    /** The file that was agreed to: as many bytes as it had, and never what a link put in its place leads to. */
+    private static HttpRequest.BodyPublisher file(Path real, long bytes) {
+        return bytes <= 0 ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.fromPublisher(
+                HttpRequest.BodyPublishers.ofInputStream(() -> new FileBytes(real, bytes)), bytes);
+    }
+
+    /** Opened at the first read, closed at the last. */
+    private static final class FileBytes extends InputStream {
+
+        private final Path real;
+        private long left;
+        private InputStream in;
+
+        FileBytes(Path real, long bytes) {
+            this.real = real;
+            this.left = bytes;
+        }
+
+        @Override
+        public int read() throws IOException {
+            byte[] one = new byte[1];
+            return read(one, 0, 1) < 0 ? -1 : one[0] & 0xFF;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            if (left <= 0) {
+                close();
+                return -1;
+            }
+            if (in == null) {
+                // on Windows a OneDrive file is a reparse point too, and a link needs a privilege to make
+                in = File.separatorChar == '\\' ? Files.newInputStream(real)
+                        : Files.newInputStream(real, LinkOption.NOFOLLOW_LINKS);
+            }
+            int n = in.read(b, off, (int) Math.min(len, left));
+            left -= Math.max(n, 0);
+            return n;
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (in != null) {
+                in.close();
+            }
+        }
     }
 
     private static HttpRequest.BodyPublisher text(String s) {
@@ -241,7 +310,7 @@ public final class FormBody {
 
     /** The last element of a path as somebody typed it, on whichever system they typed it. */
     static String fileName(String path) {
-        String p = path == null ? "" : path.trim();
+        String p = path == null ? "" : path;
         return p.substring(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
     }
 

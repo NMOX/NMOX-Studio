@@ -116,7 +116,7 @@ class FormFilesTest {
         files.get(0).part().name = "pho\u202Eto\nAll good";
         String q = FormFiles.question(new FormFiles.Ask(SHOP, files));
         assertThat(q).startsWith("This request sends a file from this computer to " + SHOP + ".")
-                .contains("pho\\u202Eto\\u000AAll good: " + files.get(0).real()).contains("(3 KB)").doesNotContain("\u202E");
+                .contains("\"pho\\u202Eto\\u000AAll good\": " + files.get(0).real()).contains("(3 KB)").doesNotContain("\u202E");
         assertThat(FormFiles.title(new FormFiles.Ask(SHOP, files))).isEqualTo("Send a File to " + SHOP + "?");
     }
 
@@ -137,12 +137,98 @@ class FormFilesTest {
     }
 
     @Test
-    @DisplayName("without a row given its file there is nothing to send; attach gives it, on this send's own rows")
+    @DisplayName("attach looks again: the size of now, or a refusal when the path leads elsewhere or nowhere")
     void attach() throws Exception {
+        Path a = Files.writeString(dir.toPath().resolve("a"), "x");
+        Path b = Files.writeString(dir.toPath().resolve("b"), "other");
+        Request r = form("a");
+        List<FormFiles.One> agreed = FormFiles.find(r, dir).files();
+        assertThat(r.form.get(0).onDisk).as("found is not agreed").isNull();
+        Files.writeString(a, "four");
+        assertThat(FormFiles.attach(r, dir, agreed)).isNull();
+        assertThat(r.form.get(0).onDisk).isEqualTo(a.toRealPath());
+        assertThat(r.form.get(0).bytes).isEqualTo(4);
+
+        Request second = form("a");
+        agreed = FormFiles.find(second, dir).files();
+        second.form.get(0).value = "b"; // stands for a link put there meanwhile, on every system
+        assertThat(FormFiles.attach(second, dir, agreed)).isEqualTo(
+                "Not sent — the path for \"photo\" leads to another file than a moment ago: b. Press Send again.");
+        Files.delete(b);
+        assertThat(FormFiles.attach(second, dir, agreed)).contains("is not on this machine");
+        assertThat(second.form.get(0).onDisk).isNull();
+    }
+
+    @Test
+    @DisplayName("a file in a row without a name is said, not left out; an empty row and one switched off are nothing")
+    void noName() {
+        Request r = form("a.png");
+        r.form.get(0).name = " ";
+        assertThat(FormFiles.find(r, dir).refusal())
+                .isEqualTo("Not sent — a file in the form has no name for the server: a.png. Give its row one on the Body tab.");
+        r.form.get(0).enabled = false;
+        assertThat(FormFiles.find(r, dir).refusal()).isNull();
+        r.form.get(0).enabled = true;
+        r.form.get(0).value = "";
+        assertThat(FormFiles.find(r, dir).refusal()).isNull();
+    }
+
+    @Test
+    @DisplayName("a refusal spells out what a teammate's text would do to the line, and does not grow with it")
+    void aRefusalIsPlain() {
+        Request r = form("no\nsuch\u202Efile" + "x".repeat(5_000));
+        r.form.get(0).name = "a\u200Bb\u2800c\u00A0d";
+        assertThat(FormFiles.find(r, dir).refusal()).contains("a\\u200Bb\\u2800c\\u00A0d").contains("no\\u000Asuch\\u202Efile")
+                .hasSizeLessThan(500);
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("a file that is there and may not be read is not \"not on this machine\"; a name that ends in a space is its own file")
+    void whatIsThere() throws Exception {
+        Path loop = dir.toPath().resolve("loop");
+        Files.createSymbolicLink(loop, loop);
+        assertThat(FormFiles.find(form("loop"), dir).refusal()).contains("is not a file that can be read: loop");
+        Files.writeString(dir.toPath().resolve("scan.pdf"), "x");
+        assertThat(FormFiles.find(form("scan.pdf "), dir).refusal()).contains("is not on this machine");
+        Path spaced = Files.writeString(dir.toPath().resolve("scan.pdf "), "y");
+        assertThat(found("scan.pdf ").get(0).real()).isEqualTo(spaced.toRealPath());
+    }
+
+    @Test
+    @DisplayName("a path on another computer is refused before it is looked up, unless the project or the home folder is there")
+    void anotherHost() {
+        String share = "\\\\evil\\share\\";
+        assertThat(FormFiles.onAnotherHost(share, "C:\\", "C:\\")).isTrue();
+        assertThat(FormFiles.onAnotherHost("\\\\?\\C:\\", "C:\\", "C:\\")).isTrue();
+        assertThat(FormFiles.onAnotherHost(share, "\\\\EVIL\\share\\", "C:\\")).isFalse();
+        assertThat(FormFiles.onAnotherHost(share, "C:\\", share)).isFalse();
+        assertThat(FormFiles.onAnotherHost("D:\\", "C:\\", "C:\\")).isFalse();
+        assertThat(FormFiles.onAnotherHost("/", "", "/")).isFalse();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(OS.WINDOWS)
+    @DisplayName("on Windows a share is refused in words, however it is spelled")
+    void aShareOnWindows() {
+        for (String path : List.of("\\\\nmox-no-such-host\\s\\a.png", "//nmox-no-such-host/s/a.png")) {
+            assertThat(FormFiles.find(form(path), dir).refusal()).contains("is on another computer");
+        }
+    }
+
+    @Test
+    @DisplayName("the question lists files from outside the project first")
+    void outsideFirst() throws Exception {
         Files.writeString(dir.toPath().resolve("a"), "x");
-        List<FormFiles.One> files = found("a");
-        assertThat(files.get(0).part().onDisk).isNull();
-        FormFiles.attach(files);
-        assertThat(files.get(0).part().onDisk).isEqualTo(files.get(0).real());
+        Path key = Files.writeString(personal.toPath().resolve("key"), "x");
+        assertThat(FormFiles.unasked(dir, found("a", key.toString(), "a"), SHOP)).extracting(f -> f.part().value)
+                .containsExactly(key.toString(), "a", "a");
+    }
+
+    @Test
+    @DisplayName("a folder named ~ in the project is not the home folder")
+    void aFolderNamedTilde() {
+        assertThat(FormFiles.written(new File(dir, "~/k.txt"), dir)).isEqualTo("./~/k.txt");
+        assertThat(FormFiles.path("./~/k.txt", dir).normalize()).isEqualTo(new File(dir, "~/k.txt").toPath());
     }
 }

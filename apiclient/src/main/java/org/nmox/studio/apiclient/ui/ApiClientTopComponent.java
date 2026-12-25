@@ -148,6 +148,8 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_typesCopied=TypeScript interfaces copied.",
     "ApiClientTopComponent_selectRequestFirst=Select a request first.",
     "ApiClientTopComponent_curlCopied=curl command copied.",
+    "# {0} - the names of form rows",
+    "ApiClientTopComponent_curlLeftOut=Not in it, because curl cannot write them: {0}.",
     "ApiClientTopComponent_curlCopiedWithSecret=curl command copied — includes the auth secret.",
     "ApiClientTopComponent_fetchCopied=fetch() snippet copied.",
     "ApiClientTopComponent_fetchCopiedWithSecret=fetch() snippet copied — includes the auth secret.",
@@ -699,6 +701,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     /** The current request as a terminal-ready curl command, to the clipboard. */
     private void copyAsCurl() {
+        commitEdits();
         if (current == null) {
             status(Bundle.ApiClientTopComponent_selectRequestFirst());
             return;
@@ -715,11 +718,13 @@ public final class ApiClientTopComponent extends TopComponent {
         // (v1.201.0), then the render and clipboard land back on the EDT
         RP.post(() -> {
             hydrateAuthNow(target, dir);
+            String left = org.nmox.studio.apiclient.api.CurlCodec.leftOut(target, vars);
             String curl = org.nmox.studio.apiclient.api.CurlCodec.render(
                     org.nmox.studio.apiclient.api.FormFiles.absolute(target, dir), vars);
             SwingUtilities.invokeLater(() -> {
                 clipboard.accept(curl);
-                status(copyStatus(true, target, secrets));
+                status(copyStatus(true, target, secrets)
+                        + (left.isEmpty() ? "" : " " + Bundle.ApiClientTopComponent_curlLeftOut(left)));
                 if (current == target) {
                     withLoading(() -> authField.setText(target.authToken));
                 }
@@ -729,6 +734,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     /** The current request as a fetch() snippet, to the clipboard (v2.31.0). */
     private void copyAsFetch() {
+        commitEdits();
         if (current == null) {
             status(Bundle.ApiClientTopComponent_selectRequestFirst());
             return;
@@ -2217,6 +2223,15 @@ public final class ApiClientTopComponent extends TopComponent {
         }
     }
 
+    /** EDT. What is on the screen is what goes: a cell still being typed in counts as typed. */
+    private void commitEdits() {
+        for (JTable t : List.of(paramsTable, headersTable, testsTable, formPanel.table)) {
+            if (t.isEditing()) {
+                t.getCellEditor().stopCellEditing();
+            }
+        }
+    }
+
     private void send() {
         if (run != null) {
             run.stop(); // Cancel ends the whole run, not this request only
@@ -2237,6 +2252,7 @@ public final class ApiClientTopComponent extends TopComponent {
         if (current == null || run != null) {
             return;
         }
+        commitEdits();
         sendButton.setText(Bundle.ApiClientTopComponent_cancel());
         verdict(Bundle.ApiClientTopComponent_sending(), Color.GRAY);
         File from = boundDir();
@@ -2330,6 +2346,7 @@ public final class ApiClientTopComponent extends TopComponent {
             verdict(Bundle.ApiClientTopComponent_runEmpty(collection.name), Color.GRAY);
             return;
         }
+        commitEdits();
         run = new org.nmox.studio.apiclient.api.CollectionRun(workspace, collection);
         runPanel.show(List.of());
         if (responseTabs.indexOfComponent(runPanel) < 0) {
@@ -2798,8 +2815,7 @@ public final class ApiClientTopComponent extends TopComponent {
             }
             org.nmox.studio.apiclient.api.FormFiles.allow(dir, ask.files(), origin);
         }
-        org.nmox.studio.apiclient.api.FormFiles.attach(files);
-        return null;
+        return org.nmox.studio.apiclient.api.FormFiles.attach(request, dir, files);
     }
 
     /** How tall a question's text may get before it scrolls: it fits a laptop's screen with its buttons. */
