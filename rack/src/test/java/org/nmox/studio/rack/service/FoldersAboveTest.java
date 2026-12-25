@@ -337,6 +337,29 @@ class FoldersAboveTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("a yes to the default workspace that an older version stored is no longer counted, and wakes nobody")
+    void anOldYesWakesNobody() throws Exception {
+        Path disk = Files.createDirectories(tmp.toRealPath().resolve("disk"));
+        Path workspace = Files.createDirectories(disk.resolve("ws"));
+        Files.createSymbolicLink(home.resolve("NMOX"), workspace);
+        Path app = Files.createDirectories(workspace.resolve("app"));
+        WorkspaceTrust.trust(app.toFile());
+        WorkspaceTrust.storeAsAnOlderVersionDid(workspace.toFile());
+        put(disk, "pom.xml");
+        List<File> told = new CopyOnWriteArrayList<>();
+        Consumer<File> listener = told::add;
+        WorkspaceTrust.addGrantListener(listener);
+        try {
+            answer = true;
+            assertThat(WorkspaceTrust.requestTrust(app.toFile())).isTrue();
+        } finally {
+            WorkspaceTrust.removeGrantListener(listener);
+        }
+        assertThat(told).containsExactly(app.toFile());
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a folder above that cannot be looked into counts, and the question says so; a link that leads nowhere counts by its name")
     void doubtCounts() throws Exception {
         Files.createSymbolicLink(outer.resolve("node_modules"), outer.resolve("gone"));

@@ -380,11 +380,12 @@ public final class WorkspaceTrust {
         File root = trustedRoot(GitWhere.real(dir), null);
         wake.add(root != null ? root : dir);
         for (String name : grants().keySet()) {
-            File granted = new File(name);
             if (wake.size() >= WAKE_AT_MOST) {
                 break;
             }
-            if (shown.stream().anyMatch(above -> granted.toPath().startsWith(above.folder().toPath()))) {
+            // by the one rule: a stored name that no longer counts (~/NMOX, from an older version) wakes nobody
+            File granted = trustedRoot(GitWhere.real(new File(name)), null);
+            if (granted != null && shown.stream().anyMatch(above -> granted.toPath().startsWith(above.folder().toPath()))) {
                 wake.add(granted);
             }
         }
