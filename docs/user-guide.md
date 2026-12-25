@@ -2952,7 +2952,7 @@ six are done, or when you press **Hide this list**.
   both. Projects you created here, experiments and learning spaces are
   trusted from the start. Servers that only read (JSON, HTML, CSS, YAML,
   shell, Go, C and C++, Python) start anywhere, and so does TypeScript
-  and JavaScript intelligence unless the folder brings its own TypeScript
+  and JavaScript intelligence unless the folder, or one above it, brings its own TypeScript
   in `node_modules`. A lone file that belongs to no project gets only the
   servers that read.
 - **Port already in use**: the error names the process squatting on it

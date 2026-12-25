@@ -71,6 +71,14 @@ folder's rack starts nothing and its cables carry nothing.
 
 - **Check My Work ran the tests of any folder that carried a learning
   space's marker file**, with nobody asked. It asks now.
+- **Opening a TypeScript or JavaScript file could run a stranger's
+  code.** TypeScript's language server loads the TypeScript nearest to
+  the file, from any folder above it, and this studio looked only in the
+  project's own folder. A repository that keeps its TypeScript at its
+  root ran it before you were asked, and so did a folder with no project
+  file in it. The first waits for your yes now, and for the second the
+  server is told to load your own TypeScript. Every release since 3.5.6
+  has this, and those before it asked nothing at all.
 - **HELM: a host that begins with a dash is refused.** ssh read it as an
   option, and an option can run a command on your machine.
 - **API Studio could delete a saved token.** When the keychain was

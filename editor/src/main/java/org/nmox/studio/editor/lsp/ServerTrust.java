@@ -192,7 +192,8 @@ final class ServerTrust {
      * Whether this server would run this project's code. For most servers
      * that is what RUNS means. typescript-language-server is the exception
      * worth making: it runs the workspace's own TypeScript only when the
-     * workspace has one, and otherwise the user's. A cloned repository
+     * workspace, or a folder above it, has one, and otherwise the user's
+     * ({@link TsServerPrecheck#aroundWorkspace}). A cloned repository
      * before {@code npm install} keeps its TypeScript and JavaScript
      * intelligence, and one that arrives with a {@code node_modules} waits.
      * TypeScript 7's own server is the other: it is judged by where the
@@ -204,8 +205,10 @@ final class ServerTrust {
             return false;
         }
         if ("typescript-language-server".equals(binary)) {
-            // the same candidate the server and TsServerPrecheck look at
-            return projectDir != null && new File(projectDir, "node_modules/typescript").exists();
+            // the same folders the server looks in, which are not only the project's. A file in
+            // no project is LanguageServers' to answer: it names the person's own TypeScript
+            return projectDir != null && TsServerPrecheck.aroundWorkspace(projectDir,
+                    new File(System.getProperty("user.home", "")).getAbsoluteFile()) != null;
         }
         if (TsNative.BINARY.equals(binary)) {
             // the one thing of the project's that this server can run is itself
@@ -257,6 +260,12 @@ final class ServerTrust {
         REFUSED.set(Boolean.TRUE);
         WAITING.putIfAbsent(projectDir, binaryOf(command));
         speak(binaryOf(command), projectDir, Verdict.UNTRUSTED);
+    }
+
+    /** A file in no project, and a server that would run what lies around it: refused, and said as {@link #refuses} says it. */
+    static void refusesLoneFile(String binary) {
+        REFUSED.set(Boolean.TRUE);
+        speak(binary, null, Verdict.NO_PROJECT);
     }
 
     private static void speak(String binary, File projectDir, Verdict verdict) {
