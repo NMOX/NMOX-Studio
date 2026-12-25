@@ -73,7 +73,7 @@ public final class ApiSecrets {
 
     /**
      * What a request's Auth-tab credential's slot starts with:
-     * {@code req.<workspace folder's key>.<request id>}. Through 3.14.0 the slot
+     * {@code req.<workspace folder's key>.<request id>}. Through 3.16.0 the slot
      * was the bare request id, which the shared file supplies: a file in
      * ANOTHER folder that reused an id was sent this person's token (a
      * review measured it). A request id that starts like this is re-minted
@@ -85,7 +85,7 @@ public final class ApiSecrets {
     private static final String TOKEN = "NMOX Studio API Studio auth token";
 
     /**
-     * The bare-id slot, as releases through 3.14.0 wrote it. Nothing in this
+     * The bare-id slot, as releases through 3.16.0 wrote it. Nothing in this
      * release stores there: the window saves through {@link #saveToken}.
      * It stays for the tests that stand in for an older release.
      */
@@ -155,7 +155,7 @@ public final class ApiSecrets {
     }
 
     /**
-     * Off the EDT. Does the bare-id slot, where releases through 3.14.0 kept a
+     * Off the EDT. Does the bare-id slot, where releases through 3.16.0 kept a
      * request's token, hold one for this id? Yes or no. Whose it is cannot
      * be known (any file can carry the id), which is why nothing more than
      * this is learned before the person has answered a question.
@@ -255,7 +255,7 @@ public final class ApiSecrets {
 
     /**
      * Removes what is under the BARE request id, where releases through
-     * 3.14.0 kept a token. Nothing in this release calls it: that slot is
+     * 3.16.0 kept a token. Nothing in this release calls it: that slot is
      * nobody's provably, so the window never empties it (a deleted request
      * empties its workspace folder's own slot, {@link #deleteToken}). It
      * stays for the tests that stand in for an older release, and for a

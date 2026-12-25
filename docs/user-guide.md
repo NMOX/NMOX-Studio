@@ -1675,9 +1675,11 @@ variable: tick **Secret** on a row and its value moves to your OS
 keychain. `.nmoxapi.json` records the name only, so a teammate who
 pulls the file gets the name and sets their own value. The value is
 shown masked until you tick **Show secret values**. `{{name}}` is filled
-in from the keychain when you press **Send**; a secret with no value on
-this machine stops the send and names what is missing, rather than
-sending an empty string. Copy curl, Copy fetch, the `.http` export and
+in from the keychain when you press **Send**, for what the request
+really sends: a row that is switched off, or a body a GET leaves out,
+asks the keychain nothing. A secret with no value on this machine stops
+the send and names what is missing, rather than sending an empty string,
+and so does one with a line break in it, which a header cannot carry. Copy curl, Copy fetch, the `.http` export and
 History keep `{{name}}` as written. An imported variable whose name
 looks like a credential (`api_key`, `authToken`, `DB_PASS`,
 `session_id`), or that Postman marks *secret*, is stored as a secret and
@@ -1707,6 +1709,8 @@ variables are filled in, whatever the path: a yes to `https` is not a
 yes to plain `http` on the same name, and plain `http` to anything but
 this machine adds a line saying the secret would travel unencrypted.
 **Don't Send** is the default, changes nothing, and is not remembered.
+A yes belongs to the value you agreed about: give the variable a
+different value, and it is asked about once more at each host.
 What is remembered belongs to the project folder on this machine. When
 the requests in the folder's file are not the ones this machine knew
 there, and a secret being asked about has been sent elsewhere before,
@@ -1723,20 +1727,38 @@ line says to percent-encode the value, or to move it to a row on the
 
 **The Auth tab's token is asked about once per host, not once per
 request.** A Bearer token or Basic password typed on the Auth tab is
-kept in the keychain for this request in this project folder. The first
-time a saved token would go to a host, the question is asked, and a yes
-is remembered for the workspace: its other saved tokens that have not
-been sent anywhere yet go to that host without another question, so a
-collection of thirty requests to one API asks once. A token that *has*
-been sent somewhere is asked about before it goes anywhere else,
-whatever the others were allowed; that is what stops a commit that
-re-aims one request. A duplicated request keeps its token's history.
+kept in the keychain for this request in this project folder, and API
+Studio notes where the request went when you typed it: that is the
+token's home. The first time a saved token would go to a host, the
+question is asked. A yes is remembered for that token at that host, and
+for the folder: any other saved token whose home is the same host goes
+there without a question, so a collection of thirty requests to one API
+asks once. A token that was typed for one host, or has been sent there,
+is asked about before it goes to another; that is what stops a commit
+that re-aims a request. That question also says that your yes covers the
+folder's other saved tokens that were typed for the first host, or have
+been sent there: they may then go to the second one too. So switching
+`{{base_url}}` from staging to production asks once, and switching back
+asks nothing. Type a different token over the old one and it starts
+again: nothing you agreed to for the old value is carried over. A
+duplicated request keeps its token's home and where it has been.
+
+**When the keychain gives nothing.** A locked keychain, or an access you
+denied, leaves the Auth field empty, and a line under it says that this
+request has a saved token and that the keychain did not give it. Unlock
+the keychain or allow the access and press **Send** again, or type the
+token again; until then the request is not sent. The saved token stays
+where it is: it is deleted only when you empty the field yourself, or
+delete the request. In the same way, a secret variable whose value the
+keychain does not give cannot be renamed until it does.
 
 A token saved by an earlier version was kept under the request's id
 alone, and that id comes from the shared file, so it is not read until
 you say yes. Until then the Auth field is empty and a line under it says
-such a token will be used. After your yes it is copied to this folder's
-own entry; the older entry is left where it was, because another
+such a token will be used. A yes covers the folder's other tokens from
+an earlier version too, the first time each is sent to that host. After
+your yes the token is copied to this folder's own entry, and from then on
+it follows the rule above; the older entry is left where it was, because another
 checkout may still need it. A token you type goes to this folder's entry
 and never over the older one.
 
@@ -1759,7 +1781,15 @@ so a DELETE stays a DELETE; a 303 turns everything but a HEAD into a GET;
 a 307 or 308 changes nothing. The body goes with a method that is kept. A
 redirect from `https` to plain `http` is never followed. Where one is not
 followed, the 3xx itself comes back and the status line says why, names
-the header if it was one, and says where the server pointed.
+the header if it was one, and says where the server pointed, also when
+that cannot be read as an address.
+
+**Where secrets were sent is a small file outside the project.** It holds
+names and hosts, never a value, and only a limited number of them. If it
+cannot be written, a notice says so once: a host you agree to is then
+remembered only while NMOX Studio is open, and a new value that replaces
+a saved token or secret variable is not saved in the keychain, so that it
+cannot inherit what you agreed to for the old one.
 
 **An edit to a secret is keychain first, then the file,** and nothing
 leaves the keychain until the file is written: if `.nmoxapi.json`
@@ -1786,7 +1816,7 @@ service is another matter, and a server can send a secret back in a form
 nothing can recognise. So when the request sent a secret, a secret
 variable or the Auth tab's token, Explain by default sends no response
 header values and no body: only the method, the URL as written with its
-values masked, the status, which of the usual response headers are
+query values and any `user:password@` masked, the status, which of the usual response headers are
 present, and how many others there were. **Include the Response…** is the
 other choice, never the default: it shows the exact text that would be
 sent. The request's secrets are taken out of it as written, in any
@@ -1817,7 +1847,7 @@ non-empty collection asks first, with No as the default).
 
 When a response is wrong and you don't know why, **Explain with
 KVASIR…** sends a redacted picture of it — method, URL with query
-values masked, status, headers with credential headers dropped and
+values and any user name and password masked, status, headers with credential headers dropped and
 counted, capped body — to the same AI that explains rack failures,
 after a consent dialog that quotes exactly that list (a request that
 sent a secret or a saved token sends less by default: see above). It opens as a

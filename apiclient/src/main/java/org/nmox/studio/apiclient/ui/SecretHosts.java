@@ -491,12 +491,6 @@ final class SecretHosts {
         return null;
     }
 
-    /**
-     * The question's words: the origin, a line per secret saying where it
-     * has been and where this request puts it, what the person should know
-     * about this origin, why this is asked, and what a yes is remembered
-     * for. Don't Send is the answer that changes nothing.
-     */
     /** The five newest places of a list, and how many more there are: thirty-two of them hid what was asked. */
     private static String atMostFive(java.util.Collection<String> places) {
         List<String> all = List.copyOf(places);
@@ -505,6 +499,12 @@ final class SecretHosts {
                 : Bundle.ApiClientTopComponent_secretHostMore(String.join(", ", all.subList(more, all.size())), more);
     }
 
+    /**
+     * The question's words: the origin, a line per secret saying where it
+     * has been and where this request puts it, what the person should know
+     * about this origin, why this is asked, and what a yes is remembered
+     * for. Don't Send is the answer that changes nothing.
+     */
     static String question(Ask ask) {
         StringBuilder text = new StringBuilder(Bundle.ApiClientTopComponent_secretHostAsk(ask.host()))
                 .append("\n\n");

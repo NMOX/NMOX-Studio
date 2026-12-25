@@ -2409,11 +2409,6 @@ public final class ApiClientTopComponent extends TopComponent {
         return text == null || text.isBlank();
     }
 
-    /**
-     * The strip's words for a redirect that was not followed, or null. The
-     * rule is {@code ApiClient.exchange}'s, one for every request; this
-     * says which part of it stopped this one.
-     */
     /** What a server wrote, for one line: no control characters, and an end. Redacted BEFORE it is cut. */
     private static String shortened(String text) {
         String line = text.replaceAll("\\p{Cntrl}+", " ");
@@ -2421,6 +2416,11 @@ public final class ApiClientTopComponent extends TopComponent {
         return cut.length() < line.length() ? cut + "…" : cut;
     }
 
+    /**
+     * The strip's words for a redirect that was not followed, or null. The
+     * rule is {@code ApiClient.exchange}'s, one for every request; this
+     * says which part of it stopped this one.
+     */
     static String redirectStopped(ApiClient.Outcome outcome,
             org.nmox.studio.apiclient.api.SecretRedaction redaction) {
         if (outcome.stop() == ApiClient.Stop.NONE || outcome.pointedTo() == null) {
@@ -2465,11 +2465,6 @@ public final class ApiClientTopComponent extends TopComponent {
         return answer[0];
     }
 
-    /**
-     * EDT. "Don't Send" is the default button, so Enter and Escape both
-     * keep the secret here. With no display there is nobody to ask, and a
-     * question nobody saw is not answered yes; the send says so.
-     */
     /** How tall a question's text may get before it scrolls: it fits a laptop's screen with its buttons. */
     static final int QUESTION_HEIGHT = 380;
 
@@ -2507,6 +2502,11 @@ public final class ApiClientTopComponent extends TopComponent {
         return scroll;
     }
 
+    /**
+     * EDT. "Don't Send" is the default button, so Enter and Escape both
+     * keep the secret here. With no display there is nobody to ask, and a
+     * question nobody saw is not answered yes; the send says so.
+     */
     private static SecretHosts.Answer showHostQuestion(SecretHosts.Ask ask) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             return SecretHosts.Answer.NOBODY;
@@ -2842,7 +2842,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * value the user typed or an import carried is never clobbered.
      *
      * <p>The slot read is THIS workspace folder's own for the request
-     * ({@code ApiSecrets.readToken}). Through 3.14.0 it was the bare request
+     * ({@code ApiSecrets.readToken}). Through 3.16.0 it was the bare request
      * id, which the shared file supplies: a file in another folder that
      * reused an id showed, and sent, this person's token. What an older
      * release left under the bare id is read in one place only, a Send the
