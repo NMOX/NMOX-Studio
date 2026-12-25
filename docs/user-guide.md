@@ -1719,7 +1719,8 @@ Send it. For a person, API Studio first asks: it names the sign-in page
 and the address that would get the code, because whoever wrote the request
 chose both. **Don't Send** is the default. Then the browser opens, you sign
 in there, and it brings the answer back to this machine. **Cancel** ends
-the wait, and so do five minutes without an answer. The token goes to the
+the wait, and so do five minutes without an answer, closing the tab and
+opening another project. The token goes to the
 **Keep** tab's `{{access_token}}` like any other kept value: in memory, for
 this project, until you close it. Run Collection signs in first and uses
 what it got. A sign-in you said yes to is not asked about again until you
@@ -1729,7 +1730,8 @@ Some servers want to be told beforehand where the browser brings the
 answer. Tell them `http://127.0.0.1/callback`, or write the address they
 have into **Answer address**, such as `http://localhost:8400/callback`; it
 has to be on this machine. Both pages must be `https`, except on this
-machine. When a token runs out, send the sign-in again: it is not renewed
+machine, and neither address may have a secret or a kept value in it,
+because the question has to show both as they are. When a token runs out, send the sign-in again: it is not renewed
 by itself. A `.nmoxapi.json` with a sign-in in it opens read-only in
 releases before 3.22.0.
 

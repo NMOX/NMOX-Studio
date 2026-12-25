@@ -108,8 +108,8 @@ public final class OAuth {
     private static final String FORM = "application/x-www-form-urlencoded";
     /** What {@code {{name}}} finds: {@link Variables}. */
     private static final Pattern NAME = Pattern.compile("[^{}\\s]{1,200}");
-    private static final Pattern HERE =
-            Pattern.compile("(?i)http://(127\\.0\\.0\\.1|localhost|\\[::1])(?::(\\d{1,5}))?(/[^?#\\s]*)?");
+    private static final Set<String> THIS_MACHINE = Set.of("127.0.0.1", "localhost", "[::1]");
+    private static final SecureRandom RANDOM = new SecureRandom();
     /** What a question cannot show as it is: controls, invisible characters, and spaces that are not one. */
     private static final Pattern UNSEEN =
             Pattern.compile("[\\p{Cntrl}\\p{Cf}\\p{Co}\\p{Cn}\\u115F\\u1160\\u3164\\uFFA0]|[\\p{Z}&&[^ ]]");
@@ -339,19 +339,30 @@ public final class OAuth {
         }
     }
 
-    /** True for an answer address the browser can bring its answer to: one on this machine. */
-    static boolean here(String redirect) {
-        return port(redirect) >= 0;
+    /** An address the browser can bring its answer to: one on this machine. Port 0 is any that is free. */
+    private record Here(String host, int port, String path) {
+
+        /** Null for any other address. */
+        static Here of(String redirect) {
+            try {
+                URI uri = URI.create(redirect);
+                int port = uri.getPort();
+                if (!"http".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                        || !THIS_MACHINE.contains(uri.getHost().toLowerCase(Locale.ROOT)) || uri.getRawUserInfo() != null
+                        || uri.getRawQuery() != null || uri.getRawFragment() != null || port == 0 || port > 65535
+                        || uri.getRawAuthority().endsWith(":")) {
+                    return null;
+                }
+                return new Here(uri.getHost(), Math.max(0, port), uri.getRawPath() == null ? "" : uri.getRawPath());
+            } catch (IllegalArgumentException unreadable) {
+                return null;
+            }
+        }
     }
 
-    /** The port of an answer address on this machine, 0 when it names none, -1 for any other address. */
-    private static int port(String redirect) {
-        Matcher m = HERE.matcher(redirect);
-        if (!m.matches()) {
-            return -1;
-        }
-        int port = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
-        return port > 65535 || m.group(2) != null && port == 0 ? -1 : port;
+    /** True for an answer address on this machine. */
+    static boolean here(String redirect) {
+        return Here.of(redirect) != null;
     }
 
     // ---- the browser ----
@@ -380,13 +391,13 @@ public final class OAuth {
     static Brought signIn(Ask ask, Predicate<String> open, Duration patience) {
         String state = random();
         String verifier = random();
-        Matcher m = HERE.matcher(ask.redirect().isEmpty() ? "http://127.0.0.1/callback" : ask.redirect());
-        if (!m.matches()) {
+        Here at = Here.of(ask.redirect().isEmpty() ? "http://127.0.0.1/callback" : ask.redirect());
+        if (at == null) {
             return new Brought(Map.of(), Bundle.OAuth_redirect());
         }
-        String host = m.group(1);
-        String path = m.group(3) == null ? "" : m.group(3);
-        int wanted = port(m.group());
+        String host = at.host();
+        String path = at.path();
+        int wanted = at.port();
         CompletableFuture<Map<String, String>> answer = new CompletableFuture<>();
         // one for each connection: with a fixed number, that many callers who never finish a line keep the browser out
         ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
@@ -474,8 +485,8 @@ public final class OAuth {
 
     /** False on a machine without this kind of address. */
     private static boolean takes(InetAddress address) {
-        try (java.net.ServerSocket probe = new java.net.ServerSocket()) {
-            probe.bind(new InetSocketAddress(address, 0));
+        try {
+            HttpServer.create(new InetSocketAddress(address, 0), 0).stop(0);
             return true;
         } catch (IOException none) {
             return false;
@@ -512,7 +523,7 @@ public final class OAuth {
 
     private static String random() {
         byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
+        RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 

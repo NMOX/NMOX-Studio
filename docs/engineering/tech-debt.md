@@ -32,10 +32,18 @@ guess. These are decisions.
   implicit grant, no client certificate and no signed client assertion.
 - The answer's `iss` (RFC 9207) is not checked. What a mixed-up server
   could gain is bounded by the question, which names both addresses.
-- No discovery: the two addresses are typed in or come with an import.
-  Insomnia's and OpenAPI's extras, an audience for one, are not carried.
+- No discovery: the two addresses are typed in or come with an import. An
+  audience, a resource and Postman's extra parameters are not sent, and the
+  import report names them. One more for the browser can stand in the
+  sign-in page's address (`?audience=…`); one for the token cannot be said.
 - Walked against a server written for the walk, which checks PKCE. **No
   real identity provider was signed in to.**
+- The one independent review found four blockers, six things to fix and
+  eight small ones, and all were fixed. The blockers: a user name in the
+  token address hid the host from the question, long texts were cut there,
+  a kept value could move the token's path after the yes, and Explain held
+  back the kept token but not the refresh token beside it. Its probes are
+  `OAuthReviewTest` and `SignInReviewTest`.
 
 ## Open — added by 3.20.0 (2026-12-25)
 
