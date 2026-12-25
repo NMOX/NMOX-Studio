@@ -14,7 +14,9 @@ import org.openide.util.NbBundle.Messages;
  *
  * <p>A secret's value is drawn as {@link #MASK} unless the user asked to see
  * the values, and a secret whose value was never loaded has nothing BUT the
- * mask to draw: the row holds no value ({@link Row#hidden}). Typing in a
+ * mask to draw: the row holds no value ({@link Row#hidden}). One this
+ * machine has stored no value for says so instead ({@link #noValue}): it is
+ * what a teammate's file brings, and Send refuses it. Typing in a
  * masked cell replaces the value; committing it empty changes nothing, so a
  * stray double-click cannot blank a credential.
  *
@@ -25,6 +27,7 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "VariablesTableModel_secret=Secret",
+    "VariablesTableModel_noValue=Not set on this machine",
     "VariablesTableModel_duplicate=A variable named \"{0}\" already exists — the name was not changed.",
     // {0} is a list of variable names
     "VariablesTableModel_notGiven=The keychain gave no value for {0}. Unlock it, or allow the access, and try again."
@@ -35,11 +38,13 @@ final class VariablesTableModel extends AbstractTableModel {
     static final int VALUE = 1;
     static final int SECRET = 2;
 
-    /** What a secret's value looks like on screen: the same for every secret, set or not. */
+    /** What a secret's value looks like on screen: the same for every value, short or long. */
     static final String MASK = "••••••••";
 
     private final List<Row> rows;
     private boolean revealed;
+    /** Secrets, by the name each had when the dialog opened, with no value stored here. */
+    private java.util.Set<String> noValue = java.util.Set.of();
     /** Asked when Secret is unticked on a row that was, or is being made, secret. */
     private Consumer<Row> unmark = row -> { };
     /** Told what the model refused, or null when the last edit was accepted. */
@@ -72,6 +77,14 @@ final class VariablesTableModel extends AbstractTableModel {
     /** True when the cell shows the mask and its editor must start empty. */
     boolean masked(int row) {
         return rows.get(row).secret && !revealed;
+    }
+
+    /** Which secrets this machine has no value for; known a moment after the dialog opens. */
+    void noValue(java.util.Set<String> names) {
+        noValue = names;
+        if (!rows.isEmpty()) {
+            fireTableRowsUpdated(0, rows.size() - 1); // not "everything changed": a cell being edited stays open
+        }
     }
 
     /** A new, empty, plain row at the end; its index. */
@@ -194,7 +207,8 @@ final class VariablesTableModel extends AbstractTableModel {
         Row r = rows.get(rowIndex);
         return switch (column) {
             case NAME -> r.name;
-            case VALUE -> masked(rowIndex) ? MASK : r.value == null ? "" : r.value;
+            case VALUE -> masked(rowIndex) ? r.hidden() && noValue.contains(String.valueOf(r.originalName))
+                    ? Bundle.VariablesTableModel_noValue() : MASK : r.value == null ? "" : r.value;
             default -> r.secret;
         };
     }

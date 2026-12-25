@@ -3947,12 +3947,29 @@ public final class ApiClientTopComponent extends TopComponent {
                 Bundle.ApiClientTopComponent_variablesTitle(env.name),
                 NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.PLAIN_MESSAGE, null, null);
         Workspace opened = workspace;
+        sayWhichHaveNoValue(env, panel);
         if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION) {
             panel.commitEdit();
             // not before the keychain has answered a read the dialog asked
             // for: an untick waits on one (VariablesPanel.whenAnswered)
             panel.whenAnswered(() -> closeVariables(opened, env, panel.model().plan(env)));
         }
+    }
+
+    /**
+     * Tells the dialog which secrets have no value here. The names come from
+     * what this machine recorded as stored, which is what Send goes by, so
+     * the keychain is not asked and shows no prompt.
+     */
+    void sayWhichHaveNoValue(Environment env, VariablesPanel panel) {
+        File dir = boundDir();
+        String environmentId = env.id;
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(env.secrets);
+        RP.post(() -> {
+            awaitKeychain(); // a value set a moment ago may still be on its way in
+            names.removeAll(org.nmox.studio.apiclient.api.SecretLedger.defined(dir, environmentId, names));
+            SwingUtilities.invokeLater(() -> panel.model().noValue(names));
+        });
     }
 
     /**

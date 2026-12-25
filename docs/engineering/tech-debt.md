@@ -147,9 +147,6 @@ the owner.
   mention a token that is only in the older slot.
 - A secret variable whose keychain read is denied at Send is reported as
   having no value on this machine.
-- The Variables window draws the same dots for a secret that has no value
-  here as for one that has: it does not open the keychain to look. The
-  ledger file knows which names have one, so it could say.
 - An autosave in the middle of typing a token files the half-typed text
   as a value of its own, so the person may be asked once more.
 - Explain cannot tell `user:123?a=b@host` from a host and port, nor a
