@@ -240,7 +240,8 @@ Every surface, with the proof behind each claim, is
   line blame, conflicts resolved by Quick Fix, pull requests through your
   own `gh`; NMOX Studio as git's editor, difftool and mergetool.
 - **The studios** — API Studio (Postman-shaped, security-header grades,
-  imports from curl, `.http`, OpenAPI, Postman, Insomnia and HAR), DB
+  a whole collection run behind its login, imports from curl, `.http`,
+  OpenAPI, Postman, Insomnia and HAR), DB
   Studio (six engines, bundled drivers, TLS to MySQL/MariaDB and CouchDB,
   in-grid editing with previewed UPDATEs), Contract Studio (eleven chains,
   no key fields anywhere), Block Studio (real Web Components from typed
