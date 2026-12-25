@@ -1770,7 +1770,8 @@ tutorial](tutorials/migrating-from-postman.md) for the full walk.
 **A variable can be a secret.** **Variables…** is a table, a row per
 variable: tick **Secret** on a row and its value moves to your OS
 keychain. `.nmoxapi.json` records the name only, so a teammate who
-pulls the file gets the name and sets their own value. The value is
+pulls the file gets the name and sets their own value: until then the
+row reads *Not set on this machine*. The value is
 shown masked until you tick **Show secret values**. `{{name}}` is filled
 in from the keychain when you press **Send**, for what the request
 really sends: a row that is switched off, or a body a GET leaves out,
