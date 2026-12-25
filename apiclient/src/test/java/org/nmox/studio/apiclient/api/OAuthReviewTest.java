@@ -206,6 +206,17 @@ class OAuthReviewTest {
     }
 
     @Test
+    void theListenerKnowsItsOwnNameOnly() {
+        assertThat(OAuth.named("localhost:80", "localhost")).isTrue();
+        assertThat(OAuth.named("localhost:80", "LocalHost:80")).isTrue();
+        assertThat(OAuth.named("localhost:8080", "localhost")).isFalse();
+        assertThat(OAuth.named("localhost:80", "evil.example")).isFalse();
+        assertThat(OAuth.named("localhost:80", null)).isFalse();
+        assertThat(OAuth.here("http://me@localhost/callback")).as("a user name in it").isFalse();
+        assertThat(OAuth.here("http://localhost/callback")).isTrue();
+    }
+
+    @Test
     void everyCredentialInAnAnswerIsFound() {
         assertThat(OAuth.credentials("""
                 {"token_type":"Bearer","expires_in":3600,"scope":"read","access_token":"a\\/1","refresh_token":"r-1",

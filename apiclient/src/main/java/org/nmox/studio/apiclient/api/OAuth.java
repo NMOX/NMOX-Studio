@@ -435,10 +435,31 @@ public final class OAuth {
         } catch (IOException | ExecutionException broken) {
             return new Brought(Map.of(), Bundle.OAuth_busy(String.valueOf(wanted)));
         } finally {
-            servers.forEach(s -> s.stop(0));
+            cancelled |= stopped(servers);
             threads.shutdown();
             if (cancelled) {
-                Thread.currentThread().interrupt(); // last: stopping a server takes the mark away
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /**
+     * Stops the listeners and waits until they have: the next sign-in may
+     * want the same port. {@code HttpServer.stop} swallows an interrupt, so
+     * a Cancel pressed just as the answer came was lost and the code went
+     * out all the same; on a thread of its own it has none to swallow.
+     *
+     * @return whether a Cancel came meanwhile
+     */
+    private static boolean stopped(List<HttpServer> servers) {
+        Thread stopping = Thread.ofVirtual().start(() -> servers.forEach(s -> s.stop(0)));
+        boolean cancelled = false;
+        while (true) {
+            try {
+                stopping.join();
+                return cancelled;
+            } catch (InterruptedException wait) {
+                cancelled = true;
             }
         }
     }
@@ -564,7 +585,7 @@ public final class OAuth {
     }
 
     /** Whether a Host header names this listener. A browser leaves port 80 out. */
-    private static boolean named(String host, String header) {
+    static boolean named(String host, String header) {
         return host.equalsIgnoreCase(header) || host.endsWith(":80") && host.substring(0, host.length() - 3).equalsIgnoreCase(header);
     }
 
