@@ -245,6 +245,11 @@ final class FoldersAbove {
      * spelling (measured on such a disk).
      */
     static List<String> present(File folder) {
+        return present(folder, ENTRIES);
+    }
+
+    /** The same, reading no more than {@code most} entries. */
+    static List<String> present(File folder, int most) {
         List<String> found = new ArrayList<>();
         boolean doubt = false;
         Path at = folder.toPath();
@@ -253,7 +258,7 @@ final class FoldersAbove {
         try (java.nio.file.DirectoryStream<Path> list = Files.newDirectoryStream(at)) {
             int read = 0;
             for (Path entry : list) {
-                if (++read > ENTRIES) {
+                if (++read > most) {
                     doubt = true;
                     break;
                 }

@@ -84,6 +84,25 @@ class AboveReviewProbeTest {
     }
 
     @Test
+    @DisplayName("a folder with more in it than is read is one that could not be looked at, and a name past the bound is still found")
+    void moreThanIsRead() throws Exception {
+        Files.createFile(outer.resolve("pom.xml"));
+        Files.createFile(outer.resolve("package.json"));
+        int entries = outer.toFile().list().length;
+        assertThat(FoldersAbove.present(outer.toFile(), entries)).containsExactlyInAnyOrder("pom.xml", "package.json");
+        assertThat(FoldersAbove.present(outer.toFile(), 0)).containsExactlyInAnyOrder("pom.xml", "package.json", FoldersAbove.UNREADABLE);
+    }
+
+    @Test
+    @DisplayName("what could not be looked at may be a version manager's file; what is known not to be one is not")
+    void whatCouldBeAVersionManagers() {
+        File dir = outer.toFile();
+        assertThat(FoldersAbove.choosesAVersion(List.of(new Above(dir, List.of(FoldersAbove.UNREADABLE))))).isTrue();
+        assertThat(FoldersAbove.choosesAVersion(List.of(new Above(dir, List.of("pom.xml", ".tool-versions"))))).isTrue();
+        assertThat(FoldersAbove.choosesAVersion(List.of(new Above(dir, List.of("pom.xml"))))).isFalse();
+    }
+
+    @Test
     @DisplayName("a name in another letter case is seen, whatever the disk makes of case")
     void anyLetterCase() throws Exception {
         for (String name : List.of("rakefile", "NuGet.Config", "GRUNTFILE.JS")) {
