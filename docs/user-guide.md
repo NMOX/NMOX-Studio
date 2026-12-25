@@ -1630,7 +1630,7 @@ your canvas.
 ### API Studio (⌥⌘8)
 
 ![API Studio](images/tabs/api-studio.png)
-![A live 200 in 331ms — and the Standards tab grading the response's security headers: B](images/api-studio.png)
+![A live 200, and the Standards tab grading the response's security headers: B](images/api-studio.png)
 
 **Copy TS types** sits beside Copy curl and Copy fetch on the request
 bar: the JSON response on screen becomes TypeScript interfaces on the
@@ -1956,8 +1956,8 @@ traffic.
 
 ### DB Studio (⌥⌘7)
 
-![A SQLite connection, one statement, six rows — with in-grid editing armed](images/db-grid.png)
-![A SQLite connection, a query, 8 rows in 1 ms — and the status bar giving the honest reason this grid is read-only](images/db-studio.png)
+![A SQLite connection, one statement, eight rows, and one edited price waiting for Apply](images/db-grid.png)
+![A SQLite connection, a query, 8 rows, and the line under the grid giving the reason this one is read-only](images/db-studio.png)
 
 Connect to SQLite, PostgreSQL, MySQL, MariaDB, MongoDB, or CouchDB —
 drivers are bundled, nothing to install. Passwords go **only** to your OS

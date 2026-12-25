@@ -553,6 +553,11 @@ class RedirectCarriesSecretsTest {
         ordinary.headers.add(off);
         assertThat(send(ordinary, plainKey).stop()).isEqualTo(Stop.NONE);
         assertThat(otherHeard).hasSize(1);
+        // a text the request keeps and does not send, behind its form
+        Request behind = plain("POST", "/go/302/other");
+        behind.body = "{{api_key}}";
+        FormBody.use(behind, List.of(new org.nmox.studio.apiclient.model.ApiModel.Part("page", "2", false)));
+        assertThat(send(behind, plainKey).stop()).isEqualTo(Stop.NONE);
     }
 
     @Test

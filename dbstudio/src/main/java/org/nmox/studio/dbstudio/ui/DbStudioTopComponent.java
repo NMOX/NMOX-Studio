@@ -2447,8 +2447,13 @@ public final class DbStudioTopComponent extends TopComponent {
             return;
         }
         ConnectionSpec spec = specs.get(0);
+        DefaultMutableTreeNode node = nodeFor(spec);
+        if (node != null) {
+            // as a person does: selecting it gives the console its SQL editor, and the buttons their state
+            tree.setSelectionPath(new TreePath(node.getPath()));
+        }
         activeSpecId = spec.id();
-        connect(spec, nodeFor(spec), true);
+        connect(spec, node, true);
         console.setText(sql);
         runText(sql);
     }

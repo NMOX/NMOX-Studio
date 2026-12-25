@@ -109,7 +109,7 @@ The one list of everything is [Features](#features), below.
 |---|---|
 | ![Ask KVASIR](docs/images/kvasir-explain.png) | ![Contract Studio](docs/images/contract-studio.png) |
 | ***Ask KVASIR*** *— right-click any selection, or press EXPLAIN on a failed run, and keep asking follow-ups* | ***Contract Studio + Kit*** *(⌥⌘6) — eleven chains, ABI-driven Interact, live watch, no keys ever* |
-| ![Block Studio](docs/images/tabs/block-studio.png) | ![DB Studio](docs/images/db-studio.png) |
+| ![Block Studio](docs/images/tabs/block-studio.png) | ![DB Studio](docs/images/db-grid.png) |
 | ***Block Studio*** *(⌥⌘5) — compose real Web Components from typed blocks; generate(parse(code)) is byte-exact* | ***DB Studio*** *(⌥⌘7) — six engines, bundled drivers, in-grid editing with previewed UPDATEs* |
 | ![Rack rear — patch cables](docs/images/rack-rear.png) | ![A collection of six requests run in one go: the Keep tab takes a token out of the login, five requests passed, and the sixth failed because its status was 404](docs/images/api-run.png) |
 | *Flip the rack (Tab) and patch task pipelines by cable* | ***API Studio*** *(⌥⌘8) — a whole collection run behind its login, with the token kept from the first answer* |

@@ -8,7 +8,7 @@ API Studio is a Postman-style REST workbench built into the IDE. You
 build requests, run assertions against the response, and — uniquely —
 every response is graded against the web's security-header standards.
 
-![A live 200 in 331ms — and the Standards tab grading the response's security headers](../images/api-studio.png)
+![A live 200, and the Standards tab grading the response's security headers](../images/api-studio.png)
 
 ## Open it
 

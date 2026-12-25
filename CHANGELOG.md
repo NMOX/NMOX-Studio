@@ -42,6 +42,8 @@ what Postman calls "binary".
 
 - The user guide's other fourteen languages know Run Collection, forms,
   whole files, kept values and the Session tab.
+- The pictures of API Studio and DB Studio in the README, the guide and
+  the tour were from July. They show the current windows now.
 
 ## [3.20.0] - 2026-12-25
 
