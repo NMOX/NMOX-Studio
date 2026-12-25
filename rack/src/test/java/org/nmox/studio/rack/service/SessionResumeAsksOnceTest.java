@@ -70,8 +70,10 @@ class SessionResumeAsksOnceTest {
         System.setProperty("user.home", homeBefore);
     }
 
+    private File startsIn;
+
     /** A device that starts a process and needs no manifest. */
-    private static final class Echo extends CommandDevice {
+    private final class Echo extends CommandDevice {
 
         Echo() {
             super("test-echo", "ECHO", "TEST", Color.GRAY, 2);
@@ -80,6 +82,11 @@ class SessionResumeAsksOnceTest {
         @Override
         protected boolean requiresProjectManifest() {
             return false;
+        }
+
+        @Override
+        protected File commandDir() {
+            return startsIn != null ? startsIn : super.commandDir();
         }
 
         @Override
@@ -126,5 +133,17 @@ class SessionResumeAsksOnceTest {
 
         assertThat(asked).isEmpty();
         assertThat(held).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("devices that start in another folder nobody trusted: one of them asks, and its Keep Safe answers for the rest of the same click")
+    void anotherFolderIsAskedAboutOnce() throws Exception {
+        WorkspaceTrust.trust(clone.toFile());
+        startsIn = Files.createDirectories(clone.resolveSibling("other")).toFile();
+
+        RackService.resumeSession(rack, threeThatRan(), List.of());
+
+        assertThat(asked).containsExactly(startsIn);
+        assertThat(held).isEmpty();
     }
 }

@@ -244,6 +244,21 @@ class OwnRackOpensAsSavedTest {
     }
 
     @Test
+    @DisplayName("the first rack of a run looks for an old yes on the home folder, and it is said once")
+    void anOldYesIsLookedForAtStart() throws Exception {
+        WorkspaceTrust.storeAsAnOlderVersionDid(home.toFile());
+
+        aimedAt(new RackService(), home);
+        OwnFolderNotices.awaitStart();
+        assertThat(notices).hasSize(1);
+        assertThat(notices.get(0)[0]).isEqualTo("A folder that holds your projects is no longer trusted as a whole");
+
+        aimedAt(new RackService(), home);
+        OwnFolderNotices.awaitStart();
+        assertThat(notices).as("once per run").hasSize(1);
+    }
+
+    @Test
     @DisplayName("M13: a file with no record is not the person's, whatever it holds: an empty rack file there with cables added by hand still carries nothing until saved")
     void noRecordIsNotSaved() throws Exception {
         Files.writeString(patch.toPath(), CABLED, StandardCharsets.UTF_8);

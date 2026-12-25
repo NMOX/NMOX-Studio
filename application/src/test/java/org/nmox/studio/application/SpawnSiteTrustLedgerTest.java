@@ -909,6 +909,18 @@ class SpawnSiteTrustLedgerTest {
                 .containsExactlyElementsOf(makers);
         assertThat(made.sites().stream().filter(SpawnSiteTrustLedgerTest::handsToTheDesktop).map(ClassCensus.Site::ref))
                 .containsExactlyElementsOf(doors);
+
+        // a method handle kept as a constant: javac writes none today, another compiler may
+        ClassCensus held = new ClassCensus();
+        held.scan("fixture", java.lang.classfile.ClassFile.of().build(java.lang.constant.ClassDesc.of("fixture.Held"),
+                type -> type.withMethodBody("handle", java.lang.constant.ConstantDescs.MTD_void,
+                        java.lang.classfile.ClassFile.ACC_STATIC, body -> body
+                                .loadConstant(java.lang.constant.MethodHandleDesc.ofMethod(
+                                        java.lang.constant.DirectMethodHandleDesc.Kind.VIRTUAL,
+                                        java.lang.constant.ClassDesc.of("java.lang.Runtime"), "exec",
+                                        java.lang.constant.MethodTypeDesc.ofDescriptor("(Ljava/lang/String;)Ljava/lang/Process;")))
+                                .pop().return_())));
+        assertThat(held.count(SpawnSiteTrustLedgerTest::makesAProcess)).isEqualTo(Map.of("fixture.Held", 1));
     }
 
     @Test

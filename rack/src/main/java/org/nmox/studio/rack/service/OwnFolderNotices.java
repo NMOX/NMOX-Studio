@@ -160,6 +160,7 @@ final class OwnFolderNotices {
     /** Test hook: a new session in a new profile. */
     static void forgetForTest() {
         RACKS_SAID.clear();
+        STARTED.set(false);
         try {
             said().clear();
         } catch (java.util.prefs.BackingStoreException ignored) {

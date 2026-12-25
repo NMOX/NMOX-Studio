@@ -263,6 +263,17 @@ class StartDecisionTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("a yes given to a project opened through a link covers the project the link leads to")
+    void aYesGivenThroughALink() throws Exception {
+        Path repo = GitFixtures.repository(home.resolve("code/mine"));
+        Path link = Files.createSymbolicLink(home.resolve("shortcut"), repo);
+        WorkspaceTrust.trust(link.toFile());
+
+        assertThat(start(link)).isEqualTo(starts(Git.HERE, null));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("p4: a link INSIDE a trusted project that leads out of it is not covered: asked about where it leads")
     void aLinkOutOfATrustedFolder() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("code/mine"));
