@@ -167,7 +167,8 @@ class AboveReviewProbeTest {
         assertThat(text.replace("<br>\u200E", "").replace('\\', '/')).as("broken over lines, and none of it left out").contains(longPath);
         assertThat(WorkspaceTrust.shown(WorkspaceTrust.aboveText(new File("/w/p"), many)))
                 .as("scrolled, and all of it there").isInstanceOfSatisfying(javax.swing.JScrollPane.class, pane -> {
-                    assertThat(((javax.swing.JLabel) pane.getViewport().getView()).getText()).contains("/w" + "/d".repeat(12), all.getLast());
+                    assertThat(((javax.swing.JLabel) pane.getViewport().getView()).getText().replace('\\', '/'))
+                            .contains("/w" + "/d".repeat(12), all.getLast());
                     assertThat(pane.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).size()).isEqualTo(4);
                 });
     }
