@@ -301,7 +301,11 @@ public final class ApiClient {
         CREDENTIAL,
         /** It led to another origin and the request sets a header that is not on {@link #SAFE_ACROSS_ORIGINS}. */
         HEADER,
-        /** It led to another origin and asked for the request's body again (307, 308). */
+        /**
+         * It led to another origin and asked for the request's body again: a
+         * 307 or 308, or a 301 or 302 to a PUT or a PATCH, which keep their
+         * method and so their body.
+         */
         BODY,
         /** It led from https to plain http. */
         CLEARTEXT,
@@ -358,9 +362,9 @@ public final class ApiClient {
      *
      * <ul>
      * <li>A redirect to the SAME origin ({@code scheme://host:port},
-     *     {@link SecretLedger#originOf}) is followed: 301, 302 and 303 as
-     *     a GET without a body unless the method was GET or HEAD; 307 and
-     *     308 with the method and the body kept.</li>
+     *     {@link SecretLedger#originOf}) is followed, with the method
+     *     {@link #methodAfter} gives; the body goes with a method that is
+     *     kept and stays behind with one that is not.</li>
      * <li>http to https on the SAME host is followed the same way, whatever
      *     the two ports: the party that received the request is the one
      *     sending the person on, and everything in the request has already
@@ -369,8 +373,8 @@ public final class ApiClient {
      *     It is followed only when the request carries no secret variable,
      *     no Auth-tab credential, no credential in its URL ({@link
      *     #carriesCredential}), no header outside a short fixed list
-     *     ({@link #SAFE_ACROSS_ORIGINS}), and, for a 307 or 308, no
-     *     body.</li>
+     *     ({@link #SAFE_ACROSS_ORIGINS}), and no body that the redirect
+     *     would carry on.</li>
      * <li>https to http is never followed, the same host included.</li>
      * <li>A redirect to something that is not http or https is not
      *     followed, and is said as that.</li>
@@ -488,6 +492,24 @@ public final class ApiClient {
         return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
     }
 
+    /**
+     * The method a followed redirect is asked with: 301 and 302 change only
+     * a POST, into a GET; 303 changes everything but GET and HEAD into a
+     * GET; 307 and 308 change nothing. That is what the JDK's client did
+     * for this studio through 3.16.0 ({@code Redirect.NORMAL}) and what a
+     * browser does. The first cut of {@link #follow} turned EVERY method
+     * into a GET on 301 and 302: a review sent {@code DELETE /items/5},
+     * was pointed at {@code /items/5/}, and got a 200 for a GET that had
+     * deleted nothing.
+     */
+    static String methodAfter(int status, String method) {
+        return switch (status) {
+            case 301, 302 -> method.equals("POST") ? "GET" : method;
+            case 303 -> method.equals("HEAD") ? method : "GET";
+            default -> method;
+        };
+    }
+
     /** Where a redirect points, absolute; null when the response is no redirect or names no place that can be read. */
     private static String target(String askedUrl, HttpResponse<?> response) {
         if (!redirect(response.statusCode())) {
@@ -539,9 +561,11 @@ public final class ApiClient {
     /**
      * The table: may a redirect from {@code from} to {@code to} be
      * followed, and if not, why. {@code NONE} is yes.
+     *
+     * @param body following it would send the request's body again, to {@code to}
      */
     static Stop stop(Request request, SecretVariables.Resolved resolved, String from, String to,
-            int status, boolean body, int hops) {
+            boolean body, int hops) {
         String here = SecretLedger.originOf(from);
         String there = SecretLedger.originOf(to);
         if (here != null && here.startsWith("https://") && there.startsWith("http://")) {
@@ -559,7 +583,7 @@ public final class ApiClient {
         if (unlistedHeader(request, resolved.vars()) != null) {
             return Stop.HEADER;
         }
-        return body && (status == 307 || status == 308) ? Stop.BODY : Stop.NONE;
+        return body ? Stop.BODY : Stop.NONE;
     }
 
     /**
@@ -630,8 +654,9 @@ public final class ApiClient {
                     }
                     break; // nowhere this client goes: the redirect is the answer
                 }
-                int status = response.statusCode();
-                stop = stop(request, resolved, url, to, status, hasBody(request, vars, method), hops);
+                String next = methodAfter(response.statusCode(), method);
+                boolean body = next.equals(method) && hasBody(request, vars, method);
+                stop = stop(request, resolved, url, to, body, hops);
                 if (stop != Stop.NONE) {
                     pointedTo = to;
                     header = stop == Stop.HEADER ? unlistedHeader(request, vars) : null;
@@ -641,9 +666,7 @@ public final class ApiClient {
                 response.body().close();
                 hops++;
                 url = to;
-                if (status != 307 && status != 308 && !method.equals("GET") && !method.equals("HEAD")) {
-                    method = "GET";
-                }
+                method = next;
             }
             ApiResponse last = read(response, start);
             return new Outcome(last, hops, stop, pointedTo, header);

@@ -834,6 +834,30 @@ class SecretHostQuestionWindowTest {
     }
 
     @Test
+    @DisplayName("q4: DELETE /items/5 pointed at /items/5/ with a 301 arrives there as a DELETE; it was a GET that answered 200 and deleted nothing")
+    void aDeleteOverATrailingSlashStaysADelete() throws Exception {
+        List<String> heard = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        fx.own.createContext("/items/5", ex -> {
+            heard.add(ex.getRequestMethod() + " " + ex.getRequestURI().getPath());
+            if (ex.getRequestURI().getPath().equals("/items/5")) {
+                ex.getResponseHeaders().add("Location", "/items/5/");
+                ex.sendResponseHeaders(301, -1);
+            } else {
+                ex.sendResponseHeaders(204, -1);
+            }
+            ex.close();
+        });
+        ApiClientTopComponent window = window("/items/5");
+        org.nmox.studio.apiclient.model.ApiModel.Request r = SecretWindowFixture.first(window);
+        fx.onEdt(window, () -> r.method = "DELETE");
+
+        fx.send(window);
+
+        assertThat(heard).containsExactly("DELETE /items/5", "DELETE /items/5/");
+        assertThat(SecretWindowFixture.strip(window)).contains("204");
+    }
+
+    @Test
     @DisplayName("a redirect on the SAME site is followed with the secret: a missing trailing slash does not break a request that uses one")
     void aRedirectOnTheSameSiteIsFollowedWithASecret() throws Exception {
         ApiClientTopComponent window = window("/dir");

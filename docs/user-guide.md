@@ -1753,8 +1753,11 @@ many. A redirect to another site carries nothing you added. It is
 followed only when the request has no secret variable, no Auth-tab
 token, no credential in its URL, no header except `Accept`,
 `Accept-Language`, `Accept-Encoding`, `Content-Type`, `User-Agent`,
-`Cache-Control` and `Pragma`, and, for a 307 or 308, no body. A redirect
-from `https` to plain `http` is never followed. Where one is not
+`Cache-Control` and `Pragma`, and no body that would go with it. A 301
+or 302 turns a POST into a GET and leaves every other method as it was,
+so a DELETE stays a DELETE; a 303 turns everything but a HEAD into a GET;
+a 307 or 308 changes nothing. The body goes with a method that is kept. A
+redirect from `https` to plain `http` is never followed. Where one is not
 followed, the 3xx itself comes back and the status line says why, names
 the header if it was one, and says where the server pointed.
 

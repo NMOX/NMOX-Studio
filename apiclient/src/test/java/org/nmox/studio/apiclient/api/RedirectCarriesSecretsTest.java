@@ -46,13 +46,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The rule now ({@link ApiClient#exchange}; the client follows nothing
  * by itself):
  * <pre>
- *   same origin                         followed (301/302/303: GET without
- *                                       a body unless GET or HEAD; 307/308:
- *                                       method and body kept)
+ *   same origin                         followed (301/302: a POST goes on as
+ *                                       a GET without its body, any other
+ *                                       method and its body are kept; 303: a
+ *                                       GET unless HEAD; 307/308: kept)
  *   http to https on the same host      followed the same way, whatever the
  *                                       two ports
- *   another origin: no secret, no       followed, except a 307/308 that
- *   credential, no header outside the   would carry a body
+ *   another origin: no secret, no       followed, except where the body
+ *   credential, no header outside the   would go with it
  *   safe list
  *   another origin, a secret or a       not followed
  *   credential
@@ -255,6 +256,83 @@ class RedirectCarriesSecretsTest {
                     "POST /landed X-Api-Key=" + SECRET
                             + " Authorization=Bearer typed-token-123 body={\"name\":\"Rex\"}");
         }
+    }
+
+    private static final String[] METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"};
+
+    /**
+     * R1/M1 of the fourth review: every method and every status, through
+     * this client and through one set to {@code Redirect.NORMAL}, which is
+     * what 3.16.0 sent with. What the second server request was, method,
+     * path and body, must be the same.
+     */
+    @Test
+    @DisplayName("every method on every redirect status arrives as it does through a client set to Redirect.NORMAL (a HEAD on a 303 stays a HEAD): a DELETE stays a DELETE")
+    void everyMethodAndStatusAsTheJdkFollowsIt() throws Exception {
+        java.net.http.HttpClient jdk = java.net.http.HttpClient.newBuilder()
+                .followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
+        for (String method : METHODS) {
+            for (int code : ALL) {
+                Request r = plain(method, "/go/" + code + "/same");
+                r.body = "PAYLOAD";
+                firstHeard.clear();
+                jdk.send(ApiClient.build(r, Map.of()), java.net.http.HttpResponse.BodyHandlers.ofString());
+                List<String> expected = List.copyOf(firstHeard);
+                assertThat(expected).as("%s %s through the JDK", method, code).hasSize(2);
+
+                Outcome got = send(r, NONE);
+
+                assertThat(got.stop()).as("%s %s", method, code).isEqualTo(Stop.NONE);
+                if (method.equals("HEAD") && code == 303) {
+                    // the one difference, on purpose: the JDK asks a HEAD on as a GET and downloads the page
+                    assertThat(expected.get(1)).startsWith("GET /landed ");
+                    assertThat(firstHeard.get(1)).startsWith("HEAD /landed ");
+                    continue;
+                }
+                assertThat(firstHeard).as("%s %s", method, code).isEqualTo(expected);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the method table, as decided: 301 and 302 change only POST, 303 everything but GET and HEAD, 307 and 308 nothing")
+    void theMethodTable() {
+        for (String method : METHODS) {
+            for (int code : new int[] {301, 302}) {
+                assertThat(ApiClient.methodAfter(code, method)).as("%s %s", method, code)
+                        .isEqualTo(method.equals("POST") ? "GET" : method);
+            }
+            assertThat(ApiClient.methodAfter(303, method)).as("%s 303", method)
+                    .isEqualTo(method.equals("HEAD") ? "HEAD" : "GET");
+            for (int code : new int[] {307, 308}) {
+                assertThat(ApiClient.methodAfter(code, method)).as("%s %s", method, code).isEqualTo(method);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("another origin, 301/302 with a PUT or PATCH body: the method is kept, so the body would go along, so it is not followed; a DELETE is, as a DELETE")
+    void crossOrigin301KeepsTheBodyOfAPutHome() {
+        for (int code : new int[] {301, 302}) {
+            for (String method : new String[] {"PUT", "PATCH"}) {
+                Request r = plain(method, "/go/" + code + "/other");
+                r.body = "PAYLOAD";
+                Outcome got = send(r, NONE);
+                assertThat(got.stop()).as("%s %s", method, code).isEqualTo(Stop.BODY);
+                assertThat(otherHeard).as("%s %s", method, code).isEmpty();
+                r.body = "";
+                assertThat(send(r, NONE).stop()).as("%s %s, no body", method, code).isEqualTo(Stop.NONE);
+                assertThat(otherHeard.get(0)).startsWith(method + " /landed ");
+            }
+            Request delete = plain("DELETE", "/go/" + code + "/other");
+            delete.body = "typed, and never sent by a DELETE";
+            assertThat(send(delete, NONE).stop()).as("DELETE %s", code).isEqualTo(Stop.NONE);
+            assertThat(otherHeard).containsExactly("DELETE /landed X-Api-Key=null Authorization=null body=");
+        }
+        Request put = plain("PUT", "/go/303/other");
+        put.body = "PAYLOAD";
+        assertThat(send(put, NONE).stop()).as("a 303 leaves the body behind").isEqualTo(Stop.NONE);
+        assertThat(otherHeard).containsExactly("GET /landed X-Api-Key=null Authorization=null body=");
     }
 
     // ---- another origin, nothing that could be a credential ----
@@ -507,34 +585,34 @@ class RedirectCarriesSecretsTest {
     void httpsToHttpIsNeverFollowed() {
         Request r = plain("GET", "/x");
         // the table itself; the same rows are sent over real TLS sockets in RedirectOverTlsTest
-        assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://api.example.com/x", 301, false, 0))
+        assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://api.example.com/x", false, 0))
                 .as("the same name, the lock taken off").isEqualTo(Stop.CLEARTEXT);
-        assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://api.example.com:443/x", 302, false, 0))
+        assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://api.example.com:443/x", false, 0))
                 .as("the same port, in clear").isEqualTo(Stop.CLEARTEXT);
-        assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://other.example/x", 302, false, 0))
+        assertThat(ApiClient.stop(r, NONE, "https://api.example.com/x", "http://other.example/x", false, 0))
                 .isEqualTo(Stop.CLEARTEXT);
-        assertThat(ApiClient.stop(r, NONE, "http://api.example.com/x", "https://api.example.com/x", 301, false, 0))
+        assertThat(ApiClient.stop(r, NONE, "http://api.example.com/x", "https://api.example.com/x", false, 0))
                 .as("up to https, nothing to carry: followed").isEqualTo(Stop.NONE);
         Request s = secret("POST", "/x");
-        assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "https://api.example.com/x", 301,
-                false, 0)).as("up to https on the same host with a secret: the party that received it in clear"
+        assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "https://api.example.com/x", false, 0))
+                .as("up to https on the same host with a secret: the party that received it in clear"
                         + " is the one sending the person on").isEqualTo(Stop.NONE);
         assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com:8080/x", "https://API.example.com:8443/x",
-                308, true, 0)).as("the ports may differ, the name's case too, and a 308 keeps its body")
+                true, 0)).as("the ports may differ, the name's case too, and a 308 keeps its body")
                 .isEqualTo(Stop.NONE);
         assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "https://api.example.com.evil.test/x",
-                301, false, 0)).as("another host, up to https: another site").isEqualTo(Stop.CREDENTIAL);
+                false, 0)).as("another host, up to https: another site").isEqualTo(Stop.CREDENTIAL);
         assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "https://example.com/x",
-                301, false, 0)).as("the parent domain is another host").isEqualTo(Stop.CREDENTIAL);
+                false, 0)).as("the parent domain is another host").isEqualTo(Stop.CREDENTIAL);
         assertThat(ApiClient.stop(s, WITH_SECRET, "http://api.example.com/x", "http://api.example.com:8080/x",
-                301, false, 0)).as("http to http on another port is another origin: only the upgrade is excused")
+                false, 0)).as("http to http on another port is another origin: only the upgrade is excused")
                 .isEqualTo(Stop.CREDENTIAL);
         assertThat(ApiClient.stop(s, WITH_SECRET, "https://api.example.com/x", "https://api.example.com:8443/x",
-                301, false, 0)).as("https to https on another port: another origin").isEqualTo(Stop.CREDENTIAL);
+                false, 0)).as("https to https on another port: another origin").isEqualTo(Stop.CREDENTIAL);
         assertThat(ApiClient.stop(s, WITH_SECRET, "https://api.example.com/x", "http://api.example.com/x",
-                301, false, 0)).as("never the reverse").isEqualTo(Stop.CLEARTEXT);
+                false, 0)).as("never the reverse").isEqualTo(Stop.CLEARTEXT);
         assertThat(ApiClient.stop(s, WITH_SECRET, "https://api.example.com/x",
-                "https://api.example.com:443/y", 308, true, 0))
+                "https://api.example.com:443/y", true, 0))
                 .as("443 written out is the same origin").isEqualTo(Stop.NONE);
         assertThat(ApiClient.upgradeOnTheSameHost("http://a.example/x", "https://a.example/y")).isTrue();
         assertThat(ApiClient.upgradeOnTheSameHost("https://a.example/x", "https://a.example:8443/y")).isFalse();

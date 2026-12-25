@@ -111,8 +111,11 @@ class RedirectOverTlsTest {
         tls.createContext("/landed", ex -> {
             tlsHeard.add(heard(ex));
             byte[] body = "over tls".getBytes(StandardCharsets.UTF_8);
-            ex.sendResponseHeaders(200, body.length);
-            ex.getResponseBody().write(body);
+            boolean head = ex.getRequestMethod().equals("HEAD");
+            ex.sendResponseHeaders(200, head ? -1 : body.length);
+            if (!head) {
+                ex.getResponseBody().write(body);
+            }
             ex.close();
         });
         // https pointing DOWN to the plain server on the same host
@@ -214,6 +217,32 @@ class RedirectOverTlsTest {
                     + " /landed X-Api-Key=" + SECRET + " Authorization=Bearer typed-token-123456 body="
                     + (keeps ? "{\"name\":\"Rex\"}" : ""));
             assertThat(plainHeard).as("the plain server heard the first request and nothing after").hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("http to https on the same host: every method and status arrives as it does through a client set to Redirect.NORMAL")
+    void theUpgradeKeepsTheMethodAsTheJdkDoes() throws Exception {
+        HttpClient jdk = HttpClient.newBuilder().sslContext(trusting)
+                .followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
+        ApiClient ours = client();
+        for (String method : new String[] {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}) {
+            for (int code : new int[] {301, 302, 303, 307, 308}) {
+                Request r = new Request();
+                r.method = method;
+                r.url = http() + "/up/" + code + "/same";
+                r.body = "PAYLOAD";
+                quiet();
+                jdk.send(ApiClient.build(r, Map.of()), java.net.http.HttpResponse.BodyHandlers.ofString());
+                List<String> expected = List.copyOf(tlsHeard);
+                assertThat(expected).as("%s %s through the JDK", method, code).hasSize(1);
+                quiet();
+
+                assertThat(ours.exchange(r, NONE).stop()).as("%s %s", method, code).isEqualTo(ApiClient.Stop.NONE);
+                // HEAD on a 303 stays a HEAD here and becomes a GET in the JDK: the one difference, on purpose
+                assertThat(tlsHeard).as("%s %s", method, code).isEqualTo(method.equals("HEAD") && code == 303
+                        ? List.of(expected.get(0).replace("GET /landed", "HEAD /landed")) : expected);
+            }
         }
     }
 

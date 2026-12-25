@@ -355,7 +355,7 @@ class SecretNeverLeaksCensusTest {
         row("api/ApiClient.carriesCredential(" + REQUEST + RESOLVED + STRING + ")Z",
                 "api/SecretVariables$Resolved.secretValues", 1,
                 "asks only whether the map is empty: a request with any secret is not redirected off its origin");
-        row("api/ApiClient.stop(" + REQUEST + RESOLVED + STRING + STRING + "IZI)" + M + "api/ApiClient$Stop;",
+        row("api/ApiClient.stop(" + REQUEST + RESOLVED + STRING + STRING + "ZI)" + M + "api/ApiClient$Stop;",
                 "api/SecretVariables$Resolved.vars", 1,
                 "hands the map to unlistedHeader, which resolves each header's NAME to ask whether it is on the"
                 + " safe list; an enum comes back");
