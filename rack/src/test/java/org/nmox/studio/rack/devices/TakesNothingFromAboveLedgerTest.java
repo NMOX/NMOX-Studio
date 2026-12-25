@@ -112,6 +112,46 @@ class TakesNothingFromAboveLedgerTest {
         assertThat(WorkspaceTrust.isTrusted(outer.toFile())).isFalse();
     }
 
+    @Test
+    @DisplayName("ssh and git start there with nobody asked")
+    void theListedOnesStart() throws Exception {
+        org.nmox.studio.rack.service.GitFixtures.repository(project);
+        rack = new Rack();
+        rack.setProjectDir(project.toFile());
+        CommandDevice ssh = (CommandDevice) DeviceType.SSH.create();
+        CommandDevice git = (CommandDevice) DeviceType.GIT.create();
+        rack.addDevice(ssh);
+        rack.addDevice(git);
+        assertThat(ssh.launch(List.of("ssh", "-o", "BatchMode=yes", "host.invalid", "true"))).isTrue();
+        assertThat(git.launch(List.of("git", "status"))).isTrue();
+        assertThat(asked).hasValue(0);
+    }
+
+    @Test
+    @DisplayName("what a cable or a clock starts asks once; after a Keep Safe it is refused with no further question that session, and a press asks again")
+    void relayedStartsAskOnce() throws Exception {
+        rack = new Rack();
+        rack.setProjectDir(project.toFile());
+        CommandDevice tunnel = (CommandDevice) DeviceType.TUNNEL.create();
+        CommandDevice test = (CommandDevice) DeviceType.TEST.create();
+        rack.addDevice(tunnel);
+        rack.addDevice(test);
+        for (int tick = 0; tick < 3; tick++) {
+            org.nmox.studio.rack.service.TrustAnswers.asRelayed(() -> {
+                assertThat(tunnel.launch(List.of("npx", "localtunnel"))).isFalse();
+                assertThat(test.launch(List.of("npm", "test"))).isFalse();
+            });
+        }
+        assertThat(asked).hasValue(1);
+        assertThat(tunnel.launch(List.of("npx", "localtunnel"))).isFalse();
+        assertThat(asked).hasValue(2);
+
+        Files.createFile(outer.resolve("pom.xml"));
+        org.nmox.studio.rack.service.TrustAnswers.asRelayed(() ->
+                assertThat(tunnel.launch(List.of("npx", "localtunnel"))).isFalse());
+        assertThat(asked).as("something new above is another question").hasValue(3);
+    }
+
     private TreeSet<String> startedBy() throws Exception {
         rack = new Rack();
         rack.setProjectDir(project.toFile());

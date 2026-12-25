@@ -263,9 +263,14 @@ class MasterRunAsksOnceTest {
             return yes.get();
         });
         try {
-            wired(mine);
+            List<Echo> devices = wired(mine);
+            SwingUtilities.invokeAndWait(() -> {
+            });
+            String untouched = devices.get(0).statusLcd.getText();
 
             runSequence();
+            assertThat(devices).as("no trigger left: no device was reached to say anything")
+                    .allSatisfy(device -> assertThat(device.statusLcd.getText()).isEqualTo(untouched));
             assertThat(above).hasValue(1);
             assertThat(held).isEmpty();
             assertThat(said).singleElement().asString().contains("you chose Keep Safe");

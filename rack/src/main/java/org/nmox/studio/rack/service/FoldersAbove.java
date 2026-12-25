@@ -221,15 +221,9 @@ final class FoldersAbove {
      * The folders above {@code root}, a trusted folder's real path, that
      * hold something a tool would take and that nobody was asked about,
      * nearest first; each with everything of the kind that lies in it.
-     *
-     * @param fresh look again even where the answer is remembered: a person pressed
+     * Nothing is remembered here: every start looks at the disk again.
      */
-    static List<Above> of(File root, boolean fresh) {
-        long version = WorkspaceTrust.grantsVersion();
-        Looked known = LOOKED.get(root);
-        if (!fresh && known != null && known.version() == version && System.nanoTime() - known.at() < FRESH_NANOS) {
-            return known.found();
-        }
+    static List<Above> of(File root) {
         List<Above> out = new ArrayList<>();
         for (File dir = root.getParentFile(); dir != null; dir = dir.getParentFile()) {
             if (WorkspaceTrust.neverOffered(dir)) {
@@ -240,18 +234,8 @@ final class FoldersAbove {
                 out.add(new Above(dir, names));
             }
         }
-        List<Above> found = List.copyOf(out);
-        LOOKED.put(root, new Looked(found, version, System.nanoTime()));
-        return found;
+        return List.copyOf(out);
     }
-
-    private record Looked(List<Above> found, long version, long at) {
-    }
-
-    /** The last answers, by trusted folder: a formatter, a chip and a server ask within the same second. */
-    private static final Map<File, Looked> LOOKED = new ConcurrentHashMap<>();
-
-    private static final long FRESH_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
 
     // ---- what the person allowed ----
 
@@ -321,19 +305,12 @@ final class FoldersAbove {
             } // a path that long is allowed for this session, and asked about in the next
         }
         WorkspaceTrust.flush(store());
-        LOOKED.clear();
-    }
-
-    /** What is remembered of the disk is looked at again. */
-    static void forgetLooks() {
-        LOOKED.clear();
     }
 
     /** Test hook: nobody was asked about anything; from here on the test's own store. */
     static synchronized void clearForTest() {
         testMode = true;
         ALLOWED.clear();
-        LOOKED.clear();
         try {
             TEST_NODE.clear();
             WorkspaceTrust.flush(TEST_NODE);
@@ -345,7 +322,6 @@ final class FoldersAbove {
     /** Test hook: the next start of the app, which has only what was stored. */
     static synchronized void reloadForTest() {
         ALLOWED.clear();
-        LOOKED.clear();
         load();
     }
 }

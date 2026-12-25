@@ -411,11 +411,6 @@ public final class WorkspaceTrust {
         }
     }
 
-    /** The number that moves with every stored yes: see {@link #GRANTS_VERSION}. */
-    static long grantsVersion() {
-        return GRANTS_VERSION.get();
-    }
-
     /**
      * What waits for trust hears of a grant here (3.5.10), from whichever
      * door it came through: the Run prompt, the git chip's menu, a
@@ -903,7 +898,6 @@ public final class WorkspaceTrust {
     /** Forgets what git said about where repositories are: the rack was aimed again, or a yes was stored. */
     public static void forgetGitAnswers() {
         GitWhere.forget();
-        FoldersAbove.forgetLooks();
         SpokenRefusal.pressed(); // and what was refused before may be said again
         SEEN.clear();
         LOOKING.clear();
@@ -1088,7 +1082,7 @@ public final class WorkspaceTrust {
         if (root == null) {
             return new Start(StartAnswer.ASK, folder, Git.NOT_ASKED, "", false); // pointed elsewhere since
         }
-        List<Above> above = FoldersAbove.of(root, since != null);
+        List<Above> above = FoldersAbove.of(root);
         return above.isEmpty() ? here
                 : new Start(StartAnswer.ABOVE, above.get(0).folder(), here.git(), here.said(), false, above);
     }

@@ -118,6 +118,21 @@ class FoldersAboveTest {
     }
 
     @Test
+    @DisplayName("on the event thread the two answers are remembered apart: git's yes is not taken for every tool's")
+    void theTwoAnswersAreRememberedApart() throws Exception {
+        put(outer, "package.json");
+        File dir = project.toFile();
+        List<StartAnswer> heard = new CopyOnWriteArrayList<>();
+        for (int look = 0; look < 40 && !heard.contains(StartAnswer.ABOVE); look++) {
+            javax.swing.SwingUtilities.invokeAndWait(() -> {
+                WorkspaceTrust.startHere(dir, false);
+                heard.add(WorkspaceTrust.start(dir, false).answer());
+            });
+        }
+        assertThat(heard).contains(StartAnswer.ABOVE).doesNotContain(StartAnswer.STARTS);
+    }
+
+    @Test
     @DisplayName("what lies in the trusted project itself is the project's, however deep the tool is started")
     void insideTheProjectIsTheProjects() throws Exception {
         put(project, "package.json");
@@ -142,6 +157,21 @@ class FoldersAboveTest {
         WorkspaceTrust.trust(group.toFile());
         put(group.getParent(), "pom.xml");
         assertThat(look(group).above()).containsExactly(above(group.getParent(), "pom.xml"));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("~/NMOX kept on another disk through a link: the workspace is gone past, and what lies above its real place still counts")
+    void theWorkspaceOnAnotherDisk() throws Exception {
+        Path disk = Files.createDirectories(tmp.toRealPath().resolve("disk"));
+        Path real = Files.createDirectories(disk.resolve("ws"));
+        Files.createSymbolicLink(home.resolve("NMOX"), real);
+        put(real, "package.json");
+        Path app = Files.createDirectories(real.resolve("app"));
+        WorkspaceTrust.trust(app.toFile());
+        assertThat(look(app).starts()).isTrue();
+        put(disk, "pom.xml");
+        assertThat(look(app).above()).containsExactly(above(disk, "pom.xml"));
     }
 
     @Test

@@ -145,6 +145,9 @@ class ServerTrustGrantTest {
         ServerTrust.above = any -> List.of(new org.nmox.studio.rack.service.WorkspaceTrust.Above(stranger, List.of("node_modules")));
         log.addHandler(hear);
         try {
+            org.nmox.studio.rack.service.WorkspaceTrust.whileAsking(dir, () -> ServerTrust.refuses("rust-analyzer", dir));
+            assertThat(logged).as("the question itself is on the person's screen: no notice comes up behind it").isEmpty();
+
             assertThat(ServerTrust.refuses("rust-analyzer", dir)).isTrue();
             assertThat(ServerTrust.refuses("rust-analyzer", dir)).isTrue();
             assertThat(logged).singleElement().asString().contains("rust-analyzer was not started")
