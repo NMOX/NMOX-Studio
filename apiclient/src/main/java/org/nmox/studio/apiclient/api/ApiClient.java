@@ -73,8 +73,13 @@ public final class ApiClient {
         if (request.sendsFile) {
             return bodyMethod(method);
         }
-        String body = Variables.resolve(request.body, vars);
-        return bodyMethod(method) && body != null && !body.isBlank();
+        return bodyMethod(method) && !text(request, vars).isBlank();
+    }
+
+    /** The text body as it goes on the wire, "" when the body is something else. */
+    static String text(Request request, Map<String, String> vars) {
+        return !request.sendsText() ? "" : request.bodyEncoded ? Variables.resolveEncoded(request.body, vars, ApiClient::enc)
+                : Variables.resolve(request.body, vars);
     }
 
     /**
@@ -95,7 +100,7 @@ public final class ApiClient {
                 .timeout(FormBody.files(request, method).isEmpty() ? Duration.ofSeconds(30) : UPLOAD);
 
         boolean bodyMethod = bodyMethod(method);
-        String body = request.sendsText() ? Variables.resolve(request.body, vars) : "";
+        String body = text(request, vars);
         boolean whole = request.sendsBodyFile() && bodyMethod;
         String boundary = request.sendsForm && hasBody(request, vars, method) ? FormBody.boundary() : null;
         if (boundary != null) {
@@ -186,7 +191,7 @@ public final class ApiClient {
         return url + (url.contains("?") ? "&" : "?") + query;
     }
 
-    private static String enc(String s) {
+    static String enc(String s) {
         return java.net.URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
 
@@ -645,7 +650,8 @@ public final class ApiClient {
         if (there.equals(here)) {
             return Stop.NONE;
         }
-        if (body && (request.sendsBodyFile()
+        if (body && (request.sendsSignIn() // a yes named the address the code goes to, port and all
+                || request.sendsBodyFile()
                 || request.sendsForm && request.form.stream().anyMatch(p -> FormBody.sent(p) && p.file))) {
             return Stop.BODY; // a file was agreed to for one origin, port and all (FormFiles): not even an upgrade takes it on
         }
@@ -705,6 +711,9 @@ public final class ApiClient {
         Credential credential = credential(request, vars);
         if (credential != Credential.PRESENT) {
             return new Outcome(ApiResponse.failure(0, "not sent: credential " + credential));
+        }
+        if (request.sendsSignIn() && !request.bodyEncoded) {
+            return new Outcome(ApiResponse.failure(0, "not sent: a sign-in that was not made into a request"));
         }
         long start = System.nanoTime();
         int hops = 0;

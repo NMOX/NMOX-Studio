@@ -25,9 +25,9 @@ import org.nmox.studio.apiclient.model.ApiModel.Pair;
  * feeding the same pipeline so the two front doors cannot drift.
  * Honest limits, refused or noted rather than guessed: Swagger 2.0
  * (convert to OpenAPI 3), schema-only request bodies (imported as
- * {@code {}} with a note), and security schemes (noted — a spec never
- * carries the actual token, so the Auth field is left for the user's
- * own secret).
+ * {@code {}} with a note), and security schemes other than OAuth 2 (noted — a
+ * spec never carries the actual token, so the Auth field is left for the
+ * user's own secret). An OAuth 2 scheme becomes a request that signs in.
  */
 @org.openide.util.NbBundle.Messages({
     "OpenApiCodec_multipleServers=Document lists {0,number,0} servers — imported the first as '{{'baseUrl'}}'.",
@@ -42,7 +42,8 @@ public final class OpenApiCodec {
 
     /** The parsed collection, its variables, and what the import skipped. */
     public record Imported(String title, List<ApiModel.Request> requests,
-                           Map<String, String> variables, List<String> notes) {
+                           Map<String, String> variables, java.util.Set<String> secrets,
+                           List<String> notes) {
 
         /** Names, never values: one shape for every importer's result. */
         @Override
@@ -109,6 +110,9 @@ public final class OpenApiCodec {
                 : "OpenAPI import";
 
         List<ApiModel.Request> requests = new ArrayList<>();
+        JSONObject schemes = doc.optJSONObject("components") == null ? null
+                : doc.getJSONObject("components").optJSONObject("securitySchemes");
+        Map<String, Needs> needs = new LinkedHashMap<>();
         JSONObject paths = doc.optJSONObject("paths");
         if (paths != null) {
             for (String path : paths.keySet()) {
@@ -119,7 +123,9 @@ public final class OpenApiCodec {
                 for (String method : METHODS) {
                     JSONObject op = item.optJSONObject(method);
                     if (op != null) {
-                        requests.add(request(path, method, op, item, notes));
+                        ApiModel.Request r = request(path, method, op, item, notes);
+                        requests.add(r);
+                        signsIn(op.optJSONArray("security", doc.optJSONArray("security")), schemes, r, needs);
                     }
                 }
             }
@@ -127,11 +133,72 @@ public final class OpenApiCodec {
         if (requests.isEmpty()) {
             throw new IllegalArgumentException("The document declares no operations.");
         }
-        if (doc.has("security") || doc.optJSONObject("components") != null
-                && doc.getJSONObject("components").has("securitySchemes")) {
+        java.util.Set<String> secrets = new java.util.LinkedHashSet<>();
+        ImportedSignIns signIns = new ImportedSignIns(variables, secrets, notes);
+        needs.forEach((scheme, n) -> {
+            ImportedSignIns.Written written = written(schemes.getJSONObject(scheme), n.scopes(), variables);
+            n.requests().forEach(r -> signIns.use(r, written));
+        });
+        signIns.addTo(requests);
+        if (doc.has("security") && schemes == null
+                || schemes != null && !needs.keySet().containsAll(schemes.keySet())) {
             notes.add(Bundle.OpenApiCodec_securitySchemes());
         }
-        return new Imported(title, requests, variables, notes);
+        return new Imported(title, requests, variables, secrets, notes);
+    }
+
+    /** The requests that need one scheme's token, and the scopes they need it for. */
+    private record Needs(List<ApiModel.Request> requests, java.util.Set<String> scopes) {
+    }
+
+    /** The first requirement that one OAuth 2 token meets: a document lists its requirements as alternatives. */
+    private static void signsIn(JSONArray security, JSONObject schemes, ApiModel.Request r, Map<String, Needs> needs) {
+        for (int i = 0; security != null && schemes != null && i < security.length(); i++) {
+            JSONObject requirement = security.optJSONObject(i);
+            if (requirement == null || requirement.length() != 1) {
+                continue; // {} asks for nothing, and two names ask for both
+            }
+            String name = requirement.keys().next();
+            if (flow(schemes.optJSONObject(name)) == null) {
+                continue;
+            }
+            Needs n = needs.computeIfAbsent(name, k -> new Needs(new ArrayList<>(), new java.util.LinkedHashSet<>()));
+            n.requests().add(r);
+            JSONArray scopes = requirement.optJSONArray(name);
+            for (int s = 0; scopes != null && s < scopes.length(); s++) {
+                n.scopes().add(scopes.optString(s));
+            }
+            return;
+        }
+    }
+
+    /** The name of the flow to use of an OAuth 2 scheme, or null: a person's before the app's own. */
+    private static String flow(JSONObject scheme) {
+        JSONObject flows = scheme == null || !"oauth2".equals(scheme.optString("type")) ? null : scheme.optJSONObject("flows");
+        for (String name : new String[]{"authorizationCode", "clientCredentials"}) {
+            if (flows != null && flows.optJSONObject(name) != null) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    private static ImportedSignIns.Written written(JSONObject scheme, java.util.Set<String> scopes,
+            Map<String, String> variables) {
+        String name = flow(scheme);
+        JSONObject flow = scheme.getJSONObject("flows").getJSONObject(name);
+        boolean person = name.equals("authorizationCode");
+        variables.putIfAbsent("client_id", "");
+        if (!person) {
+            variables.putIfAbsent("client_secret", "");
+        }
+        return new ImportedSignIns.Written(person, address(flow.optString("authorizationUrl", "")),
+                address(flow.optString("tokenUrl", "")), "{{client_id}}", person ? "" : "{{client_secret}}",
+                String.join(" ", scopes), "", false);
+    }
+
+    private static String address(String url) {
+        return url.startsWith("/") ? "{{baseUrl}}" + url : url;
     }
 
     /** Types whose body is a file and never a text somebody types. */

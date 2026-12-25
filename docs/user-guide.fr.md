@@ -292,6 +292,8 @@ Collections, requêtes, environnements à `{{variables}}` et tests, enregistrés
 
 **Exécuter la collection** envoie dans l’ordre toutes les requêtes d’une collection et montre ce que chacune a donné. Dans l’onglet « Corps », « Formulaire » envoie des textes et des fichiers (`multipart/form-data`), et « Fichier » envoie un seul fichier comme corps entier ; avant qu’un fichier parte pour la première fois vers un serveur, une question nomme les deux. Dans l’onglet « Conserver », une requête prend une valeur dans sa réponse, comme le jeton d’une connexion, et les suivantes l’utilisent sous le nom `{{name}}` ; les cookies circulent comme dans un navigateur. Tout cela ne vit qu’en mémoire, l’onglet « Session » en donne la liste, et une valeur conservée ne part pas vers un autre serveur sans une question.
 
+**Utiliser une connexion OAuth 2**, dans l’onglet « Auth », envoie le jeton que conserve la connexion de la collection, ou ajoute cette connexion pour que vous la remplissiez dans l’onglet « Corps ». Quand une personne se connecte, une question nomme d’abord la page et l’adresse qui recevra le code, puis le navigateur s’ouvre. Le secret client est une variable secrète de votre trousseau, et le jeton ne vit qu’en mémoire. Quand il expire, renvoyez la connexion.
+
 ### Studio de bases de données (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB et CouchDB, pilotes inclus et mots de passe uniquement dans le trousseau. La console connaît le moteur, chaque instruction a sa propre grille de résultats, et les lignes s’éditent dans la grille même lorsqu’il y a une clé primaire — avec un aperçu des UPDATE exactes avant de les appliquer, et une raison honnête quand quelque chose est en lecture seule. Export en CSV ou JSON, formules neutralisées.

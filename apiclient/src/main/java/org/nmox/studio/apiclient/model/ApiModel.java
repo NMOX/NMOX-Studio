@@ -83,6 +83,11 @@ public final class ApiModel {
             k.enabled = enabled;
             return k;
         }
+
+        /** True for a row that says this and is switched on: one nobody has changed since it was made. */
+        public boolean says(String name, String from) {
+            return enabled && !header && name.equals(this.name) && from.equals(this.from);
+        }
     }
 
     /**
@@ -126,6 +131,40 @@ public final class ApiModel {
         }
     }
 
+    /**
+     * How a request asks for an OAuth 2 token: what the Body tab has when it
+     * says OAuth 2. The request's own URL is the address that gives the
+     * token, and what goes there is made of these ({@code api.OAuth}). The
+     * token is kept from the answer by a Keep row, like any other.
+     */
+    public static final class SignIn {
+
+        /** True: a person signs in in the browser. False: the app asks with its own ID and secret. */
+        public boolean browser = true;
+        /** The page the browser opens; for a person only. */
+        public String address = "";
+        public String clientId = "";
+        /**
+         * The NAME of the variable that holds the client secret, or "". A
+         * name and not a value, so the file has nowhere to put a secret.
+         */
+        public String secretVariable = "";
+        public String scope = "";
+        /** Where on this machine the browser brings the answer, or "" for any free port. */
+        public String redirect = "";
+
+        public SignIn copy() {
+            SignIn s = new SignIn();
+            s.browser = browser;
+            s.address = address;
+            s.clientId = clientId;
+            s.secretVariable = secretVariable;
+            s.scope = scope;
+            s.redirect = redirect;
+            return s;
+        }
+    }
+
     /** A saved request: everything needed to fire it and judge the result. */
     public static final class Request {
 
@@ -151,6 +190,18 @@ public final class ApiModel {
         public Part bodyFile = new Part("", "", true);
         /** The Body tab's File choice. A form wins over it: a merge can leave both set. */
         public boolean sendsFile;
+        /** What the Body tab's OAuth 2 choice holds. */
+        public SignIn signIn = new SignIn();
+        /** The Body tab's OAuth 2 choice. A form and a file win over it: a merge can leave more than one set. */
+        public boolean signsIn;
+        /**
+         * In-memory only: {@link #body} was made from {@link #signIn} for one
+         * send or one copy ({@code api.OAuth.asSent}), and what its variables
+         * stand for is percent-encoded as it is filled in.
+         */
+        public boolean bodyEncoded;
+        /** In-memory only, beside {@link #bodyEncoded}: the headers somebody wrote, before the made body's own. */
+        public List<Pair> headersWritten;
         public AuthType authType = AuthType.NONE;
         /** In-memory only — the real secret lives in the OS keychain via
          *  {@code ApiSecrets}, keyed by {@link #id}. Never written to disk. */
@@ -166,9 +217,14 @@ public final class ApiModel {
         public final List<Assertion> tests = new ArrayList<>();
         public final List<Keep> keeps = new ArrayList<>();
 
-        /** True when the body is {@link #body}, and neither the form nor a file. */
+        /** True when the body is {@link #body}, and neither the form nor a file nor a sign-in still to be made into one. */
         public boolean sendsText() {
-            return !sendsForm && !sendsFile;
+            return !sendsForm && !sendsFile && (!signsIn || bodyEncoded);
+        }
+
+        /** True when the body is a request for an OAuth 2 token. */
+        public boolean sendsSignIn() {
+            return signsIn && !sendsForm && !sendsFile;
         }
 
         /** True when the body is the one file, whether or not one is chosen. */
@@ -205,6 +261,10 @@ public final class ApiModel {
             copy.sendsForm = src.sendsForm;
             copy.bodyFile = src.bodyFile.copy();
             copy.sendsFile = src.sendsFile;
+            copy.signIn = src.signIn.copy();
+            copy.signsIn = src.signsIn;
+            copy.bodyEncoded = src.bodyEncoded;
+            copy.headersWritten = src.headersWritten;
             copy.authType = src.authType;
             copy.foreignAuthType = src.foreignAuthType;
             copy.authToken = src.authToken;

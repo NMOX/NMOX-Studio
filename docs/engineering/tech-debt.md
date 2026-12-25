@@ -20,6 +20,31 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.22.0 (2026-12-25)
+
+### 154. What an OAuth 2 sign-in in API Studio does not do
+
+- A token that runs out is not renewed. A refresh token in the answer is
+  not kept, and an API's 401 is shown as the 401 it is, with no hint that
+  the sign-in should be sent again.
+- Two grants only: a person in the browser, with a code and PKCE, and the
+  app with its own ID and secret. No device code, no password grant, no
+  implicit grant, no client certificate and no signed client assertion.
+- The answer's `iss` (RFC 9207) is not checked. What a mixed-up server
+  could gain is bounded by the question, which names both addresses.
+- No discovery: the two addresses are typed in or come with an import. An
+  audience, a resource and Postman's extra parameters are not sent, and the
+  import report names them. One more for the browser can stand in the
+  sign-in page's address (`?audience=…`); one for the token cannot be said.
+- Walked against a server written for the walk, which checks PKCE. **No
+  real identity provider was signed in to.**
+- The one independent review found four blockers, six things to fix and
+  eight small ones, and all were fixed. The blockers: a user name in the
+  token address hid the host from the question, long texts were cut there,
+  a kept value could move the token's path after the yes, and Explain held
+  back the kept token but not the refresh token beside it. Its probes are
+  `OAuthReviewTest` and `SignInReviewTest`.
+
 ## Open — added by 3.20.0 (2026-12-25)
 
 ### 153. What a session in API Studio does not do
@@ -441,10 +466,10 @@ it did not run. The ranked product reading of the same list is
   preferences, which no uninstaller removes. Said in `INSTALL.md`; not
   changed.
 
-**API Studio, against what a Postman collection can hold.** No
-OAuth 2. (Secret variables came in 3.17.0, forms and Run Collection in
-3.19.0, cookies and kept values in 3.20.0, a whole file as a body in
-3.21.0: ledgers 152 and 153.) The Insomnia,
+**API Studio, against what a Postman collection can hold.** (Secret
+variables came in 3.17.0, forms and Run Collection in 3.19.0, cookies and
+kept values in 3.20.0, a whole file as a body in 3.21.0, OAuth 2 in
+3.22.0: ledgers 152 to 154.) The Insomnia,
 HAR, `.http` and curl importers still cut request names at 48
 characters. The fixtures are hand-written; **no real Postman export was
 imported.**

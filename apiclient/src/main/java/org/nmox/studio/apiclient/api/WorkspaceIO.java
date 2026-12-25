@@ -16,6 +16,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Environment;
 import org.nmox.studio.apiclient.model.ApiModel.Pair;
 import org.nmox.studio.apiclient.model.ApiModel.Part;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
+import org.nmox.studio.apiclient.model.ApiModel.SignIn;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
 import org.nmox.studio.apiclient.model.SendHistory;
 import org.nmox.studio.core.util.AtomicFiles;
@@ -49,7 +50,10 @@ public final class WorkspaceIO {
      * everyone who shares the file — a teammate's request descriptions and
      * retry counts, gone on a Send.
      */
-    public static final int FORMAT_VERSION = 5;
+    public static final int FORMAT_VERSION = 6;
+
+    /** What a workspace with a request whose body is one file, and none that signs in, is written as. */
+    static final int FILES_VERSION = 5;
 
     /** What a workspace with a request that keeps a value, and none whose body is a file, is written as. */
     static final int KEEPS_VERSION = 4;
@@ -69,15 +73,19 @@ public final class WorkspaceIO {
      * it read-only. A file without one stays byte for byte what it was, so
      * a team does not have to upgrade together for a feature it is not
      * using. Version 3 added a request's form, version 4 the values a
-     * request keeps and version 5 a body that is one file, and a file with
-     * one says so for the same reason.
+     * request keeps, version 5 a body that is one file and version 6 a
+     * request for an OAuth 2 token, and a file with one says so for the
+     * same reason.
      */
     public static final int PLAIN_VERSION = 1;
 
     /** The version this workspace must be written as: the lowest that loses nothing. */
     static int versionFor(Workspace w) {
-        if (anyRequest(w, r -> r.sendsFile || !blank(r.bodyFile.value))) {
+        if (anyRequest(w, r -> r.signsIn || signInJson(r.signIn) != null)) {
             return FORMAT_VERSION;
+        }
+        if (anyRequest(w, r -> r.sendsFile || !blank(r.bodyFile.value))) {
+            return FILES_VERSION;
         }
         if (anyRequest(w, r -> !r.keeps.isEmpty())) {
             return KEEPS_VERSION;
@@ -235,6 +243,7 @@ public final class WorkspaceIO {
             hj.put("body", e.body);
             putForm(hj, e.form, e.sendsForm);
             putFile(hj, e.bodyFile, e.sendsFile);
+            putSignIn(hj, e.signIn, e.signsIn);
             hj.put("authType", e.authType.name());
             hj.put("params", pairsJson(e.params));
             hj.put("headers", pairsJson(e.headers));
@@ -262,6 +271,7 @@ public final class WorkspaceIO {
         rj.put("body", r.body);
         putForm(rj, r.form, r.sendsForm);
         putFile(rj, r.bodyFile, r.sendsFile);
+        putSignIn(rj, r.signIn, r.signsIn);
         rj.put("authType", r.authType.name());
         // authToken is DELIBERATELY not serialized (v1.97.0): the secret
         // lives in the OS keychain via ApiSecrets, keyed by r.id. The
@@ -307,6 +317,40 @@ public final class WorkspaceIO {
         if (sendsFile || !blank(file.value)) {
             into.put("bodyFile", file.value == null ? "" : file.value).put("sendsFile", sendsFile);
         }
+    }
+
+    /** The fields of a sign-in that say something, or null when none does. */
+    private static JSONObject signInJson(SignIn s) {
+        JSONObject out = new JSONObject();
+        String[][] fields = {{"address", s.address}, {"clientId", s.clientId}, {"secretVariable", s.secretVariable},
+            {"scope", s.scope}, {"redirect", s.redirect}};
+        for (String[] f : fields) {
+            if (!blank(f[1])) {
+                out.put(f[0], f[1]);
+            }
+        }
+        return out.isEmpty() ? null : out.put("browser", s.browser);
+    }
+
+    private static void putSignIn(JSONObject into, SignIn s, boolean signsIn) {
+        JSONObject fields = signInJson(s);
+        if (signsIn || fields != null) {
+            into.put("signIn", fields == null ? new JSONObject().put("browser", s.browser) : fields).put("signsIn", signsIn);
+        }
+    }
+
+    private static SignIn readSignIn(JSONObject from) {
+        SignIn s = new SignIn();
+        JSONObject f = from.optJSONObject("signIn");
+        if (f != null) {
+            s.browser = f.optBoolean("browser", true);
+            s.address = f.optString("address", "");
+            s.clientId = f.optString("clientId", "");
+            s.secretVariable = f.optString("secretVariable", "");
+            s.scope = f.optString("scope", "");
+            s.redirect = f.optString("redirect", "");
+        }
+        return s;
     }
 
     /** What is not a row of a form is skipped: a merge or a hand can leave the field in any shape. */
@@ -461,6 +505,8 @@ public final class WorkspaceIO {
             e.sendsForm = readForm(hj, e.form);
             e.bodyFile.value = hj.optString("bodyFile", "");
             e.sendsFile = hj.optBoolean("sendsFile", false);
+            e.signIn = readSignIn(hj);
+            e.signsIn = hj.optBoolean("signsIn", false);
             try {
                 e.authType = AuthType.valueOf(hj.optString("authType", "NONE"));
             } catch (IllegalArgumentException ex) {
@@ -540,6 +586,8 @@ public final class WorkspaceIO {
         r.sendsForm = readForm(rj, r.form);
         r.bodyFile.value = rj.optString("bodyFile", "");
         r.sendsFile = rj.optBoolean("sendsFile", false);
+        r.signIn = readSignIn(rj);
+        r.signsIn = rj.optBoolean("signsIn", false);
         String authType = rj.optString("authType", "NONE");
         try {
             r.authType = AuthType.valueOf(authType);

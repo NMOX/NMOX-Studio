@@ -229,6 +229,15 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_starterCollection=My API",
     "ApiClientTopComponent_starterRequest=Health check",
     "ApiClientTopComponent_starterEnvironment=Local",
+    "ApiClientTopComponent_signIn=Use an OAuth 2 Sign-In",
+    "ApiClientTopComponent_signInTip=Send the token this collection's sign-in keeps. Without one, adds the request that signs in",
+    "ApiClientTopComponent_signInItself=This request is the sign-in itself. Select one that needs its token",
+    "ApiClientTopComponent_signInHasAuth=Empty the field on this tab and set Type to NONE first: this request has a credential already",
+    "# {0} - a request''s name",
+    "ApiClientTopComponent_signInAdded=Fill in these fields and the address beside Send. \"{0}\" will send the token",
+    "# {0} - a request''s name",
+    "# {1} - the name of the request that signs in",
+    "ApiClientTopComponent_signInUsed=\"{0}\" now sends the token that \"{1}\" gets",
     "ApiClientTopComponent_keychainNote=<html><small>Stored in the OS keychain, never in .nmoxapi.json. {{vars}} still resolve at send time.</small></html>",
     "ApiClientTopComponent_explainTooltip=Ask KVASIR what this response means (sends a redacted summary — you confirm first)",
     "ApiClientTopComponent_findLabel=Find:",
@@ -424,6 +433,8 @@ public final class ApiClientTopComponent extends TopComponent {
     private String asking = "";
     /** EDT. A single send is out, or its answer is still on its way to the window. */
     private boolean sending;
+    /** EDT. What is on its way, or was last, is a sign-in in the browser. */
+    private boolean signsInNow;
     private final RunPanel runPanel = new RunPanel(OK_GREEN, FAIL_RED, this::showInTree);
     private final JTabbedPane responseTabs = new JTabbedPane();
     /**
@@ -521,7 +532,8 @@ public final class ApiClientTopComponent extends TopComponent {
     private final JTable paramsTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTable headersTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTextArea bodyArea = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
-    private final FormPanel formPanel = new FormPanel(new JScrollPane(bodyArea), this::boundDir, this::touch);
+    private final FormPanel formPanel = new FormPanel(new JScrollPane(bodyArea), this::boundDir,
+            () -> List.copyOf(secretNames(workspace.active())), this::touch, this::bindRequest);
     private final JComboBox<AuthType> authCombo = new JComboBox<>(AuthType.values());
     // A JPasswordField, not a plaintext JTextField (v1.97.0): the token
     // is a secret, so it neither echoes on screen nor is written to the
@@ -824,7 +836,8 @@ public final class ApiClientTopComponent extends TopComponent {
         String base = curl
                 ? (withSecret ? Bundle.ApiClientTopComponent_curlCopiedWithSecret() : Bundle.ApiClientTopComponent_curlCopied())
                 : (withSecret ? Bundle.ApiClientTopComponent_fetchCopiedWithSecret() : Bundle.ApiClientTopComponent_fetchCopied());
-        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.mentioned(target, secrets);
+        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.mentioned(target,
+                org.nmox.studio.apiclient.api.OAuth.leftAsWritten(target, secrets));
         return left.isEmpty() ? base : base + " " + Bundle.ApiClientTopComponent_secretsLeftAsWritten(
                 org.nmox.studio.apiclient.api.SecretVariables.braced(left));
     }
@@ -1161,7 +1174,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 return;
             }
             java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.title(), got.requests(),
-                    got.variables(), got.notes(), false));
+                    got.variables(), got.secrets(), got.notes(), false));
         });
     }
 
@@ -1638,7 +1651,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 return;
             }
             java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.name(), got.requests(),
-                    got.variables(), got.notes(), false));
+                    got.variables(), got.secrets(), got.notes(), false));
         });
     }
 
@@ -2061,6 +2074,14 @@ public final class ApiClientTopComponent extends TopComponent {
         tokenNote.setVisible(false);
         panel.add(tokenNote);
         panel.add(new JLabel(Bundle.ApiClientTopComponent_keychainNote()));
+        panel.add(new JLabel(" "));
+        JButton signIn = new JButton(Bundle.ApiClientTopComponent_signIn());
+        signIn.setToolTipText(Bundle.ApiClientTopComponent_signInTip());
+        signIn.addActionListener(e -> useSignIn());
+        panel.add(signIn);
+        for (java.awt.Component c : panel.getComponents()) {
+            ((javax.swing.JComponent) c).setAlignmentX(0f); // one edge, the side reading starts from
+        }
         return panel;
     }
 
@@ -2307,6 +2328,13 @@ public final class ApiClientTopComponent extends TopComponent {
             }
 
             @Override
+            public void waiting(String what) {
+                if (sending && java.util.Objects.equals(from, boundDir())) {
+                    verdict(what, Color.GRAY);
+                }
+            }
+
+            @Override
             public void answered(Answer a) {
                 if (!stillHere(a.sent().name)) {
                     return;
@@ -2348,6 +2376,9 @@ public final class ApiClientTopComponent extends TopComponent {
         void refused(String why, boolean byThePerson);
 
         void answered(Answer answer);
+
+        /** Not sent yet, and why: somebody is signing in in the browser. */
+        void waiting(String what);
 
         /** The send itself failed, in a way it does not know. */
         void broke(Request sent, String message);
@@ -2403,6 +2434,13 @@ public final class ApiClientTopComponent extends TopComponent {
                         mine.stop();
                     }
                 });
+            }
+
+            @Override
+            public void waiting(String what) {
+                if (run == mine) {
+                    verdict(what, Color.GRAY);
+                }
             }
 
             @Override
@@ -2476,6 +2514,21 @@ public final class ApiClientTopComponent extends TopComponent {
         }
     }
 
+    /**
+     * EDT. The window that asked is closed, or shows another project: nobody
+     * is waiting for this sign-in here, so its answer is not listened for
+     * any more and no code is sent.
+     */
+    private void leaveSignIn() {
+        if (signsInNow && inFlight != null && !inFlight.isFinished() && inFlight.cancel()) {
+            // it had not begun, and says nothing itself
+            inFlight = null;
+            sending = false;
+            sendButton.setText(Bundle.ApiClientTopComponent_send());
+            verdict(Bundle.ApiClientTopComponent_cancelled(), Color.GRAY);
+        }
+    }
+
     /** EDT. Goes to a request, if the workspace still has it. */
     void showInTree(Request request) {
         DefaultMutableTreeNode node = findNode(request);
@@ -2512,7 +2565,11 @@ public final class ApiClientTopComponent extends TopComponent {
         // about, resolves and dials this copy and nothing else: it used to
         // hold the model's own object, which the EDT goes on editing, so
         // the URL asked about and the URL dialled were two reads of it.
-        Request request = Request.snapshot(live);
+        // A sign-in is written out here as the form it is, so every question
+        // and rule below reads what will go out.
+        Request request = org.nmox.studio.apiclient.api.OAuth.asSent(Request.snapshot(live));
+        java.util.Set<org.nmox.studio.apiclient.api.OAuth.Ask> agreedSignIns = session.signIns();
+        signsInNow = org.nmox.studio.apiclient.api.OAuth.opensBrowser(request);
         // the file's request ids: what says whether this folder still holds
         // the project this machine knew here (SecretLedger.takenOver)
         java.util.List<String> fileIds = requestIds(workspace);
@@ -2637,6 +2694,10 @@ public final class ApiClientTopComponent extends TopComponent {
                     known.addAll(have.keySet());
                     refused = KeptValues.notYet(request, keepers, known);
                 }
+                org.nmox.studio.apiclient.api.OAuth.Checked signIn = refused != null ? null : signInCheck(snapshot, request);
+                if (signIn != null) {
+                    refused = signIn.refusal();
+                }
                 if (refused == null) {
                     refused = keptMisplaced(snapshot, request, used);
                 }
@@ -2716,6 +2777,22 @@ public final class ApiClientTopComponent extends TopComponent {
                     // last of all: everything else that could stop this send has been settled
                     refused = fileRefusal(files.files(), snapshot, request, saidNo);
                 }
+                if (refused == null && signIn != null && signIn.ask() != null) {
+                    // nothing can stop this send now but the person
+                    refused = signInRefusal(signIn.ask(), agreedSignIns, saidNo);
+                    if (refused == null) {
+                        SwingUtilities.invokeLater(() -> landing.waiting(org.nmox.studio.apiclient.api.OAuth.waiting()));
+                        org.nmox.studio.apiclient.api.OAuth.Brought brought =
+                                org.nmox.studio.apiclient.api.OAuth.signIn(signIn.ask(), systemBrowser);
+                        refused = brought == null ? Bundle.ApiClientTopComponent_cancelled() : brought.refusal();
+                        if (refused == null) {
+                            Map<String, KeptValues.One> all = new java.util.LinkedHashMap<>(used);
+                            all.putAll(brought.values());
+                            resolved = resolved.with(all);
+                            redaction = resolved.redaction(request);
+                        }
+                    }
+                }
                 String refusal = refused;
                 if (refusal != null) {
                     // 3.4: a teammate's clone has none of this person's
@@ -2735,9 +2812,13 @@ public final class ApiClientTopComponent extends TopComponent {
                 List<TestRunner.Result> results = new java.util.ArrayList<>(TestRunner.run(request, response));
                 results.addAll(kept.take(request, response, outcome.origin(), environmentId, snapshot.secrets()));
                 // a login's own answer has the token in it: Explain holds it back like any other
-                redaction = resolved.redaction(request, outcome.cookies(),
-                        response.status() >= 400 ? Map.of()
-                                : KeptValues.credentials(kept.of(environmentId), request));
+                // and so are the ones beside it that no Keep row names, a refresh token for one
+                Map<String, String> given = new java.util.LinkedHashMap<>(response.status() >= 400 ? Map.of()
+                        : KeptValues.credentials(kept.of(environmentId), request));
+                if (request.sendsSignIn() || !given.isEmpty()) {
+                    org.nmox.studio.apiclient.api.OAuth.credentials(response.body()).forEach(given::putIfAbsent);
+                }
+                redaction = resolved.redaction(request, outcome.cookies(), given);
                 // the pretty re-parse belongs HERE: on the EDT it froze
                 // the paint thread for megabyte bodies (ledger 52a)
                 String display = response.reached()
@@ -2904,6 +2985,53 @@ public final class ApiClientTopComponent extends TopComponent {
     volatile java.util.function.Function<KeptValues.Ask, SecretHosts.Answer> keptQuestion =
             ask -> showQuestion(KeptValues.title(ask), ofTheRun(KeptValues.question(ask)));
 
+    /** EDT: puts the question about a sign-in; a field so a headless test can answer it. */
+    volatile java.util.function.Function<org.nmox.studio.apiclient.api.OAuth.Ask, SecretHosts.Answer> signInQuestion =
+            ask -> showQuestion(org.nmox.studio.apiclient.api.OAuth.title(ask),
+                    ofTheRun(org.nmox.studio.apiclient.api.OAuth.question(ask)), org.nmox.studio.apiclient.api.OAuth.open());
+
+    /** Send worker: opens an address in the person's own browser, false when there is none; a field for a test's. */
+    volatile java.util.function.Predicate<String> systemBrowser = ApiClientTopComponent::browse;
+
+    private static boolean browse(String url) {
+        try {
+            if (java.awt.Desktop.isDesktopSupported()
+                    && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+                return true;
+            }
+        } catch (java.io.IOException | RuntimeException none) {
+            java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName()).log(
+                    java.util.logging.Level.INFO, "no browser opened: {0}", none.getClass().getName());
+        }
+        return false;
+    }
+
+    /** Send worker. What stands in the way of a sign-in before anybody is asked, or null for a request that is not one. */
+    private static org.nmox.studio.apiclient.api.OAuth.Checked signInCheck(
+            org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot, Request request) {
+        java.util.Set<String> known = new java.util.HashSet<>(snapshot.plain().keySet());
+        known.addAll(snapshot.secrets());
+        known.addAll(snapshot.kept());
+        return org.nmox.studio.apiclient.api.OAuth.check(request, snapshot.plain(), known,
+                ApiClient.resolvedUrl(request, SecretHosts.standIns(snapshot)));
+    }
+
+    /** Send worker. Why no browser is opened, or null: this very sign-in was agreed to, now or since the project was opened. */
+    private String signInRefusal(org.nmox.studio.apiclient.api.OAuth.Ask ask,
+            java.util.Set<org.nmox.studio.apiclient.api.OAuth.Ask> agreed, boolean[] saidNo) {
+        if (agreed.contains(ask)) {
+            return null;
+        }
+        SecretHosts.Answer answer = askAndWait(() -> signInQuestion.apply(ask));
+        if (answer != SecretHosts.Answer.SEND) {
+            saidNo[0] = answer == SecretHosts.Answer.DONT;
+            return saidNo[0] ? org.nmox.studio.apiclient.api.OAuth.declined(ask) : org.nmox.studio.apiclient.api.OAuth.nobody();
+        }
+        agreed.add(ask);
+        return null;
+    }
+
     /** Why a value kept from an answer may not stand where the request has it, or null. */
     private static String keptMisplaced(org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot,
             Request request, Map<String, KeptValues.One> used) {
@@ -3008,10 +3136,13 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     private static SecretHosts.Answer showQuestion(String title, String text) {
+        return showQuestion(title, text, Bundle.ApiClientTopComponent_secretHostSend());
+    }
+
+    private static SecretHosts.Answer showQuestion(String title, String text, String send) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             return SecretHosts.Answer.NOBODY;
         }
-        String send = Bundle.ApiClientTopComponent_secretHostSend();
         String dont = Bundle.ApiClientTopComponent_secretHostDont();
         javax.swing.JScrollPane question = questionPane(text, title); // PlainDialogs text in it
         NotifyDescriptor d = new NotifyDescriptor(
@@ -3653,6 +3784,65 @@ public final class ApiClientTopComponent extends TopComponent {
         touch();
     }
 
+    /**
+     * EDT. Has the current request use the token of its collection's sign-in,
+     * and makes that request when there is none: first in the collection,
+     * where Run Collection comes to it first, and shown, because its fields
+     * are what is needed next.
+     */
+    void useSignIn() {
+        Request r = current;
+        Collection c = r == null ? null : workspace.collections.stream().filter(x -> x.requests.contains(r))
+                .findFirst().orElse(null);
+        if (c == null) {
+            status(Bundle.ApiClientTopComponent_selectRequestFirst());
+            return;
+        }
+        Request signIn = c.requests.stream().filter(x -> org.nmox.studio.apiclient.api.OAuth.keeps(x) != null)
+                .findFirst().orElse(null);
+        if (signIn == r) {
+            status(Bundle.ApiClientTopComponent_signInItself());
+            return;
+        }
+        boolean fresh = signIn == null;
+        if (fresh) {
+            signIn = org.nmox.studio.apiclient.api.OAuth.request("",
+                    new org.nmox.studio.apiclient.model.ApiModel.SignIn(), freeToken());
+        }
+        String token = "{{" + org.nmox.studio.apiclient.api.OAuth.keeps(signIn) + "}}";
+        boolean has = r.authType != AuthType.NONE && !(r.authType == AuthType.BEARER && token.equals(r.authToken))
+                || !blank(r.authToken) && !token.equals(r.authToken) || notGiven(r, boundDir());
+        if (has) {
+            // a credential somebody typed is not written over, whatever Type says now: it may be the only copy
+            status(Bundle.ApiClientTopComponent_signInHasAuth());
+            return;
+        }
+        authCombo.setSelectedItem(AuthType.BEARER);
+        authField.setText(token); // as if typed: the same road to the keychain
+        if (fresh) {
+            c.requests.add(0, signIn);
+            rebuildTree();
+            current = signIn;
+            restoreSelection();
+            if (formPanel.getParent() instanceof JTabbedPane tabs) {
+                tabs.setSelectedComponent(formPanel); // its fields are what is needed next
+            }
+            touch();
+        }
+        status(fresh ? Bundle.ApiClientTopComponent_signInAdded(r.name)
+                : Bundle.ApiClientTopComponent_signInUsed(r.name, signIn.name));
+    }
+
+    /** A name for a token that no request here keeps yet. */
+    private String freeToken() {
+        java.util.Set<String> taken = KeptValues.keepers(workspace).keySet();
+        String name = FormPanel.TOKEN;
+        for (int n = 2; taken.contains(name); n++) {
+            name = FormPanel.TOKEN + "_" + n;
+        }
+        return name;
+    }
+
     private void addRequest() {
         Collection c = selectedCollection();
         if (c == null) {
@@ -4171,7 +4361,9 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     private void applyWorkspace(Loaded loaded, File dir) {
         WorkspaceIO.LoadOutcome outcome = loaded.outcome();
-        session.aim(dir);
+        if (session.aim(dir)) {
+            leaveSignIn();
+        }
         workspaceReadOnly = outcome.readOnly();
         readOnlyText = workspaceReadOnly ? readOnlyText(outcome) : "";
         // a conflicted file's stand-in is EMPTY, never the starter: the
@@ -4729,6 +4921,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // detaches too, and resets the equality guard so a reopen
         // re-publishes even the same aim
         aimFollower.closed();
+        leaveSignIn();
         if (servingBridge != null) {
             servingBridge.detach();
         }

@@ -120,7 +120,8 @@ el `.nmoxapi.json` versionable solo conserva el nombre.
   también se convierte en una variable secreta. Una cabecera `Authorization`
   con cualquier otro esquema se queda como fila en `.nmoxapi.json`, y el
   informe de importación la nombra, para que decidas antes de versionar.
-- Rechazado, y dicho: OAuth 2.0 y todo tipo de autenticación salvo Bearer, Basic y API key;
+- OAuth 2 se convierte en una petición, la primera de la colección, que inicia sesión. Envíala una vez, y las peticiones que necesitan su token lo envían.
+- Rechazado, y dicho: todo tipo de autenticación salvo Bearer, Basic, API key y OAuth 2;
   cualquier script más allá de las comprobaciones predefinidas y los valores conservados. Los
   ejemplos de respuesta guardados y las descripciones no se importan, y
   el informe los cuenta.

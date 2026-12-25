@@ -207,6 +207,13 @@ class SecretNeverLeaksCensusTest {
                 + " from a secret variable never gets this far (refused before the send:"
                 + " SecretPlaceWindowTest.aSecretInAHeaderNameIsRefused), and the window shows it only after"
                 + " SecretRedaction.text"));
+        PROBES.put("Variables.resolveEncoded(String,Map,UnaryOperator)", Probe.excused(
+                "the resolver, for a body whose values are percent-encoded as they are filled in: its output holds"
+                + " what its map holds, like resolve"));
+        PROBES.put("ApiClient.text(Request,Map)", Probe.excused(
+                "the text body a send puts on the wire: read by build(), by the codecs with the PLAIN variables"
+                + " (probed above), and by SecretRedaction to know what to look for"));
+        PROBES.put("OAuth.keeps(Request)", Probe.excused("returns the NAME a sign-in keeps its token as"));
         PROBES.put("BaseUrlOffer.keyFor(Environment)", Probe.excused("returns a variable's NAME"));
         PROBES.put("BaseUrlOffer.shouldOffer(List,File,Workspace,Set)", Probe.excused(
                 "decides whether to offer a running server's URL: reads variable NAMES and plain base URLs,"
@@ -505,6 +512,9 @@ class SecretNeverLeaksCensusTest {
                 + M + "api/ImportMerge$Outcome;", VARIABLES, 3,
                 "an import's PLAIN variables into the plain map; the credential-named ones were routed to"
                 + " secretValues first and never reach this put");
+        row(WINDOW + "signInCheck(" + M + "api/SecretVariables$Snapshot;" + M + "model/ApiModel$Request;)"
+                + M + "api/OAuth$Checked;", "api/ApiClient.resolvedUrl", 1,
+                "the address a sign-in's code goes to, for the question: every secret in it is a stand-in letter");
         row("api/ImportMerge.disputed(" + ENVIRONMENT + "Ljava/util/Map;)Ljava/util/List;", VARIABLES, 1,
                 "compares an imported plain value with the one already there; returns the NAMES that differ");
         row("api/BaseUrlOffer.hasBaseUrl(" + ENVIRONMENT + ")Z", VARIABLES, 1, NAMES_ONLY);

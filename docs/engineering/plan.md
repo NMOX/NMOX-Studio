@@ -1,5 +1,18 @@
 # The Plan
 
+*Currency addendum 2026-12-25 (3.22.0). API Studio signs in with OAuth 2.
+What it taught the method:*
+
+1. *A question that is cut is a question about something else. The sign-in
+   dialog named both addresses and cut them at 300 characters, and the
+   review put a stranger's host at 301. What is too long to show is too
+   long to ask about.*
+2. *A value filled in after the yes was not in the yes. The address was
+   shown with a stand-in where a kept value would go; the next answer from
+   that server changed the path and nobody was asked again.*
+3. *An answer has more in it than what is kept. A redaction that knows only
+   the values somebody named lets the refresh token beside them through.*
+
 *Currency addendum 2026-12-25 (3.19.0). A collection runs whole, and a
 request can carry a file. What it taught the method:*
 

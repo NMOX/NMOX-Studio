@@ -292,6 +292,8 @@ Sammlungen, Anfragen, Umgebungen mit `{{Variablen}}` und Tests, gesichert in `.n
 
 **Sammlung ausführen** sendet alle Anfragen einer Sammlung der Reihe nach und zeigt, was aus jeder geworden ist. Im Tab „Body“ sendet „Formular“ Texte und Dateien (`multipart/form-data`), und „Datei“ sendet eine einzige Datei als ganzen Body; bevor eine Datei zum ersten Mal an einen Server geht, nennt eine Frage beide. Im Tab „Behalten“ nimmt eine Anfrage einen Wert aus ihrer Antwort, etwa das Token einer Anmeldung, und spätere Anfragen verwenden ihn als `{{name}}`; Cookies gehen mit wie in einem Browser. All das liegt nur im Arbeitsspeicher, der Tab „Sitzung“ listet es auf, und ein behaltener Wert geht nicht ohne Frage an einen anderen Server.
 
+**OAuth-2-Anmeldung verwenden** auf dem Tab „Auth“ sendet das Token, das die Anmeldung der Sammlung behält, oder fügt diese Anmeldung hinzu, damit Sie sie auf dem Tab „Body“ ausfüllen. Meldet sich eine Person an, nennt vorher eine Frage die Anmeldeseite und die Adresse, die den Code bekommt; dann öffnet sich der Browser. Das Client-Secret ist eine geheime Variable im Schlüsselbund, und das Token lebt nur im Arbeitsspeicher. Läuft es ab, senden Sie die Anmeldung noch einmal.
+
 ### Datenbank-Studio (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB und CouchDB, mit mitgelieferten Treibern und Kennwörtern allein im Schlüsselbund. Die Konsole kennt die Maschine, jede Anweisung hat ihr eigenes Ergebnisgitter, und Zeilen lassen sich im Gitter selbst bearbeiten, sofern ein Primärschlüssel da ist — mit einer Vorschau der genauen UPDATEs vor dem Anwenden und einem ehrlichen Grund, wenn etwas nur lesbar ist. Ausgabe als CSV oder JSON, Formeln entschärft.

@@ -292,6 +292,8 @@ Kolekcje, żądania, środowiska ze `{{zmiennymi}}` i testy, zapisywane w `.nmox
 
 **Uruchom kolekcję** wysyła po kolei wszystkie żądania kolekcji i pokazuje, czym skończyło się każde z nich. Na karcie „Treść” opcja „Formularz” wysyła teksty i pliki (`multipart/form-data`), a „Plik” wysyła jeden plik jako całą treść; zanim plik po raz pierwszy trafi na serwer, pytanie wymienia jedno i drugie. Na karcie „Zachowaj” żądanie bierze wartość ze swojej odpowiedzi, na przykład token logowania, a następne żądania używają jej jako `{{name}}`; pliki cookie krążą jak w przeglądarce. Wszystko to żyje tylko w pamięci, karta „Sesja” to wylicza, a zachowana wartość nie trafi na inny serwer bez pytania.
 
+**Użyj logowania OAuth 2** na karcie „Auth” wysyła token, który zachowuje logowanie tej kolekcji, albo dodaje takie logowanie do wypełnienia na karcie „Treść”. Gdy loguje się osoba, pytanie najpierw podaje stronę logowania i adres, który dostanie kod, a potem otwiera się przeglądarka. Sekret klienta to tajna zmienna w Twoim pęku kluczy, a token istnieje tylko w pamięci. Gdy wygaśnie, wyślij logowanie ponownie.
+
 ### Studio baz danych (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB i CouchDB, ze sterownikami w komplecie i hasłami wyłącznie w pęku kluczy. Konsola zna silnik, każde polecenie ma własną siatkę wyników, a wiersze edytuje się w samej siatce, gdy jest klucz główny — z podglądem dokładnych UPDATE przed zastosowaniem i uczciwym powodem, gdy coś jest tylko do odczytu. Eksport do CSV albo JSON, z unieszkodliwionymi formułami.

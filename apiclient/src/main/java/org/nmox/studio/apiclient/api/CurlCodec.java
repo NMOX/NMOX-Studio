@@ -398,7 +398,8 @@ public final class CurlCodec {
      * the same URL, headers, auth, and body {@code send()} would use,
      * with the active environment's {@code {{vars}}} resolved.
      */
-    public static String render(ApiModel.Request r, Map<String, String> vars) {
+    public static String render(ApiModel.Request request, Map<String, String> vars) {
+        ApiModel.Request r = OAuth.asSent(request);
         StringBuilder sb = new StringBuilder("curl");
         boolean file = r.sendsBodyFile() && ApiClient.sendsBody(r.method)
                 && r.bodyFile.value != null && !r.bodyFile.value.isBlank();
@@ -445,7 +446,7 @@ public final class CurlCodec {
             cont(sb).append("--data-binary ").append(quote("@" + r.bodyFile.value));
         }
         if (bodied) {
-            cont(sb).append("--data ").append(quote(Variables.resolve(r.body, vars)));
+            cont(sb).append("--data ").append(quote(ApiClient.text(r, vars)));
         }
         return sb.toString();
     }

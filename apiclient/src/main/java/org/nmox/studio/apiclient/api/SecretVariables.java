@@ -224,6 +224,9 @@ public final class SecretVariables {
             }
         }
         texts.add(request.body);
+        if (request.sendsSignIn()) {
+            texts.add(OAuth.asSent(request).body);
+        }
         for (org.nmox.studio.apiclient.model.ApiModel.Part p : request.form) {
             texts.add(p.name);
             if (!p.file) {

@@ -66,7 +66,7 @@ class InsomniaCodecTest {
                  "authentication":{"type":"basic","username":"u","password":"p"}},
                 {"_type":"request","_id":"c","name":"D","method":"GET",
                  "url":"https://x/c",
-                 "authentication":{"type":"oauth2","accessTokenUrl":"https://t"}}"""));
+                 "authentication":{"type":"hawk","id":"x"}}"""));
         assertThat(got.requests().get(0).authType).isEqualTo(AuthType.BEARER);
         assertThat(got.requests().get(0).authToken).isEqualTo("sk-live-42");
         assertThat(got.requests().get(1).authType).isEqualTo(AuthType.BASIC);
@@ -74,7 +74,7 @@ class InsomniaCodecTest {
         assertThat(got.requests()).allSatisfy(r ->
                 assertThat(r.headers).noneMatch(
                         h -> "Authorization".equalsIgnoreCase(h.name)));
-        assertThat(got.notes()).anyMatch(n -> n.contains("oauth2"));
+        assertThat(got.notes()).anyMatch(n -> n.contains("hawk"));
     }
 
     @Test

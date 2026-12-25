@@ -4,6 +4,36 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.22.0] - 2026-12-25
+
+**Sign in, and go on.** The last kind of credential a Postman collection
+could hold and API Studio could not use was OAuth 2: a token from a page
+where you sign in, or for the app's own ID and secret.
+
+### Added
+
+- **API Studio signs in with OAuth 2.** **Use an OAuth 2 Sign-In** on a
+  request's Auth tab sends the token the collection's sign-in keeps, or
+  adds that sign-in for you to fill in on its Body tab. The browser opens,
+  you sign in there, and it brings the answer back to this machine. The
+  other kind, an app with its own ID and secret, needs no browser. Run
+  Collection signs in first and goes on with the token.
+- **A question comes before the browser.** Whoever wrote a request chose
+  the page you sign in on and the address that gets the code, so both are
+  named first, and **Don't Send** is the default. Both must be `https`,
+  except on this machine.
+- **No secret in the file.** The client secret is a secret variable, in the
+  keychain; the token lives in memory, on the Session tab, until the
+  project is closed. Codes and tokens are not written to History.
+- **Imports keep OAuth 2.** Postman's, Insomnia's and an OpenAPI
+  document's become one request that signs in, first in the collection. It
+  was refused before.
+
+### Changed
+
+- A `.nmoxapi.json` with a sign-in is marked version 6, and earlier
+  releases open it read-only. One without is written as before.
+
 ## [3.21.0] - 2026-12-25
 
 **A file, whole.** The one kind of request body API Studio could not send
@@ -27876,6 +27906,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.22.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.21.0...v3.22.0
 [3.21.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.20.0...v3.21.0
 [3.20.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.19.0...v3.20.0
 [3.19.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.18.0...v3.19.0

@@ -36,6 +36,8 @@ public final class SendHistory {
         public boolean sendsForm;
         public ApiModel.Part bodyFile = new ApiModel.Part("", "", true);
         public boolean sendsFile;
+        public ApiModel.SignIn signIn = new ApiModel.SignIn();
+        public boolean signsIn;
         /** Shape only; the token itself never enters history. */
         public ApiModel.AuthType authType = ApiModel.AuthType.NONE;
         /** HTTP status of the send; 0 = the send never reached a server. */
@@ -56,14 +58,16 @@ public final class SendHistory {
         for (ApiModel.Pair p : request.params) {
             e.params.add(copy(p));
         }
-        for (ApiModel.Pair p : request.headers) {
+        for (ApiModel.Pair p : request.headersWritten == null ? request.headers : request.headersWritten) {
             e.headers.add(copy(p));
         }
-        e.body = request.body;
+        e.body = request.bodyEncoded ? "" : request.body; // made for the send from the sign-in, which is kept below
         request.form.forEach(p -> e.form.add(p.copy()));
         e.sendsForm = request.sendsForm;
         e.bodyFile = request.bodyFile.copy();
         e.sendsFile = request.sendsFile;
+        e.signIn = request.signIn.copy();
+        e.signsIn = request.signsIn;
         e.authType = request.authType;
         e.status = status;
         e.durationMs = durationMs;
@@ -101,6 +105,8 @@ public final class SendHistory {
         r.sendsForm = e.sendsForm;
         r.bodyFile = e.bodyFile.copy();
         r.sendsFile = e.sendsFile;
+        r.signIn = e.signIn.copy();
+        r.signsIn = e.signsIn;
         r.authType = e.authType;
         return r;
     }
