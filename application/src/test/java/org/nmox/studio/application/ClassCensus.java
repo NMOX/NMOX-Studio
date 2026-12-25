@@ -62,6 +62,7 @@ final class ClassCensus {
     /**
      * One reference from one method body.
      *
+     * @param source the class the source file is named after, in full ({@link #sourceClass})
      * @param hidden the method is private or the compiler's own (a lambda's body): not a door of its class
      * @param how {@code invoke}, {@code handle} (a method reference or a lambda) or {@code literal}
      */
@@ -110,11 +111,12 @@ final class ClassCensus {
         return this;
     }
 
-    private void scan(String module, byte[] bytes) {
+    /** Reads one compiled class as {@code module}'s. */
+    void scan(String module, byte[] bytes) {
         ClassModel model = ClassFile.of().parse(bytes);
         String type = model.thisClass().asInternalName();
-        String source = model.findAttribute(Attributes.sourceFile())
-                .map(attribute -> attribute.sourceFile().stringValue()).orElse(type);
+        String source = sourceClass(type, model.findAttribute(Attributes.sourceFile())
+                .map(attribute -> attribute.sourceFile().stringValue()).orElse(null));
         moduleOf.put(type, module);
         model.superclass().ifPresent(parent -> superOf.put(type, parent.asInternalName()));
         interfacesOf.put(type, model.interfaces().stream().map(ClassEntry::asInternalName).toList());
@@ -158,6 +160,18 @@ final class ClassCensus {
         }
     }
 
+    /**
+     * The class a source file is named after, in full: the package and the
+     * file's name. A file's name alone is not an identity: the product has
+     * two files called {@code Numbers.java}, and a row argued for one would
+     * have covered the other.
+     */
+    static String sourceClass(String type, String file) {
+        String pkg = type.substring(0, type.lastIndexOf('/') + 1).replace('/', '.');
+        String name = file == null ? type.substring(type.lastIndexOf('/') + 1) : file;
+        return pkg + (name.endsWith(".java") ? name.substring(0, name.length() - ".java".length()) : name);
+    }
+
     private static String internal(ClassDesc type) {
         String descriptor = type.descriptorString();
         return descriptor.startsWith("L") ? descriptor.substring(1, descriptor.length() - 1) : descriptor;
@@ -176,7 +190,7 @@ final class ClassCensus {
         return moduleOf.get(type);
     }
 
-    /** Source file name → how many sites match, a call and a reference alike. */
+    /** The full name of the class a source file is named after → how many sites match, a call and a reference alike. */
     Map<String, Integer> count(Predicate<Site> match) {
         Map<String, Integer> found = new TreeMap<>();
         for (Site site : sites) {
@@ -187,7 +201,12 @@ final class ClassCensus {
         return found;
     }
 
-    /** Source file name → how many of its string constants match. */
+    /** Every string constant of the source file named after {@code source}. */
+    Set<String> stringsOf(String source) {
+        return new TreeSet<>(strings.getOrDefault(source, List.of()));
+    }
+
+    /** The full name of the class a source file is named after → how many of its string constants match. */
     Map<String, Integer> countStrings(Predicate<String> match) {
         Map<String, Integer> found = new TreeMap<>();
         strings.forEach((source, values) -> {
