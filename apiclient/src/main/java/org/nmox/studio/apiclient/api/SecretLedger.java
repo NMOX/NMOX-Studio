@@ -745,7 +745,7 @@ public final class SecretLedger {
             return;
         }
         List<String> names = new ArrayList<>(entries.keySet());
-        names.sort(java.util.Comparator.comparing((String name) -> !hosts(entries.optJSONObject(name)).isEmpty())
+        names.sort(java.util.Comparator.comparingInt((String name) -> hosts(entries.optJSONObject(name)).isEmpty() ? 0 : 1)
                 .thenComparing(name -> stamp(entries, name)));
         for (int i = 0; i < names.size() - MAX_NAMES; i++) {
             entries.remove(names.get(i));
