@@ -292,6 +292,8 @@ Bộ sưu tập, yêu cầu, môi trường với `{{biến}}` và các bài ki�
 
 **Chạy bộ sưu tập** gửi lần lượt mọi yêu cầu của một bộ sưu tập và cho biết kết quả của từng yêu cầu. Trong thẻ “Nội dung”, “Biểu mẫu” gửi văn bản và tệp (`multipart/form-data`), còn “Tệp” gửi một tệp duy nhất làm toàn bộ nội dung; trước khi một tệp được gửi đến một máy chủ lần đầu, một câu hỏi nêu tên cả hai. Trong thẻ “Giữ”, một yêu cầu lấy một giá trị từ câu trả lời của nó, chẳng hạn token đăng nhập, và các yêu cầu sau dùng giá trị ấy dưới tên `{{name}}`; cookie được gửi kèm như trong trình duyệt. Tất cả chỉ nằm trong bộ nhớ, thẻ “Phiên” liệt kê chúng, và một giá trị đã giữ không được gửi đến máy chủ khác nếu chưa hỏi bạn.
 
+**Dùng đăng nhập OAuth 2** trên thẻ “Auth” gửi mã thông báo mà yêu cầu đăng nhập của bộ sưu tập giữ, hoặc thêm yêu cầu đăng nhập đó để bạn điền trên thẻ “Nội dung”. Khi người đăng nhập là một người, trước tiên một câu hỏi nêu tên trang đăng nhập và địa chỉ sẽ nhận mã, rồi trình duyệt mở ra. Bí mật ứng dụng khách là một biến bí mật trong chuỗi khóa của bạn, còn mã thông báo chỉ nằm trong bộ nhớ. Khi mã hết hạn, hãy gửi lại yêu cầu đăng nhập.
+
 ### Studio cơ sở dữ liệu (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB và CouchDB, với trình điều khiển đi kèm và mật khẩu chỉ nằm trong chùm khóa. Bảng điều khiển hiểu từng loại máy, mỗi câu lệnh có lưới kết quả riêng, và các hàng sửa được ngay trong lưới khi có khóa chính — kèm bản xem trước đúng những câu UPDATE trước khi áp dụng, và một lý do trung thực khi thứ gì đó chỉ đọc được. Xuất ra CSV hoặc JSON, với công thức đã bị vô hiệu.

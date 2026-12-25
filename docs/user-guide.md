@@ -1699,6 +1699,40 @@ the name of a header, and a request that carries one does not follow a
 redirect to another site. A `.nmoxapi.json` with a Keep row in it opens
 read-only in releases before 3.20.0.
 
+**Signing in with OAuth 2.** Some servers give a token only to somebody
+who signs in, or to an app that shows its own ID and secret. Select a
+request that needs such a token and press **Use an OAuth 2 Sign-In** on
+its **Auth** tab. If the collection has a sign-in already, the request
+sends the token that sign-in keeps. If not, one is added to the top of the
+collection with its **Body** tab on **OAuth 2**, for you to fill in:
+
+- the address beside **Send** is the one that gives the token;
+- **Token for** says who signs in: a person, in the browser, or the app
+  itself, with nobody there;
+- **Sign-in page**, **Client ID** and **Scope** come from the server's
+  documentation;
+- **Client secret** is one of the environment's secret variables, chosen
+  by name, so the secret itself is in your keychain and never in the file.
+  Many servers want none when a person signs in.
+
+Send it. For a person, API Studio first asks: it names the sign-in page
+and the address that would get the code, because whoever wrote the request
+chose both. **Don't Send** is the default. Then the browser opens, you sign
+in there, and it brings the answer back to this machine. **Cancel** ends
+the wait, and so do five minutes without an answer. The token goes to the
+**Keep** tab's `{{access_token}}` like any other kept value: in memory, for
+this project, until you close it. Run Collection signs in first and uses
+what it got. A sign-in you said yes to is not asked about again until you
+open another project, as long as nothing in it changes.
+
+Some servers want to be told beforehand where the browser brings the
+answer. Tell them `http://127.0.0.1/callback`, or write the address they
+have into **Answer address**, such as `http://localhost:8400/callback`; it
+has to be on this machine. Both pages must be `https`, except on this
+machine. When a token runs out, send the sign-in again: it is not renewed
+by itself. A `.nmoxapi.json` with a sign-in in it opens read-only in
+releases before 3.22.0.
+
 **Sending a form, and files.** On the **Body** tab, switch **Text** to
 **Form** and the body becomes rows, each a piece of text or a file: this
 is `multipart/form-data`, what a web page sends when it has an upload.
@@ -1750,7 +1784,8 @@ documents (one request per operation, path templates becoming
 `{{variables}}`), **Postman Collections v2.x** (folders keep identity
 as "Folder / Request" names, `{{variables}}` verbatim, bearer/basic
 auth — request-level, inherited, or typed as an `Authorization`
-header — goes keychain-side, and Postman's stock test snippets become
+header — goes keychain-side, OAuth 2 becomes a request that signs in,
+and Postman's stock test snippets become
 rows on the Tests tab), and **HAR
 captures** from the browser's Network tab (only XHR/fetch traffic
 imports, session cookies and opaque captured Authorization values are
@@ -1760,9 +1795,9 @@ clipboard (a secret variable stays `{{name}}`, and the status line says
 so), and **Export collection to .http…** writes the whole
 collection for any editor or CI runner — with auth deliberately left
 in the keychain and a per-request comment saying what to re-add.
-Imports refuse what they can't represent (a body that is one whole
-`@file`, Swagger 2, Postman v1, OAuth 2.0, any Postman script beyond
-the stock checks) instead of importing it wrong, and whatever did not
+Imports refuse what they can't represent (Swagger 2, Postman v1, an auth
+type that is not one of the above, any Postman script beyond
+the stock checks and plain kept values) instead of importing it wrong, and whatever did not
 cross whole is listed in an import report that stays open until you
 close it. **Environments…**, beside the environment
 selector, adds, renames and deletes environments. See the [migration

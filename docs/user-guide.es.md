@@ -292,6 +292,8 @@ Colecciones, peticiones, entornos con `{{variables}}` y pruebas, guardado en `.n
 
 **Ejecutar colección** envía en orden todas las peticiones de una colección y muestra en qué acabó cada una. En la pestaña «Cuerpo», «Formulario» envía textos y archivos (`multipart/form-data`), y «Archivo» envía un archivo como cuerpo entero; antes de que un archivo vaya por primera vez a un servidor, una pregunta nombra los dos. En la pestaña «Conservar», una petición toma un valor de su respuesta, como el token de un inicio de sesión, y las siguientes lo usan como `{{name}}`; las cookies van y vuelven como en un navegador. Todo eso vive solo en la memoria, la pestaña «Sesión» lo enumera, y un valor conservado no va a otro servidor sin una pregunta.
 
+**Usar un inicio de sesión OAuth 2**, en la pestaña «Auth», envía el token que conserva el inicio de sesión de la colección, o añade ese inicio de sesión para que lo rellenes en la pestaña «Cuerpo». Cuando inicia sesión una persona, una pregunta nombra antes la página y la dirección que recibirá el código, y luego se abre el navegador. El secreto de cliente es una variable secreta de tu llavero, y el token vive solo en memoria. Cuando caduca, vuelve a enviar el inicio de sesión.
+
 ### Estudio de bases de datos (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB y CouchDB, con sus controladores incluidos y las contraseñas solo en el llavero. La consola conoce el motor, cada sentencia trae su propia rejilla de resultados, y las filas se editan en la propia rejilla cuando hay clave primaria — con vista previa de las UPDATE exactas antes de aplicarlas, y una razón honesta cuando algo es de solo lectura. Exporta a CSV o JSON, con las fórmulas neutralizadas.

@@ -292,6 +292,8 @@ Koleksi, permintaan, lingkungan dengan `{{variabel}}`, dan uji, tersimpan di `.n
 
 **Jalankan Koleksi** mengirim semua permintaan sebuah koleksi secara berurutan dan menampilkan hasil masing-masing. Di tab “Isi”, “Formulir” mengirim teks dan berkas (`multipart/form-data`), dan “Berkas” mengirim satu berkas sebagai seluruh isi; sebelum sebuah berkas pertama kali dikirim ke sebuah server, sebuah pertanyaan menyebut keduanya. Di tab “Simpan”, sebuah permintaan mengambil nilai dari jawabannya, misalnya token login, dan permintaan berikutnya memakainya sebagai `{{name}}`; cookie ikut terkirim seperti di peramban. Semua itu hanya ada di memori, tab “Sesi” memuat daftarnya, dan nilai yang disimpan tidak dikirim ke server lain tanpa pertanyaan.
 
+**Pakai Proses Masuk OAuth 2** di tab “Auth” mengirim token yang disimpan proses masuk koleksi itu, atau menambahkan proses masuk itu untuk Anda isi di tab “Isi”. Jika yang masuk adalah seseorang, sebuah pertanyaan lebih dulu menyebut halaman masuk dan alamat yang akan menerima kodenya, lalu browser terbuka. Rahasia klien adalah variabel rahasia di keychain Anda, dan token hanya ada di memori. Jika token kedaluwarsa, kirim lagi proses masuk itu.
+
 ### Studio Basis Data (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB, dan CouchDB, dengan penggeraknya sudah menyatu dan kata sandinya hanya di gantungan kunci. Konsolnya mengenali mesinnya, tiap pernyataan punya kisi hasilnya sendiri, dan barisnya disunting di dalam kisi itu bila ada kunci utama — dengan pratinjau UPDATE yang persis sebelum diterapkan, dan alasan yang jujur ketika sesuatu hanya bisa dibaca. Ekspor ke CSV atau JSON, dengan rumusnya dijinakkan.

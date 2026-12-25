@@ -541,7 +541,10 @@ and **testing** HTTP requests: collections of requests, a builder with
 params/headers/body/auth, `{{variable}}` environments so one request
 travels from localhost to prod, and per-request assertions (status,
 response time, body contains, JSON path, header present) that turn a
-probe into a check. The workspace persists as `.nmoxapi.json` beside the
+probe into a check. **Run Collection** sends them all in order, and what
+one answer gives, a cookie or a token, the next request can send:
+**OAuth 2** sign-ins open your browser and keep the token in memory. The
+workspace persists as `.nmoxapi.json` beside the
 project. **Import what you already have**: curl commands, `.http`/`.rest`
 files, OpenAPI 3 specs (JSON or YAML), **Postman Collections**, and **HAR captures**
 from the browser's Network tab — with Bearer and Basic credentials routed

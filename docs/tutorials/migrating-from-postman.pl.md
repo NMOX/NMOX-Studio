@@ -119,7 +119,8 @@ pęku kluczy systemu, a wersjonowany `.nmoxapi.json` zachowuje tylko nazwę.
   API także staje się tajną zmienną. Nagłówek `Authorization` w dowolnym
   innym schemacie zostaje wierszem w `.nmoxapi.json`, a raport z importu go
   wymienia, więc decydujesz, zanim wrzucisz plik do repozytorium.
-- Odrzucone, i powiedziane: OAuth 2.0 i każdy typ uwierzytelniania poza Bearer, Basic i kluczem API;
+- OAuth 2 staje się jednym żądaniem, pierwszym w kolekcji, które loguje. Wyślij je raz, a żądania, które potrzebują jego tokenu, będą go wysyłać.
+- Odrzucone, i powiedziane: każdy typ uwierzytelniania poza Bearer, Basic, kluczem API i OAuth 2;
   każdy skrypt wykraczający poza gotowe sprawdzenia i zachowywane wartości. Zapisane przykłady
   odpowiedzi i opisy się nie importują, a raport je liczy.
 - Raport z importu wypisuje, co nie przeszło,

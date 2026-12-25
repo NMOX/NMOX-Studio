@@ -128,8 +128,8 @@ Namen.
   `Authorization`-Header in einem anderen Schema bleibt eine Zeile in
   `.nmoxapi.json`, und der Importbericht nennt ihn, sodass Sie entscheiden,
   bevor Sie einchecken.
-- Abgelehnt, und gesagt: OAuth 2.0
-  und jeder Auth-Typ außer Bearer, Basic und API-Key; jedes Skript jenseits der vorgefertigten Prüfungen und der behaltenen Werte. Gespeicherte Antwortbeispiele und
+- OAuth 2 wird zu einer Anfrage, der ersten der Sammlung, die sich anmeldet. Senden Sie sie einmal, dann senden die Anfragen, die das Token brauchen, es mit.
+- Abgelehnt, und gesagt: jeder Auth-Typ außer Bearer, Basic, API-Key und OAuth 2; jedes Skript jenseits der vorgefertigten Prüfungen und der behaltenen Werte. Gespeicherte Antwortbeispiele und
   Beschreibungen werden nicht importiert, und der Bericht zählt sie.
 - Der Importbericht führt auf, was nicht
   herübergekommen ist, und er bleibt, bis Sie ihn schließen.

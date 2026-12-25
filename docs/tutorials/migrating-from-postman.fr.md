@@ -123,8 +123,9 @@ le `.nmoxapi.json` versionnable ne garde que son nom.
   clé d’API devient elle aussi une variable secrète. Un en-tête
   `Authorization` d’un autre schéma reste une ligne dans `.nmoxapi.json`, et
   le rapport d’import le nomme : à vous de décider avant de versionner.
-- Refusé, et dit : OAuth 2.0 et tout type d’authentification autre que Bearer, Basic et clé
-  d’API ; tout script au-delà des vérifications prédéfinies et des valeurs conservées. Les exemples
+- OAuth 2 devient une requête, la première de la collection, qui se connecte. Envoyez-la une fois, et les requêtes qui ont besoin de son jeton l’envoient.
+- Refusé, et dit : tout type d’authentification autre que Bearer, Basic, clé d’API et
+  OAuth 2 ; tout script au-delà des vérifications prédéfinies et des valeurs conservées. Les exemples
   de réponse enregistrés et les descriptions ne sont pas importés, et le
   rapport les compte.
 - Le rapport d’import liste ce qui n’est

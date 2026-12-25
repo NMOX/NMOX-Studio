@@ -292,6 +292,8 @@ Coleções, requisições, ambientes com `{{variáveis}}` e testes, salvos em `.
 
 **Executar coleção** envia em ordem todas as requisições de uma coleção e mostra em que deu cada uma. Na aba “Corpo”, “Formulário” envia textos e arquivos (`multipart/form-data`), e “Arquivo” envia um único arquivo como o corpo inteiro; antes de um arquivo ir pela primeira vez a um servidor, uma pergunta nomeia os dois. Na aba “Guardar”, uma requisição pega um valor da própria resposta, como o token de um login, e as seguintes o usam como `{{name}}`; os cookies vão e voltam como em um navegador. Tudo isso vive só na memória, a aba “Sessão” mostra a lista, e um valor guardado não vai a outro servidor sem uma pergunta.
 
+**Usar uma entrada OAuth 2**, na aba “Auth”, envia o token que a entrada da coleção guarda, ou adiciona essa entrada para você preencher na aba “Corpo”. Quando quem entra é uma pessoa, uma pergunta nomeia antes a página e o endereço que receberá o código, e então o navegador se abre. O segredo do cliente é uma variável secreta do seu chaveiro, e o token vive só na memória. Quando ele expira, envie a entrada de novo.
+
 ### Estúdio de banco de dados (⌥⌘7)
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB e CouchDB, com os drivers inclusos e as senhas só no chaveiro. O console conhece o motor, cada instrução tem sua própria grade de resultados, e as linhas se editam na própria grade quando há chave primária — com prévia dos UPDATEs exatos antes de aplicar, e um motivo honesto quando algo é somente leitura. Exporta para CSV ou JSON, com as fórmulas neutralizadas.
