@@ -321,7 +321,7 @@ class SpawnSiteTrustLedgerTest {
         assertThat(classes().count(calls(trust, "isTrusted"))).isEqualTo(new java.util.TreeMap<>(Map.of(
                 "org.nmox.studio.rack.devices.MasterControlDevice", 1, // RUN SEQUENCE's question
                 "org.nmox.studio.rack.model.Rack", 1, // the cables
-                "org.nmox.studio.rack.service.RackService", 2))); // the at-rest notice; what resumes
+                "org.nmox.studio.rack.service.RackService", 1))); // the at-rest notice; what resumes
         Map<String, Integer> rule = classes().count(calls(trust, "trustedRoot"));
         rule.remove(trust.replace('/', '.'));
         assertThat(rule).as("the rule itself, outside its own class: git's ceiling")

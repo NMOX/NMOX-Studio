@@ -35,9 +35,13 @@ final class GitProgram {
 
     /** The git to start, or null when there is none that would answer. Reads the disk. */
     static File find() {
-        boolean mac = org.openide.util.Utilities.isMac();
-        return ToolLocator.look("git", file -> !mac || !isPlaceholder(file)
-                || developerToolsHaveGit(System.getenv("DEVELOPER_DIR"), CHOSEN, INSTALLED));
+        return ToolLocator.look("git", answers(org.openide.util.Utilities.isMac(),
+                System.getenv("DEVELOPER_DIR"), CHOSEN, INSTALLED));
+    }
+
+    /** Whether a git of this name would answer: any does, but for Apple's placeholder with nothing behind it. */
+    static java.util.function.Predicate<File> answers(boolean mac, String variable, Path chosen, List<Path> installed) {
+        return file -> !mac || !isPlaceholder(file) || developerToolsHaveGit(variable, chosen, installed);
     }
 
     static boolean isPlaceholder(File file) {

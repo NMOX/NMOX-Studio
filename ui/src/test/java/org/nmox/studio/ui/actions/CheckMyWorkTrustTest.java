@@ -51,8 +51,14 @@ class CheckMyWorkTrustTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
         StatusDisplayer.getDefault().removeChangeListener(hears);
+        // the refusal stays fifteen seconds and hides ordinary status text, a later test's too:
+        // a message of the same importance takes its place, and goes at once
+        StatusDisplayer.getDefault().setStatusText("test over", 100).clear(0);
+        for (int i = 0; i < 250 && "test over".equals(StatusDisplayer.getDefault().getStatusText()); i++) {
+            Thread.sleep(20);
+        }
         CheckMyWorkAction.resetRunner();
         RackService.getDefault().getRack().setProjectDir(aimBefore);
         System.setProperty("user.home", homeBefore);

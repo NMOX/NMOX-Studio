@@ -304,14 +304,11 @@ final class GitWhere {
 
     /** Whether {@code git} can be started at all: asked its version, in the neutral folder. */
     private static boolean startsAnywhere(String git) {
-        if (Thread.currentThread().isInterrupted()) {
-            return true; // not found out: git is not called missing for that
-        }
         try {
             ProcessSupport.runBounded(List.of(git, "--version"), null, TIMEOUT);
             return true;
         } catch (IOException ex) {
-            return Thread.currentThread().isInterrupted();
+            return Thread.currentThread().isInterrupted(); // not found out: git is not called missing for that
         }
     }
 

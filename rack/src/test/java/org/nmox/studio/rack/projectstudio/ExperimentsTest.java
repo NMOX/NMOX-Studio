@@ -56,6 +56,25 @@ class ExperimentsTest {
                 .hasMessageContaining("Not under");
         assertThatThrownBy(() -> Experiments.discard(clone)).isInstanceOf(IOException.class).hasMessageContaining("Not under");
         assertThat(new File(clone, "package.json")).exists();
+
+        // and the folder is not enough either: something kept in the experiments home that is no experiment
+        File kept = new File(Experiments.root(), "kept");
+        Files.createDirectories(kept.toPath());
+        assertThatThrownBy(() -> Experiments.discard(kept)).isInstanceOf(IOException.class).hasMessageContaining("Not an experiment");
+        assertThat(kept).exists();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("a .git that is a link to nothing is somebody's too: git init would make the repository where it points")
+    void aLinkForARepository(@TempDir Path work) throws Exception {
+        Path project = Files.createDirectory(work.resolve("project"));
+        Path elsewhere = work.resolve("elsewhere");
+        Files.createSymbolicLink(project.resolve(".git"), elsewhere);
+
+        ProjectTemplates.initGitRepo(project.toFile());
+
+        assertThat(elsewhere).doesNotExist();
     }
 
     @Test

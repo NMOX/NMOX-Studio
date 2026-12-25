@@ -111,7 +111,7 @@ class SessionResumeAsksOnceTest {
         assertThat(asked).containsExactly(clone.toFile());
         assertThat(held).isEmpty();
         assertThat(rack.getDevices()).as("the lost device is not put back either").hasSize(3);
-        assertThat(said).containsExactly("Nothing was resumed: clone is not trusted.");
+        assertThat(said).containsExactly("Nothing was started in " + clone + ": you chose Keep Safe. Start it again to be asked again.");
     }
 
     @Test

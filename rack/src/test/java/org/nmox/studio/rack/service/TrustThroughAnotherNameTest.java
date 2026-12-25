@@ -126,6 +126,37 @@ class TrustThroughAnotherNameTest {
     }
 
     @Test
+    @DisplayName("a yes an earlier version stored under a link's name counts for the folder it leads to, by either name")
+    void anOldYesUnderALinksName() throws Exception {
+        Path app = project("disk/app");
+        Files.createSymbolicLink(home.resolve("code"), home.resolve("disk"));
+        WorkspaceTrust.storeAsAnOlderVersionDid(home.resolve("code/app").toFile());
+
+        assertThat(WorkspaceTrust.isTrusted(app.toFile())).isTrue();
+        opensAndCarries(home.resolve("code/app").toFile(), 0);
+    }
+
+    @Test
+    @DisplayName("a trusted link pointed somewhere else: the answer kept for the cables is gone in a few seconds, and a tool's own question has none")
+    void aLinkPointedElsewhere() throws Exception {
+        Path app = project("app");
+        Path stranger = project("downloads/clone");
+        Path link = Files.createSymbolicLink(home.resolve("current"), app);
+        WorkspaceTrust.trust(app.toFile());
+        assertThat(WorkspaceTrust.isTrusted(link.toFile())).isTrue();
+
+        Files.delete(link);
+        Files.createSymbolicLink(link, stranger);
+
+        assertThat(WorkspaceTrust.start(link.toFile(), true).answer()).isEqualTo(StartAnswer.ASK);
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6);
+        while (WorkspaceTrust.isTrusted(link.toFile()) && System.nanoTime() < until) {
+            Thread.sleep(100);
+        }
+        assertThat(WorkspaceTrust.isTrusted(link.toFile())).isFalse();
+    }
+
+    @Test
     @DisplayName("another letter case, on a disk that does not tell them apart: the same folder")
     void letterCase() throws Exception {
         Path app = project("Code/App");

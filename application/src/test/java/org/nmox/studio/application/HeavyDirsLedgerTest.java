@@ -97,6 +97,9 @@ class HeavyDirsLedgerTest {
      * population.
      */
     private static final Map<String, String> LEDGER = Map.ofEntries(
+            Map.entry("PrettierFormatter.java",
+                    "not a walk downward: it asks whether a folder above a project HOLDS a node_modules, "
+                    + "because Node would load a plugin from it (3.17.0)"),
             Map.entry("LanguageServers.java",
                 "NOT A SKIP — A RESOLVE: builds the PATH to node_modules to find the "
                 + "TypeScript the Angular Language Service must load, probing the nested "

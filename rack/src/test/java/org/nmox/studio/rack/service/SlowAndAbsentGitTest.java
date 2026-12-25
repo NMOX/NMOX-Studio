@@ -173,6 +173,37 @@ class SlowAndAbsentGitTest {
     }
 
     @Test
+    @DisplayName("an answer asked for before everything was forgotten (a yes was stored, the rack aimed again) is used once and not kept")
+    void notKeptWhenForgottenWhileGitWasAsked() throws Exception {
+        File folder = trusted("x").toPath().toRealPath().toFile();
+        GitWhere.ask = (real, ceiling) -> {
+            if (asked.incrementAndGet() == 1) {
+                GitWhere.forget();
+            }
+            return Answer.of(Kind.NONE);
+        };
+        GitWhere.of(folder, folder.getParentFile(), null);
+        GitWhere.of(folder, folder.getParentFile(), null);
+        assertThat(asked).as("asked again").hasValue(2);
+        GitWhere.of(folder, folder.getParentFile(), null);
+        assertThat(asked).as("and that one is kept").hasValue(2);
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "makes symbolic links")
+    @DisplayName("a .git that is a link: what it leads to can change behind it, and then the answer is not gone by")
+    void aLinkedRepositoryThatChanged() throws Exception {
+        Path folder = Files.createDirectories(home.resolve("x"));
+        Path repository = Files.createDirectories(home.resolve("kept"));
+        Files.createSymbolicLink(folder.resolve(".git"), repository);
+        String before = GitWhere.inSight(folder.toFile(), home.toFile());
+
+        assertThat(repository.toFile().setLastModified(1_000_000_000_000L)).isTrue();
+
+        assertThat(GitWhere.inSight(folder.toFile(), home.toFile())).isNotEqualTo(before);
+    }
+
+    @Test
     @DisplayName("a git that never answers: the press after its time is up is told so, and is not told to press again for ever")
     void aSilentGitIsSaid() throws Exception {
         File folder = trusted("x");
@@ -297,8 +328,30 @@ class SlowAndAbsentGitTest {
         assertThat(GitProgram.developerToolsHaveGit(without.toString(), chosen, List.of(with))).isFalse();
         assertThat(GitProgram.developerToolsHaveGit(" ", chosen, List.of())).isTrue();
 
-        assertThat(GitProgram.isPlaceholder(new File("/usr/bin/git"))).isTrue();
-        assertThat(GitProgram.isPlaceholder(new File("/opt/homebrew/bin/git"))).isFalse();
+        File apples = new File("/usr/bin/git");
+        assertThat(GitProgram.answers(true, null, none, List.of()).test(apples)).as("a Mac without the tools").isFalse();
+        assertThat(GitProgram.answers(true, null, chosen, List.of()).test(apples)).isTrue();
+        assertThat(GitProgram.answers(true, null, none, List.of()).test(new File("/opt/homebrew/bin/git"))).isTrue();
+        assertThat(GitProgram.answers(false, null, none, List.of()).test(apples)).as("elsewhere it is git").isTrue();
+        assertThat(Files.readString(Path.of("src/main/java/org/nmox/studio/rack/service/GitProgram.java")))
+                .as("SOURCE PIN: and that is what git is looked for with")
+                .contains("ToolLocator.look(\"git\", answers(");
+    }
+
+    @Test
+    @DisplayName("no git, and the trusted folder is part of a repository nobody was asked about: that is asked about all the same, since a tool can bring its own")
+    void noGitInAPartOfARepository() throws Exception {
+        Path mono = Files.createDirectories(home.resolve("mono"));
+        Files.createDirectory(mono.resolve(".git"));
+        Path app = Files.createDirectories(mono.resolve("app"));
+        Files.createDirectory(app.resolve(".git")); // something to ask about, and nobody to ask
+        WorkspaceTrust.trust(app.toFile());
+        GitWhere.ask = (real, ceiling) -> Answer.of(Kind.NO_GIT);
+
+        WorkspaceTrust.Start start = WorkspaceTrust.start(app.toFile(), true);
+
+        assertThat(start.answer()).isEqualTo(StartAnswer.ASK);
+        assertThat(start.folder()).isEqualTo(mono.toRealPath().toFile());
     }
 
     @Test

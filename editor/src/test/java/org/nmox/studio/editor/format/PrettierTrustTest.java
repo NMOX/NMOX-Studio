@@ -271,6 +271,7 @@ class PrettierTrustTest {
             {".prettierrc", "plugins:\n  - prettier-plugin-tailwindcss\n"},
             {".prettierrc", "overrides:\n  - files: '*.js'\n    options: {plugins: [x]}\n"},
             {".prettierrc", "\"\\x70lugins\": [x]\n"},
+            {".prettierrc", "semi: false\n\"\\x70lugins\": [x]\n"},
             {".prettierrc", "acme-config"},
             {".prettierrc", "# ours\n\"@acme/config\"\n"},
             {".prettierrc.json", "\"acme-config\""},
@@ -279,10 +280,13 @@ class PrettierTrustTest {
             {"prettier.config.mjs", ""}, {".prettierrc.js", ""}, {".prettierrc.cts", ""},
             {"package.json", "{\"prettier\":\"acme-config\"}"},
             {"package.json", "{\"prettier\":{\"plugins\":[\"x\"]}}"},
+            {"package.json", "{\"prettier\":{\"plugins\":[\"x\"]},}"},
+            {"package.yaml", "prettier:\n  plugins: [x]\n"},
+            {".prettierrc", "semi: false\n" + " ".repeat((int) org.nmox.studio.core.util.BoundedReads.DEFAULT_MAX_BYTES)},
         };
         for (String[] settings : load) {
             Path written = file(project, settings[0], settings[1]);
-            assertThat(saves(project)).as(String.join(" ", settings)).isFalse();
+            assertThat(saves(project)).as(settings[0] + " " + settings[1].strip()).isFalse();
             assertThat(said).containsExactly("Saved without formatting. This project\u2019s Prettier settings load code, and some"
                     + " of it could come from " + bundle + ", a folder above the project that you have not trusted. Format"
                     + " with Prettier, on the editor\u2019s right-click menu, formats this file now.");

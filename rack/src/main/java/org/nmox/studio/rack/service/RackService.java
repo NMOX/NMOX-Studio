@@ -24,8 +24,6 @@ import org.openide.util.lookup.ServiceProvider;
     "RackService_resumeTitle=Resume last session?",
     "RackService_resumeOne={0} was running when the IDE closed \u2014 click to bring it back",
     "RackService_resumeMany={0} were running when the IDE closed \u2014 click to bring them back",
-    "# {0} - the folder's name. Said after Keep Safe to the question the resume click asks.",
-    "RackService_resumeKeptSafe=Nothing was resumed: {0} is not trusted.",
     "RackService_theCurrentProject=the current project",
     "RackService_switchOne={0} is still running in {1}.\nStop and switch to {2}?",
     "RackService_switchMany={0} are still running in {1}.\nStop and switch to {2}?",
@@ -456,12 +454,7 @@ public class RackService {
         File aimed = rack.getProjectDir();
         if (aimed != null && !WorkspaceTrust.neverOffered(aimed) && !WorkspaceTrust.mayStart(aimed)
                 && !TrustAnswers.ask(aimed, resumeQuestion)) {
-            if (!WorkspaceTrust.isTrusted(aimed)) {
-                // Keep Safe; any other no has said its own reason on the way
-                SpokenRefusal.say(Bundle.RackService_resumeKeptSafe(
-                        org.nmox.studio.core.util.PlainText.oneLine(aimed.getName(), 80)));
-            }
-            return;
+            return; // Keep Safe, or a reason nobody can say yes to: the question has said which
         }
         // what each device decides after that answer is not another press
         TrustAnswers.asRelayed(() -> {
@@ -1210,14 +1203,12 @@ public class RackService {
     }
 
     private void trustedNow(File aimed) {
-        if (aimed.equals(rack.getProjectDir())) { // else it was aimed away since, and that aim announced itself
-            rack.reannounceProject();
-            // Refusals speak, and so does what a yes did NOT do: the
-            // switches are still off, and until 3.17.0 nothing said so.
-            Rested rested = takeRested(aimed);
-            if (rested != null) {
-                statusThatLingers(Bundle.RackService_trustedStillOff(String.valueOf(rested.off())));
-            }
+        rack.reannounceProject();
+        // Refusals speak, and so does what a yes did NOT do: the
+        // switches are still off, and until 3.17.0 nothing said so.
+        Rested rested = takeRested(aimed);
+        if (rested != null) {
+            statusThatLingers(Bundle.RackService_trustedStillOff(String.valueOf(rested.off())));
         }
     }
 
