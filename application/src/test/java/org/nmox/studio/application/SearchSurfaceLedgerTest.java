@@ -50,6 +50,9 @@ class SearchSurfaceLedgerTest {
 
     /** Literal by decision. Each value says why widening it would be wrong. */
     private static final Map<String, String> LITERAL = Map.ofEntries(
+            Map.entry("FormBody.java",
+                    "one part's header in a multipart body asked whether it holds filename*=, a name the "
+                    + "standard spells one way: what a file says, not a search a person typed (3.19)"),
             Map.entry("HudStyle.java",
                     "a font family name asked whether it is a monospace one (contains \"mono\"), "
                     + "to pick the face that lines digits up — not a search a person typed (3.11.0)"),
