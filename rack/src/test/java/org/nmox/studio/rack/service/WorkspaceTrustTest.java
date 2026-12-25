@@ -385,4 +385,19 @@ class WorkspaceTrustTest {
         assertThat(WorkspaceTrust.questionText(named, null, null)).as("a folder's name is not markup")
                 .contains("&lt;img src=x&gt;").doesNotContain("<img");
     }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @DisplayName("a project opened through a link is told why the question names a folder it was not opened by")
+    void theQuestionGivesItsReasonThroughALink() throws Exception {
+        Path disk = Files.createDirectories(home.resolve("disk/repo/packages/app")).getParent().getParent().getParent();
+        File repo = disk.resolve("repo").toFile();
+        File open = Files.createSymbolicLink(home.resolve("code"), disk).resolve("repo/packages/app").toFile();
+
+        assertThat(WorkspaceTrust.questionText(repo, open, null))
+                .isEqualTo(Bundle.WorkspaceTrust_messageAround(repo.getAbsolutePath(), open.getAbsolutePath()));
+        assertThat(WorkspaceTrust.questionText(repo, home.resolve("code/repo").toFile(), null))
+                .as("the same folder by another name is not a part of it")
+                .isEqualTo(Bundle.WorkspaceTrust_message(repo.getAbsolutePath()));
+    }
 }

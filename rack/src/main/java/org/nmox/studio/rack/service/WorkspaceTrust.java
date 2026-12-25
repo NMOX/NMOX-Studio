@@ -582,12 +582,33 @@ public final class WorkspaceTrust {
             return Bundle.WorkspaceTrust_messageKept(PlainText.escape(asked.getAbsolutePath()),
                     PlainText.escape(with.getAbsolutePath()));
         }
-        if (open != null && !OwnFolders.written(open).equals(OwnFolders.written(asked))
-                && OwnFolders.written(open).startsWith(OwnFolders.written(asked))) {
+        if (isBeneath(open, asked)) {
             return Bundle.WorkspaceTrust_messageAround(PlainText.escape(asked.getAbsolutePath()),
                     PlainText.escape(open.getAbsolutePath()));
         }
         return Bundle.WorkspaceTrust_message(PlainText.escape(asked.getAbsolutePath()));
+    }
+
+    /**
+     * Whether {@code open} lies inside {@code asked} and is not it, by name
+     * or by where both really are. A project opened through a link is
+     * asked about by the repository's real path, which the person may never
+     * have seen: that is the question that most needs its reason, and by
+     * name alone it did not give one (found by the 3.17.0 walk).
+     */
+    private static boolean isBeneath(File open, File asked) {
+        if (open == null) {
+            return false;
+        }
+        Path inner = OwnFolders.written(open);
+        Path outer = OwnFolders.written(asked);
+        if (!inner.equals(outer) && inner.startsWith(outer)) {
+            return true;
+        }
+        File realOpen = GitWhere.real(open);
+        File realAsked = GitWhere.real(asked);
+        return realOpen != null && realAsked != null && !realOpen.equals(realAsked)
+                && realOpen.toPath().startsWith(realAsked.toPath());
     }
 
     /** The folder the IDE is aimed at, or null. */
