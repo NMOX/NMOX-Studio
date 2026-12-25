@@ -162,11 +162,6 @@ public final class OAuth {
         return r.sendsSignIn() && r.signIn.browser;
     }
 
-    /** The variables a copy leaves in their braces because only a sign-in gives them. */
-    static List<String> leftForTheBrowser(Request r) {
-        return opensBrowser(r) ? List.of(CODE, REDIRECT, VERIFIER) : List.of();
-    }
-
     // ---- a request that signs in ----
 
     /** A new request for a token at {@code tokenUrl}, which keeps what it gets as {@code keep}. */
@@ -502,13 +497,16 @@ public final class OAuth {
             ex.getResponseHeaders().set("Referrer-Policy", "no-referrer");
             ex.getResponseHeaders().set("Content-Security-Policy", "default-src 'none'");
             ex.sendResponseHeaders(ours ? 200 : 400, page.length);
-            ex.getResponseBody().write(page);
-            ex.getResponseBody().close();
-            if (ours) {
-                if (!signedIn) {
-                    got.remove("code");
+            try {
+                ex.getResponseBody().write(page);
+                ex.getResponseBody().close();
+            } finally {
+                if (ours) {
+                    if (!signedIn) {
+                        got.remove("code");
+                    }
+                    answer.complete(got); // after the page has gone, or could not go: the listener ends with this
                 }
-                answer.complete(got); // after the page has gone: the listener ends with this
             }
         }
     }
