@@ -1,5 +1,16 @@
 # The Plan
 
+*Currency addendum 2026-12-25 (3.23.1). npm and all it installs start on
+Windows. What it taught the method:*
+
+1. *A defect found by reading is measured before it is fixed. The runner
+   gave the exact error, and then showed what the fix would open: a `.cmd`'s
+   arguments are read twice, and nobody had to care while none could start.*
+2. *A question the system always answers yes to is no check.
+   `canExecute()` is one on Windows, and it passed every test on a Mac.*
+3. *A green lane on Windows says the tests pass there. None of them started
+   a tool npm had installed, so none could say that it does not start.*
+
 *Currency addendum 2026-12-25 (3.23.0). A yes to a folder covers what lies
 above it only where the person was asked. What it taught the method:*
 
