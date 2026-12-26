@@ -9,10 +9,18 @@ jobs:
     name: entry (${{ matrix.n }})
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { n: [corrected, released] } }
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-tags: true, fetch-depth: 0 }
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 25, cache: maven }
       - shell: bash
-        run: mvn -B test -pl editor -am -Dtest='RealJsDebugIntegrationTest#npmRunDevDebugsTheScriptItRuns' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
+        run: |
+          T=editor/src/test/java/org/nmox/studio/editor/debug/dap/RealJsDebugIntegrationTest.java
+          if [ "${{ matrix.n }}" = released ]; then
+            cp scripts/probes/entry.py ../entry.py; git checkout -q -f v3.23.0; git log --oneline -1; python ../entry.py
+          else
+            perl -0777 -i -pe 's/\@Test(\s+\@DisplayName\("a runtime that is the whole command)/\@org.junit.jupiter.api.RepeatedTest(60)$1/' $T; grep -c 'RepeatedTest(60)' $T
+          fi
+          mvn -B test -pl editor -am -Dtest='RealJsDebugIntegrationTest#npmRunDevDebugsTheScriptItRuns' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
