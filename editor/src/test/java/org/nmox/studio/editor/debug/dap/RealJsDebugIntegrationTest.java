@@ -515,9 +515,17 @@ class RealJsDebugIntegrationTest {
                     client.request("configurationDone", new JSONObject());
                     JSONObject stopped = client.awaitEvent("stopped");
                     int thread = stopped.getJSONObject("body").getInt("threadId");
-                    client.request("stackTrace", new JSONObject().put("threadId", thread));
-                    JSONObject top = client.awaitResponse("stackTrace").getJSONObject("body")
-                            .getJSONArray("stackFrames").getJSONObject(0);
+                    JSONObject top = topFrame(thread);
+                    // Under npm on Windows the adapter's own pause at a script's
+                    // first line reaches the client in about one start of three
+                    // (20 of 60 measured, none of 30 on a Mac: tech-debt 156).
+                    // That one stop, which names no breakpoint, is gone past
+                    if (org.openide.util.BaseUtilities.isWindows() && top.getInt("line") == 1
+                            && "pause".equals(stopped.getJSONObject("body").optString("reason"))) {
+                        client.request("continue", new JSONObject().put("threadId", thread));
+                        client.awaitEvent("stopped");
+                        top = topFrame(thread);
+                    }
                     hits.add(ReportedPaths.of(top) + ":" + top.getInt("line"));
                     client.request("continue", new JSONObject().put("threadId", thread));
                 } catch (IOException | InterruptedException | RuntimeException | AssertionError ex) {
@@ -526,6 +534,11 @@ class RealJsDebugIntegrationTest {
             }, "test-platform-child-session");
             driver.setDaemon(true);
             driver.start();
+        }
+
+        private JSONObject topFrame(int thread) throws IOException, InterruptedException {
+            client.request("stackTrace", new JSONObject().put("threadId", thread));
+            return client.awaitResponse("stackTrace").getJSONObject("body").getJSONArray("stackFrames").getJSONObject(0);
         }
 
         JSONObject awaitRequest(String command) throws InterruptedException {

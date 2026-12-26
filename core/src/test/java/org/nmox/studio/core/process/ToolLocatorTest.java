@@ -137,7 +137,8 @@ class ToolLocatorTest {
     void foundInKnowsBothSuffixes(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp)
             throws Exception {
         File dir = tmp.toFile();
-        File bare = new File(dir, "native-tool");
+        // on Windows a program has an ending: the name alone is asked of the others
+        File bare = new File(dir, org.openide.util.BaseUtilities.isWindows() ? "native-tool.exe" : "native-tool");
         assertThat(bare.createNewFile()).isTrue();
         assertThat(bare.setExecutable(true)).isTrue();
         assertThat(new File(dir, "win-native.exe").createNewFile()).isTrue();
@@ -152,6 +153,61 @@ class ToolLocatorTest {
         assertThat(ToolLocator.foundIn(dir, "npm-shim"))
                 .isEqualTo(new File(dir, "npm-shim.cmd"));
         assertThat(ToolLocator.foundIn(dir, "absent-tool")).isNull();
+    }
+
+    private static File make(File dir, String name) throws Exception {
+        File file = new File(dir, name);
+        assertThat(file.createNewFile()).isTrue();
+        assertThat(file.setExecutable(true)).isTrue();
+        return file;
+    }
+
+    @Test
+    @DisplayName("npm and npm.cmd in one folder: the shim on Windows, the script everywhere else")
+    void theProgramOfTheTwo(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+        File script = make(dir, "npm");
+        File shim = make(dir, "npm.cmd");
+        assertThat(ToolLocator.foundIn(dir, "npm", true)).isEqualTo(shim);
+        assertThat(ToolLocator.foundIn(dir, "npm", false)).isEqualTo(script);
+    }
+
+    @Test
+    @DisplayName("on Windows a script with no program beside it is not found: starting it could only fail")
+    void aScriptAloneIsNoProgramOnWindows(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+        File script = make(dir, "tool");
+        assertThat(ToolLocator.foundIn(dir, "tool", true)).isNull();
+        assertThat(ToolLocator.foundIn(dir, "tool", false)).isEqualTo(script);
+    }
+
+    @Test
+    @DisplayName("on Windows .exe comes before .cmd and .cmd before .bat; off Windows a .bat is not looked for")
+    void theOrderOnWindows(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+        make(dir, "tool");
+        File bat = make(dir, "tool.bat");
+        assertThat(ToolLocator.foundIn(dir, "tool", true)).isEqualTo(bat);
+        File cmd = make(dir, "tool.cmd");
+        assertThat(ToolLocator.foundIn(dir, "tool", true)).isEqualTo(cmd);
+        File exe = make(dir, "tool.exe");
+        assertThat(ToolLocator.foundIn(dir, "tool", true)).isEqualTo(exe);
+
+        make(dir, "gradle.bat");
+        assertThat(ToolLocator.foundIn(dir, "gradle", false)).isNull();
+    }
+
+    @Test
+    @DisplayName("on Windows a name written with a program's ending is that file; a dot in a name is no ending")
+    void aNameWithItsEnding(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+        File shell = make(dir, "PowerShell.EXE");
+        assertThat(ToolLocator.isProgram(shell, true)).isTrue();
+        assertThat(ToolLocator.foundIn(dir, "PowerShell.EXE", true)).isEqualTo(shell);
+        assertThat(ToolLocator.isProgram(make(dir, "more.com"), true)).isTrue();
+        make(dir, "python3.11");
+        File python = make(dir, "python3.11.exe");
+        assertThat(ToolLocator.foundIn(dir, "python3.11", true)).isEqualTo(python);
+        File folder = new File(dir, "folder.cmd");
+        assertThat(folder.mkdir()).isTrue();
+        assertThat(ToolLocator.isProgram(folder, true)).isFalse();
+        assertThat(ToolLocator.foundIn(dir, "folder", true)).isNull();
     }
 
     @Test

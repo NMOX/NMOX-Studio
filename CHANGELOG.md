@@ -4,6 +4,33 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.23.1] - 2026-12-25
+
+**The tools start on Windows.** npm and everything it installs could not be
+started there at all.
+
+### Fixed
+
+- **On Windows, npm, npx and every tool npm installs can start.** npm writes
+  each tool twice, a script for Unix shells and a `.cmd` for Windows, and
+  the IDE picked the script, which Windows refuses to run ("%1 is not a
+  valid Win32 application"). That stopped **Run**, **Build** and **Test** in
+  a Node project, format on save with Prettier, Compile to CSS, Run Focused
+  Test in Angular, and the language servers npm installs. The same choice is
+  now right for tools that come as a `.bat`, such as Gradle and Composer.
+- **On Windows, a file or test name reaches such a tool as it is written.**
+  Windows reads a `.cmd`'s arguments a second time, so `^adds$` lost its `^`
+  and a `|` or `&` in a name would have started another program.
+- **On Windows, a tool started in a folder you have not trusted does not
+  run that folder's programs.** Windows looks in the current folder first,
+  so a language server would have started a clone's own `node.cmd` in place
+  of your Node.
+- **On Windows, Run Focused Test starts a project's own PHPUnit** through
+  Composer's `phpunit.bat`.
+- **On Windows, ANVIL finds `anvil.exe`**, and Contract Studio finds
+  `forge.exe` in Foundry's own folder. Both looked for the name without
+  `.exe`.
+
 ## [3.23.0] - 2026-12-25
 
 **What lies above a trusted project.** Many tools look upward for programs
@@ -27946,6 +27973,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.23.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.0...v3.23.1
 [3.23.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.22.0...v3.23.0
 [3.22.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.21.0...v3.22.0
 [3.21.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.20.0...v3.21.0

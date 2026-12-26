@@ -194,6 +194,22 @@ public class RunFocusedTestAction extends BaseAction {
     record Focused(List<String> command, File dir) {
     }
 
+    /**
+     * The workspace's own Angular CLI, else the name for the PATH to
+     * answer. On Windows the file npm calls {@code ng} is a script for a
+     * Unix shell, and the program is {@code ng.cmd} beside it.
+     */
+    static String ngFor(File ngRoot) {
+        return ownOr(new File(ngRoot, "node_modules/.bin"), "ng");
+    }
+
+    /** The tool in the project's own folder of tools, else its name. Composer writes its tools twice as npm does, with a {@code .bat}. */
+    static String ownOr(File bin, String tool) {
+        File own = org.openide.util.BaseUtilities.isWindows()
+                ? org.nmox.studio.core.process.ToolLocator.foundIn(bin, tool) : new File(bin, tool);
+        return own != null && own.isFile() ? own.getAbsolutePath() : tool;
+    }
+
     static Focused commandFor(String mime, File file, String name, int line) {
         // up to the relevant manifest so runners resolve correctly, and no
         // higher than a folder that can be trusted: a stray manifest in the
@@ -249,11 +265,10 @@ public class RunFocusedTestAction extends BaseAction {
                     if (!file.getName().endsWith(".spec.ts")) {
                         yield null; // only a spec file can be handed to ng test
                     }
-                    File localNg = new File(ngRoot, "node_modules/.bin/ng");
                     String rel = ngRoot.toPath().relativize(file.toPath())
                             .toString().replace('\\', '/');
                     List<String> cmd = new java.util.ArrayList<>(List.of(
-                            localNg.isFile() ? localNg.getAbsolutePath() : "ng",
+                            ngFor(ngRoot),
                             "test", "--watch=false", "--include=" + rel));
                     if (name != null) {
                         cmd.add("--filter=" + org.nmox.studio.rack.devices.TestDevice.regexLiteral(name));
@@ -273,8 +288,7 @@ public class RunFocusedTestAction extends BaseAction {
                     if (!file.getName().endsWith(".spec.ts")) {
                         yield null; // only a spec file can be focused via ng test
                     }
-                    File localNg = new File(ngRoot, "node_modules/.bin/ng");
-                    String ng = localNg.isFile() ? localNg.getAbsolutePath() : "ng";
+                    String ng = ngFor(ngRoot);
                     String rel = ngRoot.toPath().relativize(file.toPath())
                             .toString().replace('\\', '/');
                     yield new Focused(List.of(ng, "test", "--watch=false",
@@ -301,8 +315,7 @@ public class RunFocusedTestAction extends BaseAction {
                 }
                 // like the jest/vitest split: prefer the project's own
                 // runner (composer's vendor/bin) over a global install
-                File local = new File(new File(root, "vendor"), "bin/phpunit");
-                String phpunit = local.isFile() ? local.getAbsolutePath() : "phpunit";
+                String phpunit = ownOr(new File(root, "vendor/bin"), "phpunit");
                 yield new Focused(List.of(phpunit, "--filter", name,
                         root.toPath().relativize(file.toPath()).toString()), root);
             }

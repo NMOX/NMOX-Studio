@@ -202,13 +202,9 @@ public final class SassCompiler {
 
     static String findLocalBinary(File startDir) {
         for (File dir = startDir; dir != null; dir = dir.getParentFile()) {
-            File bin = new File(dir, "node_modules/.bin/sass");
-            if (bin.canExecute()) {
+            File bin = ToolLocator.foundIn(new File(dir, "node_modules/.bin"), "sass");
+            if (bin != null) {
                 return bin.getAbsolutePath();
-            }
-            File cmd = new File(dir, "node_modules/.bin/sass.cmd");
-            if (cmd.isFile()) {
-                return cmd.getAbsolutePath();
             }
             if (new File(dir, ".git").exists()) {
                 return null;
