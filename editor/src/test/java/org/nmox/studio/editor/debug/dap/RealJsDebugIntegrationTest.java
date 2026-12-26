@@ -317,7 +317,7 @@ class RealJsDebugIntegrationTest {
                 .contains("STANDIN=ran");
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(30)
     @DisplayName("a runtime that is the whole command (npm run dev): the script it runs gets a session and hits its breakpoint")
     void npmRunDevDebugsTheScriptItRuns() throws Exception {
         assumeTrue(nodePresent(), "node not installed");
@@ -518,6 +518,14 @@ class RealJsDebugIntegrationTest {
                     client.request("stackTrace", new JSONObject().put("threadId", thread));
                     JSONObject top = client.awaitResponse("stackTrace").getJSONObject("body")
                             .getJSONArray("stackFrames").getJSONObject(0);
+                    System.out.println("PROBE stopped " + top.getInt("line") + " " + stopped.getJSONObject("body"));
+                    if (top.getInt("line") == 1) {
+                        client.request("continue", new JSONObject().put("threadId", thread));
+                        JSONObject again = client.awaitEvent("stopped");
+                        client.request("stackTrace", new JSONObject().put("threadId", thread));
+                        JSONObject next = client.awaitResponse("stackTrace").getJSONObject("body").getJSONArray("stackFrames").getJSONObject(0);
+                        System.out.println("PROBE then " + next.getInt("line") + " " + again.getJSONObject("body"));
+                    }
                     hits.add(ReportedPaths.of(top) + ":" + top.getInt("line"));
                     client.request("continue", new JSONObject().put("threadId", thread));
                 } catch (IOException | InterruptedException | RuntimeException | AssertionError ex) {
