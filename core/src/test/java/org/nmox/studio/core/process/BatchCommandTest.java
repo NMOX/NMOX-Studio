@@ -1,8 +1,11 @@
 package org.nmox.studio.core.process;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.core.spi.TrustGate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,6 +39,7 @@ class BatchCommandTest {
         assertThat(arg("a\"b")).isEqualTo("\"a\"\"b\"");
         assertThat(arg("a\\\"b")).isEqualTo("\"a\\\\\"\"b\"");
         assertThat(arg("R&D\\")).isEqualTo("\"R&D\\\\\"");
+        assertThat(arg("a & b\\\\")).as("a space beside them changes nothing").isEqualTo("\"a & b\\\\\\\\\"");
         assertThat(arg("C:\\R&D\\x")).as("a backslash before anything else is itself").isEqualTo("\"C:\\R&D\\x\"");
     }
 
@@ -52,7 +56,62 @@ class BatchCommandTest {
     void theProgramIsQuoted() {
         assertThat(BatchCommand.toStart(List.of("C:\\R&D\\npm.CMD", "x"), true))
                 .containsExactly("\"C:\\R&D\\npm.CMD\"", "x");
+        for (String c : List.of(",", ";", "=")) {
+            assertThat(BatchCommand.toStart(List.of("C:\\a" + c + "b\\npm.cmd"), true)).as(c)
+                    .containsExactly("\"C:\\a" + c + "b\\npm.cmd\"");
+        }
         assertThat(BatchCommand.toStart(List.of("C:\\R&D\\gradle.bat"), true)).containsExactly("\"C:\\R&D\\gradle.bat\"");
+    }
+
+    @Test
+    @DisplayName("the dots and spaces Windows drops from the end of a name hide no batch file")
+    void aNameWindowsShortens() {
+        for (String npm : List.of("C:\\n\\npm.cmd.", "C:\\n\\npm.cmd ", "C:\\n\\npm.BAT. .")) {
+            assertThat(BatchCommand.toStart(List.of(npm, "a&b"), true)).as(npm).containsExactly(npm, "\"a&b\"");
+        }
+    }
+
+    /** The person's answers: yes for one folder, and what was asked. */
+    private static final class Answers implements TrustGate {
+        final File yes;
+        final List<File> asked = new ArrayList<>();
+
+        Answers(String yes) {
+            this.yes = new File(yes);
+        }
+
+        @Override
+        public boolean requestTrust(File dir) {
+            throw new AssertionError("a start asks nobody");
+        }
+
+        @Override
+        public boolean mayStart(File folder) {
+            asked.add(folder);
+            return yes.equals(folder);
+        }
+    }
+
+    @Test
+    @DisplayName("a batch file takes programs from its folder only where the person said yes to it")
+    void whereABatchFileLooks() {
+        Answers gate = new Answers("trusted");
+        File trusted = new File("trusted");
+        File clone = new File("clone");
+        assertThat(BatchCommand.looksInFolder(NPX, trusted, true, gate)).isTrue();
+        assertThat(BatchCommand.looksInFolder(NPX, clone, true, gate)).isFalse();
+        assertThat(BatchCommand.looksInFolder("\"C:\\R&D\\npx.cmd\"", clone, true, gate)).as("in quotes").isFalse();
+        assertThat(BatchCommand.looksInFolder(NPX, trusted, true, null)).as("nobody to ask").isFalse();
+        assertThat(BatchCommand.looksInFolder("C:\\node\\node.exe", clone, true, gate)).as("no batch file").isTrue();
+        assertThat(BatchCommand.looksInFolder(NPX, clone, false, gate)).as("not on Windows").isTrue();
+    }
+
+    @Test
+    @DisplayName("a git that is a batch file does not wait for an answer git gives")
+    void gitIsNotAskedAbout() {
+        Answers gate = new Answers("trusted");
+        assertThat(BatchCommand.looksInFolder("C:\\Git\\cmd\\git.cmd", new File("trusted"), true, gate)).isFalse();
+        assertThat(gate.asked).isEmpty();
     }
 
     @Test

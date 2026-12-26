@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,43 @@ class ProgramLookupLedgerTest {
             "org.nmox.studio.ui.actions.ImageKitAction", 1,
             // Apple's developer folder: macOS only
             "org.nmox.studio.rack.service.GitProgram", 1);
+
+    /**
+     * The other way to pick the Unix script: to name a project's folder of
+     * tools and ask {@code isFile()}, as Run Focused Test did for Angular's
+     * {@code ng}. {@code canExecute} is never called there, so the lines
+     * that name such a folder are counted.
+     */
+    private static final Map<String, Integer> NAMES_A_TOOL_FOLDER = new TreeMap<>(Map.ofEntries(
+            // through ToolLocator.foundIn on Windows
+            Map.entry("PrettierFormatter.java", 1), Map.entry("SassCompiler.java", 1),
+            Map.entry("LanguageServers.java", 3), Map.entry("RunFocusedTestAction.java", 2),
+            // whether a server is there, by any of its three names; starts nothing
+            Map.entry("CataloguedServers.java", 1),
+            // a sentence in Options
+            Map.entry("FormatOnSaveOptionsController.java", 1),
+            // Composer's global folders, two places the one lookup looks in
+            Map.entry("ToolLocator.java", 2),
+            // PHP's tools by a relative path: tech-debt 156, open on Windows
+            Map.entry("PreflightPlan.java", 3), Map.entry("TestDevice.java", 2), Map.entry("WebProjectCommands.java", 2),
+            Map.entry("FormatDevice.java", 2), Map.entry("TypecheckDevice.java", 1)));
+
+    @Test
+    @DisplayName("who names a project's folder of tools is listed, with how the program in it is chosen")
+    void everyToolFolderIsListed() throws IOException {
+        Map<String, Integer> found = new TreeMap<>();
+        Pattern folder = Pattern.compile("\"[^\"]*(node_modules/|\")?\\.bin[/\"]|\"[^\"]*vendor/bin[/\"]");
+        try (Stream<Path> files = Files.walk(Path.of(".."), 14)) {
+            for (Path p : (Iterable<Path>) files.filter(f -> f.toString().replace('\\', '/').matches("\\.\\./[a-z0-9]+/src/main/java/.*\\.java"))::iterator) {
+                int lines = (int) Files.readString(p).lines().filter(l -> folder.matcher(l).find()).count();
+                if (lines > 0) {
+                    found.merge(p.getFileName().toString(), lines, Integer::sum);
+                }
+            }
+        }
+        assertThat(found).as("on Windows such a folder holds each tool twice: choose with ToolLocator.foundIn")
+                .isEqualTo(NAMES_A_TOOL_FOLDER);
+    }
 
     @Test
     @DisplayName("whether a file can be started is asked of ToolLocator.isProgram, or the asker is listed with its reason")

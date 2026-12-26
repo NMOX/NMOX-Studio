@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.nmox.studio.core.spi.TrustGate;
 import org.openide.util.BaseUtilities;
 
 /**
@@ -25,14 +26,28 @@ import org.openide.util.BaseUtilities;
  * program's own reading of its line both take that as one), and {@code %},
  * which is written {@code %%cd:~,%}, an empty expansion that leaves one.
  *
- * <p><b>Two things no quoting can do.</b> A line break ends the line:
- * cmd.exe drops it and everything after it, and runs none of it (measured).
- * And a {@code %name%} in the PROGRAM's own path is expanded.
+ * <p><b>What no quoting can do.</b> A line break ends the line: cmd.exe
+ * drops it and everything after it, and runs none of it (measured). A
+ * {@code %name%} in the PROGRAM's own path is expanded. And a batch file
+ * that hands its arguments on with {@code CALL} has them read once more.
+ *
+ * <p><b>Where a batch file looks for a program</b> is the other half
+ * ({@link #looksInFolder}). cmd.exe looks for a plain name in the folder it
+ * was started in before the PATH, and npm's shims start {@code node} by its
+ * plain name. A language server that only reads is started in a clone
+ * nobody was asked about, so the clone's own {@code node.cmd} would have
+ * run.
  */
 public final class BatchCommand {
 
     /** What cmd.exe reads as syntax. The brackets: a shim that uses its arguments inside a block ends it at one. */
     private static final String SYNTAX = "&|<>()^%\"";
+
+    /** What ends the program's name for cmd.exe, beside a space, which the JDK quotes for. */
+    private static final String ENDS_A_NAME = ",;=";
+
+    /** Set to anything, it keeps cmd.exe, and node's own search, from looking in the current folder for a plain name. */
+    static final String NOT_IN_FOLDER = "NoDefaultCurrentDirectoryInExePath";
 
     private BatchCommand() {
     }
@@ -52,20 +67,62 @@ public final class BatchCommand {
         }
         List<String> out = new ArrayList<>(command.size());
         String program = command.get(0);
-        out.add(hasSyntax(program) ? '"' + program + '"' : program);
+        out.add(has(program, SYNTAX) || has(program, ENDS_A_NAME) ? '"' + program + '"' : program);
         for (String arg : command.subList(1, command.size())) {
-            out.add(hasSyntax(arg) ? quoted(arg) : arg);
+            out.add(has(arg, SYNTAX) ? quoted(arg) : arg);
         }
         return out;
     }
 
+    /**
+     * Whether a batch file started in {@code folder} may take a program
+     * from it: only where the person was asked about that folder and said
+     * yes. There it stays as Windows has it, because a script that starts
+     * the {@code gradlew} beside it by its plain name is ordinary.
+     *
+     * @param program the program as it is started, in quotes or not
+     */
+    static boolean looksInFolder(String program, File folder, boolean windows, TrustGate gate) {
+        if (!windows || !isBatch(program)) {
+            return true;
+        }
+        // git is not asked about: the answer is found by starting git
+        return !nameOf(program).startsWith("git.") && gate != null && gate.mayStart(folder);
+    }
+
+    /** Puts {@link #looksInFolder}'s answer in the environment {@code pb} starts with; a later folder's answer replaces it. */
+    static void limitSearch(ProcessBuilder pb, File folder) {
+        if (pb.command().isEmpty()) {
+            return;
+        }
+        String inherited = System.getenv(NOT_IN_FOLDER);
+        if (!looksInFolder(pb.command().get(0), folder, BaseUtilities.isWindows(), TrustGate.find())) {
+            pb.environment().put(NOT_IN_FOLDER, "1");
+        } else if (inherited == null) {
+            pb.environment().remove(NOT_IN_FOLDER);
+        } else {
+            pb.environment().put(NOT_IN_FOLDER, inherited);
+        }
+    }
+
     private static boolean isBatch(String program) {
-        String name = new File(program).getName().toLowerCase(Locale.ROOT);
+        String name = nameOf(program);
         return name.endsWith(".cmd") || name.endsWith(".bat");
     }
 
-    private static boolean hasSyntax(String word) {
-        return word.chars().anyMatch(c -> SYNTAX.indexOf(c) >= 0);
+    /** The file's name as Windows compares it: no quotes, any letter case, and without the dots and spaces it drops from the end. */
+    private static String nameOf(String program) {
+        String path = program.replace("\"", "");
+        int end = path.length();
+        while (end > 0 && (path.charAt(end - 1) == '.' || path.charAt(end - 1) == ' ')) {
+            end--;
+        }
+        path = path.substring(0, end);
+        return path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean has(String word, String any) {
+        return word.chars().anyMatch(c -> any.indexOf(c) >= 0);
     }
 
     private static String quoted(String arg) {
