@@ -21,6 +21,12 @@ started there at all.
 - **On Windows, a file or test name reaches such a tool as it is written.**
   Windows reads a `.cmd`'s arguments a second time, so `^adds$` lost its `^`
   and a `|` or `&` in a name would have started another program.
+- **On Windows, a tool started in a folder you have not trusted does not
+  run that folder's programs.** Windows looks in the current folder first,
+  so a language server would have started a clone's own `node.cmd` in place
+  of your Node.
+- **On Windows, Run Focused Test starts a project's own PHPUnit** through
+  Composer's `phpunit.bat`.
 - **On Windows, ANVIL finds `anvil.exe`**, and Contract Studio finds
   `forge.exe` in Foundry's own folder. Both looked for the name without
   `.exe`.

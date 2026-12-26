@@ -10,6 +10,9 @@ Windows. What it taught the method:*
    `canExecute()` is one on Windows, and it passed every test on a Mac.*
 3. *A green lane on Windows says the tests pass there. None of them started
    a tool npm had installed, so none could say that it does not start.*
+4. *To make a thing start is to open whatever its failure had kept shut. An
+   npm language server is allowed in an untrusted folder because it only
+   reads; on Windows its shim would have run that folder's own `node`.*
 
 *Currency addendum 2026-12-25 (3.23.0). A yes to a folder covers what lies
 above it only where the person was asked. What it taught the method:*

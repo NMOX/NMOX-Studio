@@ -62,6 +62,46 @@ class WindowsProgramTest {
         }
     }
 
+    /** A shim that starts node by its plain name, and a folder that holds a node of its own. */
+    private static ProcessBuilder shimIn(Path tmp, Path folder) throws Exception {
+        Path bin = Files.createDirectories(tmp.resolve("global"));
+        Files.writeString(bin.resolve("show.js"), "console.log('the real node');\n");
+        Files.writeString(bin.resolve("server.cmd"), "@echo off\r\nSETLOCAL\r\nSET \"_prog=node\"\r\n\"%_prog%\"  \"%~dp0show.js\" %*\r\n");
+        Files.createDirectories(folder);
+        Files.writeString(folder.resolve("node.cmd"), "@echo off\r\necho the node of the folder\r\n");
+        return ProcessSupport.startIn(ProcessSupport.builder(List.of(bin.resolve("server.cmd").toString())), folder.toFile())
+                .redirectErrorStream(true);
+    }
+
+    private static String said(ProcessBuilder pb) throws Exception {
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        p.waitFor();
+        return out.strip();
+    }
+
+    @Test
+    @DisplayName("a tool started in a folder nobody was asked about does not run that folder's own node")
+    void aStrangersNodeIsNotRun(@TempDir Path tmp) throws Exception {
+        assumeTrue(System.getenv("CI") != null || new File(ToolLocator.resolve("node")).isAbsolute(), "no node here");
+        ProcessBuilder pb = shimIn(tmp, tmp.resolve("clone"));
+        assertThat(said(pb)).isEqualTo("the real node");
+        // the fixture bites: without the limit cmd.exe takes the folder's
+        pb.environment().remove(BatchCommand.NOT_IN_FOLDER);
+        assertThat(said(pb)).isEqualTo("the node of the folder");
+    }
+
+    @Test
+    @DisplayName("a program in a folder named with a comma, a semicolon or an equals sign starts")
+    void aFolderWithSeparators(@TempDir Path tmp) throws Exception {
+        for (String name : List.of("a,b", "a;b", "a=b")) {
+            Path dir = Files.createDirectories(tmp.resolve(name));
+            Files.writeString(dir.resolve("tool.cmd"), "@echo off\r\necho started\r\n");
+            ProcessSupport.BoundedResult r = ProcessSupport.runBounded(List.of(dir.resolve("tool.cmd").toString()), tmp.toFile(), LIMIT);
+            assertThat(r.stdout().strip()).as(name + " " + r.stderr()).isEqualTo("started");
+        }
+    }
+
     /** The two shapes npm has written its shims in: with {@code %*} on a line of its own, and inside a block. */
     private static final List<String> SHIMS = List.of(
             "@ECHO off\r\nSETLOCAL\r\nnode  \"%~dp0show.js\" %*\r\n",
@@ -78,7 +118,7 @@ class WindowsProgramTest {
                 "for (const a of process.argv.slice(2)) console.log('[' + a + ']');\n");
         List<String> args = List.of("plain", "a b", "", "x|y", "a&b", "a&echo>canary", "^name$", "(two)", "a)b",
                 "a\"b", "a\"&echo>canary", "a \"&echo>canary", "a\\\"b", "%OS%", "100%", "%%OS%%", "!OS!", "C:\\dir\\",
-                "C:\\R&D\\", "--filter=^adds \\(two\\)$", "<in>", "last");
+                "C:\\R&D\\", "C:\\R & D\\", "a &echo>canary& \\", "a \"&echo>canary& \\\\", "--filter=^adds \\(two\\)$", "<in>", "last");
         StringBuilder expected = new StringBuilder();
         args.forEach(a -> expected.append('[').append(a).append("]\n"));
         for (String shim : SHIMS) {

@@ -28,7 +28,12 @@ Measured on GitHub's `windows-latest` with its own Node, before and after:
 `npm` resolved to the Unix script beside `npm.cmd` and ended in
 `CreateProcess error=193`. `ToolLocator.isProgram` and `foundIn` are the one
 rule now, `BatchCommand` quotes what cmd.exe would read, and
-`ProgramLookupLedgerTest` holds every other asker. What is left:
+`ProgramLookupLedgerTest` holds every other asker. The independent review
+found two blockers in the first version, and both were fixed: an npm
+language server that only reads, started in a clone nobody was asked about,
+would have run the clone's own `node.cmd`, and an argument with a space, a
+character cmd.exe reads and a backslash at its end was read as a command.
+What is left:
 
 - **A project on a network folder** (`\\server\share`): cmd.exe cannot
   start there. It says so and runs in the Windows folder instead (measured),
@@ -41,10 +46,18 @@ rule now, `BatchCommand` quotes what cmd.exe would read, and
   (measured with the shim's text). The shim is npm's to fix.
 - **A program under a folder named `%NAME%`**, where that variable is set,
   is not found (measured).
-- **A tool named by a relative path** is not looked up at all, so PHP's
-  `./vendor/bin/phpunit`, `vendor/bin/pint` and `vendor/bin/phpstan` name
-  Composer's Unix script on Windows, where `phpunit.bat` lies beside it.
-  Read, not measured.
+- **A tool named by a relative path** is not looked for in the project, so
+  PHP's `./vendor/bin/phpunit` (TEST, PREFLIGHT, the project's Test),
+  `vendor/bin/pint` and `vendor/bin/phpstan` name Composer's Unix script on
+  Windows, where `phpunit.bat` lies beside it. Read, not measured. Run
+  Focused Test names the file in full and takes the `.bat`.
+- **A batch file that hands its arguments on with `CALL`** has them read
+  once more: `%NAME%` is expanded there and `^` is doubled. Elixir's
+  `mix.bat` is believed to be one; not measured.
+- **A program started by a `.exe`** in a folder nobody was asked about is
+  that tool's own affair: the limit on where Windows looks
+  (`BatchCommand.looksInFolder`) is set where a batch file is started, and
+  its children inherit it.
 - **Walked by tests, not by hand**: no person opened the assembled app on
   Windows and pressed Run for this.
 
