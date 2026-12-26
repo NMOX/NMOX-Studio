@@ -59,11 +59,23 @@ public final class TrustAnswers {
         if (folder == null) {
             return false;
         }
-        String key = folder.getAbsolutePath();
+        return ask(folder.getAbsolutePath(), () -> question.test(folder));
+    }
+
+    /**
+     * The same for what lies above a folder (3.23.0). The answer is kept
+     * for what was shown, so a relayed start in another folder of the same
+     * project is not asked again, and something new above is.
+     */
+    public static boolean askAbove(java.util.List<WorkspaceTrust.Above> above, java.util.function.BooleanSupplier question) {
+        return ask("above\n" + above, question);
+    }
+
+    private static boolean ask(String key, java.util.function.BooleanSupplier question) {
         if (isRelayed() && KEPT_SAFE.contains(key)) {
             return false;
         }
-        boolean yes = question.test(folder);
+        boolean yes = question.getAsBoolean();
         if (yes) {
             KEPT_SAFE.remove(key);
         } else {

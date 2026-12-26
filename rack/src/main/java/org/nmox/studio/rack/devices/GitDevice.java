@@ -207,7 +207,7 @@ public class GitDevice extends CommandDevice {
      */
     static String waitsOrAbsent(int code, File dir) {
         org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
-                org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false);
+                org.nmox.studio.rack.service.WorkspaceTrust.startHere(dir, false);
         // git found a repository and will not use it: its own words are on the read-out below after a press
         String none = decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NOT_INSTALLED
                 ? "GIT NOT INSTALLED" : decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.COULD_NOT_SAY

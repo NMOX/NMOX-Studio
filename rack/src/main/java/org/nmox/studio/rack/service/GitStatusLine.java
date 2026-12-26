@@ -286,7 +286,8 @@ public class GitStatusLine implements StatusLineElementProvider {
 
     /** The notice's two strings: what it says when only git waits, and when code intelligence waits with it. */
     static String[] noticeText(File root, List<String> intelligence) {
-        String folder = org.nmox.studio.core.util.PlainText.oneLine(root.getName(), 80);
+        String folder = org.nmox.studio.core.util.PlainText.oneLine(
+                org.nmox.studio.core.util.PlainText.visible(root.getName()), 80);
         if (intelligence.isEmpty()) {
             return new String[] {Bundle.GitStatusLine_trustNoticeTitle(), Bundle.GitStatusLine_trustNoticeDetail(folder)};
         }
@@ -438,8 +439,9 @@ public class GitStatusLine implements StatusLineElementProvider {
             File folder = chip.folderToAsk();
             if (folder != null) {
                 // a yes reaches onGrant, as a yes through any other door does:
-                // the count is taken there, once
-                WorkspaceTrust.requestTrust(folder);
+                // the count is taken there, once. Git alone was asked for here, so what
+                // lies above the folder is not asked about (3.23.0)
+                WorkspaceTrust.requestTrustHere(folder);
             } else {
                 saysWhyNot();
             }

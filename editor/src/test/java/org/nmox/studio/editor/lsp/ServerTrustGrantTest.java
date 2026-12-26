@@ -25,6 +25,8 @@ class ServerTrustGrantTest {
     private final List<String> said = new ArrayList<>();
     private int restarts;
     private boolean restartWorks = true;
+    private final java.util.function.Function<File, List<org.nmox.studio.rack.service.WorkspaceTrust.Above>> realAbove =
+            ServerTrust.above;
     private java.util.function.Consumer<Runnable> realLane;
     private java.util.function.Consumer<String> realStatus;
 
@@ -36,6 +38,7 @@ class ServerTrustGrantTest {
         ServerTrust.tookRefusal();
         ServerTrust.trusted = dir -> false;
         ServerTrust.noticeFirst = dir -> true;
+        ServerTrust.above = dir -> List.of();
         ServerTrust.lane = Runnable::run;
         ServerTrust.status = said::add;
         ServerTrust.restart = () -> {
@@ -51,6 +54,7 @@ class ServerTrustGrantTest {
         ServerTrust.trusted = org.nmox.studio.rack.service.WorkspaceTrust::isTrusted;
         ServerTrust.noticeFirst = org.nmox.studio.rack.service.TrustNotices::firstFor;
         ServerTrust.restart = ServerRestart::reopenEditorsInServers;
+        ServerTrust.above = realAbove;
         ServerTrust.lane = realLane;
         ServerTrust.status = realStatus;
         ServerTrust.forgetForTest();
@@ -117,6 +121,48 @@ class ServerTrustGrantTest {
     }
 
     @Test
+    @DisplayName("a trusted project under a stranger's files: the server waits, its own notice names it once even where the project's notice was had, and a yes restarts it")
+    void whatLiesAboveHasANoticeOfItsOwn(@TempDir Path project) {
+        File dir = project.toFile();
+        List<String> logged = new ArrayList<>();
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(ServerTrust.class.getName());
+        java.util.logging.Handler hear = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                logged.add(r.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        ServerTrust.noticeFirst = any -> false; // this project's own notice was had
+        File stranger = new File("/stranger");
+        ServerTrust.above = any -> List.of(new org.nmox.studio.rack.service.WorkspaceTrust.Above(stranger, List.of("node_modules")));
+        log.addHandler(hear);
+        try {
+            org.nmox.studio.rack.service.WorkspaceTrust.whileAsking(dir, () -> ServerTrust.refuses("rust-analyzer", dir));
+            assertThat(logged).as("the question itself is on the person's screen: no notice comes up behind it").isEmpty();
+
+            assertThat(ServerTrust.refuses("rust-analyzer", dir)).isTrue();
+            assertThat(ServerTrust.refuses("rust-analyzer", dir)).isTrue();
+            assertThat(logged).singleElement().asString().contains("rust-analyzer was not started")
+                    .contains("[node_modules]").contains(stranger.getPath());
+
+            assertThat(ServerTrust.granted(dir)).isTrue();
+            assertThat(restarts).isEqualTo(1);
+            assertThat(ServerTrust.refuses("rust-analyzer", dir)).isTrue();
+            assertThat(logged).as("after an answer, something new is said again").hasSize(2);
+        } finally {
+            log.removeHandler(hear);
+        }
+    }
+
+    @Test
     @DisplayName("a file in no project is not waiting for any folder")
     void noProjectIsNotWaiting(@TempDir Path anywhere) {
         assertThat(ServerTrust.refuses("perl", null)).isTrue();
@@ -161,7 +207,7 @@ class ServerTrustGrantTest {
                 .contains("WorkspaceTrust.requestTrust(projectDir);")
                 .doesNotContain("setStatusText");
         assertThat(src).as("the folder's name reaches the notice as one line of ordinary characters")
-                .contains("org.nmox.studio.core.util.PlainText.oneLine(projectDir.getName(), 80)");
+                .contains("org.nmox.studio.core.util.PlainText.visible(projectDir.getName()), 80)");
         assertThat(src).as("a refusal records who waits, before deciding whether to speak")
                 .contains("WAITING.putIfAbsent(projectDir, binaryOf(command));");
     }

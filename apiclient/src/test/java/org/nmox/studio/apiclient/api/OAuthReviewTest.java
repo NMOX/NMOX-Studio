@@ -1,5 +1,13 @@
 package org.nmox.studio.apiclient.api;
 
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpContext;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpPrincipal;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -13,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.nmox.studio.apiclient.model.ApiModel.Pair;
@@ -21,6 +30,7 @@ import org.nmox.studio.apiclient.model.ApiModel.SignIn;
 import org.nmox.studio.apiclient.model.SendHistory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The probes of the one independent review of the sign-in (3.22.0), kept: each
@@ -150,14 +160,15 @@ class OAuthReviewTest {
     void aBrowserThatHangsUpAfterTheAnswerIsStillHeard() {
         int lost = 0;
         for (int i = 0; i < 300; i++) {
-            OAuth.Brought got = signIn(Duration.ofMillis(400), q -> {
+            OAuth.Brought got = signIn(Duration.ofSeconds(5), q -> {
                 URI at = URI.create(q.get("redirect_uri"));
                 try (Socket s = new Socket(at.getHost(), at.getPort())) {
                     s.setSoLinger(true, 0);
                     s.getOutputStream().write(("GET /callback?code=c&state=" + q.get("state") + " HTTP/1.1\r\nHost: "
                             + at.getHost() + ":" + at.getPort() + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     s.getOutputStream().flush();
-                    Thread.sleep(1);
+                    // the first byte back: hung up on earlier, Windows throws away a request nobody has read yet
+                    assertThat(s.getInputStream().read()).isEqualTo('H');
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
@@ -165,6 +176,124 @@ class OAuthReviewTest {
             lost += got.refusal() == null ? 0 : 1;
         }
         assertThat(lost).isZero();
+    }
+
+    /** A CI run on Windows lost one of 300 (3.23.0): the browser had gone before the page's first line went out. */
+    @Test
+    void aBrowserThatIsGoneBeforeTheFirstLineIsStillHeard() {
+        for (boolean first : new boolean[]{true, false}) {
+            CompletableFuture<Map<String, String>> heard = new CompletableFuture<>();
+            assertThatThrownBy(() -> OAuth.answer(new HungUp("/callback?code=c&state=s", first), "127.0.0.1:1", "/callback", "s", heard))
+                    .isInstanceOf(IOException.class);
+            assertThat(heard).as("gone before the headers: " + first).isCompletedWithValue(Map.of("code", "c", "state", "s"));
+            CompletableFuture<Map<String, String>> stranger = new CompletableFuture<>();
+            assertThatThrownBy(() -> OAuth.answer(new HungUp("/callback?code=c&state=x", first), "127.0.0.1:1", "/callback", "s", stranger))
+                    .isInstanceOf(IOException.class);
+            assertThat(stranger).as("another state is still nobody's answer").isNotDone();
+        }
+    }
+
+    /** A request whose sender hung up: before the headers of the answer, or before the page. */
+    private static final class HungUp extends HttpExchange {
+        private final URI uri;
+        private final boolean first;
+        private final Headers asked = new Headers();
+        private final Headers told = new Headers();
+
+        HungUp(String uri, boolean first) {
+            this.uri = URI.create(uri);
+            this.first = first;
+            asked.set("Host", "127.0.0.1:1");
+        }
+
+        @Override
+        public void sendResponseHeaders(int code, long length) throws IOException {
+            if (first) {
+                throw new IOException("Connection reset by peer");
+            }
+        }
+
+        @Override
+        public OutputStream getResponseBody() {
+            return new OutputStream() {
+                @Override
+                public void write(int b) throws IOException {
+                    throw new IOException("Broken pipe");
+                }
+            };
+        }
+
+        @Override
+        public Headers getRequestHeaders() {
+            return asked;
+        }
+
+        @Override
+        public Headers getResponseHeaders() {
+            return told;
+        }
+
+        @Override
+        public URI getRequestURI() {
+            return uri;
+        }
+
+        @Override
+        public String getRequestMethod() {
+            return "GET";
+        }
+
+        @Override
+        public void close() {
+        }
+
+        @Override
+        public HttpContext getHttpContext() {
+            return null;
+        }
+
+        @Override
+        public InputStream getRequestBody() {
+            return InputStream.nullInputStream();
+        }
+
+        @Override
+        public InetSocketAddress getRemoteAddress() {
+            return null;
+        }
+
+        @Override
+        public int getResponseCode() {
+            return -1;
+        }
+
+        @Override
+        public InetSocketAddress getLocalAddress() {
+            return null;
+        }
+
+        @Override
+        public String getProtocol() {
+            return "HTTP/1.1";
+        }
+
+        @Override
+        public Object getAttribute(String name) {
+            return null;
+        }
+
+        @Override
+        public void setAttribute(String name, Object value) {
+        }
+
+        @Override
+        public void setStreams(InputStream in, OutputStream out) {
+        }
+
+        @Override
+        public HttpPrincipal getPrincipal() {
+            return null;
+        }
     }
 
     @Test

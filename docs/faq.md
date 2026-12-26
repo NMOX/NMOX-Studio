@@ -190,7 +190,7 @@ are left behind on purpose, because they are yours:
   (macOS), `%APPDATA%\nmoxstudio` (Windows), `~/.nmoxstudio` (Linux).
   The Homebrew `--zap` removes the macOS one.
 - Secrets you saved, in the operating system's keychain.
-- The folders you trusted, in Java's per-user preferences under
+- The folders you trusted, and the files above them you allowed, in Java's per-user preferences under
   `org/nmox/studio`.
 - The files the studios write beside your projects, such as
   `.nmoxrack.json` and `.nmoxapi.json`.

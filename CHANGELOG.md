@@ -4,7 +4,10 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.23.1] - 2026-12-25
+
+**The tools start on Windows.** npm and everything it installs could not be
+started there at all.
 
 ### Fixed
 
@@ -18,9 +21,55 @@ All notable changes to NMOX Studio are documented here. The format follows
 - **On Windows, a file or test name reaches such a tool as it is written.**
   Windows reads a `.cmd`'s arguments a second time, so `^adds$` lost its `^`
   and a `|` or `&` in a name would have started another program.
+- **On Windows, a tool started in a folder you have not trusted does not
+  run that folder's programs.** Windows looks in the current folder first,
+  so a language server would have started a clone's own `node.cmd` in place
+  of your Node.
+- **On Windows, Run Focused Test starts a project's own PHPUnit** through
+  Composer's `phpunit.bat`.
 - **On Windows, ANVIL finds `anvil.exe`**, and Contract Studio finds
   `forge.exe` in Foundry's own folder. Both looked for the name without
   `.exe`.
+
+## [3.23.0] - 2026-12-25
+
+**What lies above a trusted project.** Many tools look upward for programs
+and settings, past the folder you said yes to. In a trusted project, `npx`
+ran a program from a `node_modules` in the folder around it, and Cargo and
+Maven took settings from there that can run code.
+
+### Added
+
+- **A question about the folders above.** Before a tool starts in a trusted
+  project, the IDE looks in the folders above it for the files such tools
+  take programs or code-loading settings from. One question lists them.
+  **Allow These** covers those files and nothing else: the folder is not
+  trusted, and a new kind of file there is asked about again. **Keep Safe**
+  is the default. Your home folder, `~/NMOX` and everything above your home
+  folder are not asked about, and git, ssh and the Docker window's builds
+  do not ask.
+- **A language server that waits for this answer** has a notice of its own,
+  naming the folder.
+
+### Changed
+
+- **Format with Prettier** asks about the files above a project, not about
+  trusting the whole folder, and one yes covers saves too.
+- **Compile to CSS** asks as well, where the project's own `sass` waits for
+  this answer.
+
+### Fixed
+
+- **Format with Prettier** ran a plugin or shared configuration from a
+  folder above the project without asking.
+- **A folder's name could turn a trust question round.** A character that
+  reverses the direction of text, in the name of a folder, reversed
+  everything after it in the question. Such characters are now shown as a
+  mark. Long paths are broken over lines, and long questions scroll.
+- In Hebrew and Arabic, the trust question drew `/Users` as `Users/`.
+- **Signing in with OAuth 2** lost the answer when the browser closed the
+  connection before the "you are signed in" page could be sent (since
+  3.22.0). The sign-in then waited until it ran out of time.
 
 ## [3.22.0] - 2026-12-25
 
@@ -27924,6 +27973,8 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.23.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.0...v3.23.1
+[3.23.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.22.0...v3.23.0
 [3.22.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.21.0...v3.22.0
 [3.21.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.20.0...v3.21.0
 [3.20.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.19.0...v3.20.0

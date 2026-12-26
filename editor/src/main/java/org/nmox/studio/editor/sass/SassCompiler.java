@@ -167,13 +167,37 @@ public final class SassCompiler {
         String local = findLocalBinary(startDir);
         // asked of the folder that HOLDS node_modules (3.17.0): the walk goes
         // up, and a folder above a trusted one is not trusted with it
-        if (local != null && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(
-                new File(local).getParentFile().getParentFile().getParentFile())) {
+        File holder = local == null ? null : new File(local).getParentFile().getParentFile().getParentFile();
+        if (holder != null && (org.nmox.studio.rack.service.WorkspaceTrust.mayStart(holder)
+                // or the person allowed what lies in that folder above their project, this sass with it (3.23.0)
+                || org.nmox.studio.rack.service.WorkspaceTrust.allowedAbove(holder)
+                        && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(startDir))) {
             return local;
         }
         String global = ToolLocator.resolve("sass");
         // ToolLocator returns the bare name unchanged when nothing was found
-        return global.contains(File.separator) ? global : null;
+        if (global.contains(File.separator)) {
+            return global;
+        }
+        if (holder != null) {
+            // "sass is not installed" would be untrue: the project's own waits for an answer (3.23.0)
+            org.nmox.studio.rack.service.WorkspaceTrust.sayIfAbove(startDir);
+        }
+        return null;
+    }
+
+    /**
+     * For the gesture (3.23.0): where the project is trusted and what lies
+     * above it is all that keeps its own sass from running, asks about that
+     * and answers the refusal, or null when nothing is in the way. An
+     * untrusted project is compiled with the person's own sass, unasked, as
+     * before.
+     */
+    static String askAboutAbove(File startDir) {
+        return startDir != null && findLocalBinary(startDir) != null
+                && org.nmox.studio.rack.service.WorkspaceTrust.start(startDir, true).answer()
+                        == org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.ABOVE
+                ? org.nmox.studio.rack.service.WorkspaceTrust.askToStart(startDir) : null;
     }
 
     static String findLocalBinary(File startDir) {

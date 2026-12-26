@@ -228,7 +228,7 @@ final class GitChip {
     }
 
     /**
-     * The decision for a folder ({@code WorkspaceTrust.start}), as last
+     * The decision for a folder ({@code WorkspaceTrust.startHere}), as last
      * remembered: the chip polls, and git is not started every few seconds
      * to be asked where its repository is. Swapped by tests.
      */
@@ -239,7 +239,7 @@ final class GitChip {
     }
 
     private static WorkspaceTrust.Start verdict(File folder) {
-        return WorkspaceTrust.start(folder, false);
+        return WorkspaceTrust.startHere(folder, false); // git takes nothing from the folders above its repository
     }
 
     File repoRoot() {

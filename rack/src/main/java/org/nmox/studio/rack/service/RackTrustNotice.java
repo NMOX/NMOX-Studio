@@ -112,7 +112,7 @@ final class RackTrustNotice {
     static volatile Predicate<File> gitNoticeCovers = folder -> {
         File root = GitFacts.repoRoot(folder);
         return root != null
-                && WorkspaceTrust.start(folder, false).answer() == WorkspaceTrust.StartAnswer.ASK;
+                && WorkspaceTrust.startHere(folder, false).answer() == WorkspaceTrust.StartAnswer.ASK;
     };
 
     /** Whether the folder is one nothing is asked about: home exactly, the default workspace exactly. Tests replace it. */
@@ -162,7 +162,7 @@ final class RackTrustNotice {
 
     /** The notice's two strings; the folder's name and the languages reach them as one line of ordinary characters. */
     static String[] noticeText(File folder, int switchesOff, List<String> intelligence) {
-        String name = PlainText.oneLine(folder.getName(), 80);
+        String name = PlainText.oneLine(PlainText.visible(folder.getName()), 80);
         String off = String.valueOf(switchesOff);
         return new String[] {Bundle.RackTrustNotice_title(),
             intelligence.isEmpty()

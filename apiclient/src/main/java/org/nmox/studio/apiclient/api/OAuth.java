@@ -553,7 +553,7 @@ public final class OAuth {
      * the only thing believed is the answer that has the state only the
      * sign-in page was given; everything else is told no, and the wait goes on.
      */
-    private static void answer(HttpExchange ex, String host, String path, String state,
+    static void answer(HttpExchange ex, String host, String path, String state,
             CompletableFuture<Map<String, String>> answer) throws IOException {
         try (ex) {
             Map<String, String> got = query(ex.getRequestURI().getRawQuery());
@@ -569,8 +569,8 @@ public final class OAuth {
             ex.getResponseHeaders().set("Cache-Control", "no-store");
             ex.getResponseHeaders().set("Referrer-Policy", "no-referrer");
             ex.getResponseHeaders().set("Content-Security-Policy", "default-src 'none'");
-            ex.sendResponseHeaders(ours ? 200 : 400, page.length);
             try {
+                ex.sendResponseHeaders(ours ? 200 : 400, page.length);
                 ex.getResponseBody().write(page);
                 ex.getResponseBody().close();
             } finally {

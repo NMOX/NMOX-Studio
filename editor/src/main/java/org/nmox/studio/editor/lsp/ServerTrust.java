@@ -2,6 +2,7 @@ package org.nmox.studio.editor.lsp;
 
 import java.io.File;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -276,7 +277,59 @@ final class ServerTrust {
         WAITING.putIfAbsent(projectDir, binaryOf(command));
     }
 
+    /** The folders above a trusted project that hold what a server would take and nobody was asked about. Swapped by tests. */
+    static java.util.function.Function<File, List<org.nmox.studio.rack.service.WorkspaceTrust.Above>> above =
+            dir -> org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false).above();
+
+    /**
+     * The project is trusted, and what waits is an answer about the folders
+     * above it (3.23.0). It has a notice of its own whatever was said about
+     * the project before: that one asked for something the person has given.
+     *
+     * @return whether that is what this server waits for
+     */
+    private static boolean speakOfAbove(String binary, File projectDir) {
+        List<org.nmox.studio.rack.service.WorkspaceTrust.Above> found = above.apply(projectDir);
+        if (found.isEmpty()) {
+            return false;
+        }
+        if (org.nmox.studio.rack.service.WorkspaceTrust.isBeingAsked(projectDir)
+                || !SPOKEN.add(ABOVE + projectDir.getAbsolutePath())) {
+            return true; // the question itself is on its way, or this was said
+        }
+        String folder = org.nmox.studio.core.util.PlainText.oneLine(
+                org.nmox.studio.core.util.PlainText.visible(found.get(0).folder().getPath()), 160);
+        LOG.info(binary + " was not started: it looks in the folders above the project, and nobody was asked about "
+                + found.get(0).names() + " in " + folder);
+        if (LanguageServerHealth.forgeRun()) {
+            return true;
+        }
+        try {
+            NotificationDisplayer.getDefault().notify(
+                    NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", waitingHere(languageOf(binary), projectDir)),
+                    icon(),
+                    NbBundle.getMessage(ServerTrust.class, "ServerTrust_detailAbove", binary, folder),
+                    e -> ask(projectDir));
+        } catch (RuntimeException ex) {
+            LOG.log(java.util.logging.Level.INFO, "the notice about the folders above " + projectDir + " could not be shown", ex);
+        }
+        return true;
+    }
+
+    /** The key of {@link #SPOKEN} for {@link #speakOfAbove}, before the project's path. */
+    private static final String ABOVE = "above: ";
+
+    private static String languageOf(String binary) {
+        // TypeScript 7's server is the compiler; the language it serves is the older server's
+        Server server = LanguageServerCatalog.forBinary(
+                TsNative.BINARY.equals(binary) ? "typescript-language-server" : binary);
+        return server != null ? server.language() : binary;
+    }
+
     private static void speak(String binary, File projectDir, Verdict verdict) {
+        if (verdict == Verdict.UNTRUSTED && speakOfAbove(binary, projectDir)) {
+            return;
+        }
         // a walk reads logs, not balloons: the refusal is in the log every time it is the first
         String key = projectDir == null ? "no project: " + binary : projectDir.getAbsolutePath();
         if (!SPOKEN.add(key)) {
@@ -288,10 +341,7 @@ final class ServerTrust {
         if (LanguageServerHealth.forgeRun()) {
             return; // a docs picture shows the product, not this machine's trust store
         }
-        // TypeScript 7's server is the compiler; the language it serves is the older server's
-        Server server = LanguageServerCatalog.forBinary(
-                TsNative.BINARY.equals(binary) ? "typescript-language-server" : binary);
-        String language = server != null ? server.language() : binary;
+        String language = languageOf(binary);
         if (verdict == Verdict.NO_PROJECT) {
             NotificationDisplayer.getDefault().notify(
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", language), icon(),
@@ -309,7 +359,8 @@ final class ServerTrust {
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", waitingHere(language, projectDir)),
                     icon(),
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_detail", binary,
-                            org.nmox.studio.core.util.PlainText.oneLine(projectDir.getName(), 80)),
+                            org.nmox.studio.core.util.PlainText.oneLine(
+                                    org.nmox.studio.core.util.PlainText.visible(projectDir.getName()), 80)),
                     e -> ask(projectDir));
         } catch (RuntimeException ex) {
             // the refusal is in the log above; a notice that cannot be built must
@@ -388,6 +439,7 @@ final class ServerTrust {
                 // refused again; the notice is once per session whatever happens
                 // (TrustNotices never forgets), and nothing withdraws trust in one
                 SPOKEN.remove(path);
+                SPOKEN.remove(ABOVE + path);
             }
         }
         if (binary == null) {

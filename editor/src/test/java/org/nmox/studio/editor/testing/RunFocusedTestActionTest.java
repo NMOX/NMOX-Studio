@@ -393,8 +393,11 @@ class RunFocusedTestActionTest {
                 "{\"name\":\"acme/app\"}", StandardCharsets.UTF_8);
         File vendorBin = new File(project, "vendor/bin");
         assertThat(vendorBin.mkdirs()).isTrue();
-        File localPhpunit = new File(vendorBin, "phpunit");
-        Files.writeString(localPhpunit.toPath(), "#!/bin/sh\n", StandardCharsets.UTF_8);
+        // Composer writes both; on Windows only the second can be started
+        Files.writeString(new File(vendorBin, "phpunit").toPath(), "#!/bin/sh\n", StandardCharsets.UTF_8);
+        Files.writeString(new File(vendorBin, "phpunit.bat").toPath(), "@echo off\r\n", StandardCharsets.UTF_8);
+        File localPhpunit = new File(vendorBin,
+                org.openide.util.BaseUtilities.isWindows() ? "phpunit.bat" : "phpunit");
         File tests = new File(project, "tests");
         assertThat(tests.mkdirs()).isTrue();
         File testFile = new File(tests, "CalcTest.php");

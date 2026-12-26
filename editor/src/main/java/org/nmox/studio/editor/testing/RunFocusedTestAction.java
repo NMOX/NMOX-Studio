@@ -200,10 +200,14 @@ public class RunFocusedTestAction extends BaseAction {
      * Unix shell, and the program is {@code ng.cmd} beside it.
      */
     static String ngFor(File ngRoot) {
-        File bin = new File(ngRoot, "node_modules/.bin");
+        return ownOr(new File(ngRoot, "node_modules/.bin"), "ng");
+    }
+
+    /** The tool in the project's own folder of tools, else its name. Composer writes its tools twice as npm does, with a {@code .bat}. */
+    static String ownOr(File bin, String tool) {
         File own = org.openide.util.BaseUtilities.isWindows()
-                ? org.nmox.studio.core.process.ToolLocator.foundIn(bin, "ng") : new File(bin, "ng");
-        return own != null && own.isFile() ? own.getAbsolutePath() : "ng";
+                ? org.nmox.studio.core.process.ToolLocator.foundIn(bin, tool) : new File(bin, tool);
+        return own != null && own.isFile() ? own.getAbsolutePath() : tool;
     }
 
     static Focused commandFor(String mime, File file, String name, int line) {
@@ -311,8 +315,7 @@ public class RunFocusedTestAction extends BaseAction {
                 }
                 // like the jest/vitest split: prefer the project's own
                 // runner (composer's vendor/bin) over a global install
-                File local = new File(new File(root, "vendor"), "bin/phpunit");
-                String phpunit = local.isFile() ? local.getAbsolutePath() : "phpunit";
+                String phpunit = ownOr(new File(root, "vendor/bin"), "phpunit");
                 yield new Focused(List.of(phpunit, "--filter", name,
                         root.toPath().relativize(file.toPath()).toString()), root);
             }

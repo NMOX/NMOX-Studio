@@ -144,6 +144,9 @@ public final class ProcessSupport {
      * repository BY ITSELF and starts git there ({@code go build} does) is
      * not stopped by a ceiling, which only limits git's own search.
      *
+     * <p>On Windows a batch file started here does not take a program from
+     * a folder nobody was asked about: {@link BatchCommand#looksInFolder}.
+     *
      * @param dir the folder; null for {@link #neutralDir()}
      */
     public static ProcessBuilder startIn(ProcessBuilder pb, File dir) {
@@ -152,6 +155,7 @@ public final class ProcessSupport {
         Map<String, String> env = pb.environment();
         env.keySet().removeIf(name -> isGitVariable(name) && !keepsInherited(name));
         env.putAll(gitFence(folder));
+        BatchCommand.limitSearch(pb, folder);
         return pb;
     }
 

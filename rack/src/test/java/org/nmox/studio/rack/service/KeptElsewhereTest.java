@@ -45,7 +45,8 @@ class KeptElsewhereTest {
         SpokenRefusal.heard = said::add;
         WorkspaceTrust.question = folder -> {
             asked.add(home.relativize(folder.toPath()).toString());
-            words.add(WorkspaceTrust.wordsFor(folder, null));
+            // without the marks and line breaks that a path is drawn with
+            words.add(WorkspaceTrust.wordsFor(folder, null).replace("<br>\u200E", "").replace("\u200E", ""));
             return WorkspaceTrust.answeredYes(folder);
         };
     }
@@ -340,7 +341,7 @@ class KeptElsewhereTest {
 
         assertThat(WorkspaceTrust.requestTrust(odd.toFile())).isFalse();
 
-        assertThat(said).singleElement().asString().contains("line break").contains("Rename that folder").contains("two lines");
+        assertThat(said).singleElement().asString().contains("line break").contains("Rename that folder").contains("two\uFFFDlines").doesNotContain("\n");
     }
 
     @Test

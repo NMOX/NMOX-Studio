@@ -19,7 +19,9 @@ import org.openide.NotifyDescriptor;
  * <p>Two questions live here. {@link #isTrusted} is the store's: has the
  * person said yes to this folder or one that holds it. {@link #start} is
  * the one every door that starts a tool asks (3.17.0): that same answer,
- * and then where git says the folder's repository is. Both go by where the
+ * then where git says the folder's repository is, and then what lies above
+ * the trusted folder that a tool would take (3.23.0, {@link FoldersAbove}).
+ * Both go by where the
  * folder really is ({@link #trustedRoot(File)}): its name may be a link's,
  * or written in another letter case.
  *
@@ -52,6 +54,16 @@ import org.openide.NotifyDescriptor;
     "WorkspaceTrust_unsure=Nothing is started in {0}: git did not say where this folder\u2019s repository is. Try again.",
     "# {0} - the folder, a path",
     "WorkspaceTrust_notYet=Still checking {0}. Try again in a moment.",
+    "# {0} - the folder a tool was to be started in, a path",
+    "# {1} - lines the program makes: each folder above it, a path, and beneath that the names of the files found there",
+    "WorkspaceTrust_messageAbove=<html><b>Do you trust these files above your folder?</b><br><br>Tools look for programs and settings in the folders above the one<br>they start in. Here they would take these, and that can run code:<br><br>{1}<br>Your folder: <code>{0}</code><br><br>A yes covers what is listed here and nothing else in those folders.</html>",
+    "WorkspaceTrust_aboveUnreadable=something that cannot be read",
+    "# The button that says yes to the question WorkspaceTrust_messageAbove",
+    "WorkspaceTrust_allowAbove=Allow These",
+    "# {0} - the folder a tool was to start in, a path",
+    "# {1} - names of files",
+    "# {2} - the folder above it that holds them, a path",
+    "WorkspaceTrust_above=Nothing is started in {0}: tools there would also take {1} from {2}, a folder above it, and you have not been asked about that. Start a tool there yourself to be asked.",
     "WorkspaceTrust_trustWorkspace=Trust Workspace",
     "WorkspaceTrust_keepSafe=Keep Safe",
     "WorkspaceTrust_title=Workspace Trust"
@@ -138,7 +150,7 @@ public final class WorkspaceTrust {
     }
 
     /** A short, stable, collision-resistant key for a path (fits the 80-char key cap). */
-    private static String keyFor(String path) {
+    static String keyFor(String path) {
         try {
             byte[] h = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(path.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -156,7 +168,7 @@ public final class WorkspaceTrust {
         }
     }
 
-    private static void flush(Preferences node) {
+    static void flush(Preferences node) {
         try {
             // Persist now. java.util.prefs flushes lazily / on clean exit, so
             // without this an abrupt quit loses the grant and the user is asked
@@ -180,6 +192,7 @@ public final class WorkspaceTrust {
         trustedPaths.clear();
         TrustAnswers.forgetForTest(); // a new session: no Keep Safe is remembered either
         OwnFolders.forgetForTest();
+        FoldersAbove.clearForTest();
         forgetGitAnswers();
         try {
             testScratchNode.clear();
@@ -337,7 +350,12 @@ public final class WorkspaceTrust {
             flush(store());
         }
         forgetGitAnswers(); // what git may use has changed
-        // outside the lock: a listener asks isTrusted, and may start a process
+        tellGranted(dir);
+        return true;
+    }
+
+    /** Outside every lock: a listener asks isTrusted, and may start a process. */
+    private static void tellGranted(File dir) {
         for (java.util.function.Consumer<File> listener : GRANT_LISTENERS) {
             try {
                 listener.accept(dir);
@@ -346,7 +364,79 @@ public final class WorkspaceTrust {
                         java.util.logging.Level.INFO, "a trust listener failed for " + dir, ex);
             }
         }
-        return true;
+    }
+
+    /**
+     * Stores a yes to what lies above {@code dir} ({@link FoldersAbove}),
+     * then tells whoever was waiting. What wakes is every trusted folder
+     * beneath the folders in question, {@code dir}'s first, and each is
+     * named itself: a listener takes the folder it is handed for trusted
+     * with all that is in it, and the folders above are not.
+     *
+     * <p>The yes counts when this returns. The telling is a worker's: it
+     * looks up where every trusted folder really is, and with some thousand
+     * of them, or one on a disk that does not answer, that held the event
+     * thread a button was pressed on.
+     */
+    public static void allowAbove(File dir, List<Above> shown) {
+        FoldersAbove.allow(shown);
+        forgetGitAnswers();
+        WAKE.post(() -> wakeBeneath(dir, shown));
+    }
+
+    private static final org.openide.util.RequestProcessor WAKE =
+            new org.openide.util.RequestProcessor("rack-trust-wake", 1);
+
+    /** Test hook: returns once everybody was told. */
+    static void awaitWakeForTest() {
+        WAKE.post(() -> { }).waitFinished();
+    }
+
+    private static void wakeBeneath(File dir, List<Above> shown) {
+        java.util.Set<File> wake = new java.util.LinkedHashSet<>();
+        File root = trustedRoot(GitWhere.real(dir), null);
+        wake.add(root != null ? root : dir);
+        for (String name : grants().keySet()) {
+            if (wake.size() >= WAKE_AT_MOST) {
+                break;
+            }
+            // by the one rule: a stored name that no longer counts (~/NMOX, from an older version) wakes nobody
+            File granted = trustedRoot(GitWhere.real(new File(name)), null);
+            if (granted != null && shown.stream().anyMatch(above -> granted.toPath().startsWith(above.folder().toPath()))) {
+                wake.add(granted);
+            }
+        }
+        wake.forEach(WorkspaceTrust::tellGranted);
+    }
+
+    /** How many trusted folders one yes wakes; the others are looked at when something is next started in them. */
+    private static final int WAKE_AT_MOST = 32;
+
+    /** Whether everything a tool would take from {@code folder} itself, a folder above a project, was allowed by the person. */
+    public static boolean allowedAbove(File folder) {
+        return folder != null && FoldersAbove.allowed(folder);
+    }
+
+    /**
+     * Whether a formatter that looks above for itself ({@link #mayStartHere})
+     * must wait all the same: a version manager's file lies above, and a
+     * shim that stands in front of the formatter would do as it says.
+     */
+    public static boolean versionChosenAbove(File dir) {
+        Start start = start(dir, false);
+        return start.answer() == StartAnswer.NOT_YET || FoldersAbove.choosesAVersion(start.above());
+    }
+
+    /**
+     * For a tool that a save or a timer wanted to start and that may ask
+     * nobody: where {@code dir} is trusted and what lies above it is what
+     * waits, says so on the status line, once until the next press.
+     */
+    public static void sayIfAbove(File dir) {
+        Start start = start(dir, false);
+        if (start.answer() == StartAnswer.ABOVE) {
+            SpokenRefusal.refused(sentence(dir, start), true);
+        }
     }
 
     /**
@@ -396,16 +486,43 @@ public final class WorkspaceTrust {
     }
 
     /**
+     * {@link #requestTrust} about the folder and its repository alone, and
+     * not about what lies above them (3.23.0): for git, which takes nothing
+     * from there, and for a device, which asks about what lies above itself
+     * once this is answered.
+     */
+    public static boolean requestTrustHere(File dir) {
+        if (dir == null) {
+            return false;
+        }
+        String refused = askToStartHere(dir);
+        if (refused != null) {
+            SpokenRefusal.say(refused);
+        }
+        return refused == null;
+    }
+
+    /**
      * {@link #requestTrust} for a window that has a line of its own to say
      * the refusal on: null when a tool may start, else why not, as a
      * sentence.
      */
     public static String askToStart(File dir) {
+        return whileAsking(dir, () -> ask(dir, true));
+    }
+
+    /** {@link #askToStart} for a tool that takes nothing from the folders above: {@code docker build} is handed one folder. */
+    public static String askToStartHere(File dir) {
+        return ask(dir, false);
+    }
+
+    private static String ask(File dir, boolean aboveToo) {
         Start start = null;
         File assumed = null;
-        // each yes is followed by another look: the folder, then the repository it is part of
-        for (int look = 0; look < 3; look++) {
-            start = start(dir, true, assumed);
+        // each yes is followed by another look: the folder, the repository it is part of, what lies
+        // above it, and what was put there while the question was up
+        for (int look = 0; look < 5; look++) {
+            start = start(dir, true, assumed, aboveToo);
             switch (start.answer()) {
                 case STARTS -> {
                     return null;
@@ -414,9 +531,15 @@ public final class WorkspaceTrust {
                     if (!question.test(start.folder())) {
                         // the answer is the person's own, and a button that then does nothing still
                         // reads as a broken button: every door says it, because this one does (3.17.0)
-                        return Bundle.WorkspaceTrust_keptSafe(PlainText.oneLine(dir.getAbsolutePath(), 160));
+                        return Bundle.WorkspaceTrust_keptSafe(plainly(dir.getAbsolutePath(), 160));
                     }
                     assumed = start.folder();
+                }
+                case ABOVE -> {
+                    if (!aboveQuestion.test(dir, start.above())) {
+                        return Bundle.WorkspaceTrust_keptSafe(plainly(dir.getAbsolutePath(), 160));
+                    }
+                    allowAbove(dir, start.above()); // what was shown, and nothing found since
                 }
                 default -> {
                     return sentence(dir, start);
@@ -424,6 +547,32 @@ public final class WorkspaceTrust {
             }
         }
         return sentence(dir, start);
+    }
+
+    /** The folders a person is being asked about now, from the first question to the last. */
+    private static final java.util.Queue<Path> ASKING = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /**
+     * Runs {@code questions} about {@code dir}. A yes to the folder tells
+     * its listeners at once, and what they start is refused until the next
+     * question, about what lies above, is answered too: a notice that says
+     * so would come up behind the very dialog that asks
+     * ({@link #isBeingAsked}).
+     */
+    public static <T> T whileAsking(File dir, java.util.function.Supplier<T> questions) {
+        Path asked = OwnFolders.written(dir);
+        ASKING.add(asked);
+        try {
+            return questions.get();
+        } finally {
+            ASKING.remove(asked);
+        }
+    }
+
+    /** Whether a question about {@code dir}, a folder in it or one around it is on its way to the person. */
+    public static boolean isBeingAsked(File dir) {
+        Path at = OwnFolders.written(dir);
+        return ASKING.stream().anyMatch(asked -> asked.startsWith(at) || at.startsWith(asked));
     }
 
     /**
@@ -484,16 +633,18 @@ public final class WorkspaceTrust {
 
     /** Why nothing was started in {@code dir}, as a sentence for the status line. */
     public static String sentence(File dir, Start start) {
-        String where = PlainText.oneLine(dir.getAbsolutePath(), 160);
-        String other = start.folder() == null ? "" : PlainText.oneLine(start.folder().getPath(), 160);
+        String where = plainly(dir.getAbsolutePath(), 160);
+        String other = start.folder() == null ? "" : plainly(start.folder().getPath(), 160);
         return switch (start.answer()) {
             case NEVER -> Bundle.WorkspaceTrust_notOffered(other);
             case OUTSIDE -> neverOffered(start.folder()) ? Bundle.WorkspaceTrust_outsideNever(where, other)
                     : Bundle.WorkspaceTrust_outside(where, other);
-            case RENAME -> Bundle.WorkspaceTrust_rename(where, PlainText.oneLine(start.folder().getName(), 80));
+            case RENAME -> Bundle.WorkspaceTrust_rename(where, plainly(start.folder().getName(), 80));
             case UNSURE -> Bundle.WorkspaceTrust_unsure(where);
             case GONE -> Bundle.WorkspaceTrust_gone(where);
             case NOT_YET -> Bundle.WorkspaceTrust_notYet(where);
+            case ABOVE -> Bundle.WorkspaceTrust_above(where,
+                    plainly(shownNames(start.above().get(0).names()), 120), other);
             default -> Bundle.WorkspaceTrust_around(where, other);
         };
     }
@@ -525,15 +676,129 @@ public final class WorkspaceTrust {
         return answeredYes(asked, askedWith(asked));
     }
 
+    /** A name from the disk for a line of text: one line, no character that is not seen, and not too long. */
+    private static String plainly(String name, int max) {
+        return PlainText.oneLine(PlainText.visible(name), max);
+    }
+
+    /** The question about what lies above a folder: the dialog. Tests replace it. */
+    static volatile java.util.function.BiPredicate<File, List<Above>> aboveQuestion = WorkspaceTrust::askAboutAbove;
+
     /** The question itself: the dialog. Tests replace it. */
     static volatile java.util.function.Predicate<File> question = WorkspaceTrust::askThePerson;
 
     /** Puts the question back to production: the dialog. */
     static void resetQuestion() {
         question = WorkspaceTrust::askThePerson;
+        aboveQuestion = WorkspaceTrust::askAboutAbove;
+    }
+
+    private static boolean askAboutAbove(File dir, List<Above> above) {
+        return askWith(dir, aboveText(dir, above), Bundle.WorkspaceTrust_allowAbove());
+    }
+
+    /**
+     * The words of the question about what lies above {@code dir}: every
+     * folder and every name, because the yes is for what is shown.
+     */
+    static String aboveText(File dir, List<Above> above) {
+        List<String> rows = new ArrayList<>();
+        for (Above one : above) {
+            rows.add("<code>" + leftToRight(one.folder().getPath()) + "</code>");
+            List<String> row = new ArrayList<>();
+            int width = 0;
+            for (String name : one.names()) {
+                String shown = shownNames(List.of(name));
+                if (width > 0 && width + shown.length() > NAMES_WIDTH) {
+                    rows.add(INDENT + String.join(", ", row) + ",");
+                    row.clear();
+                    width = 0;
+                }
+                row.add(leftToRight(shown));
+                width += shown.length() + 2;
+            }
+            rows.add(INDENT + String.join(", ", row));
+        }
+        return Bundle.WorkspaceTrust_messageAbove(leftToRight(dir.getAbsolutePath()), String.join("<br>", rows) + "<br>");
+    }
+
+    /**
+     * A path or a file's name for a dialog in any language: characters that
+     * can be seen, begun with a mark that holds its first one in place (in
+     * Hebrew and Arabic {@code /Users} was drawn {@code Users/}), and
+     * broken over lines where it is long.
+     */
+    private static String leftToRight(String name) {
+        String seen = PlainText.visible(name);
+        List<String> lines = new ArrayList<>();
+        int from = 0;
+        while (seen.length() - from > PATH_WIDTH) {
+            int cut = seen.lastIndexOf(File.separatorChar, from + PATH_WIDTH - 1) + 1;
+            if (cut <= from + PATH_WIDTH / 2) {
+                cut = seen.offsetByCodePoints(from, seen.codePointCount(from, from + PATH_WIDTH)); // no pair is parted
+            }
+            lines.add("\u200E" + PlainText.escape(seen.substring(from, cut)));
+            from = cut;
+        }
+        lines.add("\u200E" + PlainText.escape(seen.substring(from)));
+        return String.join("<br>", lines);
+    }
+
+    /** About how many characters of a path stand on one line of a question. */
+    private static final int PATH_WIDTH = 90;
+
+    /**
+     * A question's words as they are shown: a scroll pane where they are
+     * taller than a small screen, since a yes covers every one of them. The
+     * keys that scroll work while a button has the focus.
+     */
+    static javax.swing.JComponent shown(String words) {
+        // a JLabel renders <html> text (the v1.208.0 fetch class); every
+        // path in it was escaped, so it can only ever paint as characters
+        javax.swing.JLabel label = new javax.swing.JLabel(words);
+        java.awt.Dimension size = label.getPreferredSize();
+        if (size.height <= TALLEST) {
+            return label;
+        }
+        label.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+        javax.swing.JScrollPane pane = new javax.swing.JScrollPane(label);
+        pane.setBorder(null);
+        pane.getVerticalScrollBar().setUnitIncrement(16);
+        pane.setPreferredSize(new java.awt.Dimension(size.width + pane.getVerticalScrollBar().getPreferredSize().width + 8, TALLEST));
+        pane.getAccessibleContext().setAccessibleName(PlainText.words(words));
+        javax.swing.InputMap keys = pane.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        keys.put(javax.swing.KeyStroke.getKeyStroke("PAGE_DOWN"), "scrollDown");
+        keys.put(javax.swing.KeyStroke.getKeyStroke("PAGE_UP"), "scrollUp");
+        keys.put(javax.swing.KeyStroke.getKeyStroke("DOWN"), "unitScrollDown");
+        keys.put(javax.swing.KeyStroke.getKeyStroke("UP"), "unitScrollUp");
+        return pane;
+    }
+
+    /** How tall a question's words may be before they scroll. */
+    static final int TALLEST = 440;
+
+    private static final String INDENT = "&nbsp;&nbsp;&nbsp;&nbsp;";
+
+    /** About how many characters of names stand on one line of the question. */
+    private static final int NAMES_WIDTH = 52;
+
+    /** Names as a person reads them. */
+    private static String shownNames(List<String> names) {
+        return names.stream().map(name -> name.equals(FoldersAbove.UNREADABLE) ? Bundle.WorkspaceTrust_aboveUnreadable() : name)
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static boolean askThePerson(File dir) {
+        File with = java.awt.GraphicsEnvironment.isHeadless() ? null : askedWith(dir);
+        if (askWith(dir, questionText(dir, openFolder(), with), Bundle.WorkspaceTrust_trustWorkspace())) {
+            answeredYes(dir, with);
+            return true;
+        }
+        return false;
+    }
+
+    /** One dialog: {@code words}, a button that says {@code yes}, and Keep Safe, which is the default answer. */
+    private static boolean askWith(File dir, String words, String yes) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             // With no screen there is nobody to ask, and nobody answered
             // (3.17.0). Until then the answer was yes, so that a launch with
@@ -547,28 +812,22 @@ public final class WorkspaceTrust {
             return false;
         }
 
-        File with = askedWith(dir);
         // Platform dialog (themed with the rest of the IDE), not a bare
         // Swing window; DialogDisplayer is safe to call from any thread and
         // blocks until the user answers.
         // the message MEANS its markup; the project path is external (a
-        // directory can be named <img src=…>) and rides PlainText.escape
-        Object trustOption = Bundle.WorkspaceTrust_trustWorkspace();
+        // directory can be named <img src=…>) and rides leftToRight
+        Object trustOption = yes;
         Object keepSafe = Bundle.WorkspaceTrust_keepSafe();
+        javax.swing.JComponent body = shown(words);
         NotifyDescriptor nd = new NotifyDescriptor(
-                // a JLabel renders <html> text (the v1.208.0 fetch class); the
-                // path above is escaped so it can only ever paint as characters
-                new javax.swing.JLabel(questionText(dir, openFolder(), with)),
+                body,
                 Bundle.WorkspaceTrust_title(),
                 NotifyDescriptor.DEFAULT_OPTION,
                 NotifyDescriptor.WARNING_MESSAGE,
                 new Object[]{trustOption, keepSafe},
                 keepSafe);
-        if (trustOption.equals(DialogDisplayer.getDefault().notify(nd))) {
-            answeredYes(dir, with);
-            return true;
-        }
-        return false;
+        return trustOption.equals(DialogDisplayer.getDefault().notify(nd));
     }
 
     /**
@@ -579,14 +838,14 @@ public final class WorkspaceTrust {
      */
     static String questionText(File asked, File open, File with) {
         if (with != null) {
-            return Bundle.WorkspaceTrust_messageKept(PlainText.escape(asked.getAbsolutePath()),
-                    PlainText.escape(with.getAbsolutePath()));
+            return Bundle.WorkspaceTrust_messageKept(leftToRight(asked.getAbsolutePath()),
+                    leftToRight(with.getAbsolutePath()));
         }
         if (isBeneath(open, asked)) {
-            return Bundle.WorkspaceTrust_messageAround(PlainText.escape(asked.getAbsolutePath()),
-                    PlainText.escape(open.getAbsolutePath()));
+            return Bundle.WorkspaceTrust_messageAround(leftToRight(asked.getAbsolutePath()),
+                    leftToRight(open.getAbsolutePath()));
         }
-        return Bundle.WorkspaceTrust_message(PlainText.escape(asked.getAbsolutePath()));
+        return Bundle.WorkspaceTrust_message(leftToRight(asked.getAbsolutePath()));
     }
 
     /**
@@ -641,6 +900,13 @@ public final class WorkspaceTrust {
          * folders, or a line break.
          */
         RENAME,
+        /**
+         * Not until the person has been asked about {@link Start#above}: the
+         * folder is trusted, and a tool started there would take programs
+         * or settings from folders above it that nobody was asked about.
+         * {@link Start#folder} is the nearest.
+         */
+        ABOVE,
         /** Asked on the event thread, and the answer was not ready within the short wait allowed there. */
         NOT_YET
     }
@@ -668,12 +934,23 @@ public final class WorkspaceTrust {
      * @param said git's own first line for {@link Git#COULD_NOT_SAY}, else empty
      * @param repository true when {@code folder} is not the folder that was
      *        asked about but the repository it is part of or kept in
+     * @param above for {@link StartAnswer#ABOVE}, the folders above and what was found in each, nearest first; else empty
      */
-    public record Start(StartAnswer answer, File folder, Git git, String said, boolean repository) {
+    public record Start(StartAnswer answer, File folder, Git git, String said, boolean repository, List<Above> above) {
+
+        public Start(StartAnswer answer, File folder, Git git, String said, boolean repository) {
+            this(answer, folder, git, said, repository, List.of());
+        }
 
         public boolean starts() {
             return answer == StartAnswer.STARTS;
         }
+    }
+
+    /**
+     * A folder above a trusted one, by its real path, and the names of what lies in it that a tool would take.
+     */
+    public record Above(File folder, List<String> names) {
     }
 
     /**
@@ -687,6 +964,15 @@ public final class WorkspaceTrust {
     }
 
     /**
+     * {@link #mayStart} without the look at what lies above: the folder is
+     * trusted, and so is its repository. For git, for reading a file of the
+     * folder's own, and for a formatter that looks above for itself.
+     */
+    public static boolean mayStartHere(File folder) {
+        return folder != null && startHere(folder, false).starts();
+    }
+
+    /**
      * Whether git itself may be started in {@code folder} by the IDE on
      * its own account (a count for the status line, a line's author, a
      * ship check): a tool may start there, and git has a repository to
@@ -696,7 +982,7 @@ public final class WorkspaceTrust {
         if (folder == null) {
             return false;
         }
-        Start start = start(folder, false);
+        Start start = startHere(folder, false);
         return start.starts() && start.git() == Git.HERE;
     }
 
@@ -714,6 +1000,21 @@ public final class WorkspaceTrust {
 
     public static Start start(File folder, boolean fresh) {
         return start(folder, fresh, null);
+    }
+
+    /**
+     * {@link #start} for a tool that takes nothing from the folders above
+     * the one it starts in (3.23.0): git, which finds its settings through
+     * the repository, and the few others that say why where they ask. It
+     * never answers {@link StartAnswer#ABOVE}.
+     */
+    public static Start startHere(File folder, boolean fresh) {
+        return start(folder, fresh, null, false);
+    }
+
+    /** {@link #startHere(File, boolean)}, with {@code assumed} as in {@link #start(File, boolean, File)}. */
+    public static Start startHere(File folder, boolean fresh, File assumed) {
+        return start(folder, fresh, assumed, false);
     }
 
     /**
@@ -762,6 +1063,13 @@ public final class WorkspaceTrust {
      * for itself can reach is the person's own home repository, with the
      * clones beneath it kept out ({@code ProcessSupport.gitFence}).
      *
+     * <p><b>Four: nothing a tool would take lies in a folder above the
+     * trusted one that nobody was asked about</b> (3.23.0,
+     * {@link FoldersAbove}). npm, npx, ESLint, Maven, Cargo and most others
+     * look upward for programs and settings, past the folder the person
+     * said yes to. The answer is {@link StartAnswer#ABOVE}, and a yes to it
+     * is for the files that were shown and not for the folders.
+     *
      * <p>Reads the disk and may start git. On the event thread the work is
      * handed to a worker and waited for briefly; an answer that does not
      * come in that time is {@link StartAnswer#NOT_YET}.
@@ -772,14 +1080,19 @@ public final class WorkspaceTrust {
      *        that stores nothing (a test's)
      */
     public static Start start(File folder, boolean fresh, File assumed) {
+        return start(folder, fresh, assumed, true);
+    }
+
+    private static Start start(File folder, boolean fresh, File assumed, boolean aboveToo) {
         if (folder == null) {
             return new Start(StartAnswer.ASK, null, Git.NOT_ASKED, "", false);
         }
         long now = System.nanoTime();
         if (!java.awt.EventQueue.isDispatchThread()) {
-            return decide(folder, fresh ? (Long) now : null, assumed);
+            return decide(folder, fresh ? (Long) now : null, assumed, aboveToo);
         }
-        String key = folder.getAbsolutePath() + '\n' + (assumed == null ? "" : assumed.getAbsolutePath());
+        String key = folder.getAbsolutePath() + '\n' + (assumed == null ? "" : assumed.getAbsolutePath())
+                + (aboveToo ? "\nabove" : "");
         Seen before = SEEN.get(key);
         if (before != null && !fresh && now - before.at() < SEEN_FOR_NANOS) {
             return before.start();
@@ -795,7 +1108,7 @@ public final class WorkspaceTrust {
             java.util.concurrent.atomic.AtomicReference<Start> answer = new java.util.concurrent.atomic.AtomicReference<>();
             long version = GRANTS_VERSION.get();
             looking = new Looking(GitWhere.later(() -> {
-                Start decided = decide(folder, since, assumed);
+                Start decided = decide(folder, since, assumed, aboveToo);
                 if (version == GRANTS_VERSION.get()) {
                     SEEN.put(key, new Seen(decided, System.nanoTime()));
                 }
@@ -849,8 +1162,24 @@ public final class WorkspaceTrust {
     /** How long a look on the event thread waits before showing what was last known. */
     static final int EDT_WAIT_LOOK_MS = 250;
 
+    /** The folder and its repository, and then what lies above them where the tool would look there. */
+    private static Start decide(File folder, Long since, File assumed, boolean aboveToo) {
+        Start here = decideHere(folder, since, assumed);
+        File real = aboveToo && here.starts() ? GitWhere.real(folder) : null;
+        if (real == null) {
+            return here; // not looked for; no; or nothing is there to start in
+        }
+        File root = trustedRoot(real, assumed);
+        if (root == null) {
+            return new Start(StartAnswer.ASK, folder, Git.NOT_ASKED, "", false); // pointed elsewhere since
+        }
+        List<Above> above = FoldersAbove.of(root, folder);
+        return above.isEmpty() ? here
+                : new Start(StartAnswer.ABOVE, above.get(0).folder(), here.git(), here.said(), false, above);
+    }
+
     /** @param since null for a look; for a press, when it was made: see {@link GitWhere#of(File, File, Long)} */
-    private static Start decide(File folder, Long since, File assumed) {
+    private static Start decideHere(File folder, Long since, File assumed) {
         File real = GitWhere.real(folder);
         if (real == null) {
             // nothing is there to start in or to ask git about: the store's answer for where it would be

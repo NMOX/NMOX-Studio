@@ -1,5 +1,31 @@
 # The Plan
 
+*Currency addendum 2026-12-25 (3.23.1). npm and all it installs start on
+Windows. What it taught the method:*
+
+1. *A defect found by reading is measured before it is fixed. The runner
+   gave the exact error, and then showed what the fix would open: a `.cmd`'s
+   arguments are read twice, and nobody had to care while none could start.*
+2. *A question the system always answers yes to is no check.
+   `canExecute()` is one on Windows, and it passed every test on a Mac.*
+3. *A green lane on Windows says the tests pass there. None of them started
+   a tool npm had installed, so none could say that it does not start.*
+4. *To make a thing start is to open whatever its failure had kept shut. An
+   npm language server is allowed in an untrusted folder because it only
+   reads; on Windows its shim would have run that folder's own `node`.*
+
+*Currency addendum 2026-12-25 (3.23.0). A yes to a folder covers what lies
+above it only where the person was asked. What it taught the method:*
+
+1. *A list of what is harmless needs the same proof as a list of what is
+   not. `tsconfig.json` was written off as able to name no program, and
+   the review ran two tools that did what one said.*
+2. *A place has two ways up: from where it is, and from the name it was
+   opened by. A gate that follows only the real path guards one of them.*
+3. *A formatter whose own search is known exactly is still started through
+   something. A version manager's shim stands in front of it and has a
+   search of its own.*
+
 *Currency addendum 2026-12-25 (3.22.0). API Studio signs in with OAuth 2.
 What it taught the method:*
 

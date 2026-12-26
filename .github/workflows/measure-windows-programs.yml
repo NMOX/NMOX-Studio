@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modules: ['editor']
+        modules: ['core', 'editor', 'rack', 'tools,web3', 'application']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        m: [no-quoting, sass-bare, inbin-bare]
+        m: [none, folder-first, tail-old, separators-raw, dots-raw, phpunit-bare]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -36,4 +36,4 @@ jobs:
       - shell: bash
         run: |
           bash scripts/probes/mutant.sh ${{ matrix.m }}
-          mvn -B test -pl core,editor -am -Dtest='WindowsProgramTest,PrettierFormatterTest#realRunnerRoundTripOnWindows,SassCompilerTest,LaunchRefusalTest' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
+          mvn -B test -pl core,editor -am -Dtest='WindowsProgramTest,BatchCommandTest,RunFocusedTestActionTest' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
