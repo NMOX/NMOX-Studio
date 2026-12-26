@@ -4,6 +4,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,25 +47,57 @@ class McpSubscriptionsTest {
         subs.close();
     }
 
+    /**
+     * A close hook that counts its runs, and a wait for the stream's own
+     * writer to end. The writer takes a failed stream off the list FIRST
+     * and runs the hook after, so a stream that is no longer attached may
+     * not have been told yet; and a frame queued behind the failed one
+     * could tell it a second time. An ended writer has done all of it.
+     */
+    private static final class CloseHook implements Runnable {
+        final AtomicInteger runs = new AtomicInteger();
+        private final CompletableFuture<Thread> writer = new CompletableFuture<>();
+
+        @Override
+        public void run() {
+            runs.incrementAndGet();
+            writer.complete(Thread.currentThread());
+        }
+
+        int runsOnceTheWriterEnded() throws Exception {
+            Thread t = writer.get(10, TimeUnit.SECONDS);
+            assertThat(t.join(Duration.ofSeconds(10))).as("the dropped stream's writer ended").isTrue();
+            return runs.get();
+        }
+    }
+
     @Test
     @DisplayName("a stream that fails is dropped once, with its close hook run, and the others keep flowing")
     void deadStreamDropped() throws Exception {
         McpSubscriptions subs = new McpSubscriptions();
-        AtomicInteger closed = new AtomicInteger();
+        CloseHook closed = new CloseHook();
+        CountDownLatch bothQueued = new CountDownLatch(1);
         OutputStream dead = new OutputStream() {
             @Override
             public void write(int b) throws IOException {
+                try {
+                    // the second frame waits behind this one, so it fails too
+                    bothQueued.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
                 throw new IOException("gone");
             }
         };
         ByteArrayOutputStream live = new ByteArrayOutputStream();
-        subs.attach(dead, closed::incrementAndGet);
+        subs.attach(dead, closed);
         subs.attach(live, () -> { });
         subs.subscribe("nmox://servers");
         subs.updated("nmox://servers");
         subs.updated("nmox://servers");
+        bothQueued.countDown();
         subs.awaitIdle();
-        assertThat(closed.get()).isEqualTo(1);
+        assertThat(closed.runsOnceTheWriterEnded()).isEqualTo(1);
         assertThat(subs.attachedCount()).isEqualTo(1);
         assertThat(live.toString(StandardCharsets.UTF_8).split("event: message").length - 1).isEqualTo(2);
         subs.close();
@@ -72,7 +108,7 @@ class McpSubscriptionsTest {
     @DisplayName("a client that vanished without closing is dropped by the keepalive, not held until the next event")
     void ghostStreamDroppedByKeepalive() throws Exception {
         McpSubscriptions subs = new McpSubscriptions(40);
-        AtomicInteger closed = new AtomicInteger();
+        CloseHook closed = new CloseHook();
         OutputStream ghost = new OutputStream() {
             @Override
             public void write(int b) throws IOException {
@@ -80,7 +116,7 @@ class McpSubscriptionsTest {
             }
         };
         ByteArrayOutputStream live = new ByteArrayOutputStream();
-        subs.attach(ghost, closed::incrementAndGet);
+        subs.attach(ghost, closed);
         subs.attach(live, () -> { });
         // no subscription, no event: only the schedule can notice the ghost
         long deadline = System.currentTimeMillis() + 5_000;
@@ -88,7 +124,7 @@ class McpSubscriptionsTest {
             Thread.sleep(10);
         }
         assertThat(subs.attachedCount()).as("the ghost is gone, the live stream stays").isEqualTo(1);
-        assertThat(closed.get()).isEqualTo(1);
+        assertThat(closed.runsOnceTheWriterEnded()).isEqualTo(1);
         subs.awaitIdle();
         assertThat(live.toString(StandardCharsets.UTF_8)).as("the live stream saw a comment its parser ignores")
                 .contains(McpSubscriptions.KEEPALIVE).doesNotContain("event:");
