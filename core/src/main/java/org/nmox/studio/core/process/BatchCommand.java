@@ -143,14 +143,6 @@ public final class BatchCommand {
             }
             backslashes = 0;
         }
-        if (backslashes == 0) {
-            return out.append('"').toString();
-        }
-        // The quotes are closed BEFORE the backslashes at the end, and an
-        // empty pair follows them. The JDK takes a word that ends in \" as
-        // not quoted, and where it also holds a space puts it in quotes
-        // again: the two opening quotes cancel, and cmd.exe reads the text
-        out.setLength(out.length() - backslashes);
-        return out.append('"').append("\\".repeat(2 * backslashes)).append("\"\"").toString();
+        return out.append("\\".repeat(backslashes)).append('"').toString();
     }
 }

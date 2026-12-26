@@ -38,8 +38,8 @@ class BatchCommandTest {
     void quotesAndBackslashes() {
         assertThat(arg("a\"b")).isEqualTo("\"a\"\"b\"");
         assertThat(arg("a\\\"b")).isEqualTo("\"a\\\\\"\"b\"");
-        assertThat(arg("R&D\\")).as("never ending in \\\", which the JDK takes as not quoted").isEqualTo("\"R&D\"\\\\\"\"");
-        assertThat(arg("a & b\\\\")).isEqualTo("\"a & b\"\\\\\\\\\"\"");
+        assertThat(arg("R&D\\")).isEqualTo("\"R&D\\\\\"");
+        assertThat(arg("a & b\\\\")).as("a space beside them changes nothing").isEqualTo("\"a & b\\\\\\\\\"");
         assertThat(arg("C:\\R&D\\x")).as("a backslash before anything else is itself").isEqualTo("\"C:\\R&D\\x\"");
     }
 

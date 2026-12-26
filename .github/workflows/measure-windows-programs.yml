@@ -5,13 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
-  tail:
-    name: tail (java ${{ matrix.java }})
+  whole:
+    name: whole (${{ matrix.modules }})
     runs-on: windows-latest
-    timeout-minutes: 5
-    strategy: { fail-fast: false, matrix: { java: ['21', '25'] } }
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        modules: ['core', 'editor', 'application']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: '${{ matrix.java }}' }
-      - run: java scripts/probes/TailProbe.java
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - shell: bash
+        run: |
+          mvn -B -q install -DskipTests -Dspotbugs.skip=true -Djacoco.skip=true
+          mvn -B test -pl ${{ matrix.modules }} -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true
+  mutant:
+    name: mutant (${{ matrix.m }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [none, folder-first, no-quoting, tail-slash]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - shell: bash
+        run: |
+          bash scripts/probes/mutant.sh ${{ matrix.m }}
+          mvn -B test -pl core,editor -am -Dtest='WindowsProgramTest,BatchCommandTest,RunFocusedTestActionTest' -Dsurefire.failIfNoSpecifiedTests=false -Dspotbugs.skip=true -Djacoco.skip=true -Dmaven.test.failure.ignore=true

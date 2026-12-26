@@ -29,11 +29,12 @@ Measured on GitHub's `windows-latest` with its own Node, before and after:
 `CreateProcess error=193`. `ToolLocator.isProgram` and `foundIn` are the one
 rule now, `BatchCommand` quotes what cmd.exe would read, and
 `ProgramLookupLedgerTest` holds every other asker. The independent review
-found two blockers in the first version, and both were fixed: an npm
-language server that only reads, started in a clone nobody was asked about,
-would have run the clone's own `node.cmd`, and an argument with a space, a
-character cmd.exe reads and a backslash at its end was read as a command.
-What is left:
+found a blocker in the first version, measured and fixed: an npm language
+server that only reads, started in a clone nobody was asked about, ran the
+clone's own `node.cmd`. Its other blocker did not hold: an argument with a
+space, a character cmd.exe reads and a backslash at its end arrives as it
+was given on Java 21 and 25, and its inputs are kept in
+`WindowsProgramTest`. What is left:
 
 - **A project on a network folder** (`\\server\share`): cmd.exe cannot
   start there. It says so and runs in the Windows folder instead (measured),
