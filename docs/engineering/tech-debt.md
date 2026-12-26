@@ -59,6 +59,13 @@ was given on Java 21 and 25, and its inputs are kept in
   that tool's own affair: the limit on where Windows looks
   (`BatchCommand.looksInFolder`) is set where a batch file is started, and
   its children inherit it.
+- **Debugging `npm run dev` can stop once too early.** On Windows the
+  script sometimes pauses at its first line ("Paused on debugger
+  statement") before it runs on to the breakpoint: 20 of 60 starts, and 4
+  of 30 with 3.23.0's own code, so it is not new; none of 30 on a Mac. One
+  Continue goes on. The pause is js-debug's, and why it reaches the client
+  is not known. `RealJsDebugIntegrationTest` was skipped there while npm
+  could not start; it runs now, and goes past that one stop on Windows.
 - **Walked by tests, not by hand**: no person opened the assembled app on
   Windows and pressed Run for this.
 
