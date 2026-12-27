@@ -67,11 +67,50 @@ public final class BatchCommand {
         }
         List<String> out = new ArrayList<>(command.size());
         String program = command.get(0);
-        out.add(has(program, SYNTAX) || has(program, ENDS_A_NAME) ? '"' + program + '"' : program);
+        out.add(named(program));
         for (String arg : command.subList(1, command.size())) {
             out.add(has(arg, SYNTAX) ? quoted(arg) : arg);
         }
         return out;
+    }
+
+    /**
+     * {@code command} with a program that is named by a path from the folder
+     * it starts in, {@code ./vendor/bin/phpunit}, as the file Windows can
+     * start (3.23.4). Elsewhere the name is read in the child's folder and
+     * this changes nothing. Windows reads it in the folder of the IDE, and
+     * would not start it where it lies either: Composer writes a Unix script
+     * under that name and a {@code phpunit.bat} beside it. So Test, Format and
+     * Type Check in a PHP project said the tool was not found while it lay
+     * there (measured on a Windows runner, in the assembled app).
+     */
+    static List<String> ofFolder(List<String> command, File folder, boolean windows) {
+        if (!windows || command.isEmpty()) {
+            return command;
+        }
+        String program = command.get(0).replace("\"", ""); // in quotes, if it has been through toStart
+        if (new File(program).isAbsolute() || program.startsWith("/") || program.startsWith("\\")
+                || program.indexOf('/') < 0 && program.indexOf('\\') < 0) {
+            return command;
+        }
+        File found = ToolLocator.foundIn(folder, program, true);
+        if (found == null) {
+            return command;
+        }
+        List<String> out = new ArrayList<>(command);
+        String file = found.toPath().toAbsolutePath().normalize().toString();
+        if (isBatch(program)) {
+            // its arguments have been quoted once already; the folder it lies in is new here
+            out.set(0, named(file));
+            return out;
+        }
+        out.set(0, file);
+        return toStart(out, true);
+    }
+
+    /** A batch file's path as cmd.exe reads all of it. */
+    private static String named(String program) {
+        return has(program, SYNTAX) || has(program, ENDS_A_NAME) ? '"' + program + '"' : program;
     }
 
     /**

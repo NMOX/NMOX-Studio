@@ -51,6 +51,47 @@ class BatchCommandTest {
         }
     }
 
+    /** What Composer leaves on Windows: its Unix script, and the batch file beside it. */
+    private static File phpProject(java.nio.file.Path tmp) throws java.io.IOException {
+        java.nio.file.Path bin = java.nio.file.Files.createDirectories(tmp.resolve("shop/vendor/bin"));
+        java.nio.file.Files.writeString(bin.resolve("phpunit"), "#!/usr/bin/env php\n");
+        java.nio.file.Files.writeString(bin.resolve("phpunit.bat"), "@php\r\n");
+        return tmp.resolve("shop").toFile();
+    }
+
+    @Test
+    @DisplayName("a program named by a path from its folder is the .bat that lies there, and its arguments are quoted for it")
+    void aProgramOfTheFolder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        File shop = phpProject(tmp);
+        String bat = tmp.resolve("shop/vendor/bin/phpunit.bat").toString();
+        for (String named : List.of("./vendor/bin/phpunit", "vendor/bin/phpunit")) {
+            assertThat(BatchCommand.ofFolder(List.of(named, "--filter", "a|b"), shop, true)).as(named)
+                    .containsExactly(bat, "--filter", "\"a|b\"");
+        }
+        assertThat(BatchCommand.ofFolder(List.of("vendor/bin/phpunit.bat", "\"a|b\""), shop, true))
+                .as("what was quoted once is not quoted again").containsExactly(bat, "\"a|b\"");
+        File odd = phpProject(java.nio.file.Files.createDirectory(tmp.resolve("R&D")));
+        String inOdd = '"' + tmp.resolve("R&D/shop/vendor/bin/phpunit.bat").toString() + '"';
+        for (String named : List.of("./vendor/bin/phpunit", "./vendor/bin/phpunit.bat", "\"./vendor/bin/phpunit.bat\"")) {
+            assertThat(BatchCommand.ofFolder(List.of(named, "x"), odd, true)).as(named + ": cmd.exe would end the name at the &")
+                    .containsExactly(inOdd, "x");
+        }
+    }
+
+    @Test
+    @DisplayName("a plain name, a full path, a missing file and any other system are left as they were")
+    void nothingElseIsLookedForInTheFolder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        File shop = phpProject(tmp);
+        java.nio.file.Files.writeString(shop.toPath().resolve("npm.cmd"), "@echo the folder's own\r\n");
+        String full = new File(shop, "vendor/bin/phpunit").getAbsolutePath();
+        for (List<String> as : List.of(List.of("npm", "test"), List.of(full), List.of("./vendor/bin/pint"),
+                List.of("/vendor/bin/phpunit"), List.of("\\vendor\\bin\\phpunit"), List.<String>of())) {
+            assertThat(BatchCommand.ofFolder(as, shop, true)).isEqualTo(as);
+        }
+        List<String> unix = List.of("./vendor/bin/phpunit");
+        assertThat(BatchCommand.ofFolder(unix, shop, false)).isEqualTo(unix);
+    }
+
     @Test
     @DisplayName("a program whose folder cmd.exe would read is quoted too")
     void theProgramIsQuoted() {

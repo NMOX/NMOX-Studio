@@ -139,6 +139,19 @@ class JourneyGateTest {
     }
 
     @Test
+    @DisplayName("a tool of the project is the one in its own folder, not the machine's of that name")
+    void itsOwnToolIsToldFromAnother() {
+        Path shop = Path.of("/work/shop");
+        for (String own : List.of("./vendor/bin/phpunit", shop + java.io.File.separator + "vendor/bin/phpunit.bat --filter x",
+                "\"" + shop + java.io.File.separator + "vendor\\bin\\phpunit.bat\"")) {
+            assertThat(Journeys.isOwn(shop, own, "phpunit")).as(own).isTrue();
+        }
+        for (String other : List.of("phpunit", "/usr/local/bin/phpunit", "/work/shop2/vendor/bin/phpunit", "/usr/bin/php " + shop + "/vendor/bin/phpunit")) {
+            assertThat(Journeys.isOwn(shop, other, "phpunit")).as(other).isFalse();
+        }
+    }
+
+    @Test
     @DisplayName("a journey that throws has failed, says why, and leaves its steps and nothing else")
     void aFailureIsAFailure(@TempDir Path tmp) throws IOException {
         Path[] work = new Path[1];
@@ -170,6 +183,14 @@ class JourneyGateTest {
                 .as("the stand-ins come before the machine's").containsEntry("Path", home.resolve("tools") + java.io.File.pathSeparator + "/bin");
     }
 
+    /** One made with the factory hangs the app now and then: see {@code MemoryPreferences.Roots}. */
+    @Test
+    @DisplayName("the app's preference store makes nothing before it is asked")
+    void theStoreIsMadeLate() {
+        assertThat(MemoryPreferences.class.getDeclaredFields()).isEmpty();
+        assertThat(new MemoryPreferences().userRoot().node("a/b").isUserNode()).isTrue();
+    }
+
     @Test
     @DisplayName("the wire carries tabs, line breaks and backslashes")
     void theWireIsLossless() {
@@ -185,10 +206,31 @@ class JourneyGateTest {
         assertThat(workflow).contains("workflow_dispatch:", "schedule:", "branches: ['journey/**']")
                 .contains("os: [windows-latest, ubuntu-latest, macos-latest]")
                 .contains("run: mvn -B clean package -DskipTests")
-                .contains("grep -Eq '^Journeys run: [1-9][0-9]*, Failures: 0$' journey-out/verdict.txt")
+                .contains("Windows) sets=\"all installs network\" ;;", "Linux)   sets=\"all installs\" ;;")
+                .contains("grep -Eq '^Journeys run: [1-9][0-9]*, Failures: 0$' \"journey-out/$set/verdict.txt\"")
                 .doesNotContain("|| true").doesNotContain("retry");
         assertThat(lines(workflow, "continue-on-error")).containsExactly("continue-on-error: ${{ matrix.os == 'macos-latest' }}");
         assertThat(lines(workflow, "scripts/journey.sh all")).hasSize(3);
+        assertThat(lines(workflow, "scripts/journey.sh installs")).as("Windows and Linux").hasSize(2);
+    }
+
+    /**
+     * A journey made by name alone is made by nobody unless a workflow names
+     * it, and the one that needs an installed app must not find another
+     * runtime, or another TypeScript, than the installer's.
+     */
+    @Test
+    @DisplayName("every journey is in one set, and each made by name alone is named by a workflow")
+    void everyJourneyIsMade() throws IOException {
+        List<String> names = Stream.of(Journeys.ALL, Journeys.INSTALLS, Journeys.ALONE).flatMap(m -> m.keySet().stream()).toList();
+        assertThat(names).doesNotHaveDuplicates().contains("start", "debugged", "committed", "formatted", "tested-php", "mistyped");
+        String nightly = Files.readString(REPO.resolve(".github/workflows/journey.yml"));
+        String installed = Files.readString(REPO.resolve(".github/workflows/installed-boot.yml"));
+        for (String name : Journeys.ALONE.keySet()) {
+            assertThat(lines(nightly + "\n" + installed, "scripts/journey.sh " + name + " ")).as(name).hasSize(1);
+        }
+        assertThat(lines(installed, "scripts/journey.sh mistyped")).singleElement().asString()
+                .contains("NMOX_JOURNEY_APP=\"$APP\"", "NMOX_JOURNEY_OWN_RUNTIME=1");
     }
 
     private static List<String> lines(String text, String with) {

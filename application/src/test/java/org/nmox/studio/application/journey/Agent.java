@@ -64,7 +64,9 @@ public final class Agent {
     private Agent() {
     }
 
-    public static void premain(String port, Instrumentation ignored) {
+    public static void premain(String port, Instrumentation app) {
+        app.redefineModule(Component.class.getModule(), Set.of(), java.util.Map.of(),
+                java.util.Map.of("java.awt", Set.of(Agent.class.getModule())), Set.of(), java.util.Map.of());
         // opened before the product runs a line, and never closed: the stream is the evidence
         RecordingStream starts = new RecordingStream();
         starts.enable("jdk.ProcessStart").withoutStackTrace();
@@ -126,9 +128,13 @@ public final class Agent {
             case "window" -> onEdt(() -> window(ask.get(1)));
             case "open" -> open(ask.get(1));
             case "status" -> onEdt(Agent::status);
+            case "java" -> List.of(System.getProperty("java.home"));
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
+            case "caret" -> onEdt(() -> caret(ask.get(1), Integer.parseInt(ask.get(2))));
+            case "marks" -> onEdt(() -> marks(ask.get(1)));
+            case "output" -> onEdt(Agent::output);
             case "text" -> onEdt(() -> text(ask.get(1)));
             case "picture" -> onEdt(() -> picture(new File(ask.get(1))));
             case "exit" -> exit();
@@ -487,6 +493,73 @@ public final class Agent {
         pane.setCaretPosition(pane.getDocument().getLength());
         pane.getDocument().insertString(pane.getDocument().getLength(), text, null);
         return List.of();
+    }
+
+    /** Puts the caret at the start of a line, counted from one, as a click beside it does. */
+    private static List<String> caret(String fileName, int line) throws Exception {
+        JTextComponent pane = editor(fileName);
+        Class<?> window = platform("org.openide.windows.TopComponent");
+        window.getMethod("requestActive").invoke(javax.swing.SwingUtilities.getAncestorOfClass(window, pane));
+        pane.requestFocusInWindow();
+        focused(pane);
+        pane.setCaretPosition(pane.getDocument().getDefaultRootElement().getElement(line - 1).getStartOffset());
+        return List.of();
+    }
+
+    /**
+     * An app behind somebody's other windows is given no focus, and the
+     * debugger's actions ask who has it. The window is not brought forward:
+     * the JDK's own keeper of the focus is told, and the editor hears what a
+     * click would tell it. Where the app is in front this does nothing.
+     */
+    private static void focused(Component component) throws ReflectiveOperationException {
+        if (component.isFocusOwner()) {
+            return;
+        }
+        java.lang.reflect.Method owner = java.awt.KeyboardFocusManager.class.getDeclaredMethod("setGlobalFocusOwner", Component.class);
+        owner.setAccessible(true);
+        owner.invoke(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager(), component);
+        java.awt.event.FocusEvent gained = new java.awt.event.FocusEvent(component, java.awt.event.FocusEvent.FOCUS_GAINED);
+        for (java.awt.event.FocusListener listener : component.getFocusListeners()) {
+            listener.focusGained(gained);
+        }
+    }
+
+    /** What the editor's margin shows of the file: {line, kind of mark, its words}, a breakpoint, a paused line, an error. */
+    private static List<String> marks(String fileName) throws Exception {
+        javax.swing.text.Document document = editor(fileName).getDocument();
+        Object annotations = document.getClass().getMethod("getAnnotations").invoke(document);
+        Class<?> type = platform("org.netbeans.editor.Annotations");
+        List<String> out = new ArrayList<>();
+        int lines = document.getDefaultRootElement().getElementCount();
+        for (int line = 0; line < lines; line++) {
+            List<Object> here = new ArrayList<>();
+            Object active = type.getMethod("getActiveAnnotation", int.class).invoke(annotations, line);
+            if (active != null) {
+                here.add(active);
+            }
+            Object[] behind = (Object[]) type.getMethod("getPassiveAnnotationsForLine", int.class).invoke(annotations, line);
+            if (behind != null) {
+                here.addAll(List.of(behind));
+            }
+            for (Object mark : here) {
+                Class<?> described = platform("org.netbeans.editor.AnnotationDesc");
+                out.add(Wire.line(List.of(String.valueOf(line + 1), String.valueOf(described.getMethod("getAnnotationType").invoke(mark)),
+                        String.valueOf(described.getMethod("getShortDescription").invoke(mark)))));
+            }
+        }
+        return out;
+    }
+
+    /** What stands in the Output window, whichever run's tab is in front. */
+    private static List<String> output() throws Exception {
+        List<String> out = new ArrayList<>();
+        components((Container) topComponent("output"), c -> {
+            if (c instanceof JTextComponent t && t.isShowing()) {
+                out.add(t.getText());
+            }
+        });
+        return out;
     }
 
     private static List<String> text(String fileName) throws Exception {

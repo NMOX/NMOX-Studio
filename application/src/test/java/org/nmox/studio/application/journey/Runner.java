@@ -40,12 +40,12 @@ public final class Runner {
 
     public static void main(String[] args) throws Exception {
         if (args.length != 5) {
-            System.err.println("usage: Runner <app dir> <agent jar> <jdk> <out dir> <journey|all|talk>");
+            System.err.println("usage: Runner <app dir> <agent jar> <jdk|own> <out dir> <journey|all|installs|talk>");
             System.exit(2);
         }
         Path app = Path.of(args[0]).toRealPath();
         Path agent = Path.of(args[1]).toRealPath();
-        Path jdk = Path.of(args[2]).toRealPath();
+        Path jdk = args[2].equals("own") ? null : Path.of(args[2]).toRealPath();
         Path out = Files.createDirectories(Path.of(args[3])).toRealPath();
         Starter starter = (stage, arguments) ->
                 new App(app, agent, jdk, stage.work(), stage.out(), stage.journal(), arguments);
@@ -55,8 +55,14 @@ public final class Runner {
         }
         // a run that ends early must not leave an older run's word behind
         Files.deleteIfExists(out.resolve("verdict.txt"));
-        Map<String, Journey> journeys = Journeys.ALL;
-        List<String> names = args[4].equals("all") ? List.copyOf(journeys.keySet()) : List.of(args[4]);
+        Map<String, Journey> journeys = new java.util.LinkedHashMap<>(Journeys.ALL);
+        journeys.putAll(Journeys.INSTALLS);
+        journeys.putAll(Journeys.ALONE);
+        List<String> names = switch (args[4]) {
+            case "all" -> List.copyOf(Journeys.ALL.keySet());
+            case "installs" -> List.copyOf(Journeys.INSTALLS.keySet());
+            default -> List.of(args[4]);
+        };
         List<String> failures = new ArrayList<>();
         for (String name : names) {
             if (!journeys.containsKey(name)) {
@@ -88,6 +94,7 @@ public final class Runner {
         // somebody presses Ctrl-C: what this journey started and made goes with it
         Thread onStop = new Thread(() -> {
             try {
+                Outside.stop();
                 for (App app : apps) {
                     app.close();
                 }
@@ -128,6 +135,8 @@ public final class Runner {
         Journal journal = new Journal(out);
         Path work = App.work(Path.of(System.getProperty("java.io.tmpdir")));
         journal.note("work " + work);
+        Fixtures.debugged(work);
+        Fixtures.committed(work);
         Fixtures.start(work, "hello");
         Fixtures.hostile(work, Journeys.DEVICES);
         Fixtures.standIns(work);

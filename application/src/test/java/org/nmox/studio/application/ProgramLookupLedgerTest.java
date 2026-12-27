@@ -54,7 +54,7 @@ class ProgramLookupLedgerTest {
             Map.entry("FormatOnSaveOptionsController.java", 1),
             // Composer's global folders, two places the one lookup looks in
             Map.entry("ToolLocator.java", 2),
-            // PHP's tools by a relative path: tech-debt 156, open on Windows
+            // PHP's tools by a path from the project: BatchCommand.ofFolder, through foundIn, when it starts
             Map.entry("PreflightPlan.java", 3), Map.entry("TestDevice.java", 2), Map.entry("WebProjectCommands.java", 2),
             Map.entry("FormatDevice.java", 2), Map.entry("TypecheckDevice.java", 1)));
 
