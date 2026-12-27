@@ -53,8 +53,8 @@ public final class ToolLocator {
      */
     public static String resolve(String command) {
         if (command.contains(File.separator) || command.indexOf('/') >= 0) {
-            // already a path; with a "/" on Windows too, where ./vendor/bin/phpunit
-            // was looked for beneath every folder of the PATH before the project
+            // already a path, on Windows with either stroke: a project's own
+            // tool was looked for beneath every folder of the PATH before it
             return command;
         }
         return CACHE.computeIfAbsent(command, name -> {
