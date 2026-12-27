@@ -74,13 +74,14 @@ public final class CataloguedServers implements ServerCatalog {
     /**
      * A project's own copy, at the path {@code LanguageServers.launchNpm}
      * prefers it from: the shim npm writes, with Windows' {@code .cmd}
-     * beside it.
+     * beside it, or the {@code .exe} another package manager writes.
      */
     static boolean inProject(File projectDir, String binary) {
         if (projectDir == null) {
             return false;
         }
-        return new File(projectDir, "node_modules/.bin/" + binary).isFile()
-                || new File(projectDir, "node_modules/.bin/" + binary + ".cmd").isFile();
+        File bin = new File(projectDir, "node_modules/.bin");
+        return new File(bin, binary).isFile() || new File(bin, binary + ".cmd").isFile()
+                || new File(bin, binary + ".exe").isFile();
     }
 }

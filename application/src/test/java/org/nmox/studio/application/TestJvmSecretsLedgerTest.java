@@ -78,6 +78,8 @@ class TestJvmSecretsLedgerTest {
                     "token(): the stored token, else the provider's variable, declared on the enum constant"),
             "core/" + JAVA + "core/process/ToolLocator.java", Site.other(
                     "PATH, by its literal name: where a tool is looked for"),
+            "core/" + JAVA + "core/process/BatchCommand.java", Site.other(
+                    "NoDefaultCurrentDirectoryInExePath: Windows' switch for where cmd.exe looks for a program, handed on as the person set it"),
             "editor/" + JAVA + "editor/debug/BrowserLocator.java", Site.other(
                     "the whole map, read for PROGRAMFILES, PROGRAMFILES(X86) and LOCALAPPDATA: "
                     + "where a browser is installed on Windows"),

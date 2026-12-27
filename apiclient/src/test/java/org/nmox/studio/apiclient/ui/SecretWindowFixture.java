@@ -82,6 +82,8 @@ final class SecretWindowFixture implements AutoCloseable {
 
     private final Path personal;
     private final boolean keyringWas;
+    /** Every window {@link #loaded} made: {@link #close} waits for what each still writes. */
+    private final List<ApiClientTopComponent> windows = new ArrayList<>();
 
     SecretWindowFixture(Path personal) throws Exception {
         this.personal = personal;
@@ -189,6 +191,24 @@ final class SecretWindowFixture implements AutoCloseable {
     public void close() {
         own.stop(0);
         other.stop(0);
+        // Nothing a window started may outlive the test. Its history is
+        // written behind a send, and its save waits 800 ms after an edit;
+        // where either goes is asked when it is written. So one left over
+        // wrote into the folder JUnit was deleting (a CI Mac, 3.23.1), or
+        // into the next test's
+        try {
+            awaitSenders();
+        } catch (Exception e) {
+            throw new IllegalStateException("a send did not end", e);
+        }
+        for (ApiClientTopComponent window : windows) {
+            try {
+                onEdt(window, () -> { });
+                settle(window);
+            } catch (Exception e) {
+                throw new IllegalStateException("what the window started did not end", e);
+            }
+        }
         PersonalState.setBaseForTest(null);
         org.nmox.studio.apiclient.api.StoredSecrets.ledgerNotices(null);
         MemoryKeyring.restore(keyringWas);
@@ -276,6 +296,27 @@ final class SecretWindowFixture implements AutoCloseable {
         ((SaveLane) field(null, "SAVES")).flush(10, TimeUnit.SECONDS);
     }
 
+    /**
+     * Returns when no send is under way, one the window has forgotten (a
+     * dropped run's) included: the window's four senders are met all at
+     * once, so each has ended what it was doing.
+     */
+    private static void awaitSenders() throws Exception {
+        int senders = 4;
+        java.util.concurrent.CountDownLatch met = new java.util.concurrent.CountDownLatch(senders);
+        for (int i = 0; i < senders; i++) {
+            ((RequestProcessor) field(null, "SEND_RP")).post(() -> {
+                met.countDown();
+                try {
+                    met.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+        assertThat(met.await(10, TimeUnit.SECONDS)).as("every sender is free").isTrue();
+    }
+
     /** The window bound to {@code dir} and loaded, with this fixture answering for the user. */
     ApiClientTopComponent loaded(File dir) throws Exception {
         String home = System.getProperty("user.home");
@@ -310,6 +351,7 @@ final class SecretWindowFixture implements AutoCloseable {
                     throw new IllegalStateException(e);
                 }
             });
+            windows.add(made[0]);
             settle(made[0]);
             return made[0];
         } finally {

@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class PrettierFormatterTest {
 
+    /** What npm calls the program in node_modules/.bin on this system. */
+    private static final String PRETTIER = org.openide.util.BaseUtilities.isWindows() ? "prettier.cmd" : "prettier";
+
     @TempDir
     Path root;
 
@@ -114,7 +117,7 @@ class PrettierFormatterTest {
     @DisplayName("A node_modules above the repository boundary is not the project's binary")
     void localBinaryStopsAtRepoBoundary() throws IOException {
         Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
-        Path stray = Files.createFile(bin.resolve("prettier"));
+        Path stray = Files.createFile(bin.resolve(PRETTIER));
         assertThat(stray.toFile().setExecutable(true)).isTrue();
         Path repo = Files.createDirectories(root.resolve("repo"));
         Files.createDirectories(repo.resolve(".git"));
@@ -126,7 +129,7 @@ class PrettierFormatterTest {
     @DisplayName("The nearest node_modules/.bin/prettier wins, found from a nested dir")
     void localBinaryPreferred() throws IOException {
         Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
-        Path prettier = Files.createFile(bin.resolve("prettier"));
+        Path prettier = Files.createFile(bin.resolve(PRETTIER));
         assertThat(prettier.toFile().setExecutable(true)).isTrue();
         Path nested = Files.createDirectories(root.resolve("src/deep"));
 
@@ -151,7 +154,7 @@ class PrettierFormatterTest {
             throws IOException {
         Files.createFile(root.resolve(".prettierrc"));
         Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
-        File prettier = bin.resolve("prettier").toFile();
+        File prettier = bin.resolve(PRETTIER).toFile();
         Files.createFile(prettier.toPath());
         assertThat(prettier.setExecutable(true)).isTrue();
         // using the project-LOCAL binary now requires the workspace to be
@@ -175,7 +178,7 @@ class PrettierFormatterTest {
 
         assertThat(out).isEqualTo("const x = 1;\n");
         assertThat(commands).hasSize(1);
-        assertThat(commands.get(0).get(0)).endsWith("prettier");
+        assertThat(commands.get(0).get(0)).endsWith(PRETTIER);
         assertThat(commands.get(0)).containsSequence("--stdin-filepath", file.getAbsolutePath());
     }
 
@@ -202,7 +205,7 @@ class PrettierFormatterTest {
     void ioFailureIsQuiet() throws IOException {
         Files.createFile(root.resolve(".prettierrc"));
         Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
-        File prettier = bin.resolve("prettier").toFile();
+        File prettier = bin.resolve(PRETTIER).toFile();
         Files.createFile(prettier.toPath());
         assertThat(prettier.setExecutable(true)).isTrue();
         PrettierFormatter formatter = new PrettierFormatter((command, workDir, stdin) -> {
@@ -231,7 +234,7 @@ class PrettierFormatterTest {
     void realRunnerRoundTrip() throws IOException {
         Files.createFile(root.resolve(".prettierrc"));
         Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
-        Path script = bin.resolve("prettier");
+        Path script = bin.resolve(PRETTIER);
         Files.writeString(script, "#!/bin/sh\ntr 'a-z' 'A-Z'\n");
         assertThat(script.toFile().setExecutable(true)).isTrue();
         // the local binary path is trust-gated now (v1.102.0)
@@ -240,6 +243,25 @@ class PrettierFormatterTest {
         String out = new PrettierFormatter().format("shout", root.resolve("a.js").toFile());
 
         assertThat(out).isEqualTo("SHOUT");
+    }
+
+    @Test
+    @DisplayName("Windows: the real shim runs, not the script beside it, for a file whose name cmd.exe would read")
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    void realRunnerRoundTripOnWindows() throws IOException {
+        Files.createFile(root.resolve(".prettierrc"));
+        Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
+        Files.writeString(bin.resolve("prettier"), "#!/bin/sh\necho from-the-script\n");
+        // findstr: every Windows has it. It passes the text through, and the shim adds what it was told
+        Files.writeString(bin.resolve("prettier.cmd"), "@echo off\r\nfindstr .\r\necho %2\r\n");
+        org.nmox.studio.rack.service.WorkspaceTrust.trust(root.toFile());
+        // no space in it: the JDK quotes an argument for a space, and for nothing else
+        File file = root.resolve("a&b^c.js").toFile();
+
+        String out = new PrettierFormatter().format("shout\r\n", file);
+
+        assertThat(out).isNotNull();
+        assertThat(out.replace("\r\n", "\n")).isEqualTo("shout\n\"" + file.getAbsolutePath() + "\"\n");
     }
 
     @Test

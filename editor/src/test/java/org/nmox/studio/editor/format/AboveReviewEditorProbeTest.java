@@ -95,7 +95,8 @@ class AboveReviewEditorProbeTest {
     @DisplayName("Allow These for a node_modules above gives the person the sass in it")
     void sassAfterAYes() throws Exception {
         Path bin = Files.createDirectories(outer.resolve("node_modules/.bin"));
-        File sass = Files.writeString(bin.resolve("sass"), "#!/bin/sh\n").toFile();
+        File sass = Files.writeString(bin.resolve(
+                org.openide.util.BaseUtilities.isWindows() ? "sass.cmd" : "sass"), "#!/bin/sh\n").toFile();
         assertThat(sass.setExecutable(true)).isTrue();
         Class<?> compiler = Class.forName("org.nmox.studio.editor.sass.SassCompiler");
         var ask = compiler.getDeclaredMethod("askAboutAbove", File.class);

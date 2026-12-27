@@ -120,7 +120,7 @@ class ArcReviewLspGatesTest {
         // the catalog's documented install is npm i -D — without this
         // resolution the flagship feature's own instructions produced a
         // server the IDE could never find (v1.216.0)
-        assertThat(b).contains(".bin/ngserver");
+        assertThat(b).contains("inBin(new File(modules, \".bin\"), \"ngserver\")");
     }
 
     @Test

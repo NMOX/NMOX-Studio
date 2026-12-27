@@ -1794,8 +1794,8 @@ public final class Web3StudioTopComponent extends TopComponent {
         if (!"forge".equals(ToolLocator.resolve("forge"))) {
             return "forge"; // resolvable on the augmented PATH
         }
-        File foundry = new File(System.getProperty("user.home"), ".foundry/bin/forge");
-        return foundry.canExecute() ? foundry.getAbsolutePath() : "forge";
+        File foundry = ToolLocator.foundIn(new File(System.getProperty("user.home"), ".foundry/bin"), "forge");
+        return foundry != null ? foundry.getAbsolutePath() : "forge";
     }
 
     private void rescan() {

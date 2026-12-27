@@ -39,7 +39,7 @@ class LspFormatTrustGateTest {
         String body = src.substring(m, src.indexOf("\n    }", m));
         assertThat(body)
                 .as("the local node_modules/.bin binary is used only when trusted")
-                .contains("local.canExecute()\n                && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir)");
+                .contains("local != null\n                && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir)");
         // the trust check must gate the local-vs-global choice, not sit unused
         assertThat(body)
                 .contains("useLocal")

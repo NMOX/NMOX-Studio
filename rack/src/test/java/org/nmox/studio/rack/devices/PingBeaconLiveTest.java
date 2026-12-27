@@ -4,7 +4,6 @@ import com.sun.net.httpserver.HttpServer;
 import java.awt.Color;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -30,7 +29,12 @@ class PingBeaconLiveTest {
 
     private static HttpServer server;
     private static String baseUrl;
-    private static int closedPort;
+    /**
+     * Nothing listens on port 1, and no system hands it out. A free port
+     * picked and let go again can be somebody else's by the time a test
+     * asks, and then it answers.
+     */
+    private static final int CLOSED_PORT = 1;
 
     @BeforeAll
     static void startFixture() throws Exception {
@@ -59,9 +63,6 @@ class PingBeaconLiveTest {
         });
         server.start();
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-        try (ServerSocket s = new ServerSocket(0)) {
-            closedPort = s.getLocalPort();
-        }
     }
 
     @AfterAll
@@ -149,7 +150,7 @@ class PingBeaconLiveTest {
 
         Rig noRoute = Rig.build();
         try {
-            noRoute.ping().applyState(Map.of("url", "http://127.0.0.1:" + closedPort + "/"));
+            noRoute.ping().applyState(Map.of("url", "http://127.0.0.1:" + CLOSED_PORT + "/"));
             noRoute.ping().receive(noRoute.ping().getPort("send"), Signal.trigger(true));
             assertThat(awaitSignal(noRoute.rack(), noRoute.probe(), "fail:")).isNotNull();
         } finally {
@@ -229,6 +230,16 @@ class PingBeaconLiveTest {
     @Test
     @DisplayName("BEACON reports a live http endpoint UP and a closed port DOWN")
     void beaconUpAndDown() throws Exception {
+        assertThat(beaconSays(baseUrl + "/json")).startsWith("ok:");
+        assertThat(beaconSays("http://127.0.0.1:" + CLOSED_PORT + "/")).startsWith("fail:");
+    }
+
+    /**
+     * One CHECK on a rack of its own. A cable drops a second trigger within
+     * 150 ms, so on a shared rack a wrong "ok" right after a right one was
+     * swallowed, and read as a beacon that never reported.
+     */
+    private static String beaconSays(String url) throws Exception {
         Rack rack = new Rack();
         try {
             BeaconDevice beacon = new BeaconDevice();
@@ -237,15 +248,9 @@ class PingBeaconLiveTest {
             rack.addDevice(probe);
             rack.connect(beacon.getPort("ok"), probe.getPort("ok"));
             rack.connect(beacon.getPort("fail"), probe.getPort("fail"));
-
-            beacon.applyState(Map.of("url", baseUrl + "/json"));
+            beacon.applyState(Map.of("url", url));
             beacon.receive(beacon.getPort("run"), Signal.trigger(true));
-            assertThat(awaitBeacon(rack, probe)).startsWith("ok:");
-
-            probe.received.clear();
-            beacon.applyState(Map.of("url", "http://127.0.0.1:" + closedPort + "/"));
-            beacon.receive(beacon.getPort("run"), Signal.trigger(true));
-            assertThat(awaitBeacon(rack, probe)).startsWith("fail:");
+            return awaitBeacon(rack, probe);
         } finally {
             rack.shutdown();
         }
@@ -267,7 +272,7 @@ class PingBeaconLiveTest {
             rack.connect(beacon.getPort("fail"), probe.getPort("fail"));
             // MINIMUMS = {off, 7, 14, 30}: dial a floor so the verdict math runs
             beacon.applyState(Map.of("min", "1",
-                    "url", "https://127.0.0.1:" + closedPort + "/json"));
+                    "url", "https://127.0.0.1:" + CLOSED_PORT + "/json"));
             assertThat(beacon.minimumDays()).isEqualTo(7);
             beacon.receive(beacon.getPort("run"), Signal.trigger(true));
             // the TLS probe cannot connect (-1 days), the HEAD over https

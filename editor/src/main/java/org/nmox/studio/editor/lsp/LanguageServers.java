@@ -95,7 +95,7 @@ public final class LanguageServers {
             if (refusesCommand(resolved.get(0), command.get(0))) {
                 return null;
             }
-            ProcessBuilder pb = new ProcessBuilder(resolved);
+            ProcessBuilder pb = new ProcessBuilder(org.nmox.studio.core.process.BatchCommand.toStart(resolved));
             // a file in no project: the server starts in the person's home, not
             // in whatever folder the IDE was launched from (3.14.0)
             // (null is the neutral folder.) Whatever git the server starts is
@@ -237,7 +237,7 @@ public final class LanguageServers {
     static LanguageServerProvider.LanguageServerDescription launchNpm(
             Lookup lookup, String bin, String... args) {
         File dir = projectDir(lookup);
-        File local = dir == null ? null : new File(dir, "node_modules/.bin/" + bin);
+        File local = dir == null ? null : inBin(new File(dir, "node_modules/.bin"), bin);
         // A committed node_modules/.bin/<server> is attacker-controlled
         // code in a cloned repo; running it on file-open is RCE. Only
         // prefer the project-LOCAL binary when the workspace is trusted
@@ -245,7 +245,7 @@ public final class LanguageServers {
         // must never prompt); untrusted, fall back to the user's own
         // global tool on PATH. The debug actions already gate their
         // spawns; the LSP layer must too.
-        boolean useLocal = local != null && local.canExecute()
+        boolean useLocal = local != null
                 && org.nmox.studio.rack.service.WorkspaceTrust.mayStart(dir);
         List<String> cmd = new ArrayList<>();
         cmd.add(useLocal ? local.getAbsolutePath() : bin);
@@ -460,14 +460,20 @@ public final class LanguageServers {
     static boolean refusesCommand(String resolvedFirst, String originalFirst) {
         File first = new File(resolvedFirst);
         if (first.isAbsolute()) {
-            return !first.canExecute();
+            return !ToolLocator.isProgram(first);
         }
         return resolvedFirst.equals(originalFirst) && !onPath(originalFirst);
     }
 
+    /** A server npm installed in a {@code node_modules/.bin}, as this system starts it, or null. */
+    static File inBin(File bin, String name) {
+        File found = ToolLocator.foundIn(bin, name);
+        return found != null && ToolLocator.isProgram(found) ? found : null;
+    }
+
     private static boolean onPath(String name) {
         for (String dir : ToolLocator.augmentedPath().split(File.pathSeparator)) {
-            if (new File(dir, name).canExecute()) {
+            if (ToolLocator.foundIn(new File(dir), name) != null) {
                 return true;
             }
         }
@@ -970,8 +976,8 @@ public final class LanguageServers {
             // a deliberate global install. (v1.216.0: without this, the
             // catalog's own documented install produced a server the IDE
             // could never find.)
-            File local = new File(modules, ".bin/ngserver");
-            String bin = local.canExecute() ? local.getAbsolutePath() : "ngserver";
+            File local = inBin(new File(modules, ".bin"), "ngserver");
+            String bin = local != null ? local.getAbsolutePath() : "ngserver";
             ngProbe("launching bin=" + bin);
             return reported(launch(lookup, List.of(bin, "--stdio",
                     "--tsProbeLocations", modules.getAbsolutePath(),
@@ -1670,13 +1676,13 @@ public final class LanguageServers {
                                 : LanguageServerCatalog.withTypeScript5(catalogued));
                 return null;
             }
-            File local = new File(dir, "node_modules/.bin/vue-language-server");
-            if (local.canExecute() && vueServerMajor(dir) >= 3) {
+            File local = inBin(new File(dir, "node_modules/.bin"), "vue-language-server");
+            if (local != null && vueServerMajor(dir) >= 3) {
                 // the project pinned the un-bridgeable line; an honest
                 // report beats a server that spawns and stays silent
                 return reported(null, "vue-language-server");
             }
-            String bin = local.canExecute() ? local.getAbsolutePath()
+            String bin = local != null ? local.getAbsolutePath()
                     : "vue-language-server";
             org.json.JSONObject options = new org.json.JSONObject()
                     .put("typescript", new org.json.JSONObject()

@@ -1,5 +1,22 @@
 # The Plan
 
+*Currency addendum 2026-12-25 (3.23.1). npm and all it installs start on
+Windows. What it taught the method:*
+
+1. *A defect found by reading is measured before it is fixed. The runner
+   gave the exact error, and then showed what the fix would open: a `.cmd`'s
+   arguments are read twice, and nobody had to care while none could start.*
+2. *A question the system always answers yes to is no check.
+   `canExecute()` is one on Windows, and it passed every test on a Mac.*
+3. *A green lane on Windows says the tests pass there. None of them started
+   a tool npm had installed, so none could say that it does not start.*
+4. *To make a thing start is to open whatever its failure had kept shut. An
+   npm language server is allowed in an untrusted folder because it only
+   reads; on Windows its shim would have run that folder's own `node`.*
+5. *A reviewer's finding is measured like any other. One blocker of two was
+   a memory of how the JDK quotes, and the code written for it would have
+   refused to start the tool under one of the JDK's own settings.*
+
 *Currency addendum 2026-12-25 (3.23.0). A yes to a folder covers what lies
 above it only where the person was asked. What it taught the method:*
 

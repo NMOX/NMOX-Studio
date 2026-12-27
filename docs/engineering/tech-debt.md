@@ -20,6 +20,55 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Open — added by 3.23.1 (2026-12-25)
+
+### 156. What starting a tool on Windows does not do
+
+Measured on GitHub's `windows-latest` with its own Node, before and after:
+`npm` resolved to the Unix script beside `npm.cmd` and ended in
+`CreateProcess error=193`. `ToolLocator.isProgram` and `foundIn` are the one
+rule now, `BatchCommand` quotes what cmd.exe would read, and
+`ProgramLookupLedgerTest` holds every other asker. The independent review
+found a blocker in the first version, measured and fixed: an npm language
+server that only reads, started in a clone nobody was asked about, ran the
+clone's own `node.cmd`. Its other blocker did not hold: an argument with a
+space, a character cmd.exe reads and a backslash at its end arrives as it
+was given on Java 21 and 25, and its inputs are kept in
+`WindowsProgramTest`. What is left:
+
+- **A project on a network folder** (`\\server\share`): cmd.exe cannot
+  start there. It says so and runs in the Windows folder instead (measured),
+  so an npm tool does not see the project. A `.exe` is not affected.
+- **A line break in an argument** ends the command line for cmd.exe, which
+  drops the rest and runs none of it (measured). Nothing here sends one on
+  purpose.
+- **A folder with `&` in its name above a `node_modules`**: npm's own shim
+  puts its folder in a variable unquoted, so npm's tools fail there
+  (measured with the shim's text). The shim is npm's to fix.
+- **A program under a folder named `%NAME%`**, where that variable is set,
+  is not found (measured).
+- **A tool named by a relative path** is not looked for in the project, so
+  PHP's `./vendor/bin/phpunit` (TEST, PREFLIGHT, the project's Test),
+  `vendor/bin/pint` and `vendor/bin/phpstan` name Composer's Unix script on
+  Windows, where `phpunit.bat` lies beside it. Read, not measured. Run
+  Focused Test names the file in full and takes the `.bat`.
+- **A batch file that hands its arguments on with `CALL`** has them read
+  once more: `%NAME%` is expanded there and `^` is doubled. Elixir's
+  `mix.bat` is believed to be one; not measured.
+- **A program started by a `.exe`** in a folder nobody was asked about is
+  that tool's own affair: the limit on where Windows looks
+  (`BatchCommand.looksInFolder`) is set where a batch file is started, and
+  its children inherit it.
+- **Debugging `npm run dev` can stop once too early.** On Windows the
+  script sometimes pauses at its first line ("Paused on debugger
+  statement") before it runs on to the breakpoint: 20 of 60 starts, and 4
+  of 30 with 3.23.0's own code, so it is not new; none of 30 on a Mac. One
+  Continue goes on. The pause is js-debug's, and why it reaches the client
+  is not known. `RealJsDebugIntegrationTest` was skipped there while npm
+  could not start; it runs now, and goes past that one stop on Windows.
+- **Walked by tests, not by hand**: no person opened the assembled app on
+  Windows and pressed Run for this.
+
 ## Open — added by 3.23.0 (2026-12-25)
 
 ### 155. What the look above a trusted project does not see
