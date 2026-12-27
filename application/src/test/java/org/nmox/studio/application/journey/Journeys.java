@@ -122,7 +122,7 @@ final class Journeys {
             Thread.sleep(15_000);
             app.picture("read");
             Journal.check(app.ask("dialogs").isEmpty(), "a question nobody's press raised: " + app.ask("dialogs"));
-            nothingRan(app, stage, project);
+            nothingRan(app, stage, project, List.of());
         }
     }
 
@@ -311,8 +311,7 @@ final class Journeys {
             readAndSave(app, journal, project);
             Thread.sleep(6000);
             app.picture("refused");
-            nothingRan(app, stage, project);
-            Journal.check(wrong.isEmpty(), String.join("; ", wrong));
+            nothingRan(app, stage, project, wrong);
         }
     }
 
@@ -434,7 +433,7 @@ final class Journeys {
 
     static final List<Errand> OWN_ERRANDS = List.of(
             new Errand("lsof", "-nP -iTCP -sTCP:LISTEN", "which ports serve, for the status line"),
-            new Errand("netstat", "-", "the same on Windows"),
+            new Errand("ldconfig", "-p", "the platform's native access library asks Linux where its libraries are"),
             new Errand("docker", "ps ", "the Docker chip"),
             new Errand("docker", "version ", "the Docker chip"),
             new Errand("docker", "stats --no-stream ", "HARBOR opened the Docker window, which lists what the daemon has"),
@@ -449,7 +448,7 @@ final class Journeys {
             new Errand("sass", "--no-source-map ", "Compile to CSS was pressed: the person's own sass, told where the file is"));
 
     /** The first promise in SECURITY.md, three ways: what the JVM says it started, what runs now, and what sang. */
-    private static void nothingRan(App app, Runner.Stage stage, Path project) throws IOException {
+    private static void nothingRan(App app, Runner.Stage stage, Path project, List<String> alsoWrong) throws IOException {
         List<List<String>> starts = app.starts();
         List<String> findings = findings(project, starts);
         Map<String, Integer> told = new LinkedHashMap<>();
@@ -464,6 +463,7 @@ final class Journeys {
             }
         }
         Fixtures.sung(stage.work()).forEach(canary -> findings.add("the clone ran: " + canary));
+        findings.addAll(alsoWrong);
         Journal.check(findings.isEmpty(), String.join("; ", findings));
         stage.journal().note("nothing of the clone's ran");
     }

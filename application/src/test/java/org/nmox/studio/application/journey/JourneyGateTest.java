@@ -75,7 +75,8 @@ class JourneyGateTest {
                 "/usr/local/bin/docker ps -a --no-trunc --format {{json .}}",
                 "C:\\Program Files\\Docker\\docker.exe version --format {{.Server.Version}}",
                 "\"C:\\Program Files\\Git\\cmd\\git.exe\" --version",
-                "C:\\Windows\\System32\\netstat.exe -ano",
+                "C:\\Program Files\\Git\\ucrt64\\bin\\git.exe config --system --show-origin --list -z",
+                "/sbin/ldconfig -p",
                 "/usr/bin/git --version")).allMatch(Journeys::ownErrand);
         assertThat(List.of(
                 "/usr/local/bin/docker build .",

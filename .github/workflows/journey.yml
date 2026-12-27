@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# a newer push to the same branch is the one worth a runner
+concurrency:
+  group: journey-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   journey:
     name: journeys (${{ matrix.os }})
