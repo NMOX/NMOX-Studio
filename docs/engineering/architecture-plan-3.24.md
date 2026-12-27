@@ -320,7 +320,8 @@ the installed app and its own runtime. PHP on Windows was measured red
 first and is fixed; so was a yes to a project on a network folder, which
 the plan did not know about. npm in such a folder still fails, by Windows'
 own rule, and stays in ledger 156. The debugger's early stop has not been
-seen in the app so far; the count is in each night's `debugged/steps.txt`.
+seen in the app so far; the count is in each night's `debugged/steps.txt`,
+any on a Mac or on Linux fails the journey, and so do ten of ten on Windows.
 
 **Slices.** Slice 1 is B1 and slice 2 is B1b, both done. Slice 3 is B1c.
 The promotion waits for ten green nights and is B1d.

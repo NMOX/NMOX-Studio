@@ -196,7 +196,8 @@ was given on Java 21 and 25, and its inputs are kept in
   `./vendor/bin/phpunit`, `vendor/bin/pint` and `vendor/bin/phpstan` were
   reported as not found on Windows (measured with PHPUnit in the assembled
   app). `BatchCommand.ofFolder` looks in the folder the tool starts in; the
-  `tested-php` journey holds it.
+  `tested-php` journey holds it. Until then such a name was also looked
+  for beneath every folder of the PATH there, before the project.
 - **A batch file that hands its arguments on with `CALL`** has them read
   once more: `%NAME%` is expanded there and `^` is doubled. Elixir's
   `mix.bat` is believed to be one; not measured.
