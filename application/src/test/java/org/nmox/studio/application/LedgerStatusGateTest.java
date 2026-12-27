@@ -139,8 +139,10 @@ class LedgerStatusGateTest {
         assertThat(cited).as("ledger numbers cited in the tree").hasSizeGreaterThan(100);
         List<String> unexplained = new ArrayList<>();
         cited.forEach((id, where) -> {
-            // "53b" is a part of item 53; "86a" is an item, since there is no 86
-            if (whole(id) > 0 && !ids.contains(id) && !ids.contains(String.valueOf(whole(id)))) {
+            // "53b" is a part of item 53; "86a" is an item, since 86b is one
+            boolean lettered = ids.stream().anyMatch(n -> n.matches(whole(id) + "[a-z]"));
+            boolean part = ids.contains(String.valueOf(whole(id))) && !lettered;
+            if (whole(id) > 0 && !ids.contains(id) && !part) {
                 unexplained.add(id + ", cited in " + where);
             }
         });
