@@ -1,7 +1,13 @@
 #!/bin/sh
 # journey.sh: use the ASSEMBLED app and check, from outside it, what came of it.
 #
-#   scripts/journey.sh <name|all> <output-dir>
+#   scripts/journey.sh <name|all|installs> <output-dir>
+#
+# "all" needs no network. "installs" fetches real tools from their registries
+# into throwaway projects first, so it is for a runner. Two more go by name:
+# "mistyped" needs an INSTALLED app, which carries a TypeScript of its own
+# (NMOX_JOURNEY_APP names it, NMOX_JOURNEY_OWN_RUNTIME=1 leaves it the runtime
+# beside it), and "network-folder" needs Windows.
 #
 # The boot smoke test starts the app and the platform walk photographs it.
 # Neither makes it do anything, and for that reason no lane saw that a tool
@@ -28,8 +34,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-NAME="${1:?usage: journey.sh <name|all> <output-dir>}"
-OUT="${2:?usage: journey.sh <name|all> <output-dir>}"
+NAME="${1:?usage: journey.sh <name|all|installs> <output-dir>}"
+OUT="${2:?usage: journey.sh <name|all|installs> <output-dir>}"
 APP_DIR="${NMOX_JOURNEY_APP:-application/target/nmoxstudio}"
 [ -d "$APP_DIR/bin" ] || { echo "journey: no app at $APP_DIR; build it first (mvn clean package -DskipTests)"; exit 2; }
 [ -n "${JAVA_HOME:-}" ] || { echo "journey: JAVA_HOME must name a JDK"; exit 2; }
@@ -39,6 +45,7 @@ case "$(uname -s)" in
   *) native() { printf '%s' "$1"; } ;;
 esac
 
+RUNTIME="$(native "$JAVA_HOME")"; [ -z "${NMOX_JOURNEY_OWN_RUNTIME:-}" ] || RUNTIME=own
 BUILD="$(mktemp -d "${TMPDIR:-/tmp}/nmox-journey-build.XXXXXX")"
 trap 'rm -rf "$BUILD"' EXIT INT TERM
 SOURCES=application/src/test/java/org/nmox/studio/application/journey
@@ -53,4 +60,4 @@ printf 'Premain-Class: org.nmox.studio.application.journey.Agent\n' > "$BUILD/ma
   -C "$(native "$BUILD/classes")" .
 
 "$JAVA_HOME/bin/java" -cp "$(native "$BUILD/agent.jar")" org.nmox.studio.application.journey.Runner \
-  "$(native "$APP_DIR")" "$(native "$BUILD/agent.jar")" "$(native "$JAVA_HOME")" "$(native "$OUT")" "$NAME"
+  "$(native "$APP_DIR")" "$(native "$BUILD/agent.jar")" "$RUNTIME" "$(native "$OUT")" "$NAME"

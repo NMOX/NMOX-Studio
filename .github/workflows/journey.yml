@@ -56,7 +56,12 @@ jobs:
 
       - name: Journeys (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh all journey-out'
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh all journey-out/all'
+
+      # these fetch real tools from npm's registry and Packagist, into a throwaway project
+      - name: Journeys with real installs (Linux)
+        if: runner.os == 'Linux' && !cancelled()
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh installs journey-out/installs'
 
       - name: Give the Windows desktop a real screen size
         if: runner.os == 'Windows'
@@ -66,19 +71,36 @@ jobs:
       - name: Journeys (Windows)
         if: runner.os == 'Windows'
         shell: bash
-        run: scripts/journey.sh all journey-out
+        run: scripts/journey.sh all journey-out/all
 
+      - name: Journeys with real installs (Windows)
+        if: runner.os == 'Windows' && !cancelled()
+        shell: bash
+        run: scripts/journey.sh installs journey-out/installs
+
+      - name: A project on a network folder (Windows)
+        if: runner.os == 'Windows' && !cancelled()
+        continue-on-error: true
+        shell: bash
+        run: scripts/journey.sh network-folder journey-out/network
+
+      # a macOS runner has no PHP, and its minutes are short
       - name: Journeys (macOS)
         if: runner.os == 'macOS'
-        run: scripts/journey.sh all journey-out
+        run: scripts/journey.sh all journey-out/all
 
       # the runner's exit code already says it; this says it when there is none
       - name: The verdict
         if: always()
         shell: bash
         run: |
-          cat journey-out/verdict.txt
-          grep -Eq '^Journeys run: [1-9][0-9]*, Failures: 0$' journey-out/verdict.txt
+          sets=all; [ "$RUNNER_OS" = macOS ] || sets="all installs"
+          for set in $sets; do
+            echo "$set:"; cat "journey-out/$set/verdict.txt"
+          done
+          for set in $sets; do
+            grep -Eq '^Journeys run: [1-9][0-9]*, Failures: 0$' "journey-out/$set/verdict.txt"
+          done
 
       - name: Upload what the journeys saw
         if: always()

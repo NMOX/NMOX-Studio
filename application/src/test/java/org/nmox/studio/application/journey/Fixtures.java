@@ -41,6 +41,102 @@ final class Fixtures {
         return dir;
     }
 
+    /** The line of {@link #debugged}'s program that a breakpoint is put on. */
+    static final int BREAKPOINT = 4;
+
+    /**
+     * A program behind an npm script, and the {@code .vscode/launch.json} that
+     * debugs it as a team writes one. It leaves a file before the breakpoint's
+     * line and another on it, so whoever checks can tell a run that waits there
+     * from one that never came and one that went past.
+     */
+    static Path debugged(Path parent) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-debugged"));
+        Files.writeString(dir.resolve("package.json"), """
+                { "name": "journey-debugged", "version": "1.0.0", "private": true,
+                  "scripts": { "dev": "node app.js" } }
+                """);
+        Files.writeString(dir.resolve("app.js"), """
+                const fs = require('fs');
+                fs.writeFileSync('before.txt', String(process.pid));
+                const answer = 6 * 7;
+                fs.writeFileSync('after.txt', String(answer));
+                """);
+        Files.createDirectories(dir.resolve(".vscode"));
+        Files.writeString(dir.resolve(".vscode/launch.json"), """
+                { "version": "0.2.0", "configurations": [
+                  { "name": "dev", "type": "node", "request": "launch", "cwd": "${workspaceFolder}",
+                    "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"] } ] }
+                """);
+        return dir;
+    }
+
+    /** A repository with one commit, a file to change, and a hook of its own that says it ran. */
+    static Path committed(Path parent) throws IOException, InterruptedException {
+        Path dir = Files.createDirectories(parent.resolve("journey-committed"));
+        Files.writeString(dir.resolve("package.json"), "{ \"name\": \"journey-committed\", \"version\": \"1.0.0\", \"private\": true }\n");
+        Files.writeString(dir.resolve("notes.md"), "# Notes\n");
+        // the rack a team keeps with its project, and the one device of it this needs
+        Files.writeString(dir.resolve(".nmoxrack.json"), "{ \"version\": 1, \"devices\": [ { \"type\": \"git\", \"state\": {} } ], \"cables\": [] }\n");
+        Outside.run(parent, dir, "git", "init", "--quiet", "--initial-branch=main");
+        Outside.run(parent, dir, "git", "config", "user.name", "journey");
+        Outside.run(parent, dir, "git", "config", "user.email", "journey@example.invalid");
+        Outside.run(parent, dir, "git", "add", "-A");
+        Outside.run(parent, dir, "git", "commit", "--quiet", "-m", "first");
+        Path hook = dir.resolve(".git/hooks/pre-commit");
+        Files.createDirectories(hook.getParent());
+        Files.writeString(hook, "#!/bin/sh\necho ran > .git/hook-ran\n");
+        hook.toFile().setExecutable(true);
+        return dir;
+    }
+
+    /** A project that chose Prettier and has installed it, from the registry. */
+    static Path formatted(Path parent) throws IOException, InterruptedException {
+        Path dir = Files.createDirectories(parent.resolve("journey-formatted"));
+        Files.writeString(dir.resolve("package.json"), """
+                { "name": "journey-formatted", "version": "1.0.0", "private": true,
+                  "devDependencies": { "prettier": "3.8.4" } }
+                """);
+        Files.writeString(dir.resolve(".prettierrc"), "{ \"singleQuote\": true }\n");
+        Files.writeString(dir.resolve("shop.js"), "const first = 1;\n");
+        Outside.run(parent, dir, "npm", "install", "--ignore-scripts", "--no-audit", "--no-fund");
+        return dir;
+    }
+
+    /** A PHP project whose one test says where it ran; its PHPUnit comes from Packagist. */
+    static Path tested(Path parent) throws IOException, InterruptedException {
+        Path dir = Files.createDirectories(parent.resolve("journey-tested"));
+        Files.writeString(dir.resolve("composer.json"), """
+                { "name": "nmox/journey-tested", "description": "a journey", "license": "proprietary",
+                  "require-dev": { "phpunit/phpunit": "^11.5" } }
+                """);
+        Files.writeString(dir.resolve("phpunit.xml"), """
+                <?xml version="1.0"?>
+                <phpunit><testsuites><testsuite name="journey"><directory>tests</directory></testsuite></testsuites></phpunit>
+                """);
+        Files.createDirectories(dir.resolve("tests"));
+        Files.writeString(dir.resolve("tests/SumTest.php"), """
+                <?php
+                final class SumTest extends PHPUnit\\Framework\\TestCase {
+                    public function testAdds(): void {
+                        file_put_contents(__DIR__ . '/../tested.txt', getcwd());
+                        $this->assertSame(2, 1 + 1);
+                    }
+                }
+                """);
+        Outside.run(parent, dir, "composer", "install", "--no-interaction", "--no-progress");
+        return dir;
+    }
+
+    /** A TypeScript file with one mistake in it, and nothing installed to find it with. */
+    static Path mistyped(Path parent) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-mistyped"));
+        Files.writeString(dir.resolve("package.json"), "{ \"name\": \"journey-mistyped\", \"version\": \"1.0.0\", \"private\": true }\n");
+        Files.writeString(dir.resolve("tsconfig.json"), "{ \"compilerOptions\": { \"strict\": true, \"noEmit\": true } }\n");
+        Files.writeString(dir.resolve("count.ts"), "const good: number = 3;\nconst count: number = 'three';\nexport { good, count };\n");
+        return dir;
+    }
+
     /** Tools a rack device, the editor or a language server would take from the project's own node_modules. */
     private static final List<String> OWN_TOOLS = List.of(
             "prettier", "eslint", "biome", "stylelint", "tsc", "tsserver", "typescript-language-server", "jest", "vitest",

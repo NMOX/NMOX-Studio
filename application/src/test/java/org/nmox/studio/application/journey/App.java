@@ -40,6 +40,7 @@ final class App implements AutoCloseable {
             "NUMBER_OF_PROCESSORS", "OS", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "PROGRAMDATA",
             "TMPDIR", "TEMP", "TMP", "LANG", "DISPLAY", "XAUTHORITY", "JAVA_HOME");
 
+    private final Path folder;
     private final Path work;
     private final Path out;
     private final Process launcher;
@@ -55,7 +56,9 @@ final class App implements AutoCloseable {
         return Files.createTempDirectory(parent, "nmox-journey-").toRealPath();
     }
 
+    /** @param jdk what the app runs on, or null for the runtime an installer put beside it */
     App(Path appDir, Path agentJar, Path jdk, Path work, Path out, Journal journal, List<String> arguments) throws IOException {
+        this.folder = appDir;
         this.work = work;
         this.out = out;
         this.journal = journal;
@@ -69,7 +72,7 @@ final class App implements AutoCloseable {
         boolean windows = windows();
         Path program = appDir.resolve("bin").resolve(windows ? "nmoxstudio64.exe" : "nmoxstudio");
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            List<String> command = new ArrayList<>(List.of(program.toString(), "--nosplash", "--jdkhome", jdk.toString(),
+            List<String> command = new ArrayList<>(List.of(program.toString(), "--nosplash",
                     "--userdir", userDir.toString(), "--cachedir", work.resolve("cachedir").toString(), "--locale", "en",
                     "-J-javaagent:" + agentJar + "=" + server.getLocalPort(),
                     "-J-Djava.util.prefs.PreferencesFactory=" + MemoryPreferences.class.getName(),
@@ -79,10 +82,16 @@ final class App implements AutoCloseable {
                     "-J-Dnetbeans.keyring.no.native=true", "-J-Dnetbeans.keyring.no.master=true",
                     // the event stream keeps its files here and not in the machine's temporary folder
                     "-J-XX:FlightRecorderOptions:repository=" + Files.createDirectories(work.resolve("events"))));
+            if (jdk != null) {
+                command.addAll(List.of("--jdkhome", jdk.toString()));
+            }
             command.addAll(arguments);
             ProcessBuilder pb = new ProcessBuilder(command);
             pb.environment().clear();
             pb.environment().putAll(environment(System.getenv(), home, work.resolve("tools")));
+            if (jdk == null) {
+                pb.environment().remove("JAVA_HOME");
+            }
             pb.directory(home.toFile());
             pb.redirectErrorStream(true).redirectOutput(out.resolve("launcher-output.txt").toFile());
             launcher = pb.start();
@@ -123,6 +132,11 @@ final class App implements AutoCloseable {
         // npm asks its registry for a newer npm after a script; a journey asks nobody anything
         env.put("NO_UPDATE_NOTIFIER", "1");
         return env;
+    }
+
+    /** Where the app itself lies. */
+    Path folder() {
+        return folder;
     }
 
     Path home() {

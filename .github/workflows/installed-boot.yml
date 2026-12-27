@@ -310,6 +310,32 @@ jobs:
           APP="$RUNNER_TEMP/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio"
           env -u JAVA_HOME NMOX_WALK_APP="$APP" scripts/platform-walk.sh walk-out
 
+      # A first .ts file, in the app that was just installed: the mistake in
+      # it is marked by the compiler the installer brought. The app runs on
+      # the runtime beside it; the JDK here is the checker's, taken back from
+      # where the steps above put it.
+      - name: A mistake in a TypeScript file is marked
+        if: ${{ !cancelled() && (runner.os != 'Windows' || steps.pick.outputs.run == '') }}
+        shell: bash
+        run: |
+          set -eu
+          case "$RUNNER_OS" in
+            Windows) APP="$(cygpath -m "$LOCALAPPDATA")/Programs/NMOX Studio" ;;
+            Linux)   APP=/opt/nmox-studio ;;
+            macOS)   APP="$RUNNER_TEMP/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio" ;;
+          esac
+          JDK=""
+          for d in "${JAVA_HOME_25_X64:-}" "${JAVA_HOME_25_arm64:-}" "${JAVA_HOME_21_X64:-}" "${JAVA_HOME_21_arm64:-}" "${JAVA_HOME:-}"; do
+            [ -n "$d" ] || continue
+            for at in "$d" "${d/\/usr\/lib\/jvm/\/usr\/lib\/jvm.away}" "${d/JavaVirtualMachines/JavaVirtualMachines.away}"; do
+              if [ -z "$JDK" ] && { [ -x "$at/bin/javac" ] || [ -x "$at/bin/javac.exe" ]; }; then JDK="$at"; fi
+            done
+          done
+          [ -n "$JDK" ] || { echo "no JDK on this runner to check with"; exit 1; }
+          echo "checked with $JDK"
+          if [ "$RUNNER_OS" = Linux ]; then set -- xvfb-run -a --server-args="-screen 0 1920x1200x24"; else set --; fi
+          JAVA_HOME="$JDK" NMOX_JOURNEY_APP="$APP" NMOX_JOURNEY_OWN_RUNTIME=1 "$@" scripts/journey.sh mistyped journey-out
+
       - name: Keep the log and the pictures
         if: always()
         uses: actions/upload-artifact@v7
@@ -318,4 +344,5 @@ jobs:
           path: |
             messages.log
             walk-out/
+            journey-out/
           if-no-files-found: warn

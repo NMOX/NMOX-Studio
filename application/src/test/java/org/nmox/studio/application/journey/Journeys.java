@@ -24,10 +24,23 @@ import java.util.regex.Pattern;
  */
 final class Journeys {
 
+    /** {@code all}: they need no network, so they run on anybody's machine. */
     static final Map<String, Runner.Journey> ALL = new LinkedHashMap<>();
 
+    /** {@code installs}: each fetches a real tool from its registry first, so a runner's journeys and not a developer's by default. */
+    static final Map<String, Runner.Journey> INSTALLS = new LinkedHashMap<>();
+
+    /** Asked for by name alone: they need a machine or an app that not every run has. */
+    static final Map<String, Runner.Journey> ALONE = new LinkedHashMap<>();
+
     static {
+        INSTALLS.put("formatted", Journeys::formatted);
+        INSTALLS.put("tested-php", Journeys::testedPhp);
+        ALONE.put("mistyped", Journeys::mistyped);
+        ALONE.put("network-folder", Journeys::networkFolder);
         ALL.put("start", Journeys::start);
+        ALL.put("debugged", Journeys::debugged);
+        ALL.put("committed", Journeys::committed);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -90,6 +103,189 @@ final class Journeys {
                     .filter(s -> under(project, s)).noneMatch(s -> ProcessHandle.of(Long.parseLong(s.get(0))).isPresent()));
             app.picture("stopped");
             Journal.check(app.exits(), "the app did not end within a minute of being asked to");
+        }
+    }
+
+    // ---- a debugged script, a commit --------------------------------
+
+    private static final String DEBUG = "org.netbeans.modules.debugger.ui.actions.";
+    private static final int DEBUGGED_TIMES = 10;
+
+    /**
+     * Put a breakpoint in the program behind {@code npm run dev}, start it
+     * from the project's own launch.json, find it waiting there, let it go,
+     * and find it finished. Ten times, because on Windows it sometimes waits
+     * once before the first line (ledger 156): that is gone past, as a person
+     * would, and counted.
+     */
+    private static void debugged(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.debugged(stage.work());
+        Path before = project.resolve("before.txt");
+        Path after = project.resolve("after.txt");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            hands.file("app.js");
+            app.ask("caret", "app.js", String.valueOf(Fixtures.BREAKPOINT));
+            journal.await("a breakpoint can be set", 30, () -> enabled(app, DEBUG + "ToggleBreakpointAction"));
+            hands.action("Debug", DEBUG + "ToggleBreakpointAction");
+            journal.await("the margin shows it", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Breakpoint"));
+            int early = 0;
+            for (int time = 1; time <= DEBUGGED_TIMES; time++) {
+                Files.deleteIfExists(before);
+                Files.deleteIfExists(after);
+                hands.action("Debug", "org.nmox.studio.tools.vscode.StartDebuggingAction");
+                hands.dialog("Start Debugging");
+                hands.button("dialog:Start Debugging", "Debug");
+                if (time == 1) {
+                    trusted(app, journal);
+                }
+                journal.await("run " + time + " waits", 90, () -> enabled(app, DEBUG + "ContinueAction"));
+                if (!Files.exists(before)) {
+                    early++;
+                    app.picture("early-" + time);
+                    hands.action("Debug", DEBUG + "ContinueAction");
+                    journal.await("run " + time + " goes on from its first line", 60, () -> Files.exists(before));
+                    journal.await("run " + time + " waits again", 60, () -> enabled(app, DEBUG + "ContinueAction"));
+                }
+                journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
+                Thread.sleep(500);
+                Journal.check(!Files.exists(after), "the program went past the breakpoint");
+                if (time == 1) {
+                    app.picture("waiting");
+                }
+                long program = Long.parseLong(Files.readString(before));
+                hands.action("Debug", DEBUG + "ContinueAction");
+                journal.await("run " + time + " finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42")
+                        && ProcessHandle.of(program).isEmpty() && !enabled(app, DEBUG + "ContinueAction"));
+            }
+            journal.note("early stops: " + early + " of " + DEBUGGED_TIMES);
+        }
+    }
+
+    /**
+     * Change a file, press COMMIT, say what it is, and let the runner's own
+     * git say what is in the repository: the message, the change, and that
+     * the project's own hook ran.
+     */
+    private static void committed(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.committed(stage.work());
+        String message = "journey \u2014 " + UUID.randomUUID();
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            hands.file("notes.md");
+            app.ask("type", "notes.md", "written in the IDE\n");
+            hands.action("System", "org.openide.actions.SaveAllAction");
+            journal.await("the change is saved", 30, () -> Files.readString(project.resolve("notes.md")).endsWith("written in the IDE\n"));
+            hands.window("RackTopComponent");
+            hands.button("tab:RackTopComponent/TIMELINE", "COMMIT");
+            trusted(app, journal);
+            hands.dialog("Commit");
+            app.ask("fill", "dialog:Commit", "Commit message:", message);
+            hands.button("dialog:Commit", "OK");
+            Path log = project.resolve(".git/logs/HEAD");
+            journal.await("there is a second commit", 60, () -> Files.readAllLines(log).size() == 2);
+            app.picture("committed");
+            String said = Outside.run(stage.work(), project, "git", "-c", "i18n.logOutputEncoding=UTF-8", "log", "-1", "--format=%s", "-p", "--", "notes.md");
+            Journal.check(said.startsWith(message), "the message is not the one that was given: " + said);
+            Journal.check(said.contains("+written in the IDE"), "the change is not in the commit: " + said);
+            Journal.check(Files.exists(project.resolve(".git/hook-ran")), "the project's own pre-commit hook did not run");
+            journal.await("nothing is left uncommitted", 10, () -> Outside.run(stage.work(), project, "git", "status", "--porcelain").isEmpty());
+        }
+    }
+
+    // ---- with real installs ------------------------------------------
+
+    /** Save a badly written line in a project that chose Prettier: the bytes on the disk are Prettier's. */
+    private static void formatted(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.formatted(stage.work());
+        Path file = project.resolve("shop.js");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            hands.file("shop.js");
+            hands.action("Source", "org.nmox.studio.editor.format.FormatWithPrettierAction");
+            trusted(app, journal);
+            app.ask("type", "shop.js", "const   late = {a:\"b\"}\n");
+            hands.action("System", "org.openide.actions.SaveAllAction");
+            journal.await("the line is saved as Prettier writes it", 60, () ->
+                    Files.readString(file).replace("\r\n", "\n").equals("const first = 1;\nconst late = { a: 'b' };\n"));
+            app.picture("formatted");
+            Journal.check(app.starts().stream().anyMatch(s -> s.get(2).contains("prettier") && under(project, s)), "the project's own Prettier was not started");
+            Outside.run(stage.work(), project, "npx", "--no-install", "prettier", "--check", "shop.js");
+        }
+    }
+
+    /** Press Test in a PHP project: its own PHPUnit runs, in its folder. */
+    private static void testedPhp(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.tested(stage.work());
+        Path ran = project.resolve("tested.txt");
+        try (App app = stage.start("--aim", project.toString())) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            journal.await("Test can be pressed", 60, () -> app.ask("enabled", "Project", "org.netbeans.modules.project.ui.TestProject").get(0).equals("true"));
+            new Hands(app, journal, project).action("Project", "org.netbeans.modules.project.ui.TestProject");
+            trusted(app, journal);
+            try {
+                journal.await("the project's test ran", 90, () -> Files.exists(ran) && !Files.readString(ran).isEmpty());
+            } finally {
+                app.picture("tested");
+                app.starts().forEach(s -> journal.note("started " + s.get(2) + "   in " + s.get(1)));
+            }
+            Journal.check(Path.of(Files.readString(ran)).toRealPath().equals(project), "it ran in " + Files.readString(ran));
+            journal.await("the IDE shows the test run", 30, () -> shown(app, "main").stream().anyMatch(n -> n.equals("Test \u2014 journey-tested")));
+        }
+    }
+
+    // ---- by name -----------------------------------------------------
+
+    /**
+     * Open a TypeScript file with nothing installed: the compiler the
+     * installer brought marks the mistake. Only an installed app has that
+     * compiler, so the Installed boot workflow makes this journey.
+     */
+    private static void mistyped(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.mistyped(stage.work());
+        try (App app = stage.start("--aim", project.toString())) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            new Hands(app, journal, project).file("count.ts");
+            try {
+                journal.await("the wrong line is marked, and says why", 90, () -> marked(app, "count.ts", 2, "not assignable"));
+            } finally {
+                app.picture("mistyped");
+                app.starts().forEach(s -> journal.note("started " + s.get(2) + "   in " + s.get(1)));
+                app.ask("marks", "count.ts").forEach(m -> journal.note("mark " + m));
+            }
+            Journal.check(!marked(app, "count.ts", 1, "not assignable"), "the right line is marked too");
+            Journal.check(app.ask("dialogs").isEmpty(), "reading a file raised a question: " + app.ask("dialogs"));
+            Journal.check(app.starts().stream().anyMatch(s -> s.get(2).contains("typescript") && s.get(2).contains("--lsp")
+                    && s.get(2).replaceFirst("^\"", "").startsWith(app.folder().toString())), "it was not the app's own TypeScript that said so");
+        }
+    }
+
+    /** The project of {@link #start}, opened by the name a network gives it. */
+    private static void networkFolder(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Journal.check(App.windows(), "a network folder has a name of its own only on Windows");
+        String local = Fixtures.start(stage.work(), "from a network folder").toString();
+        String share = "\\\\localhost\\" + local.charAt(0) + "$" + local.substring(2);
+        Journal.check(Files.exists(Path.of(share, "package.json")), "this machine does not share its disk as " + share);
+        try (App app = stage.start("--aim", share)) {
+            opened(app, journal, Path.of(local));
+            app.ask("act", "main", "push button", "Run Main Project");
+            trusted(app, journal);
+            try {
+                journal.await("the project's own script is listening", 60, () -> Files.exists(Path.of(local, "serving.json")));
+            } finally {
+                app.picture("network-folder");
+                app.starts().forEach(s -> journal.note("started " + s.get(2) + "   in " + s.get(1)));
+                journal.note("the status line says: " + app.ask("status"));
+            }
         }
     }
 
@@ -602,6 +798,21 @@ final class Journeys {
         journal.await("Run can be pressed", 60, () ->
                 app.ask("enabled", "Project", "org.netbeans.modules.project.ui.RunMainProject").get(0).equals("true"));
         app.picture("opened");
+    }
+
+    private static void trusted(App app, Journal journal) throws Exception {
+        journal.await("the trust question is asked", 30, () -> trustAsked(app));
+        app.ask("act", "dialog:" + TRUST, "push button", "Trust Workspace");
+    }
+
+    private static boolean enabled(App app, String debugAction) throws IOException {
+        return app.ask("enabled", "Debug", debugAction).get(0).equals("true");
+    }
+
+    /** Whether the margin of a file shows a mark on that line whose words hold {@code words}. */
+    private static boolean marked(App app, String file, int line, String words) throws IOException {
+        return app.ask("marks", file).stream().map(Wire::fields)
+                .anyMatch(m -> m.get(0).equals(String.valueOf(line)) && m.get(2).contains(words));
     }
 
     private static boolean trustAsked(App app) throws IOException {
