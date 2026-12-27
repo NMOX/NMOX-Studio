@@ -4,6 +4,33 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.23.3] - 2026-12-27
+
+**The app is used, on three systems, and somebody else checks.** Until now
+the build started the assembled app and photographed it, and nothing made it
+do any work.
+
+### Added
+
+- **Journeys**: `scripts/journey.sh` uses the assembled app the way a person
+  does and looks from outside it at what came of it. One opens a project,
+  says yes to the trust question, presses Run, fetches the page, presses
+  Stop, and finds the process gone. Two open a stranger's clone made to run
+  something at every turn: once it is only read, typed in and saved, once
+  it is pressed. Twenty doors that start a tool must ask and are refused,
+  and so must 66 buttons on 33 devices of the rack, each by name; the doors
+  not pressed are written down with a reason. Nothing of the clone's may
+  start. They run every night on Windows, Linux and macOS, and need no
+  network.
+
+### Fixed
+
+- **Saving a stylesheet no longer asks a question that led nowhere.** At the
+  first save in a project the platform asked whether to "configure automatic
+  Sass compilation on save". Yes did nothing, and the Project Properties it
+  named do not exist here. The question is gone. Compile to CSS, on the
+  editor's right-click menu, compiles and then keeps the file fresh, as before.
+
 ## [3.23.2] - 2026-12-26
 
 **The project's own record can be read again.** A documentation release:
@@ -28004,6 +28031,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.23.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.2...v3.23.3
 [3.23.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.1...v3.23.2
 [3.23.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.0...v3.23.1
 [3.23.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.22.0...v3.23.0

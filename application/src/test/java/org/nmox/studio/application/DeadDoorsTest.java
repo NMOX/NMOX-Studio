@@ -114,6 +114,51 @@ class DeadDoorsTest {
                 .as("both the toolbar combo and the menu row are masked").hasSize(3);
     }
 
+    /**
+     * The platform's stylesheet module asks at the first save of a
+     * stylesheet whether to "configure automatic Sass compilation on save".
+     * A Yes started nothing, with and without a sass on the PATH, and the
+     * Project Properties it names do not exist in this product. Found by the
+     * journey {@code untrusted-unasked}: nobody's press had raised it.
+     */
+    @Test
+    @DisplayName("no save raises the platform's stylesheet question, whose Yes does nothing here")
+    void noStylesheetQuestionOnSave() throws Exception {
+        TreeSet<String> hooks = new TreeSet<>();
+        TreeSet<String> masks = new TreeSet<>();
+        for (String jar : List.of("ide/modules/org-netbeans-modules-css-prep.jar", "nmoxstudio/modules/org-nmox-NMOX-Studio-editor.jar")) {
+            try (JarFile jf = new JarFile(CLUSTER.resolve(jar).toFile())) {
+                for (String layer : new String[] {jf.getManifest().getMainAttributes().getValue("OpenIDE-Module-Layer"),
+                    "META-INF/generated-layer.xml"}) {
+                    ZipEntry e = layer == null ? null : jf.getEntry(layer);
+                    if (e != null) {
+                        onSave(parse(jf.getInputStream(e).readAllBytes()), "", hooks, masks);
+                    }
+                }
+            }
+        }
+        assertThat(hooks).as("what the platform's module does on save").hasSizeGreaterThanOrEqualTo(3);
+        hooks.removeAll(masks);
+        assertThat(hooks).as("on-save hooks of css-prep that still ask: only the one for a type no file here has "
+                + "(a .sass is text/x-sass)").containsExactly("/Editors/text/sass/OnSave/org-netbeans-modules-css-prep-CPOnSaveHook.instance");
+    }
+
+    private static void onSave(Element el, String path, Set<String> hooks, Set<String> masks) {
+        for (Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element c && ("folder".equals(c.getTagName()) || "file".equals(c.getTagName()))) {
+                String p = path + "/" + c.getAttribute("name");
+                if (p.contains("/OnSave/") && p.contains("css-prep")) {
+                    if (p.endsWith("_hidden")) {
+                        masks.add(p.substring(0, p.length() - "_hidden".length()));
+                    } else {
+                        hooks.add(p);
+                    }
+                }
+                onSave(c, p, hooks, masks);
+            }
+        }
+    }
+
     private static void collect(Element el, String path, boolean owner, Set<String> doors, Set<String> masks) {
         for (Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (n instanceof Element c) {

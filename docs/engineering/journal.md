@@ -20,6 +20,35 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-27: v3.23.3
+
+The first package of evidence: the assembled app does work, and a program
+in another process says whether it did.
+
+1. The first run on Windows and Linux found the app right and the test's
+   own list too short. That is the order to hope for, and the reason to
+   look at the first red run before touching the product.
+2. Ask the runtime what it started. Snapshots of the process list miss a
+   process that lives for 40 milliseconds; the JVM's own record of starts
+   has it, with the folder and the words. What it does not have is a start
+   that failed, because the program was not there. The canaries are the
+   second witness, and the mutant was named by both.
+3. A sweep needs a sign that its doors are alive. "Nothing ran" is also
+   what a dead button reports, so the journey counts the questions asked,
+   and names each press that raised none with what the device said instead.
+4. An open list of exceptions is a hole. "docker" and "git" were first
+   allowed by name; `docker build` would have been excused. An errand is now
+   a program and the beginning of its words.
+5. Reading a clone, with no press at all, raised a question of the
+   platform's that nobody here had met: its Yes did nothing. A journey that
+   does the ordinary thing finds what a feature's own walk does not.
+6. The one review broke the check three ways, and each way it had stayed
+   green. A device whose tool is not installed says so before it asks, so on
+   a bare runner its missing question went unnoticed: stand-ins now go first
+   on the path. A total ("more than thirty asked") hides the one that
+   stopped: the list is by name. And an ear that hears nothing reports the
+   same as a quiet app: one start that is certain must be heard.
+
 ## 2026-12-26: v3.23.2
 
 The record itself was the work: the ledger, the plan and the documents

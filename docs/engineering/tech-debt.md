@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-29 items.
+32 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -44,12 +44,15 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only. |
+| 159 | correctness | A server that starts and never answers `initialize` holds the event thread for more than 30 seconds: the platform's `LSPBindings` keeps its class lock while it waits, and a paint waits for the same lock. |
+| 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
 | 149 | correctness | Apply can still lose a newer value on MySQL and MariaDB tables without transactions and on `FLOAT`, and its last two blocker fixes have had no review. |
 | 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), an install hint that brings too old a Node, and what Dockerize does not do for Yarn. |
 | 130 | correctness | A grammar pattern that joni accepts and matches differently from VS Code's engine passes every gate unless a sample shows it. |
 | 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread and a watcher that is blind when the project root is a link. |
 | 123 | correctness | The platform's status line can drop a message. The defect is upstream's and has not been filed. |
 | 120 | correctness | Three small suspicions from the 3.1.0 review, none proven. |
+| 158 | cross-platform | On Windows, and on a Linux machine without `lsof`, SONAR says "0 PORTS LISTENING" and "DEV BAND QUIET". It has not looked. |
 | 156 | cross-platform | On Windows a tool does not see a project on a network share, PHP's lanes name Composer's Unix scripts, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
 | 138 | cross-platform | On Windows a launcher that cannot open its conf runs any Java it finds and loses every option. The defect is the platform's; the cure may have to be a launcher of our own. |
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
@@ -121,6 +124,38 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.23.3 (2026-12-27)
+
+Both were found by the journeys, on their first day.
+
+### 159. A language server that never answers freezes the window
+Status: open [correctness] A server that starts and never answers `initialize` holds the event thread for more than 30 seconds: the platform's `LSPBindings` keeps its class lock while it waits, and a paint waits for the same lock.
+
+Seen twice, by the review of the journeys, with a stand-in that read its
+input and said nothing. A real server that hangs would do the same. To
+decide: a time limit around the first answer, in the launcher this product
+owns, or a repair in the platform's class.
+
+### 158. SONAR counts no ports where there is no `lsof`
+Status: open [cross-platform] On Windows, and on a Linux machine without `lsof`, SONAR says "0 PORTS LISTENING" and "DEV BAND QUIET". It has not looked.
+
+`PortScanner.scan` starts `lsof` and answers an empty list for every
+exception, so a tool that is missing reads as a machine with nothing on it.
+Seen on `windows-latest`, where the system itself listens on several ports.
+Two parts: say that it could not look (a refusal speaks), and look on
+Windows, where `netstat -ano` names the port and the process. The kill
+button behind VIEW needs the process's name as well, so that nobody ends
+the wrong one. The user guide's line about SONAR is true of macOS and Linux
+only until then.
+
+### 157. A screen reader hears the rack's switches and cannot press them
+Status: open [correctness] `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it.
+
+`RackButton` and `LcdDisplay` offer one. The keyboard works:
+Space turns it. A journey could press all of the rack's buttons by role
+and name, and had to send its switches a mouse click. `Knob` is a slider
+and was not looked at.
 
 ## Added by 3.23.1 (2026-12-25)
 

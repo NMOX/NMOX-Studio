@@ -80,7 +80,8 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | A1 | Land this plan | S | | done |
 | A2 | The ledger says what is open | M | A1 | done |
 | A3 | `plan.md` becomes the standing plan; stale documents corrected | M | A1 | done |
-| B1 | Journey lane: the assembled app works, asserted, on three systems | L | | todo |
+| B1 | Journey lane, slice 1: the assembled app works, asserted, on three systems | L | | done |
+| B1b | Journey lane, slices 2 and 3, and the promotion into `build-and-test` | L | B1 | todo |
 | B2 | What Windows skips: 469 tests classed | S | | todo |
 | B3 | The update path proven where it can fail | M | | todo |
 | B4 | DB Apply: the review it is owed, and tables without transactions | M | | todo |
@@ -293,7 +294,23 @@ outcome a program checks from outside the app where it can.
   rule:** after ten green nights in a row, the slice-1 journeys join
   `build-and-test` after the boot smoke.
 
-**Slices.**
+**As built (3.23.3, 2026-12-27), where it differs.** The logic is in the
+runner, a process of its own; the agent inside the app only presses, types,
+answers and reports, over a loopback socket. The project is aimed with
+`--aim`, which works on a cold start. What the app started is read from the
+JVM's own events (`jdk.ProcessStart`), because two snapshots of the process
+list miss whatever lived between them; the process list and the clone's
+canaries are the other two witnesses. J2 is two journeys, `untrusted-unasked`
+(the clone is read, typed in and saved, and nobody is asked) and
+`untrusted-refused` (every door is pressed and refused). `Journeys.DOORS` is
+held against the trust ledger by `JourneyGateTest`, which gives B5 its list.
+`Journeys.RACK_ASKS` names every button of the rack that must ask, and
+`Fixtures.STAND_INS` puts a harmless program first on the path for each tool
+and each language server that may not start, so that a machine without the
+tool proves as much as one with it. Four devices never get to ask in this
+clone and are named with the reason: SOLDER, DYNAMO, HELM and KVASIR.
+
+**Slices.** Slice 1 is B1 and is done; slices 2 and 3 are B1b.
 1. Harness plus two journeys that need no network anywhere, so they also
    run on the owner's Mac under the sandbox:
    - **J1 start.** A fixture project whose `package.json` has

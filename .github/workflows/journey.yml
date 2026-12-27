@@ -1,0 +1,89 @@
+name: Journeys
+
+# Uses the assembled app and checks from outside it what came of it
+# (scripts/journey.sh): a project is opened and run and its page fetched, and
+# a stranger's clone is opened, read, and every door that could start a tool
+# pressed and refused.
+#
+# Nightly, on demand, and on a push to a journey/** branch, which is also how
+# a mutant is watched failing. Informational for now: after ten green nights
+# in a row these journeys join build-and-test, after the boot smoke
+# (docs/engineering/architecture-plan-3.24.md, B1). One attempt and no
+# retries: a journey that fails one night in ten is seen failing.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches: ['journey/**']
+
+permissions:
+  contents: read
+
+# a newer push to the same branch is the one worth a runner
+concurrency:
+  group: journey-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  journey:
+    name: journeys (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    # macOS runners are short; Windows and Linux must pass
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 25
+          java-package: jdk+fx
+          cache: maven
+
+      # clean: an incremental package drops message keys, and a journey reads them
+      - name: Build application
+        run: mvn -B clean package -DskipTests
+
+      - name: Install Xvfb and a window manager (Linux headless display)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox
+
+      - name: Journeys (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh all journey-out'
+
+      - name: Give the Windows desktop a real screen size
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Journeys (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: scripts/journey.sh all journey-out
+
+      - name: Journeys (macOS)
+        if: runner.os == 'macOS'
+        run: scripts/journey.sh all journey-out
+
+      # the runner's exit code already says it; this says it when there is none
+      - name: The verdict
+        if: always()
+        shell: bash
+        run: |
+          cat journey-out/verdict.txt
+          grep -Eq '^Journeys run: [1-9][0-9]*, Failures: 0$' journey-out/verdict.txt
+
+      - name: Upload what the journeys saw
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: journeys-${{ matrix.os }}
+          path: journey-out/
+          if-no-files-found: warn
