@@ -37,6 +37,10 @@ Every document here is current; the v0.x-era papers were removed in
 - **[product-plan-3.14.md](./product-plan-3.14.md)** — the product reading before the
   first time the product is shown to developers: where it stands, who it is for, each
   stage a newcomer passes through, what is not done in rank order, what waits on the owner.
+- **[architecture-plan-3.24.md](./architecture-plan-3.24.md)** — the work
+  order after 3.23.1: what the architecture needs next (the record,
+  evidence, the pipeline, concentration), as packages with their proofs,
+  their order and a status table. **Take the next package from here.**
 - **[tech-debt.md](./tech-debt.md)** — the current debt ledger: open
   items with their deferral reasons, closed items by version.
 - **[status-history.md](./status-history.md)** — the release-by-release

@@ -363,6 +363,7 @@ The per-version history moved to `docs/engineering/status-history.md` (it had gr
 - `SECURITY.md` - Where a vulnerability is reported, and the five promises whose breaking is one
 - `docs/engineering/gates.md` - Every build-failing law test with its law and origin (held complete by GatesIndexGateTest)
 - `docs/engineering/dx-plan-3.1.md` - The 3.1 developer-experience plan: what the first-hour, switcher and contributor walks found
+- `docs/engineering/architecture-plan-3.24.md` - **The work order**: what the architecture needs next, as packages with their proofs and a status table. Take the next package from there
 - `docs/engineering/dx-plan-3.5.md` - The 3.5 plan: the first Windows and Linux walks, what they found, and what a runner cannot show
 - **Every document under `docs/` is current.** The v0.x-era `hack/`
   and `product/` directories and the early `engineering/` papers were
