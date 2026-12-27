@@ -247,7 +247,7 @@ the work order is. Add a small gate if it is cheap:
 
 **As built.** `plan.md` has about 270 lines. `PlanStandsGateTest` holds it
 under 400, refuses anything dated in it, and writes the line that names the
-release and the ledger's counts. The journal has 181 entries, every line of
+release and the ledger's counts. The journal began with 181 entries, every line of
 the old addenda is in it, and the ones without a heading were given one.
 The four standing sections were replaced and not moved; they are in the
 history of the file at v3.23.1.

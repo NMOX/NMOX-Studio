@@ -32,10 +32,12 @@ that describe them. What it taught the method:
    the day it was written.
 3. A gate that reads two documents together finds what neither shows alone.
    The ledger's gate asked whether each release it names exists, and the
-   changelog had been missing two for five months.
+   changelog had been missing two for five months. The opposite happened
+   too: a gate asked for the sentence that no signing lane had ever run,
+   and kept it there three months after one had.
 4. An agent's survey is checked line by line before it becomes permanent.
    This one was right in nearly every row, and it repeated one statement as
-   open that had been closed for ten releases.
+   open that had been closed since 3.13.0.
 
 ## 2026-12-25: v3.23.1
 

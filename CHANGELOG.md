@@ -28688,7 +28688,9 @@ Initial release. (Earlier in its life this project's entire UI displayed
 [1.61.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.60.0...v1.61.0
 [1.60.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.59.0...v1.60.0
 [1.59.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.58.0...v1.59.0
-[1.58.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.55.0...v1.58.0
+[1.58.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.57.0...v1.58.0
+[1.57.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.56.0...v1.57.0
+[1.56.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.55.0...v1.56.0
 [1.55.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.54.0...v1.55.0
 [1.54.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.53.0...v1.54.0
 [1.53.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.52.0...v1.53.0
