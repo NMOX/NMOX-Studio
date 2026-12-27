@@ -139,7 +139,8 @@ class DeadDoorsTest {
         }
         assertThat(hooks).as("what the platform's module does on save").hasSizeGreaterThanOrEqualTo(3);
         hooks.removeAll(masks);
-        assertThat(hooks).as("on-save hooks of css-prep that still ask").isEmpty();
+        assertThat(hooks).as("on-save hooks of css-prep that still ask: only the one for a type no file here has "
+                + "(a .sass is text/x-sass)").containsExactly("/Editors/text/sass/OnSave/org-netbeans-modules-css-prep-CPOnSaveHook.instance");
     }
 
     private static void onSave(Element el, String path, Set<String> hooks, Set<String> masks) {

@@ -362,8 +362,9 @@
                      nothing here (measured with a sass on the PATH) and the "Project
                      Properties" it points at do not exist: no project type in this
                      cluster has them. Compiling is Compile to CSS in the editor's
-                     menu, behind Workspace Trust. Masked for the three types it is
-                     registered for (here, less, sass); DeadDoorsTest holds that. -->
+                     menu, behind Workspace Trust. Masked for the two types a file here can
+                     have (this and less; the third, text/sass, is no file's:
+                     a .sass is text/x-sass); DeadDoorsTest holds that. -->
                 <folder name="OnSave">
                     <file name="org-netbeans-modules-css-prep-CPOnSaveHook.instance_hidden"/>
                 </folder>
@@ -398,11 +399,6 @@
                                   url="emmet-keybindings.xml"/>
                         </folder>
                     </folder>
-                </folder>
-            </folder>
-            <folder name="sass">
-                <folder name="OnSave">
-                    <file name="org-netbeans-modules-css-prep-CPOnSaveHook.instance_hidden"/>
                 </folder>
             </folder>
             <folder name="less">
