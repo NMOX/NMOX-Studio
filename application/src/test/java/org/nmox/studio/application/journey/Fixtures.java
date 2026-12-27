@@ -168,7 +168,7 @@ final class Fixtures {
         }
         List<String> cables = new ArrayList<>();
         for (String[] cable : new String[][]{{"tempo", "tick", "npm-script"}, {"tempo", "tick", "git"}, {"reflex", "changed", "build"},
-            {"reflex", "changed", "test"}, {"reflex", "changed", "master"}}) {
+            {"reflex", "changed", "test"}, {"reflex", "changed", "lint"}}) {
             cables.add("{ \"fromDevice\": " + deviceTypes.indexOf(cable[0]) + ", \"fromPort\": \"" + cable[1] + "\", \"toDevice\": "
                     + deviceTypes.indexOf(cable[2]) + ", \"toPort\": \"run\" }");
         }

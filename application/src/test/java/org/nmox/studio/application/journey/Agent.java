@@ -112,11 +112,13 @@ public final class Agent {
             case "dialogs" -> onEdt(Agent::dialogs);
             case "controls" -> onEdt(() -> controls(ask.get(1)));
             case "act" -> onEdt(() -> act(ask.get(1), ask.get(2), ask.get(3)));
+            case "fill" -> onEdt(() -> fill(ask.get(1), ask.get(2), ask.get(3)));
             case "press" -> onEdt(() -> press(ask.get(1), ask.get(2)));
             case "dismiss" -> onEdt(Agent::dismiss);
             case "enabled" -> onEdt(() -> List.of(String.valueOf(action(ask.get(1), ask.get(2)).isEnabled())));
             case "window" -> onEdt(() -> window(ask.get(1)));
             case "open" -> open(ask.get(1));
+            case "status" -> onEdt(Agent::status);
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
@@ -205,7 +207,7 @@ public final class Agent {
     }
 
     /** A control as a screen reader meets it. */
-    private record Control(AccessibleContext at, String role, String name, boolean enabled, boolean acts) {
+    private record Control(Accessible of, AccessibleContext at, String role, String name, boolean enabled, boolean acts, boolean on) {
     }
 
     /**
@@ -253,12 +255,13 @@ public final class Agent {
         List<Control> found = new ArrayList<>();
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Accessible root : roots(scope)) {
-            collect(root.getAccessibleContext(), 0, seen, found);
+            collect(root, 0, seen, found);
         }
         return found;
     }
 
-    private static void collect(AccessibleContext at, int depth, Set<Object> seen, List<Control> found) {
+    private static void collect(Accessible of, int depth, Set<Object> seen, List<Control> found) {
+        AccessibleContext at = of.getAccessibleContext();
         if (at == null || depth > 60 || !seen.add(at)) {
             return;
         }
@@ -266,8 +269,9 @@ public final class Agent {
         AccessibleAction action = at.getAccessibleAction();
         boolean acts = action != null && action.getAccessibleActionCount() > 0;
         if (at.getAccessibleName() != null || acts) {
-            found.add(new Control(at, String.valueOf(at.getAccessibleRole().toDisplayString(java.util.Locale.ROOT)),
-                    String.valueOf(at.getAccessibleName()), states == null || states.contains(AccessibleState.ENABLED), acts));
+            found.add(new Control(of, at, String.valueOf(at.getAccessibleRole().toDisplayString(java.util.Locale.ROOT)),
+                    String.valueOf(at.getAccessibleName()), states == null || states.contains(AccessibleState.ENABLED), acts,
+                    states != null && states.contains(AccessibleState.CHECKED)));
         }
         for (int i = 0; i < at.getAccessibleChildrenCount(); i++) {
             Accessible child = at.getAccessibleChild(i);
@@ -275,15 +279,17 @@ public final class Agent {
                 continue; // a hidden tab or card: nobody can press what is in it
             }
             if (child != null) {
-                collect(child.getAccessibleContext(), depth + 1, seen, found);
+                collect(child, depth + 1, seen, found);
             }
         }
     }
 
+    /** Each control as {role, name, enabled or disabled, "acts" or nothing, "on" or nothing, its description}. */
     private static List<String> controls(String scope) throws Exception {
         List<String> out = new ArrayList<>();
         for (Control c : find(scope)) {
-            out.add(Wire.line(List.of(c.role(), c.name(), c.enabled() ? "enabled" : "disabled", c.acts() ? "acts" : "")));
+            out.add(Wire.line(List.of(c.role(), c.name(), c.enabled() ? "enabled" : "disabled", c.acts() ? "acts" : "",
+                    c.on() ? "on" : "", String.valueOf(c.at().getAccessibleDescription()))));
         }
         return out;
     }
@@ -291,17 +297,48 @@ public final class Agent {
     /** Presses the one control of that role and name. None, two, or a disabled one is a refusal, never a guess. */
     private static List<String> act(String scope, String role, String name) throws Exception {
         List<Control> hits = find(scope).stream()
-                .filter(c -> c.acts() && c.role().equals(role) && c.name().equals(name)).toList();
+                .filter(c -> c.role().equals(role) && c.name().equals(name)).toList();
         if (hits.size() != 1) {
             throw new Refused(hits.size() + " controls are a " + role + " named \"" + name + "\" in " + scope);
         }
         if (!hits.get(0).enabled()) {
             throw new Refused("the " + role + " \"" + name + "\" is disabled");
         }
+        if (role.equals("page tab")) {
+            AccessibleContext tab = hits.get(0).at();
+            tab.getAccessibleParent().getAccessibleContext().getAccessibleSelection().addAccessibleSelection(tab.getAccessibleIndexInParent());
+            return List.of();
+        }
         // later, not now: a press may open a modal dialog, and the runner has to hear back first
-        AccessibleAction action = hits.get(0).at().getAccessibleAction();
-        EventQueue.invokeLater(() -> action.doAccessibleAction(0));
+        if (hits.get(0).acts()) {
+            AccessibleAction action = hits.get(0).at().getAccessibleAction();
+            EventQueue.invokeLater(() -> action.doAccessibleAction(0));
+        } else if (hits.get(0).of() instanceof Component painted) {
+            // the rack's switches name themselves and offer no action (ledger 157): the mouse, then
+            mouse(painted, painted.getWidth() / 2, painted.getHeight() / 2, 1);
+        } else {
+            throw new Refused("the " + role + " \"" + name + "\" can be neither pressed nor clicked");
+        }
         return List.of();
+    }
+
+    /** Writes into the one text field of that name. */
+    private static List<String> fill(String scope, String name, String text) throws Exception {
+        List<Control> hits = find(scope).stream().filter(c -> c.of() instanceof JTextComponent && c.name().equals(name)).toList();
+        if (hits.size() != 1) {
+            throw new Refused(hits.size() + " fields are named \"" + name + "\" in " + scope);
+        }
+        ((JTextComponent) hits.get(0).of()).setText(text);
+        return List.of();
+    }
+
+    private static void mouse(Component on, int x, int y, int clicks) {
+        for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
+            java.awt.event.MouseEvent.MOUSE_CLICKED}) {
+            java.awt.event.MouseEvent event = new java.awt.event.MouseEvent(on, id, System.currentTimeMillis(),
+                    java.awt.event.InputEvent.BUTTON1_DOWN_MASK, x, y, clicks, false, java.awt.event.MouseEvent.BUTTON1);
+            EventQueue.invokeLater(() -> on.dispatchEvent(event));
+        }
     }
 
     // ---- the platform, by name ---------------------------------------
@@ -337,6 +374,12 @@ public final class Agent {
         EventQueue.invokeLater(() -> action.actionPerformed(
                 new java.awt.event.ActionEvent(Agent.class, java.awt.event.ActionEvent.ACTION_PERFORMED, "journey")));
         return List.of();
+    }
+
+    /** The status line, where the product says why it did not. */
+    private static List<String> status() throws Exception {
+        Object line = platform("org.openide.awt.StatusDisplayer").getMethod("getDefault").invoke(null);
+        return List.of(String.valueOf(platform("org.openide.awt.StatusDisplayer").getMethod("getStatusText").invoke(line)));
     }
 
     private static List<String> window(String id) throws Exception {
@@ -408,13 +451,7 @@ public final class Agent {
                 if (row.equals(shown)) {
                     java.awt.Rectangle at = tree.getRowBounds(i);
                     tree.setSelectionRow(i);
-                    for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
-                        java.awt.event.MouseEvent.MOUSE_CLICKED}) {
-                        java.awt.event.MouseEvent click = new java.awt.event.MouseEvent(tree, id, System.currentTimeMillis(),
-                                java.awt.event.InputEvent.BUTTON1_DOWN_MASK, at.x + 4, at.y + at.height / 2, 2, false,
-                                java.awt.event.MouseEvent.BUTTON1);
-                        EventQueue.invokeLater(() -> tree.dispatchEvent(click));
-                    }
+                    mouse(tree, at.x + 4, at.y + at.height / 2, 2);
                     return List.of();
                 }
             }
