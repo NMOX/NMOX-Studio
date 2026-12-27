@@ -105,6 +105,22 @@ alone) assembles whatever module jars are in `~/.m2`, which are not the
 ones you just changed: the app boots, and it is running yesterday's
 code. If a fix "does nothing" in the running app, check this first.
 
+**See the app do its work.** The journeys open a project, answer the
+trust question, press Run and check the page and the processes from
+outside; two more press every door on a stranger's clone. They need a build
+made from the root and no network, and take four minutes:
+
+```bash
+scripts/journey.sh all journey-out
+```
+
+The last line is the verdict, `Journeys run: N, Failures: N`. A new place
+that starts a process needs a door in `Journeys.DOORS`, or a written reason
+why it has none; `JourneyGateTest` asks for it. To write a journey, start
+`scripts/journey.sh talk <out>` and speak to the app line by line. The
+**Journeys** workflow runs them on Windows, Linux and macOS each night and
+on a push to a `journey/**` branch.
+
 **Before you open a PR**, run the whole gate:
 
 ```bash

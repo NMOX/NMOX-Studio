@@ -16,6 +16,9 @@
 # preference store of its own, in English. The last line is the verdict,
 # "Journeys run: N, Failures: N"; no such line is a failure.
 #
+# "talk" in place of a name starts the app and hands it to you, one request a
+# line: how a journey is written. The requests are the cases in Agent.answer.
+#
 # On a developer's machine it needs no network, and says so best when it is
 # given none (macOS; loopback is how the journey speaks to the app):
 #   sandbox-exec -p '(version 1)(allow default)(deny network*)
