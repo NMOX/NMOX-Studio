@@ -70,6 +70,12 @@ class BatchCommandTest {
         }
         assertThat(BatchCommand.ofFolder(List.of("vendor/bin/phpunit.bat", "\"a|b\""), shop, true))
                 .as("what was quoted once is not quoted again").containsExactly(bat, "\"a|b\"");
+        File odd = phpProject(java.nio.file.Files.createDirectory(tmp.resolve("R&D")));
+        String inOdd = '"' + tmp.resolve("R&D/shop/vendor/bin/phpunit.bat").toString() + '"';
+        for (String named : List.of("./vendor/bin/phpunit", "./vendor/bin/phpunit.bat", "\"./vendor/bin/phpunit.bat\"")) {
+            assertThat(BatchCommand.ofFolder(List.of(named, "x"), odd, true)).as(named + ": cmd.exe would end the name at the &")
+                    .containsExactly(inOdd, "x");
+        }
     }
 
     @Test

@@ -317,8 +317,13 @@ jobs:
       - name: A mistake in a TypeScript file is marked
         if: ${{ !cancelled() && (runner.os != 'Windows' || steps.pick.outputs.run == '') }}
         shell: bash
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
         run: |
           set -eu
+          if [ -n "$TAG" ] && [ "$(printf '%s\n3.18.0\n' "${TAG#v}" | sort -V | head -1)" != "3.18.0" ]; then
+            echo "$TAG carries no TypeScript: nothing to check"; exit 0
+          fi
           case "$RUNNER_OS" in
             Windows) APP="$(cygpath -m "$LOCALAPPDATA")/Programs/NMOX Studio" ;;
             Linux)   APP=/opt/nmox-studio ;;

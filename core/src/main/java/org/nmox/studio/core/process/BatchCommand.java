@@ -67,7 +67,7 @@ public final class BatchCommand {
         }
         List<String> out = new ArrayList<>(command.size());
         String program = command.get(0);
-        out.add(has(program, SYNTAX) || has(program, ENDS_A_NAME) ? '"' + program + '"' : program);
+        out.add(named(program));
         for (String arg : command.subList(1, command.size())) {
             out.add(has(arg, SYNTAX) ? quoted(arg) : arg);
         }
@@ -88,7 +88,7 @@ public final class BatchCommand {
         if (!windows || command.isEmpty()) {
             return command;
         }
-        String program = command.get(0);
+        String program = command.get(0).replace("\"", ""); // in quotes, if it has been through toStart
         if (new File(program).isAbsolute() || program.startsWith("/") || program.startsWith("\\")
                 || program.indexOf('/') < 0 && program.indexOf('\\') < 0) {
             return command;
@@ -98,9 +98,19 @@ public final class BatchCommand {
             return command;
         }
         List<String> out = new ArrayList<>(command);
-        out.set(0, found.toPath().toAbsolutePath().normalize().toString());
-        // the arguments of one that was named with its .bat have been quoted once already
-        return isBatch(program) ? out : toStart(out, true);
+        String file = found.toPath().toAbsolutePath().normalize().toString();
+        if (isBatch(program)) {
+            // its arguments have been quoted once already; the folder it lies in is new here
+            out.set(0, named(file));
+            return out;
+        }
+        out.set(0, file);
+        return toStart(out, true);
+    }
+
+    /** A batch file's path as cmd.exe reads all of it. */
+    private static String named(String program) {
+        return has(program, SYNTAX) || has(program, ENDS_A_NAME) ? '"' + program + '"' : program;
     }
 
     /**

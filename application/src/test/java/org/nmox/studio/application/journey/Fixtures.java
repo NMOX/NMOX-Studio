@@ -9,7 +9,7 @@ import java.util.TreeSet;
 import java.util.Set;
 import java.util.stream.Stream;
 
-/** The folders journeys open. None needs an install: nothing here is fetched from anywhere. */
+/** The folders journeys open. Two fetch a tool from its registry, for the journeys called {@code installs}; the others need no network. */
 final class Fixtures {
 
     private Fixtures() {

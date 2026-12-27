@@ -16,17 +16,26 @@ import java.util.prefs.PreferencesFactory;
  */
 public final class MemoryPreferences implements PreferencesFactory {
 
-    private static final Preferences USER = new Node(null, "", true);
-    private static final Preferences SYSTEM = new Node(null, "", false);
+    /**
+     * Made when first asked for, as the JDK's own stores are. The JDK makes
+     * this factory while it initialises {@code Preferences}; a root made then
+     * needs {@code AbstractPreferences}, and a second thread that came from
+     * that end waits for {@code Preferences}: neither goes on, and the app
+     * hung before its window (once, 2026-12-27).
+     */
+    private static final class Roots {
+        static final Preferences USER = new Node(null, "", true);
+        static final Preferences SYSTEM = new Node(null, "", false);
+    }
 
     @Override
     public Preferences userRoot() {
-        return USER;
+        return Roots.USER;
     }
 
     @Override
     public Preferences systemRoot() {
-        return SYSTEM;
+        return Roots.SYSTEM;
     }
 
     private static final class Node extends AbstractPreferences {

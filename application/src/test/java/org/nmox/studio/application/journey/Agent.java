@@ -128,6 +128,7 @@ public final class Agent {
             case "window" -> onEdt(() -> window(ask.get(1)));
             case "open" -> open(ask.get(1));
             case "status" -> onEdt(Agent::status);
+            case "java" -> List.of(System.getProperty("java.home"));
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));

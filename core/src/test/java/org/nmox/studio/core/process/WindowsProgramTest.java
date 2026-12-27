@@ -72,6 +72,22 @@ class WindowsProgramTest {
         assertThat(r.stdout()).as(r.toString()).startsWith("the batch file in ").contains("shop");
     }
 
+    @Test
+    @DisplayName("a tool named by a path is not looked for beneath the folders of the PATH")
+    void aPathIsNotAName(@TempDir Path home) throws Exception {
+        Path bin = Files.createDirectories(home.resolve(".volta/bin/vendor/bin"));
+        Files.writeString(bin.resolve("phpunit.bat"), "@echo another one\r\n");
+        String realHome = System.getProperty("user.home");
+        try {
+            System.setProperty("user.home", home.toString());
+            ToolLocator.reset();
+            assertThat(ToolLocator.resolve("vendor/bin/phpunit")).isEqualTo("vendor/bin/phpunit");
+        } finally {
+            System.setProperty("user.home", realHome);
+            ToolLocator.reset();
+        }
+    }
+
     /** A shim that starts node by its plain name, and a folder that holds a node of its own. */
     private static ProcessBuilder shimIn(Path tmp, Path folder) throws Exception {
         Path bin = Files.createDirectories(tmp.resolve("global"));

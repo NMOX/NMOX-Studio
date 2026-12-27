@@ -116,7 +116,7 @@ final class Journeys {
      * from the project's own launch.json, find it waiting there, let it go,
      * and find it finished. Ten times, because on Windows it sometimes waits
      * once before the first line (ledger 156): that is gone past, as a person
-     * would, and counted.
+     * would, and counted. Nowhere else may it, and there not every time.
      */
     private static void debugged(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();
@@ -161,6 +161,7 @@ final class Journeys {
                         && ProcessHandle.of(program).isEmpty() && !enabled(app, DEBUG + "ContinueAction"));
             }
             journal.note("early stops: " + early + " of " + DEBUGGED_TIMES);
+            Journal.check(App.windows() ? early < DEBUGGED_TIMES : early == 0, "stopped before the first line " + early + " times of " + DEBUGGED_TIMES);
         }
     }
 
@@ -210,13 +211,14 @@ final class Journeys {
             hands.file("shop.js");
             hands.action("Source", "org.nmox.studio.editor.format.FormatWithPrettierAction");
             trusted(app, journal);
+            // the yes is stored and heard: the action it was asked for has been done
+            journal.await("Prettier finds nothing to change yet", 60, () -> String.join("", app.ask("status")).contains("Already formatted"));
             app.ask("type", "shop.js", "const   late = {a:\"b\"}\n");
             hands.action("System", "org.openide.actions.SaveAllAction");
             journal.await("the line is saved as Prettier writes it", 60, () ->
                     Files.readString(file).replace("\r\n", "\n").equals("const first = 1;\nconst late = { a: 'b' };\n"));
             app.picture("formatted");
-            Journal.check(app.starts().stream().anyMatch(s -> s.get(2).contains("prettier") && under(project, s)), "the project's own Prettier was not started");
-            Outside.run(stage.work(), project, "npx", "--no-install", "prettier", "--check", "shop.js");
+            onlyItsOwn(app, project, "prettier");
         }
     }
 
@@ -236,9 +238,25 @@ final class Journeys {
                 app.picture("tested");
                 app.starts().forEach(s -> journal.note("started " + s.get(2) + "   in " + s.get(1)));
             }
+            onlyItsOwn(app, project, "phpunit");
             Journal.check(Path.of(Files.readString(ran)).toRealPath().equals(project), "it ran in " + Files.readString(ran));
             journal.await("the IDE shows what PHPUnit said", 30, () -> String.join("\n", app.ask("output")).contains("OK (1 test"));
         }
+    }
+
+    /** Every start of {@code tool} was the program that lies in the project, and there was one: a runner may have a tool of that name too. */
+    private static void onlyItsOwn(App app, Path project, String tool) throws IOException {
+        List<String> programs = app.starts().stream().map(s -> s.get(2)).filter(c -> c.contains(tool)).toList();
+        Journal.check(!programs.isEmpty(), "no " + tool + " was started");
+        Journal.check(programs.stream().allMatch(c -> isOwn(project, c, tool)), "not the project's own " + tool + ": " + programs);
+    }
+
+    /** Whether the program of a command line, which may be in quotes or named from the project's folder, is the project's {@code tool}. */
+    static boolean isOwn(Path project, String command, String tool) {
+        String program = command.startsWith("\"") ? command.substring(1, command.indexOf('"', 1)) : command;
+        String in = project + java.io.File.separator;
+        String rest = program.startsWith(in) ? program.substring(in.length()) : program.startsWith("./") ? program.substring(2) : null;
+        return rest != null && rest.replace('\\', '/').matches("(node_modules/\\.bin|vendor/bin)/" + tool + "(\\.cmd|\\.bat|\\.exe)?( .*)?");
     }
 
     // ---- by name -----------------------------------------------------
@@ -253,6 +271,8 @@ final class Journeys {
         Path project = Fixtures.mistyped(stage.work());
         try (App app = stage.start("--aim", project.toString())) {
             journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            Path java = Path.of(app.ask("java").get(0)).toRealPath();
+            Journal.check(java.startsWith(app.folder()), "the installed app runs on another Java than its own: " + java);
             new Hands(app, journal, project).file("count.ts");
             try {
                 journal.await("the wrong line is marked, and says why", 90, () -> marked(app, "count.ts", 2, "not assignable"));

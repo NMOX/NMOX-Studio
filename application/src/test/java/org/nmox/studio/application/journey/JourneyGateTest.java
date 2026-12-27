@@ -139,6 +139,19 @@ class JourneyGateTest {
     }
 
     @Test
+    @DisplayName("a tool of the project is the one in its own folder, not the machine's of that name")
+    void itsOwnToolIsToldFromAnother() {
+        Path shop = Path.of("/work/shop");
+        for (String own : List.of("./vendor/bin/phpunit", shop + java.io.File.separator + "vendor/bin/phpunit.bat --filter x",
+                "\"" + shop + java.io.File.separator + "vendor\\bin\\phpunit.bat\"")) {
+            assertThat(Journeys.isOwn(shop, own, "phpunit")).as(own).isTrue();
+        }
+        for (String other : List.of("phpunit", "/usr/local/bin/phpunit", "/work/shop2/vendor/bin/phpunit", "/usr/bin/php " + shop + "/vendor/bin/phpunit")) {
+            assertThat(Journeys.isOwn(shop, other, "phpunit")).as(other).isFalse();
+        }
+    }
+
+    @Test
     @DisplayName("a journey that throws has failed, says why, and leaves its steps and nothing else")
     void aFailureIsAFailure(@TempDir Path tmp) throws IOException {
         Path[] work = new Path[1];
@@ -168,6 +181,14 @@ class JourneyGateTest {
         Files.createDirectory(home.resolve("tools"));
         assertThat(App.environment(Map.of("Path", "/bin"), home, home.resolve("tools")))
                 .as("the stand-ins come before the machine's").containsEntry("Path", home.resolve("tools") + java.io.File.pathSeparator + "/bin");
+    }
+
+    /** One made with the factory hangs the app now and then: see {@code MemoryPreferences.Roots}. */
+    @Test
+    @DisplayName("the app's preference store makes nothing before it is asked")
+    void theStoreIsMadeLate() {
+        assertThat(MemoryPreferences.class.getDeclaredFields()).isEmpty();
+        assertThat(new MemoryPreferences().userRoot().node("a/b").isUserNode()).isTrue();
     }
 
     @Test

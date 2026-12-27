@@ -9,6 +9,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * A project on {@code \\server\share}. The JDK's {@code File} has one more
@@ -23,7 +24,9 @@ class NetworkFolderTest {
     void theFoldersAbove(@TempDir Path tmp) throws Exception {
         String local = tmp.toRealPath().toString();
         File share = new File("\\\\localhost\\" + local.charAt(0) + "$" + local.substring(2) + "\\shop");
-        assertThat(share.mkdirs() || share.isDirectory()).as("this machine shares its disk as " + share).isTrue();
+        // only an administrator reaches the disk by that name; the build's runner is one
+        assumeTrue(System.getenv("CI") != null || share.mkdirs(), "this machine does not share its disk as " + share);
+        assertThat(share.mkdirs() || share.isDirectory()).as("made " + share).isTrue();
         assertThat(FoldersAbove.of(share, share)).noneMatch(above -> above.folder().getPath().equals("\\\\localhost"));
     }
 

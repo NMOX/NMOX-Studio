@@ -14,7 +14,19 @@ import java.util.concurrent.TimeUnit;
  */
 final class Outside {
 
+    /** What runs now, for {@link #stop}. */
+    private static volatile Process running;
+
     private Outside() {
+    }
+
+    /** Ends what is running with all it started; a runner that is stopped calls this before it deletes the folder. */
+    static void stop() {
+        Process now = running;
+        if (now != null) {
+            now.descendants().forEach(ProcessHandle::destroyForcibly);
+            now.destroyForcibly();
+        }
     }
 
     /**
@@ -33,12 +45,14 @@ final class Outside {
         pb.environment().putAll(App.environment(System.getenv(), Files.createDirectories(work.resolve("home")), work.resolve("tools")));
         Path said = Files.createTempFile(work, "outside-", ".txt");
         Process process = pb.redirectOutput(said.toFile()).start();
+        running = process;
         process.getOutputStream().close();
         boolean ended = process.waitFor(5, TimeUnit.MINUTES);
         if (!ended) {
-            process.descendants().forEach(ProcessHandle::destroyForcibly);
-            process.destroyForcibly().waitFor();
+            stop();
+            process.waitFor();
         }
+        running = null;
         String output = Files.readString(said, StandardCharsets.UTF_8).strip();
         Files.delete(said);
         if (!ended || process.exitValue() != 0) {

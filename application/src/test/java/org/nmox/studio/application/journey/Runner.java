@@ -94,6 +94,7 @@ public final class Runner {
         // somebody presses Ctrl-C: what this journey started and made goes with it
         Thread onStop = new Thread(() -> {
             try {
+                Outside.stop();
                 for (App app : apps) {
                     app.close();
                 }
