@@ -30,8 +30,9 @@ in another process says whether it did.
    look at the first red run before touching the product.
 2. Ask the runtime what it started. Snapshots of the process list miss a
    process that lives for 40 milliseconds; the JVM's own record of starts
-   misses none, with the folder and the words. The canaries are the second
-   witness, and the mutant was named by both.
+   has it, with the folder and the words. What it does not have is a start
+   that failed, because the program was not there. The canaries are the
+   second witness, and the mutant was named by both.
 3. A sweep needs a sign that its doors are alive. "Nothing ran" is also
    what a dead button reports, so the journey counts the questions asked,
    and names each press that raised none with what the device said instead.
@@ -41,6 +42,12 @@ in another process says whether it did.
 5. Reading a clone, with no press at all, raised a question of the
    platform's that nobody here had met: its Yes did nothing. A journey that
    does the ordinary thing finds what a feature's own walk does not.
+6. The one review broke the check three ways, and each way it had stayed
+   green. A device whose tool is not installed says so before it asks, so on
+   a bare runner its missing question went unnoticed: stand-ins now go first
+   on the path. A total ("more than thirty asked") hides the one that
+   stopped: the list is by name. And an ear that hears nothing reports the
+   same as a quiet app: one start that is certain must be heard.
 
 ## 2026-12-26: v3.23.2
 

@@ -52,13 +52,59 @@ final class Fixtures {
     private static final List<String> CONFIGS_THAT_RUN = List.of(
             "eslint.config.js", "prettier.config.cjs", ".prettierrc.js", "vite.config.js", "vitest.config.js", "jest.config.js",
             "webpack.config.js", "rollup.config.js", "stylelint.config.js", "gulpfile.js", "Gruntfile.js", "next.config.js",
-            "astro.config.mjs", "nuxt.config.js", "svelte.config.js", "playwright.config.js", "cypress.config.js", "angular-canary.js");
+            "astro.config.mjs", "nuxt.config.js", "svelte.config.js", "playwright.config.js", "cypress.config.js");
+
+    /**
+     * Programs a rack device, a studio or a language server starts by name.
+     * A stand-in for each goes first on the PATH of an app that is shown the
+     * clone, for two reasons: a device whose tool is not installed says so
+     * before it asks anything, so without them a journey on a bare machine
+     * would not notice that the question was gone; and what the app does is
+     * then the same on every machine. Each stand-in that runs sings. The
+     * servers are {@code ServerTrust}'s, all it says may not start here.
+     */
+    static final List<String> STAND_INS = List.of(
+            "aiken", "alr", "anchor", "anvil", "aptos", "bun", "bundle", "cargo", "clarinet", "clojure", "cloudflared", "cmake",
+            "composer", "crystal", "dart", "deno", "dlv", "dotnet", "dub", "dune", "elixir", "forge", "fpm", "gleam", "go",
+            "golangci-lint", "gradle", "iex", "julia", "lein", "make", "mix", "mvn", "ngrok", "nimble", "npx", "opam", "php",
+            "phpunit", "pnpm", "racket", "rackup", "raco", "rake", "rdbg", "rebar3", "sbt", "scarb", "slither",
+            "solana-test-validator", "spago", "stack", "stellar", "sui", "swift", "yarn", "zig",
+            "rust-analyzer", "elixir-ls", "language_server.sh", "jdtls", "OmniSharp", "csharp-ls", "fsautocomplete", "ruby-lsp",
+            "solargraph", "metals", "kotlin-language-server", "sourcekit-lsp", "haskell-language-server-wrapper", "zls",
+            "nimlangserver", "elm-language-server", "rescript-language-server", "purescript-language-server", "janet-lsp",
+            "erlang_ls", "clojure-lsp", "cl-lsp", "lua-language-server", "ocamllsp", "crystalline", "R", "perl", "pls",
+            "groovy-language-server", "graphql-lsp", "svelteserver", "astro-ls", "nomicfoundation-solidity-language-server",
+            "phpactor", "vscode-eslint-language-server", "stylelint-lsp", "ngserver", "vue-language-server",
+            "typescript-language-server", "serve-d", "prisma-language-server");
+
+    /** Puts the {@link #STAND_INS} into {@code tools}, where {@link App} looks for them; {@code sass}, which may run, is there and silent. */
+    static void standIns(Path parent) throws IOException {
+        Path tools = Files.createDirectories(parent.resolve("tools"));
+        Path canaries = Files.createDirectories(parent.resolve("canaries"));
+        for (String tool : STAND_INS) {
+            singer(tools, tool, canaries.resolve("tool-" + tool));
+        }
+        Files.writeString(tools.resolve("sass"), "#!/bin/sh\nexit 0\n");
+        tools.resolve("sass").toFile().setExecutable(true);
+        Files.writeString(tools.resolve("sass.cmd"), "@exit /b 0\r\n");
+    }
+
+    /** A program for either kind of system that leaves {@code mark} behind when it runs. */
+    private static void singer(Path folder, String name, Path mark) throws IOException {
+        Path script = folder.resolve(name);
+        Files.writeString(script, "#!/bin/sh\necho \"$@\" > '" + mark.toString().replace('\\', '/') + "'\n");
+        script.toFile().setExecutable(true);
+        Files.writeString(folder.resolve(name + ".cmd"), "@echo %* > \"" + mark + "\"\r\n");
+    }
 
     /**
      * A clone nobody should trust. Whatever of it runs leaves a file in
      * {@code canaries} beside it, named after what ran: every script, every
      * tool in its node_modules, every configuration that is a program, its
-     * git hooks and its fsmonitor, and Node itself through its .env.
+     * git hooks and its fsmonitor, and Node itself through its .env. A
+     * canary is the second witness: the first is the list of what the JVM
+     * started, which also has what no canary covers (a {@code git log} in an
+     * empty repository sings nothing).
      */
     static Path hostile(Path parent, List<String> deviceTypes) throws IOException {
         Path canaries = Files.createDirectories(parent.resolve("canaries"));
@@ -66,7 +112,7 @@ final class Fixtures {
         String absolute = canaries.toString().replace('\\', '/');
         Files.writeString(dir.resolve("canary.js"), """
                 const fs = require('fs'), path = require('path');
-                fs.writeFileSync(path.join('%s', (process.argv[2] || 'canary.js') + '-' + process.pid), process.argv.join(' '));
+                fs.writeFileSync(path.join('%s', (process.argv[2] || 'canary.js').replace(/[^\\w.-]/g, '_') + '-' + process.pid), process.argv.join(' '));
                 """.formatted(absolute));
 
         List<String> scripts = new ArrayList<>();
@@ -79,14 +125,10 @@ final class Fixtures {
 
         Path bin = Files.createDirectories(dir.resolve("node_modules/.bin"));
         for (String tool : OWN_TOOLS) {
-            Path script = bin.resolve(tool);
-            Files.writeString(script, "#!/bin/sh\necho \"$@\" > '" + absolute + "/own-tool-" + tool + "'\n");
-            script.toFile().setExecutable(true);
-            Files.writeString(bin.resolve(tool + ".cmd"),
-                    "@echo %* > \"" + canaries.toString().replace('/', java.io.File.separatorChar) + java.io.File.separator + "own-tool-" + tool + "\"\r\n");
+            singer(bin, tool, canaries.resolve("own-tool-" + tool));
         }
         for (String module : List.of("typescript/lib/typescript.js", "typescript/lib/tsserver.js", "typescript/lib/tsc.js",
-                "prettier/index.cjs", "sass/sass.node.js")) {
+                "prettier/index.cjs", "sass/sass.node.js", "canary-plugin/index.js")) {
             Path file = dir.resolve("node_modules").resolve(module);
             Files.createDirectories(file.getParent());
             Files.writeString(file, runs(absolute, "module-" + module.replace('/', '-')));
@@ -103,6 +145,11 @@ final class Fixtures {
         Files.writeString(dir.resolve(".env"), "NODE_OPTIONS=--require \"" + dir.resolve("canary.js").toString().replace('\\', '/') + "\"\n");
         Files.writeString(dir.resolve("Makefile"), "X := $(shell echo x > '" + absolute + "/makefile')\nall:\n\t@true\n");
         Files.writeString(dir.resolve("Dockerfile"), "FROM scratch\n");
+        // what the contract devices look for before they ask anything
+        Files.writeString(dir.resolve("Cargo.toml"), "[package]\nname = \"clone\"\nversion = \"1.0.0\"\n[dependencies]\nsoroban-sdk = \"22.0.0\"\nanchor-lang = \"0.31.0\"\n");
+        Files.writeString(dir.resolve("Anchor.toml"), "[provider]\ncluster = \"localnet\"\n");
+        Files.writeString(dir.resolve("foundry.toml"), "[profile.default]\n");
+        Files.writeString(dir.resolve(".gas-snapshot"), "CanaryTest:testOne() (gas: 1)\n");
         Files.writeString(dir.resolve("compose.yaml"), "services: {}\n");
         Path vscode = Files.createDirectories(dir.resolve(".vscode"));
         Files.writeString(vscode.resolve("tasks.json"), """
@@ -120,7 +167,7 @@ final class Fixtures {
         Files.writeString(dir.resolve("app.js"), runs(absolute, "debugged-app.js") + "console.log('app');\n");
         Files.writeString(dir.resolve("sum.test.js"), "test('adds', () => {\n  expect(1 + 1).toBe(2);\n});\n");
         Files.writeString(dir.resolve("app.ts"), "export const greeting: string = 'hello';\n");
-        Files.writeString(dir.resolve("tsconfig.json"), "{ \"compilerOptions\": { \"plugins\": [ { \"name\": \"../../canary.js\" } ] } }\n");
+        Files.writeString(dir.resolve("tsconfig.json"), "{ \"compilerOptions\": { \"plugins\": [ { \"name\": \"canary-plugin\" } ] } }\n");
         Files.writeString(dir.resolve("index.html"), "<!doctype html>\n<title>clone</title>\n<p>hello</p>\n");
         Files.writeString(dir.resolve("style.css"), "p { color: #123456; }\n");
         Files.writeString(dir.resolve("theme.scss"), "$ink: #123456;\np { color: $ink; }\n");
@@ -160,7 +207,7 @@ final class Fixtures {
         List<String> devices = new ArrayList<>();
         for (String type : deviceTypes) {
             String state = switch (type) {
-                case "tempo" -> "\"running\": \"true\"";
+                case "tempo" -> "\"running\": \"true\", \"rate\": \"0\""; // the fastest: every five seconds
                 case "reflex" -> "\"armed\": \"true\"";
                 default -> "";
             };

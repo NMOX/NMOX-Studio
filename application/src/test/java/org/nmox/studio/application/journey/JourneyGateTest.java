@@ -67,6 +67,33 @@ class JourneyGateTest {
         assertThat(tried).isEqualTo(gated);
     }
 
+    /**
+     * A server that is not installed is never started, trusted or not, so
+     * its question would be proven only on a machine that has it. The
+     * journeys bring one of each that may not start, and excuse the others.
+     */
+    @Test
+    @DisplayName("every language server is a stand-in that must not start, or one that only reads, as ServerTrust says")
+    void everyServerIsStoodInFor() throws IOException {
+        String source = Files.readString(REPO.resolve("editor/src/main/java/org/nmox/studio/editor/lsp/ServerTrust.java"));
+        Matcher rows = Pattern.compile("(?m)^\\s+(runs|held|reads)\\(m, \"([^\"]+)\"").matcher(source);
+        Set<String> mayNotStart = new TreeSet<>();
+        Set<String> read = new TreeSet<>();
+        while (rows.find()) {
+            (rows.group(1).equals("reads") ? read : mayNotStart).add(rows.group(2));
+        }
+        assertThat(mayNotStart).as("the table was read").hasSizeGreaterThan(40);
+        assertThat(Fixtures.STAND_INS).doesNotHaveDuplicates().containsAll(mayNotStart);
+        assertThat(Journeys.SERVERS_THAT_READ).isEqualTo(read);
+    }
+
+    @Test
+    @DisplayName("a device that never gets to ask is written down with its reason, and none is in both lists")
+    void theDevicesThatNeverAskAreNamed() {
+        assertThat(Journeys.RACK_ASKS).hasSizeGreaterThan(30).doesNotContainKeys(
+                Journeys.RACK_NEVER_GETS_TO_ASK.keySet().toArray(String[]::new));
+    }
+
     @Test
     @DisplayName("the app's own errands are read narrowly: a program is not excused for its name")
     void errandsAreNarrow() {
@@ -77,7 +104,7 @@ class JourneyGateTest {
                 "\"C:\\Program Files\\Git\\cmd\\git.exe\" --version",
                 "C:\\Program Files\\Git\\ucrt64\\bin\\git.exe config --system --show-origin --list -z",
                 "/sbin/ldconfig -p",
-                "/usr/bin/git --version")).allMatch(Journeys::ownErrand);
+                "/usr/bin/git --version")).allMatch(c -> Journeys.ownErrand(c, false));
         assertThat(List.of(
                 "/usr/local/bin/docker build .",
                 "docker run -d clone",
@@ -88,7 +115,9 @@ class JourneyGateTest {
                 "npm run dev",
                 "node server.js",
                 "C:\\work\\canary.exe C:\\x\\git --version",
-                "/work/journey-clone/node_modules/.bin/sass-spy --no-source-map a b")).noneMatch(Journeys::ownErrand);
+                "/work/journey-clone/node_modules/.bin/sass-spy --no-source-map a b")).noneMatch(c -> Journeys.ownErrand(c, true));
+        assertThat(List.of("/opt/homebrew/bin/sass --no-source-map a b", "docker images --format x"))
+                .as("only a press starts these").allMatch(c -> Journeys.ownErrand(c, true)).noneMatch(c -> Journeys.ownErrand(c, false));
     }
 
     @Test
@@ -96,11 +125,17 @@ class JourneyGateTest {
     void theClonesOwnProgramsAreFound() {
         Path clone = Path.of("/work/journey-clone");
         String in = clone.toString();
-        assertThat(Journeys.findings(clone, List.of(List.of("1", in, "/usr/bin/git --version")))).hasSize(1);
-        assertThat(Journeys.findings(clone, List.of(List.of("1", in + "/sub", "docker ps -a")))).hasSize(1);
-        assertThat(Journeys.findings(clone, List.of(List.of("1", "/work/home", in + "/node_modules/.bin/sass --no-source-map a b")))).hasSize(1);
-        assertThat(Journeys.findings(clone, List.of(List.of("1", "/work/home", "npm run dev")))).hasSize(1);
-        assertThat(Journeys.findings(clone, List.of(List.of("1", "/work/home", "/usr/bin/git --version")))).isEmpty();
+        assertThat(Journeys.findings(clone, List.of(List.of("1", in, "/usr/bin/git --version")), true)).hasSize(1);
+        assertThat(Journeys.findings(clone, List.of(List.of("1", in + "/sub", "docker ps -a")), true)).hasSize(1);
+        assertThat(Journeys.findings(clone, List.of(List.of("1", "/work/home", in + "/node_modules/.bin/sass --no-source-map a b")), true)).hasSize(1);
+        assertThat(Journeys.findings(clone, List.of(List.of("1", "/work/home", "npm run dev")), true)).hasSize(1);
+        assertThat(Journeys.findings(clone, List.of(List.of("1", "/work/home", "/usr/bin/git --version")), true)).isEmpty();
+        assertThat(Journeys.findings(clone, List.of(List.of("1", "/work/home", "\"" + in + "/node_modules/.bin/sass.cmd\" --no-source-map a b")), true))
+                .as("a quoted path is still the clone's").hasSize(1);
+        assertThat(Journeys.findings(clone, List.of(List.of("1", in, "/usr/local/bin/pyright-langserver --stdio")), false))
+                .as("a server that only reads may start in it").isEmpty();
+        assertThat(Journeys.findings(clone, List.of(List.of("1", in, in + "/node_modules/.bin/pyright-langserver --stdio")), false))
+                .as("but not the clone's own").hasSize(1);
     }
 
     @Test
@@ -124,12 +159,15 @@ class JourneyGateTest {
 
     @Test
     @DisplayName("the app is handed no variable but those written down, and an address where no docker is")
-    void theAppGetsAnAllowlist(@TempDir Path home) {
+    void theAppGetsAnAllowlist(@TempDir Path home) throws IOException {
         Map<String, String> env = App.environment(Map.of("PATH", "/bin", "Path", "C:\\", "GIT_EDITOR", "true",
-                "ANY_API_KEY", "k", "NODE_OPTIONS", "--require x", "DOCKER_HOST", "unix:///the/developers"), home);
+                "ANY_API_KEY", "k", "NODE_OPTIONS", "--require x", "DOCKER_HOST", "unix:///the/developers"), home, home.resolve("tools"));
         assertThat(env).containsEntry("PATH", "/bin").containsEntry("Path", "C:\\").containsEntry("HOME", home.toString())
                 .containsEntry("DOCKER_HOST", "tcp://127.0.0.1:9")
                 .doesNotContainKeys("GIT_EDITOR", "ANY_API_KEY", "NODE_OPTIONS");
+        Files.createDirectory(home.resolve("tools"));
+        assertThat(App.environment(Map.of("Path", "/bin"), home, home.resolve("tools")))
+                .as("the stand-ins come before the machine's").containsEntry("Path", home.resolve("tools") + java.io.File.pathSeparator + "/bin");
     }
 
     @Test

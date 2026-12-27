@@ -53,7 +53,12 @@ public final class Agent {
 
     private static final long EDT_ANSWERS_WITHIN_S = 30;
 
-    /** Every process this JVM started, as the JDK itself reports them: none is too short to be seen. */
+    /**
+     * Every process this JVM started, as the JDK itself reports them, and
+     * none is too short to be seen. A start that FAILED is not among them:
+     * a program that is not there leaves nothing here, which is why the
+     * clone's journeys bring stand-ins.
+     */
     private static final List<String> STARTS = new CopyOnWriteArrayList<>();
 
     private Agent() {
@@ -90,8 +95,10 @@ public final class Agent {
                 out.flush();
             }
         } catch (IOException gone) {
-            // the runner is gone, and it is the one that stops this app
+            // the runner is gone, whatever ended it
         }
+        // and nobody is left to stop this app: it does not stay behind on somebody's screen
+        Runtime.getRuntime().halt(3);
     }
 
     /** What was asked cannot be done, in words for the journey's log. */

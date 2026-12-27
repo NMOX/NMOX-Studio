@@ -17,9 +17,10 @@ do any work.
   says yes to the trust question, presses Run, fetches the page, presses
   Stop, and finds the process gone. Two open a stranger's clone made to run
   something at every turn: once it is only read, typed in and saved, once
-  every door that could start a tool is pressed and refused, 141 buttons of
-  the rack among them. Nothing of the clone's may start. They run every
-  night on Windows, Linux and macOS, and on a developer's machine without a
+  it is pressed. Twenty doors that start a tool must ask and are refused,
+  and so must 66 buttons on 33 devices of the rack, each by name; the doors
+  not pressed are written down with a reason. Nothing of the clone's may
+  start. They run every night on Windows, Linux and macOS, and need no
   network.
 
 ### Fixed

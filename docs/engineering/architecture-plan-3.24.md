@@ -304,6 +304,11 @@ canaries are the other two witnesses. J2 is two journeys, `untrusted-unasked`
 (the clone is read, typed in and saved, and nobody is asked) and
 `untrusted-refused` (every door is pressed and refused). `Journeys.DOORS` is
 held against the trust ledger by `JourneyGateTest`, which gives B5 its list.
+`Journeys.RACK_ASKS` names every button of the rack that must ask, and
+`Fixtures.STAND_INS` puts a harmless program first on the path for each tool
+and each language server that may not start, so that a machine without the
+tool proves as much as one with it. Four devices never get to ask in this
+clone and are named with the reason: SOLDER, DYNAMO, HELM and KVASIR.
 
 **Slices.** Slice 1 is B1 and is done; slices 2 and 3 are B1b.
 1. Harness plus two journeys that need no network anywhere, so they also

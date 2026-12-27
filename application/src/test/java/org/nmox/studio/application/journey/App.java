@@ -75,17 +75,27 @@ final class App implements AutoCloseable {
                     "-J-Djava.util.prefs.PreferencesFactory=" + MemoryPreferences.class.getName(),
                     "-J-Duser.home=" + home,
                     "-J-Dplugin.manager.check.updates=false", "-J-Dnmox.update.check=false",
-                    "-J-Dnetbeans.keyring.no.master=true"));
+                    // no keychain of this machine's is opened, and no master password asked for
+                    "-J-Dnetbeans.keyring.no.native=true", "-J-Dnetbeans.keyring.no.master=true",
+                    // the event stream keeps its files here and not in the machine's temporary folder
+                    "-J-XX:FlightRecorderOptions:repository=" + Files.createDirectories(work.resolve("events"))));
             command.addAll(arguments);
             ProcessBuilder pb = new ProcessBuilder(command);
             pb.environment().clear();
-            pb.environment().putAll(environment(System.getenv(), home));
+            pb.environment().putAll(environment(System.getenv(), home, work.resolve("tools")));
             pb.directory(home.toFile());
             pb.redirectErrorStream(true).redirectOutput(out.resolve("launcher-output.txt").toFile());
             launcher = pb.start();
-            server.setSoTimeout(120_000);
-            socket = server.accept();
-            socket.setSoTimeout(120_000);
+            try {
+                server.setSoTimeout(120_000);
+                socket = server.accept();
+                socket.setSoTimeout(120_000);
+            } catch (IOException never) {
+                List<ProcessHandle> left = new ArrayList<>(launcher.descendants().toList());
+                left.add(launcher.toHandle());
+                left.forEach(ProcessHandle::destroyForcibly);
+                throw new Failed("the app did not come up: " + never.getMessage());
+            }
         }
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         toApp = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
@@ -96,11 +106,12 @@ final class App implements AutoCloseable {
         return System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
     }
 
-    static Map<String, String> environment(Map<String, String> machine, Path home) {
+    /** @param tools programs that come before the machine's, where that folder is there */
+    static Map<String, String> environment(Map<String, String> machine, Path home, Path tools) {
         Map<String, String> env = new TreeMap<>();
         machine.forEach((name, value) -> {
             if (ENVIRONMENT.contains(name.toUpperCase(Locale.ROOT))) {
-                env.put(name, value);
+                env.put(name, name.equalsIgnoreCase("PATH") && Files.isDirectory(tools) ? tools + File.pathSeparator + value : value);
             }
         });
         env.put("HOME", home.toString());

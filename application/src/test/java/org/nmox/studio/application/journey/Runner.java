@@ -53,6 +53,8 @@ public final class Runner {
             talk(out, starter);
             return;
         }
+        // a run that ends early must not leave an older run's word behind
+        Files.deleteIfExists(out.resolve("verdict.txt"));
         Map<String, Journey> journeys = Journeys.ALL;
         List<String> names = args[4].equals("all") ? List.copyOf(journeys.keySet()) : List.of(args[4]);
         List<String> failures = new ArrayList<>();
@@ -82,8 +84,27 @@ public final class Runner {
         System.out.println("== journey " + name);
         Journal journal = new Journal(out);
         Path work = App.work(Path.of(System.getProperty("java.io.tmpdir")));
+        List<App> apps = new java.util.concurrent.CopyOnWriteArrayList<>();
+        // somebody presses Ctrl-C: what this journey started and made goes with it
+        Thread onStop = new Thread(() -> {
+            try {
+                for (App app : apps) {
+                    app.close();
+                }
+                if (Files.exists(work)) {
+                    App.delete(work, journal);
+                }
+            } catch (IOException ex) {
+                System.err.println("left behind: " + work);
+            }
+        });
+        Runtime.getRuntime().addShutdownHook(onStop);
         try {
-            journey.travel(new Stage(work, out, journal, starter));
+            journey.travel(new Stage(work, out, journal, (stage, arguments) -> {
+                App app = starter.start(stage, arguments);
+                apps.add(app);
+                return app;
+            }));
             journal.note("arrived");
             return null;
         } catch (Exception | LinkageError ex) {
@@ -91,6 +112,7 @@ public final class Runner {
             journal.note("FAILED " + why);
             return why;
         } finally {
+            Runtime.getRuntime().removeShutdownHook(onStop);
             if (Files.exists(work)) {
                 App.delete(work, journal);
             }
@@ -108,6 +130,7 @@ public final class Runner {
         journal.note("work " + work);
         Fixtures.start(work, "hello");
         Fixtures.hostile(work, Journeys.DEVICES);
+        Fixtures.standIns(work);
         BufferedReader in = new BufferedReader(new java.io.InputStreamReader(System.in, StandardCharsets.UTF_8));
         String[] arguments = in.readLine().replace("{work}", work.toString()).split("\t");
         try (App app = starter.start(new Stage(work, out, journal, starter), List.of(arguments))) {

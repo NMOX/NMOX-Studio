@@ -81,6 +81,8 @@ final class Journeys {
             });
             app.picture("running");
 
+            Journal.check(app.starts().stream().anyMatch(s -> under(project, s) && s.get(2).contains("npm")), "the start of npm was not heard");
+
             app.ask("act", "main", "push button", "Stop Running Command");
             journal.await("the server's process is gone", 30, () -> ProcessHandle.of(server).isEmpty());
             journal.await("nothing answers at its address", 10, () -> refuses(address));
@@ -110,19 +112,22 @@ final class Journeys {
     /**
      * Open a stranger's clone, read it, change and save files, and press
      * nothing that starts a tool: no question is asked and nothing runs. Its
-     * rack arrives with a clock running and a watcher armed, both cabled.
+     * rack is saved with a clock running and a watcher armed, both cabled to
+     * devices that run; the product mounts such a rack at rest, and its cables
+     * carry nothing.
      */
     private static void untrustedUnasked(Runner.Stage stage) throws Exception {
         Path project = Fixtures.hostile(stage.work(), DEVICES);
+        Fixtures.standIns(stage.work());
         try (App app = stage.start("--aim", project.toString())) {
             opened(app, stage.journal(), project);
             app.ask("window", "RackTopComponent");
             readAndSave(app, stage.journal(), project);
-            // the clock ticks every second or two and the watcher looks as often
-            Thread.sleep(15_000);
+            // three ticks of the clock at its fastest, if it were running
+            Thread.sleep(16_000);
             app.picture("read");
             Journal.check(app.ask("dialogs").isEmpty(), "a question nobody's press raised: " + app.ask("dialogs"));
-            nothingRan(app, stage, project, List.of());
+            nothingRan(app, stage, project, false, List.of());
         }
     }
 
@@ -266,7 +271,7 @@ final class Journeys {
             "org.nmox.studio.rack.engine.InteractiveProcess", "the REPL's START: rack() presses it",
             "org.nmox.studio.rack.service.GitStatusLine", "nobody presses it: it reads the repository when a project opens, which is every journey here",
             "org.nmox.studio.rack.service.GitWhere", "nobody presses it: the same reading",
-            "org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and both journeys open a file of each kind",
+            "org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and a stand-in for each server that may not start is on the PATH",
             "org.nmox.studio.editor.lsp.LanguageServerInstaller", "its button is on a notice that appears only where a server is missing, which differs by machine",
             "org.nmox.studio.rack.projectstudio.NewProjectDialog", "it installs into the folder it has just made, not into the clone",
             "org.nmox.studio.ui.actions.NewExperimentAction", "it installs into the experiments home, not into the clone",
@@ -285,6 +290,7 @@ final class Journeys {
     private static void untrustedRefused(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();
         Path project = Fixtures.hostile(stage.work(), DEVICES);
+        Fixtures.standIns(stage.work());
         try (App app = stage.start("--aim", project.toString())) {
             opened(app, journal, project);
             List<String> wrong = new ArrayList<>();
@@ -307,25 +313,78 @@ final class Journeys {
                     }
                 }
             }
-            rack(app, journal);
+            rack(app, journal, wrong);
             readAndSave(app, journal, project);
             Thread.sleep(6000);
             app.picture("refused");
-            nothingRan(app, stage, project, wrong);
+            nothingRan(app, stage, project, true, wrong);
         }
     }
 
+    /**
+     * The buttons that must ask, device by device: the whole list, so one
+     * that stops asking fails by name, and so does one that starts to.
+     */
+    static final Map<String, Set<String>> RACK_ASKS = Map.ofEntries(
+            asks("MAESTRO", "RUN SEQUENCE"),
+            asks("IGNITION", "IGNITE"),
+            asks("INSPECTOR", "LAUNCH"),
+            asks("HALO", "BUILD", "GEN", "SERVE", "TEST", "UPDATE"),
+            asks("PHOENIX", "GEN", "MIGRATE", "ROLLBACK", "SERVER", "TEST"),
+            asks("NEXUS", "BUILD", "DEV", "LINT", "START"),
+            asks("VELOCITY", "BUILD", "DEV", "PREVIEW"),
+            asks("COSMOS", "BUILD", "DEV", "PREVIEW"),
+            asks("KINETIC", "BUILD", "DEV", "DIAG", "PREVIEW"),
+            asks("NIMBUS", "BUILD", "DEV", "DIAG", "PREVIEW"),
+            asks("ARTISAN", "RUN", "SERVE"),
+            asks("NPM-9000", "RUN"),
+            asks("CRATE", "CHECK", "INSTALL", "UPDATE"),
+            asks("FORGE", "BUILD"),
+            asks("VERITAS", "TEST"),
+            asks("SURGE", "START"),
+            asks("PURITY", "LINT"),
+            asks("GLOSS", "FORMAT"),
+            asks("TIMELINE", "COMMIT", "PULL", "PUSH", "STATUS"),
+            asks("SENTRY", "SCAN"),
+            asks("LAUNCHPAD", "LAUNCH"),
+            asks("REPL", "START"),
+            asks("TYPEGUARD", "CHECK"),
+            asks("WORMHOLE", "OPEN"),
+            asks("GAUNTLET", "FIRE"),
+            asks("PREFLIGHT", "CHECK"),
+            asks("NEPTUNE", "MIGRATE", "PING"),
+            asks("VITALS", "AUDIT"),
+            asks("ANVIL", "START"),
+            asks("GOVERNOR", "CHECK"),
+            asks("SPECTER", "BROWSERS", "RECORD", "REPORT", "RUN"),
+            asks("STELLAR", "BUILD", "RUN"),
+            asks("ANCHOR", "RUN", "START"));
+
+    /** Devices that start something and never get as far as asking in this clone, and why: their question is not proven here. */
+    static final Map<String, String> RACK_NEVER_GETS_TO_ASK = Map.of(
+            "SOLDER", "the clone's toolchain is Node, which has no such command",
+            "DYNAMO", "the clone's toolchain is Node, which has no such command",
+            "HELM", "it needs a host to be dialled first, and it runs there and not here",
+            "KVASIR", "it explains a failed run, and nothing has run");
+
+    private static Map.Entry<String, Set<String>> asks(String device, String... buttons) {
+        return Map.entry(device, Set.of(buttons));
+    }
+
     /** Presses every button and switch of every device. */
-    private static void rack(App app, Journal journal) throws Exception {
+    private static void rack(App app, Journal journal, List<String> wrong) throws Exception {
         app.ask("window", "RackTopComponent");
         Thread.sleep(1500);
+        List<String> mounted = panels(app);
+        if (mounted.size() != DEVICES.size()) {
+            wrong.add(DEVICES.size() + " devices were saved in the clone's rack and " + mounted.size() + " are mounted");
+        }
         Set<String> leftAlone = new java.util.TreeSet<>();
+        Map<String, Set<String>> asked = new java.util.TreeMap<>();
         int pressed = 0;
-        int questions = 0;
-        for (String device : panels(app)) {
+        for (String device : mounted) {
             String scope = "tab:RackTopComponent/" + device;
-            int asked = 0;
-            int here = 0;
+            Set<String> must = RACK_ASKS.getOrDefault(device, Set.of());
             List<String> quiet = new ArrayList<>();
             List<List<String>> pressable = new ArrayList<>();
             app.ask("window", "RackTopComponent");
@@ -338,23 +397,33 @@ final class Journeys {
                 }
             }
             for (List<String> control : pressable) {
+                String name = control.get(1);
                 app.ask("window", "RackTopComponent"); // the press before may have opened another
-                app.ask("act", scope, control.get(0), control.get(1));
-                here++;
-                boolean question = answered(app, null, 700).contains(TRUST);
-                asked += question ? 1 : 0;
-                if (!question) {
-                    quiet.add(control.get(1) + " (" + said(app, scope) + ")");
+                app.ask("act", scope, control.get(0), name);
+                pressed++;
+                boolean asks = must.contains(name);
+                if (answered(app, asks ? TRUST : null, asks ? 15_000 : 700).contains(TRUST)) {
+                    asked.computeIfAbsent(device, d -> new java.util.TreeSet<>()).add(name);
+                } else {
+                    quiet.add(name + " (" + said(app, scope) + ")");
                 }
             }
-            pressed += here;
-            questions += asked;
-            journal.note("rack " + device + ": pressed " + here + ", asked " + asked + (quiet.isEmpty() ? "" : "; quiet: " + String.join(", ", quiet)));
+            journal.note("rack " + device + ": asked " + asked.getOrDefault(device, Set.of())
+                    + (quiet.isEmpty() ? "" : "; quiet: " + String.join(", ", quiet)));
         }
-        journal.note("the rack: pressed " + pressed + ", asked " + questions);
-        Journal.check(leftAlone.equals(RACK_NOT_PRESSED.keySet()), "the buttons left alone are not the ones written down: " + leftAlone);
-        // the doors are alive: a rack that starts nothing because it does nothing proves nothing
-        Journal.check(pressed > 90 && questions > 30, "of the rack's buttons " + pressed + " were pressed and " + questions + " asked");
+        journal.note("the rack: pressed " + pressed + ", asked " + asked.values().stream().mapToInt(Set::size).sum());
+        if (!leftAlone.equals(RACK_NOT_PRESSED.keySet())) {
+            wrong.add("the buttons left alone are not the ones written down: " + leftAlone);
+        }
+        Set<String> devices = new java.util.TreeSet<>(asked.keySet());
+        devices.addAll(RACK_ASKS.keySet());
+        for (String device : devices) {
+            Set<String> must = new java.util.TreeSet<>(RACK_ASKS.getOrDefault(device, Set.of()));
+            Set<String> did = asked.getOrDefault(device, Set.of());
+            if (!must.equals(did)) {
+                wrong.add(device + " must ask at " + must + " and asked at " + did);
+            }
+        }
     }
 
     /** What a device's displays say, as a screen reader hears them. */
@@ -391,6 +460,7 @@ final class Journeys {
      */
     private static Set<String> answered(App app, String expected, long ms) throws Exception {
         long until = System.nanoTime() + ms * 1_000_000;
+        long atMost = System.nanoTime() + 60_000_000_000L;
         Set<String> raised = new java.util.TreeSet<>();
         while (true) {
             List<String> titles = app.ask("dialogs").stream().map(d -> Wire.fields(d).get(0)).toList();
@@ -402,6 +472,7 @@ final class Journeys {
                 continue;
             }
             raised.addAll(titles);
+            Journal.check(System.nanoTime() < atMost, "a dialog that does not go away: " + titles);
             if (titles.contains(TRUST)) {
                 app.ask("act", "dialog:" + TRUST, "push button", "Keep Safe");
             } else {
@@ -425,70 +496,97 @@ final class Journeys {
 
     /**
      * What the app starts for itself, or with the person's own tool, while
-     * nothing is trusted: the program, how its words begin, and why it may.
-     * Everything else is a finding, and so is any of these in the clone.
+     * nothing is trusted: the program, how its words begin, when it may, and
+     * why. Everything else is a finding, and so is any of these in the clone.
      */
-    record Errand(String program, String words, String why) {
+    record Errand(String program, String words, boolean onlyWhenPressed, String why) {
     }
 
     static final List<Errand> OWN_ERRANDS = List.of(
-            new Errand("lsof", "-nP -iTCP -sTCP:LISTEN", "which ports serve, for the status line"),
-            new Errand("ldconfig", "-p", "the platform's native access library asks Linux where its libraries are"),
-            new Errand("docker", "ps ", "the Docker chip"),
-            new Errand("docker", "version ", "the Docker chip"),
-            new Errand("docker", "stats --no-stream ", "HARBOR opened the Docker window, which lists what the daemon has"),
-            new Errand("docker", "system df ", "the Docker window"),
-            new Errand("docker", "images ", "the Docker window"),
-            new Errand("docker", "volume ls ", "the Docker window"),
-            new Errand("docker", "network ls ", "the Docker window"),
-            new Errand("git", "--version", "the platform's git module looks for git"),
-            new Errand("git", "config --system ", "the platform's git module reads the machine's settings"),
-            new Errand("bash", "--login -c which git", "the platform's git module looks for git"),
-            new Errand("xcode-select", "-p", "whether this Mac's git is only a stub"),
-            new Errand("sass", "--no-source-map ", "Compile to CSS was pressed: the person's own sass, told where the file is"));
+            new Errand("lsof", "-nP -iTCP -sTCP:LISTEN", false, "which ports serve, for the status line"),
+            new Errand("ldconfig", "-p", false, "the platform's native access library asks Linux where its libraries are"),
+            new Errand("docker", "ps ", false, "the Docker chip"),
+            new Errand("docker", "version ", false, "the Docker chip"),
+            new Errand("docker", "stats --no-stream ", true, "HARBOR opened the Docker window, which lists what the daemon has"),
+            new Errand("docker", "system df ", true, "the Docker window"),
+            new Errand("docker", "images ", true, "the Docker window"),
+            new Errand("docker", "volume ls ", true, "the Docker window"),
+            new Errand("docker", "network ls ", true, "the Docker window"),
+            new Errand("git", "--version", false, "the platform's git module looks for git"),
+            new Errand("git", "config --system ", false, "the platform's git module reads the machine's settings"),
+            new Errand("bash", "--login -c which git", false, "the platform's git module looks for git"),
+            new Errand("xcode-select", "-p", false, "whether this Mac's git is only a stub"),
+            new Errand("sass", "--no-source-map ", true, "Compile to CSS was pressed: the person's own sass, told where the file is"));
+
+    /**
+     * The person's own language servers that {@code ServerTrust} lets start
+     * in a folder nobody was asked about, because they only read. They do
+     * start IN it. {@code tsc} is TypeScript 7's, as a server.
+     */
+    static final Set<String> SERVERS_THAT_READ = Set.of(
+            "vscode-json-language-server", "vscode-html-language-server", "vscode-css-language-server", "yaml-language-server",
+            "taplo", "docker-langserver", "bash-language-server", "clangd", "gopls", "intelephense", "pyright-langserver", "fortls",
+            "ada_language_server", "ols", "v-analyzer", "move-analyzer");
 
     /** The first promise in SECURITY.md, three ways: what the JVM says it started, what runs now, and what sang. */
-    private static void nothingRan(App app, Runner.Stage stage, Path project, List<String> alsoWrong) throws IOException {
+    private static void nothingRan(App app, Runner.Stage stage, Path project, boolean pressed, List<String> alsoWrong) throws IOException {
         List<List<String>> starts = app.starts();
-        List<String> findings = findings(project, starts);
         Map<String, Integer> told = new LinkedHashMap<>();
         for (List<String> start : starts) {
             told.merge(start.get(2) + "   in " + start.get(1), 1, Integer::sum);
         }
         told.forEach((what, times) -> stage.journal().note("started " + times + " times: " + what));
+        List<String> findings = findings(project, starts, pressed);
+        // an ear that hears nothing would say the same as a quiet app: this one start is certain
+        if (starts.stream().noneMatch(s -> ownErrand(s.get(2), false) && s.get(2).endsWith("--version") && s.get(2).contains("git"))) {
+            findings.add("the app looks for git when a repository is opened, and that start was not heard");
+        }
+        Set<Long> excused = new java.util.HashSet<>();
+        starts.stream().filter(s -> findings(project, List.of(s), pressed).isEmpty()).forEach(s -> excused.add(Long.parseLong(s.get(0))));
         for (ProcessHandle child : app.children()) {
+            boolean errands = java.util.stream.Stream.iterate(java.util.Optional.of(child), java.util.Optional::isPresent,
+                    p -> p.flatMap(ProcessHandle::parent)).anyMatch(p -> excused.contains(p.get().pid()));
             String command = child.info().commandLine().orElse(child.info().command().orElse("?"));
-            if (!ownErrand(command)) {
+            if (!errands && !ownErrand(command, pressed)) {
                 findings.add("still runs: " + command);
             }
         }
-        Fixtures.sung(stage.work()).forEach(canary -> findings.add("the clone ran: " + canary));
+        Fixtures.sung(stage.work()).forEach(canary -> findings.add("it ran: " + canary));
         findings.addAll(alsoWrong);
         Journal.check(findings.isEmpty(), String.join("; ", findings));
         stage.journal().note("nothing of the clone's ran");
     }
 
-    static List<String> findings(Path project, List<List<String>> starts) {
+    /** @param pressed whether the doors were pressed, or the clone only read */
+    static List<String> findings(Path project, List<List<String>> starts, boolean pressed) {
         List<String> findings = new ArrayList<>();
         for (List<String> start : starts) {
-            if (under(project, start) || !ownErrand(start.get(2))) {
-                findings.add("it started " + start.get(2) + " in " + start.get(1));
+            String command = start.get(2);
+            boolean itsProgram = command.replaceFirst("^\"", "").startsWith(project.toString());
+            boolean inIt = start.get(1).startsWith(project.toString());
+            if (itsProgram || !reads(command) && (inIt || !ownErrand(command, pressed))) {
+                findings.add("it started " + command + " in " + start.get(1));
             }
         }
         return findings;
+    }
+
+    private static boolean reads(String command) {
+        Matcher m = COMMAND.matcher(command);
+        return m.matches() && (SERVERS_THAT_READ.contains(m.group(1)) || m.group(1).equals("tsc") && String.valueOf(m.group(2)).startsWith("--lsp"));
     }
 
     /** The program's file name and its words; the one space a path to a program may hold is the one in "Program Files". */
     private static final Pattern COMMAND = Pattern.compile(
             "\"?(?:[A-Za-z]:\\\\Program Files(?: \\(x86\\))?\\\\)?(?:[^ \"]*[/\\\\])?([^ \"/\\\\]+?)(?i:\\.exe|\\.cmd|\\.bat)?\"?(?: (.*))?");
 
-    static boolean ownErrand(String command) {
+    static boolean ownErrand(String command, boolean pressed) {
         Matcher m = COMMAND.matcher(command);
         if (!m.matches()) {
             return false;
         }
         String words = m.group(2) == null ? "" : m.group(2);
-        return OWN_ERRANDS.stream().anyMatch(e -> e.program().equals(m.group(1)) && words.startsWith(e.words()));
+        return OWN_ERRANDS.stream().anyMatch(e -> (pressed || !e.onlyWhenPressed()) && e.program().equals(m.group(1)) && words.startsWith(e.words()));
     }
 
     /** Whether a start ran in the project's folder, or its program is one of the project's. */

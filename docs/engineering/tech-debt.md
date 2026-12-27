@@ -128,6 +128,14 @@ code again is a decision; one you only remember making is a guess.
 
 Both were found by the journeys, on their first day.
 
+### 159. A language server that never answers freezes the window
+Status: open [correctness] A server that starts and never answers `initialize` holds the event thread for more than 30 seconds: the platform's `LSPBindings` keeps its class lock while it waits, and a paint waits for the same lock.
+
+Seen twice, by the review of the journeys, with a stand-in that read its
+input and said nothing. A real server that hangs would do the same. To
+decide: a time limit around the first answer, in the launcher this product
+owns, or a repair in the platform's class.
+
 ### 158. SONAR counts no ports where there is no `lsof`
 Status: open [cross-platform] On Windows, and on a Linux machine without `lsof`, SONAR says "0 PORTS LISTENING" and "DEV BAND QUIET". It has not looked.
 
