@@ -40,7 +40,11 @@ BUILD="$(mktemp -d "${TMPDIR:-/tmp}/nmox-journey-build.XXXXXX")"
 trap 'rm -rf "$BUILD"' EXIT INT TERM
 SOURCES=application/src/test/java/org/nmox/studio/application/journey
 mkdir -p "$BUILD/classes" "$OUT"
-"$JAVA_HOME/bin/javac" -encoding UTF-8 -d "$(native "$BUILD/classes")" $SOURCES/*.java
+set --
+for source in "$SOURCES"/*.java; do
+  case "$source" in *Test.java) ;; *) set -- "$@" "$source" ;; esac # the gate over them runs in the build
+done
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -d "$(native "$BUILD/classes")" "$@"
 printf 'Premain-Class: org.nmox.studio.application.journey.Agent\n' > "$BUILD/manifest"
 "$JAVA_HOME/bin/jar" --create --file "$(native "$BUILD/agent.jar")" --manifest "$(native "$BUILD/manifest")" \
   -C "$(native "$BUILD/classes")" .

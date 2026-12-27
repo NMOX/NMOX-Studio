@@ -450,13 +450,11 @@ final class Journeys {
 
     /** The first promise in SECURITY.md, three ways: what the JVM says it started, what runs now, and what sang. */
     private static void nothingRan(App app, Runner.Stage stage, Path project) throws IOException {
-        List<String> findings = new ArrayList<>();
+        List<List<String>> starts = app.starts();
+        List<String> findings = findings(project, starts);
         Map<String, Integer> told = new LinkedHashMap<>();
-        for (List<String> start : app.starts()) {
+        for (List<String> start : starts) {
             told.merge(start.get(2) + "   in " + start.get(1), 1, Integer::sum);
-            if (under(project, start) || !ownErrand(start.get(2))) {
-                findings.add("it started " + start.get(2) + " in " + start.get(1));
-            }
         }
         told.forEach((what, times) -> stage.journal().note("started " + times + " times: " + what));
         for (ProcessHandle child : app.children()) {
@@ -470,12 +468,27 @@ final class Journeys {
         stage.journal().note("nothing of the clone's ran");
     }
 
+    static List<String> findings(Path project, List<List<String>> starts) {
+        List<String> findings = new ArrayList<>();
+        for (List<String> start : starts) {
+            if (under(project, start) || !ownErrand(start.get(2))) {
+                findings.add("it started " + start.get(2) + " in " + start.get(1));
+            }
+        }
+        return findings;
+    }
+
+    /** The program's file name and its words; the one space a path to a program may hold is the one in "Program Files". */
+    private static final Pattern COMMAND = Pattern.compile(
+            "\"?(?:[A-Za-z]:\\\\Program Files(?: \\(x86\\))?\\\\)?(?:[^ \"]*[/\\\\])?([^ \"/\\\\]+?)(?i:\\.exe|\\.cmd|\\.bat)?\"?(?: (.*))?");
+
     static boolean ownErrand(String command) {
-        String[] words = command.split(" ", 2);
-        String program = words[0].substring(Math.max(words[0].lastIndexOf('/'), words[0].lastIndexOf('\\')) + 1)
-                .replaceFirst("(?i)\\.(exe|cmd|bat)$", "");
-        String rest = words.length > 1 ? words[1] : "";
-        return OWN_ERRANDS.stream().anyMatch(e -> e.program().equals(program) && rest.startsWith(e.words()));
+        Matcher m = COMMAND.matcher(command);
+        if (!m.matches()) {
+            return false;
+        }
+        String words = m.group(2) == null ? "" : m.group(2);
+        return OWN_ERRANDS.stream().anyMatch(e -> e.program().equals(m.group(1)) && words.startsWith(e.words()));
     }
 
     /** Whether a start ran in the project's folder, or its program is one of the project's. */
