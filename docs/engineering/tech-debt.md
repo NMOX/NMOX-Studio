@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-31 items.
+32 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -44,6 +44,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only. |
+| 159 | correctness | A server that starts and never answers `initialize` holds the event thread for more than 30 seconds: the platform's `LSPBindings` keeps its class lock while it waits, and a paint waits for the same lock. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
 | 149 | correctness | Apply can still lose a newer value on MySQL and MariaDB tables without transactions and on `FLOAT`, and its last two blocker fixes have had no review. |
 | 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), an install hint that brings too old a Node, and what Dockerize does not do for Yarn. |
