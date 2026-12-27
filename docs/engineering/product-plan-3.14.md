@@ -93,16 +93,17 @@ window, never with the count of things in it.
    downloads and stars but not visitors and referrers.
 
 **First quarter of 2027, in order.** Each is a bet with the evidence for
-it and the thing that would cancel it.
+it and the thing that would cancel it. The last column was added on
+2026-12-26, at 3.23.1: four of the six shipped before the year ended.
 
-| Bet | Evidence | Cancel it if |
-|---|---|---|
-| TypeScript and JavaScript intelligence with nothing to install | The switcher's session ended at the first hover. 3.14.0 made the install one click that needs no reopen; it is still a global `npm install` the product does not ship, and it still needs Node | The first cohort arrives with servers installed and never mentions it |
-| API Studio: a collection runner, secret variables in the keychain, multipart bodies, OAuth 2, a cookie jar | Each is a measured gap against what a Postman collection can hold. One-step import was praised in three of fourteen threads | Nobody imports a collection in the first month |
-| Where developers already install from: winget and Scoop after signing, Flathub or the AUR, an Intel Mac and a Linux arm64 build | Asked in six of fourteen threads. Two processors are turned away today with a portable-zip workaround | Downloads stay overwhelmingly on the three built targets |
-| KVASIR against a local or OpenAI-compatible endpoint | Own-model support was a positive trigger in two threads and a first-page question from the sceptical reader | Nobody adds a key at all |
-| DB Studio: Apply refuses an update that would change more than one row (ledger 146) | A measured defect class, open | Never. This one is correctness |
-| One feature list on the README, not three | The sceptical reader called it a wall in house voice | A real reader says the opposite |
+| Bet | Evidence | Cancel it if | Became |
+|---|---|---|---|
+| TypeScript and JavaScript intelligence with nothing to install | The switcher's session ended at the first hover. 3.14.0 made the install one click that needs no reopen; it is still a global `npm install` the product does not ship, and it still needs Node | The first cohort arrives with servers installed and never mentions it | Shipped in 3.18.0: the installers carry TypeScript 7's compiler, and it needs no Node. The portable zip does not (ledger 151) |
+| API Studio: a collection runner, secret variables in the keychain, multipart bodies, OAuth 2, a cookie jar | Each is a measured gap against what a Postman collection can hold. One-step import was praised in three of fourteen threads | Nobody imports a collection in the first month | Shipped: kept values 3.17.0, the runner and forms 3.19.0, the cookie jar 3.20.0, OAuth 2 3.22.0. What each left is in ledgers 152 to 154 |
+| Where developers already install from: winget and Scoop after signing, Flathub or the AUR, an Intel Mac and a Linux arm64 build | Asked in six of fourteen threads. Two processors are turned away today with a portable-zip workaround | Downloads stay overwhelmingly on the three built targets | Not done. Signing is not bought, and no channel but Homebrew exists |
+| KVASIR against a local or OpenAI-compatible endpoint | Own-model support was a positive trigger in two threads and a first-page question from the sceptical reader | Nobody adds a key at all | Shipped in 3.15.0. No real local server has met it yet (ledger 148) |
+| DB Studio: Apply refuses an update that would change more than one row (ledger 146) | A measured defect class, open | Never. This one is correctness | Shipped in 3.16.0. What is left is ledger 149 |
+| One feature list on the README, not three | The sceptical reader called it a wall in house voice | A real reader says the opposite | Not done |
 
 ## 5. Frozen until a user asks
 

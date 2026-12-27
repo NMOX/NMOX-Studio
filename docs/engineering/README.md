@@ -5,9 +5,11 @@ Every document here is current; the v0.x-era papers were removed in
 
 ## The live documents
 
-- **[plan.md](./plan.md)** — where the project stands, the honest gaps,
-  the ranked opportunities, and the house laws and failure patterns.
-  **Read this first when deciding what to do next.**
+- **[plan.md](./plan.md)** — what stands: the newest release and the
+  ledger's counts, what is next, how work is done, the house laws and the
+  failure patterns. **Read this first when deciding what to do next.**
+- **[journal.md](./journal.md)** — what each release taught, newest
+  first, as it was written on the day.
 - **[codebase-guide.md](./codebase-guide.md)** — a beginner's walk
   through the codebase: the five NetBeans RCP ideas everything rides on,
   four traced flows, and where each house law came from. **Read this

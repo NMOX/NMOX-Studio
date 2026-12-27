@@ -17,7 +17,8 @@ ledger remainder — DELIVERED v2.43.0: NmoxTrustedCerts (ui module)
 is a KeyStoreProvider at TRUST level carrying the certificate, so
 post-2.43.0 installs show our updates TRUSTED. Official certificates
 (Apple Developer ID + notarization,
-Windows Authenticode) are a **v3.0 milestone by decision (2026-08-27)**.
+Windows Authenticode) were set as a v3.0 milestone (2026-08-27): Apple's
+is in use since v3.0.0, and the Windows one has not been bought.
 Those two are the *installers*, not the NBMs, and they have their own
 document: **[release-signing.md](./release-signing.md)** — the price, the
 accounts, the exact secret names, and the release lanes that are already

@@ -11,7 +11,7 @@ center. Apache-2.0. The product even ships its own website — press
 <https://nmox.github.io/NMOX-Studio/>.
 
 Read [docs/engineering/plan.md](docs/engineering/plan.md) first — the
-living plan with the honest gaps — and
+method, the house laws and the ways this project has gone wrong — and
 [docs/engineering/codebase-guide.md](docs/engineering/codebase-guide.md)
 for the five platform ideas everything rides on.
 
@@ -277,9 +277,9 @@ you a round trip.
   watching: what changed, what proved it. The pull-request template asks
   exactly that, plus whether you walked it in the assembled app and
   which docs you updated.
-- The [deferred-debt ledger](docs/engineering/tech-debt.md) is the
-  honest backlog — well-scoped items with written context, and the
-  reasons things were deliberately NOT done. Great first
+- The [debt ledger](docs/engineering/tech-debt.md) is the honest
+  backlog. The tables at its top say what is open and what stands by
+  decision, and each item has its context below. Great first
   contributions live there.
 - If your change makes a claim ("faster", "covered", "refused"),
   land the proof beside it.

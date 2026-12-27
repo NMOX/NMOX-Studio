@@ -78,8 +78,8 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | Id | Package | Size | Depends on | State |
 |---|---|---|---|---|
 | A1 | Land this plan | S | | done |
-| A2 | The ledger says what is open | M | A1 | todo |
-| A3 | `plan.md` becomes the standing plan; stale documents corrected | M | A1 | todo |
+| A2 | The ledger says what is open | M | A1 | done |
+| A3 | `plan.md` becomes the standing plan; stale documents corrected | M | A1 | done |
 | B1 | Journey lane: the assembled app works, asserted, on three systems | L | | todo |
 | B2 | What Windows skips: 469 tests classed | S | | todo |
 | B3 | The update path proven where it can fail | M | | todo |
@@ -196,6 +196,19 @@ given two, and when the generated table is edited by hand (three mutants,
 each watched failing by name). The count of open items in the table equals
 the count of `Status: open` lines.
 
+**As built.** The status line also names a kind and says in one sentence
+what is open, because the table is made from it:
+`Status: open [kind] …`, `Status: standing [kind] … Reopens when: …`, and
+in the closed file `Status: closed vX.Y.Z`. An item that was closed and
+left something has a short entry in the open file and its whole record in
+the closed one, under the same number. Read against the source, 29 items
+are open, 28 stand and 10 left something; the recon had 39, 18 and 10, and
+ten of its open ones had a clear condition. The open file has about 2,600
+lines and not 1,500: the text of an open item is what the next person needs,
+and the tables spare everybody else. The gate's first run found that
+`CHANGELOG.md` had lost the headings of 1.56.0 and 1.57.0 in a merge in
+July; they are back.
+
 ### A3. `plan.md` becomes the standing plan; stale documents corrected
 
 **Why.** `plan.md` is 7,211 lines. Lines 4528 to 5068 are the standing
@@ -231,6 +244,13 @@ that claims to be the summary.
 opens only `plan.md` learns the current release, the open count, and where
 the work order is. Add a small gate if it is cheap:
 `plan.md` stays under a line ceiling, the way CLAUDE.md does.
+
+**As built.** `plan.md` has about 270 lines. `PlanStandsGateTest` holds it
+under 400, refuses anything dated in it, and writes the line that names the
+release and the ledger's counts. The journal has 181 entries, every line of
+the old addenda is in it, and the ones without a heading were given one.
+The four standing sections were replaced and not moved; they are in the
+history of the file at v3.23.1.
 
 ## B. Evidence
 

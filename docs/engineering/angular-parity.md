@@ -15,10 +15,10 @@ kept current every time the Angular surface changes.
 | Gesture | NMOX Studio | WebStorm | VS Code + ALS |
 |---|---|---|---|
 | Template syntax highlighting (`.component.html`) | ✅ the Angular team's own grammars, v1.217.0, live-proven | ✅ | ✅ |
-| Suffixless template highlighting (content-detected) | ✅ v1.346.0 (@Component sniff) — with the ledger-77 caveat below | ✅ | ⚠️ needs the naming convention |
+| Suffixless template highlighting (content-detected) | ✅ v2.37.8, by the `@Component` sibling and the `angular.json` above it; the language service does not attach (gap 1) | ✅ | ⚠️ needs the naming convention |
 | Template type-checking against the component class | ✅ via ngserver, v1.218.0, live-proven ("Did you mean 'loggedIn'?") | ✅ built in | ✅ |
 | **Selector navigation** — `<app-hero>` → its component | ✅ native ⌘B (CSL DeclarationFinder) + ⌥⌘B + ⌘-click, **works WITHOUT the language service** (own selector index, decorator-gated, comma-lists + attribute directives), live-proven | ✅ | ✅ (needs ALS running) |
-| Go to definition on `{{ user.name }}` | ⚠️ ngserver-backed via popup; routing the ⌘B identifier case through CSL is queued (ledger 78 remainder) | ✅ | ✅ |
+| Go to definition on `{{ user.name }}` | ✅ ⌘B routes to ngserver through the CSL finder (ledger 78, v1.349.0) | ✅ | ✅ |
 | Component-selector completion (`<app-` offers your components) | ✅ Angular-top arc — from the selector index, works service-free; accepting writes the tag pair, caret inside (live-proven) | ✅ | ✅ (needs ALS) |
 | Component ↔ template ↔ styles ↔ spec switching | ✅ v1.313.0, all four files, both decorator spellings | ✅ | ⚠️ extension-dependent |
 | **Emmet in templates** | ✅ ⌥⌘E, v1.329.0, grammar-pinned | ✅ | ✅ |
@@ -27,7 +27,7 @@ kept current every time the Angular surface changes.
 | `ng generate` as an IDE gesture | ✅ File ▸ Add to Project ▸ New Angular Schematic…, v1.239.0; opens the created file, v1.346.0 (3 live rounds) | ✅ | ⚠️ third-party extensions |
 | `ng serve` → browser loop in-app | ✅ v1.318.0 — Run → serving chip → in-app Browser at the CLI's own URL (loopback + h2c fixes underneath) | ⚠️ external browser | ⚠️ external browser |
 | DevTools component tree of the running app | ✅ v1.222.0 — dev builds; prod build honestly says so | ❌ (browser extension) | ❌ (browser extension) |
-| Angular-aware Run Focused Test | ✅ v1.223.0 — `ng test --include`, file-level (Karma has no name filter) | ✅ method-level where runner allows | ⚠️ extension-dependent |
+| Angular-aware Run Focused Test | ✅ v1.223.0 — `ng test --include`; one test by name on the CLI's unit-test builder (3.13.0), file-level under Karma, which has no name filter | ✅ method-level where runner allows | ⚠️ extension-dependent |
 | Language-service install friction | ✅ Tools ▸ Language Servers Install proven live in shipped 1.347 (@angular/language-server@18.1.2 into the project, trust-gated); the notification entry point unblocked by the ledger-79 fix | ✅ bundled | ⚠️ extension global, version skew possible |
 | Starter that actually installs | ✅ template npm-proven on default node (v1.241.0), node-floor refusals translated to human (v1.318.0) | ✅ | n/a |
 | Rename symbol across template + class | ✅ ⌃R renames the declaration ONCE and rewrites the template usage (v1.349.0: ngserver is the single rename authority in Angular workspaces — ledger 81 closed, live-proven) | ✅ | ✅ |
@@ -48,16 +48,15 @@ kept current every time the Angular surface changes.
 
 ## Honest gaps, in priority order
 
-1. **Ledger 82 — suffixless template MIME.** The v1.346.0 content
-   resolver was proven structurally inert (declarative XML resolvers
-   always precede Lookup-provided ones in the platform's MIMESupport),
-   so suffixless `widget.html` files ride plain html for coloring and
-   chords. The `.component.html` majority case is unaffected, and the
-   switcher / ng generate / Run Focused Test all handle suffixless
-   sets by their own file logic.
+1. **Ledger 82 — the language service on a suffixless template.**
+   `widget.html` has the template colouring, the popup and the jumps since
+   v2.37.8. The Angular language service does not attach to it, because
+   the platform binds a server by project and type and not by file. The
+   `.component.html` case is unaffected.
 2. **Template quick-fixes.** ngserver exposes code actions over LSP;
    surfacing them in templates is the next competitive tranche.
 3. **Karma name-level test focus** is structurally capped at file level.
+   A workspace on the CLI's unit-test builder is not (3.13.0).
 
 Closed since this list was written: ⌘B on template identifiers routes
 to ngserver through the CSL finder (ledger 78, v1.349.0) and rename is
