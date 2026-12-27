@@ -268,7 +268,13 @@ final class Journeys {
         }
     }
 
-    /** The project of {@link #start}, opened by the name a network gives it. */
+    /**
+     * The project of {@link #start}, opened by the name a network gives it. A
+     * yes to it is heard: until 3.23.4 it did nothing and said nothing. What
+     * npm then does there is Windows' answer and not a good one (ledger 156):
+     * cmd.exe cannot start in such a folder. So this holds that the person
+     * is told; whoever makes npm work there changes the end of it.
+     */
     private static void networkFolder(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();
         Journal.check(App.windows(), "a network folder has a name of its own only on Windows");
@@ -280,11 +286,13 @@ final class Journeys {
             app.ask("act", "main", "push button", "Run Main Project");
             trusted(app, journal);
             try {
-                journal.await("the project's own script is listening", 60, () -> Files.exists(Path.of(local, "serving.json")));
+                journal.await("npm was started in it", 60, () -> app.starts().stream()
+                        .anyMatch(s -> s.get(1).equalsIgnoreCase(share) && s.get(2).contains("npm")));
+                journal.await("the IDE shows why npm does not see the project", 60, () ->
+                        String.join("\n", app.ask("output")).contains("UNC paths are not supported"));
             } finally {
                 app.picture("network-folder");
                 app.starts().forEach(s -> journal.note("started " + s.get(2) + "   in " + s.get(1)));
-                journal.note("the status line says: " + app.ask("status"));
             }
         }
     }

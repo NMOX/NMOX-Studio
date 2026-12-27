@@ -3,7 +3,9 @@ name: Journeys
 # Uses the assembled app and checks from outside it what came of it
 # (scripts/journey.sh): a project is opened and run and its page fetched, and
 # a stranger's clone is opened, read, and every door that could start a tool
-# pressed and refused.
+# pressed and refused. A script is debugged, a change committed, and with real
+# installs a file is formatted by the project's own Prettier and a PHP project
+# tested by its own PHPUnit.
 #
 # Nightly, on demand, and on a push to a journey/** branch, which is also how
 # a mutant is watched failing. Informational for now: after ten green nights
@@ -80,7 +82,6 @@ jobs:
 
       - name: A project on a network folder (Windows)
         if: runner.os == 'Windows' && !cancelled()
-        continue-on-error: true
         shell: bash
         run: scripts/journey.sh network-folder journey-out/network
 
@@ -94,7 +95,11 @@ jobs:
         if: always()
         shell: bash
         run: |
-          sets=all; [ "$RUNNER_OS" = macOS ] || sets="all installs"
+          case "$RUNNER_OS" in
+            Windows) sets="all installs network" ;;
+            Linux)   sets="all installs" ;;
+            *)       sets="all" ;;
+          esac
           for set in $sets; do
             echo "$set:"; cat "journey-out/$set/verdict.txt"
           done
