@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
 /** What a journey did, one line per step, on the console and in {@code steps.txt}. */
-final class Journal {
+final class Journal implements AutoCloseable {
 
     private final long from = System.nanoTime();
     private final PrintStream file;
@@ -21,6 +21,11 @@ final class Journal {
         String line = String.format(java.util.Locale.ROOT, "%6.1fs  %s", (System.nanoTime() - from) / 1e9, text);
         System.out.println(line);
         file.println(line);
+    }
+
+    @Override
+    public void close() {
+        file.close();
     }
 
     /** Waits for an outcome, and says how long it took or what never came. */

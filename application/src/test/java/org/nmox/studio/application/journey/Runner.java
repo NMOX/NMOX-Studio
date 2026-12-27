@@ -94,6 +94,7 @@ public final class Runner {
             if (Files.exists(work)) {
                 App.delete(work, journal);
             }
+            journal.close();
         }
     }
 
