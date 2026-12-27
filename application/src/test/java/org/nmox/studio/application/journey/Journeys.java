@@ -307,8 +307,7 @@ final class Journeys {
                     }
                 }
             }
-            int pressed = rack(app, journal);
-            Journal.check(pressed > 90, "only " + pressed + " buttons of the rack were pressed");
+            rack(app, journal);
             readAndSave(app, journal, project);
             Thread.sleep(6000);
             app.picture("refused");
@@ -318,21 +317,28 @@ final class Journeys {
     }
 
     /** Presses every button and switch of every device. */
-    private static int rack(App app, Journal journal) throws Exception {
+    private static void rack(App app, Journal journal) throws Exception {
         app.ask("window", "RackTopComponent");
         Thread.sleep(1500);
+        Set<String> leftAlone = new java.util.TreeSet<>();
         int pressed = 0;
+        int questions = 0;
         for (String device : panels(app)) {
             String scope = "tab:RackTopComponent/" + device;
             int asked = 0;
             int here = 0;
             List<String> quiet = new ArrayList<>();
+            List<List<String>> pressable = new ArrayList<>();
             app.ask("window", "RackTopComponent");
             for (List<String> control : app.ask("controls", scope).stream().map(Wire::fields).toList()) {
                 boolean button = control.get(0).equals("push button") || control.get(0).equals("toggle button");
-                if (!button || !control.get(2).equals("enabled") || RACK_NOT_PRESSED.containsKey(device + "/" + control.get(1))) {
-                    continue;
+                if (button && RACK_NOT_PRESSED.containsKey(device + "/" + control.get(1))) {
+                    leftAlone.add(device + "/" + control.get(1));
+                } else if (button && control.get(2).equals("enabled")) {
+                    pressable.add(control);
                 }
+            }
+            for (List<String> control : pressable) {
                 app.ask("window", "RackTopComponent"); // the press before may have opened another
                 app.ask("act", scope, control.get(0), control.get(1));
                 here++;
@@ -343,9 +349,13 @@ final class Journeys {
                 }
             }
             pressed += here;
+            questions += asked;
             journal.note("rack " + device + ": pressed " + here + ", asked " + asked + (quiet.isEmpty() ? "" : "; quiet: " + String.join(", ", quiet)));
         }
-        return pressed;
+        journal.note("the rack: pressed " + pressed + ", asked " + questions);
+        Journal.check(leftAlone.equals(RACK_NOT_PRESSED.keySet()), "the buttons left alone are not the ones written down: " + leftAlone);
+        // the doors are alive: a rack that starts nothing because it does nothing proves nothing
+        Journal.check(pressed > 90 && questions > 30, "of the rack's buttons " + pressed + " were pressed and " + questions + " asked");
     }
 
     /** What a device's displays say, as a screen reader hears them. */
