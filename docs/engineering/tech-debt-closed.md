@@ -2903,7 +2903,7 @@ CLEAN. The dialog-default fix (a) is the highest-value and cheapest —
 next infra release. Full report in the 2026-07-20 review.
 
 ### 52. API Studio: response robustness + close-save + grader multi-value — CLOSED (v1.99.0)
-Status: closed v1.99.0, remainder open
+Status: closed v3.4.0
 
 All four deferred findings from the 2026-07-20 dedicated apiclient
 review shipped in v1.99.0: (a) capped streaming body read (8 MB, abort
@@ -2923,6 +2923,10 @@ that stalls mid-stream has no automatic timer — the user's Cancel
 else.
 
 ## Added by v1.89.0, the fifth review
+
+**The sliver was closed by 3.4.0:** a body has 60 seconds
+(`ApiClient.BODY_DEADLINE`), and an answer that stalls is shown with what
+arrived and the reason it stopped.
 
 ### 50. Console in-jacks STOP/ENABLE are inert across the family — CLOSED (v1.90.0)
 Status: closed v1.90.0

@@ -39,12 +39,20 @@ class PlanStandsGateTest {
     /** The plan had 270 lines when this was written. */
     static final int CEILING = 400;
 
-    /** A heading or an opening that belongs to a day: how the old plan grew. */
-    private static final Pattern DATED = Pattern.compile(
-            "^#+ .*\\b20\\d\\d-\\d\\d.*|^\\W*(?i:currency|previous addendum|addendum)\\b.*");
+    /** Lines can be long: at the ceiling, this is 75 characters each. */
+    static final int BUDGET = 30_000;
+
+    /**
+     * What belongs to a day: a date in any form, a heading that names a
+     * release, or the old plan's own opening words.
+     */
+    private static final Pattern DATED = Pattern.compile(".*\\b20\\d\\d-\\d\\d.*"
+            + "|.*\\b(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.? (?:\\d{1,2},? )?20\\d\\d\\b.*"
+            + "|^[#*_]+\\W*v?\\d+\\.\\d+\\.\\d+\\b.*"
+            + "|^\\W*(?i:currency|previous addendum|addendum)\\b.*");
 
     private static final Pattern RELEASE =
-            Pattern.compile("(?m)^## \\[(\\d+\\.\\d+\\.\\d+)] \\S (\\d{4}-\\d\\d-\\d\\d)$");
+            Pattern.compile("^## \\[(\\d+\\.\\d+\\.\\d+)] \\S (\\d{4}-\\d\\d-\\d\\d)$");
 
     @Test
     @DisplayName("plan.md is under its ceiling")
@@ -53,13 +61,15 @@ class PlanStandsGateTest {
                 .as("lines in plan.md. What a release taught goes to journal.md, not here; "
                         + "raising the ceiling is how the last one reached 7,211")
                 .isLessThan(CEILING);
+        assertThat(read(PLAN).length()).as("characters in plan.md").isLessThan(BUDGET);
     }
 
     @Test
     @DisplayName("nothing in plan.md belongs to a day, and the journal is where such notes go")
     void nothingDated() throws IOException {
         String plan = read(PLAN);
-        List<String> dated = plan.lines().filter(l -> DATED.matcher(l).matches()).toList();
+        String kept = plan.substring(0, Math.max(0, plan.indexOf(BEGIN))) + plan.substring(plan.indexOf(END));
+        List<String> dated = kept.lines().filter(l -> DATED.matcher(l).matches()).toList();
         assertThat(dated).as("dated notes in plan.md: they belong at the top of journal.md").isEmpty();
         assertThat(plan).as("and plan.md says where they went").contains("(./journal.md)");
         assertThat(read(DOCS.resolve("journal.md")).lines().filter(l -> DATED.matcher(l).matches()).count())
@@ -84,8 +94,10 @@ class PlanStandsGateTest {
     }
 
     private static String standingLine() throws IOException {
-        Matcher release = RELEASE.matcher(read(CHANGELOG));
-        assertThat(release.find()).as("a release heading in CHANGELOG.md").isTrue();
+        String newest = read(CHANGELOG).lines().filter(l -> l.startsWith("## ")).findFirst().orElse("");
+        Matcher release = RELEASE.matcher(newest);
+        assertThat(release.matches()).as("the first heading in CHANGELOG.md is a release and its date: " + newest)
+                .isTrue();
         String ledger = read(LEDGER);
         long open = starting(ledger, "Status: open ");
         long left = starting(ledger, "Status: closed ");

@@ -17,7 +17,8 @@ different orders. Sorting them is all that was done to them, and the ones
 without a heading were given one, so "the previous addendum follows" may
 no longer be true of the entry below it. The four standing sections that sat
 in the middle described v1.318.0; the plan replaces them, and they can be
-read with `git show v3.23.1:docs/engineering/plan.md`.
+read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
+lessons are here, under 2026-07-13.
 
 ## 2026-12-26: v3.23.2
 
@@ -6803,6 +6804,59 @@ was wrong under exactly that blindness). Standing counts as of
 v1.175.0: 53 devices, 78 grammars, 88 learning spaces, five studios,
 eleven kit chains, 58 recognized manifests, and ORACLE reachable from
 the rack, the editor, API Studio, and DB Studio.
+
+## 2026-07-13: v1.62.0, from the old plan's method section
+
+The overnight run also re-proved the gate's worth twice in one night: the
+WAYPOINT ghost-steering race (an in-flight apply() after removeDevice —
+fix idiom: disposed-flag first, cleanup last, guard the continuation) and
+the CI export's backslash working-directory were both caught by lanes this
+machine cannot reproduce, each then pinned deterministically.
+
+Two pipeline laws earned overnight (2026-07-13): **anchor every CI wait
+to the SHA or tag, never "latest run"** — the v1.60.0 tag was cut against
+the previous merge's green because the new run didn't exist yet (the real
+run failed on a test flake minutes later), and the release-workflow wait
+hit the same trap the same night; and **the EDT-drain law applies at
+writing time** — any test that calls an async-reload then dials/asserts
+drains the EDT in between, even when green everywhere you ran it.
+
+**Failure patterns to grep for in new code** — every bug class that actually
+shipped, once: constructor-attached listeners on TopComponents (remove-half
+without the re-add half); read-to-EOF before a timed waitFor; a corrupt file
+loading as empty then autosaving emptiness over the original;
+`invokeLater(this::self)` while a component is 0×0; full-refresh listeners
+fanning out per event across default-open tabs; filesystem walks of `$HOME` on
+any thread the user waits on (macOS TCC); unverified `pkill`; a keyboard
+shortcut registered but never pressed (`Shortcuts/`-folder chords lose silently
+to the Keymaps profile); a UI affordance documented but never exercised (the
+empty Breakpoints window); a test that spawns a process into its `@TempDir`
+must confirm the process dead — or point its cwd elsewhere — before cleanup
+(Windows file locking); **undo capture left ON across a bulk load** — a
+preset/patch replace kept the pre-load removals on the stack, so ⌘Z peeled the
+just-loaded patch apart (v1.50.0, ledger 19; clear the history at the single
+`fromJson` choke point every load routes through).
+
+**Failure patterns learned overnight (v1.44–v1.50) — new, and load-bearing:**
+
+- **Gate the merge on literal "pass" lines, not on the poll loop ending.** A
+  `for … done; gh pr merge` chain merges on RED when the loop merely *stops
+  polling*. This bit for real: **v1.45.0 was merged with the ubuntu lane
+  failed**, because the pipeline treated "the poll loop ended" as "the checks
+  passed." Between poll and merge, assert each check line contains "pass",
+  `|| exit` otherwise. The release itself was saved by the *second* gate — the
+  tag stays behind its own main-green check — but the merge should never have
+  landed. Now in the `gated-ship-pipeline` memory.
+- **Per-OS surefire filesystem order can poison class-init.** A test-scope API
+  without its impl (`projectapi` without `projectapi-nb`) fails `<clinit>` once,
+  and then every later `DataObject.getNodeDelegate` in that JVM dies of
+  NoClassDefFoundError — whichever OS's directory-listing order hits the poison
+  test first. Reproduce with `-Dsurefire.runOrder=reversealphabetical` before
+  believing a "passes on my machine" green.
+- **Mutation testing can `git checkout` and wipe uncommitted work.** Hit
+  **twice** overnight: a mutation harness that resets the tree between runs
+  silently discards anything not committed. Commit (or `git stash`) before any
+  mutation run, and never launch one over an open unrelated edit.
 
 ## 2026-07-12: v1.50.0
 

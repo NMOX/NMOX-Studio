@@ -147,10 +147,11 @@ it, and the Documentation list in `CLAUDE.md` names it. It ships with A2
 and A3 as one docs release.
 
 The three measurement files this plan was written from are outside the
-repository, in
-`/Users/david/.claude/projects/-Users-david-vcs-git-github-nmox-NMOX-Studio/arch-recon-2026-12-26/`
-(`ledger.md`, `structure.md`, `build.md`). They are inputs, not documents:
-do not commit them. A2 and A3 use `ledger.md` heavily.
+repository, in the folder `arch-recon-2026-12-26` beside the notes that
+Claude Code keeps for this project (`ledger.md`, `structure.md`,
+`build.md`). They are inputs, not documents: do not commit them. A "memory
+file" named below is one of those notes. Both are a help and not a need:
+whoever has neither works from the package's own text and measures.
 
 ### A2. The ledger says what is open
 
@@ -202,7 +203,7 @@ what is open, because the table is made from it:
 in the closed file `Status: closed vX.Y.Z`. An item that was closed and
 left something has a short entry in the open file and its whole record in
 the closed one, under the same number. Read against the source, 29 items
-are open, 28 stand and 10 left something; the recon had 39, 18 and 10, and
+are open, 28 stand and 9 left something; the recon had 39, 18 and 10, and
 ten of its open ones had a clear condition. The open file has about 2,600
 lines and not 1,500: the text of an open item is what the next person needs,
 and the tables spare everybody else. The gate's first run found that

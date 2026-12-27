@@ -13,7 +13,7 @@ nothing in the product behaves differently.
 
 - **The debt ledger says what is open.** Every item has one status line, and
   the tables at the top of `docs/engineering/tech-debt.md` are made from
-  those lines: 29 items open, 10 with something left over, 28 that stand by
+  those lines: 29 items open, 9 with something left over, 28 that stand by
   decision with the condition that reopens each. Finished items are in
   `tech-debt-closed.md` with their text unchanged. Statements that the
   source contradicted were corrected.

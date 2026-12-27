@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +57,16 @@ class LedgerStatusGateTest {
             Pattern.compile("^Status: closed v(\\d+\\.\\d+\\.\\d+), remainder open \\[([a-z -]+)] (\\S.*)$");
     private static final Pattern IS_CLOSED =
             Pattern.compile("^Status: closed v(\\d+\\.\\d+\\.\\d+)(, remainder open)?$");
+
+    /** "ledger 86a", also over a line break in a comment. */
+    private static final Pattern CITED =
+            Pattern.compile("(?i)\\bledgers?\\s+(?:\\*\\s+|//\\s+)?#?(\\d{1,3}[a-z]?)\\b");
+
+    private static final Pattern SPEAKS =
+            Pattern.compile("^## .*\\b(?i:open|closed|decided|deferred|drained|empty)\\b.*|^## (?i:upstream —).*");
+    /** The generated tables, and the section of short entries they list second. */
+    private static final Set<String> SECTIONS =
+            Set.of("## Open now", "## Left over from something closed", "## Left over from closed items");
 
     private enum State { OPEN, STANDING, LEFT }
 
@@ -105,7 +116,7 @@ class LedgerStatusGateTest {
     }
 
     @Test
-    @DisplayName("no number is lost: every one from 1 to the newest is in one of the two files")
+    @DisplayName("no number is lost: every one from 1 to the newest, and every one the tree cites, is in one of the two files")
     void everyNumberResolves() throws IOException {
         Map<Integer, String> have = new TreeMap<>();
         open(new ArrayList<>()).keySet().forEach(n -> have.put(whole(n), n));
@@ -119,6 +130,46 @@ class LedgerStatusGateTest {
             }
         }
         assertThat(lost).as("ledger numbers that comments and changelogs may name and no file explains").isEmpty();
+
+        // The newest item has no higher neighbour, and 86b would answer for
+        // 86a: those two are missed only by whoever cites them.
+        Set<String> ids = new java.util.HashSet<>(open(new ArrayList<>()).keySet());
+        ids.addAll(closed(new ArrayList<>()).keySet());
+        Map<String, Path> cited = cited();
+        assertThat(cited).as("ledger numbers cited in the tree").hasSizeGreaterThan(100);
+        List<String> unexplained = new ArrayList<>();
+        cited.forEach((id, where) -> {
+            // "53b" is a part of item 53; "86a" is an item, since there is no 86
+            if (whole(id) > 0 && !ids.contains(id) && !ids.contains(String.valueOf(whole(id)))) {
+                unexplained.add(id + ", cited in " + where);
+            }
+        });
+        assertThat(unexplained).as("ledger numbers the tree cites and no file explains").isEmpty();
+    }
+
+    /** Every "ledger N" in the changelog, the documents and the sources, with one file that says it. */
+    private static Map<String, Path> cited() throws IOException {
+        List<Path> files = new ArrayList<>(List.of(CHANGELOG, Path.of("..", "CLAUDE.md")));
+        try (Stream<Path> docs = Files.list(DOCS)) {
+            docs.filter(p -> p.toString().endsWith(".md")).filter(p -> !p.equals(OPEN) && !p.equals(CLOSED))
+                    .forEach(files::add);
+        }
+        try (Stream<Path> modules = Files.list(Path.of(".."))) {
+            for (Path src : modules.map(m -> m.resolve("src")).filter(Files::isDirectory).toList()) {
+                try (Stream<Path> tree = Files.walk(src)) {
+                    tree.filter(p -> p.toString().endsWith(".java"))
+                            .filter(p -> !p.endsWith("LedgerStatusGateTest.java")).forEach(files::add);
+                }
+            }
+        }
+        Map<String, Path> found = new TreeMap<>();
+        for (Path file : files) {
+            Matcher m = CITED.matcher(read(file));
+            while (m.find()) {
+                found.putIfAbsent(m.group(1), file);
+            }
+        }
+        return found;
     }
 
     @Test
@@ -126,7 +177,7 @@ class LedgerStatusGateTest {
     void headingsDoNotCarryAState() throws IOException {
         List<String> speaking = new ArrayList<>();
         for (String line : read(OPEN).split("\n", -1)) {
-            if (line.matches("^## (?i:open|closed|upstream —|decided).*") && !line.equals("## Open now")) {
+            if (SPEAKS.matcher(line).matches() && !SECTIONS.contains(line)) {
                 speaking.add(line);
             }
         }
@@ -242,6 +293,9 @@ class LedgerStatusGateTest {
                 fenced = !fenced;
             }
             if (fenced) {
+                if (HEADING.matcher(lines[i]).matches() || lines[i].startsWith("Status: ")) {
+                    wrong.add("line " + (i + 1) + ": inside a code fence, where no table sees it: " + lines[i]);
+                }
                 continue;
             }
             if (lines[i].startsWith("## ")) {
@@ -263,8 +317,9 @@ class LedgerStatusGateTest {
                     wrong.add(item + ": the number is used twice");
                 }
                 i++;
-            } else if (item != null && lines[i].startsWith("Status: ")) {
-                wrong.add(item + ": a second status line: " + lines[i]);
+            } else if (lines[i].startsWith("Status: ")) {
+                wrong.add(item == null ? "line " + (i + 1) + ": a status line that belongs to no item: " + lines[i]
+                        : item + ": a second status line: " + lines[i]);
             }
         }
         return found;
