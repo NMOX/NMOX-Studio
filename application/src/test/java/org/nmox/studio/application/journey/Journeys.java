@@ -237,7 +237,7 @@ final class Journeys {
                 app.starts().forEach(s -> journal.note("started " + s.get(2) + "   in " + s.get(1)));
             }
             Journal.check(Path.of(Files.readString(ran)).toRealPath().equals(project), "it ran in " + Files.readString(ran));
-            journal.await("the IDE shows the test run", 30, () -> shown(app, "main").stream().anyMatch(n -> n.equals("Test \u2014 journey-tested")));
+            journal.await("the IDE shows what PHPUnit said", 30, () -> String.join("\n", app.ask("output")).contains("OK (1 test"));
         }
     }
 

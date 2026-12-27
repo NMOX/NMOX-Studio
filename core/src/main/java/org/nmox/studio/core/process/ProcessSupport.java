@@ -147,6 +147,10 @@ public final class ProcessSupport {
      * <p>On Windows a batch file started here does not take a program from
      * a folder nobody was asked about: {@link BatchCommand#looksInFolder}.
      *
+     * <p>There too, a program named by a path from this folder
+     * ({@code ./vendor/bin/phpunit}) is looked for in it:
+     * {@link BatchCommand#ofFolder}.
+     *
      * @param dir the folder; null for {@link #neutralDir()}
      */
     public static ProcessBuilder startIn(ProcessBuilder pb, File dir) {
@@ -155,6 +159,9 @@ public final class ProcessSupport {
         Map<String, String> env = pb.environment();
         env.keySet().removeIf(name -> isGitVariable(name) && !keepsInherited(name));
         env.putAll(gitFence(folder));
+        if (dir != null) {
+            pb.command(BatchCommand.ofFolder(pb.command(), dir, org.openide.util.BaseUtilities.isWindows()));
+        }
         BatchCommand.limitSearch(pb, folder);
         return pb;
     }

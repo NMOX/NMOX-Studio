@@ -75,6 +75,35 @@ public final class BatchCommand {
     }
 
     /**
+     * {@code command} with a program that is named by a path from the folder
+     * it starts in, {@code ./vendor/bin/phpunit}, as the file Windows can
+     * start (3.23.4). Elsewhere the name is read in the child's folder and
+     * this changes nothing. Windows reads it in the folder of the IDE, and
+     * would not start it where it lies either: Composer writes a Unix script
+     * under that name and a {@code phpunit.bat} beside it. So Test, Format and
+     * Type Check in a PHP project said the tool was not found while it lay
+     * there (measured on a Windows runner, in the assembled app).
+     */
+    static List<String> ofFolder(List<String> command, File folder, boolean windows) {
+        if (!windows || command.isEmpty()) {
+            return command;
+        }
+        String program = command.get(0);
+        if (new File(program).isAbsolute() || program.startsWith("/") || program.startsWith("\\")
+                || program.indexOf('/') < 0 && program.indexOf('\\') < 0) {
+            return command;
+        }
+        File found = ToolLocator.foundIn(folder, program, true);
+        if (found == null) {
+            return command;
+        }
+        List<String> out = new ArrayList<>(command);
+        out.set(0, found.toPath().toAbsolutePath().normalize().toString());
+        // the arguments of one that was named with its .bat have been quoted once already
+        return isBatch(program) ? out : toStart(out, true);
+    }
+
+    /**
      * Whether a batch file started in {@code folder} may take a program
      * from it: only where the person was asked about that folder and said
      * yes. There it stays as Windows has it, because a script that starts

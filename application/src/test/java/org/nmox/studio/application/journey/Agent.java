@@ -133,6 +133,7 @@ public final class Agent {
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
             case "caret" -> onEdt(() -> caret(ask.get(1), Integer.parseInt(ask.get(2))));
             case "marks" -> onEdt(() -> marks(ask.get(1)));
+            case "output" -> onEdt(Agent::output);
             case "text" -> onEdt(() -> text(ask.get(1)));
             case "picture" -> onEdt(() -> picture(new File(ask.get(1))));
             case "exit" -> exit();
@@ -546,6 +547,17 @@ public final class Agent {
                         String.valueOf(described.getMethod("getShortDescription").invoke(mark)))));
             }
         }
+        return out;
+    }
+
+    /** What stands in the Output window, whichever run's tab is in front. */
+    private static List<String> output() throws Exception {
+        List<String> out = new ArrayList<>();
+        components((Container) topComponent("output"), c -> {
+            if (c instanceof JTextComponent t && t.isShowing()) {
+                out.add(t.getText());
+            }
+        });
         return out;
     }
 

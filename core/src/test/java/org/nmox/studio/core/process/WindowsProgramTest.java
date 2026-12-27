@@ -62,6 +62,16 @@ class WindowsProgramTest {
         }
     }
 
+    @Test
+    @DisplayName("a tool named by a path from the project starts, in the project")
+    void aProjectsOwnToolStarts(@TempDir Path tmp) throws Exception {
+        Path bin = Files.createDirectories(tmp.resolve("shop/vendor/bin"));
+        Files.writeString(bin.resolve("phpunit"), "#!/bin/sh\necho the script\n");
+        Files.writeString(bin.resolve("phpunit.bat"), "@echo off\r\necho the batch file in %CD%\r\n");
+        ProcessSupport.BoundedResult r = ProcessSupport.runBounded(List.of("./vendor/bin/phpunit"), tmp.resolve("shop").toFile(), LIMIT);
+        assertThat(r.stdout()).as(r.toString()).startsWith("the batch file in ").contains("shop");
+    }
+
     /** A shim that starts node by its plain name, and a folder that holds a node of its own. */
     private static ProcessBuilder shimIn(Path tmp, Path folder) throws Exception {
         Path bin = Files.createDirectories(tmp.resolve("global"));

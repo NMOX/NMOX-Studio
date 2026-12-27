@@ -297,15 +297,18 @@ public final class WorkspaceTrust {
      */
     static File place(File folder) {
         java.util.ArrayDeque<String> missing = new java.util.ArrayDeque<>();
-        for (File f = OwnFolders.written(folder).toFile(); f != null; f = f.getParentFile()) {
+        // by path: \\server above \\server\share is no folder (see FoldersAbove.of), and one
+        // project trusted on a server that is away would have failed every question here
+        for (Path at = OwnFolders.written(folder); at != null; at = at.getParent()) {
+            File f = at.toFile();
             // the folder as it is spelled first: a ".." after a link is the disk's to work out
             File real = GitWhere.real(missing.isEmpty() ? folder.getAbsoluteFile() : f);
             if (real != null) {
-                Path at = real.toPath();
+                Path there = real.toPath();
                 for (String name : missing) {
-                    at = at.resolve(name);
+                    there = there.resolve(name);
                 }
-                return at.toFile();
+                return there.toFile();
             }
             if (java.nio.file.Files.exists(f.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 return null; // it is there and leads nowhere, or cannot be read

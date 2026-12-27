@@ -304,8 +304,11 @@ final class FoldersAbove {
      */
     static List<Above> of(File root, File opened) {
         Set<File> dirs = new java.util.LinkedHashSet<>();
-        for (File dir = root.getParentFile(); dir != null; dir = dir.getParentFile()) {
-            dirs.add(dir);
+        // by path and not by File: above \\server\share a File still has \\server, which is
+        // no folder, and asking about it threw. A yes to a project on a network
+        // folder then did nothing and said nothing (measured on Windows, 3.23.4)
+        for (Path at = root.toPath().getParent(); at != null; at = at.getParent()) {
+            dirs.add(at.toFile());
         }
         for (Path at = OwnFolders.written(opened).getParent(); at != null; at = at.getParent()) {
             File real = GitWhere.real(at.toFile());
