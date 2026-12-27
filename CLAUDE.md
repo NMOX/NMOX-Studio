@@ -6,12 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 NMOX Studio is a NetBeans Platform-based IDE for modern web development, with first-class polyglot support (JS/TS, Java, C/C++, Python, Ruby, Rust, Go, PHP, shell + configs), NPM integration, project templates, and build tools. It's built as a multi-module Maven project with the NetBeans Rich Client Platform (RCP).
 
-**Status**: shipping (v3.23.1) — **The tools start on Windows.** Which file is a program (2026-12-25): npm writes each tool twice, a Unix script and a `.cmd`, and on Windows `canExecute()` is true of every file, so the IDE picked the script and every start ended in `CreateProcess error=193`. `ToolLocator.foundIn` and `isProgram` are the one rule: on Windows `.exe`, then `.cmd`, then `.bat`, and never a file without such an ending; elsewhere as before. cmd.exe reads a `.cmd`'s arguments a second time, so every `ProcessBuilder` made here goes through `BatchCommand.toStart`, which quotes what it would act on. A plain name is looked for in the current folder first there, so `startIn` turns that off for a batch file (`BatchCommand.looksInFolder`) unless `TrustGate.mayStart` says yes. `ProgramLookupLedgerTest` names each class that asks `canExecute()` itself. Measured on `windows-latest`, before and after; what is left is ledger 156. THE RULES: one independent review per unit, then the reviewer's probes run again on the fixes; an open blocker goes to the owner; agent probes and Maven run under `env -i`; a unit branch is folded by cherry-pick or as one patch, never squash-merge; a CRLF clone runs the tests before the first push; a walk removes its own grants from the real trust store. Earlier status paragraphs and the per-version history live in `docs/engineering/status-history.md`; `CHANGELOG.md` is the full record.
+**Status**: shipping (v3.23.2) — **The record can be read.** A documentation release (2026-12-26), packages A1 to A3 of `docs/engineering/architecture-plan-3.24.md`: take the next package from its status table. Every ledger item has ONE status line (`Status: open [kind] …`, `standing [kind] … Reopens when: …`, `closed vX.Y.Z`), the tables at the top of `tech-debt.md` are generated from those lines, and finished items are in `tech-debt-closed.md` under the same numbers. `plan.md` holds only what stands and names the release and the counts in a generated line; a release's lessons go to the top of `journal.md`. After a new CHANGELOG heading or a changed status line, write both again: `-Dtest='LedgerStatusGateTest,PlanStandsGateTest' -Dnmox.docs.write=true`. THE RULES: one independent review per unit, then the reviewer's probes run again on the fixes; an open blocker goes to the owner; agent probes and Maven run under `env -i`; a unit branch is folded by cherry-pick or as one patch, never squash-merge; a CRLF clone runs the tests before the first push; a walk removes its own grants from the real trust store. Earlier status paragraphs and the per-version history live in `docs/engineering/status-history.md`; `CHANGELOG.md` is the full record.
 
 ## Working Method (read before coding — human or AI)
 
 The long-form culture lives in CONTRIBUTING.md ("How this house
-works"), docs/engineering/plan.md (the living plan + failure
+works"), docs/engineering/plan.md (what stands: the method, the laws, the failure
 patterns), and docs/engineering/codebase-guide.md (the five RCP ideas
 + house laws with their origin incidents). The operational
 distillation:
@@ -335,12 +335,12 @@ All 15 project templates (React/Vue/Svelte/Solid via Vite, Angular, vanilla, PHP
 
 ## Known Issues and Technical Debt
 
-See `docs/engineering/tech-debt.md` for the CURRENT ledger. Key items:
+See the tables at the top of `docs/engineering/tech-debt.md` for what is open. Key items:
 
 1. **Built-in templates live in code** (ProjectTemplates.java) - deliberate since v1.293.0: their pins carry gate-enforced version ceilings. User templates ARE data-driven now: ~/.nmox/templates.d drop-ins join the wizard (see docs/project-templates.md)
 2. **Startup** - window in 1.4-2.7s with ZERO processes spawned at boot (measured v1.38.0, JFR-verified; the module system scanning ~519 cluster jars is ~90% of it - the deliberate feature-set price)
 3. **JS/TS use a custom lexer pipeline** while the other languages ride TextMate+CSL; two code paths to maintain
-4. ~~.sass shares the SCSS grammar~~ - CLOSED v2.20.0: indented Sass has its own mime + the canonical indented grammar (86 grammars)
+4. ~~.sass shares the SCSS grammar~~ - CLOSED v2.20.0: indented Sass has its own mime + the canonical indented grammar
 
 ## Version History
 
@@ -353,9 +353,10 @@ The per-version history moved to `docs/engineering/status-history.md` (it had gr
 - `docs/user-guide.md` - The user manual: install → first launch → projects → rack → studios → wizards → safety nets. Part of the docs truth pass — keep it accurate every ship
 - `docs/making-a-smart-contract.md` - Worked tutorial: a real escrow contract built the Contract Studio way (code, tests, gas gate, live ANVIL loop) — all output real
 - `docs/devices.md` - The 53-device reference (GENERATED from DeviceType by DeviceDocsTest; CI fails on drift)
-- `docs/engineering/tech-debt.md` - The CURRENT debt ledger: open items with deferral reasons, closed items by version
+- `docs/engineering/tech-debt.md` - The debt ledger: one status line per item, and generated tables of what is open at the top. Finished items are in `tech-debt-closed.md`, by number
 - `docs/engineering/codebase-guide.md` - A beginner's guide to the codebase: the five RCP ideas everything rides on, four traced flows (boot / open-a-file / press-GO / send-a-request) with real file links, and the house laws with their origins — start here before reading code
-- `docs/engineering/plan.md` - The CURRENT plan: where the project stands, honest gaps, ranked opportunities, the working method + house laws + failure patterns — read this first when deciding what to do next
+- `docs/engineering/plan.md` - What stands: the newest release and the ledger's counts, what is next, the working method, the house laws, the numbered failure patterns. Read this first when deciding what to do next
+- `docs/engineering/journal.md` - What each release taught, newest first. A ship adds its lessons here, never to plan.md
 - `CONTRIBUTING.md` - Contribution guidelines, and **The inner loop**: the build/test/boot commands and their traps
 - `docs/quickstart.md`, `docs/glossary.md`, `docs/coming-from-vscode.md` - The newcomer's three pages (3.1.0), in all fifteen languages
 - `docs/faq.md` - Questions people ask first: size, memory, what leaves the machine, the AI, processors, removal. Every number measured; keep it true every ship
@@ -363,6 +364,7 @@ The per-version history moved to `docs/engineering/status-history.md` (it had gr
 - `SECURITY.md` - Where a vulnerability is reported, and the five promises whose breaking is one
 - `docs/engineering/gates.md` - Every build-failing law test with its law and origin (held complete by GatesIndexGateTest)
 - `docs/engineering/dx-plan-3.1.md` - The 3.1 developer-experience plan: what the first-hour, switcher and contributor walks found
+- `docs/engineering/architecture-plan-3.24.md` - **The work order**: what the architecture needs next, as packages with their proofs and a status table. Take the next package from there
 - `docs/engineering/dx-plan-3.5.md` - The 3.5 plan: the first Windows and Linux walks, what they found, and what a runner cannot show
 - **Every document under `docs/` is current.** The v0.x-era `hack/`
   and `product/` directories and the early `engineering/` papers were

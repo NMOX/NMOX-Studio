@@ -89,7 +89,11 @@ restores children by identity for that reason.
   brackets and braces. An AltGr combination is typing and is no longer
   shown on the projector.
 
-## What is still open
+## What was still open when 3.5.0 shipped
+
+*Since then: 126 and 128 were closed by 3.5.1 and 127 was decided and
+corrected by 3.5.13. 125 stands by decision and part of 129 is open. The
+tables in [tech-debt.md](./tech-debt.md) are the current answer.*
 
 Ledger 127 (should a horizontal split mirror for a right-to-left reader:
 3.5.0 keeps every pane as authored, which is what the documentation's

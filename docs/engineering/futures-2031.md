@@ -86,8 +86,9 @@ that loop.
 **Shipped v2.54.0, READ-ONLY BY CONSTRUCTION:** the Agent Port —
 Tools ▸ Agent Port (MCP)…, off until an explicit gesture starts it, a
 loopback-witnessed MCP Streamable-HTTP endpoint over the SiteServer
-recipe. Five read-only tools (project_state, live_servers,
-last_failure, diagnostics, rack_devices) over already-bounded state —
+recipe. It shipped with five read-only tools and has twelve
+(`McpTools`); the first five (project_state, live_servers,
+last_failure, diagnostics, rack_devices) read already-bounded state —
 last_failure is ORACLE's own FailureContext, the shape a consent
 dialog already describes. The transport rewrites the trust laws for a
 caller that is not at the keyboard: per-start SecureRandom bearer token
@@ -115,8 +116,8 @@ David's call.
 ### F5 — TypeScript's native port replaces tsserver. — DELIVERED for TypeScript itself (3.10.0); Angular and Vue still ride tsserver
 
 **Trajectory (2026):** TS 7 (the Go port) exists and dropped
-`tsserverlibrary.js` — this product already pins TS 5 for ngserver and
-the tsserver lane (v1.241.0 ceilings).
+`tsserverlibrary.js` — this product then pinned TS 5 for ngserver and
+the tsserver lane (v1.241.0 ceilings; the pin went in 3.10.0).
 **The 2031 claim:** the native server is the only server; the TS-5 pin
 becomes a liability on a schedule someone else controls.
 **Why recorded:** the swap is an LSP-authority change in the most
@@ -126,7 +127,8 @@ gains native-TS support, the ceiling moves as its own gauntleted arc.
 **Measured 2026-09-05 (v2.72.0):** `@typescript/native-preview` on npm
 is `7.0.0-dev.20260707.2` (still a dev tag, no stable 7.0), shipping one
 binary, `tsgo`; no `tsserverlibrary.js`, so the ngserver pin (TS 5)
-still binds. Watch stays RECORDED; re-measure when a non-dev tag lands.
+still bound. (That day's verdict was to keep watching; the next paragraph
+ended the watch.)
 **The trigger fired the same evening (v2.85.0):** `typescript@latest`
 on npm is `7.0.2` — the Go port, stable, under the plain package name
 (`rc` 7.0.1-rc, `next` 7.1.0-dev; `typescript@5` resolves 5.9.3) — and

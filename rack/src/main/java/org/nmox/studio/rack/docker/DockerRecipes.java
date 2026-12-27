@@ -18,7 +18,7 @@ import org.nmox.studio.rack.projectstudio.UserTemplates;
  * {@code ~/.nmox/dockerize.d/} appears in the Docker panel's Dockerize
  * tab beside the detected-toolchain generator (v1.301.0 — the fourth
  * drop-in surface, and the last seam the extensibility direction in
- * plan.md named). A team whose Dockerfile convention differs from the
+ * the plan of the day named). A team whose Dockerfile convention differs from the
  * built-in one stops re-editing the generated file on every project.
  *
  * <p>Schema, one recipe per file, read in filename order:

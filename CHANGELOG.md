@@ -4,6 +4,35 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.23.2] - 2026-12-26
+
+**The project's own record can be read again.** A documentation release:
+nothing in the product behaves differently.
+
+### Changed
+
+- **The debt ledger says what is open.** Every item has one status line, and
+  the tables at the top of `docs/engineering/tech-debt.md` are made from
+  those lines: 29 items open, 9 with something left over, 28 that stand by
+  decision with the condition that reopens each. Finished items are in
+  `tech-debt-closed.md` with their text unchanged. Statements that the
+  source contradicted were corrected.
+- **`docs/engineering/plan.md` is short and current.** It had 7,211 lines,
+  and the part that said where the project stood described v1.318.0. It now
+  holds the method, the house laws and one numbered list of the ways this
+  project has gone wrong. What each release taught is in `journal.md`,
+  newest first.
+- **The work after 3.23.1 is written down** in
+  `docs/engineering/architecture-plan-3.24.md`, as packages with their
+  order and their proofs.
+
+### Fixed
+
+- **This file names 1.56.0 and 1.57.0 again.** A merge in July took their
+  two headings, and their notes read as part of 1.58.0.
+- Older documents that still said "86 grammars", "Angular 21", or that no
+  macOS signature had been made say what is true now.
+
 ## [3.23.1] - 2026-12-25
 
 **The tools start on Windows.** npm and everything it installs could not be
@@ -24853,6 +24882,7 @@ Plugin ecosystem groundwork plus two bounded security/UX fixes.
   matches.
 
 
+## [1.57.0] — 2026-07-12
 
 The threading tail. The last gap in the "never freezes" promise, closed
 with its own focused release and live verification — plus the small EDT
@@ -24883,6 +24913,7 @@ touches and CI flake the v1.56.0 review deferred.
   js-debug node process dies is waited out, not fatal.
 
 
+## [1.56.0] — 2026-07-12
 
 The third senior review. Five read-only lenses over everything shipped
 since the v1.39.0 idiom pass (sixteen releases: the git chip, the a11y
@@ -27973,6 +28004,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.23.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.1...v3.23.2
 [3.23.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.0...v3.23.1
 [3.23.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.22.0...v3.23.0
 [3.22.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.21.0...v3.22.0
@@ -28656,7 +28688,9 @@ Initial release. (Earlier in its life this project's entire UI displayed
 [1.61.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.60.0...v1.61.0
 [1.60.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.59.0...v1.60.0
 [1.59.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.58.0...v1.59.0
-[1.58.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.55.0...v1.58.0
+[1.58.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.57.0...v1.58.0
+[1.57.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.56.0...v1.57.0
+[1.56.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.55.0...v1.56.0
 [1.55.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.54.0...v1.55.0
 [1.54.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.53.0...v1.54.0
 [1.53.0]: https://github.com/NMOX/NMOX-Studio/compare/v1.52.0...v1.53.0

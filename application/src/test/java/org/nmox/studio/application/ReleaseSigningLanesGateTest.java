@@ -406,9 +406,10 @@ class ReleaseSigningLanesGateTest {
                         + "that document IS the action ledger 86 is waiting on")
                 .isEmpty();
         assertThat(doc)
-                .as("and it must be honest that nothing here has been executed — a checklist that "
-                        + "reads as tested would be a claim nobody made")
-                .contains("None of it has ever run");
+                .as("and it must be honest that the Windows lane has not been executed — a checklist that "
+                        + "reads as tested would be a claim nobody made. Until 3.23.1 this asked for \"None of "
+                        + "it has ever run\", and so kept that sentence three months after macOS was signed")
+                .contains("**The Windows lane has never run.**");
     }
 
     /**

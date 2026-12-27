@@ -12,10 +12,10 @@ each relief item carries its evidence, its response, and its state.*
 Not the subject of this document, but the honest baseline: the task
 rack and its 53 devices as a programmable, patchable surface; the six
 studios over per-project files with the whole law family (atomic,
-healed, keychain-only, bounded); 86 grammars / 92 learning spaces / the
+healed, keychain-only, bounded); 90 grammars / 93 learning spaces / the
 teach-and-check loop; the walk-and-review culture that finds bugs
 before users do; the definitive-web3 vertical proven on real mainnet;
-a self-updating, self-signed, self-documenting distribution; free and
+a self-updating, self-documenting distribution, notarized on macOS; free and
 Apache-2.0. None of that is what a rival copies quickly.
 
 ## The relief list
@@ -94,8 +94,9 @@ denial — recorded so the position is chosen, not drifted into.
 
 ### R5 — "No remote development." — OPEN
 
-**Evidence:** no SSH/container/WSL workspaces. HELM (ssh runner) and
-the Docker panel are adjacent, not remote workspaces. A platform-scale
+**Evidence:** no SSH/container/WSL workspaces. HELM (ssh runner), the
+Docker panel and the Ops Hub (3.11.0: a server's logs, a shell on it, a
+deploy) are adjacent, not remote workspaces. A platform-scale
 investment; recorded honestly, no small unit closes it.
 
 ### R6 — "No PR or code-review surface." — CLOSED (list v2.51.0; review threads + checkout v2.62.0)

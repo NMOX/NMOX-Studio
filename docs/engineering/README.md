@@ -5,9 +5,11 @@ Every document here is current; the v0.x-era papers were removed in
 
 ## The live documents
 
-- **[plan.md](./plan.md)** — where the project stands, the honest gaps,
-  the ranked opportunities, and the house laws and failure patterns.
-  **Read this first when deciding what to do next.**
+- **[plan.md](./plan.md)** — what stands: the newest release and the
+  ledger's counts, what is next, how work is done, the house laws and the
+  failure patterns. **Read this first when deciding what to do next.**
+- **[journal.md](./journal.md)** — what each release taught, newest
+  first, as it was written on the day.
 - **[codebase-guide.md](./codebase-guide.md)** — a beginner's walk
   through the codebase: the five NetBeans RCP ideas everything rides on,
   four traced flows, and where each house law came from. **Read this
@@ -37,8 +39,15 @@ Every document here is current; the v0.x-era papers were removed in
 - **[product-plan-3.14.md](./product-plan-3.14.md)** — the product reading before the
   first time the product is shown to developers: where it stands, who it is for, each
   stage a newcomer passes through, what is not done in rank order, what waits on the owner.
-- **[tech-debt.md](./tech-debt.md)** — the current debt ledger: open
-  items with their deferral reasons, closed items by version.
+- **[architecture-plan-3.24.md](./architecture-plan-3.24.md)** — the work
+  order after 3.23.1: what the architecture needs next (the record,
+  evidence, the pipeline, concentration), as packages with their proofs,
+  their order and a status table. **Take the next package from here.**
+- **[tech-debt.md](./tech-debt.md)** — the debt ledger: what is owed,
+  what was left over, and what stands by decision, each with one status
+  line. **The tables at its top are the short answer.**
+- **[tech-debt-closed.md](./tech-debt-closed.md)** — every finished item
+  of the ledger with its text unchanged, read by number.
 - **[status-history.md](./status-history.md)** — the release-by-release
   status paragraphs and per-version notes that used to sit inside
   `CLAUDE.md`, moved out verbatim when that file outgrew the size at

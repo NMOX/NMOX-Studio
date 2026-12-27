@@ -79,7 +79,7 @@ class LearningCatalogShownTest {
         assertThat(zig.shown().blurb()).isEqualTo("Mémoire manuelle, sans les pièges.");
         // the name is a technology name and carries no key: it must survive
         assertThat(zig.shown().name()).isEqualTo("Zig");
-        // the tutorial slot is open and empty for the built-ins (plan.md
+        // the tutorial slot is open and empty for the built-ins (journal.md
         // names the size of that job); an empty slot reads as English
         assertThat(zig.shown().tutorial()).isEqualTo("# Zig\n");
     }

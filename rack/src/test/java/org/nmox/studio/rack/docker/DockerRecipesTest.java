@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Dockerize recipes (v1.301.0, the fourth drop-in surface, the last
- * seam the plan.md direction named): a JSON file in
+ * seam the plan's extensibility direction named): a JSON file in
  * {@code ~/.nmox/dockerize.d} joins the Dockerize tab beside the
  * detected-toolchain generator. The path law is the SAME public
  * implementation the template drop-ins use, and the writer itself

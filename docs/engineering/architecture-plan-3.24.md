@@ -1,0 +1,811 @@
+# The architecture plan after 3.23.1
+
+Written 2026-12-26, measured at `082951bdc` (the tree of v3.23.1). This is
+a work order. It says what the architecture needs next, in what order, and
+how each piece is proven. It is written so that a session can pick up one
+package and finish it without the conversation that produced it.
+
+**How to use it.** Read "The reading" and "Rules for whoever executes
+this" once. Then take the first package in the status table whose state is
+`todo` and whose dependencies are `done`. Each package is one unit in the
+house sense (CLAUDE.md, Working Method): recon, build with tests, walk,
+one review, docs, one full verify. When a package ends, change its row in
+the status table in the same commit. The table is the only place the state
+of this plan lives.
+
+## The reading
+
+The numbers behind this section are in "Measurements" at the end.
+
+The product has more capability than it has evidence. 246,000 lines of
+main code and 250,000 of tests, twelve modules, 173 law tests, fifteen
+languages, three operating systems, and a release train that shipped
+twelve releases in a week. And still: no tool that npm installs could
+start on Windows in any release before 3.23.1, every lane was green the
+whole time, and nobody has yet opened the Windows build and pressed Run.
+
+That is the pattern the project's own record names most often. A lane or a
+list that was never executed is wrong when first run (seven recorded
+cases). The environment did the product's work (five). A gate's population
+was a hand-kept shape instead of the thing it guards (nine). The answer to
+all three is the same kind of work, and it is not more features.
+
+Four weaknesses, in the order they should be worked:
+
+1. **The record.** The builders of this product are sessions that start
+   with no memory except what is written down. The ledger has 6,174 lines
+   and no status field: 39 items are open, 18 stand by verdict, 10 are
+   closed with a live remainder, and eight statements filed as open are
+   contradicted by the source. `plan.md` has 7,211 lines and its standing
+   sections describe v1.318.0 and call the ledger empty. Every later
+   package reads these files first. Fixing them is cheap and pays on every
+   session after.
+
+2. **Evidence.** The list of things never run is long and specific: the
+   assembled app doing real work on Windows or Linux, Ops Hub against a
+   real docker, OAuth against a real identity provider, half of the table
+   that decides which files above a project are harmless, and most of
+   the 16 language servers classed as only reading. Trust, the first promise in
+   SECURITY.md, rests on three hand-kept tables. The fix is structural: a
+   lane where the assembled app does the work and a program checks the
+   outcome, and tables whose rows say how they are known.
+
+3. **The pipeline.** macOS runners were not supplied for 44% of attempts
+   since 2026-12-24, and the scripts that cope with that live in a
+   temporary folder. `main` has no branch protection. A release job
+   downloads and runs a program with no hash check. NBM signing is
+   optional in the release. The update proof covers one system and one
+   version hop. None of this is hard; all of it matters more once other
+   people's machines depend on a release.
+
+4. **Concentration.** Three studio windows of 3,400 to 5,200 lines each
+   mix Swing, persistence, secrets and background work. They are where the
+   reviews of 3.17 to 3.22 kept finding consent and redaction defects.
+   `rack` is a hub with a seven-package cycle. Seven keyring wrappers
+   repeat one policy six times. This is worked by ratchet first (nothing
+   may get worse), then by one extraction that proves a recipe.
+
+What the architecture does **not** need now is listed under "Held, with
+the condition that reopens each". The feature freeze in
+`product-plan-3.14.md` stands: no new chains, devices, languages, studios,
+IRC features or Block Studio growth until a user asks.
+
+## Status
+
+Sizes: **S** under half a shift, **M** one shift, **L** more than one and
+must be sliced. "Shift" is the house's eight-hour unit of one release.
+
+| Id | Package | Size | Depends on | State |
+|---|---|---|---|---|
+| A1 | Land this plan | S | | done |
+| A2 | The ledger says what is open | M | A1 | done |
+| A3 | `plan.md` becomes the standing plan; stale documents corrected | M | A1 | done |
+| B1 | Journey lane: the assembled app works, asserted, on three systems | L | | todo |
+| B2 | What Windows skips: 469 tests classed | S | | todo |
+| B3 | The update path proven where it can fail | M | | todo |
+| B4 | DB Apply: the review it is owed, and tables without transactions | M | | todo |
+| B5 | Trust tables say how each row is known | L | B1 (slice 1) | todo |
+| B6 | Trust can be seen and taken back | M | | todo |
+| B7 | Live lane: real counterparts on the Linux runner | M | | todo |
+| C1 | The ship scripts survive a missing runner and another machine | S | | todo |
+| C2 | The slow macOS gates and the named flaky tests | M | | todo |
+| C3 | One home for footprint numbers | S | | todo |
+| C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
+| D1 | Structure ratchets | M | | todo |
+| D2 | One secret store | M | D1 | todo |
+| D3 | Workspace files: a contract kit and a corpus | M | | todo |
+| D4 | API Studio's window, split | L | D1 | todo |
+| D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | todo |
+| D6 | Contract Studio's and DB Studio's windows | L each | D4 | todo |
+
+**Order.** A first, alone, as one docs release. Then B1 is the long pole;
+start it at once and run B4, B6 and C1 beside it in their own worktrees
+(they touch dbstudio, rack with ui, and scripts: no overlap). Fold what is
+finished into one release per shift. D1 can go into any release. D4 waits
+for D1. D5 waits until B5 and B6 have stopped changing the trust code.
+
+**What may run in parallel** is whatever touches different modules. Two
+full builds never run at once on one machine
+(`DocsForgeDockerViewGateTest` holds port 23750).
+
+## Rules for whoever executes this
+
+These add to CLAUDE.md and CONTRIBUTING.md; they replace nothing there.
+
+1. **Recon outranks this plan.** Every package below states facts measured
+   by reading on 2026-12-26. Verify the ones you rely on before building.
+   Where the tree disagrees with the plan, the tree is right: correct the
+   package text in the same commit and go on. Two of the three inputs came
+   from agents; the project's record says an agent's finding recorded as
+   fact has cost it seven times.
+2. **A package ends at its proof list.** Not before, and not with more.
+   Findings outside the package go to the ledger.
+3. **No behaviour change in a structure package** (D1, D2, D4, D5, D6). No
+   bundle key renamed, no accessible name changed, no preference key or
+   keychain name moved. If a defect is found on the way, it is fixed in
+   its own commit with its own test.
+4. **The review limit agreed with the owner stands:** one independent
+   review per unit, its probes run again on the fixes, an open serious
+   problem goes to the owner, the rest to the ledger.
+5. **On the owner's Mac:** nothing is downloaded or installed, every probe
+   and Maven run goes under `env -i`, real tools run only under
+   `sandbox-exec` with the network denied, a walk removes its own grants.
+   A GitHub runner is not his Mac: there a workflow may install what it
+   needs.
+6. **What needs the owner's yes** is listed under "Decisions for the
+   owner". Do not act on any of them without it. Do everything that does
+   not depend on the answer.
+7. **Numbers.** The next version number comes from the CHANGELOG head.
+   This plan names no release numbers on purpose.
+
+## A. The record
+
+### A1. Land this plan
+
+Done: this file is in the repository, `docs/engineering/README.md` lists
+it, and the Documentation list in `CLAUDE.md` names it. It ships with A2
+and A3 as one docs release.
+
+The three measurement files this plan was written from are outside the
+repository, in the folder `arch-recon-2026-12-26` beside the notes that
+Claude Code keeps for this project (`ledger.md`, `structure.md`,
+`build.md`). They are inputs, not documents: do not commit them. A "memory
+file" named below is one of those notes. Both are a help and not a need:
+whoever has neither works from the package's own text and measures.
+
+### A2. The ledger says what is open
+
+**Why.** `docs/engineering/tech-debt.md` has no status field. Section
+headings say "Open" over closed items. `LedgerSectionsAreHonestTest`
+checks only that a section headed Open holds one open item. A reader
+cannot count what is owed without reading 6,174 lines, and three rounds of
+correcting entries (v2.153.1, v2.183.0, and the round that wrote that
+test) did not remove the reason they go stale.
+
+**Design.**
+- Every numbered item gets one line directly under its heading:
+  `Status: open`, `Status: standing (reopens when: …)`,
+  `Status: closed vX.Y.Z`, or `Status: closed vX.Y.Z, remainder open: …`.
+  Numbers never change.
+- A table at the top of the file, "Open now", is generated from those
+  lines: number, one-line statement, category. A test regenerates it and
+  fails on drift, the way `DeviceDocsTest` holds `docs/devices.md`.
+- A new `LedgerStatusGateTest` (application): every item has exactly one
+  legal status line; a `closed` item names a version that exists in
+  `CHANGELOG.md`; a `standing` item states its reopen condition.
+- Closed items with no remainder move, verbatim, to
+  `docs/engineering/tech-debt-closed.md` (listed in the index). The open
+  file should end under about 1,500 lines. Before moving anything, find
+  every reference to a ledger number or to the file
+  (`/usr/bin/grep -rn 'ledger [0-9]'`, `gates.md`,
+  `LedgerSectionsAreHonestTest`, `BundleLocalizationsTest`,
+  `ExtensionEquivalents.java`, `packaging/macos/build-dmg.sh`) and keep
+  each one resolvable.
+- `LedgerSectionsAreHonestTest` is replaced by the stronger gate, not kept
+  beside it.
+
+**Input.** `ledger.md` sections 1 and 6 hold a first classification
+(39 open, 18 standing, 10 closed with remainder) and eight stale
+statements in items 140, 146 and 147, each with the source line that
+contradicts it. Check every row against the source before writing its
+status. Items 129 and 135 are ambiguous; 38 and 40 sit under Open but were
+decided; item 5 has its verdict in `plan.md`, not in the ledger. Decide
+each and write the decision into the item.
+
+**Proof.** The gate fails when a status line is removed, when an item is
+given two, and when the generated table is edited by hand (three mutants,
+each watched failing by name). The count of open items in the table equals
+the count of `Status: open` lines.
+
+**As built.** The status line also names a kind and says in one sentence
+what is open, because the table is made from it:
+`Status: open [kind] …`, `Status: standing [kind] … Reopens when: …`, and
+in the closed file `Status: closed vX.Y.Z`. An item that was closed and
+left something has a short entry in the open file and its whole record in
+the closed one, under the same number. Read against the source, 29 items
+are open, 28 stand and 9 left something; the recon had 39, 18 and 10, and
+ten of its open ones had a clear condition. The open file has about 2,600
+lines and not 1,500: the text of an open item is what the next person needs,
+and the tables spare everybody else. The gate's first run found that
+`CHANGELOG.md` had lost the headings of 1.56.0 and 1.57.0 in a merge in
+July; they are back.
+
+### A3. `plan.md` becomes the standing plan; stale documents corrected
+
+**Why.** `plan.md` is 7,211 lines. Lines 4528 to 5068 are the standing
+sections and describe v1.318.0 ("deferred ledger is EMPTY", "19 release
+assets", "80-grammar"). The rest is about seventy dated addenda. A session
+told to "read the plan first" pays for all of it and is misled by the part
+that claims to be the summary.
+
+**Design.**
+- `plan.md` keeps only what stands: where the project is (short, and
+  pointing at the status paragraph in CLAUDE.md for the release), the
+  method, the failure patterns, and "what is next", which is a pointer to
+  this file's status table. Target: under 600 lines.
+- The failure patterns become one numbered list. `ledger.md` section 5 has
+  fifteen with the versions where each recurred; merge them with the list
+  already in `plan.md`, one line each, no duplicates.
+- The addenda move verbatim, newest first, to
+  `docs/engineering/journal.md` (listed in the index). From then on a
+  release's lessons go there.
+- Check what reads `plan.md` before moving text: the ship scripts did not
+  name it on 2026-12-26 (`/usr/bin/grep -n 'plan\.md' scripts/*.sh`), but
+  CLAUDE.md, CONTRIBUTING.md and `docs/engineering/README.md` describe it.
+  Update those descriptions in the same commit.
+- Correct the stale lines listed in `ledger.md` section 6 under "Other
+  documents": `competitive-lens.md` 15, 18, 97; `futures-2031.md` 89, 119,
+  126; `angular-parity.md` 21, 51, 60; `dx-plan-3.5.md` 92 to 100;
+  `release-signing.md` 22, 167; `nbm-signing.md` 18; `l10n-completion.md`
+  18; CLAUDE.md Known Issues 4 ("86 grammars"). Verify each first.
+- `product-plan-3.14.md`: mark which of its six bets shipped (four did)
+  and which did not (package channels, the single feature list).
+
+**Proof.** No gate reads the moved text (full verify green). A reader who
+opens only `plan.md` learns the current release, the open count, and where
+the work order is. Add a small gate if it is cheap:
+`plan.md` stays under a line ceiling, the way CLAUDE.md does.
+
+**As built.** `plan.md` has about 270 lines. `PlanStandsGateTest` holds it
+under 400, refuses anything dated in it, and writes the line that names the
+release and the ledger's counts. The journal began with 181 entries, every line of
+the old addenda is in it, and the ones without a heading were given one.
+The four standing sections were replaced and not moved; they are in the
+history of the file at v3.23.1.
+
+## B. Evidence
+
+### B1. Journey lane: the assembled app works, asserted, on three systems
+
+**Why.** CI boots the assembled app on three systems and photographs it.
+Nothing in CI makes it do work and checks the result. That is how the
+Windows start defect lived through every release: 10,471 tests, none of
+which started a tool npm had installed. Ledger 156 still says no person
+pressed Run on Windows. Ledger 140 says the fifteen templates were proven
+on macOS arm64 only.
+
+**Design.** A journey is a scripted use of the assembled app with an
+outcome a program checks from outside the app where it can.
+
+- **Driver.** An in-process Java agent, built from test sources and never
+  shipped, started with `-J-javaagent:`. The recipe that already worked is
+  in the session memory file `walk-by-java-agent.md` and its neighbours
+  (`walk-aim-by-open-handshake.md`, `walk-without-clicks.md`,
+  `walk-git-editor-env.md`); read them first. Home for the code:
+  `application/src/test/java/org/nmox/studio/application/journey/`,
+  packaged as its own jar with a `Premain-Class`. It posts to the EDT,
+  finds windows and actions the way a person reaches them (action ids
+  from the generated layer, `--open <dir>` to aim), and writes one line
+  per step to a result file.
+- **Runner.** `scripts/journey.sh <name|all> <out>`: throwaway `--userdir`
+  and `--cachedir`, update check off, `DOCKER_HOST=tcp://127.0.0.1:9`,
+  open-on-serve off so no real browser opens, `env -u GIT_EDITOR`, the
+  in-memory trust store or a clean-up of its own grants. It ends with one
+  verdict line in the shape the house trusts:
+  `Journeys run: N, Failures: N`. A missing verdict is a failure.
+- **Outcomes are checked from outside**: an HTTP GET to the served port, a
+  marker file written by the project's own script, the process list
+  before and after, the file's bytes after a format. The agent's own
+  "I pressed it" is never the proof.
+- **Workflow.** `.github/workflows/journey.yml`: manual, `journey/**`
+  branches, nightly. Windows and Ubuntu (under `xvfb`) must pass; macOS is
+  best effort while runners are short. Informational at first. **Promotion
+  rule:** after ten green nights in a row, the slice-1 journeys join
+  `build-and-test` after the boot smoke.
+
+**Slices.**
+1. Harness plus two journeys that need no network anywhere, so they also
+   run on the owner's Mac under the sandbox:
+   - **J1 start.** A fixture project whose `package.json` has
+     `"dev": "node server.js"` and no dependencies. Open it, answer the
+     trust question yes, press Run, see the lane running, GET the page,
+     stop, see the process gone. This is the 3.23.1 defect as a permanent
+     check on all three systems.
+   - **J2 untrusted.** The same folder, trust answered no (and a second
+     time never asked). Every door that could start something is pressed.
+     The process list shows no child of the app that was not there before,
+     and the project's canary script wrote no marker. This is SECURITY.md's
+     first promise measured end to end, including on Windows.
+2. On runners, with real installs: format on save with the project's own
+   Prettier; a TypeScript error shown by the bundled compiler (this one
+   belongs in `installed-boot`, which has the installers); `npm run dev`
+   under the debugger with the count of early stops recorded (ledger 156
+   says 20 of 60 on Windows); a git commit from the IDE; PHP
+   `vendor/bin/phpunit` on Windows (ledger 156, read but not measured); a
+   project opened by a UNC path through the runner's own admin share, if
+   the runner allows it.
+3. Nightly and slow: each of the fifteen templates from wizard to a
+   finished build (ledger 140).
+
+**Traps.** An incremental `mvn package` drops `@Messages` keys; journeys
+run against a clean build. The trust store is the real user store even
+with `-Duser.home`. Hebrew and Arabic locales change where things are;
+journeys run in English and say so. Do not let a journey's own retries
+hide a flake: one attempt, and a failure keeps its screenshots.
+
+**Proof.** Mutants in the product, each watched failing the named journey:
+`ToolLocator.foundIn` returns the extensionless file on Windows (J1 red on
+Windows only); the trust check before a spawn removed at one site (J2
+red). Slice 1 green on Windows and Linux runners, and locally.
+
+### B2. What Windows skips: 469 tests classed
+
+**Why.** The Windows lane skips 469 tests, Linux 133, macOS 128. 115 are
+database tests skipped everywhere. 47 classes carry tests disabled on
+Windows. Some are right (a POSIX permission has no Windows meaning). Some
+are a product path nobody ported, and a skipped test reads as green.
+
+**Design.** A census test in the house style: every
+`@DisabledOnOs`/`@EnabledOnOs` use carries a reason from a closed set
+(`LAW_DOES_NOT_APPLY`, `NOT_PORTED` with a ledger number,
+`NEEDS_TOOL_ABSENT_ON_RUNNER`). The count of `NOT_PORTED` may only fall.
+Then port the cheap ones; ledger the rest under one number.
+
+**Proof.** A new disabled test with no reason fails the census.
+
+### B3. The update path proven where it can fail
+
+**Why.** SECURITY.md's fifth promise is that updates are the release's
+own. The measurements found: the release job ships NBMs unsigned with a
+notice if the keystore secret is missing; `rcedit` is downloaded and run
+in the release job with no hash check; Inno Setup is whatever Chocolatey
+serves; actions are pinned by tag, not commit; the platform's headless
+`--update-all` installed NBMs signed by an unknown certificate without
+asking when measured at v2.43.0, and the gauntlet uses that path; the
+gauntlet covers the Linux portable zip and one hop; the release dry run
+skips Windows.
+
+**Design.**
+- **Negative gauntlet.** A local update centre serves one NBM signed by a
+  different key and one unsigned. The in-app path a person uses must
+  refuse both, and say so. Driven by the B1 agent if B1 exists, otherwise
+  measured by hand first and automated after. Measure the headless path
+  again on RELEASE310 and write the result into `nbm-signing.md`; if it
+  still accepts, state plainly in the docs that it is not a supported way
+  to update, and make sure nothing the product offers a user takes it.
+- **Release job.** A missing NBM keystore secret fails the release.
+  `rcedit` gets a sha256 (the pattern is already in
+  `bundle-typescript.sh`). Inno Setup gets a pinned version. Actions are
+  pinned by commit; Dependabot's `github-actions` group keeps them moving.
+- **Gauntlet.** Add the Windows installer and the macOS app, or write down
+  the measured reason one cannot be done. Add a second starting point: the
+  oldest release whose update centre still works. When the product is
+  first shown to people, that release becomes a permanent starting point.
+- **Dry run** includes Windows.
+
+**Proof.** The negative gauntlet fails when `NmoxTrustedCerts` is emptied
+(mutant). The release dry run fails with the keystore secret withheld (run
+it on a fork or with the step's input blanked; never edit the real
+secrets).
+
+### B4. DB Apply: the review it is owed, and tables without transactions
+
+**Why.** Ledger 149: the last two blocker fixes of 3.16.0 (the cancel hook
+and the open-transaction check) shipped with no review because the owner
+cut the loop to publish. The agreed limit owes that unit exactly one. And
+a newer value can still be lost on MySQL and MariaDB tables whose engine
+has no transactions, and on `FLOAT` columns. This is the one open item
+filed as data loss.
+
+**Design.** One independent review of `JdbcApply` and `JdbcCore`'s cancel
+and transaction paths, with the brief the earlier rounds used
+(`…/scratchpad` is gone; write a fresh brief from ledger 149). Then the
+rule: **Apply needs a transaction. Where the table's engine has none,
+Apply refuses and says why.** Read the engine from
+`information_schema.TABLES`. For `FLOAT`, read ledger 149's own analysis
+first; refuse where equality cannot be decided. Live proof in throwaway
+`nmox-probe-*` containers (the owner's standing yes for database checks;
+see the memory file `docker-start-allowed.md` for its exact limits).
+
+**Proof.** A MyISAM table: Apply refuses, the grid still shows the value,
+nothing was written. Mutant: the engine check removed, the named test
+fails. The reviewer's probes pass on the fixes.
+
+### B5. Trust tables say how each row is known
+
+**Why.** Three tables decide what may run in a folder nobody has trusted:
+the spawn-site ledger (`SpawnSiteTrustLedgerTest`: 11 executor callers, 38
+builder sites in 25 classes, 3 raw sites), the language-server table
+(`ServerTrust.java`: 64 servers, RUNS 45, READS 16, HELD 3) and the
+look-above table of ledger 155. The record says 1 of 44 RUNS mechanisms
+was measured, gopls and clangd are READS by argument, pyright's verdict is
+macOS only, and about half the look-above table was read or believed.
+Ledger 150 says the spawn census is blind to spawns from native code,
+from libraries and at run time.
+
+The error is not symmetric. A row wrongly marked dangerous costs one
+question. A row wrongly marked harmless runs a stranger's code. So the
+rows to measure first are the harmless ones.
+
+**Design.**
+- Each row of the three tables gains an evidence value:
+  `MEASURED(probe, systems)`, `READ(source reference)` or `BELIEVED`.
+- A gate: a row on the harmless side (a READS server, a look-above name
+  said to name no program) that is not `MEASURED` is counted, and the
+  count is a ratchet that may only fall. A new harmless row must arrive
+  measured. On the dangerous side, evidence is recorded but not required.
+- **Probes** live in `scripts/probes/` (the folder exists). A probe is a
+  canary project whose configuration would start a marker program if the
+  tool runs what it reads, in the folder and in each folder above it. Run
+  against the real tool. On the owner's Mac: only tools already present,
+  under the sandbox with the network denied. On runners, in the journey
+  workflow, on Windows and Linux too, tools installed freely.
+- **What cannot be measured moves to the asking side.** That is the
+  house's default of doubt, applied.
+- **A run-time spawn census.** The journey agent (B1) instruments process
+  starts and records each with its stack. The journey fails when a spawn's
+  stack has no ledgered class in it. This derives the population from the
+  running product instead of from source text, and it is the first check
+  that can see a library's or a reflective spawn.
+
+**Slices.** (1) evidence values and the ratchet, with today's knowledge
+written in honestly; (2) probes for the 16 READS servers; (3) the
+look-above rows; (4) the run-time census.
+
+**Proof.** Changing one READS row's evidence to `BELIEVED` fails the
+ratchet. A probe is itself mutation-proven: point it at a tool known to
+run what it reads (the record names two from the 3.23.0 review) and watch
+it say RUNS.
+
+### B6. Trust can be seen and taken back
+
+**Why.** Ledger 155: grants cannot be listed or withdrawn in the app. A
+permission system without a way to see or revoke what was granted is
+incomplete, and the owner's own store holds about 3,440 grants for test
+folders that no longer exist.
+
+**Design.** A "Trusted folders" list in Options (the existing panels are
+in `ui`): each granted folder, Withdraw for one, and "Remove folders that
+no longer exist". Withdrawal has to mean something: what the grant started
+for that folder is stopped (language servers classed RUNS, anything
+armed), the same way a re-aim clears what was armed. The store is
+`java.util.prefs` under the package of
+`rack/…/service/WorkspaceTrust.java`, one entry per grant, keys hashed;
+read that class's own comments before touching it, and never the real
+store from a test (`TestPreferencesGateTest`). New sentences go to all
+fifteen languages by the house's translator method. Every control gets an
+accessible name.
+
+This also lets the owner clear his test grants himself, which closes one
+of his open decisions without anyone else touching his store.
+
+**Proof.** Walk in the assembled app with the in-memory store: grant,
+see it listed, withdraw, see the folder's language server stop and the
+next Run ask again. Mutant: Withdraw removes the row but not the grant.
+
+### B7. Live lane: real counterparts on the Linux runner
+
+**Why.** Several things have only ever met a fake: OAuth 2 and an identity
+provider (ledger 154), Ops Hub deploy and rollback and a docker (ledger
+141), MongoDB and CouchDB in CI (ledger 11), newer database versions
+(ledger 146). A GitHub Linux runner has Docker. None of these needs a
+bill or the owner's machine.
+
+**Design.** `.github/workflows/live.yml`, nightly and manual, Ubuntu,
+informational. Containers on the runner: Keycloak for the two OAuth
+grants; an `sshd` container as the "server" Ops Hub deploys to and rolls
+back on (no cloud API is called: creating a server stays unproven and
+stays labelled so); MySQL 9, MariaDB 12, PostgreSQL 17 and 18, MongoDB,
+CouchDB behind the existing `-Dnmox.*.live` switches (memory file
+`live-db-run-3.13.3.md` has the container recipe). Each finding becomes a
+fix or a ledger line; each "never run" line in the ledger that this lane
+runs is struck.
+
+**Proof.** The lane's verdict lines per engine. One deliberate break per
+counterpart (wrong client secret, wrong ssh key) shows the test can fail.
+
+## C. The pipeline
+
+### C1. The ship scripts survive a missing runner and another machine
+
+**Why.** "The job was not acquired by Runner" hit 15 of the last 40 CI
+runs (23 jobs, all macOS, all since 2026-12-24) and release runs as well.
+`ship-gate.sh` reads it as a failed check. The two scripts that rerun only
+on that exact annotation were written in a temporary folder and are gone
+after a restart. `ship-gate.sh` also changes directory to a hard-coded
+path of the owner's checkout.
+
+**Design.** Fold the retry into `scripts/ship-gate.sh` and
+`scripts/release-run-verdict.sh`: when a job's conclusion is `cancelled`
+and its annotation is exactly that sentence, rerun the failed jobs, at
+most four times, with a growing wait; any other failure stops as today.
+The log says which it was. Replace the hard-coded path with the
+repository root the script finds itself. Scripts keep the house rules:
+every exit code checked, no `set -e` trust, branch asserted before a
+commit or push.
+
+**Proof.** A test double for `gh` (a script on PATH in a temp folder)
+plays three cases: capacity then green; capacity five times; a real
+failure. The gate reruns, gives up, and stops, in that order.
+
+### C2. The slow macOS gates and the named flaky tests
+
+**Why.** On macOS runners three application classes take about 370
+seconds of a 20-minute job: `DocsForgeDockerViewGateTest` 216 s (6 s
+locally), `TerminalCommandGateTest` 81 s, `DocsDockerViewGateTest` 73 s.
+macOS finishes last in 30 of 31 runs, so this is the pipeline's length.
+Separately, 10 of the last 40 runs had real test failures; two passed on a
+rerun of the same commit. The tests named in those logs include
+`StuckConnectionWindowTest`, `RackAtRestNoticeTest`, `SignInReviewTest`,
+`RealJsDebugIntegrationTest` (twice), `SpokenRefusalTest`. The house law
+is that a flake is a real race until shown otherwise.
+
+**Design.** For the slow three: find the wait (the memory file
+`flaky-tests-3.23.1.md` records that a connect to a closed port hangs on
+macOS runners where it refuses elsewhere; start there). No check is
+dropped or weakened to save time. For the flaky ones: each gets a root
+cause and a fix, or a ledger line that says what was tried. Do not add
+retries.
+
+**Proof.** macOS job median under 16 minutes over ten runs. Each fixed
+flake: the race made deterministic in a test first, then fixed.
+
+### C3. One home for footprint numbers
+
+**Why.** `docs/faq.md` says the first window takes about 6 seconds.
+CLAUDE.md says 1.4 to 2.7. Both were true of different versions and
+conditions. The 519-jar count is from v1.38.0.
+
+**Design.** `scripts/measure-footprint.sh`: time to first window from the
+startup log's phases (memory file `startup-measurement-method.md`), idle
+memory, installed size, jar count. Run it in `installed-boot` on three
+systems after each release and append the row to a file on the existing
+`metrics` branch. The docs quote that file's latest row and say which
+system. No gate yet: a trend first, a ceiling when there are ten rows.
+
+**Proof.** The two documents agree and cite the same row.
+
+### C4. Dependency age is a table, and three refreshes are scheduled
+
+**Why.** Dependabot covers Maven and actions. It is told to ignore the
+NetBeans platform (RELEASE310, pinned 2026-08-23), JavaFX (26.0.2) and
+slf4j, each for a stated reason. Outside its sight: js-debug 1.140.1, the
+bundled TypeScript 7.1.2, the JavaFX jmods, the core TextMate grammars
+(from VS Code 1.95.0), eight classic JavaScript libraries, the Azure
+signing client. The record's lesson from 3.13: the age is in what no bot
+reads.
+
+**Design.** A generated `docs/engineering/dependencies.md`: every pinned
+thing, its version, where the pin lives, the gate that holds it, when it
+last moved. A test builds it from the poms and the NOTICE files and fails
+on drift. Then three refresh units, each its own package when scheduled,
+each with a dossier in the style of `release310-dossier.md`:
+1. The platform: is there a release after RELEASE310, and what does it
+   change under the ten classes that reach into platform or JDK internals
+   by reflection (listed in `structure.md` section 3)?
+2. The grammars from a current VS Code tag, through the three grammar
+   gates and the engine differences in the memory file
+   `grammar-engine-3.5.4.md`.
+3. js-debug, with Node 20 and 21 measured this time (ledger 26's
+   remainder).
+
+Also small: the JUnit version is repeated as a literal in three poms; the
+root pom's comment says eight copies of org.json and there are nine.
+
+## D. Structure
+
+### D1. Structure ratchets
+
+**Why.** 33 main classes exceed 1,000 lines. `rack` has seven packages in
+one dependency cycle. Tests call `Thread.sleep` 220 times, 101 of them in
+`rack`. Two classes name other modules' classes and actions as strings
+that no compiler checks (`ExtensionDoors`, 8 names;
+`VsCodeCommandSearchProvider`, 13 ids). None of this is an emergency. All
+of it gets worse by default.
+
+**Design.** One gate class in `application`, populations derived from the
+tree:
+- **Class size.** A checked-in list of every main class over 1,000 lines
+  with its ceiling. A listed class may not pass its ceiling; a class not
+  listed may not pass 1,000. Lowering a ceiling is a one-line edit.
+  Raising one is possible and visible: the line carries a reason, and the
+  failure message says so. A security fix is never blocked by this gate;
+  it raises the number and says why.
+- **Package cycles.** Computed from imports. The recorded cycles
+  (`structure.md` section 3) may not gain a package; no new cycle may
+  appear.
+- **`Thread.sleep` in tests.** Per-module counts that may only fall.
+- **Names as strings.** Each class name and action id in the two classes
+  above (and `LaunchFailure`, `DocsShots`) resolves in the assembled app.
+  This is a packaged-app gate.
+- **Dead code.** `rack/…/projectstudio/FileOps.java` is used only by its
+  own test: remove both.
+
+**Proof.** One mutant per ratchet: a line added to
+`ApiClientTopComponent`, an import that closes a new cycle, a new sleep, a
+misspelled class name in `ExtensionDoors`.
+
+### D2. One secret store
+
+**Why.** Seven classes wrap the platform keyring (1,569 lines). Six carry
+their own copy of the same two decisions: what to do when the keyring is
+unavailable, and how to say so once. Ledger 150 records that leftover
+keychain values are never cleaned and that the first attempt to clean them
+"lost a value three ways". One policy written six times is six chances to
+differ.
+
+**Design.** `core` gets a small `SecretStore`: read, save, delete, with
+the one policy (keyring unavailable: say it once, never fall back to
+disk; never on the EDT). The seven wrappers stay as the owners of their
+key names and become thin. **Step one, before any code moves:** a test
+that pins every key name each wrapper produces today, as literal strings.
+A changed key name is a user's secret silently gone. The leftover rule is
+written once: deleting an item deletes its secret; a sweep may list
+orphans and removes one only when a person asks. `KvasirKeys` keeps its
+environment fallback as its own concern. Tests never touch the real
+keychain.
+
+**Proof.** The key-name test fails when one prefix changes. Each
+wrapper's existing tests pass unchanged. SpotBugs clean.
+
+### D3. Workspace files: a contract kit and a corpus
+
+**Why.** Seven classes read and write the files a project keeps
+(`.nmoxapi.json`, `.nmoxdb.json`, `.nmoxweb3.json`, `.nmoxinfra.json`, the
+rack's patches and others; 3,127 lines). Each already stamps a version,
+and at least API Studio and DB Studio open a newer version read-only.
+They share helpers but no test says all seven keep the same laws. These
+files are checked in and shared between people on different versions.
+Once there are users, a format is forever.
+
+**Design.**
+- **A contract kit**: one abstract test class each IO's test extends
+  (a shared base class in main code would run into the per-module copies
+  of org.json; a shared test does not). The laws: a bounded read; a
+  corrupt file goes to `.bak` and the refusal speaks; the write is atomic
+  and never clobbers; a newer version is opened read-only and never saved
+  over; no secret appears in the bytes written, given a workspace with
+  every secret-bearing field filled; CRLF and a byte-order mark are
+  tolerated. Recon first: list which law each of the seven already tests.
+  The gaps are the findings.
+- **A corpus**: one rich file per format as the released product writes
+  it, frozen under `application/src/test/resources/compat/<version>/`. A
+  gate loads every file of every folder in the current build and checks
+  nothing was lost. Start with the current release; add a folder whenever
+  a format's version moves. Include the drop-in formats (devices,
+  templates, doctor).
+- **One page**, `docs/engineering/compatibility.md`: everything a user
+  keeps (project files, drop-ins, preferences, keychain names, the eleven
+  module names in the update catalogue, command-line flags, Agent Port
+  tool names, the Device SPI) and the rule for changing each.
+
+**Proof.** Removing a field's reader fails the corpus gate. Each of the
+seven passes the kit, or its failure is fixed in this package.
+
+### D4. API Studio's window, split
+
+**Why.** `ApiClientTopComponent` is 5,181 lines, 212 methods and 11 nested
+types: the window, the workspace file, import and export, secrets, the
+send path and the AI glue in one class. API Studio is also where 3.17 to
+3.22 added the most (runner, cookies, OAuth) and where reviews found the
+most. The module has 987 tests, which is what makes this safe to do now.
+
+**Design.** A strangler, not a rewrite.
+1. Recon: every method, grouped by concern; every test that reaches into
+   the window by name.
+2. Extract by least Swing first, one extraction per commit, the module's
+   whole suite after each: the workspace session (load, save, heal, the
+   newer-version state); import and export; the send path, behind a small
+   `Questions` interface the window implements, so that what a person is
+   asked stays testable without a window; the AI glue.
+3. Targets: the window at or under 2,000 lines; nothing extracted over
+   800; the D1 ceilings lowered in the same commits.
+
+**The risk is consent.** The record's pattern: a question is for what was
+shown. The review brief for this package is exactly that: after the
+split, is any question asked with different text, from a different
+thread, or before the value it covers was final?
+
+**Proof.** No test changed except by a moved import. The module suite and
+the application gates green after every commit. The docs forge's API
+Studio pictures identical before and after. A walk: send, run a
+collection, import a file, the OAuth dialog.
+
+### D5. DB Studio leaves `rack`; the trust rule's move, designed
+
+**Why.** `dbstudio` depends on all of `rack` for one class,
+`rack.docker.DockerClient` (five references). `rack.service` takes 136
+references from sibling modules, and the trust rule
+(`WorkspaceTrust`, 1,437 lines: the rule, the store, path identity and
+the texts) lives there, reached by `core` and `web3` through a lookup that
+is null when `rack` is absent.
+
+**Design, part one (build).** `DockerClient` moves to `core`. `dbstudio`
+drops its dependency on `rack` and leaves its friend list. The filtered
+Docker view the docs forge uses must move with it and still hold
+(`DocsForgeDockerViewGateTest`): the owner's containers never appear in a
+picture.
+
+**Design, part two (write, do not build yet).** A design note in this
+file for moving the trust rule and store into `core`, leaving the dialogs
+in `rack`. The known trap: the store is
+`Preferences.userNodeForPackage(WorkspaceTrust.class)`, so the node's path
+is the class's package. Moving the class moves the node and forgets every
+grant with no error. The node path must first become a literal pinned by
+a test. Build this only when B5 and B6 are done.
+
+**Proof.** `dbstudio` compiles and its 959 tests pass with no `rack` on
+its classpath. The boundary table in D1's gate shows it.
+
+### D6. Contract Studio's and DB Studio's windows
+
+`Web3StudioTopComponent` (3,689 lines) and `DbStudioTopComponent` (3,405),
+by D4's recipe, one package each, only after D4 has shown the recipe
+holds. `Web3StudioTopComponent` also starts processes and makes trust
+decisions; its review brief adds the spawn laws.
+
+## Held, with the condition that reopens each
+
+These were considered and are deliberately not in the plan. Most carry a
+verdict in the ledger already; the plan agrees with it.
+
+| Not now | Why | Reopens when |
+|---|---|---|
+| One lexer pipeline for JavaScript and the rest | The custom path is 2,994 lines and regex-aware; outline and LSP are already shared | A fixture comparison across a corpus shows TextMate is equal |
+| One JSON library copy | Nine module copies exist because a shared one breaks across classloaders | The classloader limit goes |
+| Renaming or merging modules (`project` is six classes) | Module names are in the update catalogue users' copies read | Never without an update-path design |
+| Own LSP client | The platform's lacks `registerCapability` and binds per project and MIME; two proxies cover today's needs | A third proxy is needed, or a user needs Tailwind's server |
+| Native launcher (ledgers 118, 138) | Replaces a notarised, proven start path | Finder hand-over is asked for, or the Windows launcher defect is seen again |
+| Process groups and Job Objects (ledgers 125, 38, 40) | A native wrapper per system; the last attempt killed a browser | An orphan is reported |
+| Splitting `RackDevice` and breaking the rack cycle | 53 devices ride on it; the ratchet holds it | After D4 and D6, if the recipe held |
+| Parallel Maven in CI | Tests write real preferences and hold fixed ports | Those two are removed first |
+| Remote development, always-on completion, Agent Port execution | Features; the freeze stands | A user asks, and the owner decides |
+| Creating a real cloud server | Bills the owner | The owner says yes; until then the docs say create is unproven |
+
+## Decisions for the owner
+
+None of these blocks the packages above. Each changes what is true of the
+product on other people's machines.
+
+1. **Windows code signing.** Still the largest gap before showing the
+   product: an unsigned installer meets SmartScreen, and winget and Scoop
+   wait on it. Deferred at 3.5.12, ranked second in the product plan.
+2. **Branch protection on `main`.** Today only a script on one machine
+   enforces the checks. A repository setting; needs a yes. Best turned on
+   after C1, with the macOS job not required while runners are short.
+3. **The macOS lane when GitHub has no runner.** The full verify already
+   runs on a Mac before every push. Should a recorded local verdict for
+   the identical tree count when GitHub cannot supply a runner after four
+   tries? This would weaken a rule; it is the owner's to decide.
+4. **Private vulnerability reporting.** SECURITY.md names it; it was
+   recorded as off on 2026-12-23.
+5. **About 25 pictures** that show a home path, a LAN address or an email
+   address.
+6. **Intel Mac and Linux arm64** builds, and the package channels of the
+   product plan's third bet.
+7. **The Apple Developer ID is one person's.** A lapsed agreement held
+   3.13.0 for six days. Worth knowing; nothing to do unless that changes.
+8. The launch date, the positioning line and the sentence on how the
+   product is built stay where `product-plan-3.14.md` left them.
+
+## Measurements
+
+Taken by reading on 2026-12-26 at `082951bdc`. Nothing was built or run
+for them except read-only `gh` calls. Line counts are physical lines.
+
+| What | Value |
+|---|---|
+| Main code | 1,202 files, 246,159 lines |
+| Test code | 1,457 files, 249,894 lines; 1,410 test classes |
+| Largest modules, main lines | rack 70,480; editor 51,340; ui 32,429; apiclient 21,403; dbstudio 18,599 |
+| Main classes over 1,000 lines | 33 (over 500: 99) |
+| Largest classes | `ApiClientTopComponent` 5,181; `Web3StudioTopComponent` 3,689; `DbStudioTopComponent` 3,405; `JdbcCore` 2,402; `IrcTopComponent` 2,372 |
+| Law tests (gate, ledger, census, contract) | 173, of which 93 in `application` |
+| Tests run in CI | 10,471; skipped: Windows 469, Linux 133, macOS 128 |
+| `Thread.sleep` in tests | 220 (rack 101) |
+| Process starts | 4 `new ProcessBuilder` sites in 3 files; everything else through `ProcessSupport` |
+| HTTP clients built outside `HttpClientFactory` | 0 |
+| Keyring wrappers | 7 classes, 1,569 lines |
+| Workspace IO classes | 7 classes, 3,127 lines |
+| References into `rack` from siblings | ui 108, editor 82, tools 43, project 12, dbstudio 5 |
+| Ledger | 39 open, 18 standing by verdict, 10 closed with a live remainder |
+| Localisation | about 4,295 English keys, 14 other languages, 88,269 translated lines, 378 translated documents |
+| CI wall time, clean runs | median 22.4 min; macOS 20.3, Windows 13.8, Linux 12.1 |
+| CI runs losing a macOS runner | 15 of the last 40; 23 of 52 macOS attempts since 2026-12-24 |
+| CI runs with a real test failure | 10 of the last 40; 2 passed on rerun |
+| Release wall time | median 43 min, of which the two notary submissions about 38 |
+| Release | 21 assets, 11 NBMs; installers 216 to 307 MB |
+
+What was not measured: a full local build time, coverage beyond the
+configured floors, whether newer upstream versions exist, and anything
+that needs the app running.

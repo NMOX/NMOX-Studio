@@ -79,7 +79,7 @@ public final class LearningCatalog {
      * sentence a learner reads to choose, and is translated. The
      * {@code tutorial} is a document: the slot exists so a translation CAN
      * live here, for a drop-in author as much as for us, and the built-ins
-     * ship it empty with the size of that job written down in plan.md rather
+     * ship it empty with the size of that job written down in journal.md rather
      * than faked.
      */
     public record Translated(String name, String blurb, String tutorial) {

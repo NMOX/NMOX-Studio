@@ -19,10 +19,10 @@ Authenticode-signs on Windows the moment the secrets exist — no code
 change, no PR, no edit to this repository beyond adding secrets and (for
 macOS) the cask cleanup named at the bottom.
 
-**None of it has ever run.** There are no accounts, so both lanes are
-written from Apple's and Microsoft's documentation, reviewed, and gated so
-they cannot execute by accident. The first release carrying the secrets is
-their first real test. [What can and cannot be verified](#what-is-unproven)
+**The Windows lane has never run.** There is no account, so it is
+written from Microsoft's documentation, reviewed, and gated so it cannot
+execute by accident. The first release carrying its secrets is its first
+real test. [What can and cannot be verified](#what-is-unproven)
 is spelled out below — read that before you set the secrets.
 
 Sibling document: [nbm-signing.md](./nbm-signing.md) — the update-center
@@ -162,12 +162,14 @@ warning for users**; it only demonstrates that the lane signs.
 
 ## What is unproven
 
-Written and reviewed, never executed. Specifically:
+Written before the macOS lane first ran, and kept for the Windows half,
+which is written and reviewed and has never been executed. What the macOS
+half really took is at the bottom. Specifically:
 
-- **No signature has been produced**, on either platform. The gate
+- **No Windows signature has been produced.** The gate
   (`ReleaseSigningLanesGateTest`) proves the steps exist, that each is
   gated on its secret, and that the unsigned path is byte-identical — it
-  cannot prove that Apple accepts the bundle or that signtool accepts the
+  cannot prove that signtool accepts the
   dlib.
 - **The workflow parses** (checked with a YAML parse; `actionlint` was not
   available on the machine that wrote this) and every packaging shell
