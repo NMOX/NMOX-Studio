@@ -24853,6 +24853,7 @@ Plugin ecosystem groundwork plus two bounded security/UX fixes.
   matches.
 
 
+## [1.57.0] — 2026-07-12
 
 The threading tail. The last gap in the "never freezes" promise, closed
 with its own focused release and live verification — plus the small EDT
@@ -24883,6 +24884,7 @@ touches and CI flake the v1.56.0 review deferred.
   js-debug node process dies is waited out, not fatal.
 
 
+## [1.56.0] — 2026-07-12
 
 The third senior review. Five read-only lenses over everything shipped
 since the v1.39.0 idiom pass (sixteen releases: the git chip, the a11y

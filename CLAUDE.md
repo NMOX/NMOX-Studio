@@ -335,12 +335,12 @@ All 15 project templates (React/Vue/Svelte/Solid via Vite, Angular, vanilla, PHP
 
 ## Known Issues and Technical Debt
 
-See `docs/engineering/tech-debt.md` for the CURRENT ledger. Key items:
+See the tables at the top of `docs/engineering/tech-debt.md` for what is open. Key items:
 
 1. **Built-in templates live in code** (ProjectTemplates.java) - deliberate since v1.293.0: their pins carry gate-enforced version ceilings. User templates ARE data-driven now: ~/.nmox/templates.d drop-ins join the wizard (see docs/project-templates.md)
 2. **Startup** - window in 1.4-2.7s with ZERO processes spawned at boot (measured v1.38.0, JFR-verified; the module system scanning ~519 cluster jars is ~90% of it - the deliberate feature-set price)
 3. **JS/TS use a custom lexer pipeline** while the other languages ride TextMate+CSL; two code paths to maintain
-4. ~~.sass shares the SCSS grammar~~ - CLOSED v2.20.0: indented Sass has its own mime + the canonical indented grammar (86 grammars)
+4. ~~.sass shares the SCSS grammar~~ - CLOSED v2.20.0: indented Sass has its own mime + the canonical indented grammar
 
 ## Version History
 
@@ -353,7 +353,7 @@ The per-version history moved to `docs/engineering/status-history.md` (it had gr
 - `docs/user-guide.md` - The user manual: install → first launch → projects → rack → studios → wizards → safety nets. Part of the docs truth pass — keep it accurate every ship
 - `docs/making-a-smart-contract.md` - Worked tutorial: a real escrow contract built the Contract Studio way (code, tests, gas gate, live ANVIL loop) — all output real
 - `docs/devices.md` - The 53-device reference (GENERATED from DeviceType by DeviceDocsTest; CI fails on drift)
-- `docs/engineering/tech-debt.md` - The CURRENT debt ledger: open items with deferral reasons, closed items by version
+- `docs/engineering/tech-debt.md` - The debt ledger: one status line per item, and generated tables of what is open at the top. Finished items are in `tech-debt-closed.md`, by number
 - `docs/engineering/codebase-guide.md` - A beginner's guide to the codebase: the five RCP ideas everything rides on, four traced flows (boot / open-a-file / press-GO / send-a-request) with real file links, and the house laws with their origins — start here before reading code
 - `docs/engineering/plan.md` - The CURRENT plan: where the project stands, honest gaps, ranked opportunities, the working method + house laws + failure patterns — read this first when deciding what to do next
 - `CONTRIBUTING.md` - Contribution guidelines, and **The inner loop**: the build/test/boot commands and their traps

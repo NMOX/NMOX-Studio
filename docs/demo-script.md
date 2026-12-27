@@ -62,7 +62,7 @@ Do all of this before the audience is watching. Two minutes, once.
 ## The demo project
 
 **File ▸ New Project…** (⇧⌘N) ▸ **Angular (standalone)**, accept the
-defaults. The wizard scaffolds an Angular 21 workspace into `~/NMOX` —
+defaults. The wizard scaffolds an Angular 22 workspace into `~/NMOX` —
 zoneless, signals, the new control flow, the `start` script `ng serve`
 — runs the install for you, and the project opens pre-trusted: you just
 created it, so no trust prompt stands between you and the first ▶.

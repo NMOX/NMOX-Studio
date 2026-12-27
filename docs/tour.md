@@ -102,7 +102,7 @@ processes.
 ### Angular, first-class
 `ANGULAR (STANDALONE) TEMPLATE · LANGUAGE SERVICE · ⌘B IN TEMPLATES · HALO`
 
-The framework bet. The New Project wizard scaffolds an Angular 21
+The framework bet. The New Project wizard scaffolds an Angular 22
 workspace that is proven to install and run before it ships; the ▶
 runs `ng serve`, the printed address lights the ⇄ chip, and the in-app
 Browser opens on the page at the loopback the CLI actually bound.

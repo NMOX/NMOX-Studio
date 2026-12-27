@@ -41,8 +41,11 @@ Every document here is current; the v0.x-era papers were removed in
   order after 3.23.1: what the architecture needs next (the record,
   evidence, the pipeline, concentration), as packages with their proofs,
   their order and a status table. **Take the next package from here.**
-- **[tech-debt.md](./tech-debt.md)** — the current debt ledger: open
-  items with their deferral reasons, closed items by version.
+- **[tech-debt.md](./tech-debt.md)** — the debt ledger: what is owed,
+  what was left over, and what stands by decision, each with one status
+  line. **The tables at its top are the short answer.**
+- **[tech-debt-closed.md](./tech-debt-closed.md)** — every finished item
+  of the ledger with its text unchanged, read by number.
 - **[status-history.md](./status-history.md)** — the release-by-release
   status paragraphs and per-version notes that used to sit inside
   `CLAUDE.md`, moved out verbatim when that file outgrew the size at
