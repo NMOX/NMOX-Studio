@@ -81,7 +81,9 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | A2 | The ledger says what is open | M | A1 | done |
 | A3 | `plan.md` becomes the standing plan; stale documents corrected | M | A1 | done |
 | B1 | Journey lane, slice 1: the assembled app works, asserted, on three systems | L | | done |
-| B1b | Journey lane, slices 2 and 3, and the promotion into `build-and-test` | L | B1 | todo |
+| B1b | Journey lane, slice 2: real installs, the debugger, a commit, the installed compiler | M | B1 | done |
+| B1c | Journey lane, slice 3: the fifteen templates | M | B1b | todo |
+| B1d | The promotion into `build-and-test` | S | B1, ten green nights | todo |
 | B2 | What Windows skips: 469 tests classed | S | | todo |
 | B3 | The update path proven where it can fail | M | | todo |
 | B4 | DB Apply: the review it is owed, and tables without transactions | M | | todo |
@@ -310,7 +312,18 @@ and each language server that may not start, so that a machine without the
 tool proves as much as one with it. Four devices never get to ask in this
 clone and are named with the reason: SOLDER, DYNAMO, HELM and KVASIR.
 
-**Slices.** Slice 1 is B1 and is done; slices 2 and 3 are B1b.
+**Slice 2, as built (3.23.4, 2026-12-27).** Three sets. `all` needs no
+network and has two more journeys, `debugged` and `committed`; `installs`
+has `formatted` and `tested-php` and runs on Windows and Linux; two are made
+by name, `network-folder` on Windows and `mistyped` in Installed boot, on
+the installed app and its own runtime. PHP on Windows was measured red
+first and is fixed; so was a yes to a project on a network folder, which
+the plan did not know about. npm in such a folder still fails, by Windows'
+own rule, and stays in ledger 156. The debugger's early stop has not been
+seen in the app so far; the count is in each night's `debugged/steps.txt`.
+
+**Slices.** Slice 1 is B1 and slice 2 is B1b, both done. Slice 3 is B1c.
+The promotion waits for ten green nights and is B1d.
 1. Harness plus two journeys that need no network anywhere, so they also
    run on the owner's Mac under the sandbox:
    - **J1 start.** A fixture project whose `package.json` has

@@ -107,14 +107,17 @@ code. If a fix "does nothing" in the running app, check this first.
 
 **See the app do its work.** The journeys open a project, answer the
 trust question, press Run and check the page and the processes from
-outside; two more press every door on a stranger's clone. They need a build
-made from the root and no network, and take four minutes:
+outside; others debug a script, commit a change, and press every door on a
+stranger's clone. They need a build made from the root and no network, and
+take about five minutes:
 
 ```bash
 scripts/journey.sh all journey-out
 ```
 
-The last line is the verdict, `Journeys run: N, Failures: N`. A new place
+The last line is the verdict, `Journeys run: N, Failures: N`. `installs` in
+place of `all` makes the journeys that fetch real tools from npm and
+Packagist first; the runners do that each night. A new place
 that starts a process needs a door in `Journeys.DOORS`, or a written reason
 why it has none; `JourneyGateTest` asks for it. To write a journey, start
 `scripts/journey.sh talk <out>` and speak to the app line by line. The

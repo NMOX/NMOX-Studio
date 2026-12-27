@@ -20,6 +20,26 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-27: v3.23.4
+
+The second slice of the journeys: real installs, a debugger, a commit, a
+network folder, the installed compiler.
+
+1. Measure the defect before mending it. PHP on Windows stood in the ledger
+   as "read, not measured". The journey was pushed without the fix, failed
+   for that reason, and passed with it. The red run is the proof the test
+   is worth having.
+2. The unknown defect sat in front of the known one. The network folder was
+   expected to fail inside cmd.exe; it never got that far, because the walk
+   up the folders asked `File` for a parent and Java's `File` believes in
+   one above the share. An exception on a background thread is a silent
+   refusal.
+3. A journey about a limit asserts the limit. "npm works there" would be red
+   every night, and a step allowed to fail is read by nobody. The gate from
+   the first slice refused the soft step before a person had to.
+4. A debugger's actions listen to where the keyboard is. A window behind
+   others never has it, so the agent hands the focus over inside the app.
+
 ## 2026-12-27: v3.23.3
 
 The first package of evidence: the assembled app does work, and a program

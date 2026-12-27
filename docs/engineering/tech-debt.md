@@ -53,7 +53,7 @@ code again is a decision; one you only remember making is a guess.
 | 123 | correctness | The platform's status line can drop a message. The defect is upstream's and has not been filed. |
 | 120 | correctness | Three small suspicions from the 3.1.0 review, none proven. |
 | 158 | cross-platform | On Windows, and on a Linux machine without `lsof`, SONAR says "0 PORTS LISTENING" and "DEV BAND QUIET". It has not looked. |
-| 156 | cross-platform | On Windows a tool does not see a project on a network share, PHP's lanes name Composer's Unix scripts, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
+| 156 | cross-platform | On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
 | 138 | cross-platform | On Windows a launcher that cannot open its conf runs any Java it finds and loses every option. The defect is the platform's; the cure may have to be a launcher of our own. |
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
@@ -160,7 +160,7 @@ and was not looked at.
 ## Added by 3.23.1 (2026-12-25)
 
 ### 156. What starting a tool on Windows does not do
-Status: open [cross-platform] On Windows a tool does not see a project on a network share, PHP's lanes name Composer's Unix scripts, and a debugged `npm run dev` can stop once too early. No person has pressed Run there.
+Status: open [cross-platform] On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there.
 
 Measured on GitHub's `windows-latest` with its own Node, before and after:
 `npm` resolved to the Unix script beside `npm.cmd` and ended in
@@ -177,6 +177,13 @@ was given on Java 21 and 25, and its inputs are kept in
 - **A project on a network folder** (`\\server\share`): cmd.exe cannot
   start there. It says so and runs in the Windows folder instead (measured),
   so an npm tool does not see the project. A `.exe` is not affected.
+  Measured in the assembled app for 3.23.4, by the network name of the
+  runner's own disk: the Output window has cmd.exe's sentence and npm's,
+  which looks for `C:\Windows\package.json`. A yes to such a project used
+  to end in an exception nobody saw; that is fixed. Making npm work there
+  needs a drive letter for the time of the run (`pushd` makes one) or a
+  refusal that says so first. The `network-folder` journey holds what is
+  true now.
 - **A line break in an argument** ends the command line for cmd.exe, which
   drops the rest and runs none of it (measured). Nothing here sends one on
   purpose.
@@ -185,11 +192,11 @@ was given on Java 21 and 25, and its inputs are kept in
   (measured with the shim's text). The shim is npm's to fix.
 - **A program under a folder named `%NAME%`**, where that variable is set,
   is not found (measured).
-- **A tool named by a relative path** is not looked for in the project, so
-  PHP's `./vendor/bin/phpunit` (TEST, PREFLIGHT, the project's Test),
-  `vendor/bin/pint` and `vendor/bin/phpstan` name Composer's Unix script on
-  Windows, where `phpunit.bat` lies beside it. Read, not measured. Run
-  Focused Test names the file in full and takes the `.bat`.
+- **A tool named by a relative path**: fixed in 3.23.4. PHP's
+  `./vendor/bin/phpunit`, `vendor/bin/pint` and `vendor/bin/phpstan` were
+  reported as not found on Windows (measured with PHPUnit in the assembled
+  app). `BatchCommand.ofFolder` looks in the folder the tool starts in; the
+  `tested-php` journey holds it.
 - **A batch file that hands its arguments on with `CALL`** has them read
   once more: `%NAME%` is expanded there and `^` is doubled. Elixir's
   `mix.bat` is believed to be one; not measured.

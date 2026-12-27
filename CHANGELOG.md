@@ -4,6 +4,36 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.23.4] - 2026-12-27
+
+**PHP's own tools start on Windows, and more of the app is used every
+night.**
+
+### Fixed
+
+- **On Windows, a PHP project's own tools start.** Test, Preflight, Format
+  and Type Check name what Composer installed by its place in the project,
+  `./vendor/bin/phpunit`. Windows did not look there, and what lies there
+  under that name is a Unix script with a `.bat` beside it. So the IDE said
+  the tool was not found while it was there.
+- **On Windows, a yes to a project on a network folder is heard.** Trusting
+  a project under `\\server\share` and pressing Run did nothing and said
+  nothing. The tool starts now. One from npm still does not see the project,
+  because Windows' own command shell cannot work in such a folder; the
+  Output window says so.
+
+### Added
+
+- **Six more journeys** use the assembled app and are checked from outside.
+  Every night on Windows, Linux and macOS: `npm run dev` is started under
+  the debugger ten times, waits at a breakpoint each time and finishes; a
+  change is committed from the rack, and git is asked what is in it. On
+  Windows and Linux, with real installs: a file is formatted on save by the
+  project's own Prettier, and a PHP project is tested by its own PHPUnit. On
+  Windows, a project is run from a network folder. After each release, the
+  installed app marks a mistake in a TypeScript file with the compiler its
+  installer brought.
+
 ## [3.23.3] - 2026-12-27
 
 **The app is used, on three systems, and somebody else checks.** Until now
@@ -28031,6 +28061,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.23.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.3...v3.23.4
 [3.23.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.2...v3.23.3
 [3.23.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.1...v3.23.2
 [3.23.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.0...v3.23.1
