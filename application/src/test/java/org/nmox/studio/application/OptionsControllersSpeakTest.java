@@ -130,7 +130,12 @@ class OptionsControllersSpeakTest {
                     + "KvasirLocalPanelTest"),
             new NotASetting("RackOptionsPanelController.java", "Model server check",
                     "a line the panel writes and the person only reads: the refusal for the address as "
-                    + "typed, or the answer to Test Connection. There is nothing in it to change"));
+                    + "typed, or the answer to Test Connection. There is nothing in it to change"),
+            new NotASetting("TrustedFoldersOptionsPanelController.java", "Withdraw Trust",
+                    "a command on the picked rows of the list: the list is the setting, and that it tells the "
+                    + "dialog is held by TrustedFoldersOptionsPanelControllerTest. Never pressed here"),
+            new NotASetting("TrustedFoldersOptionsPanelController.java", "Remove Folders That No Longer Exist",
+                    "the same command for the rows whose folder is gone, held by the same test"));
 
     private static NotASetting ledgered(String controller, java.awt.Component c) {
         for (NotASetting row : NOT_SETTINGS) {
@@ -248,7 +253,7 @@ class OptionsControllersSpeakTest {
                     || c instanceof javax.swing.AbstractButton
                     || c instanceof javax.swing.text.JTextComponent) {
                 found.add(c);
-            } else if (c instanceof java.awt.Container child) {
+            } else if (c instanceof java.awt.Container child && !(c instanceof javax.swing.JScrollBar)) {
                 controls(child, found);
             }
         }

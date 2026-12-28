@@ -65,7 +65,7 @@ public final class CheckMyWorkAction implements ActionListener {
     private static Checkpoints.Runner.Run runTool(File dir, List<String> argv) {
         ProcessSupport.BoundedResult r;
         try {
-            r = ProcessSupport.runBounded(argv, dir, Duration.ofSeconds(120));
+            r = ProcessSupport.runTrusted(argv, dir, Duration.ofSeconds(120));
         } catch (Exception ex) {
             return new Checkpoints.Runner.Run(-1, String.valueOf(ex.getMessage()));
         }

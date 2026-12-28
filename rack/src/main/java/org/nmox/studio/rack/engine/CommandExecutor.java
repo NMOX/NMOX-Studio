@@ -170,7 +170,7 @@ public final class CommandExecutor {
             // the trusted project's own .env and the rack's variables, and a
             // project that sets a GIT_ variable for its own tools means it
             pb.environment().putAll(env);
-            process = pb.start();
+            process = org.nmox.studio.core.process.StartedIn.start(dir, pb);
             // the JVM-exit reaper tracks every spawn until the OS reports
             // it gone; onExit rides the JDK's process-reaper thread, so
             // the set shrinks even for lanes that never call waitFor
@@ -227,6 +227,9 @@ public final class CommandExecutor {
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 code = -1;
+            }
+            if (code != 0 && org.nmox.studio.core.process.StartedIn.refusal(dir) != null) {
+                stopped.set(true); // it was ended with the folder's trust, which is no failure (3.24.0)
             }
             String verdict = "[exit " + code + "]" + (stopped.get() ? " stopped" : "");
             if (out != null) {
@@ -341,6 +344,9 @@ public final class CommandExecutor {
         }
         String tool = command.isEmpty() ? "?" : command.get(0);
         String raw = String.valueOf(ex.getMessage());
+        if (ex instanceof org.nmox.studio.core.process.StartedIn.TakenBack) {
+            return raw; // a sentence already
+        }
         if (raw.contains("error=2") || raw.contains("No such file")) {
             return tool.toUpperCase(java.util.Locale.ROOT) + " NOT FOUND — install it, or launch the IDE "
                     + "from a terminal so your PATH carries it";

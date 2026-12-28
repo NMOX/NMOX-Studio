@@ -86,11 +86,11 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B1d | The promotion into `build-and-test` | S | B1, ten green nights | todo |
 | B2 | What Windows skips: 469 tests classed | S | | todo |
 | B3 | The update path proven where it can fail | M | | todo |
-| B4 | DB Apply: the review it is owed, and tables without transactions | M | | todo |
+| B4 | DB Apply: the review it is owed, and tables without transactions | M | | done |
 | B5 | Trust tables say how each row is known | L | B1 (slice 1) | todo |
-| B6 | Trust can be seen and taken back | M | | todo |
+| B6 | Trust can be seen and taken back | M | | done |
 | B7 | Live lane: real counterparts on the Linux runner | M | | todo |
-| C1 | The ship scripts survive a missing runner and another machine | S | | todo |
+| C1 | The ship scripts survive a missing runner and another machine | S | | done |
 | C2 | The slow macOS gates and the named flaky tests | M | | todo |
 | C3 | One home for footprint numbers | S | | todo |
 | C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
@@ -441,6 +441,14 @@ see the memory file `docker-start-allowed.md` for its exact limits).
 nothing was written. Mutant: the engine check removed, the named test
 fails. The reviewer's probes pass on the fixes.
 
+**As built.** The engine is asked for last, after the locked reading of
+the rows: the review found that an `ALTER … ENGINE=MyISAM` still copying is
+waited for by that reading, so an engine asked for earlier is the old one.
+A table on an engine DB Studio does not know is still edited, with the
+preview's warning. A `FLOAT` is compared with all of its digits, and one
+the grid could not show in full is refused. What the review measured and
+left is in ledger 149.
+
 ### B5. Trust tables say how each row is known
 
 **Why.** Three tables decide what may run in a folder nobody has trusted:
@@ -513,6 +521,15 @@ of his open decisions without anyone else touching his store.
 see it listed, withdraw, see the folder's language server stop and the
 next Run ask again. Mutant: Withdraw removes the row but not the grant.
 
+**As built.** The page is in `rack/options`, beside the store it shows, and
+the walk is the journey `withdrawn`, which runs every night. What runs is
+known by its folder (`StartedIn`, in core). The review showed that asking
+early is not enough: a yes given a moment before, a task that waits for
+another, a debugger still starting. So every start that rests on trust goes
+through one door, `StartedIn.start`, which refuses where trust was taken
+back, before the start and again once the program is on the list.
+`SpawnSiteTrustLedgerTest` holds the starters to it.
+
 ### B7. Live lane: real counterparts on the Linux runner
 
 **Why.** Several things have only ever met a fake: OAuth 2 and an identity
@@ -557,6 +574,17 @@ commit or push.
 **Proof.** A test double for `gh` (a script on PATH in a temp folder)
 plays three cases: capacity then green; capacity five times; a real
 failure. The gate reruns, gives up, and stops, in that order.
+
+**As built.** `scripts/no-runner.sh <run>` says `no-runner`, `failed` or
+`unread`, and the gate asks it at all three of its waits: the pull
+request's checks, main's own run when main has moved, and the release run.
+The annotation decides, whole line, for every job that did not succeed; the
+conclusion does not, because the checks read `fail` for a job GitHub calls
+cancelled. Exit code 3 and the words `NO-RUNNER` mean nothing failed and
+the gate can be started again. `ShipGateNoRunnerTest` runs the real scripts
+in a repository of its own. After a re-run the gate waits for the run's own
+word that it succeeded: the review found that a lane still missing from the
+list of checks read as green.
 
 ### C2. The slow macOS gates and the named flaky tests
 

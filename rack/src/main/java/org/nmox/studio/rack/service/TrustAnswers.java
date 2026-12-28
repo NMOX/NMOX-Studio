@@ -37,12 +37,21 @@ import java.util.function.Predicate;
 public final class TrustAnswers {
 
     private static final Set<String> KEPT_SAFE = ConcurrentHashMap.newKeySet();
+    /**
+     * Folders whose trust was taken back this session (3.24.0). That is an
+     * answer too, and it covers what lies in them: a cable or a clock that
+     * was running when it was given does not ask the question again.
+     */
+    private static final Set<java.nio.file.Path> WITHDRAWN = ConcurrentHashMap.newKeySet();
     private static final ThreadLocal<Boolean> RELAYED = new ThreadLocal<>();
 
     static {
         // a grant through any door ends every remembered refusal it covers,
         // and one above or beside it costs at most one more question
-        WorkspaceTrust.addGrantListener(granted -> KEPT_SAFE.clear());
+        WorkspaceTrust.addGrantListener(granted -> {
+            KEPT_SAFE.clear();
+            WITHDRAWN.clear();
+        });
     }
 
     private TrustAnswers() {
@@ -57,6 +66,9 @@ public final class TrustAnswers {
      */
     public static boolean ask(File folder, Predicate<File> question) {
         if (folder == null) {
+            return false;
+        }
+        if (isRelayed() && withdrawn(folder)) {
             return false;
         }
         return ask(folder.getAbsolutePath(), () -> question.test(folder));
@@ -106,11 +118,26 @@ public final class TrustAnswers {
 
     /** Whether Keep Safe is remembered for {@code folder}. */
     public static boolean keptSafe(File folder) {
-        return folder != null && KEPT_SAFE.contains(folder.getAbsolutePath());
+        return folder != null && (KEPT_SAFE.contains(folder.getAbsolutePath()) || withdrawn(folder));
+    }
+
+    /** The person took back their yes for {@code folders}. */
+    static void withdrew(java.util.Collection<File> folders) {
+        folders.forEach(f -> WITHDRAWN.add(OwnFolders.written(f)));
+    }
+
+    private static boolean withdrawn(File folder) {
+        if (WITHDRAWN.isEmpty()) {
+            return false;
+        }
+        java.nio.file.Path written = OwnFolders.written(folder);
+        File real = GitWhere.real(folder);
+        return WITHDRAWN.stream().anyMatch(w -> written.startsWith(w) || real != null && real.toPath().startsWith(w));
     }
 
     /** Test hook: a new session. */
     public static void forgetForTest() {
+        WITHDRAWN.clear();
         KEPT_SAFE.clear();
     }
 }

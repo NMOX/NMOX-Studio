@@ -294,7 +294,7 @@ class PostgresLiveTest {
     private static final String CANNOT_TELL = "DB Studio cannot tell whether anything was changed."
             + " Re-run the query to see the table as it is.";
     private static final String DROPPED = " DB Studio closed this connection, because it could not vouch for the"
-            + " state it was left in. The next query opens a new one, without anything that was SET in the old session.";
+            + " state it was left in. The next query opens a new one, without anything that was SET in the old session. Changes that were not committed there are undone.";
     private static final TableInfo PLAIN = new TableInfo("", "nmox_live", "plain", "TABLE");
     private static final List<List<String>> PLAIN_SEEDED = List.of(List.of("1", "one"), List.of("2", "two"));
 

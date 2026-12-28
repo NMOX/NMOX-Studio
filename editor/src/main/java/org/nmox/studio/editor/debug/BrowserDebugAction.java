@@ -195,7 +195,7 @@ public class BrowserDebugAction extends BaseAction {
         Path profile = Files.createTempDirectory(
                 Places.getCacheSubdirectory("browser-debug").toPath(), "profile-");
         LIVE_PROFILES.add(profile);
-        JsDebugServer server = JsDebugServer.start(serverJs);
+        JsDebugServer server = JsDebugServer.start(serverJs, root);
         // session over (terminated, disconnect, or a dropped link): stop()
         // confirms the adapter+browser tree dead — bounded — THEN the
         // profile is deleted, so nothing still holds files inside it

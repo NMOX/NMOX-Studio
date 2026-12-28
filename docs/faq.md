@@ -191,7 +191,7 @@ are left behind on purpose, because they are yours:
   The Homebrew `--zap` removes the macOS one.
 - Secrets you saved, in the operating system's keychain.
 - The folders you trusted, and the files above them you allowed, in Java's per-user preferences under
-  `org/nmox/studio`.
+  `org/nmox/studio`. Options ▸ NMOX Studio ▸ Trusted Folders takes them back while the app is still there.
 - The files the studios write beside your projects, such as
   `.nmoxrack.json` and `.nmoxapi.json`.
 

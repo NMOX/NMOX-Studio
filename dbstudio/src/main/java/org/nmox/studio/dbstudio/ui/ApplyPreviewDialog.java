@@ -40,10 +40,8 @@ import org.openide.util.NbBundle.Messages;
     // what a trigger or a rule does elsewhere is not in it (measured on
     // PostgreSQL 16, a DO ALSO rule), so the note does not promise it.
     "ApplyPreviewDialog_note=<html><small>The statements run as one transaction. Each must change exactly one row of this table: if one fails or does not, none of them is kept and your edits stay in the grid. Rows that a trigger or a rule changes elsewhere are not counted.</small></html>",
-    // a MySQL or MariaDB table whose engine has no transactions: {0} is the engine
-    "ApplyPreviewDialog_noteNoTransactions=<html><small>This table is stored by the {0} engine, which has no transactions: each statement is kept as soon as it runs. Apply stops at the first one that fails or does not change exactly one row, and what ran before it stays changed.</small></html>",
     // the engine could not be read, or is not one known to have transactions: {0} is the table
-    "ApplyPreviewDialog_noteUndoUnknown=<html><small>DB Studio could not confirm that {0} is stored by an engine that has transactions, so a failed Apply may not be undone. Apply stops at the first statement that fails or does not change exactly one row, and what ran before it may stay changed.</small></html>",
+    "ApplyPreviewDialog_noteUndoUnknown=<html><small>DB Studio could not confirm that {0} is stored by an engine that has transactions, so a failed Apply may not be undone, and a value somebody else stored at the same moment may be overwritten. Apply stops at the first statement that fails or does not change exactly one row, and what ran before it may stay changed.</small></html>",
     "ApplyPreviewDialog_apply=Apply",
     "ApplyPreviewDialog_title=Apply Edits"
 })
@@ -54,17 +52,16 @@ final class ApplyPreviewDialog {
 
     /**
      * What the preview promises, for a table whose engine has
-     * transactions, for one whose engine has none, and for one nobody
-     * could read it of: on the last two "none of them is kept" would be
-     * false or a guess, and the user is told before pressing Apply, not
-     * after. Both names come from the server and are escaped: the note is
-     * markup.
+     * transactions and for one nobody could read it of, where "none of
+     * them is kept" would be a guess: the user is told before pressing
+     * Apply, not after. A table known to have none has a read-only grid
+     * and no preview. The name comes from the server and is escaped: the
+     * note is markup.
      */
     static String note(Undo undo, String tableName) {
         return switch (undo.promise()) {
             case WHOLE -> Bundle.ApplyPreviewDialog_note();
-            case NONE -> Bundle.ApplyPreviewDialog_noteNoTransactions(PlainText.escape(undo.engine()));
-            case UNKNOWN -> Bundle.ApplyPreviewDialog_noteUndoUnknown(PlainText.escape(tableName));
+            case NONE, UNKNOWN -> Bundle.ApplyPreviewDialog_noteUndoUnknown(PlainText.escape(tableName));
         };
     }
 

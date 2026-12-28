@@ -175,7 +175,7 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells, AsShown before)
                 reads.add(shown);
                 // A FLOAT prints six digits; as a double it prints what it holds. Not so a DOUBLE,
                 // which prints that itself: multiplied, MySQL 8.4 gives 15 digits of a very small one
-                reads.add(how == How.SINGLE ? "CAST(" + name + " * 1e0 AS CHAR)" : "NULL");
+                reads.add(how == How.SINGLE ? allDigits(name) : "NULL");
             }
         }
         return new ReadBack(engine, "SELECT " + String.join(", ", reads) + " FROM " + target + " WHERE " + where, cells);
@@ -388,7 +388,12 @@ record ReadBack(DbEngine engine, String query, List<Cell> cells, AsShown before)
         return a != null && b != null && a.doubleValue() == b.doubleValue();
     }
 
-    private static boolean sameSingle(String typed, String stored) {
+    /** A MySQL or MariaDB FLOAT as the text of what it holds: it prints six digits, and a double prints them all. */
+    static String allDigits(String quotedName) {
+        return "CAST(" + quotedName + " * 1e0 AS CHAR)";
+    }
+
+    static boolean sameSingle(String typed, String stored) {
         BigDecimal a = number(typed);
         BigDecimal b = number(stored);
         // through the double, as the server goes

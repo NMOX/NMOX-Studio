@@ -49,7 +49,7 @@ import org.openide.util.NbBundle.Messages;
     // chrome (shift-2970): the one reason this client speaks to the user.
     "DbClient_couldNotOpen=Could not open connection: {0}",
     // 3.14: joined on behind an Apply outcome, when the connection it ran on was closed
-    "DbClient_connectionDropped=DB Studio closed this connection, because it could not vouch for the state it was left in. The next query opens a new one, without anything that was SET in the old session.",
+    "DbClient_connectionDropped=DB Studio closed this connection, because it could not vouch for the state it was left in. The next query opens a new one, without anything that was SET in the old session. Changes that were not committed there are undone.",
     // 3.14, fifth review: behind an Apply outcome and before the sentence above, when a Cancel missed its limit
     "DbClient_cancelTooLate=The server did not answer the Cancel, or did not stop in time.",
     // sixth review: Cancel or Disconnect pressed during a connect, which is let go of at once

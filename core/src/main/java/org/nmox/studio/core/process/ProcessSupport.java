@@ -298,12 +298,28 @@ public final class ProcessSupport {
      */
     public static BoundedResult runBounded(List<String> command, File workingDir, Duration timeout,
             java.util.function.Consumer<Map<String, String>> environment) throws IOException {
+        return runBounded(command, workingDir, timeout, environment, false);
+    }
+
+    /**
+     * {@link #runBounded(List, File, Duration)} for a command that runs
+     * because {@code workingDir} is trusted: refused, with the reason as
+     * the exception's message, once that trust was taken back
+     * ({@link StartedIn#start}).
+     */
+    public static BoundedResult runTrusted(List<String> command, File workingDir, Duration timeout) throws IOException {
+        return runBounded(command, workingDir, timeout, environment -> {
+        }, true);
+    }
+
+    private static BoundedResult runBounded(List<String> command, File workingDir, Duration timeout,
+            java.util.function.Consumer<Map<String, String>> environment, boolean onTrust) throws IOException {
         ProcessBuilder pb = builder(command);
         if (workingDir != null) {
             startIn(pb, workingDir);
         }
         environment.accept(pb.environment());
-        Process p = pb.start();
+        Process p = onTrust ? StartedIn.start(workingDir, pb) : StartedIn.keep(workingDir, pb.start());
         StringBuilder out = new StringBuilder();
         StringBuilder err = new StringBuilder();
         java.util.concurrent.atomic.AtomicBoolean outCut =

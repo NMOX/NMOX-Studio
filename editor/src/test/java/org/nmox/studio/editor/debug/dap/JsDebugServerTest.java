@@ -90,7 +90,7 @@ class JsDebugServerTest {
                 setInterval(() => {}, 1 << 30);
                 """, StandardCharsets.UTF_8);
 
-        JsDebugServer server = JsDebugServer.start(fake.toFile());
+        JsDebugServer server = JsDebugServer.start(fake.toFile(), (java.io.File) null);
         assertThat(server.port()).isPositive();
         server.stop();
         // stop() is a confirmed-dead handshake, not a fire-and-forget kill:
@@ -109,7 +109,7 @@ class JsDebugServerTest {
         Path fake = dir.resolve("dies.js");
         Files.writeString(fake, "process.exit(3);", StandardCharsets.UTF_8);
 
-        assertThatThrownBy(() -> JsDebugServer.start(fake.toFile()))
+        assertThatThrownBy(() -> JsDebugServer.start(fake.toFile(), (java.io.File) null))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("exited immediately");
     }
@@ -120,7 +120,7 @@ class JsDebugServerTest {
         assumeTrue(nodePresent(), "node not installed");
         File missing = dir.resolve("nope.js").toFile();
         long start = System.nanoTime();
-        assertThatThrownBy(() -> JsDebugServer.start(missing))
+        assertThatThrownBy(() -> JsDebugServer.start(missing, (java.io.File) null))
                 .isInstanceOf(IOException.class);
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         assertThat(elapsedMs).isLessThan(9_000);
@@ -193,6 +193,28 @@ class JsDebugServerTest {
                 .isNotInstanceOf(JsDebugServer.NodeTooOld.class)
                 .hasMessageContaining("exited immediately");
         assertThat(marker).as("the launch went ahead").exists();
+    }
+
+    @Test
+    @DisplayName("the adapter is known by the folder it debugs from its first moment, not only once it is ready")
+    void knownBeforeItIsReady() throws Exception {
+        assumeTrue(posix(), "the stand-in node is a shell script");
+        File folder = Files.createDirectories(dir.resolve("debugged")).toFile();
+        Path node = dir.resolve("slow-node");
+        Files.writeString(node, "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo v24.0.0; exit 0; fi\nexec sleep 30\n", StandardCharsets.UTF_8);
+        assumeTrue(node.toFile().setExecutable(true), "cannot mark a stand-in executable here");
+        Path adapter = dir.resolve("adapter.js");
+        Files.writeString(adapter, "", StandardCharsets.UTF_8);
+        var starting = java.util.concurrent.CompletableFuture.supplyAsync(() -> org.assertj.core.api.Assertions.catchThrowable(
+                () -> JsDebugServer.start(adapter.toFile(), node.toString(), folder)));
+        long until = System.nanoTime() + 10_000_000_000L;
+        while (org.nmox.studio.core.process.StartedIn.running(folder::equals).isEmpty() && System.nanoTime() < until) {
+            Thread.sleep(20);
+        }
+        var running = org.nmox.studio.core.process.StartedIn.running(folder::equals);
+        assertThat(running).hasSize(1);
+        assertThat(org.nmox.studio.core.process.StartedIn.end(running, java.time.Duration.ofSeconds(5))).isEmpty();
+        assertThat(starting.get(10, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(java.io.IOException.class);
     }
 
     @Test

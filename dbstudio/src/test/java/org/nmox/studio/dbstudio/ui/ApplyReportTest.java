@@ -36,7 +36,6 @@ class ApplyReportTest {
         assertThat(titles).containsEntry(ApplyOutcome.State.APPLIED, "Applied 2 update(s) to acct")
                 .containsEntry(ApplyOutcome.State.NOTHING_CHANGED, "Apply did not go through")
                 .containsEntry(ApplyOutcome.State.REWRITE_NEEDED, "Apply has to be previewed again")
-                .containsEntry(ApplyOutcome.State.NOT_UNDONE, "Apply stopped after rows were changed")
                 .containsEntry(ApplyOutcome.State.CANNOT_TELL, "Apply stopped, and what it changed is not known")
                 .containsEntry(ApplyOutcome.State.SESSION_GONE,
                         "Apply was not run: the connection of this grid is gone")
@@ -72,7 +71,7 @@ class ApplyReportTest {
     @DisplayName("when the table may have changed, nothing says the edits are kept or to retry: the grid is out of date")
     void aTableThatMayHaveChangedIsNotCalledSafeToRetry() {
         for (ApplyOutcome.State state : new ApplyOutcome.State[]{
-                ApplyOutcome.State.NOT_UNDONE, ApplyOutcome.State.CANNOT_TELL}) {
+                ApplyOutcome.State.CANNOT_TELL}) {
             ApplyOutcome outcome = new ApplyOutcome(state, SAID);
             assertThat(outcome.tableMayHaveChanged()).isTrue();
 
@@ -111,20 +110,10 @@ class ApplyReportTest {
                 .as("a trigger or a rule can change rows this count never sees (measured: PostgreSQL DO ALSO)")
                 .contains("Rows that a trigger or a rule changes elsewhere are not counted.");
 
-        String myIsam = ApplyPreviewDialog.note(new Undo(Undo.Promise.NONE, "MyISAM"), "acct");
-        assertThat(myIsam).contains("stored by the MyISAM engine, which has no transactions")
-                .contains("each statement is kept as soon as it runs")
-                .contains("what ran before it stays changed")
-                .doesNotContain("none of them is kept")
-                .doesNotContain("one transaction");
-
         String unread = ApplyPreviewDialog.note(new Undo(Undo.Promise.UNKNOWN, ""), "<i>acct</i>");
         assertThat(unread).contains("could not confirm that &lt;i&gt;acct&lt;/i&gt; is stored by an engine that has"
                 + " transactions, so a failed Apply may not be undone").contains("what ran before it may stay changed")
                 .doesNotContain("none of them is kept").doesNotContain("<i>");
 
-        assertThat(ApplyPreviewDialog.note(new Undo(Undo.Promise.NONE, "<b>My&ISAM</b>"), "acct"))
-                .as("the engine's name comes from the server's DDL, and the note is markup")
-                .contains("&lt;b&gt;My&amp;ISAM&lt;/b&gt;").doesNotContain("<b>My");
     }
 }

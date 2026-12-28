@@ -221,7 +221,7 @@ abstract class MySqlFamilyLive {
     private static final String CANNOT_TELL = "DB Studio cannot tell whether anything was changed."
             + " Re-run the query to see the table as it is.";
     private static final String DROPPED = " DB Studio closed this connection, because it could not vouch for the"
-            + " state it was left in. The next query opens a new one, without anything that was SET in the old session.";
+            + " state it was left in. The next query opens a new one, without anything that was SET in the old session. Changes that were not committed there are undone.";
     private static final TableInfo PLAIN = new TableInfo("nmox_live", "", "plain", "TABLE");
     private static final List<List<String>> PLAIN_SEEDED = List.of(List.of("1", "one"), List.of("2", "two"));
 
@@ -789,7 +789,7 @@ abstract class MySqlFamilyLive {
      * temporary tables), the report says it cannot tell.
      */
     @Test
-    @DisplayName("live: an account with column privileges only is told the truth about a MyISAM table: what ran before the refusal stayed")
+    @DisplayName("live: an account with column privileges only is refused a MyISAM table like any other; a table whose engine the server names to nobody is edited, and what a refusal leaves there is not called undone")
     void anAccountThatMayNotReadTheDdlIsToldTheTruth() throws SQLException {
         String user = "rv4_columns";
         try (DbClient root = client(); Connection admin = raw("")) {
@@ -813,14 +813,13 @@ abstract class MySqlFamilyLive {
                 assertThat(undoOf(client, "narrow")).isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
 
                 ApplyOutcome outcome = client.applyEdits(new TableInfo("nmox_live", "", "narrow", "TABLE"), List.of(
-                        "UPDATE `nmox_live`.`narrow` SET `body` = 'KEPT' WHERE `id` = 1;",
-                        "UPDATE `nmox_live`.`narrow` SET `body` = 'never' WHERE `id` = 99;"), true);
+                        "UPDATE `nmox_live`.`narrow` SET `body` = 'KEPT' WHERE `id` = 1;"), true);
 
                 System.out.println("[live] " + engine() + ": " + outcome);
-                assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-                assertThat(outcome.tableMayHaveChanged()).isTrue();
+                assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+                assertThat(outcome.message()).startsWith("narrow is stored by the MyISAM engine");
                 assertThat(rows(root, "SELECT id, body FROM narrow ORDER BY id;"))
-                        .containsExactly(List.of("1", "KEPT"), List.of("2", "b"));
+                        .containsExactly(List.of("1", "a"), List.of("2", "b"));
             } finally {
                 exec(admin, "DROP USER IF EXISTS " + user);
             }
@@ -1087,6 +1086,8 @@ abstract class MySqlFamilyLive {
                     if (mode.contains("PAD") && one[0].equals("c5") && one[1].startsWith(" ")) {
                         continue;
                     }
+                    // each into an empty cell: one that holds more digits than its grid shows takes no edit (3.24)
+                    run(client, "UPDATE typed SET " + one[0] + " = NULL;");
                     ApplyOutcome outcome = type(client, one[0], one[1]);
                     assertThat(outcome).as("%s: %s typed into %s", mode, one[1], one[0])
                             .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
@@ -1368,64 +1369,77 @@ abstract class MySqlFamilyLive {
     }
 
     /**
-     * A MyISAM table ignores ROLLBACK. Apply still edits it, as it always
-     * did, and a statement it has to refuse there is reported as what it
-     * is: "changed", not "would have changed". Ran green on 2026-12-23
-     * against MariaDB 11.8 and MySQL 8.4: the DDL's engine line and
-     * {@code information_schema.ENGINES} are read as both servers answer
-     * them ({@link #theServerNamesEveryEngineWithoutTransactions} asks about
-     * the other engines).
+     * No row of a MyISAM table can be locked between Apply's look at it and
+     * its statement, so a newer value was overwritten there (ledger 149),
+     * and nothing that ran could be undone. So its grid is read-only, and
+     * Apply refuses it whoever asks. The engine is read as both servers
+     * answer ({@link #theServerNamesEveryEngineWithoutTransactions} asks
+     * about the others).
      */
     @Test
-    @DisplayName("live: on a MyISAM table a refused statement is reported as changed and not undone, which is what happened")
-    void aTableWithoutTransactionsIsNotCalledUnchanged() {
+    @DisplayName("live: a MyISAM table is not edited: the grid says why, Apply refuses it whoever asks, nothing is written, and after ALTER TABLE \u2026 ENGINE=InnoDB it is")
+    void aTableWithoutTransactionsIsNotEdited() {
         try (DbClient client = client()) {
             assertThat(client.open()).isNull();
             seed(client);
-            run(client, "CREATE TABLE flat (id int, body text) ENGINE=MyISAM;"
-                    + " INSERT INTO flat VALUES (1, 'a'), (1, 'b'), (2, 'c');"
-                    + " CREATE TABLE keyed_flat (id int primary key, body text) ENGINE=MyISAM;"
+            run(client, "CREATE TABLE keyed_flat (id int primary key, body text) ENGINE=MyISAM;"
                     + " INSERT INTO keyed_flat VALUES (1, 'a');");
-            TableInfo flat = new TableInfo("nmox_live", "", "flat", "TABLE");
+            assertThat(armedForReal(client, "SELECT * FROM keyed_flat;").reason()).isEqualTo("Read-only \u2014 keyed_flat is"
+                    + " stored by the MyISAM engine, which has no transactions, so an edit made here could overwrite a"
+                    + " newer value or stop half done; change it with an UPDATE in the console");
 
-            ApplyOutcome outcome = client.applyEdits(flat,
-                    List.of("UPDATE `nmox_live`.`flat` SET `body` = 'EDITED' WHERE `id` = 1;"), true);
-
+            // a grid armed by a source that does not say: the floor under the gate
+            EditSession session = gate(client, "SELECT * FROM keyed_flat;").session();
+            session.edit(0, 1, "mine");
+            ApplyOutcome outcome = session.applyTo(client, session.statements(engine()));
             System.out.println("[live] " + outcome);
-            assertThat(outcome).isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
-                    "Statement 1 of 1 changed 2 rows. An edit may change exactly one. What had already run could"
-                    + " not be undone: flat is stored by the MyISAM engine, which has no transactions."
-                    + " Re-run the query to see the table as it is."));
-            assertThat(rows(client, "SELECT id, body FROM flat ORDER BY id, body;"))
-                    .as("the message is true: MyISAM kept both rows")
-                    .containsExactly(List.of("1", "EDITED"), List.of("1", "EDITED"), List.of("2", "c"));
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("keyed_flat is stored by the MyISAM engine, which"
+                    + " has no transactions: a newer value could be overwritten unseen, and an edit that failed could not"
+                    + " be undone. Nothing was run. Change it with an UPDATE in the console."));
+            assertThat(session.valueAt(0, 1)).as("the edit stays in the grid").isEqualTo("mine");
+            assertThat(rows(client, "SELECT body FROM keyed_flat;")).containsExactly(List.of("a"));
             assertThat(rows(client, "SELECT @@autocommit;")).containsExactly(List.of("1"));
-            assertThat(client.isOpen()).as("the connection itself is fine, and is kept").isTrue();
 
-            // what the preview is told before Apply is pressed
-            assertThat(client.undo(flat)).isEqualTo(new Undo(Undo.Promise.NONE, "MyISAM"));
-            assertThat(undoOf(client, "plain")).isEqualTo(Undo.WHOLE);
+            run(client, "ALTER TABLE keyed_flat ENGINE=InnoDB;");
+            EditSession now = armedForReal(client, "SELECT * FROM keyed_flat;").session();
+            assertThat(now.undo()).isEqualTo(Undo.WHOLE);
+            now.edit(0, 1, "mine");
+            assertThat(now.applyTo(client, now.statements(engine())).applied()).isTrue();
+            assertThat(rows(client, "SELECT body FROM keyed_flat;")).containsExactly(List.of("mine"));
+        }
+    }
 
-            // a batch: statement 1 is kept the moment it runs, and statement 2's refusal says so
-            // (the 3.14 review: the window then said "your edits are kept; fix and retry")
-            run(client, "INSERT INTO keyed_flat VALUES (2, 'b');");
-            TableInfo keyedFlat = new TableInfo("nmox_live", "", "keyed_flat", "TABLE");
-            ApplyOutcome batch = client.applyEdits(keyedFlat, List.of(
-                    "UPDATE `nmox_live`.`keyed_flat` SET `body` = 'KEPT' WHERE `id` = 1;",
-                    "UPDATE `nmox_live`.`keyed_flat` SET `body` = 'never' WHERE `id` = 99;"), true);
-            System.out.println("[live] " + batch);
-            assertThat(batch.state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-            assertThat(batch.tableMayHaveChanged()).isTrue();
-            assertThat(batch.message()).startsWith("Statement 2 of 2 changed no row, the server reported.")
-                    .endsWith("What had already run could not be undone: keyed_flat is stored by the MyISAM engine,"
-                            + " which has no transactions. Re-run the query to see the table as it is.");
-            assertThat(rows(client, "SELECT id, body FROM keyed_flat ORDER BY id;"))
-                    .containsExactly(List.of("1", "KEPT"), List.of("2", "b"));
-            run(client, "UPDATE keyed_flat SET body = 'a' WHERE id = 1; DELETE FROM keyed_flat WHERE id = 2;");
+    @Test
+    @DisplayName("live: a FLOAT whose digits the grid cannot show is not overwritten, changed since or not; one the grid shows whole is edited")
+    void aFloatIsComparedWithAllOfItsDigits() {
+        try (DbClient client = client(); DbClient theirs = client()) {
+            assertThat(client.open()).isNull();
+            seed(client);
+            assertThat(theirs.open()).isNull();
+            run(client, "CREATE TABLE approx (id int primary key, f float, f52 float(5,2), n float);"
+                    + " INSERT INTO approx VALUES (1, 1234567, 123.456, 0.1), (2, 19.99, 1.5, NULL), (3, 1234570, 7, 1e20),"
+                    + " (4, 1e-20, -3.1, 16777216);");
+            String select = "SELECT * FROM approx ORDER BY id;";
+            EditSession stale = armedForReal(client, select).session();
+            String shown = stale.valueAt(0, 1);
+            run(theirs, "UPDATE approx SET f = 1234571 WHERE id = 1;");
+            assertThat(armedForReal(client, select).session().valueAt(0, 1)).as("the two read the same").isEqualTo(shown);
+            stale.edit(0, 1, "5");
+            ApplyOutcome outcome = stale.applyTo(client, stale.statements(engine()));
+            System.out.println("[live] " + outcome);
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 was not run: f holds 1234571, which"
+                    + " the grid shows as \"" + shown + "\", so DB Studio cannot tell whether it has changed since. Nothing"
+                    + " was run. Change it with an UPDATE in the console."));
+            assertThat(rows(theirs, "SELECT f * 1e0 FROM approx WHERE id = 1;").get(0).get(0)).startsWith("1234571");
 
-            assertThat(editFirstRow(client, "SELECT * FROM keyed_flat;", 1, "edited"))
-                    .as("a keyed MyISAM table is edited as before").hasSize(1);
-            assertThat(rows(client, "SELECT body FROM keyed_flat;")).containsExactly(List.of("edited"));
+            // every FLOAT the grid shows whole takes an edit, whatever its size or scale
+            for (int[] cell : new int[][]{{0, 2}, {0, 3}, {1, 1}, {1, 2}, {1, 3}, {2, 1}, {2, 2}, {2, 3}, {3, 1}, {3, 2}}) {
+                EditSession fresh = armedForReal(client, select).session();
+                fresh.edit(cell[0], cell[1], "5");
+                assertThat(fresh.applyTo(client, fresh.statements(engine())))
+                        .as("row %s, column %s, shown as %s", cell[0], cell[1], fresh.valueAt(cell[0], cell[1]))
+                        .isEqualTo(new ApplyOutcome(ApplyOutcome.State.APPLIED, ""));
+            }
         }
     }
 

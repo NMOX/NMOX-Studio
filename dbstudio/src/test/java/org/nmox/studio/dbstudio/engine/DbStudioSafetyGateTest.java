@@ -213,7 +213,7 @@ class DbStudioSafetyGateTest {
         int g = src.indexOf("private List<TabContent> gateAll(");
         String gate = src.substring(g, src.indexOf("\n    private ", g + 10));
         assertThat(gate).as("and the engine is asked when the grid is armed, off the EDT, not when Apply is pressed")
-                .contains("armed.undo(backend.undo(armed.table()));");
+                .contains("EditGate.Source.of(backend, cancelled)");
 
         int strip = src.indexOf("new EditableResultsModel(session, () -> {");
         assertThat(strip).isPositive();

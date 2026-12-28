@@ -586,7 +586,7 @@ class PullDiagnosticsTest {
         assertThat(src).contains("serverIn = asks.toServer();").contains("serverOut = asks.fromServer();");
         assertThat(src.indexOf("serverOut = asks.fromServer();"))
                 .as("the tap reads what this publishes, so Action Items has it too")
-                .isLessThan(src.indexOf("new DiagnosticsTap(serverOut, command.get(0))"));
+                .isPositive().isLessThan(src.indexOf("return described(command.get(0), process, serverIn, serverOut);"));
         assertThat(src).as("TypeScript 7's server is started in one place, and that place asks")
                 .containsOnlyOnce("TsNative.command(")
                 .contains("return launch(lookup, TsNative.command(exe), asking.offline() ? TsNative.fetchNothing() : null, asking);");

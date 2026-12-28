@@ -23,7 +23,7 @@ final class TenSeconds {
 
     private static final String CLOSED = " DB Studio closed this connection, because it could not vouch"
             + " for the state it was left in. The next query opens a new one, without anything that was SET in the old"
-            + " session.";
+            + " session. Changes that were not committed there are undone.";
     private static final String GIVEN_UP = "The server did not answer the Cancel, or the statement did not stop in time."
             + " Nothing after this statement was run, but the statement itself may still take effect on the server."
             + CLOSED;

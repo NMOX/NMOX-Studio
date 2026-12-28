@@ -1772,7 +1772,7 @@ public final class Web3StudioTopComponent extends TopComponent {
             throws IOException, InterruptedException {
         ProcessBuilder builder = ProcessSupport.startIn(ProcessSupport.builder(command), dir)
                 .redirectErrorStream(true);
-        Process process = builder.start();
+        Process process = org.nmox.studio.core.process.StartedIn.start(dir, builder);
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;

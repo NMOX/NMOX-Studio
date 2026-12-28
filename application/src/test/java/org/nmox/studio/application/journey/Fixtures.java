@@ -41,6 +41,72 @@ final class Fixtures {
         return dir;
     }
 
+    /**
+     * The project of {@link #start} with a Rust file in it, and a language
+     * server for that: one that answers, stays, and leaves its number in
+     * {@code server.json}. The real one runs a project's build scripts, so it
+     * starts only in a trusted folder.
+     */
+    static Path withdrawn(Path parent, String page) throws IOException {
+        Path dir = start(parent, page);
+        Files.writeString(dir.resolve("Cargo.toml"), "[package]\nname = \"journey\"\nversion = \"1.0.0\"\nedition = \"2021\"\n");
+        Files.writeString(Files.createDirectories(dir.resolve("src")).resolve("main.rs"), "fn main() {}\n");
+        languageServer(parent, "rust-analyzer", dir.resolve("server.json"), 0);
+        return dir;
+    }
+
+    /** A Go file, and a server for it that needs {@code slowly} milliseconds to answer its first question. The real one only reads, so nobody is asked. */
+    static Path slowServer(Path parent, int slowly) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-slow-server"));
+        Files.writeString(dir.resolve("go.mod"), "module journey\n\ngo 1.21\n");
+        Files.writeString(dir.resolve("main.go"), "package main\n\nfunc main() {}\n");
+        languageServer(parent, "gopls", dir.resolve("server.json"), slowly);
+        return dir;
+    }
+
+    /** A language server by that name, first on the PATH: it writes its number into {@code told}, answers, stays, and marks the first line of a file it is given. */
+    private static void languageServer(Path parent, String name, Path told, int slowly) throws IOException {
+        Path tools = Files.createDirectories(parent.resolve("tools"));
+        Path server = tools.resolve("server.js");
+        Files.writeString(server, """
+                if (process.argv.includes('--version')) {
+                  console.log('1.0.0');
+                  process.exit(0);
+                }
+                require('fs').writeFileSync('%s', JSON.stringify({ pid: process.pid }));
+                const say = what => {
+                  const said = JSON.stringify({ jsonrpc: '2.0', ...what });
+                  process.stdout.write('Content-Length: ' + Buffer.byteLength(said) + '\\r\\n\\r\\n' + said);
+                };
+                let read = Buffer.alloc(0);
+                process.stdin.on('data', more => {
+                  read = Buffer.concat([read, more]);
+                  for (;;) {
+                    const end = read.indexOf('\\r\\n\\r\\n');
+                    if (end < 0) return;
+                    const size = Number(/Content-Length: (\\d+)/i.exec(read.toString('utf8', 0, end))[1]);
+                    if (read.length < end + 4 + size) return;
+                    const asked = JSON.parse(read.toString('utf8', end + 4, end + 4 + size));
+                    read = read.subarray(end + 4 + size);
+                    if (asked.method === 'initialize') {
+                      setTimeout(() => say({ id: asked.id, result: { capabilities: { textDocumentSync: 1 } } }), %d);
+                    } else if (asked.method === 'textDocument/didOpen') {
+                      const at = { line: 0, character: 0 }, to = { line: 0, character: 2 };
+                      say({ method: 'textDocument/publishDiagnostics', params: { uri: asked.params.textDocument.uri,
+                        diagnostics: [{ range: { start: at, end: to }, severity: 1, message: 'the journey\\'s server has read this' }] } });
+                    } else if (asked.id !== undefined && asked.method) {
+                      say({ id: asked.id, result: null });
+                    }
+                  }
+                });
+                setInterval(() => {}, 1000);
+                """.formatted(told.toString().replace('\\', '/'), slowly));
+        Path script = tools.resolve(name);
+        Files.writeString(script, "#!/bin/sh\nexec node '" + server + "' \"$@\"\n");
+        script.toFile().setExecutable(true);
+        Files.writeString(tools.resolve(name + ".cmd"), "@node \"" + server + "\" %*\r\n");
+    }
+
     /** The line of {@link #debugged}'s program that a breakpoint is put on. */
     static final int BREAKPOINT = 4;
 

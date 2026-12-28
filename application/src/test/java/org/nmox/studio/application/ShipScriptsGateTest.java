@@ -136,6 +136,18 @@ class ShipScriptsGateTest {
         assertThat(verdict("16", "completed:success:1", "0", "0"))
                 .as("green but short of 21: the uploads are still landing → wait").isEqualTo("wait");
         assertThat(verdict("0", "", "0", "0")).as("no run registered yet → wait").isEqualTo("wait");
+        // 3.24.0: a run GitHub had no machine for has its own four re-runs, beside the one a failure gets
+        assertThat(verdict("16", "completed:failure:1", "0", "0", "no-runner", "0")).isEqualTo("again");
+        assertThat(verdict("16", "completed:failure:1", "1", "1", "no-runner", "3")).isEqualTo("again");
+        assertThat(verdict("16", "completed:failure:1", "0", "0", "no-runner", "1"))
+                .as("run again and not yet seen running: the stale read, here too").isEqualTo("wait");
+        assertThat(verdict("16", "completed:failure:1", "0", "0", "failed", "1"))
+                .as("whatever the stale read says it was").isEqualTo("wait");
+        assertThat(verdict("16", "completed:failure:1", "0", "1", "no-runner", "4")).isEqualTo("no-runner");
+        assertThat(verdict("16", "completed:failure:1", "0", "1", "failed", "2"))
+                .as("a failure after two waits for a machine still has its one re-run").isEqualTo("rerun");
+        assertThat(verdict("16", "completed:failure:1", "1", "1", "unread", "0")).isEqualTo("fail");
+        assertThat(verdict("21", "completed:failure:1", "0", "1", "no-runner", "4")).isEqualTo("complete");
         assertThat(run("bash", SCRIPTS.resolve("release-run-verdict.sh").toString()))
                 .as("no arguments → non-zero, never a silent verdict").isNotZero();
     }
@@ -262,7 +274,18 @@ class ShipScriptsGateTest {
         assertThat(code).as("the gate's own directory is read before it changes directory")
                 .anySatisfy(l -> assertThat(l).startsWith("HERE=$(cd \"$(dirname \"$0\")\" && pwd)"));
         assertThat(code.indexOf("HERE=$(cd \"$(dirname \"$0\")\" && pwd)"))
-                .isLessThan(code.indexOf("cd /Users/david/vcs/git/github/nmox/NMOX-Studio"));
+                .isLessThan(indexOfLine(code, "ROOT=$(git -C \"$HERE\" rev-parse --show-toplevel) && cd \"$ROOT\" || {"));
+    }
+
+    @Test
+    @DisplayName("no script holds one person's path: each finds the repository it is in (3.24.0)")
+    void noScriptHoldsOnePersonsPath() throws Exception {
+        try (Stream<Path> walk = Files.list(SCRIPTS)) {
+            for (Path script : walk.filter(p -> p.toString().endsWith(".sh")).toList()) {
+                assertThat(Files.readString(script).lines().filter(l -> l.matches(".*(/Users/|/home/)[a-z]+/.*")))
+                        .as("%s", script.getFileName()).isEmpty();
+            }
+        }
     }
 
     @Test

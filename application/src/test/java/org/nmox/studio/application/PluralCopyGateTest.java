@@ -114,6 +114,10 @@ class PluralCopyGateTest {
         // what that thing does. Nothing is being counted.
         m.put("CheckTranslationsAction_findingMismatch",
                 "VERB: {1} is the catalog KEY — that key formats with different arguments");
+        m.put("TrustedFolders_covered",
+                "VERB: {0} is a folder's path — that folder stays trusted");
+        m.put("JdbcApply_moreDigits",
+                "VERB: {2} is a column's name — that column holds a number");
         m.put("CheckMarkdownLinksAction_findingOutside",
                 "VERB: {0} is the link as written — that link points outside the project");
         m.put("KeptValues_notYet",

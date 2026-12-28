@@ -79,7 +79,7 @@ public final class InteractiveProcess {
         if (dir != null && dir.isDirectory()) {
             ProcessSupport.startIn(pb, dir);
         }
-        Process process = pb.start();
+        Process process = org.nmox.studio.core.process.StartedIn.start(dir, pb);
         InteractiveProcess session = new InteractiveProcess(process);
         session.pump(process.getInputStream(), onOut);
         session.pump(process.getErrorStream(), onErr);

@@ -10,7 +10,9 @@ set -u
 # from a release's own worktree must find the scripts that release adds
 # (the main checkout only receives them after that release is published).
 HERE=$(cd "$(dirname "$0")" && pwd)
-cd /Users/david/vcs/git/github/nmox/NMOX-Studio
+# ... and the repository is the one that copy is in, wherever that is
+# (3.24.0; it was one machine's path). Nothing below touches the tree.
+ROOT=$(git -C "$HERE" rev-parse --show-toplevel) && cd "$ROOT" || { echo "NO-REPOSITORY: $HERE is in none"; exit 1; }
 PR=${1:?usage: ship-gate.sh <pr-number> <vX.Y.Z>}; TAG=${2:?usage: ship-gate.sh <pr-number> <vX.Y.Z>}
 PUSH='git -c url.git@github.com:.insteadOf=ssh-bypass: push ssh-bypass:NMOX/NMOX-Studio.git'
 
@@ -21,6 +23,35 @@ PUSH='git -c url.git@github.com:.insteadOf=ssh-bypass: push ssh-bypass:NMOX/NMOX
 # re-read after 20s and only die when the fail persists with nothing
 # pending behind it.
 FAILS=0
+# A check that failed because GitHub had no machine for it is not a
+# failure of the change (3.24.0; no-runner.sh tells the two apart). Its
+# failed jobs are run again, at most four times, waiting five minutes more
+# each time; the lanes that are green stay green. Anything else stops the
+# gate as it always did.
+NO_RUNNER=0
+# prints the runs behind the failed checks when EVERY one had no machine
+runs_without_a_machine() {
+  local RUNS R RED
+  RED=$(gh pr checks $PR 2>/dev/null | /usr/bin/awk -F'	' '$2 == "fail" {print $4}')
+  # a red check that is no Actions run (a service's own) had no machine to miss
+  printf '%s\n' "$RED" | /usr/bin/grep -qv '/actions/runs/[0-9]' && return 1
+  RUNS=$(printf '%s\n' "$RED" | /usr/bin/sed -n 's|.*/actions/runs/\([0-9][0-9]*\)/.*|\1|p' | sort -u)
+  [ -n "$RUNS" ] || return 1
+  for R in $RUNS; do
+    [ "$("$HERE/no-runner.sh" "$R")" = no-runner ] || return 1
+  done
+  echo "$RUNS"
+}
+# A run that was run again has to say itself that it succeeded: while its
+# new jobs are being made, its old checks can be off the list, and a list
+# without them reads as passed.
+RERUNS=""
+again_green() {
+  local R
+  for R in $RERUNS; do
+    [ "$(gh run view "$R" --json status,conclusion --jq '.status+":"+(.conclusion // "")' 2>/dev/null)" = completed:success ] || return 1
+  done
+}
 # GREEN is the gate's own statement that the loop ENDED on a pass
 # (3.5.13). The loop used to fall through after its sixty rounds: a
 # queue that kept the checks pending for half an hour walked into the
@@ -32,19 +63,35 @@ GREEN=0
 # and before) ran out while the checks were still honestly pending — the
 # gate stopped by name, as it should, and had to be started twice for
 # 3.5.13 and for 3.6.0. The bound is still a bound.
-for i in $(seq 1 150); do
+i=0
+while [ $((i+=1)) -le 150 ]; do
   STATE=$(gh pr checks $PR 2>/dev/null | /usr/bin/awk -F'	' '{print $2}' | sort -u | tr '\n' ' ')
   echo "checks: $STATE"
   case "$STATE" in
     *fail*)
       FAILS=$((FAILS+1))
       if [ "$FAILS" -ge 2 ] && [[ "$STATE" != *pending* ]]; then
-        echo "CHECKS-FAILED: $STATE"; exit 1
+        IDLE=$(runs_without_a_machine) || { echo "CHECKS-FAILED: $STATE"; exit 1; }
+        [ "$NO_RUNNER" -lt 4 ] || { echo "NO-RUNNER: GitHub had no machine, five times; nothing failed"; exit 3; }
+        NO_RUNNER=$((NO_RUNNER+1))
+        echo "no machine for run $(echo $IDLE); running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"
+        sleep $((NO_RUNNER*300-300))
+        for R in $IDLE; do
+          gh run rerun "$R" --failed || { echo "RERUN-REFUSED: $R"; exit 1; }
+          RERUNS="$RERUNS $R"
+        done
+        # the old failure is still what GitHub answers for a moment: ten looks for the new run
+        for look in 1 2 3 4 5 6 7 8 9 10; do
+          sleep 15
+          gh pr checks $PR 2>/dev/null | /usr/bin/grep -q "	pending	" && break
+        done
+        FAILS=0; i=0
+        continue
       fi
       sleep 20; continue;;
   esac
   FAILS=0
-  if [[ "$STATE" == *pass* && "$STATE" != *pending* ]]; then GREEN=1; break; fi
+  if [[ "$STATE" == *pass* && "$STATE" != *pending* ]] && again_green; then GREEN=1; break; fi
   sleep 30
 done
 [ "$GREEN" = 1 ] || { echo "CHECKS-TIMEOUT: the checks never read as passed ($STATE)"; exit 1; }
@@ -93,8 +140,8 @@ if [ -n "$PRHEAD" ]    && [ "$(git rev-parse "$SHA^{tree}")" = "$(git rev-parse 
   echo "tree-identical to the green PR head — tagging without the main-CI wait"
 else
   echo "tree differs from PR head (main moved) — waiting for main CI"
-  RERAN=0
-  for i in $(seq 1 90); do
+  RERAN=0; NO_RUNNER=0; i=0
+  while [ $((i+=1)) -le 90 ]; do
     R=$(gh run list --branch main --commit "$SHA" --json status,conclusion,databaseId --jq '.[0] | .status+":"+(.conclusion // "")+":"+(.databaseId|tostring)' 2>/dev/null)
     V=${R%:*}
     echo "main: $V::$SHA"
@@ -108,7 +155,20 @@ else
       sleep 30
       continue
     fi
-    [[ "$V" == completed:* ]] && { echo "MAIN-RED: $V"; exit 1; }
+    if [[ "$V" == completed:* ]]; then
+      [ "$("$HERE/no-runner.sh" "${R##*:}")" = no-runner ] || { echo "MAIN-RED: $V"; exit 1; }
+      [ "$NO_RUNNER" -lt 4 ] || { echo "NO-RUNNER: GitHub had no machine for main, five times; nothing failed"; exit 3; }
+      NO_RUNNER=$((NO_RUNNER+1))
+      echo "no machine for main's run ${R##*:}; running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"
+      sleep $((NO_RUNNER*300-300))
+      gh run rerun "${R##*:}" --failed || { echo "RERUN-REFUSED: ${R##*:}"; exit 1; }
+      for look in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 15
+        [ "$(gh run view "${R##*:}" --json status --jq .status 2>/dev/null)" = completed ] || break
+      done
+      i=0
+      continue
+    fi
     sleep 60
   done
   [[ "$V" == completed:success ]] || { echo "MAIN-TIMEOUT"; exit 1; }
@@ -123,16 +183,19 @@ echo "tagged $TAG"
 # its failed jobs re-run ONCE (which also revives the homebrew job that
 # was skipped behind it), and a second failure stops by name instead of
 # sitting out the whole timer, which is what v2.173.0 did.
-RERAN=0; RERUN_SEEN=0
-for i in $(seq 1 90); do
+RERAN=0; RERUN_SEEN=0; NO_RUNNER=0
+i=0
+while [ $((i+=1)) -le 90 ]; do
   N=$(gh release view "$TAG" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
   echo "assets: $N"
   RUN=$(gh run list --workflow release.yml --branch "$TAG" --limit 1 \
           --json databaseId,status,conclusion \
           --jq '.[0] | (.status)+":"+(.conclusion // "")+":"+(.databaseId|tostring)' 2>/dev/null)
-  # the re-run has registered the moment the run reads as running again
-  [[ "${RUN:-}" != completed:* ]] && [ "$RERAN" = 1 ] && RERUN_SEEN=1
-  case "$("$HERE/release-run-verdict.sh" "$N" "${RUN:-}" "$RERAN" "$RERUN_SEEN")" in
+  # the last re-run has registered the moment the run reads as running again
+  [ -n "${RUN:-}" ] && [[ "$RUN" != completed:* ]] && RERUN_SEEN=1
+  WHY=""
+  [[ "${RUN:-}" == completed:* && "$RUN" != completed:success:* ]] && WHY=$("$HERE/no-runner.sh" "${RUN##*:}")
+  case "$("$HERE/release-run-verdict.sh" "$N" "${RUN:-}" "$RERAN" "$RERUN_SEEN" "$WHY" "$NO_RUNNER")" in
     complete)
       echo "RELEASE-COMPLETE: 21 assets"
       # nudge the canonical tap's self-sync so brew users get the bump
@@ -144,7 +207,15 @@ for i in $(seq 1 90); do
       C=${RUN#completed:}; C=${C%:*}
       echo "release run ${RUN##*:} finished $C; re-running its failed jobs once"
       gh run rerun "${RUN##*:}" --failed 2>&1 | /usr/bin/tail -1
-      RERAN=1;;
+      RERAN=1; RERUN_SEEN=0;;
+    again)
+      NO_RUNNER=$((NO_RUNNER+1))
+      echo "no machine for release run ${RUN##*:}; running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"
+      sleep $((NO_RUNNER*300-300))
+      gh run rerun "${RUN##*:}" --failed 2>&1 | /usr/bin/tail -1
+      RERUN_SEEN=0; i=0;;
+    no-runner)
+      echo "NO-RUNNER: GitHub had no machine for release run ${RUN##*:}, five times; nothing failed ($N assets)"; exit 3;;
     fail)
       echo "RELEASE-RUN-FAILED: ${RUN##*:} failed again after one re-run ($N assets)"; exit 1;;
   esac

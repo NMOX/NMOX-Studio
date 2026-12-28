@@ -84,12 +84,31 @@ public final class LanguageServers {
     /** As above, for a server that is asked for problems; {@code asking} is null for every other. */
     static LanguageServerProvider.LanguageServerDescription launch(Lookup lookup,
             List<String> command, org.json.JSONObject initOptions, Asking asking) {
+        ServerHello.begins();
         try {
             File dir = projectDir(lookup);
             // nothing a project controls runs before the project is trusted:
             // most servers build, expand or load what they analyse (3.5.6)
             if (ServerTrust.refuses(command.get(0), dir)) {
                 return null;
+            }
+            // asked for while the platform's client holds the lock the window
+            // waits for, a server is greeted beside it: see ServerHello (3.24.0).
+            // (A file in no project is not: the client roots it where we cannot see.)
+            boolean waits = ServerHello.platformWaits.getAsBoolean();
+            ServerHello.Key hello = dir != null && waits ? new ServerHello.Key(List.copyOf(command), dir,
+                    initOptions + (asking == null ? "" : " " + asking.shown())) : null;
+            if (dir == null && waits && ServerHello.wasSilent(command)) {
+                return null;
+            }
+            if (hello != null) {
+                ServerHello.Server ready = ServerHello.take(hello);
+                if (ready != null) {
+                    return described(command.get(0), ready.process, ready.in(), ready.out());
+                }
+                if (ServerHello.notYet(hello)) {
+                    return null;
+                }
             }
             List<String> resolved = ToolLocator.resolveCommand(command);
             if (refusesCommand(resolved.get(0), command.get(0))) {
@@ -105,7 +124,13 @@ public final class LanguageServers {
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status
             // line (3.4) — see ServerStderr
-            Process process = pb.start();
+            Process process = org.nmox.studio.core.process.StartedIn.keep(dir, pb.start());
+            // asked again now that it is on the list: a server that runs what
+            // it reads does not outlive trust taken back meanwhile (3.24.0)
+            if (ServerTrust.refuses(command.get(0), dir)) {
+                org.nmox.studio.core.process.ProcessSupport.killTree(process);
+                return null;
+            }
             ServerStderr.watch(process, new File(command.get(0)).getName(), ServerStderr::toStatusLine);
             if (asking != null && asking.standIn() && dir != null) {
                 StandIns.add(dir, process);
@@ -121,15 +146,13 @@ public final class LanguageServers {
             if (initOptions != null) {
                 serverIn = new InitOptionsInjector(serverIn, initOptions);
             }
-            // the Lookup carries the languageId mapping: without it the
-            // client sends the RAW MIME as didOpen's languageId and
-            // id-keyed servers (ngserver above all) silently ignore the
-            // document — see LspLanguageIds
-            // the server's problems also reach Action Items (3.1.0): every
-            // byte passes through unchanged — see DiagnosticsTap
-            return LanguageServerProvider.LanguageServerDescription.create(
-                    new DiagnosticsTap(serverOut, command.get(0)), serverIn, process,
-                    org.openide.util.lookup.Lookups.fixed(new LspLanguageIds()));
+            if (hello != null && ServerHello.greet(hello, new File(command.get(0)).getName(), process, serverIn, serverOut)) {
+                return null; // it is on its way, and is handed over when it has answered
+            }
+            if (dir == null && waits) {
+                serverOut = ServerHello.limited(command, new File(command.get(0)).getName(), process, serverOut);
+            }
+            return described(command.get(0), process, serverIn, serverOut);
         } catch (IOException ex) {
             // no popup: a missing language server is a normal condition, but
             // the log should say why intelligence is absent for this mime
@@ -141,16 +164,44 @@ public final class LanguageServers {
         }
     }
 
+    private static LanguageServerProvider.LanguageServerDescription described(String command, Process process,
+            java.io.OutputStream serverIn, java.io.InputStream serverOut) {
+        // the Lookup carries the languageId mapping: without it the
+        // client sends the RAW MIME as didOpen's languageId and
+        // id-keyed servers (ngserver above all) silently ignore the
+        // document — see LspLanguageIds
+        // the server's problems also reach Action Items (3.1.0): every
+        // byte passes through unchanged — see DiagnosticsTap
+        return LanguageServerProvider.LanguageServerDescription.create(
+                new DiagnosticsTap(serverOut, command), serverIn, process,
+                org.openide.util.lookup.Lookups.fixed(new LspLanguageIds()));
+    }
+
+    /**
+     * Whether a launch that returned nothing is a server that is missing.
+     * One waiting for trust is installed, and so is one that is still
+     * being greeted.
+     */
+    private static boolean missing(LanguageServerProvider.LanguageServerDescription result) {
+        boolean refused = ServerTrust.tookRefusal();
+        return result == null && !refused && !ServerHello.isLater();
+    }
+
     /** A single-server provider call: launch, and on failure tell the user how to install it. */
     static LanguageServerProvider.LanguageServerDescription provide(Lookup lookup, List<String> command) {
         return reported(launch(lookup, command), command.get(0));
     }
 
+    /** As a launch that found nothing, where none was tried: an earlier one on this thread has no say. */
+    static LanguageServerProvider.LanguageServerDescription without(String primaryBinary) {
+        ServerHello.begins();
+        return reported(null, primaryBinary);
+    }
+
     /** Notifies (once per session) how to install {@code primaryBinary} when the server didn't start. */
     static LanguageServerProvider.LanguageServerDescription reported(
             LanguageServerProvider.LanguageServerDescription result, String primaryBinary) {
-        // a server waiting for trust is installed: it is not reported as missing
-        if (result == null && !ServerTrust.tookRefusal()) {
+        if (missing(result)) {
             LanguageServerHealth.reportMissing(primaryBinary);
         }
         return result;
@@ -193,8 +244,9 @@ public final class LanguageServers {
             if (PRESENT.contains(server)) {
                 return false;
             }
-            if (saysNo(probe, LIMIT)) {
-                return true;
+            Boolean there = ServerHello.asked(server, () -> !saysNo(probe, LIMIT));
+            if (there == null || !there) {
+                return true; // not there, or not known yet: ServerHello.isLater tells the two apart
             }
             PRESENT.add(server);
             return false;
@@ -222,7 +274,7 @@ public final class LanguageServers {
             Lookup lookup, List<String>... candidates) {
         for (List<String> candidate : candidates) {
             LanguageServerProvider.LanguageServerDescription server = launch(lookup, candidate);
-            if (server != null) {
+            if (server != null || ServerHello.isLater()) {
                 return server;
             }
         }
@@ -236,6 +288,7 @@ public final class LanguageServers {
      */
     static LanguageServerProvider.LanguageServerDescription launchNpm(
             Lookup lookup, String bin, String... args) {
+        ServerHello.begins(); // what is on its way is asked below, also where nothing is launched
         File dir = projectDir(lookup);
         File local = dir == null ? null : inBin(new File(dir, "node_modules/.bin"), bin);
         // A committed node_modules/.bin/<server> is attacker-controlled
@@ -282,7 +335,7 @@ public final class LanguageServers {
             }
             if (v.kind() == TsServerPrecheck.Kind.SERVEABLE) {
                 LanguageServerProvider.LanguageServerDescription standIn = standIn(lookup, dir, v, haveServer);
-                if (standIn != null) {
+                if (standIn != null || ServerHello.isLater()) {
                     return standIn;
                 }
             }
@@ -302,8 +355,7 @@ public final class LanguageServers {
             }
         }
         LanguageServerProvider.LanguageServerDescription server = launch(lookup, cmd, loneFile);
-        // a server waiting for trust is installed: it is not reported as missing
-        if (server == null && !ServerTrust.tookRefusal()) {
+        if (missing(server)) {
             // a project that uses TypeScript and ESLint and has neither server is
             // offered both in one notice, whichever of the two is asked for first
             LanguageServerCatalog.Server also = "typescript-language-server".equals(bin) ? eslintToInstall(dir)
@@ -415,7 +467,7 @@ public final class LanguageServers {
                 }
                 LanguageServerProvider.LanguageServerDescription server =
                         launchTypeScript7(lookup, exe, Asking.all(reader, TsNative.offline(exe, trusted)));
-                if (server == null && !ServerTrust.tookRefusal()) {
+                if (missing(server)) {
                     LanguageServerHealth.reportNoCompiler(v.version());
                 }
                 return server;
@@ -966,7 +1018,7 @@ public final class LanguageServers {
                 // TypeScript 7+ (or no TypeScript): ngserver would throw on
                 // startup and the client would keep retrying. Say so once
                 // through the same channel every missing server uses.
-                return reported(null, "ngserver");
+                return without("ngserver");
             }
             // The catalog installs @angular/language-server INTO the
             // project (-D — it must match the workspace's Angular), so the
@@ -1073,7 +1125,11 @@ public final class LanguageServers {
 
         @Override
         public LanguageServerDescription startServer(Lookup lookup) {
-            if (!analyzerAnswers()) {
+            Boolean answers = analyzerAnswers;
+            if (answers == null || !answers) {
+                answers = ServerHello.asked("rust-analyzer", RustServer::analyzerAnswers);
+            }
+            if (answers == null || !answers) {
                 return reported(null, "rust-analyzer");
             }
             return provide(lookup, List.of("rust-analyzer"));
@@ -1188,7 +1244,7 @@ public final class LanguageServers {
         @Override
         public LanguageServerDescription startServer(Lookup lookup) {
             LanguageServerDescription server = launchNpm(lookup, "intelephense", "--stdio");
-            if (server != null) {
+            if (server != null || ServerHello.isLater()) {
                 return server;
             }
             server = launch(lookup, List.of("phpactor", "language-server"));
@@ -1505,7 +1561,7 @@ public final class LanguageServers {
         public LanguageServerDescription startServer(Lookup lookup) {
             // -M loads the module and -e 1 does nothing: exit 2 when it cannot be located
             if (Hosted.absent("Perl::LanguageServer", List.of("perl", "-MPerl::LanguageServer", "-e", "1"))) {
-                return reported(launchFirst(lookup, List.of("pls")), "pls");
+                return reported(ServerHello.isLater() ? null : launchFirst(lookup, List.of("pls")), "pls");
             }
             return reported(launchFirst(lookup,
                     List.of("pls"),
@@ -1680,7 +1736,7 @@ public final class LanguageServers {
             if (local != null && vueServerMajor(dir) >= 3) {
                 // the project pinned the un-bridgeable line; an honest
                 // report beats a server that spawns and stays silent
-                return reported(null, "vue-language-server");
+                return without("vue-language-server");
             }
             String bin = local != null ? local.getAbsolutePath()
                     : "vue-language-server";

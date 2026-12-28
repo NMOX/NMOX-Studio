@@ -224,6 +224,10 @@ class ServerTrustLedgerTest {
 
         int reported = src.indexOf("static LanguageServerProvider.LanguageServerDescription reported(");
         String reports = src.substring(reported, src.indexOf("\n    }\n", reported));
-        assertThat(reports).contains("result == null && !ServerTrust.tookRefusal()");
+        assertThat(reports).contains("if (missing(result)) {");
+        assertThat(src).contains("boolean refused = ServerTrust.tookRefusal();")
+                .contains("return result == null && !refused && !ServerHello.isLater();");
+        assertThat(body.indexOf("if (ServerTrust.refuses(command.get(0), dir)) {", body.indexOf("StartedIn.keep(")))
+                .as("and it asks again once the server is on the list of what runs for the folder (3.24.0)").isPositive();
     }
 }

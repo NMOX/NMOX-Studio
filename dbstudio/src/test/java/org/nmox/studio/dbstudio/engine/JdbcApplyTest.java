@@ -46,6 +46,9 @@ class JdbcApplyTest {
     private static final String TWO_ROWS = "UPDATE acct SET body = 'edited' WHERE id = 1;";
     private static final String NO_ROW = "UPDATE acct SET body = 'edited' WHERE id = 99;";
 
+    private static final String NO_TRANSACTIONS = "acct is stored by the MyISAM engine, which has no transactions: a newer"
+            + " value could be overwritten unseen, and an edit that failed could not be undone. Nothing was run."
+            + " Change it with an UPDATE in the console.";
     private static final String ROLLED_BACK = "Nothing was changed: the transaction was rolled back.";
 
     /**
@@ -489,11 +492,8 @@ class JdbcApplyTest {
                     JdbcCoreTest.catalog("acct", "BASE TABLE", "MyISAM"), "NO", new ArrayList<>());
             ApplyOutcome onMyIsam = JdbcApply.run(saysMyIsam, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
                     ACCT, List.of(TWO_ROWS), false, HOOK).outcome();
-            assertThat(onMyIsam).as("on such a table the rows WERE changed, and the sentence says so")
-                    .isEqualTo(new ApplyOutcome(ApplyOutcome.State.NOT_UNDONE,
-                    "Statement 1 of 1 changed 2 rows. An edit may change exactly one."
-                    + " What had already run could not be undone: acct is stored by the MyISAM engine, which has"
-                    + " no transactions. Re-run the query to see the table as it is."));
+            assertThat(onMyIsam).as("on such a table nothing is run").isEqualTo(ApplyOutcome.nothingChanged(NO_TRANSACTIONS));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
 
             Connection warns = faulty(sqlite, new Fault() {
                 @Override
@@ -510,18 +510,6 @@ class JdbcApplyTest {
                     + " The rollback failed (Some non-transactional changed tables couldn't be rolled back)."
                     + " DB Studio could not confirm that acct is stored by an engine that has transactions, so it"
                     + " cannot tell whether what had already run was undone. Re-run the query to see the table as it is."));
-
-            // MySQL 8.4's shape (measured): the table is known to be MyISAM AND the warning is raised.
-            // What the server adds there is nothing new, and it is not said in front of the same fact.
-            Connection both = faulty(saysMyIsam, new Fault() {
-                @Override
-                public Object connection(Method method, Object[] args) {
-                    return method.getName().equals("getWarnings") ? new java.sql.SQLWarning(
-                            "Some non-transactional changed tables couldn't be rolled back", "HY000", 1196) : PASS;
-                }
-            });
-            assertThat(JdbcApply.run(both, JdbcApply.Tx.SQLITE, MYSQL_ON_SQLITE,
-                    ACCT, List.of(TWO_ROWS), false, HOOK).outcome()).isEqualTo(onMyIsam);
 
             // The edited table is InnoDB and the warning is raised all the same: a trigger wrote to a
             // table without transactions. The rollback did not fail for the table the grid shows,
@@ -1396,8 +1384,8 @@ class JdbcApplyTest {
 
     @ParameterizedTest
     @EnumSource(JdbcApply.Tx.class)
-    @DisplayName("on a table whose engine has no transactions, a refused statement is reported as changed and not undone, never as nothing changed")
-    void aTableWithoutTransactionsIsNotCalledUnchanged(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
+    @DisplayName("on a table whose engine has no transactions nothing is run, not even a statement that would have been right")
+    void aTableWithoutTransactionsIsNotEdited(JdbcApply.Tx tx, @TempDir Path dir) throws SQLException {
         JdbcApply.Probe myIsam = new JdbcApply.Probe() {
             @Override
             public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
@@ -1413,11 +1401,7 @@ class JdbcApplyTest {
         try (Connection c = seeded(dir)) {
             JdbcApply.Ran ran = JdbcApply.run(c, tx, myIsam, ACCT, List.of(TWO_ROWS), true, HOOK);
 
-            assertThat(ran.outcome().state()).isEqualTo(ApplyOutcome.State.NOT_UNDONE);
-            assertThat(ran.outcome().message()).as("not 'would have changed': on this engine it did")
-                    .isEqualTo("Statement 1 of 1 changed 2 rows."
-                    + " An edit may change exactly one. What had already run could not be undone: acct is stored"
-                    + " by the MyISAM engine, which has no transactions. Re-run the query to see the table as it is.");
+            assertThat(ran.outcome()).isEqualTo(ApplyOutcome.nothingChanged(NO_TRANSACTIONS));
             assertThat(ran.connectionSuspect()).as("the connection itself is fine").isFalse();
 
             assertThat(JdbcApply.run(c, tx, innoDb, ACCT, List.of(TWO_ROWS), true, HOOK).outcome())
@@ -1425,12 +1409,11 @@ class JdbcApplyTest {
                     .isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 would have changed 2 rows."
                             + " An edit may change exactly one. " + ROLLED_BACK));
 
-            JdbcApply.Ran noRow = JdbcApply.run(c, tx, myIsam, ACCT, List.of(NO_ROW), true, HOOK);
-            assertThat(noRow.outcome().state()).as("a statement that matched nothing changed nothing, on any engine")
-                    .isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
-
-            assertThat(JdbcApply.run(c, tx, myIsam, ACCT, List.of(ONE_ROW), true, HOOK).outcome().applied())
-                    .as("and such a table is still edited, as it always was").isTrue();
+            assertThat(JdbcApply.run(c, tx, myIsam, ACCT, List.of(ONE_ROW), true, HOOK).outcome())
+                    .as("a newer value could be under it, and nobody could tell (ledger 149)")
+                    .isEqualTo(ApplyOutcome.nothingChanged(NO_TRANSACTIONS));
+            assertThat(committed(dir)).isEqualTo(SEEDED);
+            assertBackInAutocommit(c, dir);
         }
     }
 
@@ -1495,12 +1478,12 @@ class JdbcApplyTest {
                     + " value of statement 1 of 1 to fit the column. " + ROLLED_BACK));
             assertThat(committed(dir)).isEqualTo(SEEDED);
 
-            engine[0] = new JdbcCore.TableEngine("MyISAM", Answer.NO);
+            engine[0] = JdbcCore.TableEngine.UNREAD;
             says[0] = new JdbcCore.Stored(Answer.YES, "Out of range");
             assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(ONE_ROW), true, HOOK).outcome().message())
-                    .as("where it cannot be undone it is not 'would have'")
+                    .as("where it may not be undone it is not 'would have'")
                     .startsWith("Statement 1 of 1 stored a different value from the one typed: the server changed it"
-                    + " to fit the column (Out of range). What had already run could not be undone");
+                    + " to fit the column (Out of range). DB Studio could not confirm that acct is stored by an engine that has transactions");
 
             says[0] = JdbcCore.Stored.AS_WRITTEN;
             assertThat(JdbcApply.run(c, JdbcApply.Tx.JDBC, warns, ACCT, List.of(ONE_ROW), true, HOOK).outcome().applied())

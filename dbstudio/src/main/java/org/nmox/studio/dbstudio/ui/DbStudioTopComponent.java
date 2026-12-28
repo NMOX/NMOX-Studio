@@ -860,12 +860,6 @@ public final class DbStudioTopComponent extends TopComponent {
                 // connection's grids are read-only, and the gate says why
                 decision = EditGate.decide(spec.engine(), backend.kind(), result,
                         containers, EditGate.Source.of(backend, cancelled));
-                if (decision.editable()) {
-                    // asked now, off the EDT, so the preview can say before
-                    // Apply is pressed what Apply cannot undo on this table
-                    EditSession armed = decision.session();
-                    armed.undo(backend.undo(armed.table()));
-                }
             }
             tabs.add(new TabContent(result, decision));
         }
@@ -1312,7 +1306,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 // changed: one transaction, counted and committed or rolled
                 // back by the backend (JdbcApply), on the session this grid
                 // was read on or not at all. The window only reports what
-                // came back, and reads WHICH of the seven outcomes it was:
+                // came back, and reads WHICH of the six outcomes it was:
                 // each has its own title and its own advice (ApplyReport),
                 // and four of them leave this grid out of date.
                 outcome = session.applyTo(backend, statements, ticket);

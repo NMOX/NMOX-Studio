@@ -407,9 +407,8 @@ public final class EditSession {
 
     /**
      * True once this grid is done with: an Apply left the table in a
-     * state it does not show (rows were kept that the refusal could not
-     * undo, or DB Studio cannot tell what was changed), or the connection
-     * it was read on is gone, or a later statement may have changed what
+     * state it does not show (DB Studio cannot tell what was changed), or
+     * the connection it was read on is gone, or a later statement may have changed what
      * its names mean. A stale session takes no edits
      * ({@link #editableColumn}) and is not applied again; the query has
      * to be re-run.

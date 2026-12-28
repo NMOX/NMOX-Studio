@@ -62,7 +62,7 @@ class AngularServerTest {
         assertThat(body).contains("typescript/lib/tsserverlibrary.js");
         assertThat(body)
                 .as("a decline routes through the same channel every missing server uses")
-                .contains("reported(null, \"ngserver\")");
+                .contains("without(\"ngserver\")");
     }
 
     @Test

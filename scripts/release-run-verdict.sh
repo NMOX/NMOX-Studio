@@ -11,11 +11,17 @@
 # out its whole 90-minute timer on a run that had already finished failing
 # — leaving a 16-asset draft and the homebrew job skipped behind it.
 #
-# Usage: release-run-verdict.sh <assets> <status:conclusion:id> <reran> <rerun-seen>
+# Usage: release-run-verdict.sh <assets> <status:conclusion:id> <reran> <rerun-seen> [<why> <no-runner tries>]
+# <rerun-seen> is about the LAST re-run, whatever it was for. <why> is
+# no-runner.sh's word for the run and <no-runner tries> how many re-runs that
+# word has had already (3.24.0).
 # Echoes one of:
 #   complete  the release is whole; stop waiting, happily
 #   rerun     the run finished red and has not been re-run yet
 #   fail      it finished red AGAIN after its one re-run; stop waiting, by name
+#   again     it had no machine and has had fewer than four re-runs for that;
+#             these do not count as the one re-run a failure gets
+#   no-runner it had no machine, five times; stop waiting, by that name
 #   wait      anything else — still running, still uploading, or the re-run
 #             has not been seen running yet (that last case is the rollup's
 #             own grace one surface over: right after `gh run rerun` the run
@@ -26,15 +32,19 @@ ASSETS=${1:?usage: release-run-verdict.sh <assets> <status:conclusion:id> <reran
 RUN=${2-}
 RERAN=${3:-0}
 SEEN=${4:-0}
+WHY=${5:-}
+TRIES=${6:-0}
 
 [ "$ASSETS" = 21 ] && { echo complete; exit 0; }
 
 case "$RUN" in
   completed:success:*) echo wait;;
   completed:*)
-    if [ "$RERAN" = 0 ]; then echo rerun
-    elif [ "$SEEN" = 1 ]; then echo fail
-    else echo wait
+    if { [ "$RERAN" != 0 ] || [ "$TRIES" != 0 ]; } && [ "$SEEN" != 1 ]; then echo wait
+    elif [ "$WHY" = no-runner ] && [ "$TRIES" -lt 4 ]; then echo again
+    elif [ "$WHY" = no-runner ]; then echo no-runner
+    elif [ "$RERAN" = 0 ]; then echo rerun
+    else echo fail
     fi;;
   *) echo wait;;
 esac

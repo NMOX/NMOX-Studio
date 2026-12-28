@@ -486,8 +486,9 @@ public class VsCodeTaskSearchProvider implements SearchProvider {
         }
 
         private CompletableFuture<Exit> begin(Step step) {
-            if (stopped.get()) {
-                // stopped between the stage before and this one: start nothing
+            if (stopped.get() || org.nmox.studio.core.process.StartedIn.refusal(project) != null) {
+                // stopped between the stage before and this one, or the project's
+                // trust was taken back and ended the stage before: start nothing
                 return CompletableFuture.completedFuture(new Exit(0, true));
             }
             // every live run the start below adds — on this thread, before it

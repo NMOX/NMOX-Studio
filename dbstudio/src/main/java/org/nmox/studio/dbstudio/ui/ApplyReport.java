@@ -6,7 +6,7 @@ import org.openide.util.NbBundle.Messages;
 
 /**
  * What the window says after an Apply: one title and one closing
- * sentence for each of the seven things an Apply can have done.
+ * sentence for each of the six things an Apply can have done.
  *
  * <p>Before 3.14's review the window had two: "applied", and "Apply did
  * not go through … your edits are kept; fix and retry" for everything
@@ -14,7 +14,7 @@ import org.openide.util.NbBundle.Messages;
  * was refused, and the balloon said the edits were kept and to retry,
  * over a grid that no longer showed the table. "Retry" there re-runs a
  * statement against a row that has already been changed. So the state
- * is read, and the two in which the table may have changed say that the
+ * is read, and the one in which the table may have changed says that the
  * grid is out of date instead ({@code EditSession.stale()} makes it so).
  * The same goes for a grid whose connection is gone, before the Apply or
  * because of it: "your edits are kept; fix and retry" would send them to
@@ -25,7 +25,6 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "ApplyReport_rewriteTitle=Apply has to be previewed again",
-    "ApplyReport_notUndoneTitle=Apply stopped after rows were changed",
     "ApplyReport_cannotTellTitle=Apply stopped, and what it changed is not known",
     // {0} is the outcome's own sentences, which end in a full stop
     "ApplyReport_gridStale={0} This grid no longer shows the table as it is, and takes no more edits. Re-run the query.",
@@ -55,7 +54,6 @@ final class ApplyReport {
             case SESSION_GONE -> Bundle.ApplyReport_sessionGoneTitle();
             case LATER_STATEMENT -> Bundle.ApplyReport_laterStatementTitle();
             case REWRITE_NEEDED -> Bundle.ApplyReport_rewriteTitle();
-            case NOT_UNDONE -> Bundle.ApplyReport_notUndoneTitle();
             case CANNOT_TELL -> Bundle.ApplyReport_cannotTellTitle();
         };
     }
@@ -71,7 +69,7 @@ final class ApplyReport {
             case NOTHING_CHANGED, REWRITE_NEEDED -> outcome.sessionEnded()
                     ? Bundle.ApplyReport_gridSessionEnded(outcome.message())
                     : Bundle.DbStudioTopComponent_editsKept(outcome.message());
-            case NOT_UNDONE, CANNOT_TELL -> Bundle.ApplyReport_gridStale(outcome.message());
+            case CANNOT_TELL -> Bundle.ApplyReport_gridStale(outcome.message());
             // these two say all of it: nothing was run, why, and what to do
             case SESSION_GONE, LATER_STATEMENT -> outcome.message();
         };

@@ -1124,7 +1124,7 @@ final class JdbcCore {
      * The server's own words when the ROLLBACK just run left something
      * behind ("Some non-transactional changed tables couldn't be rolled
      * back", warning 1196 on MySQL and MariaDB), else null. The second net
-     * under {@link #engineWithoutTransactions}: that one reads the table
+     * under {@link #engine}: that one reads the table
      * before the statement, this one reads what the server said after the
      * rollback, and it holds when the DDL could not be read. Call
      * {@link Connection#clearWarnings()} before the rollback.

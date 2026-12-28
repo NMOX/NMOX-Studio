@@ -41,6 +41,8 @@ final class Journeys {
         ALL.put("start", Journeys::start);
         ALL.put("debugged", Journeys::debugged);
         ALL.put("committed", Journeys::committed);
+        ALL.put("withdrawn", Journeys::withdrawn);
+        ALL.put("slow-server", Journeys::slowServer);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -104,6 +106,117 @@ final class Journeys {
             app.picture("stopped");
             Journal.check(app.exits(), "the app did not end within a minute of being asked to");
         }
+    }
+
+    // ---- trust, taken back -------------------------------------------
+
+    /**
+     * Say yes to a folder, run its script, open a file that has a language
+     * server; then take the yes back on the Trusted Folders page. What was
+     * started there is gone, the page and all, no second server is started
+     * for the file that is still open, and the next Run asks again.
+     */
+    private static void withdrawn(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.withdrawn(stage.work(), "served until trust is taken back");
+        Path serving = project.resolve("serving.json");
+        Path serves = project.resolve("server.json");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            hands.file("src/main.rs");
+            hands.button("main", "Run Main Project");
+            trusted(app, journal);
+            journal.await("the project's own script is listening", 90, () -> Files.exists(serving));
+            journal.await("the file's language server runs", 60, () -> Files.exists(serves) && Files.size(serves) > 0);
+            URI address = URI.create("http://127.0.0.1:" + number(serving, "port") + "/");
+            long script = number(serving, "pid");
+            long server = number(serves, "pid");
+            Journal.check(ProcessHandle.of(script).isPresent() && ProcessHandle.of(server).isPresent() && !refuses(address),
+                    "one of the two was over before anything was taken back");
+
+            hands.action("Window", "org.netbeans.modules.options.OptionsWindowAction");
+            hands.dialog("Options");
+            String options = "dialog:Options";
+            journal.await("the Options window shows its categories", 60, () -> shown(app, options).contains("NMOX Studio"));
+            Thread.sleep(1500);
+            app.ask("act", options, "label", "NMOX Studio");
+            journal.await("there is a page about trust", 60, () -> shown(app, options).contains("Trusted Folders"));
+            app.ask("act", options, "page tab", "Trusted Folders");
+            journal.await("it lists the one folder", 30, () -> shown(app, options).contains("Folders on the list: 1."));
+            // a path is written from left to right in every language: the mark before it says so
+            app.ask("choose", options, "Folders whose tools may start:", "\u200E" + project);
+            app.picture("listed");
+            hands.button(options, "Withdraw Trust");
+            journal.await("the page says what OK will do", 10, () ->
+                    shown(app, options).contains("Folders that lose their trust when you press OK or Apply: 1."));
+            journal.await("Apply can be pressed too", 10, () -> app.ask("controls", options).stream().map(Wire::fields)
+                    .anyMatch(c -> c.get(1).equals("Apply") && c.get(2).equals("enabled")));
+            app.picture("waiting-for-ok");
+            Journal.check(ProcessHandle.of(script).isPresent(), "the script was stopped before OK was pressed");
+            Journal.check(ProcessHandle.of(server).isPresent(), "the language server was stopped before OK was pressed");
+            int servers = started(app, "rust-analyzer");
+            hands.button(options, "OK");
+
+            journal.await("the script's process is gone", 30, () -> ProcessHandle.of(script).isEmpty());
+            journal.await("the language server is gone", 30, () -> ProcessHandle.of(server).isEmpty());
+            journal.await("nothing answers at the script's address", 10, () -> refuses(address));
+            journal.await("the IDE says so", 10, () -> String.join("", app.ask("status")).contains("Folders whose trust was taken back: 1."));
+            journal.await("the IDE no longer shows the run", 10, () -> !shown(app, "main").contains("Run \u2014 journey-start"));
+            app.picture("withdrawn");
+            Thread.sleep(4000);
+            Journal.check(started(app, "rust-analyzer") == servers, "another language server was started for the open file");
+            Journal.check(app.ask("dialogs").isEmpty(), "a question nobody's press raised: " + app.ask("dialogs"));
+
+            int before = app.starts().size();
+            hands.button("main", "Run Main Project");
+            Journal.check(answered(app, TRUST, 20_000).contains(TRUST), "Run did not ask again");
+            Thread.sleep(1500);
+            Journal.check(app.starts().stream().skip(before).noneMatch(s -> under(project, s)), "something was started after Keep Safe");
+        }
+    }
+
+    private static final int SLOWLY_MS = 8_000;
+
+    /**
+     * Open a file whose language server takes eight seconds to answer its
+     * first question. Until 3.24.0 the window stood still for all of them:
+     * the platform holds one lock while a server starts, and a caret, a key
+     * and a paint each wait for it. The window goes on answering, and when
+     * the server has answered it is given the file.
+     */
+    private static void slowServer(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.slowServer(stage.work(), SLOWLY_MS);
+        Path serves = project.resolve("server.json");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            app.ask("open", project.resolve("main.go").toString());
+            journal.await("the server was started", 60, () -> Files.exists(serves));
+            long longest = 0;
+            long until = System.nanoTime() + (SLOWLY_MS - 1_000) * 1_000_000L;
+            for (int line = 1; System.nanoTime() < until; line = line % 3 + 1) {
+                long asked = System.nanoTime();
+                try {
+                    app.ask("caret", "main.go", String.valueOf(line));
+                } catch (Failed notYet) {
+                    // the editor is not there yet; that too was an answer
+                }
+                longest = Math.max(longest, (System.nanoTime() - asked) / 1_000_000);
+                Thread.sleep(100);
+            }
+            journal.note("while the server was starting, the window's longest silence was " + longest + " ms");
+            app.picture("starting");
+            Journal.check(longest < 2_500, "the window stood still for " + longest + " ms while a language server was starting");
+            Journal.check(!marked(app, "main.go", 1, "has read this"), "the server answered before its time, so this shows nothing");
+            journal.await("the server has the file, and its word on it is shown", 40, () -> marked(app, "main.go", 1, "has read this"));
+            Journal.check(started(app, "gopls") == 1, "it was started " + started(app, "gopls") + " times");
+            app.picture("answered");
+        }
+    }
+
+    private static int started(App app, String program) throws IOException {
+        return (int) app.starts().stream().filter(s -> s.get(2).contains(program)).count();
     }
 
     // ---- a debugged script, a commit --------------------------------

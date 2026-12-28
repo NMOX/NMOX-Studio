@@ -20,6 +20,37 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-28: v3.24.0
+
+Trust that can be taken back, a window that does not wait for a language
+server, and Apply's owed review.
+
+1. Asking first is not enough when the answer can be withdrawn. Every start
+   had its trust question, and eight ways past a withdrawal were left: a yes
+   given a moment before, a debugger still starting, a task waiting for
+   another one. The question and the start have to be one act, with a second
+   look once the program is on the list.
+2. A ledger line describes what was seen, not what is wrong. "A server that
+   never answers freezes the window" was true and small. Measuring it with a
+   server that is only slow showed the same freeze on every first file.
+3. Ask a database once, at the right moment. Asking for the engine before
+   and after looked twice as safe, and on MySQL the second answer came from
+   the snapshot the first one had opened. One question, asked while the table
+   is held, is the safe one.
+4. A no that is news every time is a loop. A missing tool was reported to
+   the editors, which asked again, which was reported again. A mutant that
+   survived found it. Tell somebody only when the answer has changed.
+5. When you stand between two programs, be as forgiving as the one you
+   stand in for. The greeting read its headers more strictly than the client
+   does, and gave the hello an id of its own. Five kinds of untidy server
+   had worked and would not have. Copy the reader's rules, use its numbers,
+   and pass its bytes on.
+6. A limit written for the window is too short once the window no longer
+   waits. A minute was generous under the lock and wrong beside it, where a
+   server may be building itself.
+7. Four lines of a review brief named the worst outcome of each unit. Every
+   reviewer went for it first, and every one found it.
+
 ## 2026-12-27: v3.23.5
 
 The third slice of the journeys: the fifteen starters, from the wizard on.

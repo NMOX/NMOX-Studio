@@ -343,7 +343,7 @@ class EditSessionTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.EnumSource(value = ApplyOutcome.State.class,
-            names = {"NOT_UNDONE", "CANNOT_TELL"})
+            names = "CANNOT_TELL")
     @DisplayName("after an Apply that may have changed the table without applying the edits, the grid is stale: no more edits, and no second Apply")
     void anApplyThatMayHaveChangedTheTableLeavesTheGridStale(ApplyOutcome.State state) {
         EditSession session = session();
