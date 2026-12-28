@@ -13,8 +13,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -109,17 +107,16 @@ class WorkspaceTrustTest {
 
     @Test
     @DisplayName("a link beside a trusted folder that leads to it is that folder; one that leads elsewhere is not trusted")
-    @DisabledOnOs(OS.WINDOWS) // making a link needs a privilege there
     void aLinkIsTrustedByWhereItLeads() throws Exception {
         Path real = Files.createDirectories(home.resolve("code/real"));
-        Path link = Files.createSymbolicLink(home.resolve("code/link"), real);
+        Path link = GitFixtures.link(home.resolve("code/link"), real);
 
         WorkspaceTrust.trust(real.toFile());
 
         assertThat(WorkspaceTrust.isTrusted(real.toFile())).isTrue();
         assertThat(WorkspaceTrust.isTrusted(link.toFile()))
                 .as("the same folder by another name").isTrue();
-        Path other = Files.createSymbolicLink(home.resolve("code/other"), Files.createDirectories(home.resolve("code/else")));
+        Path other = GitFixtures.link(home.resolve("code/other"), Files.createDirectories(home.resolve("code/else")));
         assertThat(WorkspaceTrust.isTrusted(other.toFile())).isFalse();
     }
 
@@ -156,10 +153,9 @@ class WorkspaceTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("p1: home through a link is home: never offered, no yes stored through it, and nothing asked")
     void homeByAnotherSpellingIsHome() throws Exception {
-        Path link = Files.createSymbolicLink(tempDir.resolve("homelink"), home);
+        Path link = GitFixtures.link(tempDir.resolve("homelink"), home);
         Path clone = Files.createDirectories(home.resolve("Downloads/clone"));
         List<File> asked = new CopyOnWriteArrayList<>();
         WorkspaceTrust.question = folder -> {
@@ -226,9 +222,8 @@ class WorkspaceTrustTest {
 
     @Test
     @DisplayName("on the event thread the same answers come back, through the short wait and then from what was seen")
-    @DisabledOnOs(OS.WINDOWS)
     void neverOfferedOnTheEventThread() throws Exception {
-        Path link = Files.createSymbolicLink(tempDir.resolve("homelink"), home);
+        Path link = GitFixtures.link(tempDir.resolve("homelink"), home);
         Path plain = Files.createDirectories(home.resolve("code"));
         boolean[] seen = new boolean[4];
 
@@ -387,12 +382,11 @@ class WorkspaceTrustTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("a project opened through a link is told why the question names a folder it was not opened by")
     void theQuestionGivesItsReasonThroughALink() throws Exception {
         Path disk = Files.createDirectories(home.resolve("disk/repo/packages/app")).getParent().getParent().getParent();
         File repo = disk.resolve("repo").toFile();
-        File open = Files.createSymbolicLink(home.resolve("code"), disk).resolve("repo/packages/app").toFile();
+        File open = GitFixtures.link(home.resolve("code"), disk).resolve("repo/packages/app").toFile();
 
         assertThat(words(repo, open))
                 .isEqualTo(Bundle.WorkspaceTrust_messageAround(repo.getAbsolutePath(), open.getAbsolutePath()));

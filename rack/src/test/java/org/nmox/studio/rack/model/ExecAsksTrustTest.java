@@ -14,8 +14,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.service.WorkspaceTrust;
 
@@ -32,6 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that depends on every caller remembering it is a list somebody keeps.
  */
 class ExecAsksTrustTest {
+
+    /** What says which of the two variables reached it. */
+    private static final List<String> VARIABLES =
+            org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Prints.class, "MARK", "OVR");
 
     @TempDir
     Path tmp;
@@ -53,7 +55,7 @@ class ExecAsksTrustTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
         if (rack != null) {
             rack.shutdown();
         }
@@ -61,6 +63,7 @@ class ExecAsksTrustTest {
             start.run(); // cancelled by the shutdown: each reports its exit and starts nothing
         }
         RackDevice.resetExecLane();
+        org.nmox.studio.rack.service.GitFixtures.over(tmp);
         RackDevice.resetTrustQuestion();
         WorkspaceTrust.clearForTest();
         System.setProperty("user.home", homeBefore);
@@ -77,7 +80,7 @@ class ExecAsksTrustTest {
         }
 
         void print(File dir, List<String> lines, CountDownLatch done) {
-            exec(List.of("sh", "-c", "echo \"MARK=$MARK OVR=$OVR\""), Map.of(), dir, lines::add, code -> done.countDown());
+            exec(VARIABLES, Map.of(), dir, lines::add, code -> done.countDown());
         }
 
         boolean running() {
@@ -268,7 +271,6 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("an untrusted aimed folder's .env and its rack's variables never reach a process decided about another folder")
     void anUntrustedFoldersEnvIsNeverLoaded() throws Exception {
         RackDevice.resetExecLane(); // real processes: the environment is what is being read
@@ -308,7 +310,6 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("s1: a rack aimed at the home folder: home's .env is read into no process, and the rack's variables only while the rack is the one the person saved")
     void theHomeFoldersEnvIsNotRead() throws Exception {
         RackDevice.resetExecLane();
@@ -345,12 +346,11 @@ class ExecAsksTrustTest {
         }
 
         void print(File dir, List<String> lines, CountDownLatch done) {
-            exec(List.of("sh", "-c", "echo \"MARK=$MARK OVR=$OVR\""), Map.of(), dir, lines::add, code -> done.countDown());
+            exec(VARIABLES, Map.of(), dir, lines::add, code -> done.countDown());
         }
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("s1: the one device that starts in the home folder unasked takes nothing from it: not its .env, and the rack's variables only from the rack the person saved")
     void theUnaskedStartTakesNothingFromTheFolder() throws Exception {
         RackDevice.resetExecLane();
@@ -378,7 +378,6 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("s1: started in the home folder from a rack aimed at a trusted project: home's .env is still read into nothing")
     void theHomeFolderAsAWorkingFolder() throws Exception {
         RackDevice.resetExecLane();
@@ -402,7 +401,6 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a start in a project beneath home reads that project's own .env, as it always did")
     void aProjectsOwnEnvIsRead() throws Exception {
         RackDevice.resetExecLane();
@@ -426,7 +424,7 @@ class ExecAsksTrustTest {
         ProcessBuilder pb = new ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true);
         pb.environment().keySet().removeIf(name -> name.startsWith("GIT_"));
         pb.environment().put("GIT_CONFIG_NOSYSTEM", "1");
-        pb.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
+        pb.environment().put("GIT_CONFIG_GLOBAL", org.nmox.studio.core.process.ProcessSupport.nullDevice().getPath());
         Process p = pb.start();
         p.getInputStream().readNBytes(64 * 1024); // read, so that it cannot block on a full pipe
         assertThat(p.waitFor(30, TimeUnit.SECONDS)).isTrue();
@@ -445,7 +443,6 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("p3: git status from a plain device, in a trusted folder inside a repository nobody trusted: asked about the repository, refused on Keep Safe, and after a yes the repository's program still is not run")
     void aPlainDeviceThatStartsGit() throws Exception {
         RackDevice.resetExecLane(); // real processes
@@ -453,7 +450,7 @@ class ExecAsksTrustTest {
         Path outer = org.nmox.studio.rack.service.GitFixtures.repository(real.resolve("outer"));
         Path marker = real.resolve("ran");
         org.nmox.studio.rack.service.GitFixtures.git(outer, "config", "core.fsmonitor",
-                org.nmox.studio.rack.service.GitFixtures.program(real, marker).toString());
+                org.nmox.studio.rack.service.GitFixtures.program(real, marker));
         Path notes = Files.createDirectories(outer.resolve("notes"));
         WorkspaceTrust.trust(notes.toFile());
 
@@ -480,7 +477,6 @@ class ExecAsksTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a home kept in git with a clone recorded in it, a trusted ~/notes: git started there finds no repository, and a tool that walks up to the home repository by itself does not reach into the clone")
     void aToolThatLooksForTheRepositoryItself() throws Exception {
         RackDevice.resetExecLane();
@@ -494,7 +490,7 @@ class ExecAsksTrustTest {
         org.nmox.studio.rack.service.GitFixtures.git(clone, "add", "-A");
         org.nmox.studio.rack.service.GitFixtures.git(clone, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "-m", "two");
         org.nmox.studio.rack.service.GitFixtures.git(homeReal, "add", "-A"); // the home repository now records the clone
-        String program = org.nmox.studio.rack.service.GitFixtures.program(tmp.toRealPath(), marker).toString();
+        String program = org.nmox.studio.rack.service.GitFixtures.program(tmp.toRealPath(), marker);
         org.nmox.studio.rack.service.GitFixtures.git(clone, "config", "core.fsmonitor", program);
         org.nmox.studio.rack.service.GitFixtures.git(clone, "config", "filter.theirs.clean", program);
         Files.writeString(clone.resolve("f.txt"), "ho\n"); // the same length: git must read it to compare

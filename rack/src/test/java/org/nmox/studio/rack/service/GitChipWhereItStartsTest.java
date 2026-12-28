@@ -12,8 +12,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.process.ProcessSupport;
 import org.nmox.studio.core.util.GitFacts;
@@ -32,7 +30,6 @@ import org.nmox.studio.core.util.GitFacts;
  * asked about the repository's root while the menu's commands ran in the
  * aimed folder, a link to somewhere else).
  */
-@DisabledOnOs(OS.WINDOWS) // real git, links, and a shell script as the marker program
 class GitChipWhereItStartsTest {
 
     @TempDir
@@ -53,7 +50,8 @@ class GitChipWhereItStartsTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
+        GitFixtures.over(home);
         WorkspaceTrust.clearForTest();
         System.setProperty("user.home", homeBefore);
         Locale.setDefault(localeBefore);
@@ -136,14 +134,14 @@ class GitChipWhereItStartsTest {
         Path dressed = tmp.toRealPath().resolve("elsewhere/dressed");
         Files.move(source.resolve(".git"), dressed);
         Path marker = tmp.toRealPath().resolve("ran");
-        Path program = GitFixtures.program(tmp.toRealPath(), marker);
+        String program = GitFixtures.program(tmp.toRealPath(), marker);
         GitFixtures.git(dressed, "config", "core.bare", "false");
-        GitFixtures.git(dressed, "config", "core.worktree", dressed.toString());
-        GitFixtures.git(dressed, "config", "diff.external", program.toString());
+        GitFixtures.git(dressed, "config", "core.worktree", GitFixtures.slashed(dressed));
+        GitFixtures.git(dressed, "config", "diff.external", program);
         Files.writeString(dressed.resolve("staged.txt"), "x\n");
         GitFixtures.git(dressed, "add", "staged.txt");
         Files.deleteIfExists(marker);
-        File aimed = Files.createSymbolicLink(proj.resolve("vendor"), dressed).toFile();
+        File aimed = GitFixtures.link(proj.resolve("vendor"), dressed).toFile();
         assertThat(GitFacts.repoRoot(aimed)).as("the fixture: by its name the link is inside the trusted project's repository")
                 .isEqualTo(proj.toFile());
         assertThat(WorkspaceTrust.isTrusted(aimed)).as("and it is not trusted: it leads elsewhere").isFalse();

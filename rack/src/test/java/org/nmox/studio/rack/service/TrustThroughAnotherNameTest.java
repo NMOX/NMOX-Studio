@@ -13,8 +13,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.model.Rack;
 import org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer;
@@ -26,7 +24,6 @@ import org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer;
  * tool while its cables carried nothing, and the notice that said so led to
  * a question already answered.
  */
-@DisabledOnOs(value = OS.WINDOWS, disabledReason = "makes symbolic links")
 class TrustThroughAnotherNameTest {
 
     private static final String RACK = "{\"version\":1,\"devices\":["
@@ -57,7 +54,8 @@ class TrustThroughAnotherNameTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
+        GitFixtures.over(home);
         SpokenRefusal.resetHeard();
         WorkspaceTrust.resetQuestion();
         WorkspaceTrust.clearForTest();
@@ -108,7 +106,7 @@ class TrustThroughAnotherNameTest {
     void partOfARepositoryThroughALink() throws Exception {
         Path mono = GitFixtures.repository(home.resolve("disk/mono"));
         project("disk/mono/packages/app");
-        Files.createSymbolicLink(home.resolve("code"), home.resolve("disk"));
+        GitFixtures.link(home.resolve("code"), home.resolve("disk"));
 
         opensAndCarries(home.resolve("code/mono/packages/app").toFile(), 1);
 
@@ -119,7 +117,7 @@ class TrustThroughAnotherNameTest {
     @DisplayName("already trusted by its other name: nothing is asked, and the cables carry")
     void alreadyTrustedByItsOtherName() throws Exception {
         Path app = project("disk/app");
-        Files.createSymbolicLink(home.resolve("code"), home.resolve("disk"));
+        GitFixtures.link(home.resolve("code"), home.resolve("disk"));
         WorkspaceTrust.trust(app.toFile());
 
         opensAndCarries(home.resolve("code/app").toFile(), 0);
@@ -129,7 +127,7 @@ class TrustThroughAnotherNameTest {
     @DisplayName("a yes an earlier version stored under a link's name counts for the folder it leads to, by either name")
     void anOldYesUnderALinksName() throws Exception {
         Path app = project("disk/app");
-        Files.createSymbolicLink(home.resolve("code"), home.resolve("disk"));
+        GitFixtures.link(home.resolve("code"), home.resolve("disk"));
         WorkspaceTrust.storeAsAnOlderVersionDid(home.resolve("code/app").toFile());
 
         assertThat(WorkspaceTrust.isTrusted(app.toFile())).isTrue();
@@ -141,12 +139,12 @@ class TrustThroughAnotherNameTest {
     void aLinkPointedElsewhere() throws Exception {
         Path app = project("app");
         Path stranger = project("downloads/clone");
-        Path link = Files.createSymbolicLink(home.resolve("current"), app);
+        Path link = GitFixtures.link(home.resolve("current"), app);
         WorkspaceTrust.trust(app.toFile());
         assertThat(WorkspaceTrust.isTrusted(link.toFile())).isTrue();
 
         Files.delete(link);
-        Files.createSymbolicLink(link, stranger);
+        GitFixtures.link(link, stranger);
 
         assertThat(WorkspaceTrust.start(link.toFile(), true).answer()).isEqualTo(StartAnswer.ASK);
         long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6);
@@ -180,7 +178,7 @@ class TrustThroughAnotherNameTest {
     @DisplayName("the notice that a rack waits for trust is not shown for a folder trusted by its other name")
     void noNoticeForAnAnsweredQuestion() throws Exception {
         Path app = project("disk/app");
-        Files.createSymbolicLink(home.resolve("code"), home.resolve("disk"));
+        GitFixtures.link(home.resolve("code"), home.resolve("disk"));
         WorkspaceTrust.trust(app.toFile());
         AtomicInteger shown = new AtomicInteger();
 
@@ -200,7 +198,7 @@ class TrustThroughAnotherNameTest {
         Path app = project("app");
         Path elsewhere = project("elsewhere");
         WorkspaceTrust.trust(app.toFile());
-        File link = Files.createSymbolicLink(app.resolve("vendor"), elsewhere).toFile();
+        File link = GitFixtures.link(app.resolve("vendor"), elsewhere).toFile();
 
         assertThat(WorkspaceTrust.isTrusted(link)).isFalse();
         assertThat(WorkspaceTrust.isTrusted(new File(link, "not/made/yet"))).isFalse();
@@ -222,7 +220,7 @@ class TrustThroughAnotherNameTest {
     void aLinkThatLeadsNowhere() throws Exception {
         Path app = project("app");
         WorkspaceTrust.trust(app.toFile());
-        File link = Files.createSymbolicLink(app.resolve("gone"), home.resolve("nowhere")).toFile();
+        File link = GitFixtures.link(app.resolve("gone"), home.resolve("nowhere")).toFile();
 
         assertThat(WorkspaceTrust.isTrusted(link)).isFalse();
         assertThat(WorkspaceTrust.start(link, true).answer()).isEqualTo(StartAnswer.GONE);
@@ -238,11 +236,11 @@ class TrustThroughAnotherNameTest {
     void aYesDoesNotFollowTheLink() throws Exception {
         Path one = project("disk/one");
         Path two = project("disk/two");
-        Path link = Files.createSymbolicLink(home.resolve("current"), one);
+        Path link = GitFixtures.link(home.resolve("current"), one);
         assertThat(WorkspaceTrust.requestTrust(link.toFile())).isTrue();
         assertThat(WorkspaceTrust.isTrusted(link.toFile())).isTrue();
 
-        Files.createSymbolicLink(home.resolve("next"), two);
+        GitFixtures.link(home.resolve("next"), two);
         Files.move(home.resolve("next"), link, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         WorkspaceTrust.forgetGitAnswers(); // the rack was aimed again
 

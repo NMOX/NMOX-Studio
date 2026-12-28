@@ -29,7 +29,6 @@ import org.nmox.studio.rack.service.GitWhere.Kind;
  * here names a program in every place a configuration can, and the
  * program leaves a file behind when it is run.
  */
-@DisabledOnOs(OS.WINDOWS) // the programs are shell scripts
 class GitWhereRunsNothingTest {
 
     @TempDir
@@ -60,12 +59,12 @@ class GitWhereRunsNothingTest {
         Path repo = GitFixtures.repository(tmp.resolve("hostile"));
         Path sub = Files.createDirectories(repo.resolve("sub"));
         Path ran = tmp.resolve("RAN");
-        Path program = GitFixtures.program(repo, ran);
+        String program = GitFixtures.program(repo, ran);
         Path hooks = Files.createDirectories(repo.resolve("hooks"));
         for (String hook : HOOKS) {
             for (Path dir : List.of(hooks, repo.resolve(".git/hooks"))) {
                 Path file = Files.createDirectories(dir).resolve(hook);
-                Files.writeString(file, "#!/bin/sh\necho hook >> '" + ran + "'\n");
+                Files.writeString(file, "#!/bin/sh\necho hook >> '" + GitFixtures.slashed(ran) + "'\n");
                 assertThat(file.toFile().setExecutable(true)).isTrue();
             }
         }
@@ -73,7 +72,7 @@ class GitWhereRunsNothingTest {
         Files.writeString(repo.resolve(".gitattributes"), "* filter=named diff=named\n");
         Files.writeString(repo.resolve("file.txt"), "content\n");
         Files.writeString(repo.resolve(".git/config"), Files.readString(repo.resolve(".git/config"))
-                + "[core]\n\tfsmonitor = " + program + "\n\thooksPath = " + hooks + "\n\tpager = " + program
+                + "[core]\n\tfsmonitor = " + program + "\n\thooksPath = " + GitFixtures.slashed(hooks) + "\n\tpager = " + program
                 + "\n\teditor = " + program + "\n\tsshCommand = " + program + "\n\taskPass = " + program
                 + "\n\tgitProxy = " + program + "\n\talternateRefsCommand = " + program + "\n"
                 + "[diff]\n\texternal = " + program + "\n"
@@ -87,7 +86,7 @@ class GitWhereRunsNothingTest {
                 + "\n\treceivepack = " + program + "\n"
                 + "[credential]\n\thelper = !" + program + "\n"
                 + "[gpg]\n\tprogram = " + program + "\n"
-                + "[include]\n\tpath = " + repo.resolve("included.cfg") + "\n");
+                + "[include]\n\tpath = " + GitFixtures.slashed(repo.resolve("included.cfg")) + "\n");
 
         File realSub = GitFixtures.real(sub);
         GitWhere.Answer answer = GitWhere.of(realSub, GitFixtures.real(repo).getParentFile(), true);
@@ -116,12 +115,13 @@ class GitWhereRunsNothingTest {
                 "Git_Config_Key_0", "core.pager", "PATH", "/usr/bin", "GITHUB_TOKEN", "kept",
                 "LC_MESSAGES", "de_DE.UTF-8", "LANGUAGE", "de", "LANG", "de_DE.UTF-8"));
 
-        GitWhere.scrub(environment, new File("/the/ceiling"));
+        File ceiling = new File("/the/ceiling");
+        GitWhere.scrub(environment, ceiling);
 
         assertThat(environment).containsOnly(
                 Map.entry("PATH", "/usr/bin"), Map.entry("GITHUB_TOKEN", "kept"), Map.entry("LANG", "de_DE.UTF-8"),
                 Map.entry("LC_ALL", "C"), Map.entry("GIT_TERMINAL_PROMPT", "0"), Map.entry("GIT_OPTIONAL_LOCKS", "0"),
-                Map.entry("GIT_CEILING_DIRECTORIES", "/the/ceiling"), Map.entry("GIT_CONFIG_COUNT", "1"),
+                Map.entry("GIT_CEILING_DIRECTORIES", ceiling.getPath()), Map.entry("GIT_CONFIG_COUNT", "1"),
                 Map.entry("GIT_CONFIG_KEY_0", "core.fsmonitor"), Map.entry("GIT_CONFIG_VALUE_0", "false"));
     }
 
@@ -206,6 +206,7 @@ class GitWhereRunsNothingTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no name there can hold a line break")
     @DisplayName("a real path with a line break in it is UNREADABLE, from git itself")
     void aPathWithALineBreak() throws Exception {
         Path odd = GitFixtures.repository(tmp.resolve("two\nlines"));

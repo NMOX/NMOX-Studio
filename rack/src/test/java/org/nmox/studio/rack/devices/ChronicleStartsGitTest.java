@@ -14,8 +14,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.Rack;
@@ -37,7 +35,6 @@ import org.nmox.studio.rack.service.WorkspaceTrust;
  * while the GIT device beside it refused. The rule is at the process door
  * now, for every child of every device.
  */
-@DisabledOnOs(OS.WINDOWS) // real git, and a shell script as the marker program
 class ChronicleStartsGitTest {
 
     @TempDir
@@ -66,10 +63,11 @@ class ChronicleStartsGitTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
         if (rack != null) {
             rack.shutdown();
         }
+        GitFixtures.over(home);
         ExtensionDevice.trustGate = gateBefore;
         UserDevices.dirOverride = null;
         UserDevices.invalidate();
@@ -119,7 +117,7 @@ class ChronicleStartsGitTest {
         ProcessBuilder pb = new ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true);
         pb.environment().keySet().removeIf(name -> name.startsWith("GIT_"));
         pb.environment().put("GIT_CONFIG_NOSYSTEM", "1");
-        pb.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
+        pb.environment().put("GIT_CONFIG_GLOBAL", org.nmox.studio.core.process.ProcessSupport.nullDevice().getPath());
         Process p = pb.start();
         p.getInputStream().readNBytes(64 * 1024);
         assertThat(p.waitFor(30, TimeUnit.SECONDS)).isTrue();
@@ -135,7 +133,7 @@ class ChronicleStartsGitTest {
         GitFixtures.git(clone, "add", "f.txt");
         GitFixtures.git(clone, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "-m", "two");
         GitFixtures.git(home, "add", "-A");
-        GitFixtures.git(clone, "config", "core.fsmonitor", GitFixtures.program(tmp.toRealPath(), marker).toString());
+        GitFixtures.git(clone, "config", "core.fsmonitor", GitFixtures.program(tmp.toRealPath(), marker));
         Files.deleteIfExists(marker);
         Path notes = Files.createDirectories(home.resolve("notes"));
         WorkspaceTrust.trust(notes.toFile());
@@ -165,7 +163,7 @@ class ChronicleStartsGitTest {
     @DisplayName("c1, the other shape: a trusted folder inside a repository nobody trusted: CHRONICLE asks about the repository, and Keep Safe starts nothing")
     void statusInsideARepositoryNobodyTrusted() throws Exception {
         Path outer = GitFixtures.repository(home.resolve("work/outer"));
-        GitFixtures.git(outer, "config", "core.fsmonitor", GitFixtures.program(tmp.toRealPath(), marker).toString());
+        GitFixtures.git(outer, "config", "core.fsmonitor", GitFixtures.program(tmp.toRealPath(), marker));
         Path notes = Files.createDirectories(outer.resolve("notes"));
         WorkspaceTrust.trust(notes.toFile());
         Listens listens = new Listens();
@@ -183,7 +181,7 @@ class ChronicleStartsGitTest {
     @DisplayName("a trusted repository of the person's own: CHRONICLE's STATUS runs, and the program the repository's own configuration names is still not started by it")
     void statusInATrustedRepository() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("work/mine"));
-        GitFixtures.git(repo, "config", "core.fsmonitor", GitFixtures.program(tmp.toRealPath(), marker).toString());
+        GitFixtures.git(repo, "config", "core.fsmonitor", GitFixtures.program(tmp.toRealPath(), marker));
         WorkspaceTrust.trust(repo.toFile());
         unfenced(repo, "git", "status", "--short", "--branch");
         assertThat(GitFixtures.appears(marker, 5_000)).as("the fixture").isTrue();

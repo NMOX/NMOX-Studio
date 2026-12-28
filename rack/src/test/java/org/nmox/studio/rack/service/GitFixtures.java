@@ -25,8 +25,7 @@ public final class GitFixtures {
                     environment.keySet().removeIf(name -> name.startsWith("GIT_"));
                     // the fixture is made the same on every machine: not with this one's signing key or default branch
                     environment.put("GIT_CONFIG_NOSYSTEM", "1");
-                    environment.put("GIT_CONFIG_GLOBAL",
-                            System.getProperty("os.name", "").startsWith("Windows") ? "NUL" : "/dev/null");
+                    environment.put("GIT_CONFIG_GLOBAL", ProcessSupport.nullDevice().getPath());
                 });
         assertThat(r.exitCode()).as(String.join(" ", argv) + " in " + dir + ": " + r.stderr()).isZero();
         return r.stdout();
@@ -40,12 +39,45 @@ public final class GitFixtures {
         return dir;
     }
 
-    /** A program that leaves {@code marker} behind when it is run, written into {@code where}. */
-    public static Path program(Path where, Path marker) throws Exception {
+    /**
+     * {@code path} for git's configuration, its {@code .git} files and the
+     * {@code sh} it starts programs with. On Windows all of them take
+     * {@code C:/a/b} and read a backslash as an escape.
+     */
+    public static String slashed(Path path) {
+        return path.toString().replace(File.separatorChar, '/');
+    }
+
+    /**
+     * A program that leaves {@code marker} behind when git runs it, written
+     * into {@code where}. The answer is its path as git's configuration
+     * takes it; git for Windows runs it too, with a {@code sh} of its own.
+     */
+    public static String program(Path where, Path marker) throws Exception {
         Path program = where.resolve("program.sh");
-        Files.writeString(program, "#!/bin/sh\necho ran >> '" + marker + "'\n");
+        Files.writeString(program, "#!/bin/sh\necho ran >> '" + slashed(marker) + "'\n");
         assertThat(program.toFile().setExecutable(true)).isTrue();
-        return program;
+        return slashed(program);
+    }
+
+    /** A link at {@code link} that leads to {@code target}; where this machine makes none, the test is left out and says so. */
+    public static Path link(Path link, Path target) {
+        try {
+            return Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | java.io.IOException noLinks) {
+            return org.junit.jupiter.api.Assumptions.abort("no symbolic links here: " + noLinks);
+        }
+    }
+
+    /**
+     * Ends what a test left running in {@code dir}: a probe a device made
+     * for its read-out may still be there when the test is over, and
+     * Windows does not delete a folder a program is running in.
+     */
+    public static void over(Path dir) throws java.io.IOException {
+        Path real = dir.toRealPath();
+        org.nmox.studio.core.process.StartedIn.end(org.nmox.studio.core.process.StartedIn.running(
+                folder -> folder.toPath().startsWith(dir) || folder.toPath().startsWith(real)), Duration.ofSeconds(10));
     }
 
     /** The folder's real path: what git prints, and on macOS not what a temporary folder is called. */

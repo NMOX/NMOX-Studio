@@ -15,8 +15,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.service.WorkspaceTrust.Git;
 import org.nmox.studio.rack.service.WorkspaceTrust.Start;
@@ -209,7 +207,6 @@ class StartDecisionTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // the fixture is made by hand from a path written into a file
     @DisplayName("each of the three folders git reads from must be inside a trusted folder: the common directory alone elsewhere")
     void aCommonDirectoryNamedElsewhere() throws Exception {
         Path theirs = GitFixtures.repository(tmp.resolve("elsewhere/theirs"));
@@ -218,16 +215,15 @@ class StartDecisionTest {
         Files.copy(theirs.resolve(".git/HEAD"), gitDir.resolve("HEAD"));
         Files.writeString(gitDir.resolve("commondir"), theirs.toRealPath().resolve(".git") + "\n");
         WorkspaceTrust.trust(folder.toFile());
-        assertThat(GitFixtures.git(folder, "rev-parse", "--git-common-dir").strip())
+        assertThat(Path.of(GitFixtures.git(folder, "rev-parse", "--git-common-dir").strip()))
                 .as("the fixture: git does use the other repository from here")
-                .isEqualTo(theirs.toRealPath().resolve(".git").toString());
+                .isEqualTo(theirs.toRealPath().resolve(".git"));
 
         assertThat(start(folder)).as("the git directory and the top level are the trusted folder's own")
                 .isEqualTo(outside(GitFixtures.real(theirs)));
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("the git directory alone elsewhere, over a common directory of the folder's own")
     void aGitDirectoryElsewhereOverACommonDirectoryAtHome() throws Exception {
         Path folder = GitFixtures.repository(home.resolve("code/split"));
@@ -237,14 +233,13 @@ class StartDecisionTest {
         Files.writeString(gitDir.resolve("commondir"), common.toRealPath() + "\n");
         Files.writeString(folder.resolve(".git"), "gitdir: " + gitDir.toRealPath() + "\n");
         WorkspaceTrust.trust(folder.toFile());
-        assertThat(GitFixtures.git(folder, "rev-parse", "--absolute-git-dir").strip())
-                .as("the fixture: git accepts it").isEqualTo(gitDir.toRealPath().toString());
+        assertThat(Path.of(GitFixtures.git(folder, "rev-parse", "--absolute-git-dir").strip()))
+                .as("the fixture: git accepts it").isEqualTo(gitDir.toRealPath());
 
         assertThat(start(folder)).isEqualTo(outside(GitFixtures.real(gitDir)));
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("the work tree alone above: the git directory is inside the trusted folder and the tree it serves begins above it")
     void aTopLevelAboveTheTrustedFolder() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("code/wide"));
@@ -258,29 +253,26 @@ class StartDecisionTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // making a link needs a privilege there
     @DisplayName("a rack aimed through a link at a trusted project starts: ordinary use")
     void aLinkIntoATrustedFolder() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("code/mine"));
-        Path link = Files.createSymbolicLink(home.resolve("shortcut"), repo);
+        Path link = GitFixtures.link(home.resolve("shortcut"), repo);
         WorkspaceTrust.trust(repo.toFile());
 
         assertThat(start(link)).isEqualTo(starts(Git.HERE, null));
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a yes given to a project opened through a link covers the project the link leads to")
     void aYesGivenThroughALink() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("code/mine"));
-        Path link = Files.createSymbolicLink(home.resolve("shortcut"), repo);
+        Path link = GitFixtures.link(home.resolve("shortcut"), repo);
         WorkspaceTrust.trust(link.toFile());
 
         assertThat(start(link)).isEqualTo(starts(Git.HERE, null));
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("p4: a link INSIDE a trusted project that leads out of it is not covered: asked about where it leads")
     void aLinkOutOfATrustedFolder() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("code/mine"));
@@ -288,8 +280,8 @@ class StartDecisionTest {
         // tmp is above home in this fixture, and nobody is asked about a folder above home:
         // the place it leads to must be one that could be asked about
         Path beside = GitFixtures.repository(home.resolve("other/theirs"));
-        Files.createSymbolicLink(repo.resolve("vendor"), beside);
-        Files.createSymbolicLink(repo.resolve("far"), outside);
+        GitFixtures.link(repo.resolve("vendor"), beside);
+        GitFixtures.link(repo.resolve("far"), outside);
         WorkspaceTrust.trust(repo.toFile());
 
         assertThat(WorkspaceTrust.isTrusted(repo.resolve("vendor").toFile())).as("its name is inside, and it is not").isFalse();
@@ -317,7 +309,6 @@ class StartDecisionTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // git's own test switch for "owned by somebody else"
     @DisplayName("a real safe.directory refusal: git's first line, with the path it names, reaches the decision")
     void aRepositoryOwnedBySomebodyElse() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("code/shared"));
@@ -325,7 +316,7 @@ class StartDecisionTest {
         GitWhere.ask = (real, ceiling) -> GitWhere.askGit(real, ceiling, environment -> {
             environment.put("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1");
             environment.put("GIT_CONFIG_NOSYSTEM", "1");
-            environment.put("GIT_CONFIG_GLOBAL", "/dev/null"); // this machine's safe.directory is not the test's
+            environment.put("GIT_CONFIG_GLOBAL", org.nmox.studio.core.process.ProcessSupport.nullDevice().getPath()); // this machine's safe.directory is not the test's
         });
 
         Start decided = start(repo);
@@ -333,7 +324,7 @@ class StartDecisionTest {
         assertThat(decided.answer()).isEqualTo(StartAnswer.STARTS);
         assertThat(decided.git()).isEqualTo(Git.COULD_NOT_SAY);
         assertThat(decided.said()).isEqualTo("fatal: detected dubious ownership in repository at '"
-                + GitFixtures.real(repo) + "'");
+                + GitFixtures.slashed(repo.toRealPath()) + "'");
     }
 
     @Test
