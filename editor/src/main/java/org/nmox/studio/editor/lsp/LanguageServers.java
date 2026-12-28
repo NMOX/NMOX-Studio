@@ -120,7 +120,7 @@ public final class LanguageServers {
             // (null is the neutral folder.) Whatever git the server starts is
             // kept below the trusted folder: see ProcessSupport.startIn (3.17.0)
             org.nmox.studio.core.process.ProcessSupport.startIn(pb, dir);
-            pb.environment().put("PATH", asking != null && asking.offline() ? "" : ToolLocator.augmentedPath());
+            org.nmox.studio.core.process.ProcessSupport.setVariable(pb.environment(), "PATH", asking != null && asking.offline() ? "" : ToolLocator.augmentedPath());
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status
             // line (3.4) — see ServerStderr

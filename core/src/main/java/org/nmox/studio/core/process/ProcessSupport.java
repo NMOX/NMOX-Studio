@@ -93,7 +93,7 @@ public final class ProcessSupport {
                         BatchCommand.toStart(ToolLocator.resolveCommand(command)))
                 .redirectInput(nullDevice());
         Map<String, String> env = pb.environment();
-        env.put("PATH", ToolLocator.augmentedPath());
+        setVariable(env, "PATH", ToolLocator.augmentedPath());
         env.put("npm_config_yes", "true");   // npx auto-confirms downloads
         env.put("NO_COLOR", "1");             // tools that honor it skip ANSI
         return startIn(pb, null);
@@ -164,6 +164,29 @@ public final class ProcessSupport {
         }
         BatchCommand.limitSearch(pb, folder);
         return pb;
+    }
+
+    /**
+     * Sets a variable of a process that is about to start, in place of the
+     * one it has. THE way {@code PATH} is set: {@code environment().put}
+     * anywhere else fails the build ({@code ProgramLookupLedgerTest}).
+     *
+     * <p>Windows takes {@code Path} and {@code PATH} for one variable. The
+     * map of {@link ProcessBuilder#environment()} does not: it kept the
+     * machine's {@code Path} and {@code put} added a second, so every tool
+     * was started with both. Measured (3.24.1): git put its own folder into
+     * one, the shell it starts read the other, and {@code git submodule}
+     * failed on every Windows machine when the IDE started it.
+     */
+    public static void setVariable(Map<String, String> environment, String name, String value) {
+        setVariable(environment, name, value, org.openide.util.BaseUtilities.isWindows());
+    }
+
+    static void setVariable(Map<String, String> environment, String name, String value, boolean windows) {
+        if (windows) {
+            environment.keySet().removeIf(there -> there.equalsIgnoreCase(name));
+        }
+        environment.put(name, value);
     }
 
     private static boolean isGitVariable(String name) {

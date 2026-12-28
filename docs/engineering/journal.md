@@ -38,7 +38,14 @@ get worse, and the tests that Windows left out.
 4. A frozen example is worth something only when it cannot be written again.
    The first switch that made the examples would have replaced a released
    one, and a new field got by without a new version.
-5. A check that prints the line that satisfies it will have that line pasted.
+5. A test left out on one system is a question nobody asks there. The first
+   night four tests with real submodules ran on Windows, they found that
+   every tool the IDE starts there had two search paths. `put("PATH")` reads
+   as a replacement and was an addition.
+6. A reviewer who changes one number finds what a test only seemed to hold.
+   "The swapped file is not sent" was true because the swapped file was four
+   letters longer.
+7. A check that prints the line that satisfies it will have that line pasted.
    The first ratchet accepted its own placeholder as a reason, and printed a
    line that then failed.
 

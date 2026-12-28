@@ -65,7 +65,7 @@ class VsCodeTaskReviewTest {
 
     @Test
     @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "LAW_DOES_NOT_APPLY: how a POSIX shell reads a line; Windows has no such shell of its own")
+            disabledReason = "COVERED_BY(VsCodeTaskShellTest#powerShellQuoting): the line is a POSIX shell's; Windows' two shells have their own quoting tests")
     @DisplayName("the real spawn: ${file} in a shell task's COMMAND line reaches the program as its exact name — a space, $(…) and a quote included — and nothing in the name runs")
     void fileNamesAreQuotedInTheCommandLine() throws Exception {
         Path downloads = Files.createTempDirectory("downloads");
@@ -90,7 +90,7 @@ class VsCodeTaskReviewTest {
 
     @Test
     @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "LAW_DOES_NOT_APPLY: how a POSIX shell reads a line; Windows has no such shell of its own")
+            disabledReason = "COVERED_BY(VsCodeTaskShellTest#powerShellQuoting): the line is a POSIX shell's; Windows' two shells have their own quoting tests")
     @DisplayName("an input's answer and the selection are quoted the same way; the file's own text is the file's")
     void answersAndSelectionInTheCommandLine() throws Exception {
         Map<String, InputDef> inputs = Map.of("who", new InputDef("who", "promptString", "Who", null, false, List.of(), null));

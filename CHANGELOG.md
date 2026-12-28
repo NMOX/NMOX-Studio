@@ -32,6 +32,14 @@ same rules, and four ways they could be lost or refused are closed.
 - **A pulled rack file that cannot be read leaves your rack alone.** The rack
   on screen was emptied, or left half built. It stays as it is now, and the
   status line says the pulled file could not be read.
+- **`git submodule` works on Windows.** It failed whenever NMOX Studio
+  started it there, with `git-sh-setup: file not found`. Every tool was given
+  two search paths, Windows' `Path` and the IDE's `PATH`, and git changed one
+  while its shell read the other. A tool is given one now.
+- **API Studio sends the file you agreed to, on Windows too.** A link put in
+  the file's place after you had said yes was followed there when it led to a
+  file of exactly the same size. A folder above it that had become a link was
+  followed on every system. Neither is sent now.
 
 ## [3.24.0] - 2026-12-28
 

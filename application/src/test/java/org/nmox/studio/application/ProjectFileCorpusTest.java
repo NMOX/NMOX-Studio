@@ -353,6 +353,7 @@ class ProjectFileCorpusTest {
                     }
                 }
             }
+            Set<ProcessHandle> before = ProcessHandle.current().descendants().collect(java.util.stream.Collectors.toSet());
             try {
                 System.setProperty("user.home", mine.toString());
                 UserDevices.invalidate();
@@ -376,6 +377,9 @@ class ProjectFileCorpusTest {
             } finally {
                 System.setProperty("user.home", home);
                 UserDevices.invalidate();
+                // a tool some other test asked for its version is started in the home folder, which was this one for a moment
+                ProcessHandle.current().descendants().filter(p -> !before.contains(p))
+                        .forEach(p -> p.onExit().completeOnTimeout(p, 10, java.util.concurrent.TimeUnit.SECONDS).join());
             }
         }
     }

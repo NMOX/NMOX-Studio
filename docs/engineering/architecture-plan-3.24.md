@@ -382,16 +382,21 @@ a machine that has npm, because they looked for a file without `.cmd`.
 (`LeftOutOnWindowsLedgerTest`): every `@DisabledOnOs`/`@EnabledOnOs` use
 says why in its own `disabledReason`, which begins with a word of a closed
 set: `LAW_DOES_NOT_APPLY`, `NEEDS_TOOL_ABSENT_ON_RUNNER`,
-`COVERED_BY(Test#method)`, whose test must exist and run there, or
+`COVERED_BY(Test#method)`, whose test must exist, be a test and run there (that it holds
+the same law is for a reader), or
 `NOT_PORTED(163)`, the ledger item that names them by product path. The
 last are counted, in tests and not in annotations, and the count may only
 fall. An assumption or a bare early return that asks which system it is,
-is refused, and so is a test that looks for a tool on the PATH by itself.
+is refused, and so is a test that looks for a tool on the PATH by itself,
+one that takes a permission away and gives up where it cannot, and one that
+asks for the system through another of JUnit's conditions.
 The cheap ones are ported: a Java child (`JavaChild`) or a batch file in
 place of `/bin/sh`.
 
 **Proof.** A new disabled test with no reason fails the census, and so does
-one more `NOT_PORTED`. The ported tests pass on a Windows runner.
+one more `NOT_PORTED`. The ported tests pass on a Windows runner. (Done: two of the ported ones
+found that every tool was started there with both `Path` and `PATH`, which
+broke `git submodule`.)
 
 ### B3. The update path proven where it can fail
 

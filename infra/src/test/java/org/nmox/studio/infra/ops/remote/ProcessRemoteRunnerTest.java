@@ -55,7 +55,7 @@ class ProcessRemoteRunnerTest {
         List<String> lines = new ArrayList<>();
         long t0 = System.currentTimeMillis();
         RemoteRunner.Result result = r.run(new SshTarget("root", "h", 22, null), "x", null, lines::add,
-                Duration.ofMillis(800));
+                Duration.ofSeconds(3)); // time for a slow machine to say "started"
         assertThat(result.timedOut()).isTrue();
         assertThat(result.exitCode()).isEqualTo(-1);
         assertThat(System.currentTimeMillis() - t0).isLessThan(10_000);

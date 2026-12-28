@@ -366,7 +366,7 @@ class FoldersAboveTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no POSIX permission closes a folder there")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): a permission closes a folder there too, and the test only knows how it is done on macOS and Linux")
     @DisplayName("a folder above that cannot be looked into counts, and the question says so")
     void doubtCounts() throws Exception {
         Path cargo = Files.createDirectory(outer.resolve(".cargo"));

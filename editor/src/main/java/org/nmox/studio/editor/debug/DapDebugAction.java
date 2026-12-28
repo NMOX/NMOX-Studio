@@ -322,7 +322,7 @@ public class DapDebugAction extends BaseAction {
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("python3", "-m", "debugpy.adapter"))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
-        pb.environment().put("PATH", ToolLocator.augmentedPath());
+        org.nmox.studio.core.process.ProcessSupport.setVariable(pb.environment(), "PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process adapter = org.nmox.studio.core.process.StartedIn.start(file.getParentFile(), pb);
         // once launch() hands off, the platform's DAP client owns the
@@ -345,7 +345,7 @@ public class DapDebugAction extends BaseAction {
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("dlv", "dap", "--listen=127.0.0.1:" + port))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
-        pb.environment().put("PATH", ToolLocator.augmentedPath());
+        org.nmox.studio.core.process.ProcessSupport.setVariable(pb.environment(), "PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         Process dlv = org.nmox.studio.core.process.StartedIn.start(file.getParentFile(), pb);

@@ -159,7 +159,7 @@ class JsDebugServerTest {
                 + "if [ \"$1\" = \"--version\" ]; then echo '" + version + "'; exit 0; fi\n"
                 + "echo ran > '" + marker.toAbsolutePath() + "'\n"
                 + "exit 3\n", StandardCharsets.UTF_8);
-        assumeTrue(node.toFile().setExecutable(true), "cannot mark a stand-in executable here");
+        assertThat(node.toFile().setExecutable(true)).isTrue();
         return node.toFile();
     }
 
@@ -205,7 +205,7 @@ class JsDebugServerTest {
         Files.writeString(node, windows
                 ? "@echo off\r\nif \"%~1\"==\"--version\" goto version\r\nping -n 60 127.0.0.1 >nul\r\nexit 0\r\n:version\r\necho v24.0.0\r\n"
                 : "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo v24.0.0; exit 0; fi\nexec sleep 30\n", StandardCharsets.UTF_8);
-        assumeTrue(node.toFile().setExecutable(true), "cannot mark a stand-in executable here");
+        assertThat(node.toFile().setExecutable(true)).isTrue();
         Path adapter = dir.resolve("adapter.js");
         Files.writeString(adapter, "", StandardCharsets.UTF_8);
         var starting = java.util.concurrent.CompletableFuture.supplyAsync(() -> org.assertj.core.api.Assertions.catchThrowable(

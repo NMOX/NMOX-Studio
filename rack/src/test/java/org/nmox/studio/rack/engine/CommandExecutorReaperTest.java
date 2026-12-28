@@ -106,12 +106,12 @@ class CommandExecutorReaperTest {
      * The real thing, end to end: a child JVM spawns a server tree through
      * CommandExecutor, the test SIGTERMs the child JVM (Process.destroy on
      * POSIX — exactly what a walk's {@code pkill -f <userdir>} sends), and
-     * every grandchild must be gone once the child JVM has exited. Windows
-     * is out honestly: TerminateProcess runs no shutdown hooks, so this
-     * guarantee is POSIX-only by construction.
+     * every grandchild must be gone once the child JVM has exited. On Windows
+     * a JVM that is ended from outside runs no shutdown hooks. One that exits
+     * by itself does, and that half is not tested there.
      */
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: ending a JVM there runs no shutdown hook, so no JVM can clean up after itself")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): nothing there asks a JVM to end from outside; one that exits by itself runs its hooks, and nobody looks")
     @DisplayName("SIGTERM to the JVM reaps every CommandExecutor child — no orphans")
     void sigtermReapsSpawnedTree() throws Exception {
         String java = System.getProperty("java.home") + File.separator

@@ -49,9 +49,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * every Windows run as "npm not installed", because they looked for a file
  * called {@code npm} and it is {@code npm.cmd}.
  *
- * <p>What this cannot see: a test that tries something and gives up when it
- * fails (a permission taken from a file, a symbolic link), and one whose
- * helper asks the question in another file.
+ * <p>A test that tries something only macOS and Linux can do (take a
+ * permission from a file) and gives up when it fails is the same thing in
+ * other words, so it needs the annotation too. A symbolic link is not such
+ * a thing: the build's Windows machine makes them, and a person's without the
+ * right to is told so.
+ *
+ * <p>What this cannot see: a helper that asks the question in another file,
+ * and whether a cover really holds the law of the test that names it.
  */
 class LeftOutOnWindowsLedgerTest {
 
@@ -61,7 +66,7 @@ class LeftOutOnWindowsLedgerTest {
     static final int LEDGER = 163;
 
     /** Tests, not annotations: one on a class counts every test in it. Lower it when you port one; it never goes up. */
-    static final int NOT_PORTED = 24;
+    static final int NOT_PORTED = 34;
 
     private static final Pattern ANNOTATION = Pattern.compile("@(?:org\\.junit\\.jupiter\\.api\\.condition\\.)?(Enabled|Disabled)OnOs\\b\\s*");
     private static final Pattern TEST = Pattern.compile("@(?:org\\.junit\\.jupiter\\.(?:api|params)\\.)?(?:Test|RepeatedTest|ParameterizedTest|TestFactory)\\b");
@@ -111,6 +116,14 @@ class LeftOutOnWindowsLedgerTest {
                 + "good, lower NOT_PORTED to what was found and take the test out of item " + LEDGER + ". More: port the new "
                 + "one instead; the number is never raised.\n" + String.join("\n", open.stream()
                         .map(u -> u.tests() + "  " + u.at()).toList())).isEqualTo(NOT_PORTED);
+
+        String ledger = Files.readString(REPO.resolve("docs/engineering/tech-debt.md"), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        int item = ledger.indexOf("\n### " + LEDGER + ". ");
+        assertThat(item).as("item " + LEDGER + " of docs/engineering/tech-debt.md").isPositive();
+        int next = ledger.indexOf("\n#", item + 5);
+        assertThat(Pattern.compile("\\((\\d+)\\)[;.]").matcher(ledger.substring(item, next < 0 ? ledger.length() : next)).results()
+                .mapToInt(m -> Integer.parseInt(m.group(1))).sum()).as("the numbers in item " + LEDGER + " add up to the count")
+                .isEqualTo(NOT_PORTED);
     }
 
     @Test
@@ -183,9 +196,9 @@ class LeftOutOnWindowsLedgerTest {
     @DisplayName("a cover that is missing, that has no such test, or that is left out on the same system is no cover")
     void aCoverIsChecked() {
         String use = test("@DisabledOnOs(value = OS.WINDOWS, disabledReason = \"COVERED_BY(%s): has a helper of its own\")");
-        String other = "class OtherTest {\n    @Test\n    void there() {\n    }\n    @Test\n    @DisabledOnOs(OS.WINDOWS)\n    void out() {\n    }\n}\n";
+        String other = "class OtherTest {\n    @Test\n    void there() {\n    }\n    @Test\n    @DisabledOnOs(OS.WINDOWS)\n    void out() {\n    }\n    void helper() {\n    }\n}\n";
         for (Map.Entry<String, Boolean> one : Map.of("OtherTest", true, "OtherTest#there", true, "OtherTest#out", false,
-                "OtherTest#gone", false, "GoneTest", false).entrySet()) {
+                "OtherTest#gone", false, "OtherTest#helper", false, "GoneTest", false).entrySet()) {
             Map<String, String> sources = Map.of("a/SomeTest.java", use.formatted(one.getKey()), "b/OtherTest.java", other);
             assertThat(withoutCover(uses(sources), sources).isEmpty()).as(one.getKey()).isEqualTo(one.getValue());
         }
@@ -205,6 +218,13 @@ class LeftOutOnWindowsLedgerTest {
                 "org.junit.jupiter.api.Assumptions.assumeFalse(\n        System.getProperty(\"os.name\", \"\").contains(\"win\"),\n        \"a script\");",
                 "assumeTrue(posix(), \"a script\");", "if (!posix()) {\n            return;\n        }", "if (BaseUtilities.isWindows()) return;",
                 "assumeTrue(new File(\"/bin/sh\").canExecute());",
+                "boolean windows = BaseUtilities.isWindows();\n        assumeFalse(windows);",
+                "boolean windows = BaseUtilities.isWindows();\n        if (windows) {\n            return;\n        }",
+                "if (BaseUtilities.isWindows()) {\n            System.out.println(\"no\");\n            return;\n        }",
+                "assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains(\"posix\"));",
+                "assumeTrue(dir.toFile().setWritable(false));",
+                "try {\n            Files.setPosixFilePermissions(p, none);\n        } catch (UnsupportedOperationException ex) {\n            assumeTrue(false);\n        }",
+                "try {\n            Files.setPosixFilePermissions(p, none);\n        } catch (UnsupportedOperationException ex) {\n            return;\n        }",
                 "for (String dir : ToolLocator.augmentedPath().split(File.pathSeparator)) {\n            new File(dir, \"npm\").canExecute();\n        }")) {
             assertThat(byAnotherDoor("SomeTest.java", "class SomeTest {\n" + helper + "    @Test\n    void it() {\n        " + body
                     + "\n    }\n}\n")).as(body).hasSize(1);
@@ -214,6 +234,19 @@ class LeftOutOnWindowsLedgerTest {
                 "// assumeTrue(posix())")) {
             assertThat(byAnotherDoor("SomeTest.java", "class SomeTest {\n" + helper + "    @Test\n    void it() {\n        " + body
                     + "\n    }\n}\n")).as(body).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("JUnit's other conditions are seen when they ask for the system, and left alone when they ask for a tool or a switch")
+    void seesTheOtherConditions() {
+        String helpers = "    static boolean posix() {\n        return !BaseUtilities.isWindows();\n    }\n"
+                + "    static boolean shellWorks() {\n        return new File(\"/bin/sh\").canExecute();\n    }\n";
+        for (Map.Entry<String, Boolean> one : Map.of("@DisabledIfSystemProperty(named = \"os.name\", matches = \".*Windows.*\")", true,
+                "@EnabledIf(\"posix\")", true, "@DisabledIf(\"OtherTest#windows\")", true, "@EnabledIf(\"shellWorks\")", false,
+                "@EnabledIfSystemProperty(named = \"nmox.live\", matches = \"true\")", false).entrySet()) {
+            assertThat(byAnotherDoor("SomeTest.java", test(one.getKey()).replace("{\n    @Test", "{\n" + helpers + "    @Test")))
+                    .as(one.getKey()).hasSize(one.getValue() ? 1 : 0);
         }
     }
 
@@ -310,8 +343,7 @@ class LeftOutOnWindowsLedgerTest {
             }
             String method = m.group(3);
             String file = sources.keySet().stream().filter(f -> f.endsWith("/" + m.group(2) + ".java")).findFirst().orElse(null);
-            boolean there = file != null && (method == null
-                    || Pattern.compile("\\bvoid\\s+" + method + "\\s*\\(").matcher(code(sources.get(file))).find());
+            boolean there = file != null && (method == null || isTest(code(sources.get(file)), method));
             boolean out2 = uses.stream().filter(u -> u.file().equals(file) && (u.onClass() || u.name().equals(method)))
                     .anyMatch(u -> use.leavesOutWindows() && u.leavesOutWindows() || use.leavesOutUnix() && u.leavesOutUnix());
             if (!there || out2) {
@@ -319,6 +351,18 @@ class LeftOutOnWindowsLedgerTest {
             }
         }
         return out;
+    }
+
+    /** Whether {@code method} is there and is a test: a helper holds nothing by itself. */
+    private static boolean isTest(String source, String method) {
+        Matcher test = TEST.matcher(source);
+        Matcher declared = Pattern.compile("\\bvoid\\s+(\\w+)\\s*\\(").matcher(source);
+        while (test.find()) {
+            if (declared.find(test.end()) && declared.group(1).equals(method)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static List<String> byAnotherDoor(String file, String raw) {
@@ -331,14 +375,35 @@ class LeftOutOnWindowsLedgerTest {
                 asks.append("|\\b").append(helper.group(1)).append("\\(\\)");
             }
         }
-        Pattern system = Pattern.compile(asks.toString());
+        // and what the answer was put in
+        Matcher kept = Pattern.compile("\\bboolean\\s+(\\w+)\\s*=\\s*([^;]*);").matcher(source);
+        StringBuilder names = new StringBuilder();
+        while (kept.find()) {
+            if (Pattern.compile(asks.toString()).matcher(kept.group(2)).find()) {
+                names.append("|\\b").append(kept.group(1)).append("\\b");
+            }
+        }
+        Pattern system = Pattern.compile(asks.append(names).toString());
         Map<Integer, String> found = new LinkedHashMap<>();
+        Matcher condition = Pattern.compile("@(?:org\\.junit\\.jupiter\\.api\\.condition\\.)?(?:Enabled|Disabled)If(\\w*)\\s*(?=\\()").matcher(source);
+        while (condition.find()) {
+            String arguments = source.substring(condition.end(), Math.max(condition.end(), closing(source, condition.end())));
+            Matcher method = Pattern.compile("\"([^\"]+)\"").matcher(arguments);
+            boolean asksHere = condition.group(1).isEmpty()
+                    ? !method.find() || !source.contains("boolean " + method.group(1) + "()") // in another class, or nowhere
+                            || system.matcher(method.group(1) + "()").find()
+                    : arguments.contains("\"os.");
+            if (asksHere) {
+                found.put(condition.start(), "asks for the system by another annotation");
+            }
+        }
         Matcher assume = Pattern.compile("\\b(?:assumeTrue|assumeFalse|assumeThat|assumingThat)\\s*(?=\\()").matcher(source);
         while (assume.find()) {
             int close = closing(source, assume.end());
             String arguments = close < 0 ? "" : source.substring(assume.end(), close);
             boolean unixPath = Pattern.compile("\"/(?:bin|usr|etc|dev|opt)/").matcher(arguments).find();
-            if (system.matcher(arguments).find() || unixPath && !annotated(source, assume.start())) {
+            boolean permission = Pattern.compile("\"posix\"|\\bset(?:Writable|Readable|Executable)\\(").matcher(arguments).find();
+            if (system.matcher(arguments).find() || (unixPath || permission) && !annotated(source, assume.start())) {
                 found.put(assume.start(), "gives up by an assumption");
             }
         }
@@ -347,8 +412,16 @@ class LeftOutOnWindowsLedgerTest {
             int close = closing(source, early.end());
             // -1: the "if" of a script, in a text
             if (close > 0 && system.matcher(source.substring(early.end(), close)).find()
-                    && Pattern.compile("^\\s*(?:\\{\\s*return;\\s*\\}|return;)").matcher(source.substring(close + 1)).find()) {
+                    && Pattern.compile("^\\s*(?:\\{[^{}]*\\breturn;\\s*\\}|return;)").matcher(source.substring(close + 1)).find()) {
                 found.put(early.start(), "returns before it has looked at anything");
+            }
+        }
+        // a permission taken away in the try before it; a symbolic link is another matter, the build's Windows machine makes them
+        Matcher gaveUp = Pattern.compile("PosixFile(?:Permissions|Attribute)[^{}]*\\}\\s*\\bcatch\\s*\\([^)]*UnsupportedOperationException[^)]*\\)\\s*\\{[^{}]*"
+                + "(?:\\breturn;|\\bassume\\w+\\s*\\(|\\babort\\s*\\()").matcher(source);
+        while (gaveUp.find()) {
+            if (!annotated(source, gaveUp.start())) {
+                found.put(gaveUp.start(), "gives up where the system cannot do it");
             }
         }
         Matcher path = Pattern.compile("augmentedPath\\(\\)\\s*\\.split\\(").matcher(source);

@@ -81,6 +81,8 @@ class SessionSnapshotWriteTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): Java cannot make a folder read-only there, and the test does it that way")
     @DisplayName("A snapshot that cannot be written says so at WARNING, and the last good one survives")
     void failedWriteSpeaksAndKeepsTheOldOne() throws Exception {
         Path sessions = dir.resolve("sessions");
@@ -88,8 +90,6 @@ class SessionSnapshotWriteTest {
         File file = sessions.resolve("p.json").toFile();
         Files.writeString(file.toPath(), "{\"good\":true}");
         // the directory refuses new files: an atomic write cannot even make its temp.
-        // Windows has no read-only directory (setWritable answers false there), so
-        // the case cannot be made on that lane
         RackService.snapshotFailing = false;
         org.junit.jupiter.api.Assumptions.assumeTrue(sessions.toFile().setWritable(false),
                 "this file system cannot make a directory read-only");

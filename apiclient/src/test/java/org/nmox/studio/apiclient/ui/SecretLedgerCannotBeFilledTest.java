@@ -234,6 +234,8 @@ class SecretLedgerCannotBeFilledTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): Java cannot make a folder read-only there, and the test does it that way")
     @DisplayName("what is on disk still says where the OLD token may go: the new one is not put in its slot, is asked about, and goes there once the ledger can be written")
     void aReplacementIsNotStoredWhileTheOldApprovalsStand() throws Exception {
         fx.workspaceOnDisk(dir, "/pets");
@@ -273,6 +275,8 @@ class SecretLedgerCannotBeFilledTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): Java cannot make a folder read-only there, and the test does it that way")
     @DisplayName("a secret variable that replaces one whose approvals are on disk is not stored either, and the strip says the edit was not applied")
     void aVariableIsNotReplacedWhileTheOldApprovalsStand() throws Exception {
         Environment onDisk = fx.workspaceOnDisk(dir, "/pets");

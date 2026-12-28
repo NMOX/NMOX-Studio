@@ -125,7 +125,7 @@ class TsNativeTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "COVERED_BY(TsNativeTest#ownCompilerByLayout): npm makes no link there, it writes a batch file")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "COVERED_BY(TsNativeTest#ownCompilerBesideItsLauncher): npm makes no link there, it writes a batch file")
     @DisplayName("the user's own compiler is the one the tsc on the PATH belongs to: TypeScript 7 only, and never the project's")
     void ownCompiler(@TempDir Path prefix, @TempDir Path project) throws Exception {
         String pkg = TsNative.platformPackage();
@@ -159,6 +159,27 @@ class TsNativeTest {
         Files.writeString(launcher, "@node node_modules\\typescript\\bin\\tsc %*");
         assertThat(TsNative.packageOf(launcher.toFile())).isEqualTo(ts.toFile());
         assertThat(TsNative.packageOf(prefix.resolve("elsewhere/bin/tsc").toFile())).isNull();
+    }
+
+    @Test
+    @DisplayName("the same by that layout: the user's own compiler, TypeScript 7 only, and never one the project brought")
+    void ownCompilerBesideItsLauncher(@TempDir Path prefix, @TempDir Path project) throws Exception {
+        Path ts = typescript7(prefix.resolve("node_modules"));
+        Path exe = prefix.resolve("node_modules/@typescript/" + TsNative.platformPackage() + "/lib/"
+                + (org.openide.util.BaseUtilities.isWindows() ? "tsc.exe" : "tsc"));
+        Files.createDirectories(exe.getParent());
+        Files.writeString(exe, "the compiler");
+        exe.toFile().setExecutable(true);
+        File launcher = Files.writeString(prefix.resolve("tsc.cmd"), "@node node_modules\\typescript\\bin\\tsc %*").toFile();
+
+        File own = TsNative.ownExe(launcher, project.toFile());
+        assertThat(own).isNotNull();
+        assertThat(own.getCanonicalFile()).isEqualTo(exe.toFile().getCanonicalFile());
+        assertThat(TsNative.ownExe(launcher, null)).as("a file in no project").isNotNull();
+        assertThat(TsNative.ownExe(launcher, prefix.toFile())).as("a tsc in the project is the project's").isNull();
+
+        Files.writeString(ts.resolve("lib/tsserver.js"), "// TypeScript 5 and 6 have this, and no --lsp");
+        assertThat(TsNative.ownExe(launcher, project.toFile())).isNull();
     }
 
     @Test

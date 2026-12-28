@@ -96,6 +96,25 @@ class StartedInEverywhereTest {
     }
 
     @Test
+    @DisplayName("a bounded run is known by its folder while it runs, and can be ended by it")
+    void aBoundedRunIsKnown() throws Exception {
+        java.util.concurrent.CompletableFuture<Integer> run = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                return ProcessSupport.runBounded(program().command(), dir.toFile(), Duration.ofSeconds(50)).exitCode();
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            }
+        });
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+            while (StartedIn.running(dir.toFile()::equals).isEmpty()) {
+                Thread.onSpinWait();
+            }
+        });
+        assertThat(StartedIn.end(StartedIn.running(dir.toFile()::equals), Duration.ofSeconds(5))).isEmpty();
+        assertThat(run.get(20, TimeUnit.SECONDS)).isNotZero();
+    }
+
+    @Test
     @DisplayName("a bounded run on trust is refused in words, and one that needs none is not")
     void boundedRuns() throws Exception {
         String java = new File(System.getProperty("java.home"), "bin/java").getPath();

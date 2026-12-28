@@ -136,11 +136,11 @@ public final class BatchCommand {
         }
         String inherited = System.getenv(NOT_IN_FOLDER);
         if (!looksInFolder(pb.command().get(0), folder, BaseUtilities.isWindows(), TrustGate.find())) {
-            pb.environment().put(NOT_IN_FOLDER, "1");
+            ProcessSupport.setVariable(pb.environment(), NOT_IN_FOLDER, "1");
         } else if (inherited == null) {
             pb.environment().remove(NOT_IN_FOLDER);
         } else {
-            pb.environment().put(NOT_IN_FOLDER, inherited);
+            ProcessSupport.setVariable(pb.environment(), NOT_IN_FOLDER, inherited);
         }
     }
 

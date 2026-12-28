@@ -169,7 +169,7 @@ public final class CommandExecutor {
             // on top of the git limits startIn set, not beneath them: env is
             // the trusted project's own .env and the rack's variables, and a
             // project that sets a GIT_ variable for its own tools means it
-            pb.environment().putAll(env);
+            env.forEach((name, value) -> ProcessSupport.setVariable(pb.environment(), name, value));
             process = org.nmox.studio.core.process.StartedIn.start(dir, pb);
             // the JVM-exit reaper tracks every spawn until the OS reports
             // it gone; onExit rides the JDK's process-reaper thread, so

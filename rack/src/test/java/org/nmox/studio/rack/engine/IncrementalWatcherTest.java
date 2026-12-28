@@ -153,7 +153,7 @@ class IncrementalWatcherTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no POSIX permission closes a folder there")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): a permission closes a folder there too, and the test only knows how it is done on macOS and Linux")
     @DisplayName("what the incremental poll lost, the reconcile finds: a listing that failed")
     void reconcileHeals() throws Exception {
         Path proj = Files.createDirectories(root.resolve("proj/src"));

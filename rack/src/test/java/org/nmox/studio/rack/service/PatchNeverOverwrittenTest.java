@@ -113,17 +113,15 @@ class PatchNeverOverwrittenTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): a file its owner may not read is made with a permission of macOS and Linux")
     @DisplayName("a patch this user cannot read (mode 000): the previous devices go, no copy, and Save refuses")
     void unreadablePatch(@TempDir Path tmp) throws Exception {
         Path previous = Files.createDirectory(tmp.resolve("previous"));
         Path locked = Files.createDirectory(tmp.resolve("locked"));
         Path patch = locked.resolve(RackIO.DEFAULT_FILENAME);
         JSONPatch.write(patch, "lint");
-        try {
-            Files.setPosixFilePermissions(patch, java.util.Set.of());
-        } catch (UnsupportedOperationException noPosix) {
-            assumeTrue(false, "a POSIX file system is needed to make a file unreadable");
-        }
+        Files.setPosixFilePermissions(patch, java.util.Set.of());
         assumeTrue(!Files.isReadable(patch), "running as a user who reads anything (root)");
         RackService service = new RackService();
         Rack rack = service.getRack();
