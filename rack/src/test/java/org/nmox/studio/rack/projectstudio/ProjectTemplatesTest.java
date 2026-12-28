@@ -559,12 +559,7 @@ class ProjectTemplatesTest {
     }
 
     private static boolean gitAvailable() {
-        for (String d : org.nmox.studio.core.process.ToolLocator.augmentedPath()
-                .split(java.io.File.pathSeparator)) {
-            if (new java.io.File(d, "git").canExecute()) {
-                return true;
-            }
-        }
-        return false;
+        // as the product looks: on Windows the file is git.exe, never the bare name
+        return org.nmox.studio.core.process.ToolLocator.look("git", found -> true) != null;
     }
 }

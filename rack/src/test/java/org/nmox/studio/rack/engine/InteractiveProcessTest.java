@@ -10,12 +10,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The interactive-process capability, proven end to end against
- * {@code cat} — a program that echoes stdin to stdout — so the REPL's
+ * a program that gives back what it reads ({@link JavaChild.Repeats}) — so the REPL's
  * type-in / read-out round trip is verified without any language
  * interpreter installed. This is the opposite guarantee to
  * CommandExecutor's: here stdin STAYS OPEN.
@@ -26,7 +27,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * happen (a latch await, a hang guard), never a measurement of how fast the
  * machine is.
  */
-@DisabledOnOs(OS.WINDOWS) // relies on the POSIX `cat`
 class InteractiveProcessTest {
 
     @Test
@@ -38,19 +38,20 @@ class InteractiveProcessTest {
         CountDownLatch exited = new CountDownLatch(1);
 
         InteractiveProcess repl = InteractiveProcess.start(
-                List.of("cat"), null,
+                JavaChild.command(JavaChild.Repeats.class), null,
                 line -> { out.add(line); gotLine.countDown(); },
                 err -> { },
                 code -> { exit.set(code); exited.countDown(); });
 
         assertThat(repl.isAlive()).isTrue();
         repl.send("hello repl");
-        assertThat(gotLine.await(3, TimeUnit.SECONDS))
-                .as("cat echoed the line back within 3s").isTrue();
+        assertThat(gotLine.await(30, TimeUnit.SECONDS))
+                .as("the line came back").isTrue();
         assertThat(out).contains("hello repl");
 
-        repl.stop(); // closes stdin: cat sees EOF and exits 0
-        assertThat(exited.await(3, TimeUnit.SECONDS)).isTrue();
+        repl.gracesForTest(TimeUnit.SECONDS.toMillis(30), 50);
+        repl.stop(); // closes stdin: it sees the end of its input and exits 0
+        assertThat(exited.await(30, TimeUnit.SECONDS)).isTrue();
         assertThat(exit.get()).isZero();
         assertThat(repl.isAlive()).isFalse();
     }
@@ -71,7 +72,7 @@ class InteractiveProcessTest {
         CountDownLatch gotSecond = new CountDownLatch(1);
 
         InteractiveProcess repl = InteractiveProcess.start(
-                List.of("cat"), null,
+                JavaChild.command(JavaChild.Repeats.class), null,
                 line -> {
                     out.add(line);
                     if (line.contains("boom")) {
@@ -88,7 +89,7 @@ class InteractiveProcessTest {
         try {
             repl.send("boom");
             repl.send("after");
-            assertThat(gotSecond.await(3, TimeUnit.SECONDS))
+            assertThat(gotSecond.await(30, TimeUnit.SECONDS))
                     .as("the pump survives a consumer exception").isTrue();
             assertThat(out).contains("boom", "after");
         } finally {
@@ -108,6 +109,24 @@ class InteractiveProcessTest {
     }
 
     @Test
+    @DisplayName("a program that does not read its input is ended all the same, on every system")
+    void stopEndsOneThatDoesNotListen() throws Exception {
+        CountDownLatch up = new CountDownLatch(1);
+        CountDownLatch exited = new CountDownLatch(1);
+        InteractiveProcess repl = InteractiveProcess.start(JavaChild.command(JavaChild.Waits.class, "up"), null,
+                line -> up.countDown(), err -> { }, code -> exited.countDown());
+        assertThat(up.await(30, TimeUnit.SECONDS)).isTrue();
+
+        repl.gracesForTest(50, TimeUnit.SECONDS.toMillis(30));
+        repl.stop();
+
+        assertThat(repl.rungsTaken()).containsExactly(InteractiveProcess.Rung.EOF, InteractiveProcess.Rung.TERM);
+        assertThat(exited.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(repl.isAlive()).isFalse();
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows has no way to ask a program to end, so none can refuse or take its time")
     @DisplayName("stop() escalates TERM to KILL, so a TERM-trapping REPL cannot orphan")
     void stopEscalatesToKillForTermTrappers() throws Exception {
         CountDownLatch exited = new CountDownLatch(1);
@@ -138,23 +157,24 @@ class InteractiveProcessTest {
     void stopStopsAtEofForAWellBehavedChild() throws Exception {
         CountDownLatch exited = new CountDownLatch(1);
         InteractiveProcess repl = InteractiveProcess.start(
-                List.of("cat"), null, l -> { }, e -> { }, code -> exited.countDown());
+                JavaChild.command(JavaChild.Repeats.class), null, l -> { }, e -> { }, code -> exited.countDown());
         assertThat(repl.isAlive()).isTrue();
 
-        // a generous EOF grace so "cat took the EOF" cannot lose a race: an
+        // a generous EOF grace so "it took the EOF" cannot lose a race: an
         // unconditional escalation still shows its TERM here, whatever the
         // machine is doing
         repl.gracesForTest(TimeUnit.SECONDS.toMillis(30), 50);
         repl.stop();
 
         assertThat(repl.rungsTaken())
-                .as("cat quits on end-of-input, so no signal is ever sent")
+                .as("it quits on end-of-input, so no signal is ever sent")
                 .containsExactly(InteractiveProcess.Rung.EOF);
         assertThat(exited.await(10, TimeUnit.SECONDS)).isTrue();
         assertThat(repl.isAlive()).isFalse();
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows has no way to ask a program to end, so none can refuse or take its time")
     @Timeout(60) // a leash against a HANG, not a measurement of speed
     @DisplayName("stop() with the SHIPPED graces still returns, and still kills the trapper")
     void shippedGracesEscalateAndStayBounded() throws Exception {

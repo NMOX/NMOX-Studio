@@ -3,7 +3,6 @@ package org.nmox.studio.rack.devices;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -13,8 +12,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +31,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The tool here is a stand-in that leaves a marker when it is started,
  * so "nothing was spawned" is read off the disk and not off an exit code.
  */
-@DisabledOnOs(OS.WINDOWS) // the stand-in is a POSIX script
 class CommandProbeTrustTest {
 
     @TempDir
@@ -58,9 +54,14 @@ class CommandProbeTrustTest {
     /** A tool that writes {@code ran} beside itself when started, then answers a version. */
     private Path standIn(String name) throws Exception {
         Path bin = Files.createDirectories(tmp.resolve("bin-" + name));
+        if (org.openide.util.BaseUtilities.isWindows()) {
+            // the shape npm has there; git's own is git.exe, and this one is never to be started
+            Path tool = bin.resolve(name + (name.equals("git") ? ".exe" : ".cmd"));
+            return Files.writeString(tool, "@echo started> \"%~dp0ran\"\r\n@echo 7.1.0\r\n");
+        }
         Path tool = bin.resolve(name);
         Files.writeString(tool, "#!/bin/sh\necho started > \"" + bin.resolve("ran") + "\"\necho 7.1.0\n");
-        Files.setPosixFilePermissions(tool, PosixFilePermissions.fromString("rwxr-xr-x"));
+        assertThat(tool.toFile().setExecutable(true)).isTrue();
         return tool;
     }
 
@@ -70,10 +71,14 @@ class CommandProbeTrustTest {
 
     /** Runs the probe to its exit and answers the code it reported. */
     private static int probe(File dir, Path tool, StringBuilder out) throws Exception {
+        return probe(dir, List.of(tool.toString(), "view", "vite", "version"), out);
+    }
+
+    private static int probe(File dir, List<String> command, StringBuilder out) throws Exception {
         AtomicInteger exit = new AtomicInteger(Integer.MIN_VALUE);
         AtomicInteger exits = new AtomicInteger();
         CountDownLatch done = new CountDownLatch(1);
-        CommandProbe.run(dir, List.of(tool.toString(), "view", "vite", "version"), out::append, code -> {
+        CommandProbe.run(dir, command, out::append, code -> {
             exit.set(code);
             exits.incrementAndGet();
             done.countDown();
@@ -131,13 +136,13 @@ class CommandProbeTrustTest {
     @DisplayName("and the other way: where git may run, a git probe does, whatever the folder's own answer")
     void gitRunsWhereGitMayRun() throws Exception {
         Path home = Files.createDirectory(tmp.resolve("home"));
-        Path git = standIn("git");
         CommandProbe.trusted = dir -> false;    // never granted: a person's own home repository
         CommandProbe.gitTrusted = dir -> true;
+        StringBuilder out = new StringBuilder();
 
-        int code = probe(home.toFile(), git, new StringBuilder());
+        int code = probe(home.toFile(), List.of("git", "--version"), out); // this machine's own
 
-        assertThat(ran(git)).isTrue();
+        assertThat(out).startsWith("git version");
         assertThat(code).isZero();
     }
 

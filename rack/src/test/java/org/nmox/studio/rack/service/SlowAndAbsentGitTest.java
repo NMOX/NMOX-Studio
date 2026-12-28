@@ -190,12 +190,11 @@ class SlowAndAbsentGitTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "makes symbolic links")
     @DisplayName("a .git that is a link: what it leads to can change behind it, and then the answer is not gone by")
     void aLinkedRepositoryThatChanged() throws Exception {
         Path folder = Files.createDirectories(home.resolve("x"));
         Path repository = Files.createDirectories(home.resolve("kept"));
-        Files.createSymbolicLink(folder.resolve(".git"), repository);
+        GitFixtures.link(folder.resolve(".git"), repository);
         String before = GitWhere.inSight(folder.toFile(), home.toFile());
 
         assertThat(repository.toFile().setLastModified(1_000_000_000_000L)).isTrue();
@@ -283,7 +282,6 @@ class SlowAndAbsentGitTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "makes symbolic links")
     @DisplayName("each thing git could find is enough to ask: a .git folder, a .git file, a link called .git that leads nowhere, a HEAD, a HEAD that leads nowhere, and any of them one folder up")
     void eachThingInSightIsEnough() throws Exception {
         Path ceiling = home.toRealPath();
@@ -297,9 +295,9 @@ class SlowAndAbsentGitTest {
                 switch (kind) {
                     case "folder" -> Files.createDirectory(where.resolve(".git"));
                     case "file" -> Files.writeString(where.resolve(".git"), "gitdir: x\n");
-                    case "link" -> Files.createSymbolicLink(where.resolve(".git"), Path.of("nowhere"));
+                    case "link" -> GitFixtures.link(where.resolve(".git"), Path.of("nowhere"));
                     case "head" -> Files.writeString(where.resolve("HEAD"), "ref: refs/heads/main\n");
-                    default -> Files.createSymbolicLink(where.resolve("HEAD"), Path.of("refs/heads/main"));
+                    default -> GitFixtures.link(where.resolve("HEAD"), Path.of("refs/heads/main"));
                 }
                 assertThat(GitWhere.anythingInSight(folder.toFile(), ceiling.toFile())).as(kind + ", above: " + above).isTrue();
             }
@@ -309,7 +307,7 @@ class SlowAndAbsentGitTest {
     // ---- no git ----
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the paths are a Mac's")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: only a Mac has a placeholder in git's place")
     @DisplayName("Apple's placeholder has a git behind it only where the folder it would look in has one: the variable's, else the chosen one, else either place of installation")
     void applesPlaceholder() throws Exception {
         Path with = Files.createDirectories(tmp.resolve("with"));

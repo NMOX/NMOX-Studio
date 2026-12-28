@@ -393,8 +393,13 @@ class DevicePressesAskTrustTest {
         held.clear();
     }
 
+    /** A step that makes {@code marker}, on every system. */
+    private static String[] makes(Path marker) {
+        return org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Serves.class,
+                marker.toString(), marker + ".absent").toArray(String[]::new);
+    }
+
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a sequence is decided whole before its first step: one refused folder, and no step ran anywhere")
     void aSequenceIsDecidedBeforeItsFirstStep() throws Exception {
         Path first = Files.createDirectory(home.resolve("first"));
@@ -410,7 +415,7 @@ class DevicePressesAskTrustTest {
             return false;
         };
 
-        device.sequence(NoManifestEcho.step(first.toFile(), "touch", marker.toString()),
+        device.sequence(NoManifestEcho.step(first.toFile(), makes(marker)),
                 NoManifestEcho.step(second.toFile(), "echo", "two"));
         flushEdt();
 
@@ -421,7 +426,7 @@ class DevicePressesAskTrustTest {
         assertThat(appears(marker, 800)).as("the step in the folder that WAS approved").isFalse();
 
         trusts();
-        device.sequence(NoManifestEcho.step(first.toFile(), "touch", marker.toString()),
+        device.sequence(NoManifestEcho.step(first.toFile(), makes(marker)),
                 NoManifestEcho.step(second.toFile(), "echo", "two"));
         assertThat(appears(marker, 20_000)).as("the fixture is live: approved whole, the train runs").isTrue();
     }
@@ -822,7 +827,7 @@ class DevicePressesAskTrustTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): the REPL starts a saved command line, and none that makes a file is spelled alike everywhere")
     @DisplayName("the REPL starts no interpreter and runs no install line in a folder nobody trusted, and says why")
     void theReplAsksBeforeStartAndInstall() throws Exception {
         Path dir = clone(home.resolve("work/clone"));

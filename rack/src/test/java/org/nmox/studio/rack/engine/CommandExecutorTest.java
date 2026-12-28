@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -47,21 +48,19 @@ class CommandExecutorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("Children must get the non-interactive guard environment")
     void shouldInjectGuardEnvironment() throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         StringBuilder output = new StringBuilder();
         CommandExecutor.run("test", new File("."), Map.of(),
-                List.of("sh", "-c", "echo $npm_config_yes/$GIT_TERMINAL_PROMPT/$NO_COLOR"),
+                JavaChild.command(JavaChild.Prints.class, "npm_config_yes", "GIT_TERMINAL_PROMPT", "NO_COLOR"),
                 output::append, code -> done.countDown());
 
-        assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
-        assertThat(output.toString()).isEqualTo("true/0/1");
+        assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
+        assertThat(output.toString()).isEqualTo("npm_config_yes=true GIT_TERMINAL_PROMPT=0 NO_COLOR=1");
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("stderr keeps its identity: bus lines are tagged by stream, devices see both")
     void shouldSeparateStderrOnTheBus() throws Exception {
         List<String> busLines = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -71,14 +70,14 @@ class CommandExecutorTest {
             CountDownLatch done = new CountDownLatch(1);
             List<String> deviceLines = new java.util.concurrent.CopyOnWriteArrayList<>();
             CommandExecutor.run("streams", new File("."), Map.of(),
-                    List.of("sh", "-c", "echo plain; echo broken 1>&2"),
+                    JavaChild.command(JavaChild.Says.class, "plain", "err:broken"),
                     deviceLines::add, code -> done.countDown());
 
-            assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
             assertThat(busLines).contains(
                     "streams|plain|false", "streams|broken|true");
             // lifecycle markers ride the bus too - the flight recorder needs them
-            assertThat(busLines).anyMatch(l -> l.startsWith("streams|$ sh"));
+            assertThat(busLines).anyMatch(l -> l.startsWith("streams|$ " + JavaChild.command(JavaChild.Says.class).get(0)));
             assertThat(busLines).anyMatch(l -> l.startsWith("streams|[exit 0]"));
             // the device callback still hears both streams (parsers need both)
             assertThat(deviceLines).containsExactlyInAnyOrder("plain", "broken");
@@ -88,7 +87,6 @@ class CommandExecutorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a launch line written for the reader replaces the argv in the header; the process still gets the argv")
     void shownLineReplacesTheArgvInTheHeader() throws Exception {
         List<String> busLines = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -101,42 +99,42 @@ class CommandExecutorTest {
         try {
             CountDownLatch done = new CountDownLatch(1);
             CommandExecutor.run("shown", new File("."), Map.of(),
-                    List.of("sh", "-c", "test \"$1\" = hunter2 && echo arrived", "sh", "hunter2"),
-                    "sh -c check ${input:token}", line -> { }, code -> done.countDown());
-            assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
+                    JavaChild.command(JavaChild.Says.class, "hunter2"),
+                    "say ${input:token}", line -> { }, code -> done.countDown());
+            assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
             assertThat(busLines).as("the header is the line it was given, the argv reached the process")
-                    .containsExactly("$ sh -c check ${input:token}", "arrived", "[exit 0]");
+                    .containsExactly("$ say ${input:token}", "hunter2", "[exit 0]");
 
             busLines.clear();
             CountDownLatch again = new CountDownLatch(1);
-            CommandExecutor.run("shown", new File("."), Map.of(), List.of("sh", "-c", "true"),
+            List<String> argv = JavaChild.command(JavaChild.Says.class);
+            CommandExecutor.run("shown", new File("."), Map.of(), argv,
                     null, line -> { }, code -> again.countDown());
-            assertThat(again.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(again.await(30, TimeUnit.SECONDS)).isTrue();
             assertThat(busLines).as("no line given: the argv, as every caller before this had it")
-                    .containsExactly("$ sh -c true", "[exit 0]");
+                    .containsExactly("$ " + String.join(" ", argv), "[exit 0]");
         } finally {
             RackBus.unsubscribe(tap);
         }
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("A command that reads stdin must finish instantly, not hang")
     void shouldNotHangOnStdinReads() throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         AtomicInteger exit = new AtomicInteger(99);
         CommandExecutor.run("test", new File("."), Map.of(),
-                List.of("sh", "-c", "read answer"),
+                JavaChild.command(JavaChild.Repeats.class),
                 line -> { }, code -> {
                     exit.set(code);
                     done.countDown();
                 });
 
-        // stdin is /dev/null: `read` sees EOF and fails immediately
-        assertThat(done.await(5, TimeUnit.SECONDS))
+        // stdin is the null device: there is nothing to read, so it is over at once
+        assertThat(done.await(30, TimeUnit.SECONDS))
                 .as("process must not wait for interactive input")
                 .isTrue();
-        assertThat(exit.get()).isNotEqualTo(0);
+        assertThat(exit.get()).isZero();
     }
 
     @org.junit.jupiter.api.Test
@@ -274,7 +272,6 @@ class CommandExecutorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a kill through the handle exits as '[exit N] stopped' — the recorder reads STOPPED, not a failure (v2.84.0)")
     void stopThroughTheHandleReadsStopped() throws Exception {
         String device = "stopverdict-" + System.nanoTime();
@@ -293,7 +290,7 @@ class CommandExecutorTest {
         try {
             CountDownLatch done = new CountDownLatch(1);
             CommandExecutor.Handle h = CommandExecutor.run(device, new File("."), Map.of(),
-                    List.of("sh", "-c", "sleep 30"), l -> { }, code -> done.countDown());
+                    JavaChild.command(JavaChild.Waits.class), l -> { }, code -> done.countDown());
             long deadline = System.currentTimeMillis() + 5_000;
             while (!h.isAlive() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(20);
@@ -322,7 +319,45 @@ class CommandExecutorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisplayName("Stop ends what the program started too, by either door, on every system")
+    void stopEndsTheWholeTree() throws Exception {
+        for (boolean waits : new boolean[] {false, true}) {
+            CountDownLatch started = new CountDownLatch(1);
+            CountDownLatch done = new CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicLong child = new java.util.concurrent.atomic.AtomicLong();
+            CommandExecutor.Handle h = CommandExecutor.run("tree-" + waits, new File("."), Map.of(),
+                    JavaChild.command(JavaChild.WaitsWithAChild.class), line -> {
+                        child.set(Long.parseLong(line.strip()));
+                        started.countDown();
+                    }, code -> done.countDown());
+            try {
+                assertThat(started.await(30, TimeUnit.SECONDS)).as("the program's own program runs").isTrue();
+                assertThat(ProcessHandle.of(child.get()).map(ProcessHandle::isAlive)).contains(true);
+
+                if (waits) {
+                    h.killAndWait(5_000); // Stop All, and the IDE's own end
+                } else {
+                    h.kill();
+                }
+
+                assertThat(done.await(15, TimeUnit.SECONDS)).isTrue();
+                assertThat(h.isAlive()).isFalse();
+                long until = System.currentTimeMillis() + 10_000;
+                while (ProcessHandle.of(child.get()).map(ProcessHandle::isAlive).orElse(false)
+                        && System.currentTimeMillis() < until) {
+                    Thread.sleep(50);
+                }
+                assertThat(ProcessHandle.of(child.get()).map(ProcessHandle::isAlive).orElse(false))
+                        .as("a dev server behind npm would keep its port").isFalse();
+            } finally {
+                h.kill();
+                ProcessHandle.of(child.get()).ifPresent(ProcessHandle::destroyForcibly);
+            }
+        }
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows has no way to ask a program to end, so none can refuse or take its time")
     @DisplayName("Stop kills a child that ignores SIGTERM even after its shell has died (3.4: it outlived the UI's 'stopped')")
     void stopKillsATermIgnoringOrphan() throws Exception {
         CountDownLatch done = new CountDownLatch(1);
@@ -349,7 +384,7 @@ class CommandExecutorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows has no way to ask a program to end, so none can refuse or take its time")
     @DisplayName("a child that exits cleanly on SIGTERM keeps its grace after its shell has gone (not SIGKILLed at once)")
     void stopGivesAGracefulChildItsGrace() throws Exception {
         java.nio.file.Path marker = java.nio.file.Files.createTempFile("nmox-graceful", ".txt");
@@ -383,7 +418,7 @@ class CommandExecutorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows has no way to ask a program to end, so none can refuse or take its time")
     @DisplayName("Stop All and the panic give a graceful child its grace too (killAndWait; the 3.4 review)")
     void stopAllGivesAGracefulChildItsGrace() throws Exception {
         java.nio.file.Path marker = java.nio.file.Files.createTempFile("nmox-graceful-all", ".txt");

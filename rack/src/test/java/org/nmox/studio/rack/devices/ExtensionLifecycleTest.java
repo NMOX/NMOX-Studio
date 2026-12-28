@@ -87,9 +87,6 @@ class ExtensionLifecycleTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(
-            value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "starts a real POSIX `sleep` to hold a live process across dispose")
     @DisplayName("with a LIVE process, onDispose observes it already stopped — the javadoc's promise")
     void processStoppedBeforeOnDispose() throws Exception {
         boolean[] runningAtDispose = new boolean[]{true};
@@ -122,7 +119,7 @@ class ExtensionLifecycleTest {
         // OS never gives us a live process the ordering can't be observed, so
         // SKIP rather than false-fail (the mutation proof holds on any runner
         // that does spawn — which is every healthy one, and every dev machine).
-        svc[0].exec(List.of("sleep", "30"), line -> { }, code -> { });
+        svc[0].exec(org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Waits.class), line -> { }, code -> { });
         for (int i = 0; i < 500 && !svc[0].isRunning(); i++) {
             Thread.sleep(20);
         }
