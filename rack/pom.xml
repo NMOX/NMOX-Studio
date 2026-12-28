@@ -167,7 +167,7 @@
             <scope>test</scope>
         </dependency>
         <!-- masterfs registers the disk URLMapper, so FileUtil.toFileObject
-             resolves real files in headless tests (FileOps' platform path);
+             resolves real files in headless tests (the file tree's);
              at runtime the platform cluster provides it -->
         <dependency>
             <groupId>org.netbeans.modules</groupId>
