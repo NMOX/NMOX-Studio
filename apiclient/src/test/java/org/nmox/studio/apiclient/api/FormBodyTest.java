@@ -78,9 +78,18 @@ class FormBodyTest {
         return r;
     }
 
+    /** As the product hands it over: a path with no link in it. */
+    private static Path real(Path file) {
+        try {
+            return file.toRealPath();
+        } catch (java.io.IOException gone) {
+            throw new java.io.UncheckedIOException(gone);
+        }
+    }
+
     private static Part file(String name, String value, Path onDisk) {
         Part p = new Part(name, value, true);
-        p.onDisk = onDisk;
+        p.onDisk = real(onDisk);
         p.bytes = onDisk.toFile().length();
         return p;
     }
