@@ -135,12 +135,21 @@ class NpmRunLaneTest {
         // a grandchild of the JVM, and the tree kill is blind to those
         // wherever the parent-PID chain is broken (see KEEPALIVE).
         Files.writeString(dir.resolve(KEEPALIVE), "");
-        Files.writeString(dir.resolve("run"),
-                "echo \"  Local:   http://localhost:45671/\"\n"
-                + "while [ -e " + KEEPALIVE + " ]; do :; done\n");
+        String manager = "sh";
+        if (windows()) {
+            // npm is a batch file there. Git Bash's sh is no stand-in for it: no stop can see
+            // what that one starts (ledger 38), so the exit below was never looked at on Windows.
+            manager = Files.writeString(dir.resolve("pm.cmd"), "@echo   Local:   http://localhost:45671/\r\n"
+                    + ":again\r\n@if exist " + KEEPALIVE + " goto again\r\n").toString();
+        } else {
+            Files.writeString(dir.resolve("run"),
+                    "echo \"  Local:   http://localhost:45671/\"\n"
+                    + "while [ -e " + KEEPALIVE + " ]; do :; done\n");
+        }
+        String label = manager + " run my dev — " + dir.toFile().getName();
         // the script is named WITH A SPACE on purpose (v2.71.0): legal in package.json,
         // and the one shape a label-parsing marker could never find
-        longRun = new NpmService().runCommand(dir.toFile(), "sh", "run", MARKER);
+        longRun = new NpmService().runCommand(dir.toFile(), manager, "run", MARKER);
 
         assertThat(poll(() -> announced("http://localhost:45671/"), 5_000))
                 .as("the printed address is a serving (⇄ chip, Live Servers)").isTrue();
@@ -168,7 +177,7 @@ class NpmRunLaneTest {
                                 + "Windows hides a process's arguments from ProcessHandle")
                         .isTrue());
         assertThat(LiveRuns.live()).as("the toolbar ■ can see the run").anyMatch(r -> r.id().startsWith("npm-run:")
-                && r.label().equals("sh run my dev — " + dir.toFile().getName()));
+                && r.label().equals(label));
 
         assertThat(NpmService.runningScripts(dir.toFile())).as("the explorer's marker sees it, space and all").containsExactly("my dev");
         assertThat(NpmService.runningSince(dir.toFile(), "my dev"))
@@ -178,17 +187,6 @@ class NpmRunLaneTest {
         assertThat(NpmService.runningSince(dir.toFile(), "build")).as("a script that isn't running").isEmpty();
         assertThat(NpmService.stopScript(dir.toFile(), "build")).as("a script that isn't running").isFalse();
         assertThat(NpmService.stopScript(dir.toFile(), "my dev")).as("the row's own Stop").isTrue();
-        // The exit half stays POSIX-only (ledger 38, v1.42.0): under Git Bash
-        // the Windows PID chain breaks, and this lane has never been run there
-        // to prove otherwise. What the windows lane gives up is only the three
-        // assertions below — that a killed run completes exceptionally, that
-        // the serving is withdrawn, and that LiveRuns empties; the announce,
-        // the ■'s view, the explorer's marker and the row's own Stop above are
-        // asserted on every platform. The abort is now SAFE: with no child to
-        // outlive the kill, nothing holds this @TempDir when cleanup runs, and
-        // stopEverything waits for the process to be reaped before it returns.
-        org.junit.jupiter.api.Assumptions.assumeFalse(windows(),
-                "tree-kill exit is POSIX-only (ledger 38)");
         Throwable exit = null;
         try {
             longRun.get(5, TimeUnit.SECONDS);

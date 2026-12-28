@@ -27,6 +27,7 @@ import org.nmox.studio.tools.vscode.VsCodeTaskSearchProvider.Exit;
 import org.nmox.studio.tools.vscode.VsCodeTaskSearchProvider.RunEnd;
 import org.nmox.studio.tools.vscode.VsCodeTasks.EditorContext;
 import org.nmox.studio.tools.vscode.VsCodeTasks.InputDef;
+import org.nmox.studio.tools.JavaChild;
 import org.nmox.studio.tools.vscode.VsCodeTasks.Launch;
 import org.nmox.studio.tools.vscode.VsCodeTasks.TaskDef;
 
@@ -62,13 +63,9 @@ class VsCodeTaskRunTest {
                 { "label": "deploy", "type": "process", "command": "deploy",
                   "args": ["${input:env}", "${input:token}"], "dependsOn": ["prepare"] },
                 { "label": "prepare", "type": "process", "command": "prep", "args": ["${input:name}", "${input:env}"] },
-                { "label": "secret", "type": "process", "command": "sh",
-                  "args": ["-c", "test \\"$(printf %s \\"$1\\" | tr a-z b-za)\\" = ivoufs2 && echo got-it",
-                           "sh", "${input:token}"] },
-                { "label": "from env", "type": "process", "command": "sh",
-                  "args": ["-c", "test \\"$(printf %s \\"$1\\" | tr a-z b-za)\\" = tfdsfu && echo env-arrived",
-                           "sh", "${env:NMOX_R1_TOKEN}"] },
-                { "label": "slow", "type": "process", "command": "sleep", "args": ["30"] },
+                { "label": "secret", "type": "process", %s },
+                { "label": "from env", "type": "process", %s },
+                { "label": "slow", "type": "process", %s },
                 { "label": "after slow", "type": "process", "command": "x", "dependsOn": ["slow"] }
               ],
               "inputs": [
@@ -77,7 +74,9 @@ class VsCodeTaskRunTest {
                 { "id": "name", "type": "promptString", "description": "Name", "default": "x" }
               ]
             }
-            """;
+            """.formatted(JavaChild.task(JavaChild.Knows.class, "ivoufs2", "got-it", "${input:token}"),
+                    JavaChild.task(JavaChild.Knows.class, "tfdsfu", "env-arrived", "${env:NMOX_R1_TOKEN}"),
+                    JavaChild.task(JavaChild.Does.class, "wait"));
 
     @TempDir
     Path project;
@@ -409,11 +408,8 @@ class VsCodeTaskRunTest {
     @Test
     @DisplayName("the real spawn: a password reaches the process, and neither the Output header nor the bus ever carries it")
     void passwordNeverReachesTheHeaderOrTheLog() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeFalse(
-                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),
-                "the fixture is a POSIX sh");
         VsCodeTaskSearchProvider.spawner = realSpawner;
-        // the task's own script knows the password only shifted by one letter, so
+        // the program knows the password only shifted by one letter, so
         // "got-it" proves it arrived and the file's text cannot be what leaks it
         VsCodeTaskSearchProvider.asker = (task, input) -> Optional.of("hunter2");
         List<String> bus = Collections.synchronizedList(new ArrayList<>());
@@ -430,7 +426,7 @@ class VsCodeTaskRunTest {
             assertThat(bus).as("the process was handed the password: its own test of it passed")
                     .contains("got-it", "[exit 0]");
             assertThat(bus).as("the launch line names the variable, as the file wrote it")
-                    .anyMatch(l -> l.startsWith("$ sh -c ") && l.endsWith(" sh ${input:token}"));
+                    .anyMatch(l -> l.startsWith("$ ") && l.endsWith(" ivoufs2 got-it ${input:token}"));
             assertThat(bus).as("and nothing that is read or recorded carries the answer")
                     .noneMatch(l -> l.contains("hunter2"));
         }
@@ -512,12 +508,6 @@ class VsCodeTaskRunTest {
 
     /* ------------------------------------------------- the review (3.6.0) */
 
-    private static void assumePosix() {
-        org.junit.jupiter.api.Assumptions.assumeFalse(
-                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),
-                "the fixture is a POSIX sh");
-    }
-
     private static List<LiveRuns.Run> taskRuns() {
         return LiveRuns.live().stream().filter(r -> r.id().startsWith("vscode-task:")).toList();
     }
@@ -525,7 +515,6 @@ class VsCodeTaskRunTest {
     @Test
     @DisplayName("the real spawn: a value from the user's environment reaches the process, and neither the Output header nor the bus carries it")
     void environmentNeverReachesTheHeaderOrTheLog() throws Exception {
-        assumePosix();
         VsCodeTaskSearchProvider.spawner = realSpawner;
         VsCodeTaskSearchProvider.host = VsCodeTasks.Host.of(VsCodeTasks.Os.current(),
                 name -> "NMOX_R1_TOKEN".equals(name) ? "secret" : System.getenv(name));
@@ -543,7 +532,7 @@ class VsCodeTaskRunTest {
             assertThat(bus).as("the process was handed the value: its own test of it passed")
                     .contains("env-arrived", "[exit 0]");
             assertThat(bus).as("the launch line names the variable, as the file wrote it")
-                    .anyMatch(l -> l.startsWith("$ sh -c ") && l.endsWith(" sh ${env:NMOX_R1_TOKEN}"));
+                    .anyMatch(l -> l.startsWith("$ ") && l.endsWith(" tfdsfu env-arrived ${env:NMOX_R1_TOKEN}"));
             assertThat(bus).as("and nothing that is read or recorded carries the value")
                     .noneMatch(l -> l.contains("secret"));
         }
@@ -552,7 +541,6 @@ class VsCodeTaskRunTest {
     @Test
     @DisplayName("Stop on the chain's OWN row (not the ■) stops the task it is running, and nothing after it starts")
     void stoppingTheChainStopsItsRunningStage() throws Exception {
-        assumePosix();
         VsCodeTaskSearchProvider.spawner = (label, launch, dir) -> {
             events.add("start " + label);
             return realSpawner.spawn(label, launch, dir);
@@ -564,7 +552,7 @@ class VsCodeTaskRunTest {
 
         assertThat(LiveRuns.stop(chain)).as("the chain's own row").isNotNull();
 
-        await("the sleeping stage was stopped, not left to run its 30 seconds", () -> taskRuns().isEmpty());
+        await("the sleeping stage was stopped, not left to run its minute", () -> taskRuns().isEmpty());
         await("the run ends", () -> !chainIsLive());
         assertThat(started()).as("nothing after the stop").containsExactly("slow");
         assertThat(said()).last().isEqualTo("Task \"after slow\" was not run: the tasks before it were stopped.");
@@ -573,7 +561,6 @@ class VsCodeTaskRunTest {
     @Test
     @DisplayName("a stop that lands while a task is being started stops that task the moment it is live")
     void aStopDuringTheStartStopsTheTask() throws Exception {
-        assumePosix();
         VsCodeTaskSearchProvider.spawner = (label, launch, dir) -> {
             events.add("start " + label);
             // the run's stop arrives after begin() looked and before the process is live
@@ -583,7 +570,7 @@ class VsCodeTaskRunTest {
         };
         enter("after slow");
         await("the run ends", () -> !chainIsLive());
-        await("the task started under the stop was stopped, not left to run its 30 seconds", () -> taskRuns().isEmpty());
+        await("the task started under the stop was stopped, not left to run its minute", () -> taskRuns().isEmpty());
         assertThat(started()).containsExactly("slow");
         assertThat(said()).last().isEqualTo("Task \"after slow\" was not run: the tasks before it were stopped.");
     }

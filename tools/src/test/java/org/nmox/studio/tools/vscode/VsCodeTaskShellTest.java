@@ -330,9 +330,10 @@ class VsCodeTaskShellTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "COVERED_BY(VsCodeTaskShellTest#powerShellRoundTripsLive): PowerShell is the shell there")
     @DisplayName("live: the user's shell prints every argument exactly (POSIX)")
     void posixShellRoundTripsLive() throws Exception {
-        assumeTrue(Os.current() != Os.WINDOWS, "a POSIX shell");
         String shell = new File("/bin/zsh").canExecute() ? "/bin/zsh" : "/bin/bash";
         assumeTrue(new File(shell).canExecute(), "no zsh or bash");
         List<String> args = List.of("it's", "a b", "out\\", "x\"y", "$HOME", "*", "a;b");

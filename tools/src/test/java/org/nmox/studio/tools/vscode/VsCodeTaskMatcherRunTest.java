@@ -17,7 +17,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +25,7 @@ import org.nmox.studio.core.spi.DebugLauncher;
 import org.nmox.studio.core.spi.LiveRuns;
 import org.nmox.studio.rack.engine.DiagnosticsBus;
 import org.nmox.studio.tools.npm.NpmLaneRun;
+import org.nmox.studio.tools.JavaChild;
 import org.nmox.studio.tools.vscode.VsCodeTaskSearchProvider.Exit;
 import org.nmox.studio.tools.vscode.VsCodeTasks.EditorContext;
 import org.nmox.studio.tools.vscode.VsCodeTasks.TaskDef;
@@ -60,17 +60,19 @@ class VsCodeTaskMatcherRunTest {
                   "problemMatcher": ["$tsc-watch"] },
                 { "label": "npm: lint", "type": "npm", "script": "lint", "problemMatcher": "$eslint-stylish" },
                 { "label": "npm: plain", "type": "npm", "script": "plain" },
-                { "label": "real", "type": "process", "command": "sh",
-                  "args": ["-c", "echo 'src/a.ts(3,7): error TS2322: nope'; echo 'src/a.ts(9,1): warning TS6133: unused' >&2; exit 2"],
+                { "label": "real", "type": "process", %s,
                   "problemMatcher": "$tsc" },
-                { "label": "real watch", "type": "process", "command": "sh",
-                  "args": ["-c", "echo '[1:00:00 AM] Starting compilation in watch mode...'; echo 'src/a.ts(1,1): error TS1: x'; echo '[1:00:01 AM] Found 1 error. Watching for file changes.'; exec sleep 60"],
+                { "label": "real watch", "type": "process", %s,
                   "isBackground": true, "problemMatcher": "$tsc-watch" },
-                { "label": "real serve", "type": "process", "command": "sh", "args": ["-c", "echo served"],
+                { "label": "real serve", "type": "process", %s,
                   "dependsOn": ["real watch"] }
               ]
             }
-            """;
+            """.formatted(JavaChild.task(JavaChild.Does.class, "src/a.ts(3,7): error TS2322: nope",
+                            "err:src/a.ts(9,1): warning TS6133: unused", "exit:2"),
+                    JavaChild.task(JavaChild.Does.class, "[1:00:00 AM] Starting compilation in watch mode...",
+                            "src/a.ts(1,1): error TS1: x", "[1:00:01 AM] Found 1 error. Watching for file changes.", "wait"),
+                    JavaChild.task(JavaChild.Does.class, "served"));
 
     @TempDir
     Path project;
@@ -174,10 +176,6 @@ class VsCodeTaskMatcherRunTest {
 
     private static boolean serveGone() {
         return LiveRuns.live().stream().noneMatch(r -> r.label().startsWith("real serve"));
-    }
-
-    private static boolean posix() {
-        return !System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
     }
 
     /* ------------------------------------------------- a watcher as a dependency */
@@ -318,7 +316,6 @@ class VsCodeTaskMatcherRunTest {
     @Test
     @DisplayName("the real spawn: a task's stdout and stderr are both read, and the batch is published when it exits")
     void realTaskIsRead() throws Exception {
-        Assumptions.assumeTrue(posix(), "the fixture is a POSIX sh");
         VsCodeTaskSearchProvider.spawner = realSpawner;
         enter("real");
         await("published at exit", () -> published.containsKey("task:real"));
@@ -333,7 +330,6 @@ class VsCodeTaskMatcherRunTest {
     @Test
     @DisplayName("the real spawn: a watcher reports ready, what waits for it runs, the watcher stays alive for the ■ — and a second run does not start it again")
     void realWatcherStaysAlive() throws Exception {
-        Assumptions.assumeTrue(posix(), "the fixture is a POSIX sh");
         VsCodeTaskSearchProvider.spawner = realSpawner;
         enter("real serve");
         await("the watcher's first cycle is published", () -> published.containsKey("task:real watch"));

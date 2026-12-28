@@ -20,9 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that catches TERM and leaves cleanly), so a VS Code task chain — or a
  * launch configuration's {@code preLaunchTask} — that waits for it hears
  * STOPPED and starts nothing after it. Spawned for real, as in {@link
- * NpmTapTest}: the "package manager" is {@code sh} running a file.
+ * NpmTapTest}: the "package manager" is {@code sh} running a file, and on
+ * Windows a batch file, which is what npm is there.
  */
-@DisabledOnOs(OS.WINDOWS)
 class NpmStopTest {
 
     @TempDir
@@ -43,8 +43,13 @@ class NpmStopTest {
     }
 
     private Throwable stoppedRun(String script) throws Exception {
-        Files.writeString(dir.resolve("run"), script);
-        CompletableFuture<String> run = new NpmService().runCommand(dir.toFile(), "sh", "run", "watch");
+        String manager = "sh";
+        if (org.openide.util.BaseUtilities.isWindows()) {
+            manager = Files.writeString(dir.resolve("pm.cmd"), script).toString();
+        } else {
+            Files.writeString(dir.resolve("run"), script);
+        }
+        CompletableFuture<String> run = new NpmService().runCommand(dir.toFile(), manager, "run", "watch");
         long deadline = System.currentTimeMillis() + 10_000;
         String id = null;
         while (id == null && System.currentTimeMillis() < deadline) {
@@ -61,12 +66,14 @@ class NpmStopTest {
     @Test
     @DisplayName("a stopped script that exits 143 reads STOPPED, not a failure")
     void stoppedIsNotFailed() throws Exception {
-        Throwable failed = stoppedRun("sleep 30\n");
+        Throwable failed = stoppedRun(org.openide.util.BaseUtilities.isWindows()
+                ? "@ping -n 60 127.0.0.1 >nul\r\n" : "sleep 30\n");
         assertThat(failed).isInstanceOf(NpmService.StoppedByUser.class);
         assertThat(NpmLaneRun.exitOf(false, failed)).isEqualTo(NpmLaneRun.STOPPED);
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows has no way to ask a program to end, so none can catch it")
     @DisplayName("a stopped script that catches TERM and exits 0 reads STOPPED, not done")
     void stoppedIsNotDone() throws Exception {
         Throwable failed = stoppedRun("trap 'exit 0' TERM\nsleep 30 &\nwait\nexit 0\n");
