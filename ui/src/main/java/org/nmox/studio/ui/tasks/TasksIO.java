@@ -164,7 +164,7 @@ final class TasksIO {
         String text;
         try {
             // .nmoxtasks.json sits beside the project and travels with a clone
-            text = org.nmox.studio.core.util.BoundedReads.read(f.toPath());
+            text = org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath());
         } catch (IOException ex) {
             // Unknown bytes, not absent ones: the file is still there and
             // still the user's board. No .bak is taken here and that is the
@@ -200,13 +200,19 @@ final class TasksIO {
             }
             return new LoadOutcome(parsed, Refusal.NONE, null);
         } catch (RuntimeException broken) {
+            if (org.nmox.studio.core.util.NewerFile.is(text, TaskBoard.FORMAT)) {
+                // a newer NMOX Studio's board, in a shape this one cannot
+                // read: there is no board to show, and the file is not broken
+                LOG.log(Level.WARNING, "{0} was written by a newer NMOX Studio; the board is read-only", f);
+                return new LoadOutcome(starterBoard(), Refusal.NEWER, null,
+                        org.nmox.studio.core.util.NewerFile.versionOf(text));
+            }
             // never over an earlier rescue: a second corrupt load used to
             // replace the first .bak, and the older bytes were gone; the
             // same broken bytes read again (a re-aim, a search) reuse the
             // copy they already have
             try {
-                File bak = org.nmox.studio.core.util.Backups.keep(f.toPath(),
-                        text.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toFile();
+                File bak = org.nmox.studio.core.util.Backups.copyAside(f);
                 LOG.log(Level.WARNING,
                         "Malformed {0}; kept a copy as {1} and started fresh ({2})",
                         new Object[] {f, bak.getName(), broken.toString()});

@@ -1,0 +1,55 @@
+{
+  "columns": [
+    {
+      "cards": [{
+        "sessions": [
+          [
+            1766000000000,
+            1766003600000
+          ],
+          [
+            1766010000000,
+            0
+          ]
+        ],
+        "notes": "ask about rounding",
+        "blockAction": "the design",
+        "created": 1766000000000,
+        "blockedSince": 1766100000000,
+        "blockOwner": "Grace",
+        "id": "55555555-0000-4000-8000-000000000001",
+        "label": "billing",
+        "sessionOwners": [
+          "Ada",
+          "Grace"
+        ],
+        "title": "Ship the invoice page"
+      }],
+      "name": "Doing",
+      "wip": 3
+    },
+    {
+      "cards": [{
+        "created": 1766000000000,
+        "id": "55555555-0000-4000-8000-000000000002",
+        "title": "Read the plan",
+        "done": 1766200000000
+      }],
+      "name": "Done"
+    }
+  ],
+  "sprint": {
+    "name": "Week 52",
+    "start": 1766000000000,
+    "end": 1766600000000
+  },
+  "retro": "keep the reviews short",
+  "sprints": [{
+    "name": "Week 51",
+    "start": 1765400000000,
+    "retro": "good",
+    "end": 1765900000000,
+    "done": 7
+  }],
+  "version": 1
+}

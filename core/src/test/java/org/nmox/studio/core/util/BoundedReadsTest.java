@@ -225,4 +225,20 @@ class BoundedReadsTest {
         Files.writeString(f, "héllo ✓");
         assertThat(BoundedReads.read(f, 1024)).isEqualTo("héllo ✓");
     }
+
+    @Test
+    @DisplayName("one of our own files is read without the byte-order mark Notepad and PowerShell put there; a file another tool reads keeps it")
+    void theMarkIsLeftOut(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve(".nmoxapi.json");
+        Files.writeString(f, "\uFEFF{\"name\": \"x\"}");
+        assertThat(BoundedReads.readOwn(f, 1024)).isEqualTo("{\"name\": \"x\"}");
+        assertThat(BoundedReads.read(f, 1024)).as("what another tool makes of the mark is for its caller to know")
+                .isEqualTo("\uFEFF{\"name\": \"x\"}");
+        Files.writeString(f, "\uFEFF");
+        assertThat(BoundedReads.readOwn(f, 1024)).isEmpty();
+        Files.writeString(f, "a\uFEFFb");
+        assertThat(BoundedReads.readOwn(f, 1024)).as("only in front").isEqualTo("a\uFEFFb");
+        Files.writeString(f, "");
+        assertThat(BoundedReads.readOwn(f, 1024)).isEmpty();
+    }
 }

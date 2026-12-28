@@ -112,6 +112,30 @@ public final class BoundedReads {
         return read(file, DEFAULT_MAX_BYTES);
     }
 
+    /** {@link #readOwn(Path, long)} with {@link #DEFAULT_MAX_BYTES}. */
+    public static String readOwn(Path file) throws IOException {
+        return readOwn(file, DEFAULT_MAX_BYTES);
+    }
+
+    /**
+     * One of the product's own files: {@link #read(Path, long)} without the
+     * byte-order mark Notepad and PowerShell can put in front. No JSON parser
+     * takes the mark, so a workspace file saved that way read as broken.
+     *
+     * <p><b>Not for a file another tool reads.</b> What that tool makes of
+     * the mark decides what it runs: Prettier cannot parse a marked
+     * {@code package.json} and takes its settings from a folder above, and a
+     * reader that is more forgiving than Prettier would not ask about that
+     * folder ({@code PrettierTrustTest}).
+     */
+    public static String readOwn(Path file, long maxBytes) throws IOException {
+        String text = read(file, maxBytes);
+        return !text.isEmpty() && text.charAt(0) == BYTE_ORDER_MARK ? text.substring(1) : text;
+    }
+
+    /** What some Windows tools put in front of a UTF-8 file. */
+    private static final char BYTE_ORDER_MARK = '\uFEFF';
+
     /** The file's text as UTF-8, or {@link TooLarge} over {@code maxBytes}. */
     public static String read(Path file, long maxBytes) throws IOException {
         // only a regular file has a size that means anything: a link to

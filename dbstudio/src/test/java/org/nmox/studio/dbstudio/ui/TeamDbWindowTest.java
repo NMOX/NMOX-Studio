@@ -64,11 +64,19 @@ class TeamDbWindowTest {
 
     /** Builds the window bound to {@code dir} and applies the guarded load of its file. */
     private DbStudioTopComponent bound(File dir) throws Exception {
+        return bound(dir, null);
+    }
+
+    /** The same, with {@code pulled} landing in the file between the read and the window taking it. */
+    private DbStudioTopComponent bound(File dir, String pulled) throws Exception {
         System.setProperty("user.home", dir.getAbsolutePath());
+        ExternalEdits.Stamp stamp = ExternalEdits.Stamp.of(new File(dir, DbWorkspaceIO.FILENAME));
         DbWorkspaceIO.LoadOutcome outcome = DbWorkspaceIO.loadWorkspaceGuarded(dir);
         List<DbWorkspaceIO.HistoryEntry> mine = DbWorkspaceIO.personalHistory(
                 PersonalState.read(dir, DbWorkspaceIO.PERSONAL_STUDIO));
-        ExternalEdits.Stamp stamp = ExternalEdits.Stamp.of(new File(dir, DbWorkspaceIO.FILENAME));
+        if (pulled != null) {
+            Files.writeString(dir.toPath().resolve(DbWorkspaceIO.FILENAME), pulled);
+        }
         Method apply = DbStudioTopComponent.class.getDeclaredMethod("applyReloadedWorkspace",
                 File.class, DbWorkspaceIO.LoadOutcome.class, ExternalEdits.Stamp.class, List.class);
         apply.setAccessible(true);
@@ -99,6 +107,16 @@ class TeamDbWindowTest {
             }
         });
         flushSaveLane();
+    }
+
+    @Test
+    @DisplayName("a pull that lands while the window loads is not taken for read, and no save goes over it")
+    void pulledDuringTheLoad(@TempDir File dir) throws Exception {
+        File f = new File(dir, DbWorkspaceIO.FILENAME);
+        Files.writeString(f.toPath(), "{\"version\":1,\"connections\":[]}");
+        String pulled = "{\"version\":1,\"connections\":[],\"note\":\"a teammate's, pulled just now\"}";
+        run(bound(dir, pulled), "select 1");
+        assertThat(Files.readString(f.toPath())).isEqualTo(pulled);
     }
 
     @Test

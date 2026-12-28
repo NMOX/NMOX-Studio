@@ -1,0 +1,6 @@
+{
+  "tool": "kubectl",
+  "purpose": "cluster ops",
+  "args": ["version", "--client"],
+  "install": "brew install kubectl"
+}

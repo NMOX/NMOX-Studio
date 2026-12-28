@@ -43,6 +43,11 @@ Every document here is current; the v0.x-era papers were removed in
   order after 3.23.1: what the architecture needs next (the record,
   evidence, the pipeline, concentration), as packages with their proofs,
   their order and a status table. **Take the next package from here.**
+- **[compatibility.md](./compatibility.md)** — everything a user keeps
+  from one version to the next: project files, drop-ins, keychain names,
+  settings, module names, flags, the Agent Port's tools and the Device
+  SPI, with the rule for changing each. **Read this before you change a
+  file format or rename anything on it.**
 - **[tech-debt.md](./tech-debt.md)** — the debt ledger: what is owed,
   what was left over, and what stands by decision, each with one status
   line. **The tables at its top are the short answer.**

@@ -2871,15 +2871,15 @@ public final class DbStudioTopComponent extends TopComponent {
             // save was queued on the EDT before this task was posted, so
             // draining here preserves that ordering (bounded ms drain)
             SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
+            // before the read: a pull that lands during it stays somebody
+            // else's. Off the EDT too, because it asks the disk
+            org.nmox.studio.dbstudio.io.ExternalEdits.Stamp ownStamp =
+                    org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(
+                            new File(dir, org.nmox.studio.dbstudio.io.DbWorkspaceIO.FILENAME));
             DbWorkspaceIO.LoadOutcome outcome = DbWorkspaceIO.loadWorkspaceGuarded(dir);
             // this person's console history (3.4) is read on the same thread
             List<DbWorkspaceIO.HistoryEntry> personal = DbWorkspaceIO.personalHistory(
                     org.nmox.studio.core.util.PersonalState.read(dir, DbWorkspaceIO.PERSONAL_STUDIO));
-            // stamp the just-read file off-EDT too: Stamp.of stats the file,
-            // and the whole point of M5 is that no reload I/O touches paint
-            org.nmox.studio.dbstudio.io.ExternalEdits.Stamp ownStamp =
-                    org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(
-                            new File(dir, org.nmox.studio.dbstudio.io.DbWorkspaceIO.FILENAME));
             SwingUtilities.invokeLater(() -> {
                 if (seq != reloadSeq) {
                     return; // a newer reload superseded this read

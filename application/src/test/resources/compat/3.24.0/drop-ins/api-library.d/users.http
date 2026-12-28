@@ -1,0 +1,9 @@
+### List users
+GET https://api.example.com/users?page=2
+Accept: application/json
+
+### Create
+POST https://api.example.com/users
+Content-Type: application/json
+
+{"name": "Ada"}

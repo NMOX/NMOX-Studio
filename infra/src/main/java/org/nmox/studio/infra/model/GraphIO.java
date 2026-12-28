@@ -133,7 +133,7 @@ public final class GraphIO {
     public static void load(InfraGraph graph, File file) throws IOException {
         // .nmoxinfra.json sits beside the project and travels with a clone
         fromJson(graph, new JSONObject(
-                org.nmox.studio.core.util.BoundedReads.read(file.toPath())));
+                org.nmox.studio.core.util.BoundedReads.readOwn(file.toPath())));
     }
 
     /**
@@ -187,7 +187,7 @@ public final class GraphIO {
     public static LoadOutcome loadGuarded(InfraGraph graph, File file) {
         String text;
         try {
-            text = org.nmox.studio.core.util.BoundedReads.read(file.toPath());
+            text = org.nmox.studio.core.util.BoundedReads.readOwn(file.toPath());
         } catch (IOException unreadable) {
             // No .bak here, and that is deliberate: the parse failure copies
             // the bytes aside because they are about to be replaced, while a
@@ -225,11 +225,15 @@ public final class GraphIO {
             }
             return new LoadOutcome(null, false, false, !newer.isEmpty());
         } catch (RuntimeException malformed) {
+            graph.clear(); // fromJson may have half-populated before throwing
+            if (org.nmox.studio.core.util.NewerFile.is(text, FORMAT_VERSION)) {
+                return new LoadOutcome(null, false, false, true); // in a shape this one cannot read
+            }
             LOG.log(java.util.logging.Level.WARNING,
                     "Malformed {0}; keeping a .bak and starting empty ({1})",
                     new Object[]{DEFAULT_FILENAME, malformed.getMessage()});
-            graph.clear(); // fromJson may have half-populated before throwing
-            return new LoadOutcome(backupCorrupt(file), false);
+            File kept = backupCorrupt(file);
+            return new LoadOutcome(kept, kept == null); // with no copy, this is the only one
         }
     }
 

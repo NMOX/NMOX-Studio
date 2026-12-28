@@ -96,7 +96,7 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
 | D1 | Structure ratchets | M | | todo |
 | D2 | One secret store | M | D1 | todo |
-| D3 | Workspace files: a contract kit and a corpus | M | | todo |
+| D3 | Workspace files: a contract kit and a corpus | M | | done |
 | D4 | API Studio's window, split | L | D1 | todo |
 | D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | todo |
 | D6 | Contract Studio's and DB Studio's windows | L each | D4 | todo |
@@ -717,9 +717,10 @@ files are checked in and shared between people on different versions.
 Once there are users, a format is forever.
 
 **Design.**
-- **A contract kit**: one abstract test class each IO's test extends
-  (a shared base class in main code would run into the per-module copies
-  of org.json; a shared test does not). The laws: a bounded read; a
+- **A contract kit**: one test in `application`, where every module's jar
+  is on one flat class path, asked of an enum of the seven files (corrected
+  while building: an abstract class each module's test extends would need a
+  test jar, and seven chances to forget one). The laws: a bounded read; a
   corrupt file goes to `.bak` and the refusal speaks; the write is atomic
   and never clobbers; a newer version is opened read-only and never saved
   over; no secret appears in the bytes written, given a workspace with

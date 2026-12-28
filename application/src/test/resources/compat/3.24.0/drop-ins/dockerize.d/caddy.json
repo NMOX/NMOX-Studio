@@ -1,0 +1,7 @@
+{
+  "name": "Caddy",
+  "files": {
+    "Dockerfile": "FROM caddy:2\nCOPY . /srv/{{name}}\n",
+    "Caddyfile": ":80\nroot * /srv/{{name}}\n"
+  }
+}

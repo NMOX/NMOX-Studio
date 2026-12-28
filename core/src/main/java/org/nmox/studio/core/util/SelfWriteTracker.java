@@ -23,13 +23,31 @@ public final class SelfWriteTracker {
     private long mtime = -1;
     private long size = -1;
 
-    /** Records the file's current stamp as "ours" — call after save or load. */
-    public synchronized void noteSync(File file) {
-        if (file.isFile()) {
-            noteSync(file.lastModified(), file.length());
-        } else {
-            noteSync(-1, -1);
+    /**
+     * One version of a file: when it was changed and how long it is.
+     *
+     * <p>A load takes it BEFORE it reads. Taken after, it belongs to
+     * whatever is on disk by then: a {@code git pull} that landed during the
+     * load was adopted as read, the watcher stayed quiet, and the next save
+     * wrote the old workspace over the pulled one. Taken before, the pulled
+     * file is a change like any other and is read again
+     * ({@code StampBeforeReadGateTest}).
+     */
+    public record Stamp(long mtime, long size) {
+
+        /** The file as it is now; no file has a stamp of its own. */
+        public static Stamp of(File file) {
+            return file.isFile() ? new Stamp(file.lastModified(), file.length()) : new Stamp(-1, -1);
         }
+    }
+
+    /** Records the file's current stamp as "ours" — call after a SAVE; a load hands over the one it took first. */
+    public void noteSync(File file) {
+        noteSync(Stamp.of(file));
+    }
+
+    public void noteSync(Stamp stamp) {
+        noteSync(stamp.mtime(), stamp.size());
     }
 
     public synchronized void noteSync(long mtime, long size) {

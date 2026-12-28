@@ -160,7 +160,7 @@ public final class Web3WorkspaceIO {
         }
         try {
             // .nmoxweb3.json sits beside the project and travels with a clone
-            return fromJson(org.nmox.studio.core.util.BoundedReads.read(file.toPath()));
+            return fromJson(org.nmox.studio.core.util.BoundedReads.readOwn(file.toPath()));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Cannot read " + file, e);
             return Workspace.empty();
@@ -226,7 +226,7 @@ public final class Web3WorkspaceIO {
         }
         String json;
         try {
-            json = org.nmox.studio.core.util.BoundedReads.read(file.toPath());
+            json = org.nmox.studio.core.util.BoundedReads.readOwn(file.toPath());
         } catch (IOException e) {
             // No .bak here, and that is deliberate: the parse failure copies
             // the bytes aside because they are about to be replaced, while
@@ -260,9 +260,14 @@ public final class Web3WorkspaceIO {
             }
             return new LoadOutcome(parse(root, renamed), null, false, false, newer, renamed);
         } catch (RuntimeException malformed) {
+            if (org.nmox.studio.core.util.NewerFile.is(json, FORMAT_VERSION)) {
+                // in a shape this version cannot read
+                return new LoadOutcome(Workspace.empty(), null, false, false, true, List.of());
+            }
             LOG.log(Level.WARNING, "Malformed {0}; keeping a .bak and starting empty ({1})",
                     new Object[]{FILENAME, malformed.getMessage()});
-            return new LoadOutcome(Workspace.empty(), backupCorrupt(file), false);
+            File kept = backupCorrupt(file);
+            return new LoadOutcome(Workspace.empty(), kept, kept == null); // with no copy, this is the only one
         }
     }
 

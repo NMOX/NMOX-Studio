@@ -127,6 +127,49 @@ class TeamWorkspaceWindowTest {
     }
 
     @Test
+    @DisplayName("a newer version's file this one cannot read survives load and save, and no starter is shown for it")
+    void newerInAnotherShapeSurvives(@TempDir File dir) throws Exception {
+        File f = new File(dir, WorkspaceIO.FILENAME);
+        String newer = "{\"version\": " + (WorkspaceIO.FORMAT_VERSION + 1) + ", \"collections\": [\"users.http\"]}";
+        Files.writeString(f.toPath(), newer);
+
+        ApiClientTopComponent window = loaded(dir);
+        onEdt(window, "save");
+
+        assertThat(Files.readString(f.toPath())).as("until 3.24.1 the starter was saved over it").isEqualTo(newer);
+        assertThat(dir.list()).containsExactly(WorkspaceIO.FILENAME);
+        assertThat((String) field(window, "readOnlyText")).contains("newer NMOX Studio");
+        assertThat(((Workspace) field(window, "workspace")).collections)
+                .as("the project has collections; the starter's would be a claim about them").isEmpty();
+    }
+
+    @Test
+    @DisplayName("a pull that lands while the window loads is not taken for read, and no save goes over it")
+    void pulledDuringTheLoad(@TempDir File dir) throws Exception {
+        File f = new File(dir, WorkspaceIO.FILENAME);
+        Files.writeString(f.toPath(), "{\"version\":1,\"collections\":[{\"name\":\"mine\",\"requests\":[]}]}");
+        ApiClientTopComponent window = loaded(dir);
+        Method read = ApiClientTopComponent.class.getDeclaredMethod("readWorkspace", File.class);
+        read.setAccessible(true);
+        Object loaded = read.invoke(window, dir);
+        String pulled = "{\"version\":1,\"collections\":[{\"name\":\"a teammate's, pulled just now\",\"requests\":[]}]}";
+        Files.writeString(f.toPath(), pulled);
+
+        Method apply = ApiClientTopComponent.class.getDeclaredMethod("applyWorkspace", loaded.getClass(), File.class);
+        apply.setAccessible(true);
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                apply.invoke(window, loaded, dir);
+                call(window, "save");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        flushSaveLane();
+        assertThat(Files.readString(f.toPath())).isEqualTo(pulled);
+    }
+
+    @Test
     @DisplayName("resolving the conflict in git ends the read-only bind")
     void resolvedConflictReloads(@TempDir File dir) throws Exception {
         File f = new File(dir, WorkspaceIO.FILENAME);

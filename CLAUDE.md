@@ -363,6 +363,7 @@ The per-version history moved to `docs/engineering/status-history.md` (it had gr
 - `docs/faq.md` - Questions people ask first: size, memory, what leaves the machine, the AI, processors, removal. Every number measured; keep it true every ship
 - `docs/engineering/product-plan-3.14.md` - The product reading before the first launch: the funnel by stage, the ranked not-done list with cancel conditions, the owner's decisions
 - `SECURITY.md` - Where a vulnerability is reported, and the five promises whose breaking is one
+- `docs/engineering/compatibility.md` - What a user keeps (project files, drop-ins, keychain names, settings, module names, flags) and the rule for changing each; read it before changing a format
 - `docs/engineering/gates.md` - Every build-failing law test with its law and origin (held complete by GatesIndexGateTest)
 - `docs/engineering/dx-plan-3.1.md` - The 3.1 developer-experience plan: what the first-hour, switcher and contributor walks found
 - `docs/engineering/architecture-plan-3.24.md` - **The work order**: what the architecture needs next, as packages with their proofs and a status table. Take the next package from there

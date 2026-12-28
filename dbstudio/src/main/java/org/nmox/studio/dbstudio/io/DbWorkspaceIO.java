@@ -491,7 +491,7 @@ public final class DbWorkspaceIO {
         String json;
         try {
             // .nmoxdb.json sits beside the project and travels with a clone
-            json = org.nmox.studio.core.util.BoundedReads.read(file.toPath());
+            json = org.nmox.studio.core.util.BoundedReads.readOwn(file.toPath());
         } catch (IOException e) {
             // No .bak here, and that is deliberate: the parse failure copies
             // the bytes aside because they are about to be replaced, while
@@ -523,9 +523,14 @@ public final class DbWorkspaceIO {
             return new LoadOutcome(parsed, null, false, false, !heal.newer.isEmpty(),
                     heal.renamed);
         } catch (RuntimeException malformed) {
+            if (org.nmox.studio.core.util.NewerFile.is(json, FORMAT_VERSION)) {
+                // in a shape this version cannot read
+                return new LoadOutcome(Workspace.empty(), null, false, false, true, List.of());
+            }
             LOG.log(Level.WARNING, "Malformed {0}; keeping a .bak and starting empty ({1})",
                     new Object[]{FILENAME, malformed.getMessage()});
-            return new LoadOutcome(Workspace.empty(), backupCorrupt(file), false);
+            File kept = backupCorrupt(file);
+            return new LoadOutcome(Workspace.empty(), kept, kept == null); // with no copy, this is the only one
         }
     }
 
@@ -548,7 +553,7 @@ public final class DbWorkspaceIO {
             return Workspace.empty();
         }
         try {
-            return workspaceFromJson(org.nmox.studio.core.util.BoundedReads.read(file.toPath()));
+            return workspaceFromJson(org.nmox.studio.core.util.BoundedReads.readOwn(file.toPath()));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Cannot read " + file, e);
             return Workspace.empty();

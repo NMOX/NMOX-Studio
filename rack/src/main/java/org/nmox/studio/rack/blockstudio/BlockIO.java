@@ -41,7 +41,7 @@ public final class BlockIO {
             throw new IOException(f.getName() + " is not a file");
         }
         // .nmoxblocks.json sits beside the project and travels with a clone
-        String text = org.nmox.studio.core.util.BoundedReads.read(f.toPath());
+        String text = org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath());
         if (org.nmox.studio.core.util.MergeConflicts.hasMarkers(text)) {
             throw new ConflictedException(f.getName());
         }

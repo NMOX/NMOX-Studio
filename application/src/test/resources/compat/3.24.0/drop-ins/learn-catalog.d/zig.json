@@ -1,0 +1,28 @@
+{
+  "spaces": [
+    {
+      "slug": "zig",
+      "name": "Zig",
+      "category": "LANGUAGE",
+      "family": "Systems",
+      "blurb": "Manual memory without the footguns.",
+      "driver": {
+        "kind": "run",
+        "command": ["zig", "run", "hello.zig"],
+        "prompt": "",
+        "snippets": []
+      },
+      "install": {
+        "mac": "brew install zig",
+        "linux": "sudo apt install zig",
+        "windows": "choco install zig"
+      },
+      "files": [
+        { "path": "hello.zig",
+          "content": "const std = @import(\"std\");\npub fn main() !void {\n    std.debug.print(\"Hello, Zig!\\n\", .{});\n}\n" }
+      ],
+      "tutorial": "# Zig\n\nPress GO to run hello.zig.",
+      "blurb.de": "Handbetriebener Speicher ohne Fußangeln."
+    }
+  ]
+}

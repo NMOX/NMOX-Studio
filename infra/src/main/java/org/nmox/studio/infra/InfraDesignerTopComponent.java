@@ -917,6 +917,9 @@ public final class InfraDesignerTopComponent extends TopComponent {
                     graph, savedLinks, boundDesignFile));
         }
         boolean carried = false;
+        // before the read: a pull that lands during it stays somebody else's
+        org.nmox.studio.infra.model.DesignSync.Stamp seen =
+                org.nmox.studio.infra.model.DesignSync.Stamp.of(designFile());
         loadSeq++;
         loading = true;
         try {
@@ -978,8 +981,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             // OURS and disarmed the never-clobber guard that would have
             // saved them. It belongs to a read that HAPPENED.
             if (!designReadOnly) {
-                designSync.recordOwn(
-                        org.nmox.studio.infra.model.DesignSync.Stamp.of(designFile()));
+                designSync.recordOwn(seen);
             }
         }
         if (carried) {

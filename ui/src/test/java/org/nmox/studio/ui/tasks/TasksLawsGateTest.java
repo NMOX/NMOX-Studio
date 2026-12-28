@@ -226,10 +226,10 @@ class TasksLawsGateTest {
                         + " on a file we could not read disarms the"
                         + " never-clobber guard for every later gesture")
                 .contains("!outcome.readOnly()")
-                .contains("tracker.noteSync(f)");
+                .contains("tracker.noteSync(seen)");
         assertThat(body.indexOf("!outcome.readOnly()"))
                 .as("the guard sits on the stamp, not somewhere after it")
-                .isLessThan(body.indexOf("tracker.noteSync(f)"));
+                .isLessThan(body.indexOf("tracker.noteSync(seen)"));
 
         int m = src.indexOf("private boolean mutate(");
         String mutate = src.substring(m, src.indexOf("\n    }", m));

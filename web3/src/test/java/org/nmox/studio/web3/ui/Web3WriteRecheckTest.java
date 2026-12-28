@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.util.SaveLane;
+import org.nmox.studio.core.util.SelfWriteTracker;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
 import org.nmox.studio.web3.model.DeploymentRecord;
 
@@ -70,11 +71,23 @@ class Web3WriteRecheckTest {
     /** A window bound to {@code dir} by a real load of its file. */
     private static Web3StudioTopComponent boundTo(File dir) throws Exception {
         System.setProperty("user.home", dir.getAbsolutePath());
+        return boundTo(dir, () -> { });
+    }
+
+    /** The same, with something happening to the file between the read and the window taking it. */
+    private static Web3StudioTopComponent boundTo(File dir, org.junit.jupiter.api.function.Executable meanwhile)
+            throws Exception {
+        SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(new File(dir, Web3WorkspaceIO.FILENAME));
         Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
+        try {
+            meanwhile.execute();
+        } catch (Throwable failed) {
+            throw new IllegalStateException(failed);
+        }
         final Web3StudioTopComponent[] made = new Web3StudioTopComponent[1];
         SwingUtilities.invokeAndWait(() -> made[0] = new Web3StudioTopComponent());
         onEdt(made[0], "applyReloadedWorkspace",
-                new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class}, dir, outcome);
+                new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class}, dir, outcome, seen);
         return made[0];
     }
 
@@ -134,16 +147,16 @@ class Web3WriteRecheckTest {
                 .contains(VAULT.address());
 
         // a later reload of the still-conflicted file keeps it on screen
-        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class},
-                dir, Web3WorkspaceIO.loadGuarded(dir));
+        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class},
+                dir, Web3WorkspaceIO.loadGuarded(dir), SelfWriteTracker.Stamp.of(f));
         assertThat(addressBook(w)).contains(VAULT);
 
         // resolved in git (their side kept): the deployment is written onto it
         Files.writeString(f.toPath(), "{\"version\":1,\"networks\":[],\"deployments\":["
                 + "{\"contractName\":\"Token\",\"address\":\"0x02\",\"networkName\":\"anvil\"}]}",
                 StandardCharsets.UTF_8);
-        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class},
-                dir, Web3WorkspaceIO.loadGuarded(dir));
+        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class},
+                dir, Web3WorkspaceIO.loadGuarded(dir), SelfWriteTracker.Stamp.of(f));
         flushSaveLane();
         List<DeploymentRecord> onDisk = Web3WorkspaceIO.load(dir).deployments();
         assertThat(onDisk).extracting(DeploymentRecord::address)
@@ -187,5 +200,18 @@ class Web3WriteRecheckTest {
         Files.writeString(new File(dir, Web3WorkspaceIO.FILENAME).toPath(),
                 "{\"version\":1,\"networks\":[],\"deployments\":[]}", StandardCharsets.UTF_8);
         assertThat(Web3WorkspaceIO.loadGuarded(dir).readOnly()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a pull that lands while the window loads is not taken for read, and no save goes over it")
+    void pulledDuringTheLoad(@TempDir File dir) throws Exception {
+        File f = new File(dir, Web3WorkspaceIO.FILENAME);
+        Files.writeString(f.toPath(), "{\"version\":1,\"networks\":[],\"deployments\":[]}");
+        String pulled = "{\"version\":1,\"networks\":[],\"deployments\":["
+                + "{\"contractName\":\"Token\",\"address\":\"0x02\",\"networkName\":\"anvil\"}]}";
+        Web3StudioTopComponent w = boundTo(dir, () -> Files.writeString(f.toPath(), pulled));
+        onEdt(w, "saveWorkspace", new Class<?>[]{});
+        flushSaveLane();
+        assertThat(Files.readString(f.toPath())).isEqualTo(pulled);
     }
 }

@@ -1,0 +1,8 @@
+{
+  "name": "Team API Starter",
+  "description": "fastify + vitest, the way our team starts services",
+  "files": {
+    "package.json": "{\n  \"name\": \"{{name}}\"\n}\n",
+    "src/server.js": "// {{name}} entry\n"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "saved": [{
+    "engine": "PostgreSQL",
+    "name": "Late orders",
+    "text": "select * from orders\nwhere late"
+  }],
+  "version": 1,
+  "connections": [
+    {
+      "database": "shop",
+      "engine": "MYSQL",
+      "port": 15432,
+      "filePath": "data/shop.db",
+      "name": "the MYSQL",
+      "host": "db.example.com",
+      "id": "33333333-0000-4000-8000-000000000000",
+      "secure": true,
+      "user": "ada"
+    },
+    {
+      "database": "shop",
+      "engine": "MARIADB",
+      "port": 15433,
+      "filePath": "data/shop.db",
+      "name": "the MARIADB",
+      "host": "db.example.com",
+      "id": "33333333-0000-4000-8000-000000000001",
+      "secure": true,
+      "user": "ada"
+    },
+    {
+      "database": "shop",
+      "engine": "POSTGRES",
+      "port": 15434,
+      "filePath": "data/shop.db",
+      "name": "the POSTGRES",
+      "host": "db.example.com",
+      "id": "33333333-0000-4000-8000-000000000002",
+      "secure": true,
+      "user": "ada"
+    },
+    {
+      "database": "shop",
+      "engine": "SQLITE",
+      "port": 15435,
+      "filePath": "data/shop.db",
+      "name": "the SQLITE",
+      "host": "db.example.com",
+      "id": "33333333-0000-4000-8000-000000000003",
+      "secure": true,
+      "user": "ada"
+    },
+    {
+      "database": "shop",
+      "engine": "MONGODB",
+      "port": 15436,
+      "filePath": "data/shop.db",
+      "name": "the MONGODB",
+      "host": "db.example.com",
+      "id": "33333333-0000-4000-8000-000000000004",
+      "secure": true,
+      "user": "ada"
+    },
+    {
+      "database": "shop",
+      "engine": "COUCHDB",
+      "port": 15437,
+      "filePath": "data/shop.db",
+      "name": "the COUCHDB",
+      "host": "db.example.com",
+      "id": "33333333-0000-4000-8000-000000000005",
+      "secure": true,
+      "user": "ada"
+    }
+  ]
+}
