@@ -237,7 +237,8 @@ final class Fixtures {
             "erlang_ls", "clojure-lsp", "cl-lsp", "lua-language-server", "ocamllsp", "crystalline", "R", "perl", "pls",
             "groovy-language-server", "graphql-lsp", "svelteserver", "astro-ls", "nomicfoundation-solidity-language-server",
             "phpactor", "vscode-eslint-language-server", "stylelint-lsp", "ngserver", "vue-language-server",
-            "typescript-language-server", "serve-d", "prisma-language-server");
+            "typescript-language-server", "serve-d", "prisma-language-server", "ols", "fortls", "v-analyzer", "ada_language_server",
+            "move-analyzer", "clangd");
 
     /** Puts the {@link #STAND_INS} into {@code tools}, where {@link App} looks for them; {@code sass}, which may run, is there and silent. */
     static void standIns(Path parent) throws IOException {

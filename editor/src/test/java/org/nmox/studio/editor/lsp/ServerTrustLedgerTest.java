@@ -96,6 +96,51 @@ class ServerTrustLedgerTest {
                 assertThat(entry.why().length()).as("the reason for " + binary).isGreaterThan(8));
     }
 
+    /**
+     * Six of the sixteen servers that were called readers by argument were
+     * wrong when they were tried (3.24.3). So a reader is one that was
+     * tried: in a probe that is in the repository, that has a case which
+     * starts that very server, and on Linux and Windows.
+     */
+    @Test
+    @DisplayName("a server that starts unasked was measured, by a probe that is here and has a case for it")
+    void everyReaderWasMeasured() throws Exception {
+        Path probes = Path.of("../scripts/probes");
+        String cases = Files.readString(probes.resolve("servers-that-read/probe.mjs"), StandardCharsets.UTF_8);
+        List<String> unproven = new ArrayList<>();
+        ServerTrust.SERVERS.forEach((binary, entry) -> {
+            if (entry.reach() == Reach.READS && !(entry.known() == ServerTrust.Known.MEASURED
+                    && entry.by().startsWith("scripts/probes/servers-that-read on Linux and Windows")
+                    && Pattern.compile("\n  '" + Pattern.quote(binary) + "': \\{ start: \\[(?:npm\\()?'" + Pattern.quote(binary) + "'")
+                            .matcher(cases).find())) {
+                unproven.add(binary);
+            }
+        });
+        assertThat(unproven).as("starts in a folder nobody was asked about, and nobody saw what it runs there: measure it "
+                + "with scripts/probes/servers-that-read, or hold it").isEmpty();
+        assertThat(cases).as("a server known to run what the trap holds, so that an empty result is a result")
+                .contains("'control:clangd --query-driver'", "'control:svelteserver'", "THE CONTROL SAW NOTHING");
+        // and each measurement that is claimed names a probe that is there
+        Pattern probe = Pattern.compile("scripts/probes/([\\w-]+) on \\w+");
+        ServerTrust.SERVERS.forEach((binary, entry) -> {
+            assertThat(entry.by().isEmpty()).as(binary).isEqualTo(entry.known() != ServerTrust.Known.MEASURED);
+            Matcher m = probe.matcher(entry.by());
+            while (m.find()) {
+                assertThat(probes.resolve(m.group(1))).as(binary).isDirectory();
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("what a stranger's C, C++, Odin, Fortran, V, Ada or Move project could run waits for trust (3.24.3)")
+    void theSixThatWereCalledReadersWait(@TempDir Path project) {
+        ServerTrust.trusted = d -> false;
+        for (String binary : List.of("clangd", "ols", "fortls", "v-analyzer", "ada_language_server", "move-analyzer")) {
+            assertThat(ServerTrust.decide(binary, project.toFile())).as(binary).isEqualTo(Verdict.UNTRUSTED);
+            assertThat(ServerTrust.decide(binary, null)).as(binary + ", a file in no project").isEqualTo(Verdict.NO_PROJECT);
+        }
+    }
+
     @Test
     @DisplayName("a server that runs project code does not start in an untrusted project, and starts in a trusted one")
     void runsWaitsForTrust(@TempDir Path project) {
@@ -119,7 +164,7 @@ class ServerTrustLedgerTest {
     void readsStartsAnywhere(@TempDir Path project) {
         ServerTrust.trusted = d -> false;
         for (String binary : List.of("vscode-json-language-server", "vscode-html-language-server",
-                "vscode-css-language-server", "gopls", "clangd", "bash-language-server")) {
+                "vscode-css-language-server", "gopls", "taplo", "bash-language-server")) {
             assertThat(ServerTrust.decide(binary, project.toFile())).as(binary).isEqualTo(Verdict.START);
             assertThat(ServerTrust.decide(binary, null)).as(binary + ", a file in no project").isEqualTo(Verdict.START);
         }

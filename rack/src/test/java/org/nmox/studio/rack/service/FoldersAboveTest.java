@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -101,6 +102,71 @@ class FoldersAboveTest {
         }
         assertThat(look(project).starts()).isTrue();
         assertThat(asked).as("a look asks nobody").isEmpty();
+    }
+
+    /**
+     * Names that were considered and are not asked about. The two mistakes
+     * are not equal: a name too many costs one question, one wrongly left
+     * out runs a stranger's program. So each was tried with the tool itself
+     * by {@code scripts/probes/left-out-above}, on Linux and most of them on
+     * macOS (3.24.3), and a new one arrives with a case there.
+     */
+    static final Map<String, String> LEFT_OUT = Map.ofEntries(
+            Map.entry("Makefile", "make looks in its starting folder only"),
+            Map.entry("mix.exs", "so does mix"),
+            Map.entry(".formatter.exs", "so does mix format"),
+            Map.entry("shard.yml", "so does shards"),
+            Map.entry("bunfig.toml", "so does bun"),
+            Map.entry("php.ini", "php on the command line reads none but its own, or the one it is told"),
+            Map.entry("composer.json", "composer finds the one above, and takes it only when a person at a terminal says yes"),
+            Map.entry("webpack.config.js", "webpack looks in its starting folder only"),
+            Map.entry("playwright.config.js", "so does playwright"),
+            Map.entry("build.sbt", "so does sbt"),
+            Map.entry("rebar.config", "so does rebar3"),
+            Map.entry(".editorconfig", "found above, and can name no program"),
+            Map.entry("biome.json", "found above; its plugins are search patterns, and a script in their place is refused"),
+            Map.entry("rustfmt.toml", "found above, and can name no program"),
+            Map.entry("Clarinet.toml", "found above, and can name no program"),
+            Map.entry("Move.toml", "found above; a resolver in it is a bare name, looked for on the person's own path, and git refuses"
+                    + " an address that is a program unless a repository's settings allow it: the next test"));
+
+    @Test
+    @DisplayName("a name that is not asked about was tried with its tool, by a probe that is here, and is in one list only")
+    void whatIsLeftOutWasMeasured() throws Exception {
+        String probe = Files.readString(Path.of("../scripts/probes/left-out-above/probe.mjs"));
+        assertThat(LEFT_OUT).allSatisfy((name, why) -> {
+            assertThat(probe).as(name + ": measure it, or ask about it").containsPattern("\\n  '" + java.util.regex.Pattern.quote(name) + "[',]");
+            assertThat(FoldersAbove.NAMES).as(name).doesNotContainKey(name);
+        });
+        java.util.regex.Matcher cases = java.util.regex.Pattern.compile("\\n  '([^',]+)(?:, [^']*)?': \\{ trap").matcher(probe);
+        java.util.Set<String> tried = new java.util.TreeSet<>();
+        while (cases.find()) {
+            tried.add(cases.group(1));
+        }
+        assertThat(tried).as("and what the probe tries is in the list").isEqualTo(new java.util.TreeSet<>(LEFT_OUT.keySet()));
+    }
+
+    /**
+     * A bare repository has no {@code .git}, so a folder above that is one
+     * looked like any other, and the trusted project beneath it started its
+     * tools. {@code sui} drops the ceiling the IDE sets for git, and git
+     * then ran the program that folder's settings named (3.24.3 review).
+     */
+    @Test
+    @DisplayName("a folder above that is a repository itself, with no .git in it, is asked about like any repository around a trusted project")
+    void aBareRepositoryAboveIsARepository() throws Exception {
+        Files.writeString(outer.resolve("HEAD"), "ref: refs/heads/main\n");
+        assertThat(look(project).starts()).as("a file of that name is no repository").isTrue();
+        Files.createDirectory(outer.resolve("objects"));
+        assertThat(look(project).starts()).isTrue();
+        Files.createDirectory(outer.resolve("refs"));
+        assertThat(look(project).answer()).isEqualTo(StartAnswer.ASK);
+        assertThat(look(project).folder()).isEqualTo(outer.toFile());
+        Files.delete(outer.resolve("objects"));
+        Files.writeString(outer.resolve("commondir"), "../elsewhere\n");
+        assertThat(look(project).answer()).as("its objects may be kept somewhere else").isEqualTo(StartAnswer.ASK);
+        WorkspaceTrust.trust(outer.toFile());
+        assertThat(look(project).starts()).as("and a yes to it is enough").isTrue();
     }
 
     @Test

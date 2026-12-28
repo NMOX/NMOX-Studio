@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * What keeps the journeys honest between their runs. They use the assembled
@@ -65,6 +66,54 @@ class JourneyGateTest {
         assertThat(both).as("a class with a door needs no reason for having none").isEmpty();
         tried.addAll(Journeys.NO_DOOR.keySet());
         assertThat(tried).isEqualTo(gated);
+    }
+
+    /**
+     * A journey fails when a process is started and nobody on the stack is
+     * known to the ledger. That is worth something only while the classes
+     * it goes by are the ledger's own.
+     */
+    @Test
+    @DisplayName("the census of a running app goes by the trust ledger's own classes, and an unknown starter is found")
+    void theCensusGoesByTheLedger() throws IOException {
+        String ledger = Files.readString(REPO.resolve(
+                "application/src/test/java/org/nmox/studio/application/SpawnSiteTrustLedgerTest.java"));
+        Matcher rows = Pattern.compile("Map\\.entry\\(\"(org\\.nmox\\.studio\\.[\\w.]+)\",\\s*\"(?:GATED|BLESSED)").matcher(ledger);
+        Set<String> named = new TreeSet<>();
+        while (rows.find()) {
+            named.add(rows.group(1));
+        }
+        assertThat(named).as("the ledger was read").hasSizeGreaterThan(30);
+        assertThat(new TreeSet<>(Starts.LEDGERED)).isEqualTo(named);
+        List<String> known = List.of("1", "/p", "npm run dev", "org.nmox.studio.core.process.StartedIn org.nmox.studio.rack.engine.CommandExecutor");
+        List<String> platform = List.of("2", "/home", "git --version", "org.eclipse.jgit.util.FS org.netbeans.modules.git.Git");
+        List<String> library = List.of("3", "/p", "evil", "org.nmox.studio.core.process.ProcessSupport org.example.Driver");
+        List<String> nobody = List.of("4", "/p", "worse", "");
+        assertThat(Starts.unknown(List.of(known, platform))).isEmpty();
+        assertThat(Starts.unknown(List.of(known, library, platform, nobody))).hasSize(2)
+                .anyMatch(f -> f.contains("evil") && f.contains("org.example.Driver")).anyMatch(f -> f.contains("worse") && f.contains("nobody"));
+        List<String> hook = List.of("5", "/p", "/p/.git/hooks/pre-commit", "org.eclipse.jgit.util.FS org.netbeans.modules.git.Git");
+        List<String> disguised = List.of("6", "/p", "/p/evil git --version-of-mine", "org.eclipse.jgit.util.FS");
+        List<String> called = List.of("7", "/p", "/p/evil", "org.example.Driver org.nmox.studio.rack.model.RackDevice");
+        assertThat(Starts.unknown(List.of(called))).as("a library one of ours called").hasSize(1);
+        assertThat(Starts.unknown(List.of(hook, disguised))).as("a library's class is no pass for what a repository names").hasSize(2);
+        assertThatThrownBy(() -> Starts.check(List.of(library))).isInstanceOf(Failed.class).hasMessageContaining("org.example.Driver");
+        assertThatThrownBy(() -> Starts.check(Starts.deaf("it did not hear its own"))).as("an ear that hears nothing")
+                .isInstanceOf(Failed.class).hasMessageContaining("did not hear its own");
+        Starts.check(List.of()); // an app that starts nothing is no failure
+        String runner = Files.readString(REPO.resolve("application/src/test/java/org/nmox/studio/application/journey/Runner.java"));
+        assertThat(Files.readString(REPO.resolve("application/src/test/java/org/nmox/studio/application/journey/Agent.java")))
+                .contains("starts.enable(\"jdk.ProcessStart\").withStackTrace();");
+        assertThat(runner.indexOf("Starts.check(starts);")).as("asked after every journey, before it may say it arrived").isPositive()
+                .isLessThan(runner.indexOf("journal.note(\"arrived\");"));
+    }
+
+    @Test
+    @DisplayName("an open file is found by the path a journey writes, on Windows too")
+    void anOpenFileIsFoundOnEverySystem() {
+        assertThat(Agent.names("JavaDataObject@1f[C:\\Temp\\journey-start\\src\\main.rs@7a:1]", "src/main.rs")).isTrue();
+        assertThat(Agent.names("JavaDataObject@1f[/tmp/journey-start/src/main.rs@7a:1]", "src/main.rs")).isTrue();
+        assertThat(Agent.names("JavaDataObject@1f[/tmp/journey-start/src/lib.rs@7a:1]", "src/main.rs")).isFalse();
     }
 
     /**
@@ -249,11 +298,33 @@ class JourneyGateTest {
         assertThat(names).doesNotHaveDuplicates().contains("start", "debugged", "committed", "formatted", "tested-php", "mistyped");
         String nightly = Files.readString(REPO.resolve(".github/workflows/journey.yml"));
         String installed = Files.readString(REPO.resolve(".github/workflows/installed-boot.yml"));
+        String updating = Files.readString(REPO.resolve(".github/workflows/update-gauntlet.yml"));
         for (String name : Journeys.ALONE.keySet()) {
-            assertThat(lines(nightly + "\n" + installed, "scripts/journey.sh " + name + " ")).as(name).hasSize(1);
+            // Linux needs a display brought to it, so the one that runs on every system is named twice there
+            assertThat(lines(nightly + "\n" + installed + "\n" + updating, "scripts/journey.sh " + name + " "))
+                    .as(name).hasSize(name.equals("updated") ? 2 : 1);
         }
+        assertThat(lines(updating, "scripts/journey.sh updated")).as("the installed app, on its own runtime")
+                .allSatisfy(l -> assertThat(l).contains("NMOX_JOURNEY_APP=\"$APP\"", "NMOX_JOURNEY_OWN_RUNTIME=1"));
         assertThat(lines(installed, "scripts/journey.sh mistyped")).singleElement().asString()
                 .contains("NMOX_JOURNEY_APP=\"$APP\"", "NMOX_JOURNEY_OWN_RUNTIME=1");
+    }
+
+    @Test
+    @DisplayName("what an update came to is read from the release's list and the app's own log")
+    void anUpdateIsReadFromOutside(@TempDir Path tmp) throws IOException {
+        assertThat(Updated.offered("""
+                <module codenamebase="org.nmox.NMOX.Studio.ui"><manifest OpenIDE-Module="org.nmox.NMOX.Studio.ui" OpenIDE-Module-Module-Dependencies="org.nmox.NMOX.Studio.core &gt; 1.0" OpenIDE-Module-Specification-Version="9.9"/></module>
+                <module codenamebase="org.nmox.NMOX.Studio.core"><manifest OpenIDE-Module="org.nmox.NMOX.Studio.core" OpenIDE-Module-Name="Core" OpenIDE-Module-Specification-Version="3.24.2"/></module>
+                """)).isEqualTo("3.24.2");
+        Path log = Files.writeString(tmp.resolve("messages.log"), """
+                INFO [org.netbeans.core.startup.NbEvents]: Turning on modules:
+                \torg.openide.util [9.41 RELEASE310]
+                \torg.nmox.NMOX.Studio.core [3.24.2 1.0-20261228 20261228]
+                \torg.nmox.NMOX.Studio.web3 [3.24.1 1.0-20261228 20261228]
+                """);
+        assertThat(Updated.running(log)).isEqualTo(Map.of("core", "3.24.2", "web3", "3.24.1"));
+        assertThat(Updated.running(tmp.resolve("no.log"))).as("not written yet").isEmpty();
     }
 
     private static List<String> lines(String text, String with) {

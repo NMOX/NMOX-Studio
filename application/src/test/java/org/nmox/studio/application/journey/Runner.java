@@ -114,6 +114,9 @@ public final class Runner {
                 apps.add(app);
                 return app;
             }));
+            List<List<String>> starts = apps.stream().flatMap(app -> app.census().stream()).toList();
+            starts.stream().map(s -> s.get(3)).distinct().sorted().forEach(who -> journal.note("processes were started by " + who));
+            Starts.check(starts);
             journal.note("arrived");
             return null;
         } catch (Exception | LinkageError ex) {

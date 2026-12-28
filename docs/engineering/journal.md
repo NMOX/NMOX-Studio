@@ -20,6 +20,35 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-28: v3.24.3
+
+Sixteen language servers were said to only read. Six were wrong.
+
+1. Each of the six had a sentence beside it that said why it was harmless,
+   and each sentence was reasonable. `ols` "parses by itself"; it asks
+   `odin` where it is installed, and looks in the project first. An argument
+   about somebody else's program is a guess with good manners. The rule is
+   now that a server is a reader when a probe in the repository has tried it.
+2. **The probe was wrong as well.** It called clangd a reader, because its
+   trap held a compiler and a plugin and not the one flag that names a
+   program to run. The independent review thought of the flag. What a probe
+   shows is that nothing in the trap was sprung. The trap is the claim, and
+   it is what a second person should read.
+3. Three results that looked like "it only reads" were a server that was not
+   working: one had no compiler, one refused its own `go` because the trap
+   had planted another, one never answered. The probe now says NOT AT WORK
+   unless every file it opened got an answer.
+4. A trap built from a clone misses what an archive brings. `.git/config`
+   and `.git/hooks` never travel with a clone, and both turned out to be
+   doors: Move's server by the first, a commit from the git window by the
+   second (ledger 166, open).
+5. A bare repository has no `.git` in it, so the look above a trusted
+   project went past one. "Is there a repository here" is git's question,
+   and it was being answered with a file name.
+6. The census of what the app starts passed when nothing was listening. A
+   check for "nothing unexpected" needs one thing it expects: the agent
+   starts a process of its own and answers when it has heard that one.
+
 ## 2026-12-28: v3.24.2
 
 The updater looked at a signature it was told not to look at.

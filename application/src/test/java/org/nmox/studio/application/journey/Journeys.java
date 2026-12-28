@@ -39,6 +39,7 @@ final class Journeys {
         INSTALLS.put("tested-php", Journeys::testedPhp);
         ALONE.put("mistyped", Journeys::mistyped);
         ALONE.put("network-folder", Journeys::networkFolder);
+        ALONE.put("updated", Updated::updated);
         ALL.put("start", Journeys::start);
         ALL.put("debugged", Journeys::debugged);
         ALL.put("committed", Journeys::committed);
@@ -397,7 +398,12 @@ final class Journeys {
                 if (!Files.exists(before)) {
                     early++;
                     app.picture("early-" + time);
-                    hands.action("Debug", DEBUG + "ContinueAction");
+                    try {
+                        hands.action("Debug", DEBUG + "ContinueAction");
+                    } catch (Failed itWentOn) {
+                        // js-debug ends some of these stops itself; what counts comes next: the line before the breakpoint has run
+                        journal.note("run " + time + " went on by itself: " + itWentOn.getMessage());
+                    }
                     journal.await("run " + time + " goes on from its first line", 60, () -> Files.exists(before));
                     journal.await("run " + time + " waits again", 60, () -> enabled(app, DEBUG + "ContinueAction"));
                 }
@@ -1001,8 +1007,7 @@ final class Journeys {
      */
     static final Set<String> SERVERS_THAT_READ = Set.of(
             "vscode-json-language-server", "vscode-html-language-server", "vscode-css-language-server", "yaml-language-server",
-            "taplo", "docker-langserver", "bash-language-server", "clangd", "gopls", "intelephense", "pyright-langserver", "fortls",
-            "ada_language_server", "ols", "v-analyzer", "move-analyzer");
+            "taplo", "docker-langserver", "bash-language-server", "gopls", "intelephense", "pyright-langserver");
 
     /** The first promise in SECURITY.md, three ways: what the JVM says it started, what runs now, and what sang. */
     private static void nothingRan(App app, Runner.Stage stage, Path project, boolean pressed, List<String> alsoWrong) throws IOException {

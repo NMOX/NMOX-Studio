@@ -6,10 +6,11 @@
 # "all" needs no network. "installs" fetches real tools from their registries
 # into throwaway projects first, so it is for a runner. So is "templates": the
 # New Project wizard makes each of its fifteen starters, and what each offers
-# of Run, Test and Build is pressed. Two more go by name:
+# of Run, Test and Build is pressed. Three more go by name:
 # "mistyped" needs an INSTALLED app, which carries a TypeScript of its own
 # (NMOX_JOURNEY_APP names it, NMOX_JOURNEY_OWN_RUNTIME=1 leaves it the runtime
-# beside it), and "network-folder" needs Windows.
+# beside it), "network-folder" needs Windows, and "updated" needs an installed
+# app of an OLDER release, which it brings up to date from the real centre.
 #
 # The boot smoke test starts the app and the platform walk photographs it.
 # Neither makes it do anything, and for that reason no lane saw that a tool

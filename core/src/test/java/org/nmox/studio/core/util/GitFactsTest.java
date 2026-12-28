@@ -390,4 +390,27 @@ class GitFactsTest {
         org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5),
                 () -> assertThat(GitFacts.branch(dir.resolve("fifo").toFile())).isNull());
     }
+
+    @Test
+    @DisplayName("a folder that is a repository itself is one to git, and no working tree to the status line")
+    void aBareRepositoryIsARepository(@TempDir Path tmp) throws Exception {
+        Path bare = Files.createDirectories(tmp.resolve("bare"));
+        Path under = Files.createDirectories(bare.resolve("project/src"));
+        Files.writeString(bare.resolve("HEAD"), "ref: refs/heads/main\n");
+        Files.createDirectory(bare.resolve("refs"));
+        assertThat(GitFacts.repositoryAround(under.toFile())).as("git wants objects as well").isNotEqualTo(bare.toFile());
+        Files.createDirectory(bare.resolve("objects"));
+        assertThat(GitFacts.repositoryAround(under.toFile())).isEqualTo(bare.toFile());
+        assertThat(GitFacts.repoRoot(under.toFile())).isNotEqualTo(bare.toFile());
+        Files.createDirectory(under.getParent().resolve(".git"));
+        assertThat(GitFacts.repositoryAround(under.toFile())).as("the nearest one is git's").isEqualTo(under.getParent().toFile());
+    }
+
+    @Test
+    @DisplayName("the walk upward goes past what is a File and no Path, as the server above a network share is")
+    void whatIsNoPathIsPassed() {
+        // the second is one on Windows only; the first is one everywhere
+        assertThat(GitFacts.repositoryAround(new File("no\0path"))).isNull();
+        assertThat(GitFacts.repositoryAround(new File("\\\\server\\share\\project"))).isNull();
+    }
 }

@@ -229,7 +229,7 @@ public final class ProcessSupport {
      * above.
      *
      * <p>{@code diff.ignoreSubmodules=dirty} joins only where a
-     * {@code .git} entry sits at or above the ceiling, that is, where the
+     * repository sits at or above the ceiling, that is, where the
      * process starts inside a repository nobody was asked about (a trusted
      * folder beneath a home folder kept in git; a tool with no folder,
      * started in such a home). A tool that finds that repository by itself
@@ -254,7 +254,7 @@ public final class ProcessSupport {
      */
     static Map<String, String> gitFence(File real, File root) {
         File ceiling = root != null && root.getParentFile() != null ? root.getParentFile() : real;
-        boolean enclosed = org.nmox.studio.core.util.GitFacts.repoRoot(ceiling) != null;
+        boolean enclosed = org.nmox.studio.core.util.GitFacts.repositoryAround(ceiling) != null;
         Map<String, String> fence = new java.util.LinkedHashMap<>();
         fence.put("GIT_TERMINAL_PROMPT", "0"); // git fails fast, never prompts
         fence.put("GIT_CEILING_DIRECTORIES", ceiling.getPath());

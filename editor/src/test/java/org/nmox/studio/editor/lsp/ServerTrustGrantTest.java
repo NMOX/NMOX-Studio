@@ -195,9 +195,9 @@ class ServerTrustGrantTest {
         assertThat(ServerTrust.decide("pyright-langserver", project.toFile())).isEqualTo(Verdict.START);
         assertThat(ServerTrust.decide("pyright-langserver", null))
                 .as("a lone Python script gets its server").isEqualTo(Verdict.START);
-        assertThat(ServerTrust.SERVERS.get("pyright-langserver").why())
-                .as("the reason names the measurement, so the next reader can run it again")
-                .contains("measured").contains("scripts/probes/pyright-trust");
+        assertThat(ServerTrust.SERVERS.get("pyright-langserver").by())
+                .as("the line names the measurement, so the next reader can run it again")
+                .contains("scripts/probes/pyright-trust");
         assertThat(Path.of("../scripts/probes/pyright-trust/run.sh")).exists();
     }
 
