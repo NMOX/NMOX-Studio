@@ -84,7 +84,7 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B1b | Journey lane, slice 2: real installs, the debugger, a commit, the installed compiler | M | B1 | done |
 | B1c | Journey lane, slice 3: the fifteen templates | M | B1b | done |
 | B1d | The promotion into `build-and-test` | S | B1, ten green nights | todo |
-| B2 | What Windows skips: 469 tests classed | S | | todo |
+| B2 | What Windows skips: 487 tests classed | S | | done |
 | B3 | The update path proven where it can fail | M | | todo |
 | B4 | DB Apply: the review it is owed, and tables without transactions | M | | done |
 | B5 | Trust tables say how each row is known | L | B1 (slice 1) | todo |
@@ -368,7 +368,7 @@ hide a flake: one attempt, and a failure keeps its screenshots.
 Windows only); the trust check before a spawn removed at one site (J2
 red). Slice 1 green on Windows and Linux runners, and locally.
 
-### B2. What Windows skips: 469 tests classed
+### B2. What Windows skips: 487 tests classed
 
 **Why.** Of 3.24.0's tests the Windows lane skipped 487 (469 when this was
 written; Linux 133, macOS 128). 117 of them are database tests skipped

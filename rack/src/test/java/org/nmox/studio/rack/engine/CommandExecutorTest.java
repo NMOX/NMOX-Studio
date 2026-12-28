@@ -342,13 +342,11 @@ class CommandExecutorTest {
 
                 assertThat(done.await(15, TimeUnit.SECONDS)).isTrue();
                 assertThat(h.isAlive()).isFalse();
-                long until = System.currentTimeMillis() + 10_000;
-                while (ProcessHandle.of(child.get()).map(ProcessHandle::isAlive).orElse(false)
-                        && System.currentTimeMillis() < until) {
-                    Thread.sleep(50);
+                ProcessHandle behind = ProcessHandle.of(child.get()).orElse(null);
+                if (behind != null) {
+                    assertThat(behind.onExit()).as("a dev server behind npm would keep its port")
+                            .succeedsWithin(10, TimeUnit.SECONDS);
                 }
-                assertThat(ProcessHandle.of(child.get()).map(ProcessHandle::isAlive).orElse(false))
-                        .as("a dev server behind npm would keep its port").isFalse();
             } finally {
                 h.kill();
                 ProcessHandle.of(child.get()).ifPresent(ProcessHandle::destroyForcibly);

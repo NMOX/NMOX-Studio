@@ -24,7 +24,7 @@ project 6
 
 rack 102
 
-tools 20
+tools 20 +1 a program the tests start and stop, told to do nothing for a minute
 
 ui 6
 

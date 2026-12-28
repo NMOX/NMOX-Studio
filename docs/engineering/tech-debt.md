@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-34 items.
+35 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -44,7 +44,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only. |
-| 163 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
+| 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
 | 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
@@ -65,6 +65,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
 | 141 | missing feature | The Ops Hub has created no live server and deployed to no real docker. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 163 | proof | Twenty-four tests of things the product does on Windows run only on macOS and Linux. |
 | 162 | proof | `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed. |
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
@@ -130,7 +131,27 @@ code again is a decision; one you only remember making is a guess.
 
 ## Added by 3.24.1 (2026-12-28)
 
-### 163. What the project files still do not do
+### 163. What nobody looks at on Windows
+Status: open [proof] Twenty-four tests of things the product does on Windows run only on macOS and Linux.
+
+Package B2 went through every test that is left out there. Each one says why
+now, and `LeftOutOnWindowsLedgerTest` counts those whose reason is only that
+nobody has written the Windows half. The number may only fall:
+
+- the end of a Terminal, and a commit that waits in it for an editor (4);
+- which TypeScript server a project gets (8);
+- the debugger with a runtime from `node_modules/.bin` (1);
+- a project file that cannot be read or copied aside (4);
+- the REPL's trust question (1);
+- what `--` stops in the ssh of Windows (1);
+- git's own `sh` reaching `nmox.cmd` (1);
+- the scripts that bundle the TypeScript compiler, in Git Bash (2);
+- the address the platform walk gives for Docker (2).
+
+A link to a folder made without an administrator's rights (a junction) is in
+no test at all.
+
+### 164. What the project files still do not do
 Status: open [correctness] A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more.
 
 From package D3 and its one independent review:
