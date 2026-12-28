@@ -65,12 +65,21 @@ The in-app updater ships 11 module NBMs per release, each `jarsigner`-signed
 with a 4096-bit RSA keystore (root pom profile `sign-nbms`, activated by the
 `nbm.keystore` property).
 
-On its own that makes the Plugin Installer stop and ask the user to verify an
-unknown certificate. So `ui/…/update/NmoxTrustedCerts.java` ships the
-certificate's **public half** inside the product as a
-`KeyStoreProvider` at `TrustLevel.TRUST` — the same mechanism Apache NetBeans
-uses for its own certificate. `Utilities.verifyCertificates` then finds the
-signer in a trusted store and the update reads TRUSTED with no prompt.
+`ui/…/update/NmoxTrustedCerts.java` ships the certificate's **public half**
+inside the product. Two things read it:
+
+- **`ReleaseUpdates`, since 3.24.2: the check that refuses.** The update
+  centre's address is `nmoxupdate:https://…`, and what is fetched through it
+  is handed to the platform only when every file in the module is signed by
+  that certificate and the module is the one, at the version, that the list
+  promised. See [nbm-signing.md](./nbm-signing.md).
+- **The platform, as a `KeyStoreProvider` at `TrustLevel.TRUST`**, the way
+  Apache NetBeans offers its own. Its installer then has no question to ask
+  about our modules. It asks about others, and a person can say yes.
+
+Until 3.24.2 neither happened. The centre carried the platform's `trusted`
+flag, which means that a module whose checksum agrees with the list is
+installed and its signature is not looked at.
 
 **Self-signed on purpose, and it stays that way.** This is our own update
 channel, pinned to one exact certificate rather than delegated to a CA. A
@@ -79,7 +88,9 @@ the IDE is already deciding whether to trust *us*, not whether to trust a chain.
 Trust is for that exact certificate, never a CA delegation.
 
 `scripts/nbm-trust-probe.sh <tag>` repeats the platform's own verdict headlessly
-for any release.
+for any release. `scripts/release-accepts-its-updates.sh <folder>` runs the
+product's check on a list and its modules; the release job runs it before it
+publishes them.
 
 ## 3. Apple Developer ID + notarization
 

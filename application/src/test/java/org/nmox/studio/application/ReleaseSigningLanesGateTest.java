@@ -450,37 +450,92 @@ class ReleaseSigningLanesGateTest {
 
     /**
      * The lane that cannot run without its secrets gets a way to run WITHOUT a
-     * release: a dispatch builds, signs and notarizes the DMG alone. What makes
-     * it safe is structural - windows is push-only, so the release and
-     * homebrew jobs, which need it, cannot run - and the Update gauntlet
-     * must not treat a dispatched run as a release to update to.
-     *
-     * <p>Linux was push-only too until 3.14.0. It builds on a dispatch now,
-     * because a dry run's Linux installer is what Installed boot installs
-     * on a machine with no Java before the tag; one push-only lane is all
-     * the release job needs to stay unreachable, and windows is it.
+     * release: a dispatch builds what a tag builds, on all three systems, and
+     * publishes nothing. Until 3.24.2 that was so because the Windows job ran
+     * for a tag only and the release job needs it; so a mistake in the
+     * Windows job was found by a release. Now the release job itself runs for
+     * a pushed tag only, and homebrew needs the release job. The Update
+     * gauntlet must not treat a dispatched run as a release to update to.
      */
     @Test
-    @DisplayName("a dispatched Release run builds the macOS and Linux installers and publishes nothing")
+    @DisplayName("a dispatched Release run builds all three installers and publishes nothing")
     void aDispatchedRunPublishesNothing() throws IOException {
         String wf = read(WORKFLOW);
         assertThat(wf).as("the dry-run door exists").contains("\n  workflow_dispatch:\n");
-        assertThat(wf).as("windows must be push-only, so release/homebrew (which need it) cannot run on a dispatch")
-                .contains("\n  windows:\n    needs: version\n    if: github.event_name == 'push'\n");
-        assertThat(wf).as("the release job needs the push-only lane").contains("needs: [version, linux, macos, windows]");
+        assertThat(wf).as("the release job runs for a pushed tag only: a dispatch must reach nothing that publishes")
+                .containsPattern("\\n  release:\\n    needs: \\[version, linux, macos, windows\\]\\n(?:    #[^\\n]*\\n)*    if: github\\.event_name == 'push'\\n");
         assertThat(wf).as("homebrew runs only after a release").contains("\n  homebrew:\n    needs: [version, release]\n");
-        for (String job : List.of("macos", "linux")) {
+        for (String job : List.of("macos", "linux", "windows")) {
             assertThat(wf).as("%s runs on a dispatch too - its installer is what a dry run is for", job)
                     .doesNotContain("\n  " + job + ":\n    needs: version\n    if:");
         }
-        int linux = wf.indexOf("\n  linux:\n");
-        String linuxJob = wf.substring(linux, wf.indexOf("\n  macos:\n", linux));
-        assertThat(linuxJob).as("the linux lane only uploads artifacts: a dispatch of it can publish nothing")
-                .doesNotContain("gh release").doesNotContain("softprops").doesNotContain("git push")
-                .contains("actions/upload-artifact");
+        String builds = wf.substring(wf.indexOf("\n  linux:\n"), wf.indexOf("\n  release:\n"));
+        assertThat(builds).as("the three building jobs only upload artifacts: a dispatch of them can publish nothing")
+                .contains("\n  macos:\n").contains("\n  windows:\n")
+                .doesNotContain("gh release").doesNotContain("softprops").doesNotContain("git push");
         String gauntlet = read(Path.of("..", ".github", "workflows", "update-gauntlet.yml"));
         assertThat(gauntlet).as("the Update gauntlet ignores a dispatched Release run")
                 .contains("github.event.workflow_run.event == 'push'");
+    }
+
+    /**
+     * The app installs only what the release's own key signed (3.24.2), so a
+     * release that shipped its modules unsigned, as this job did with a notice
+     * when the key was missing, would publish updates nobody can install. The
+     * step's own script is run without the key; and what is about to be
+     * published goes through the code an installed copy will run on it.
+     */
+    @Test
+    @DisplayName("without the module signing key there is no release, and the product checks its own updates before they are published")
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a POSIX shell reads these scripts, and the Linux and macOS builds ask it")
+    void noReleaseWithoutTheModuleKey() throws Exception {
+        String wf = read(WORKFLOW);
+        String step = step(wf, "Decode NBM signing keystore");
+        String script = step.substring(step.indexOf("run: |\n") + 7).replaceAll("(?m)^ {10}", "");
+        Path temp = Files.createTempDirectory("nmox-no-key");
+        for (String key : List.of("", "a2V5")) {
+            ProcessBuilder pb = new ProcessBuilder("bash", "-e", "-c", script).redirectErrorStream(true);
+            pb.environment().put("KEYSTORE_B64", key);
+            pb.environment().put("RUNNER_TEMP", temp.toString());
+            Process run = pb.start();
+            String said = new String(run.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(run.waitFor()).as("with the key \"%s\" it says: %s", key, said).isEqualTo(key.isEmpty() ? 1 : 0);
+        }
+        assertThat(temp.resolve("nmox-signing.jks")).hasContent("key");
+        String signed = step(wf, "Build application");
+        assertThat(signed).contains("-Dnbm.keystore=$RUNNER_TEMP/nmox-signing.jks");
+        int site = wf.indexOf("./scripts/build-update-site.sh \"");
+        int asked = wf.indexOf("run: ./scripts/release-accepts-its-updates.sh target/netbeans_site\n");
+        assertThat(asked).as("asked after the list was made").isGreaterThan(site);
+        assertThat(asked).as("and before the modules are handed to the release job").isLessThan(wf.indexOf("target/netbeans_site/*.nbm"));
+    }
+
+    /**
+     * An action named by its tag is whatever that tag points at today, and it
+     * runs with this repository's keys. Dependabot moves the commit and the
+     * comment behind it together.
+     */
+    @Test
+    @DisplayName("every action is named by its commit, every program a release job downloads has its hash, and Inno Setup its version")
+    void whatTheReleaseRunsIsPinned() throws IOException {
+        int uses = 0;
+        try (Stream<Path> all = Files.list(WORKFLOW.getParent())) {
+            for (Path file : all.filter(f -> f.toString().endsWith(".yml")).toList()) {
+                String wf = read(file);
+                Matcher m = Pattern.compile("(?m)^[ -]*uses:\\s*(.*)$").matcher(wf);
+                while (m.find()) {
+                    uses++;
+                    assertThat(m.group(1)).as(file.getFileName().toString()).matches("[\\w./-]+@[0-9a-f]{40} # v\\d+\\.\\d+\\.\\d+");
+                }
+                assertThat(Pattern.compile("choco install (?!\\S+ --version \\d)").matcher(wf).find())
+                        .as("%s installs a program at whatever version it is today", file).isFalse();
+                int programs = wf.split("-OutFile rcedit\\.exe", -1).length - 1;
+                int checked = wf.split("Get-FileHash rcedit\\.exe -Algorithm SHA256", -1).length - 1;
+                assertThat(checked).as("%s runs rcedit without looking at what it got", file).isEqualTo(programs);
+            }
+        }
+        assertThat(uses).as("the workflows were read").isGreaterThan(40);
     }
 
     /**

@@ -1,42 +1,75 @@
 # Signing the update-center NBMs
 
 The in-app update center (Tools ▸ Plugins) installs the product's module
-NBMs. Unsigned, the Plugin Manager shows an "unsigned plugin" caution on
-every install. Signing removes that caution and lets the platform verify
-the NBMs came from a keystore you control.
+NBMs. Since 3.24.2 it installs only what the release's own key signed.
 
-**Status: ON since v2.42.0.** The three repository secrets are set with a
-self-signed 4096-bit RSA keystore (10-year validity; certificate published
-in the repo-root `KEYS` file, password keychain-only on the release owner's
-machine, keystore master copy in `~/.nmox/release-signing/`). Every module
-NBM in each release is jarsigner-signed. Because the certificate is
-self-signed, the Plugin Manager shows it as our certificate to accept once
-(remembered thereafter) rather than platform-TRUSTED — reaching TRUSTED
-requires blessing the cert into the build's own trust store, recorded as a
-ledger remainder — DELIVERED v2.43.0: NmoxTrustedCerts (ui module)
-is a KeyStoreProvider at TRUST level carrying the certificate, so
-post-2.43.0 installs show our updates TRUSTED. Official certificates
-(Apple Developer ID + notarization,
-Windows Authenticode) were set as a v3.0 milestone (2026-08-27): Apple's
-is in use since v3.0.0, and the Windows one has not been bought.
-Those two are the *installers*, not the NBMs, and they have their own
-document: **[release-signing.md](./release-signing.md)** — the price, the
-accounts, the exact secret names, and the release lanes that are already
-written and waiting for them.
+**Status: ON since v2.42.0, and required since v3.24.2.** The three
+repository secrets are set with a self-signed 4096-bit RSA keystore (10-year
+validity; certificate published in the repo-root `KEYS` file, password
+keychain-only on the release owner's machine, keystore master copy in
+`~/.nmox/release-signing/`). Every module NBM in each release is
+jarsigner-signed. The *installers* are signed another way, with their own
+document: **[release-signing.md](./release-signing.md)**.
 
-The mechanism (kept for the v3.0 switch and for forks): no keystore → no
-signing; it turns on the moment three repository secrets exist, nothing
-else needs editing.
+## What the app checks
 
-Boundary, measured (v2.43.0): the headless `--modules --update-all`
-path installs signed-unknown-certificate NBMs without prompting — a
-stock 2.41.1 crossed the unsigned→signed boundary clean (updates=11,
-jars byte-verified, clean reboot). Certificate trust UX gates only
-the GUI Plugin Manager flow.
-And the blessed GUI flow, walked (v2.43.2): a 2.43.0 install updating
-to 2.43.1 through the Plugin Manager showed NO certificate
-interruption anywhere in the wizard — signed + blessed means the
-trust page simply never appears.
+The update centre's address is `nmoxupdate:https://…/updates.xml`, a URL
+protocol of the product's own (`ui`, `ReleaseUpdates`):
+
+1. **The list** is signed by nobody, and the platform acts on it while it
+   reads it: it writes each licence to a file of the licence's name, with
+   `../` in it if the list says so, fetches a licence that has an address, and
+   reads a manifest's names without regard to capitals, so that a second
+   spelling of the version wins. So the list is made again from the elements
+   and attributes in `UpdateCatalog.MAY_SAY`, the ones our own lists have, and
+   nothing else is handed on. **An attribute a new release needs has to be in
+   there one release earlier.** Names that become files must be plain names.
+   Each module's address is led through the same protocol, with the module
+   and version the list promised in the fragment. Only https is let through,
+   and plain http to this machine when the list came from this machine.
+2. **A module** is fetched whole into a temporary file. Every entry must be
+   signed by the certificate in the product (`NmoxTrustedCerts`), no name may
+   be there twice, and its own `Info/info.xml` must say the module and version
+   the list promised. Only then does the platform get its first byte.
+3. **Otherwise** the download fails, the log says why, and a window says that
+   an update was refused. The platform then speaks of a network problem; that
+   text is its own.
+
+It sits in the download because every way into the installer passes there.
+Measured on RELEASE310 with modules of a stranger's (2026-12-28), without it:
+
+| Way in | With `trusted` (to 3.24.1) | Without the flag |
+|---|---|---|
+| The installer's window | installed and run, no question | asks, with a Continue button (read in the bytecode) |
+| Run In Background | not measured | asks, with the same window |
+| `--modules --install` | installed, no question (v2.43.0, `--update-all`) | installed and run, no question |
+
+So the command line would still take anything. It is not a way to update that
+the product offers anybody; the Update gauntlet uses it, and with the check it
+refuses like the others.
+
+Only our own centre is checked this way. An update centre a person adds in
+**Tools ▸ Plugins ▸ Settings** has an address of its own, and the platform's
+rules hold there: its window asks about a stranger's module, its command line
+does not (ledger 165).
+
+The flag is written as `false` in the layer and not left out: a user
+directory keeps the last value it was given.
+
+The journey `not-ours` (`scripts/journey.sh not-ours <out>`) offers the
+assembled app one module signed by a stranger under our name and one signed
+by nobody, by all three ways.
+
+## Changing the key
+
+**An installed copy accepts only the certificates it was shipped with.** To
+change the key, first ship a release, signed with the old key, whose
+`NmoxTrustedCerts` holds both certificates; sign with the new one only after
+that. Whoever skips that release has to install by hand. If the old key is
+lost, there is no such release, and every copy has to be installed by hand.
+
+A fork that publishes under its own name brings its own key, its own
+certificate in `NmoxTrustedCerts` and `KEYS`, and its own address.
 
 ## What's already wired
 
@@ -44,16 +77,19 @@ trust page simply never appears.
   `-Dnbm.keystore=<path>` is passed. It hands the keystore, alias, and
   password to the `nbm-maven-plugin`, which signs each module's `.nbm`.
 - **`.github/workflows/release.yml`** decodes a base64 keystore secret into
-  a file and passes those `-D` properties to the release build — but only
-  when the secret is present.
+  a file and passes those `-D` properties to the release build. Without the
+  secret the release fails (3.24.2): it used to publish unsigned modules with
+  a notice, and no installed copy would accept those now.
+- **`scripts/release-accepts-its-updates.sh`** runs the product's own check on
+  the list and the eleven modules before they are published. 3.0.0, 3.24.0
+  and 3.24.1 pass it (measured 2026-12-28).
 
 ## One-time setup
 
 ### 1. Create a keystore
 
-A self-signed key is enough to remove the "unsigned" caution (the platform
-still notes it's not chained to a public CA, which is the norm for
-open-source NBMs):
+A self-signed key is all this needs: the product compares certificates and
+asks no authority.
 
 ```bash
 keytool -genkeypair \
@@ -64,8 +100,8 @@ keytool -genkeypair \
 ```
 
 Keep `nmox-signing.jks` and the password somewhere safe and **out of git**.
-Losing the key just means future releases sign with a new one; leaking it
-lets someone else sign NBMs as you.
+Losing the key means that no installed copy can update itself any more (see
+*Changing the key*); leaking it lets someone else sign NBMs as you.
 
 ### 2. Add three repository secrets
 
@@ -85,8 +121,7 @@ the encoded keystore straight to the clipboard.
 
 The next `git tag vX.Y.Z && git push --tags` build detects the secret,
 signs every module NBM, and the update-center catalog it publishes carries
-signed NBMs. The workflow logs a `::notice::` line saying whether signing
-ran.
+signed NBMs. A release without the secret stops at that step.
 
 ## Verifying a signed NBM
 

@@ -52,6 +52,7 @@ public class UpdateCheck implements Runnable {
                         userdir.getParentFile().getAbsolutePath());
             }
         }
+        org.nmox.studio.ui.update.ReleaseUpdates.forgetPlainAddress(NbPreferences.root());
         if (System.getProperty("nmox.shots.dir") != null) {
             return; // the docs screenshot forge: no network, no balloons in shots
         }

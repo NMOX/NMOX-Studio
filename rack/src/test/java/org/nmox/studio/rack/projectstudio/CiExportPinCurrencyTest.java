@@ -59,7 +59,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class CiExportPinCurrencyTest {
 
-    private static final Pattern USES = Pattern.compile("uses: ([A-Za-z0-9_./-]+)@(v?[0-9]+)");
+    /** Ours are pinned by commit since 3.24.2, with the version in the comment behind it. */
+    private static final Pattern USES = Pattern.compile("uses: ([A-Za-z0-9_./-]+)@(?:[0-9a-f]{40} # )?(v?[0-9]+)");
 
     @Test
     @DisplayName("exporter pins match our own workflows' pins for every shared action")

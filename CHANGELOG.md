@@ -4,6 +4,37 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.2] - 2026-12-28
+
+**An update is checked before it is installed.** The in-app updater never
+looked at the signature of what it installed. It does now, and turns away
+whatever the release did not sign.
+
+### Security
+
+- **The in-app updater installs only what the release signed.** Every module
+  has carried the release's signature since 2.42.0, and the updater did not
+  look at it: it compared each file with the checksum in the list it had
+  fetched from the same place. Somebody who could replace the files of a
+  release on GitHub could have had any code installed, with no question
+  asked. We know of nobody who did. Each file is now checked when it has been
+  fetched and before the installer sees any of it: every file in it signed by
+  the certificate that is inside NMOX Studio, and the module and version the
+  list promised, so an old release cannot be offered as a new one either.
+  One that fails is not installed, and a window says so. This holds in the
+  Plugins window, for an installation sent to the background, and on the
+  command line (`--modules`). Your settings for updates stay as they were.
+- **A list of updates can no longer write files.** The list the updater
+  fetches, also in its weekly look, may bring licence texts, and each was
+  written to a file of the name the list gave it, wherever that name led. The
+  same somebody could have put a new file anywhere your account can write,
+  before anything was installed. NMOX Studio now makes the list again from
+  the few things the installer needs, and refuses a name that is a path.
+- **To be sure of this very update,** which the old updater still installs,
+  take the installer from the release page and
+  [check it](docs/user-guide.md#verifying-your-download). From 3.24.2 on,
+  the app does that itself.
+
 ## [3.24.1] - 2026-12-28
 
 **The files beside your project are safer.** Seven files hold what you make
@@ -28172,6 +28203,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.1...v3.24.2
 [3.24.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.0...v3.24.1
 [3.24.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.5...v3.24.0
 [3.23.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.4...v3.23.5

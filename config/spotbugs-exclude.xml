@@ -189,6 +189,20 @@
         <Bug pattern="UNENCRYPTED_SOCKET"/>
     </Match>
 
+    <!-- ReleaseUpdates fetches the addresses the update centre's list names:
+         that is what an update centre is, and the detector cannot see what
+         bounds them. ReleaseUpdates.address lets through https, and plain
+         http to this machine only when the list itself came from it; what is
+         fetched is refused unless the release's own certificate signed it
+         (both held by ReleaseUpdatesTest). The finding was right about the
+         first half before 3.24.2 shipped it. HttpURLConnection and not the
+         shared client, because a proxy that asks for a password is answered
+         through the platform's Authenticator. Scoped to the one class. -->
+    <Match>
+        <Class name="org.nmox.studio.ui.update.ReleaseUpdates$Connection"/>
+        <Bug pattern="URLCONNECTION_SSRF_FD"/>
+    </Match>
+
     <!-- Tests may trip benign patterns; analyse main code only for the gate. -->
     <Match><Class name="~.*Test"/></Match>
 </FindBugsFilter>

@@ -20,6 +20,44 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-28: v3.24.2
+
+The updater looked at a signature it was told not to look at.
+
+1. A flag called `trusted` on an update centre means "do not check". It was
+   set in v1.51.0, when the modules were unsigned, with a comment that said
+   why. They have been signed since v2.42.0, the certificate has been in the
+   product since v2.43.0, and nothing read either: the platform skips the
+   signature when the checksum agrees and the centre is trusted. The comment
+   still said "the NBMs are unsigned".
+2. A walk that sees nothing proves nothing. v2.43.2 walked an update, saw no
+   question about a certificate, and wrote down that the certificate worked.
+   No question is also what a skipped check looks like. A check is proven by
+   what it turns away.
+3. The setting that turns a behaviour off must be written, not left out. The
+   platform copies the attributes it finds into the user directory at every
+   start and leaves the others: without `trusted` in the layer, everybody who
+   had ever started an older release would have kept the old `true`.
+4. A refusal must come before the first byte. The platform keeps a partly
+   written download and uses it the next time without fetching it again, so a
+   check at the end of the stream would have been got round by trying twice.
+5. The journey read a settings file that the platform writes a moment later.
+   It passed three times and failed under a mutant, for the wrong reason. The
+   mutant is what found the race.
+6. Checking the modules left the list. The one review found that the list
+   itself could write a file anywhere, through a licence's name, and that a
+   second spelling of an attribute could sell an old module as a new one.
+   Both were possible because the list was read, corrected and passed on.
+   What comes from outside is made again from the parts that are needed: a
+   list of what may stay needs no knowledge of what the next reader does with
+   the rest.
+7. A gate that read `@v7` in a workflow read `@3` when the action was pinned
+   by its commit. Twenty-two of the pins it did not read at all, because their
+   commits begin with a letter. Only a full run of the tests showed it: the
+   gate lives in another module than the workflows' other gates.
+8. The harness threw its work folder away when the app closed, and the last
+   three checks looked for files in it. They would have passed on anything.
+
 ## 2026-12-28: v3.24.1
 
 One set of laws for the seven project files, a structure that may not quietly

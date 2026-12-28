@@ -67,8 +67,9 @@ Every document here is current; the v0.x-era papers were removed in
   substitutes for another: GPG checksums (every asset, every platform),
   NBM signing (self-signed by decision), Apple Developer ID (official
   since v3.0.0) and Windows Authenticode (unpurchased).
-- **[nbm-signing.md](./nbm-signing.md)** — how the secret-gated NBM
-  signing pipeline is wired, and how to turn it on.
+- **[nbm-signing.md](./nbm-signing.md)** — how the update
+  centre's modules are signed, what the app checks before it installs one,
+  and how the key is changed.
 - **[release-signing.md](./release-signing.md)** — the installer lanes:
   what Apple Developer ID and Windows Authenticode cost, the accounts and
   secrets to create in one sitting, and — now that macOS has run for real

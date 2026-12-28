@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-35 items.
+36 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -65,6 +65,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
 | 141 | missing feature | The Ops Hub has created no live server and deployed to no real docker. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
 | 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
 | 162 | proof | `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed. |
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
@@ -128,6 +129,31 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.2 (2026-12-28)
+
+### 165. What the update path still takes on trust
+Status: open [proof] The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window.
+
+From package B3:
+
+- **`authenticode-sign.ps1`** fetches `Microsoft.Trusted.Signing.Client` from
+  nuget.org by version and runs it, with no hash. Nothing runs it today: the
+  step waits for a secret that is not set (86b). Give it a hash before that
+  secret is.
+- **The platform's window** says "Networking problem" after ours has said
+  that the update was refused. It has one text for every download that ends
+  early. Ours says that this one will come and that the network is fine.
+- **Another update centre is not checked.** What a person adds in the Plugins
+  window's Settings is fetched by the platform's own rules. Its window asks
+  about a module nobody vouches for; `--modules --install` installs it and
+  runs it (measured by the review), and a list from there can still write its
+  licences outside their folder. The check could stand in front of every
+  centre for the second, and not for the first: another centre's modules are
+  signed by somebody else or by nobody, and that is why it was added.
+- **No released copy has updated itself through the check yet**, because
+  3.24.2 is the first that has it. The Update gauntlet from 3.24.2 to the
+  release after it is that proof (package B3b).
 
 ## Added by 3.24.1 (2026-12-28)
 

@@ -123,6 +123,7 @@ public final class Agent {
             case "act" -> onEdt(() -> act(ask.get(1), ask.get(2), ask.get(3)));
             case "fill" -> onEdt(() -> fill(ask.get(1), ask.get(2), ask.get(3)));
             case "choose" -> onEdt(() -> choose(ask.get(1), ask.get(2), ask.get(3)));
+            case "tick" -> onEdt(() -> tick(ask.get(1), ask.get(2), ask.get(3).equals("on")));
             case "press" -> onEdt(() -> press(ask.get(1), ask.get(2)));
             case "dismiss" -> onEdt(Agent::dismiss);
             case "enabled" -> onEdt(() -> List.of(String.valueOf(action(ask.get(1), ask.get(2)).isEnabled())));
@@ -371,6 +372,41 @@ public final class Agent {
     private static <T> String drawn(javax.swing.JList<T> list, int row) {
         Component cell = list.getCellRenderer().getListCellRendererComponent(list, list.getModel().getElementAt(row), row, false, false);
         return cell instanceof javax.swing.JLabel label ? String.valueOf(label.getText()) : "";
+    }
+
+    /** Sets the box of the one row that shows that text, in the one table there. */
+    private static List<String> tick(String scope, String shown, boolean on) throws Exception {
+        List<String> seen = new ArrayList<>();
+        for (Accessible root : roots(scope)) {
+            List<javax.swing.JTable> tables = new ArrayList<>();
+            components((Container) root, c -> {
+                if (c instanceof javax.swing.JTable t && t.isShowing()) {
+                    tables.add(t);
+                }
+            });
+            for (javax.swing.JTable table : tables) {
+                for (int row = 0; row < table.getRowCount(); row++) {
+                    for (int column = 0; column < table.getColumnCount(); column++) {
+                        Component cell = table.prepareRenderer(table.getCellRenderer(row, column), row, column);
+                        String text = cell instanceof javax.swing.JLabel label ? String.valueOf(label.getText()) : String.valueOf(table.getValueAt(row, column));
+                        seen.add(text);
+                        if (text.contains(shown)) {
+                            table.setRowSelectionInterval(row, row);
+                            for (int box = 0; box < table.getColumnCount(); box++) {
+                                if (table.getValueAt(row, box) instanceof Boolean && table.isCellEditable(row, box)) {
+                                    if (!table.getValueAt(row, box).equals(on)) {
+                                        table.setValueAt(on, row, box);
+                                    }
+                                    return List.of();
+                                }
+                            }
+                            throw new Refused("the row \"" + shown + "\" has no box to tick");
+                        }
+                    }
+                }
+            }
+        }
+        throw new Refused("no table in " + scope + " shows \"" + shown + "\", only " + seen);
     }
 
     private static void mouse(Component on, int x, int y, int clicks) {

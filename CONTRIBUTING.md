@@ -107,8 +107,8 @@ code. If a fix "does nothing" in the running app, check this first.
 
 **See the app do its work.** The journeys open a project, answer the
 trust question, press Run and check the page and the processes from
-outside; others debug a script, commit a change, and press every door on a
-stranger's clone. They need a build made from the root and no network, and
+outside; others debug a script, commit a change, press every door on a
+stranger's clone, and offer the app updates that are not ours. They need a build made from the root and no network, and
 take about five minutes:
 
 ```bash
