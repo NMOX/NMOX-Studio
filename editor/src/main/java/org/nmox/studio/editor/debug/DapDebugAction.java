@@ -404,7 +404,7 @@ public class DapDebugAction extends BaseAction {
     private static void debugNode(Map<String, Object> request, String sessionName, boolean attach)
             throws IOException, InterruptedException {
         File serverJs = org.openide.modules.InstalledFileLocator.getDefault().locate(
-                "jsdebug/js-debug/src/dapDebugServer.js", "org.nmox.studio.editor", false);
+                "jsdebug/js-debug/src/dapDebugServer.js", "org.nmox.NMOX.Studio.editor", false);
         if (serverJs == null) {
             throw new IOException("bundled js-debug adapter missing from this installation");
         }
