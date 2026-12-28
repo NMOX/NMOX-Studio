@@ -233,7 +233,8 @@ class OwnFolderStartsLedgerTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): how Windows' ssh starts what a ProxyCommand names was never measured")
     @DisplayName("measured with this machine's ssh: behind the device's own -- a dash host runs nothing here; without it, ssh runs the command the host names")
     void whatTheTwoDashesStop(@TempDir Path scratch) throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(new File("/usr/bin/ssh").canExecute(), "no ssh on this machine");

@@ -7,6 +7,8 @@ import java.nio.file.attribute.FileTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -136,10 +138,6 @@ class IncrementalWatcherTest {
         assertThat(w.poll(true)).isEmpty();
     }
 
-    private static boolean posix() {
-        return !System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
-    }
-
     @Test
     @DisplayName("a file written in the same tick as a relist is found: a fresh directory is listed again")
     void raciliyCleanDirectoryIsListedAgain() throws Exception {
@@ -155,9 +153,9 @@ class IncrementalWatcherTest {
     }
 
     @Test
-    @DisplayName("what the incremental poll lost, the reconcile finds: a listing that failed, a root that came back")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no POSIX permission closes a folder there")
+    @DisplayName("what the incremental poll lost, the reconcile finds: a listing that failed")
     void reconcileHeals() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(posix(), "chmod and moving a watched root are POSIX walks");
         Path proj = Files.createDirectories(root.resolve("proj/src"));
         Files.writeString(proj.resolve("k.js"), "k");
         FileWatcher w = new FileWatcher(root.resolve("proj").toFile(), 1000, null, changed -> { });
@@ -177,7 +175,16 @@ class IncrementalWatcherTest {
         Files.writeString(proj.resolve("m.js"), "m");
         w.expireReconcile();
         assertThat(names(w.poll(false))).as("the reconcile brings src back").contains("l.js", "m.js");
+    }
 
+    @Test
+    @DisplayName("what the incremental poll lost, the reconcile finds: a root that came back")
+    void aRootThatCameBack() throws Exception {
+        Path proj = Files.createDirectories(root.resolve("proj/src"));
+        Files.writeString(proj.resolve("k.js"), "k");
+        FileWatcher w = new FileWatcher(root.resolve("proj").toFile(), 1000, null, changed -> { });
+        w.baseline();
+        tick();
         Files.move(root.resolve("proj"), root.resolve("away"));
         assertThat(w.poll(false)).isNotEmpty();
         Files.move(root.resolve("away"), root.resolve("proj"));
@@ -188,7 +195,6 @@ class IncrementalWatcherTest {
     @Test
     @DisplayName("a directory swapped for a link is dropped, and the link's target is not walked")
     void linkSwappedInIsNotFollowed() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(posix(), "symbolic links need privileges on Windows");
         Path outside = Files.createDirectories(root.resolve("outside"));
         Files.writeString(outside.resolve("secret.js"), "s");
         Path proj = Files.createDirectories(root.resolve("proj/shared"));
@@ -203,7 +209,7 @@ class IncrementalWatcherTest {
         tick();
         Files.delete(proj.resolve("own.js"));
         Files.delete(proj);
-        Files.createSymbolicLink(proj, outside);
+        org.nmox.studio.rack.service.GitFixtures.link(proj, outside);
         Files.setLastModifiedTime(parent, settled);
         List<Path> changed = w.poll(true);
         assertThat(names(changed)).contains("own.js").doesNotContain("secret.js");

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * folder above the share, {@code \\server}, and its {@code Path} throws when
  * asked for that one: until 3.23.4 a yes to such a project ended there.
  */
-@EnabledOnOs(OS.WINDOWS)
+@EnabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: only Windows writes a share as a folder")
 class NetworkFolderTest {
 
     @Test

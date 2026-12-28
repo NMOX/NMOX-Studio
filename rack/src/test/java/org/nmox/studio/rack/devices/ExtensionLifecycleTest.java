@@ -88,7 +88,7 @@ class ExtensionLifecycleTest {
 
     @Test
     @DisplayName("with a LIVE process, onDispose observes it already stopped — the javadoc's promise")
-    void processStoppedBeforeOnDispose() throws Exception {
+    void processStoppedBeforeOnDispose(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project) throws Exception {
         boolean[] runningAtDispose = new boolean[]{true};
         DeviceServices[] svc = new DeviceServices[1];
         ExtensionDevice d = new ExtensionDevice(new DeviceExtension() {
@@ -111,20 +111,19 @@ class ExtensionLifecycleTest {
                 };
             }
         });
-        ExtensionDevice.trustGate = f -> true;   // never let the trust gate block the spawn
-        new Rack().addDevice(d);
+        org.nmox.studio.rack.service.WorkspaceTrust.trust(project.toFile());
+        Rack rack = new Rack();
+        rack.setProjectDir(project.toFile());
+        rack.addDevice(d);
 
-        // hold a real process open, then confirm it's actually running. Process
-        // fork can lag under a saturated CI runner, so wait generously; if the
-        // OS never gives us a live process the ordering can't be observed, so
-        // SKIP rather than false-fail (the mutation proof holds on any runner
-        // that does spawn — which is every healthy one, and every dev machine).
+        // A real process, and it must be seen to run. Until 3.24.1 a run that
+        // did not start left this test out, and from 3.15.0 none ever did: the
+        // rack had no project, and nothing is started in the default folder.
         svc[0].exec(org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Waits.class), line -> { }, code -> { });
         for (int i = 0; i < 500 && !svc[0].isRunning(); i++) {
             Thread.sleep(20);
         }
-        org.junit.jupiter.api.Assumptions.assumeTrue(svc[0].isRunning(),
-                "process fork did not become live on this runner; skipping the ordering check");
+        assertThat(svc[0].isRunning()).as("the process runs before the device goes").isTrue();
 
         d.dispose();
         assertThat(runningAtDispose[0])

@@ -13,10 +13,11 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Ledger item 15: the interactive stop paths (Stop All, the project-switch
@@ -68,10 +69,9 @@ class RackStopAsyncTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows has no way to ask a program to end, so none can refuse")
     @DisplayName("Stop All returns the EDT in <200ms while a SIGTERM-proof process is being killed")
     void stopAllReturnsTheEdtWhileTheKillRunsAsync(@TempDir Path dir) throws Exception {
-        assumeTrue(!System.getProperty("os.name", "").toLowerCase().contains("win"),
-                "needs a POSIX sh with trap");
         rack = new Rack();
         rack.setProjectDir(dir.toFile());
         StubbornDevice stubborn = new StubbornDevice();
