@@ -214,6 +214,29 @@ class JourneyGateTest {
         assertThat(lines(workflow, "scripts/journey.sh installs")).as("Windows and Linux").hasSize(2);
     }
 
+    /** A starter nobody makes with the wizard is one whose first build nobody has seen. */
+    @Test
+    @DisplayName("every starter the wizard offers has a journey, under the name its list shows")
+    void everyStarterIsMade() throws IOException {
+        String source = Files.readString(REPO.resolve(
+                "rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectTemplates.java")).replace("\r\n", "\n");
+        Matcher rows = Pattern.compile("(?m)^ {4}([A-Z_0-9]+)\\(\"([^\"]+)\",").matcher(source);
+        Map<String, String> offered = new java.util.LinkedHashMap<>();
+        while (rows.find()) {
+            offered.put(rows.group(1), rows.group(2));
+        }
+        assertThat(offered).as("the starters were read").hasSizeGreaterThan(10).containsEntry("PHP_WEB", "PHP Web (LEMP)");
+        assertThat(Templates.LISTED).isEqualTo(offered);
+        assertThat(Templates.ALL).hasSameSizeAs(offered);
+        String workflow = Files.readString(REPO.resolve(".github/workflows/template-journeys.yml")).replace("\r\n", "\n");
+        assertThat(workflow).contains("workflow_dispatch:", "schedule:", "branches: ['templates/**']", "os: [windows-latest, ubuntu-latest]")
+                .contains("run: mvn -B clean package -DskipTests")
+                .contains("grep -Eq '^Journeys run: " + offered.size() + ", Failures: 0$' journey-out/templates/verdict.txt")
+                .doesNotContain("|| true").doesNotContain("retry").doesNotContain("continue-on-error");
+        assertThat(lines(workflow, "scripts/journey.sh templates")).as("Windows and Linux").hasSize(2);
+        assertThat(lines(workflow, "rm -v \"$(command -v python3)\"")).as("no person's Windows has the python3.exe the image adds").hasSize(1);
+    }
+
     /**
      * A journey made by name alone is made by nobody unless a workflow names
      * it, and the one that needs an installed app must not find another
@@ -222,7 +245,7 @@ class JourneyGateTest {
     @Test
     @DisplayName("every journey is in one set, and each made by name alone is named by a workflow")
     void everyJourneyIsMade() throws IOException {
-        List<String> names = Stream.of(Journeys.ALL, Journeys.INSTALLS, Journeys.ALONE).flatMap(m -> m.keySet().stream()).toList();
+        List<String> names = Stream.of(Journeys.ALL, Journeys.INSTALLS, Journeys.ALONE, Templates.ALL).flatMap(m -> m.keySet().stream()).toList();
         assertThat(names).doesNotHaveDuplicates().contains("start", "debugged", "committed", "formatted", "tested-php", "mistyped");
         String nightly = Files.readString(REPO.resolve(".github/workflows/journey.yml"));
         String installed = Files.readString(REPO.resolve(".github/workflows/installed-boot.yml"));

@@ -728,7 +728,7 @@ public enum ProjectTemplates {
         }
 
         @Override
-        String gitignore() {
+        String gitignore(String name) {
             return """
                 __pycache__/
                 *.pyc
@@ -755,7 +755,7 @@ public enum ProjectTemplates {
                 module %s
 
                 go 1.22
-                """.formatted(name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "")));
+                """.formatted(goModule(name)));
             write(dir, "main.go", """
                 package main
 
@@ -805,11 +805,16 @@ public enum ProjectTemplates {
         }
 
         @Override
-        String gitignore() {
+        String gitignore(String name) {
+            // Build is `go build ./...`, which writes the program into this
+            // folder under the module's name; a package may have that name too
             return """
+                /%1$s
+                !/%1$s/
+                /%1$s.exe
                 bin/
                 *.test
-                """;
+                """.formatted(goModule(name));
         }
 
         @Override
@@ -868,7 +873,7 @@ public enum ProjectTemplates {
         }
 
         @Override
-        String gitignore() {
+        String gitignore(String name) {
             return """
                 target/
                 """;
@@ -1121,6 +1126,12 @@ public enum ProjectTemplates {
         }
 
         @Override
+        String gitignore(String name) {
+            // the CLI keeps its build cache there, as `ng new` ignores it
+            return super.gitignore(name) + ".angular/\n";
+        }
+
+        @Override
         String readmeHints() {
             return """
                 - press INSTALL on CRATE (or run `npm install`) once
@@ -1213,7 +1224,7 @@ public enum ProjectTemplates {
         }
 
         @Override
-        String gitignore() {
+        String gitignore(String name) {
             return """
                 _build/
                 deps/
@@ -1367,6 +1378,7 @@ public enum ProjectTemplates {
                 <?xml version="1.0" encoding="UTF-8"?>
                 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                          bootstrap="vendor/autoload.php"
+                         cacheDirectory=".phpunit.cache"
                          colors="true">
                     <testsuites>
                         <testsuite name="tests">
@@ -1523,7 +1535,7 @@ public enum ProjectTemplates {
         }
 
         @Override
-        String gitignore() {
+        String gitignore(String name) {
             return """
                 vendor/
                 .env
@@ -1610,7 +1622,7 @@ public enum ProjectTemplates {
         }
 
         @Override
-        String gitignore() {
+        String gitignore(String name) {
             // vendor/ is deliberately NOT ignored: pinned files committed
             // alongside the code are this era's lockfile
             return """
@@ -1707,7 +1719,7 @@ public enum ProjectTemplates {
         }
 
         @Override
-        String gitignore() {
+        String gitignore(String name) {
             // vendor/ is deliberately NOT ignored: pinned files committed
             // alongside the code are this era's lockfile
             return """
@@ -1757,6 +1769,11 @@ public enum ProjectTemplates {
         return sb.isEmpty() ? "App" : sb.toString();
     }
 
+    /** my-app -> myapp, a Go module's name and so its program's. */
+    private static String goModule(String name) {
+        return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
     /** my-app -> my_app, for Elixir app atoms and file names. */
     static String snake(String name) {
         return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[-\\s]+", "_").replaceAll("[^a-z0-9_]", "");
@@ -1767,7 +1784,7 @@ public enum ProjectTemplates {
     abstract JSONObject buildPatch();
 
     /** Per-template .gitignore; default fits Node toolchains. */
-    String gitignore() {
+    String gitignore(String name) {
         return """
             node_modules/
             dist/
@@ -1928,7 +1945,7 @@ public enum ProjectTemplates {
             }
         }
         writeFiles(root, name);
-        write(root, ".gitignore", gitignore());
+        write(root, ".gitignore", gitignore(name));
         write(root, ".editorconfig", """
             root = true
 

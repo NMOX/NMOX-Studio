@@ -814,7 +814,7 @@ final class Journeys {
     }
 
     /** Whether a start ran in the project's folder, or its program is one of the project's. */
-    private static boolean under(Path project, List<String> start) {
+    static boolean under(Path project, List<String> start) {
         return start.get(1).startsWith(project.toString()) || start.get(2).startsWith(project.toString());
     }
 
@@ -847,7 +847,7 @@ final class Journeys {
         return app.ask("dialogs").stream().anyMatch(d -> Wire.fields(d).get(0).equals(TRUST));
     }
 
-    private static Set<String> shown(App app, String scope) throws IOException {
+    static Set<String> shown(App app, String scope) throws IOException {
         Set<String> names = new java.util.HashSet<>();
         for (String line : app.ask("controls", scope)) {
             names.add(Wire.fields(line).get(1));

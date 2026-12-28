@@ -211,6 +211,46 @@ class ToolLocatorTest {
     }
 
     @Test
+    @DisplayName("on Windows python3 is a real one on the PATH, then a real python.exe, then where the installer puts it")
+    void pythonThree(@org.junit.jupiter.api.io.TempDir File tmp) throws Exception {
+        File store = folder(tmp, "WindowsApps");
+        make(store, "python3.exe");
+        make(store, "python.exe");
+        File old = folder(tmp, "Python27");
+        real(old, "python.exe");
+        List<String> path = List.of(store.getPath(), old.getPath());
+        assertThat(ToolLocator.windowsPython(path, List.of())).as("the Store's empty files and a Python 2 are no answer").isNull();
+
+        File nine = folder(tmp, "Python39");
+        File thirteen = folder(tmp, "Python313");
+        File notOnThePath = real(thirteen, "python.exe");
+        real(nine, "python.exe");
+        assertThat(ToolLocator.windowsPython(path, List.of(nine, thirteen, old, store))).as("the newest, by number").isEqualTo(notOnThePath);
+
+        File chosen = folder(tmp, "chosen");
+        File python = real(chosen, "python.exe");
+        path = List.of(store.getPath(), old.getPath(), chosen.getPath());
+        assertThat(ToolLocator.windowsPython(path, List.of(thirteen))).isEqualTo(python);
+
+        File named = folder(tmp, "named");
+        File three = real(named, "python3.exe");
+        path = List.of(store.getPath(), chosen.getPath(), named.getPath());
+        assertThat(ToolLocator.windowsPython(path, List.of(thirteen))).as("its own name wins, further down the PATH too").isEqualTo(three);
+    }
+
+    private static File folder(File in, String name) {
+        File folder = new File(in, name);
+        assertThat(folder.mkdir()).isTrue();
+        return folder;
+    }
+
+    private static File real(File in, String name) throws Exception {
+        File file = make(in, name);
+        java.nio.file.Files.writeString(file.toPath(), "a program");
+        return file;
+    }
+
+    @Test
     @DisplayName("a DIRECTORY named like the tool is not the tool")
     @DisabledOnOs(OS.WINDOWS)
     void foundInRefusesADirectory(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) {

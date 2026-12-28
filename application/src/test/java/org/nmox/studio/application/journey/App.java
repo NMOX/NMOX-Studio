@@ -127,6 +127,11 @@ final class App implements AutoCloseable {
         env.put("USERPROFILE", home.toString());
         env.put("APPDATA", home.resolve("AppData/Roaming").toString());
         env.put("LOCALAPPDATA", home.resolve("AppData/Local").toString());
+        // Rust's own programs look for their toolchain in the home; it is one of the machine's tools
+        String rustup = machine.getOrDefault("RUSTUP_HOME", Path.of(System.getProperty("user.home"), ".rustup").toString());
+        if (Files.isDirectory(Path.of(rustup))) {
+            env.put("RUSTUP_HOME", rustup);
+        }
         // an address nothing listens on: a developer's containers are no part of a journey
         env.put("DOCKER_HOST", "tcp://127.0.0.1:9");
         // npm asks its registry for a newer npm after a script; a journey asks nobody anything
