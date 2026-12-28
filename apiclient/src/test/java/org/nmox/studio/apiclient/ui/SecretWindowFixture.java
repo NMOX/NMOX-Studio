@@ -189,8 +189,6 @@ final class SecretWindowFixture implements AutoCloseable {
 
     @Override
     public void close() {
-        own.stop(0);
-        other.stop(0);
         // Nothing a window started may outlive the test. Its history is
         // written behind a send, and its save waits 800 ms after an edit;
         // where either goes is asked when it is written. So one left over
@@ -200,6 +198,12 @@ final class SecretWindowFixture implements AutoCloseable {
             awaitSenders();
         } catch (Exception e) {
             throw new IllegalStateException("a send did not end", e);
+        } finally {
+            // after the sends: a server stopped while one is being connected
+            // can leave it an open connection with nobody behind it, and it
+            // then waits out its own 30 s (a CI Windows, 3.23.5)
+            own.stop(0);
+            other.stop(0);
         }
         for (ApiClientTopComponent window : windows) {
             try {
