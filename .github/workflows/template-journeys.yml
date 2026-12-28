@@ -54,12 +54,19 @@ jobs:
       - name: What this machine has
         shell: bash
         run: |
-          pip="python3 -m pip install"; [ "$RUNNER_OS" = Windows ] || pip="$pip --break-system-packages"
-          $pip pytest
+          if [ "$RUNNER_OS" = Windows ]; then
+            python3 -m pip install pytest
+            # the image adds a python3.exe that python.org's installer does not leave
+            # (measured 2026-12-27); a person's Windows has python.exe alone
+            rm -v "$(command -v python3)"
+          else
+            # for everybody: the app under a journey has a home of its own
+            sudo python3 -m pip install --break-system-packages pytest
+          fi
           for tool in node npm go cargo mix php composer python3 git; do
             echo "== $tool: $(command -v "$tool" || echo none)"
           done
-          node --version; npm --version; go version; cargo --version; mix --version; php --version; python3 --version; composer --version
+          node --version; npm --version; go version; cargo --version; mix --version; php --version; python3 --version || python --version; composer --version
 
       - name: Install Xvfb and a window manager (Linux headless display)
         if: runner.os == 'Linux'

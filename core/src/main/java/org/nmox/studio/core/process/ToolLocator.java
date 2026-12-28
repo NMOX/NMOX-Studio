@@ -95,6 +95,12 @@ public final class ToolLocator {
      * every file, so until then the script was the answer and its start
      * failed: "%1 is not a valid Win32 application" (error 193, measured
      * on a Windows runner with its own Node: npm and npx both).
+     *
+     * <p><b>{@code python3} is a Unix name</b> (2026-12-27). python.org's
+     * installer for Windows leaves {@code python.exe} and nothing called
+     * {@code python3}, measured on a runner; what Windows has under that
+     * name is an empty file that opens the Store. So the interpreter beside
+     * it is the one meant, folder by folder, in the order of the PATH.
      */
     public static File foundIn(File dir, String name) {
         return foundIn(dir, name, BaseUtilities.isWindows());
@@ -111,7 +117,7 @@ public final class ToolLocator {
                 return shim;
             }
         }
-        return null;
+        return windows && name.equals("python3") ? foundIn(dir, "python", true) : null;
     }
 
     /**

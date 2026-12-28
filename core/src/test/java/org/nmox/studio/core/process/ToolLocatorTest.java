@@ -211,6 +211,17 @@ class ToolLocatorTest {
     }
 
     @Test
+    @DisplayName("on Windows python3 is the python.exe that python.org's installer leaves, and a real python3 comes first")
+    void pythonThree(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+        File python = make(dir, "python.exe");
+        assertThat(ToolLocator.foundIn(dir, "python3", true)).isEqualTo(python);
+        assertThat(ToolLocator.foundIn(dir, "python3", false)).as("elsewhere it has its own name").isNull();
+        assertThat(ToolLocator.foundIn(dir, "python3.12", true)).as("a version asked for is that version").isNull();
+        File three = make(dir, "python3.exe");
+        assertThat(ToolLocator.foundIn(dir, "python3", true)).isEqualTo(three);
+    }
+
+    @Test
     @DisplayName("a DIRECTORY named like the tool is not the tool")
     @DisabledOnOs(OS.WINDOWS)
     void foundInRefusesADirectory(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) {

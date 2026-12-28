@@ -73,7 +73,8 @@ final class Templates {
         vite("VITE_SVELTE", "Vite + Svelte", "src/App.svelte", "clicks");
         template("TS_LIBRARY", "TypeScript Library", made -> {
             made.installed();
-            made.offers("Build", "Test");
+            made.offers("Run", "Build", "Test");
+            made.refused("Run", "no dev, start or serve script");
             made.ended("Build", "npm run build");
             made.holds("dist/index.js", "export function greet");
             made.holds("dist/index.d.ts", "greet(who: string): string");
@@ -229,6 +230,14 @@ final class Templates {
             }
         }
 
+        /** Presses it: nothing is started, and the status line says why. */
+        void refused(String action, String why) throws Exception {
+            int before = app.starts().size();
+            hands.action("Project", ACTIONS.get(action));
+            journal().await(action + " says why it does nothing", 30, () -> app.ask("status").get(0).contains(why));
+            Journal.check(app.starts().size() == before, action + " started something");
+        }
+
         private String end(String command) throws Exception {
             String[] said = {""};
             try {
@@ -325,8 +334,10 @@ final class Templates {
             String host = address instanceof java.net.Inet6Address ? "[" + address.getHostAddress() + "]" : address.getHostAddress();
             URI there = URI.create(page.getScheme() + "://" + host + ":" + page.getPort() + page.getPath());
             try {
+                // Java's client asks a plain address to change to HTTP/2 by default, and a dev server that waits
+                // for web sockets never answers that (the product's CleartextHttp is why its own requests do not ask)
                 HttpResponse<String> answer = HttpClient.newHttpClient().send(
-                        HttpRequest.newBuilder(there).timeout(Duration.ofSeconds(20)).build(), HttpResponse.BodyHandlers.ofString());
+                        HttpRequest.newBuilder(there).version(HttpClient.Version.HTTP_1_1).timeout(Duration.ofSeconds(20)).build(), HttpResponse.BodyHandlers.ofString());
                 return answer.statusCode() == 200 ? answer.body() : answer.statusCode() + " " + answer.body();
             } catch (java.net.ConnectException next) {
                 // the other address, then
