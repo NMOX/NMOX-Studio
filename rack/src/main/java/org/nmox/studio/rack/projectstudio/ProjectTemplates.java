@@ -1125,6 +1125,12 @@ public enum ProjectTemplates {
         }
 
         @Override
+        String gitignore(String name) {
+            // the CLI keeps its build cache there, as `ng new` ignores it
+            return super.gitignore(name) + ".angular/\n";
+        }
+
+        @Override
         String readmeHints() {
             return """
                 - press INSTALL on CRATE (or run `npm install`) once

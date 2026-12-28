@@ -69,7 +69,7 @@ final class Templates {
             made.served("npm run dev", "", "{\"name\":\"" + NAME + "\",\"status\":\"ok\"}", "health", "\"up\":true");
             made.ended("Test", "npm test", "pass 1");
         });
-        vite("VITE_SOLID", "Vite + Solid", "src/App.jsx", "clicks");
+        vite("VITE_SOLID", "Vite + Solid", "src/index.jsx", "setCount");
         vite("VITE_SVELTE", "Vite + Svelte", "src/App.svelte", "clicks");
         template("TS_LIBRARY", "TypeScript Library", made -> {
             made.installed();

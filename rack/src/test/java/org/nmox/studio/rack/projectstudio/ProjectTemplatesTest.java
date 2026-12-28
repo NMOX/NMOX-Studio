@@ -70,6 +70,19 @@ class ProjectTemplatesTest {
         }
     }
 
+    /** Each was offered to the next commit until the wizard's projects were built and git was asked (3.23.5). */
+    @Test
+    @DisplayName("what Angular's CLI and PHPUnit keep between runs is ignored")
+    void cachesAreIgnored() throws Exception {
+        File angular = parent.resolve("ng").toFile();
+        ProjectTemplates.ANGULAR.generate(angular, "ng");
+        assertThat(Files.readAllLines(angular.toPath().resolve(".gitignore"))).contains(".angular/", "node_modules/", "dist/");
+        File php = parent.resolve("php").toFile();
+        ProjectTemplates.PHP_WEB.generate(php, "php");
+        assertThat(Files.readAllLines(php.toPath().resolve(".gitignore"))).contains(".phpunit.cache/");
+        assertThat(Files.readString(php.toPath().resolve("phpunit.xml"))).contains("cacheDirectory=\".phpunit.cache\"");
+    }
+
     /** Build is {@code go build ./...}: it writes the program into the project's own folder. */
     @Test
     @DisplayName("what Build writes in the Go starter is not offered to the next commit")
