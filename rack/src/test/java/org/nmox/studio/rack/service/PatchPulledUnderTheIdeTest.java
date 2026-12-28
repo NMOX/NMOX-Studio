@@ -162,7 +162,6 @@ class PatchPulledUnderTheIdeTest {
         RackService service = new RackService();
         Rack rack = service.getRack();
         java.util.List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
-        java.util.function.Consumer<String> before = SpokenRefusal.heard;
         SpokenRefusal.heard = said::add;
         try {
             rack.setProjectDir(proj.toFile());
@@ -180,7 +179,7 @@ class PatchPulledUnderTheIdeTest {
                 assertThat(Files.readString(patch)).isEqualTo(pulled);
             }
         } finally {
-            SpokenRefusal.heard = before;
+            SpokenRefusal.resetHeard();
             rack.shutdown();
         }
     }

@@ -28164,6 +28164,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.0...v3.24.1
 [3.24.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.5...v3.24.0
 [3.23.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.4...v3.23.5
 [3.23.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.3...v3.23.4
