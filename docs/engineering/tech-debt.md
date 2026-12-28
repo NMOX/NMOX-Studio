@@ -35,15 +35,16 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-36 items.
+37 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 155 | security | What is looked for above a trusted project is a table, about half of it not measured. A tool's own child is not covered. |
+| 166 | security | Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not. |
+| 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
-| 134 | security | The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only. |
+| 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
 | 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
@@ -99,7 +100,7 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
-| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module is not held. | the platform's JGit is found to run a program or filter a repository names, or a person finds the notice in each session a nuisance. |
+| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module is not held. Its commits run a repository's hooks (item 166). | a person finds the notice in each session a nuisance. |
 | 42 | security | An installed plugin's `descriptor()` and `build()` run when a saved rack is restored. | a rack full of plugins measurably slows the start. |
 | 12 | security | Contract Studio never signs. Left out with it: a `forge init` wizard and a field for the WebSocket address. | there is a hardware-wallet story in which the key never enters the IDE. |
 | 133 | correctness | A server's refusal for a file in no project is logged SEVERE by the platform. | an answer that is not a refusal is still logged that way. |
@@ -130,6 +131,34 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.3 (2026-12-28)
+
+### 166. A commit from the git window runs the repository's hooks unasked
+Status: open [security] Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not.
+
+Found by the review of package B5, and measured with the app's own JGit: a
+commit in a repository with a `pre-commit` hook ran it, and nobody had been
+asked about trust. It is as old as the platform's git window. JGit has the
+same door for `commit-msg`, `post-commit` and `pre-push` (read in its
+classes, not tried).
+
+- **How far it reaches.** A clone brings no hooks: git leaves them out. An
+  unpacked archive with its `.git` folder does, and so does a repository's
+  setting that names a hooks folder. The person has to press Commit in it.
+  Opening such a folder, its status, a diff and staging run nothing.
+- **Why it is not fixed here.** The dialog and the commit are the
+  platform's, reached from the Team menu, the Favorites and the chip. A
+  question at the chip alone would close one door of three. Two seams were
+  looked at in the bytecode and neither holds. JGit runs every hook through
+  one object, `FS.DETECTED`, which is final and made when its class loads,
+  and the factory it is made by is private. The platform's own `GitHook` is
+  asked before a commit from the dialog, but its refusal is caught and the
+  commit goes on. What is left to try: a commit dialog of ours in front of
+  the platform's action wherever it is registered, or a change to JGit's jar.
+- **The journeys see it.** The census takes a start of JGit's as the
+  platform's only for the commands JGit asks for itself (`git --version` and
+  the like). A hook fails the journey.
+
 ## Added by 3.24.2 (2026-12-28)
 
 ### 165. What the update path still takes on trust
@@ -153,7 +182,8 @@ From package B3:
   signed by somebody else or by nobody, and that is why it was added.
 - **No released copy has updated itself through the check yet**, because
   3.24.2 is the first that has it. The Update gauntlet from 3.24.2 to the
-  release after it is that proof (package B3b).
+  release after it is that proof, by command line and from the window on each
+  system (package B3b).
 
 ## Added by 3.24.1 (2026-12-28)
 
@@ -322,15 +352,22 @@ was given on Java 21 and 25, and its inputs are kept in
   statement") before it runs on to the breakpoint: 20 of 60 starts, and 4
   of 30 with 3.23.0's own code, so it is not new; none of 30 on a Mac. One
   Continue goes on. The pause is js-debug's, and why it reaches the client
-  is not known. `RealJsDebugIntegrationTest` was skipped there while npm
+  is not known. Once such a stop ended by itself, half a second later (run
+  of 2026-12-28), which looks like js-debug pausing for its own use and
+  the client being told. `RealJsDebugIntegrationTest` was skipped there while npm
   could not start; it runs now, and goes past that one stop on Windows.
+- **Once, on Windows, a paused script had no arrow in the margin**: the
+  second of ten runs of the `debugged` journey (run 52309617447, 2026-12-28).
+  The program had run its first line and Continue could be pressed, and for
+  thirty seconds no line was marked. The app's log says nothing of it, and
+  the journey had kept no picture; every journey keeps its last one now.
 - **Walked by tests, not by hand**: no person opened the assembled app on
   Windows and pressed Run for this.
 
 ## Added by 3.23.0 (2026-12-25)
 
 ### 155. What the look above a trusted project does not see
-Status: open [security] What is looked for above a trusted project is a table, about half of it not measured. A tool's own child is not covered.
+Status: open [security] What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered.
 
 Before a tool starts in a trusted folder, `FoldersAbove` looks at each
 folder above it for a fixed table of names, each with how it is known. The
@@ -345,6 +382,11 @@ home folder, `~/NMOX` and everything above home are gone past.
   after the review, is marked **believed**: Next, Vitest, Svelte, GraphQL,
   Nuxt, Parcel, Solhint, Netlify, ReScript, opam, hie-bios, fpm, proto and
   the rbenv family other than plenv.
+- **The names left out were measured in 3.24.3**, all sixteen, with the
+  tools themselves on Linux and most of them on a Mac
+  (`scripts/probes/left-out-above`); each was rightly left out. Six had only
+  been read about. A row IN the table that is only believed costs a question
+  and no more, so those stay as they are.
 - **The one independent review** found four blockers, three things to fix
   and a small one, and all were fixed. The blockers: `tsconfig.json` had
   been written off as able to name no program (bun and ts-node each ran
@@ -353,6 +395,10 @@ home folder, `~/NMOX` and everything above home are gone past.
   Prettier past a version manager's file. Its probes are
   `AboveReviewProbeTest`, `AboveReviewEditorProbeTest` and
   `AboveReviewStormProbeTest`.
+- **`Move.toml` stays out of the table on a condition.** `sui` reads one
+  above, and git refuses an address in it that is a program unless a
+  repository's settings allow it. A repository around a trusted project is
+  asked about, a bare one too since 3.24.3 (`GitFacts.repositoryAround`).
 - **What a tool's own child looks for is not known.** Git is not held, so
   a trusted repository's hook that runs `npx` looks upward like any other
   program. So does a script that changes folder first.
@@ -512,7 +558,8 @@ the owner.
   the repository around it by its own walk, so an untrusted repository
   around a trusted folder is asked about.
 - The ops hub's Terminal door cannot remove inherited `GIT_*` variables.
-- Language servers classed as readers start untrusted.
+- Language servers classed as readers start untrusted. Each is measured
+  since 3.24.3 (item 134).
 - A loose file in the home folder or `~/NMOX` runs with whatever lies
   beside it, unasked, at the person's own press.
 - Environment Doctor, Git Setup and New Project's `git init` can open
@@ -524,7 +571,10 @@ the owner.
 - After a link is pointed somewhere else, cables can go by the old answer
   for up to two seconds. Starting a program always looks again.
 - The spawn census cannot see native code, names built at run time, or
-  processes started inside libraries.
+  processes started inside libraries. Since 3.24.3 each journey reads what
+  the running app started, with its stack, and fails on a start no ledger
+  knows. That sees all three, for what a journey does and nothing else. A
+  process that native code starts by itself, past the JDK, is still unseen.
 - The build machine's real preference store still holds about 3,440 old
   test grants, the owner's to clear. Tests write their own store now.
 - The fourteen translated guides describe the older behaviour, and no
@@ -1710,7 +1760,7 @@ their documented exit codes, with neither installed on the machine that
 wrote it.
 
 ### 134. What the language-server trust gate costs, and what it rests on (3.5.6)
-Status: open [security] The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only.
+Status: open [security] Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured.
 
 Decided in 3.5.6 and written here so that each can be decided again.
 
@@ -1743,11 +1793,30 @@ Decided in 3.5.6 and written here so that each can be decided again.
   so the empty results are results. pyright 1.1.414, Python 3.10.4. A lone
   Python script gets its server again. *The predicate this entry proposed
   would have gated a server that needed no gate: measure before narrowing.*
+- **3.24.3 measured every server called a reader**, sixteen of them, on
+  Linux and on Windows, with a project whose folder, tool folders and
+  configuration hold programs that leave a mark
+  (`scripts/probes/servers-that-read`). Ten read, gopls and pyright among
+  them. Six were wrong and wait for trust now: `ols` ran the project's
+  `odin`; `fortls` imported its `json.py`, on Linux; `v-analyzer` ran the
+  `v` its configuration names and on Windows its `cmd.exe`; `move-analyzer`
+  had git run what the project's `.git/config` names;
+  `ada_language_server` had Alire fetch a compiler; and `clangd` runs the
+  program a flag names (`--amdgpu-arch-tool`, `--offload-arch-tool`), from a
+  `.clangd`, a `compile_flags.txt` or a `compile_commands.json`, in the
+  project or above it. The line of each server says how it is known, and the
+  two paragraphs below are history.
+- **A trap proves what it holds and no more.** clangd passed the first
+  measurement, whose trap had a plugin and a compiler and not that flag; the
+  independent review found it. The ten that read could have such a door too.
+  A lone C or C++ file has no server since: there is no folder to trust.
+  *Open:* a server's next release may do more than the one measured. The
+  probe is run by hand, and takes the newest of each.
 - **One mechanism of forty-four was measured** (rust-analyzer and
   `build.rs`), and one server was measured out of the list (pyright). The rest are from each server's documentation and from how
   its language builds. A server listed as READS that in fact runs
-  something is a hole this gate does not close: gopls and clangd are the
-  two whose READS rests on an argument (cgo's flag allowlist, no
+  something is a hole this gate does not close: gopls and clangd were the
+  two whose READS rested on an argument (cgo's flag allowlist, no
   `--query-driver`) and not on a measurement.
 - **Three are HELD** (gleam, serve-d, prisma-language-server) and wait for
   trust like the ones that run. Establishing any of them as READS frees
@@ -1791,7 +1860,7 @@ Decided in 3.5.6 and written here so that each can be decided again.
   hand.
 
 ### 135. Git and trust: what 3.5.7 gated and what it left (3.5.7)
-Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module is not held. Reopens when: the platform's JGit is found to run a program or filter a repository names, or a person finds the notice in each session a nuisance.
+Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module is not held. Its commits run a repository's hooks (item 166). Reopens when: a person finds the notice in each session a nuisance.
 
 - **Gated:** the status-line chip's nine spawns (`git status`, `gh`), line
   blame, the Standup's `git log`. Each runs only when the repository's
@@ -1801,10 +1870,10 @@ Status: standing [security] Git runs only in a repository that is trusted; the p
   gesture, outside any repository), the New Project wizard's `git init`
   and commit (in a folder it just wrote).
 - **Not ours:** the platform's git module (Team menu, the Favorites
-  annotation `[main]`) is JGit, which runs no fsmonitor and no external
-  programs for status. Not measured here beyond that the scratch
-  repository's marker was never written while only the platform's
-  annotation was showing.
+  annotation `[main]`) is JGit. Measured in 3.24.3 with the app's own
+  copy and a repository whose settings name a filter: asking for the
+  status, a diff and staging a file ran nothing of the repository's. A
+  commit did (item 166).
 - **A user's own repository waits too** until it is trusted once: the
   count, ahead and behind, and blame are absent in a repository opened
   from disk and never run. **Since 3.5.10 it says so when it is opened**:

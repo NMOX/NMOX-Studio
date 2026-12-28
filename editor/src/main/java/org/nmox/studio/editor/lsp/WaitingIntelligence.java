@@ -39,7 +39,7 @@ import org.openide.util.lookup.ServiceProvider;
  * <p>It names a language only where the answer is certain. The table of
  * always-waiting kinds holds servers that run the project's code whatever
  * the project holds and whose provider asks about trust before anything
- * else; a language with a server that only reads (Go, Python, C) never
+ * else; a language with a server that only reads (Go, Python, YAML) never
  * waits and is never named, and a language missing from the table is not
  * named either. The notice says so in general words when nothing is named,
  * so an unnamed language is a shorter notice and not a false one.
@@ -71,7 +71,12 @@ public final class WaitingIntelligence implements TrustWaiters {
             Map.entry("zig", "zls"),
             Map.entry("vue", "vue-language-server"),
             Map.entry("svelte", "svelteserver"),
-            Map.entry("sol", "nomicfoundation-solidity-language-server"));
+            Map.entry("sol", "nomicfoundation-solidity-language-server"),
+            Map.entry("c", "clangd"), Map.entry("h", "clangd"), Map.entry("cpp", "clangd"), Map.entry("cc", "clangd"),
+            Map.entry("cxx", "clangd"), Map.entry("hpp", "clangd"),
+            Map.entry("adb", "ada_language_server"), Map.entry("ads", "ada_language_server"),
+            Map.entry("f90", "fortls"), Map.entry("f95", "fortls"), Map.entry("f03", "fortls"), Map.entry("f08", "fortls"),
+            Map.entry("move", "move-analyzer"), Map.entry("odin", "ols"), Map.entry("v", "v-analyzer"));
 
     /**
      * Servers whose provider looks for the binary before it asks about

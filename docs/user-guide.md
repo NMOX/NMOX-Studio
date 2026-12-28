@@ -3154,15 +3154,19 @@ six are done, or when you press **Hide this list**.
   files the server would use, and the answer is **Allow These**.
   - Why it asks: most language servers do more than read. rust-analyzer
     runs the project's `build.rs`, R sources its `.Rprofile`, and a Perl
-    server checks syntax with `perl -c`.
+    server checks syntax with `perl -c`. Since 3.24.3 the servers for C and
+    C++, Ada, Fortran, Move, Odin and V wait too: tried on a project made
+    to catch them, they ran what it brought, or fetched what it asked for.
   - What starts without asking: servers that only read (JSON, HTML, CSS,
-    YAML, shell, Go, C and C++, Python), and TypeScript and JavaScript,
+    YAML, TOML, Dockerfiles, shell, Go, PHP with Intelephense,
+    Python with Pyright), each tried on such a project, and TypeScript and JavaScript,
     unless the folder or one above it brings its own TypeScript in
     `node_modules`.
   - Projects you created here, experiments and learning spaces are
     trusted from the start.
   - A lone file that belongs to no project gets the servers that only
-    read, and your own TypeScript or the app's.
+    read, and your own TypeScript or the app's. A lone C file has no
+    completion: open its folder as a project.
 - **A file opens before its language server is ready.** The server is
   started beside the window, so you can read and type at once; completion
   and errors arrive when it answers. Some build themselves the first time

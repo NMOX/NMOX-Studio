@@ -69,9 +69,9 @@ public final class Agent {
                 java.util.Map.of("java.awt", Set.of(Agent.class.getModule())), Set.of(), java.util.Map.of());
         // opened before the product runs a line, and never closed: the stream is the evidence
         RecordingStream starts = new RecordingStream();
-        starts.enable("jdk.ProcessStart").withoutStackTrace();
+        starts.enable("jdk.ProcessStart").withStackTrace();
         starts.onEvent("jdk.ProcessStart", e -> STARTS.add(Wire.line(List.of(
-                String.valueOf(e.getLong("pid")), String.valueOf(e.getString("directory")), String.valueOf(e.getString("command"))))));
+                String.valueOf(e.getLong("pid")), String.valueOf(e.getString("directory")), String.valueOf(e.getString("command")), askedBy(e)))));
         starts.startAsync();
         Thread t = new Thread(() -> converse(Integer.parseInt(port)), "journey-agent");
         t.setDaemon(true);
@@ -497,7 +497,7 @@ public final class Agent {
                 components(w, c -> {
                     if (c instanceof javax.swing.JEditorPane pane && pane.isShowing()) {
                         Object source = pane.getDocument().getProperty(javax.swing.text.Document.StreamDescriptionProperty);
-                        if (source != null && source.toString().contains(fileName)) {
+                        if (source != null && names(source.toString(), fileName)) {
                             hits.add(pane);
                         }
                     }
@@ -508,6 +508,11 @@ public final class Agent {
             throw new Refused(hits.size() + " open editors show " + fileName);
         }
         return hits.get(0);
+    }
+
+    /** A journey writes {@code src/main.rs}; the platform names the file by its path, with a backslash on Windows. */
+    static boolean names(String document, String fileName) {
+        return document.replace('\\', '/').contains(fileName);
     }
 
     /** A double click on the one tree row of that text, at the row, as the mouse gives it. */
@@ -633,10 +638,33 @@ public final class Agent {
 
     // ---- evidence ----------------------------------------------------
 
-    private static List<String> starts() throws InterruptedException {
-        // the stream hands events over once a second; what was started before this request is in it after two
-        Thread.sleep(2500);
-        return List.copyOf(STARTS);
+    /** The classes on the stack of a start, from the start outwards and without the JDK's own, separated by spaces. */
+    private static String askedBy(jdk.jfr.consumer.RecordedEvent start) {
+        if (start.getStackTrace() == null) {
+            return "";
+        }
+        return start.getStackTrace().getFrames().stream().map(f -> f.getMethod().getType().getName().replaceFirst("\\$.*", ""))
+                .filter(name -> !name.matches("(?:java|javax|jdk|sun|com\\.sun)\\..*")).distinct().collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    /**
+     * Every start heard so far. The agent starts a process itself and
+     * answers once it has heard that one: what was started before is then
+     * in the list too, and a list that is empty means that nothing was
+     * started, not that nobody listened.
+     */
+    private static List<String> starts() throws Exception {
+        Process own = new ProcessBuilder(File.separatorChar == '\\' ? System.getProperty("java.home") + "\\bin\\java.exe"
+                : System.getProperty("java.home") + "/bin/java", "-version") // by path: this process's own program is the app's launcher on Windows
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        String mark = String.valueOf(own.pid());
+        for (int i = 0; i < 400; i++) {
+            if (STARTS.stream().anyMatch(s -> Wire.fields(s).get(0).equals(mark))) {
+                return STARTS.stream().filter(s -> !Wire.fields(s).get(3).equals(Agent.class.getName())).toList();
+            }
+            Thread.sleep(50);
+        }
+        throw new Refused("the census did not hear the agent's own start");
     }
 
     /** Every showing window, painted by Swing itself: no screen permission is needed. */

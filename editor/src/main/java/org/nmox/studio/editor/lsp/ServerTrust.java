@@ -41,6 +41,15 @@ import org.openide.util.NbBundle;
  * the list of binaries from the source, so a server added without a line
  * here fails the build.
  *
+ * <p>The two mistakes are not equal: a server wrongly held back costs one
+ * question, and one wrongly called a reader runs a stranger's code. Until
+ * 3.24.3 most readers were known by argument, and six of the sixteen were
+ * wrong when they were tried ({@code scripts/probes/servers-that-read}). So
+ * a server is called a reader only once it was MEASURED, on Linux and on
+ * Windows; what cannot be measured is held. A measurement says what the
+ * trap held and no more: clangd passed the first one, which lacked the flag
+ * that names a program.
+ *
  * <p>A refused server says so once per project in a notification, and the
  * click is the trust question itself. A file that belongs to no project has
  * no project to trust: for it, only the servers that READ start.
@@ -65,8 +74,22 @@ final class ServerTrust {
         READS
     }
 
-    record Entry(Reach reach, String why) {
+    /** How a line of the table is known. */
+    enum Known {
+        /** The server was run on a project full of programs that leave a mark, and what it ran was seen. */
+        MEASURED,
+        /** Its documentation or its source says so. */
+        READ,
+        /** Neither. Only doubt may rest on this. */
+        BELIEVED
     }
+
+    /** @param by where a measurement is, and on which systems it was made; empty for the rest */
+    record Entry(Reach reach, Known known, String by, String why) {
+    }
+
+    /** {@code scripts/probes/servers-that-read}, which has the servers' newest releases of 2026-12-28. */
+    private static final String PROBE = "scripts/probes/servers-that-read on Linux and Windows";
 
     /** What the launch site is told. */
     enum Verdict {
@@ -85,7 +108,7 @@ final class ServerTrust {
     private static Map<String, Entry> servers() {
         Map<String, Entry> m = new LinkedHashMap<>();
         // -- runs: the mechanism is the server's documented way of working
-        runs(m, "rust-analyzer", "builds through cargo: build.rs and procedural macros run (measured, 3.5.5)");
+        runs(m, "rust-analyzer", "a walk on macOS, 3.5.5", "builds through cargo: build.rs and procedural macros run");
         runs(m, "elixir-ls", "compiles the project: mix.exs and macros are Elixir");
         runs(m, "language_server.sh", "elixir-ls under its script name");
         runs(m, "jdtls", "imports Gradle and Maven builds: build scripts and annotation processors run");
@@ -119,7 +142,7 @@ final class ServerTrust {
         runs(m, "pls", "syntax checking is perl -c, which runs BEGIN blocks");
         runs(m, "groovy-language-server", "compiles with AST transformations and @Grab");
         runs(m, "graphql-lsp", "loads graphql.config.js, which is JavaScript");
-        runs(m, "svelteserver", "loads svelte.config.js, which is JavaScript");
+        runs(m, "svelteserver", PROBE, "loads svelte.config.js, which is JavaScript");
         runs(m, "astro-ls", "loads TypeScript and Astro packages from the project's node_modules");
         runs(m, "nomicfoundation-solidity-language-server", "loads hardhat.config through the project's own Hardhat");
         runs(m, "phpactor", "includes the project's Composer autoloader");
@@ -130,46 +153,53 @@ final class ServerTrust {
         runs(m, "vue-language-server", "loads TypeScript from the project (its own gate since v2.14.0)");
         runs(m, "typescript-language-server",
                 "loads the TypeScript in the workspace's node_modules when there is one; see runsHere");
-        runs(m, TsNative.BINARY, "TypeScript 7's own server: the compiler binary is the project's when it comes from"
+        runs(m, TsNative.BINARY, "scripts/probes/tsc-lsp-trust on macOS", "TypeScript 7's own server: the compiler binary is the project's when it comes from"
                 + " the project's node_modules, and the user's own, or the one the app carries, reads only: it loads no plugin a tsconfig names,"
-                + " where the tsserver of TypeScript 5 does (measured, 3.10.0: scripts/probes/tsc-lsp-trust); see runsHere");
+                + " where the tsserver of TypeScript 5 does; see runsHere");
+        runs(m, "clangd", PROBE + " and macOS", "runs the program a compiler's flag names, and a .clangd, a compile_flags.txt and a"
+                + " compile_commands.json hold flags (--amdgpu-arch-tool, --offload-arch-tool)");
+        runs(m, "ols", PROBE, "runs the program called odin that lies in the project, to ask it where Odin is");
+        runs(m, "fortls", "scripts/probes/servers-that-read on Linux", "starts Python helpers that import from the project's folder: a json.py there runs");
+        runs(m, "v-analyzer", PROBE, "runs the V compiler to check the project, and .v-analyzer/config.toml names which one");
+        runs(m, "ada_language_server", "has Alire prepare a project with an alire.toml: it was seen to fetch a compiler, and Alire's"
+                + " documentation says a package's actions are commands");
+        runs(m, "move-analyzer", PROBE, "has git ask for the packages Move.toml names, in the project, where git runs what the .git/config names");
         // -- held: not established either way
         held(m, "gleam", "compiles the project and fetches its dependencies; not established that nothing of the project runs");
         held(m, "serve-d", "resolves through dub, whose recipes can carry commands; not established which it runs");
         held(m, "prisma-language-server", "not established whether it loads a prisma.config.ts");
         // -- reads
-        reads(m, "vscode-json-language-server", "a parser; fetches the schema a file names, runs nothing");
-        reads(m, "vscode-html-language-server", "a parser for the markup; runs nothing in it");
-        reads(m, "vscode-css-language-server", "a parser for the stylesheet");
-        reads(m, "yaml-language-server", "a parser; fetches the schema a file names, runs nothing");
-        reads(m, "taplo", "a parser for TOML");
-        reads(m, "docker-langserver", "a parser for the Dockerfile; builds nothing");
-        reads(m, "bash-language-server", "a parser; ShellCheck, the user's own, reads the script and does not run it");
-        reads(m, "clangd", "runs no compiler a compile_commands.json names unless started with --query-driver, which this product never passes");
-        reads(m, "gopls", "drives the user's own go list; Go has no build scripts, and cgo flags are held to an allowlist by the toolchain");
-        reads(m, "intelephense", "a static analyser; includes nothing from the project");
-        reads(m, "pyright-langserver", "runs the user's own interpreter on a script of its own, with the working directory"
-                + " taken off the import path; a configuration file names a venv to read, not an interpreter to run,"
-                + " and this client never names one (measured on macOS, 3.5.10: scripts/probes/pyright-trust;"
-                + " not measured on Windows, where a bare 'python' is looked for in the working directory first)");
-        reads(m, "fortls", "a parser for Fortran sources");
-        reads(m, "ada_language_server", "reads project files, which cannot name a command");
-        reads(m, "ols", "a parser for Odin sources");
-        reads(m, "v-analyzer", "a parser and an indexer of its own");
-        reads(m, "move-analyzer", "compiles Move in process; Move has no build scripts, and a fetched dependency is not run");
+        reads(m, "vscode-json-language-server", PROBE, "a parser; fetches the schema a file names, runs nothing");
+        reads(m, "vscode-html-language-server", PROBE, "a parser for the markup; runs nothing in it");
+        reads(m, "vscode-css-language-server", PROBE, "a parser for the stylesheet");
+        reads(m, "yaml-language-server", PROBE, "a parser; fetches the schema a file names, runs nothing");
+        reads(m, "taplo", PROBE, "a parser for TOML");
+        reads(m, "docker-langserver", PROBE, "a parser for the Dockerfile; builds nothing");
+        reads(m, "bash-language-server", PROBE, "a parser; ShellCheck and shfmt, the user's own, read the script and do not run it");
+        reads(m, "gopls", PROBE, "drives the user's own go list, and cgo with the user's own compiler; Go has no build scripts,"
+                + " and the flags a file gives cgo are held to an allowlist by the toolchain");
+        reads(m, "intelephense", PROBE, "a static analyser; includes nothing from the project");
+        reads(m, "pyright-langserver", PROBE + "; scripts/probes/pyright-trust on macOS", "runs the user's own interpreter on a script"
+                + " of its own, with the working directory taken off the import path; a configuration file names a venv to read,"
+                + " not an interpreter to run, and this client never names one");
         return java.util.Collections.unmodifiableMap(m);
     }
 
     private static void runs(Map<String, Entry> m, String binary, String why) {
-        m.put(binary, new Entry(Reach.RUNS, why));
+        m.put(binary, new Entry(Reach.RUNS, Known.READ, "", why));
+    }
+
+    private static void runs(Map<String, Entry> m, String binary, String measuredBy, String why) {
+        m.put(binary, new Entry(Reach.RUNS, Known.MEASURED, measuredBy, why));
     }
 
     private static void held(Map<String, Entry> m, String binary, String why) {
-        m.put(binary, new Entry(Reach.HELD, why));
+        m.put(binary, new Entry(Reach.HELD, Known.BELIEVED, "", why));
     }
 
-    private static void reads(Map<String, Entry> m, String binary, String why) {
-        m.put(binary, new Entry(Reach.READS, why));
+    /** There is no way to say this of a server without saying where it was measured. */
+    private static void reads(Map<String, Entry> m, String binary, String measuredBy, String why) {
+        m.put(binary, new Entry(Reach.READS, Known.MEASURED, measuredBy, why));
     }
 
     /** The name a command is known by: its file name, whether it was written bare or resolved to a path. */

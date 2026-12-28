@@ -7,6 +7,13 @@ name: Update gauntlet
 # included (xvfb gives the What's New hook a display). Informational:
 # a red run here never blocks a release — it names a broken update path
 # within minutes of the tag instead of at the next hand gauntlet.
+#
+# Two ways in, since 3.24.3. `gauntlet` asks the platform's command line,
+# on Linux. `window` installs the older release with its own installer, on
+# each system, and has it update as a person does: Plugins, Update, the
+# licence, Restart Now (the journey `updated`). Both also start from v2.35.0,
+# the oldest release that can still update itself: 2.35.0 moved the platform,
+# which only an installer brings, so 2.34.5 is offered nothing it can take.
 on:
   workflow_run:
     workflows: ["Release"]
@@ -24,40 +31,112 @@ permissions:
   contents: read
 
 jobs:
-  gauntlet:
+  from:
     if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tags: ${{ steps.from.outputs.tags }}
+    steps:
+      - name: Pick the from-tags (the previous release, and the oldest that can update)
+        id: from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ github.event.inputs.from_tag }}
+        run: |
+          set -eu
+          if [ -n "$ASKED" ]; then
+            [[ "$ASKED" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$ASKED' is not a release tag"; exit 1; }
+            TAGS="[\"$ASKED\"]"
+          else
+            FROM=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 2 --json tagName -q '.[1].tagName')
+            TAGS="[\"$FROM\",\"v2.35.0\"]"
+          fi
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+          echo "gauntlet: $TAGS -> latest"
+
+  gauntlet:
+    name: gauntlet (from ${{ matrix.from }})
+    needs: from
+    runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.from.outputs.tags) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: 25
-      - name: Pick the from-tag (the previous release)
-        id: from
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          FROM="${{ github.event.inputs.from_tag }}"
-          if [ -z "$FROM" ]; then
-            FROM=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 2 --json tagName -q '.[1].tagName')
-          fi
-          echo "from=$FROM" >> "$GITHUB_OUTPUT"
-          echo "gauntlet: $FROM -> latest"
       - name: Run the gauntlet under xvfb
         env:
           GH_TOKEN: ${{ github.token }}
-        run: xvfb-run -a scripts/update-gauntlet.sh "${{ steps.from.outputs.from }}" "$RUNNER_TEMP/nmox-gauntlet"
+          FROM: ${{ matrix.from }}
+        run: xvfb-run -a scripts/update-gauntlet.sh "$FROM" "$RUNNER_TEMP/nmox-gauntlet"
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: update-gauntlet-logs
+          name: update-gauntlet-logs-${{ matrix.from }}
           path: |
             ${{ runner.temp }}/nmox-gauntlet/*.log
             ${{ runner.temp }}/nmox-gauntlet/ud/var/log/messages.log
           if-no-files-found: ignore
+
+  window:
+    name: window (${{ matrix.os }}, from ${{ matrix.from }})
+    needs: from
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    # macOS runners are short; Windows and Linux must pass
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        from: ${{ fromJSON(needs.from.outputs.tags) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # the journey's own; the app runs on the runtime its installer brought
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: 25
+      - name: Install Xvfb and a window manager (Linux headless display)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox
+      - name: Give the Windows desktop a real screen size
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Install the older release with its own installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ matrix.from }}
+        run: |
+          set -euo pipefail
+          APP="$(scripts/install-release.sh "$FROM" "$RUNNER_TEMP/release" | tail -1)"
+          echo "installed at $APP"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+      - name: It updates itself (Linux)
+        if: runner.os == 'Linux'
+        run: NMOX_JOURNEY_APP="$APP" NMOX_JOURNEY_OWN_RUNTIME=1 xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh updated journey-out'
+      - name: It updates itself (Windows, macOS)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: NMOX_JOURNEY_APP="$APP" NMOX_JOURNEY_OWN_RUNTIME=1 scripts/journey.sh updated journey-out
+      # an update goes into the user's own folder: one written into the bundle breaks the
+      # seal Apple's ticket vouches for (docs/engineering/signing.md). v2.35.0 has no seal.
+      - name: The app is still the one Apple saw (macOS)
+        if: runner.os == 'macOS' && matrix.from != 'v2.35.0'
+        run: codesign --verify --deep --strict "$RUNNER_TEMP/release/Applications/NMOX Studio.app"
+      - name: Upload what the journey saw
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: updated-${{ matrix.os }}-${{ matrix.from }}
+          path: journey-out/
+          if-no-files-found: warn

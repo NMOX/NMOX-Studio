@@ -46,10 +46,11 @@ final class App implements AutoCloseable {
     private final Path work;
     private final Path out;
     private final Process launcher;
-    private final Socket socket;
-    private final BufferedReader in;
-    private final BufferedWriter toApp;
-    private final long pid;
+    private final ServerSocket server;
+    private Socket socket;
+    private BufferedReader in;
+    private BufferedWriter toApp;
+    private long pid;
     private final Journal journal;
 
     /** The place a journey keeps its project in: beside the home, as a clone in ~/code would be inside it. */
@@ -75,7 +76,9 @@ final class App implements AutoCloseable {
 
         boolean windows = windows();
         Path program = appDir.resolve("bin").resolve(windows ? "nmoxstudio64.exe" : "nmoxstudio");
-        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+        // open until the end: an app that starts itself again calls on the same port
+        server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        try {
             List<String> command = command(program, work, home);
             command.addAll(List.of("-J-javaagent:" + agentJar + "=" + server.getLocalPort(),
                     // the event stream keeps its files here and not in the machine's temporary folder
@@ -94,19 +97,65 @@ final class App implements AutoCloseable {
             pb.redirectErrorStream(true).redirectOutput(out.resolve("launcher-output.txt").toFile());
             launcher = pb.start();
             try {
-                server.setSoTimeout(120_000);
-                socket = server.accept();
-                socket.setSoTimeout(120_000);
+                answers(120);
             } catch (IOException never) {
                 List<ProcessHandle> left = new ArrayList<>(launcher.descendants().toList());
                 left.add(launcher.toHandle());
                 left.forEach(ProcessHandle::destroyForcibly);
                 throw new Failed("the app did not come up: " + never.getMessage());
             }
+        } catch (IOException | RuntimeException ex) {
+            server.close();
+            throw ex;
         }
+    }
+
+    private void answers(int seconds) throws IOException {
+        server.setSoTimeout(seconds * 1000);
+        socket = server.accept();
+        socket.setSoTimeout(120_000);
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         toApp = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
         pid = Long.parseLong(ask("pid").get(0));
+    }
+
+    /**
+     * The app was told to start itself again: this waits for the next one
+     * whose window is up, and speaks to that. The launcher starts another
+     * program first, with the same arguments and so with the agent in it:
+     * the platform's updater, which puts the files in place and ends.
+     */
+    void comesBack(int seconds) throws Exception {
+        long old = pid;
+        takeCensus();
+        journal.await("the app ended, and the one after it shows its window", seconds, () -> {
+            try {
+                return ask(pid == old ? "pid" : "ready").get(0).equals("true");
+            } catch (Gone ended) {
+                socket.close();
+                try {
+                    answers(1);
+                    before.addAll(census);
+                    census = List.of();
+                    journal.note("process " + pid + " started");
+                } catch (java.net.SocketTimeoutException notYet) {
+                    // nothing runs at the moment; asked again it is still gone, and this is tried again
+                }
+                return false;
+            } catch (Failed noWindow) {
+                return false;
+            }
+        });
+    }
+
+    /** The process that was spoken to is there no more. */
+    private static final class Gone extends Failed {
+
+        private static final long serialVersionUID = 1L;
+
+        Gone(String why) {
+            super(why);
+        }
     }
 
     static boolean windows() {
@@ -152,12 +201,19 @@ final class App implements AutoCloseable {
 
     /** One request and its answer; a refusal is the journey's failure, in the agent's words. */
     List<String> ask(String... request) throws IOException {
-        toApp.write(Wire.line(List.of(request)));
-        toApp.newLine();
-        toApp.flush();
-        String line = in.readLine();
+        String line;
+        try {
+            toApp.write(Wire.line(List.of(request)));
+            toApp.newLine();
+            toApp.flush();
+            line = in.readLine();
+        } catch (java.net.SocketTimeoutException silent) {
+            throw silent;
+        } catch (java.net.SocketException ended) {
+            line = null;
+        }
         if (line == null) {
-            throw new Failed("the app went away while asked to " + String.join(" ", request));
+            throw new Gone("the app went away while asked to " + String.join(" ", request));
         }
         List<String> answer = Wire.fields(line);
         if (!answer.get(0).equals("ok")) {
@@ -166,9 +222,30 @@ final class App implements AutoCloseable {
         return answer.subList(1, answer.size());
     }
 
-    /** Every process the app has started so far, as {pid, folder, command}. */
+    /** What {@link #starts} last said, and why it could not be asked; for the census after a journey. */
+    private List<List<String>> census = List.of();
+    /** The same of the processes before this one, in an app that started itself again. */
+    private final List<List<String>> before = new ArrayList<>();
+
+    /** Every process the app was seen to start, as {pid, folder, command, who asked}. */
+    List<List<String>> census() {
+        return Stream.concat(before.stream(), census.stream()).toList();
+    }
+
+    private void takeCensus() {
+        try {
+            census = starts();
+        } catch (IOException | Gone ended) {
+            journal.note("what the app started was last heard before it ended: " + census.size() + " starts");
+        } catch (Failed refused) {
+            census = Starts.deaf(refused.getMessage());
+        }
+    }
+
+    /** Every process the app has started so far, as {pid, folder, command, the classes that asked for it}. */
     List<List<String>> starts() throws IOException {
-        return ask("starts").stream().map(Wire::fields).toList();
+        census = ask("starts").stream().map(Wire::fields).toList();
+        return census;
     }
 
     /** What runs beneath the app now, seen from outside. */
@@ -236,12 +313,15 @@ final class App implements AutoCloseable {
 
     /** Asks the app to end as File, Exit does, and says how it went. */
     boolean exits() throws IOException, InterruptedException {
+        takeCensus();
         ask("exit");
         return launcher.waitFor(60, TimeUnit.SECONDS);
     }
 
     @Override
     public void close() throws IOException {
+        takeCensus();
+        picture("last"); // what stood on the screen when a journey failed is what explains it
         // children first: once the app is gone nothing says which they were
         List<ProcessHandle> left = new ArrayList<>(children());
         ProcessHandle.of(pid).ifPresent(left::add);
@@ -256,6 +336,7 @@ final class App implements AutoCloseable {
             }
         }
         socket.close();
+        server.close();
         Path log = work.resolve("userdir/var/log/messages.log");
         if (Files.exists(log)) {
             Files.copy(log, out.resolve("messages.log"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);

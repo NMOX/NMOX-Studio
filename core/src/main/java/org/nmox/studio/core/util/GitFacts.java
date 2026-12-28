@@ -40,6 +40,44 @@ public final class GitFacts {
     }
 
     /**
+     * Nearest folder from {@code dir} upward that git would take for a
+     * repository: one with a {@code .git} ({@link #repoRoot}), or one that
+     * IS a repository's own directory, as a bare one is. For the question
+     * whose settings a git started here would go by; {@link #repoRoot} is
+     * for the working tree, which a bare repository has none of.
+     *
+     * <p>The second kind is a folder with a {@code HEAD} beside
+     * {@code objects} and {@code refs}, or beside a {@code commondir} that
+     * says where those are: git's own test. It needs no {@code .git}, so an
+     * unpacked archive can look like a folder of files and still name the
+     * programs git runs. Measured (3.24.3): {@code sui}, which drops the
+     * ceiling the IDE sets for git, ran the program such a folder above a
+     * trusted project named.
+     */
+    public static File repositoryAround(File dir) {
+        for (File d = dir; d != null; d = d.getParentFile()) {
+            File dotGit = new File(d, ".git");
+            if (dotGit.isDirectory() || dotGit.isFile() || isRepositoryItself(d)) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isRepositoryItself(File dir) {
+        if (!new File(dir, "commondir").isFile()
+                && !(new File(dir, "objects").isDirectory() && new File(dir, "refs").isDirectory())) {
+            return false;
+        }
+        try {
+            // HEAD may be a link that leads nowhere: git reads where it points, not what is there
+            return java.nio.file.Files.exists(dir.toPath().resolve("HEAD"), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        } catch (java.nio.file.InvalidPathException noFolder) {
+            return false; // \\server, above a share, is a File and no Path: the walk upward goes past it
+        }
+    }
+
+    /**
      * A git command line as the IDE issues one on its own account: the
      * status lamp, the chip's count, a ship check, the step that stages
      * before a commit (3.17.0).

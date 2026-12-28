@@ -1271,7 +1271,7 @@ public final class WorkspaceTrust {
             }
             // spelled inside a trusted folder and leading out of it: the question is about where it leads
             File about = leadsOutOfATrustedFolder(folder) ? real : folder;
-            File around = org.nmox.studio.core.util.GitFacts.repoRoot(real);
+            File around = org.nmox.studio.core.util.GitFacts.repositoryAround(real);
             if (around != null && !neverOffered(around)) {
                 Start kept = askAboutKept(around, real, about, assumed);
                 if (kept != null) {
@@ -1313,7 +1313,7 @@ public final class WorkspaceTrust {
     /** The third thing: whether a repository nobody was asked about sits above the trusted folder. */
     private static Start aroundTheTrusted(File root, Git git, String said) {
         File around = root.getParentFile() == null ? null
-                : org.nmox.studio.core.util.GitFacts.repoRoot(root.getParentFile());
+                : org.nmox.studio.core.util.GitFacts.repositoryAround(root.getParentFile());
         if (around != null && !neverOffered(around)) {
             return new Start(StartAnswer.ASK, around, Git.NOT_ASKED, "", true);
         }

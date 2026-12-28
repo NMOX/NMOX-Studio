@@ -74,18 +74,10 @@ final class FoldersAbove {
      *
      * <p>The population is what the IDE starts itself: the devices, Run,
      * Build and Test, the focused test, the language servers that run what
-     * they read. Left out, each for a reason:
-     * <ul>
-     * <li>looked for in the starting folder only. Measured: {@code
-     * Makefile}, {@code mix.exs}, {@code .formatter.exs}, {@code shard.yml},
-     * {@code bunfig.toml}, {@code php.ini}. Read: {@code composer.json},
-     * {@code webpack.config.*},
-     * {@code playwright.config.*}, {@code build.sbt},
-     * {@code rebar.config};</li>
-     * <li>found above and able to name no program:
-     * {@code .editorconfig}, {@code biome.json}, {@code rustfmt.toml},
-     * {@code Move.toml}, {@code Clarinet.toml}.</li>
-     * </ul>
+     * they read. What was considered and is NOT here, because its tool looks
+     * in the starting folder only or because it can name no program, is
+     * {@code FoldersAboveTest.LEFT_OUT}: a name wrongly left out runs a
+     * stranger's program, so each of those was measured (3.24.3).
      */
     static final Map<String, String> NAMES = names();
 
@@ -197,6 +189,10 @@ final class FoldersAbove {
                 "config.nims", "nim.cfg");
         put(m, "READ: alr looks upward for it, and its actions are commands", "alire.toml");
         put(m, "READ: spago looks upward for the workspace, which names its packages", "spago.yaml");
+        // C and C++, whose language server is the tool
+        put(m, "MEASURED: clangd takes a compiler's flags from the nearest one, and a flag can name a program to run",
+                ".clangd", "compile_flags.txt", "compile_commands.json");
+        put(m, "READ: clangd looks in the build folder of each folder above as well", "build/compile_commands.json");
         // contracts
         put(m, "MEASURED: names the solc program that is run", "foundry.toml");
         put(m, "MEASURED: scarb builds the nearest one, with the macro plugins it names", "Scarb.toml");

@@ -4,6 +4,50 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.3] - 2026-12-28
+
+**Six language servers wait for your trust, C and C++ among them.** Sixteen
+were started in any folder you opened, because they were thought to only
+read. We tried all sixteen on a project made to catch them. Ten do only
+read. Six do not.
+
+### Security
+
+- **The language servers for C and C++, Ada, Fortran, Move, Odin and V wait
+  until you trust the project.** With one of them installed, opening a file
+  in a stranger's project could start something with no question asked.
+  clangd, for C and C++, comes with Apple's developer tools, so most Macs
+  used for development have it: it runs a program that a compiler setting in
+  the project names. Odin's runs a program called `odin` it finds there, V's
+  the compiler a settings file names, Move's lets git run what the project's
+  own git settings name, and Fortran's, on Linux, loads the project's Python
+  files. Ada's starts a package manager that downloads what the project asks
+  for. They come with a notice now, as Rust's and Ruby's do, and start when
+  you answer **Trust Workspace**. We know of nobody who was harmed.
+- **A C or C++ file that belongs to no project has no completion now.** There
+  is no folder to trust, and clangd takes its settings from every folder
+  above the file. Open its folder as a project and trust it.
+- **clangd's settings files are asked about when they lie above a project you
+  trust**: `.clangd`, `compile_flags.txt` and `compile_commands.json`.
+- **A git repository's own folder above a trusted project is seen.** One with
+  no `.git` in it, as a bare repository is, was taken for an ordinary folder,
+  and a tool in the project could run what its settings name.
+- **The ten that start without asking were each tried**, on Linux and
+  Windows: JSON, HTML, CSS, YAML, TOML, Dockerfiles, shell, Go, PHP with
+  Intelephense and Python with Pyright. A server that nobody tried can no
+  longer be added to them.
+
+### Behind the scenes
+
+- The names NMOX Studio does not ask about when they lie above a project you
+  trust were tried with their own tools as well. All sixteen are rightly left
+  out.
+- The nightly journeys now check who started every process while the app was
+  used, and fail on one nobody has answered for.
+- The proof that an older release can bring itself up to date presses the
+  buttons in the Plugins window, on Windows and Linux, and on a Mac where one
+  is free, and starts from the oldest release that can still do it, 2.35.0.
+
 ## [3.24.2] - 2026-12-28
 
 **An update is checked before it is installed.** The in-app updater never
@@ -28203,6 +28247,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.2...v3.24.3
 [3.24.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.1...v3.24.2
 [3.24.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.0...v3.24.1
 [3.24.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.5...v3.24.0

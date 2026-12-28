@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -90,6 +91,34 @@ class ShipScriptsGateTest {
                 .contains("workflow_run").contains("workflows: [\"Release\"]");
         assertThat(wf).as("the What's New hook needs a display: xvfb-run in front of the ONE script")
                 .contains("xvfb-run -a scripts/update-gauntlet.sh");
+        // package B3b: the window and its restart, on each system, and the oldest release that can still update
+        assertThat(wf).as("the older release is installed by its own installer and updates itself from its window, everywhere")
+                .contains("os: [windows-latest, ubuntu-latest, macos-latest]").contains("scripts/install-release.sh \"$FROM\"");
+        assertThat(wf.split("from: \\$\\{\\{ fromJSON\\(needs\\.from\\.outputs\\.tags\\) }}", -1)).as("both jobs start from every tag").hasSize(3);
+        assertThat(wf).as("v2.35.0 moved the platform: it is the oldest an update can start from, and the user guide says so")
+                .contains("TAGS=\"[\\\"$FROM\\\",\\\"v2.35.0\\\"]\"");
+        assertThat(Files.readString(SCRIPTS.resolve("../docs/user-guide.md")).replaceAll("\\s+", " "))
+                .contains("An install older than 2.35.0 cannot update in-app at all");
+    }
+
+    @Test
+    @DisplayName("install-release.sh installs on a runner only: anywhere else it says so and touches nothing")
+    void onlyARunnerIsInstalledOn(@TempDir Path tmp) throws Exception {
+        // tried: beside a gh that fetches nothing, says that it was called, and stops the script there
+        Path tools = Files.createDirectory(tmp.resolve("tools"));
+        Path called = tmp.resolve("called");
+        Path gh = Files.writeString(tools.resolve("gh"), "#!/bin/sh\necho x > '" + called.toString().replace('\\', '/') + "'\nexit 1\n");
+        gh.toFile().setExecutable(true);
+        Path work = tmp.resolve("work");
+        ProcessBuilder pb = new ProcessBuilder("bash", SCRIPTS.resolve("install-release.sh").toString(), "v3.24.1", work.toString());
+        pb.environment().remove("GITHUB_ACTIONS");
+        pb.environment().put("PATH", tools + java.io.File.pathSeparator + System.getenv("PATH"));
+        Process p = pb.redirectErrorStream(true).start();
+        String said = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(p.waitFor()).as(said).isEqualTo(2);
+        assertThat(said).contains("it is for a runner");
+        assertThat(called).as("nothing was fetched").doesNotExist();
+        assertThat(work).doesNotExist();
     }
 
     @Test

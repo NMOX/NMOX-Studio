@@ -205,7 +205,7 @@ class WaitingIntelligenceTest {
         File project = project("mixed");
         file(project, "main.go");
         file(project, "tool.py");
-        file(project, "lib.c");
+        file(project, "config.yaml");
         assertThat(WaitingIntelligence.names(project)).isEmpty();
 
         file(project, "src/main.rs");

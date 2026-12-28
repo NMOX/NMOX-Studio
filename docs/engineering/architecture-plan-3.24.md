@@ -86,9 +86,9 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B1d | The promotion into `build-and-test` | S | B1, ten green nights | todo |
 | B2 | What Windows skips: 487 tests classed | S | | done |
 | B3 | The update path proven where it can fail, slice 1: the app refuses what the release did not sign | M | | done |
-| B3b | The update path, slice 2: the gauntlet on Windows and macOS, and from an old release | S | B3 | todo |
+| B3b | The update path, slice 2: the gauntlet on Windows and macOS, and from an old release | S | B3 | done |
 | B4 | DB Apply: the review it is owed, and tables without transactions | M | | done |
-| B5 | Trust tables say how each row is known | L | B1 (slice 1) | todo |
+| B5 | Trust tables say how each row is known | L | B1 (slice 1) | done |
 | B6 | Trust can be seen and taken back | M | | done |
 | B7 | Live lane: real counterparts on the Linux runner | M | | todo |
 | C1 | The ship scripts survive a missing runner and another machine | S | | done |
@@ -436,11 +436,18 @@ build and not something to measure.
   version, every action its commit. The dry run builds Windows too; what
   keeps it from publishing is a condition on the release job.
 
-**Slice 2, B3b.**
-- **Gauntlet.** Add the Windows installer and the macOS app, or write down
-  the measured reason one cannot be done. Add a second starting point: the
-  oldest release whose update centre still works. When the product is
-  first shown to people, that release becomes a permanent starting point.
+**Slice 2, B3b, done (2026-12-28).**
+- The gauntlet used the platform's command line, which nobody else does. A
+  second job installs the older release with its own installer, on each
+  system, and has it update from the window: Plugins, Update, the licence,
+  Restart Now (the journey `updated`). The restart is where the systems
+  differ: the launcher runs the platform's updater between the two starts,
+  because Windows cannot replace a module that is in use.
+- The oldest release that can still update is v2.35.0, and it is measured:
+  on Linux by command line, on Windows and Linux from the window, straight
+  to 3.24.1. 2.35.0 moved the platform, which only an installer brings. It is
+  a permanent starting point beside the previous release. When the product
+  is first shown to people, that release becomes a third.
 - 3.24.2 is the first release that checks. The gauntlet from it to the next
   one is the first that proves the check lets the release through, on a
   user's own way. Until then the proof is the one made for 3.24.2: a build of
@@ -522,6 +529,25 @@ look-above rows; (4) the run-time census.
 ratchet. A probe is itself mutation-proven: point it at a tool known to
 run what it reads (the record names two from the 3.23.0 review) and watch
 it say RUNS.
+
+**As built (3.24.3, 2026-12-28).** The count of harmless rows that are not
+measured was to be a ratchet; it is zero, so it is a rule. Six of the
+sixteen readers were wrong and wait for trust now
+(`scripts/probes/servers-that-read`, on Linux and Windows, with two controls
+that must say RUNS). The sixth, clangd, was found by the independent review:
+the first trap had not held the one compiler flag that names a program. The
+review also found that a bare repository above a trusted project was not
+seen, and that a commit from the git window runs a repository's hooks (ledger
+166, which no package has yet). The sixteen names left out of the look above were tried
+with their tools and were all rightly left out
+(`scripts/probes/left-out-above`). `ServerTrust.Entry` says how each server
+is known; a reader cannot be written down without naming its measurement.
+The look-above table keeps its MEASURED, READ and BELIEVED in words, because
+every row in it asks. The spawn ledger's rows got no evidence value: each is
+about this repository's own source, which its test reads, and the census is
+its measurement. It found two starts of the platform's own that no ledger
+could see: JGit looking for git, and `ldconfig` on Linux. `Starts.PLATFORM`
+names both, by their commands.
 
 ### B6. Trust can be seen and taken back
 
