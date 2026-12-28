@@ -122,6 +122,7 @@ public final class Agent {
             case "controls" -> onEdt(() -> controls(ask.get(1)));
             case "act" -> onEdt(() -> act(ask.get(1), ask.get(2), ask.get(3)));
             case "fill" -> onEdt(() -> fill(ask.get(1), ask.get(2), ask.get(3)));
+            case "choose" -> onEdt(() -> choose(ask.get(1), ask.get(2), ask.get(3)));
             case "press" -> onEdt(() -> press(ask.get(1), ask.get(2)));
             case "dismiss" -> onEdt(Agent::dismiss);
             case "enabled" -> onEdt(() -> List.of(String.valueOf(action(ask.get(1), ask.get(2)).isEnabled())));
@@ -343,6 +344,33 @@ public final class Agent {
         }
         ((JTextComponent) hits.get(0).of()).setText(text);
         return List.of();
+    }
+
+    /** Selects the one row of the list of that name whose words begin so, as a click on it does. */
+    private static List<String> choose(String scope, String name, String row) throws Exception {
+        List<Control> hits = find(scope).stream().filter(c -> c.of() instanceof javax.swing.JList<?> && c.name().equals(name)).toList();
+        if (hits.size() != 1) {
+            throw new Refused(hits.size() + " lists are named \"" + name + "\" in " + scope);
+        }
+        javax.swing.JList<?> list = (javax.swing.JList<?>) hits.get(0).of();
+        List<Integer> rows = new ArrayList<>();
+        for (int i = 0; i < list.getModel().getSize(); i++) {
+            String shown = drawn(list, i).replaceAll("<[^>]*>", " ").strip();
+            if (shown.equals(row) || shown.startsWith(row + "  ")) {
+                rows.add(i);
+            }
+        }
+        if (rows.size() != 1 || !list.isEnabled()) {
+            throw new Refused(rows.size() + " rows of " + name + " read \"" + row + "\", in a list that is " + (list.isEnabled() ? "enabled" : "disabled"));
+        }
+        list.ensureIndexIsVisible(rows.get(0));
+        list.setSelectedIndex(rows.get(0));
+        return List.of();
+    }
+
+    private static <T> String drawn(javax.swing.JList<T> list, int row) {
+        Component cell = list.getCellRenderer().getListCellRendererComponent(list, list.getModel().getElementAt(row), row, false, false);
+        return cell instanceof javax.swing.JLabel label ? String.valueOf(label.getText()) : "";
     }
 
     private static void mouse(Component on, int x, int y, int clicks) {

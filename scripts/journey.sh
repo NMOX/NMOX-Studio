@@ -1,10 +1,12 @@
 #!/bin/sh
 # journey.sh: use the ASSEMBLED app and check, from outside it, what came of it.
 #
-#   scripts/journey.sh <name|all|installs> <output-dir>
+#   scripts/journey.sh <name|all|installs|templates> <output-dir>
 #
 # "all" needs no network. "installs" fetches real tools from their registries
-# into throwaway projects first, so it is for a runner. Two more go by name:
+# into throwaway projects first, so it is for a runner. So is "templates": the
+# New Project wizard makes each of its fifteen starters, and each is installed,
+# run, tested and built. Two more go by name:
 # "mistyped" needs an INSTALLED app, which carries a TypeScript of its own
 # (NMOX_JOURNEY_APP names it, NMOX_JOURNEY_OWN_RUNTIME=1 leaves it the runtime
 # beside it), and "network-folder" needs Windows.
@@ -34,8 +36,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-NAME="${1:?usage: journey.sh <name|all|installs> <output-dir>}"
-OUT="${2:?usage: journey.sh <name|all|installs> <output-dir>}"
+NAME="${1:?usage: journey.sh <name|all|installs|templates> <output-dir>}"
+OUT="${2:?usage: journey.sh <name|all|installs|templates> <output-dir>}"
 APP_DIR="${NMOX_JOURNEY_APP:-application/target/nmoxstudio}"
 [ -d "$APP_DIR/bin" ] || { echo "journey: no app at $APP_DIR; build it first (mvn clean package -DskipTests)"; exit 2; }
 [ -n "${JAVA_HOME:-}" ] || { echo "journey: JAVA_HOME must name a JDK"; exit 2; }

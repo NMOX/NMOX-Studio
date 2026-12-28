@@ -1,0 +1,96 @@
+name: Template journeys
+
+# Makes every starter the New Project wizard offers, in the assembled app, and
+# uses it as its first minutes go: installed, run and its page fetched,
+# tested, built (scripts/journey.sh templates). Fifteen projects with their
+# real dependencies, so it is slow, and it is a workflow of its own: a release
+# of somebody's package can turn it red overnight. That is what it is for, and
+# it says nothing about the journeys that are to join build-and-test.
+#
+# The languages are the runner image's own. The image has no pytest and no
+# Elixir; a person who picks those starters has.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 4 * * *'
+  push:
+    branches: ['templates/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: template-journeys-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  templates:
+    name: templates (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 25
+          java-package: jdk+fx
+          cache: maven
+
+      # clean: an incremental package drops message keys, and a journey reads them
+      - name: Build application
+        run: mvn -B clean package -DskipTests
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '28'
+          elixir-version: '1.20'
+
+      - name: What this machine has
+        shell: bash
+        run: |
+          pip="python3 -m pip install"; [ "$RUNNER_OS" = Windows ] || pip="$pip --break-system-packages"
+          $pip pytest
+          for tool in node npm go cargo mix php composer python3 git; do
+            echo "== $tool: $(command -v "$tool" || echo none)"
+          done
+          node --version; npm --version; go version; cargo --version; mix --version; php --version; python3 --version; composer --version
+
+      - name: Install Xvfb and a window manager (Linux headless display)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox
+
+      - name: Every starter (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh templates journey-out/templates'
+
+      - name: Give the Windows desktop a real screen size
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Every starter (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: scripts/journey.sh templates journey-out/templates
+
+      # the runner's exit code already says it; this says it when there is none
+      - name: The verdict
+        if: always()
+        shell: bash
+        run: |
+          cat journey-out/templates/verdict.txt
+          grep -Eq '^Journeys run: 15, Failures: 0$' journey-out/templates/verdict.txt
+
+      - name: Upload what the journeys saw
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: templates-${{ matrix.os }}
+          path: journey-out/
+          if-no-files-found: warn
