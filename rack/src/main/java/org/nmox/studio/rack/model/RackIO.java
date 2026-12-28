@@ -257,8 +257,21 @@ public final class RackIO {
         return v instanceof String s && !s.isEmpty() ? s : null;
     }
 
-    /** Replaces the rack's contents with the patch in the JSON document. */
+    /**
+     * Replaces the rack's contents with the patch in the JSON document. A
+     * document that is not a patch throws before the rack is touched, so what
+     * was on screen stays there whole.
+     */
     public static CableReport fromJson(Rack rack, JSONObject root) {
+        JSONArray slots = root.optJSONArray(DEVICES);
+        for (int i = 0; slots != null && i < slots.length(); i++) {
+            JSONObject slot = slots.getJSONObject(i);
+            slot.getString(TYPE);
+            JSONObject state = slot.optJSONObject(STATE);
+            if (state != null) {
+                state.keySet().forEach(state::getString);
+            }
+        }
         for (RackDevice d : rack.getDevices()) {
             rack.removeDevice(d);
         }
@@ -405,7 +418,8 @@ public final class RackIO {
      * <p>What happens to the FILE depends on what it is, and nothing here
      * ever moves or rewrites it:
      * <ul>
-     *   <li>unread (too large, unreadable, not a file) — left alone:
+     *   <li>unread (too large, unreadable, not a file, or a newer NMOX
+     *       Studio's in a shape this one cannot read) — left alone:
      *       {@link PatchTooLargeException}, {@link PatchUnreadableException};</li>
      *   <li>git's unresolved merge conflict — left alone, it holds both
      *       people's work: {@link PatchConflictedException};</li>
@@ -443,6 +457,14 @@ public final class RackIO {
         try {
             return fromJson(rack, asMounted.apply(root));
         } catch (RuntimeException notAPatch) {
+            if (formatOf(root) > FORMAT) {
+                // a newer NMOX Studio's patch, in a shape this one cannot read:
+                // nothing is wrong with it, so nothing is copied and nothing
+                // may be written over it
+                emptyRack(rack);
+                throw new PatchUnreadableException("Rack patch " + file.getName()
+                        + " was saved by a newer NMOX Studio (format " + formatOf(root) + ")", notAPatch);
+            }
             // valid JSON that is not a patch (a device slot with no type, a
             // cables value of the wrong kind): the same answer as bytes that
             // are not JSON — keep a copy, leave the file, empty the rack
@@ -595,7 +617,7 @@ public final class RackIO {
      */
     private static String readCapped(File file) throws IOException {
         try {
-            return BoundedReads.read(file.toPath(), MAX_PATCH_BYTES);
+            return BoundedReads.readOwn(file.toPath(), MAX_PATCH_BYTES);
         } catch (BoundedReads.TooLarge tooLarge) {
             throw new PatchTooLargeException(BoundedReads.refusal("Rack patch",
                     tooLarge.fileName(), tooLarge.size(), tooLarge.maxBytes()), tooLarge.size());

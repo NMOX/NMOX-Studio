@@ -10,8 +10,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -133,12 +131,11 @@ class LooseFileTrustTest {
 
     @Test
     @DisplayName("a file reached through a link that leads out of the trusted project: asked about where it leads, not started on the project's yes")
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "making a link needs a privilege there")
     void throughALinkThatLeadsOut() throws Exception {
         Path project = Files.createDirectories(home.resolve("code/app"));
         Path elsewhere = Files.createDirectories(home.resolve("downloads/evil"));
         file(elsewhere, "a.py");
-        Files.createSymbolicLink(project.resolve("vendor"), elsewhere);
+        GitFixtures.link(project.resolve("vendor"), elsewhere);
         WorkspaceTrust.trust(project.toFile());
 
         assertThat(WorkspaceTrust.requestTrustForFile(project.resolve("vendor/a.py").toFile(), project.toFile())).isFalse();

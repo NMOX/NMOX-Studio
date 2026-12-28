@@ -56,6 +56,8 @@ import org.openide.util.lookup.ServiceProvider;
     "# {0} - the patch file's name",
     "RackService_patchNowConflicted={0} now has unresolved merge conflicts. The rack on screen stays, and NMOX Studio won\u2019t write the file until they are resolved in git.",
     "# {0} - the patch file's name",
+    "RackService_patchNowUnreadable={0} changed on disk and could not be read. The rack on screen stays, and NMOX Studio won\u2019t write over the file.",
+    "# {0} - the patch file's name",
     "RackService_patchReloaded={0} changed on disk, so the rack was read again.",
     "# {0} - the patch file's name; {1} - the file's format number; {2} - the format this build writes",
     "RackService_patchNewer={0} was saved by a newer NMOX Studio (format {1}; this one writes {2}). It is shown, and NMOX Studio won\u2019t write over it.",
@@ -945,6 +947,8 @@ public class RackService {
             }
             statusThatLingers(refusal instanceof RackIO.PatchConflictedException
                     ? Bundle.RackService_patchNowConflicted(patch.getName())
+                    : refusal instanceof RackIO.PatchUnreadableException
+                    ? Bundle.RackService_patchNowUnreadable(patch.getName())
                     : patchNotLoadedText(patch, refusal));
             return;
         }
@@ -961,8 +965,9 @@ public class RackService {
         } catch (RuntimeException notAPatch) {
             java.util.logging.Logger.getLogger(RackService.class.getName())
                     .warning("Rack patch changed on disk and is not a patch: " + notAPatch);
+            // the rack on screen was not touched; the file is not written over
             bindLock(patch, LockKind.UNREAD);
-            statusThatLingers(patchNotLoadedText(patch, notAPatch));
+            statusThatLingers(Bundle.RackService_patchNowUnreadable(patch.getName()));
             return;
         }
         adoptLoaded(patch, cables, outcome.stamp());

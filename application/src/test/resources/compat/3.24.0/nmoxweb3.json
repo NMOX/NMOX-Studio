@@ -1,0 +1,30 @@
+{
+  "deployments": [{
+    "address": "0xabababababababababababababababababababab",
+    "at": 1766880000000,
+    "blockNumber": 42,
+    "networkName": "Local",
+    "contractName": "Escrow",
+    "txHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+  }],
+  "imported": [{
+    "address": "0xefefefefefefefefefefefefefefefefefefefef",
+    "name": "Token",
+    "abi": "[{\"type\":\"fallback\"}]"
+  }],
+  "networks": [
+    {
+      "wsUrl": "ws://127.0.0.1:8546",
+      "secretUrl": false,
+      "chainId": 31337,
+      "name": "Local",
+      "url": "http://127.0.0.1:8545"
+    },
+    {
+      "secretUrl": true,
+      "chainId": 1,
+      "name": "Main"
+    }
+  ],
+  "version": 1
+}

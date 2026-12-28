@@ -54,7 +54,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * whether GitHub's counts are right; it can say what the script makes of
  * them.
  */
-@DisabledOnOs(OS.WINDOWS) // the scripts and the stand-in gh are POSIX shell; the workflow runs on a Linux runner
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "LAW_DOES_NOT_APPLY: the workflow runs on a Linux machine, never on Windows")
 class FunnelGateTest {
 
     private static final Path REPO = Path.of("..").toAbsolutePath().normalize();

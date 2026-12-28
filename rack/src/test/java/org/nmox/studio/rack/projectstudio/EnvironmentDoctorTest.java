@@ -3,8 +3,7 @@ package org.nmox.studio.rack.projectstudio;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
+import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,7 +55,6 @@ class EnvironmentDoctorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("Probing a real tool reports found with a version line")
     void probeFindsRealTool() {
         // git exists on every dev/CI box this project supports
@@ -76,16 +74,14 @@ class EnvironmentDoctorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("A tool that prints then holds its pipe open still returns under the leash")
     void probeHonorsTimeoutOnWedgedPipe() {
-        // The tool launches, prints a version line, then sleeps 30s holding
+        // The tool launches, prints a version line, then waits a minute holding
         // stdout open. runBounded's 4s leash must kill it and we still keep
         // the early line. The OLD hand-rolled probe drained to EOF BEFORE
-        // waitFor, so it would block the full 30s — this elapsed assertion is
+        // waitFor, so it would block the full minute — this elapsed assertion is
         // the mutation proof that the timeout is now real.
-        List<String> wedged = List.of("sh", "-c",
-                "echo NMOX-DOCTOR 9.9.9; sleep 30");
+        List<String> wedged = JavaChild.command(JavaChild.Waits.class, "NMOX-DOCTOR 9.9.9");
         long start = System.nanoTime();
         EnvironmentDoctor.Finding f =
                 EnvironmentDoctor.probeWith("sh", "wedged", "", wedged);
@@ -94,8 +90,8 @@ class EnvironmentDoctorTest {
         assertThat(f.found()).isTrue();
         assertThat(f.detail()).contains("NMOX-DOCTOR 9.9.9");
         assertThat(elapsedMs)
-                .as("the 4s leash fired instead of waiting out the 30s sleep")
-                .isLessThan(15_000);
+                .as("the 4s leash fired instead of waiting out the minute")
+                .isLessThan(30_000);
     }
 
     @Test

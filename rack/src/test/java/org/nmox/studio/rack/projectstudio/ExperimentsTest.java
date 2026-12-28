@@ -65,12 +65,11 @@ class ExperimentsTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("a .git that is a link to nothing is somebody's too: git init would make the repository where it points")
     void aLinkForARepository(@TempDir Path work) throws Exception {
         Path project = Files.createDirectory(work.resolve("project"));
         Path elsewhere = work.resolve("elsewhere");
-        Files.createSymbolicLink(project.resolve(".git"), elsewhere);
+        org.nmox.studio.rack.service.GitFixtures.link(project.resolve(".git"), elsewhere);
 
         ProjectTemplates.initGitRepo(project.toFile());
 
@@ -84,8 +83,8 @@ class ExperimentsTest {
         Path home = Files.createDirectory(work.resolve("home"));
         File exp = experimentIn(home, "cloned-into");
         org.nmox.studio.rack.service.GitFixtures.repository(exp.toPath());
-        Path program = org.nmox.studio.rack.service.GitFixtures.program(exp.toPath(), marker);
-        org.nmox.studio.rack.service.GitFixtures.git(exp.toPath(), "config", "filter.x.clean", program.toString());
+        String program = org.nmox.studio.rack.service.GitFixtures.program(exp.toPath(), marker);
+        org.nmox.studio.rack.service.GitFixtures.git(exp.toPath(), "config", "filter.x.clean", program);
         Files.writeString(exp.toPath().resolve(".gitattributes"), "* filter=x\n");
         String head = org.nmox.studio.rack.service.GitFixtures.git(exp.toPath(), "rev-parse", "HEAD");
 

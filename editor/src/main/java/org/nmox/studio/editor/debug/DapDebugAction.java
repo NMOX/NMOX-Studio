@@ -322,7 +322,7 @@ public class DapDebugAction extends BaseAction {
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("python3", "-m", "debugpy.adapter"))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
-        pb.environment().put("PATH", ToolLocator.augmentedPath());
+        org.nmox.studio.core.process.ProcessSupport.setVariable(pb.environment(), "PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process adapter = org.nmox.studio.core.process.StartedIn.start(file.getParentFile(), pb);
         // once launch() hands off, the platform's DAP client owns the
@@ -345,7 +345,7 @@ public class DapDebugAction extends BaseAction {
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("dlv", "dap", "--listen=127.0.0.1:" + port))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
-        pb.environment().put("PATH", ToolLocator.augmentedPath());
+        org.nmox.studio.core.process.ProcessSupport.setVariable(pb.environment(), "PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         Process dlv = org.nmox.studio.core.process.StartedIn.start(file.getParentFile(), pb);
@@ -404,7 +404,7 @@ public class DapDebugAction extends BaseAction {
     private static void debugNode(Map<String, Object> request, String sessionName, boolean attach)
             throws IOException, InterruptedException {
         File serverJs = org.openide.modules.InstalledFileLocator.getDefault().locate(
-                "jsdebug/js-debug/src/dapDebugServer.js", "org.nmox.studio.editor", false);
+                "jsdebug/js-debug/src/dapDebugServer.js", "org.nmox.NMOX.Studio.editor", false);
         if (serverJs == null) {
             throw new IOException("bundled js-debug adapter missing from this installation");
         }

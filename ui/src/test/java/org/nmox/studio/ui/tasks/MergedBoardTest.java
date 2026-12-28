@@ -110,17 +110,15 @@ class MergedBoardTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): a folder that takes no new file is made with a permission of macOS and Linux")
     @DisplayName("a malformed board no copy can be kept of is read-only: the file is the only copy")
     void unrescuedBoardIsReadOnly(@TempDir File dir) throws Exception {
         Path f = TasksIO.fileFor(dir).toPath();
         Files.writeString(f, "{ broken");
-        try {
-            Files.setPosixFilePermissions(dir.toPath(), java.util.Set.of(
-                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                    java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE));
-        } catch (UnsupportedOperationException noPosix) {
-            assumeTrue(false, "POSIX permissions needed");
-        }
+        Files.setPosixFilePermissions(dir.toPath(), java.util.Set.of(
+                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE));
         try {
             assumeFalse(Files.isWritable(dir.toPath()), "running as root");
             TasksIO.LoadOutcome outcome = TasksIO.load(dir);

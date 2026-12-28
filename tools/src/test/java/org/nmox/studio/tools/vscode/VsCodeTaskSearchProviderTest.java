@@ -275,25 +275,20 @@ class VsCodeTaskSearchProviderTest {
     @Test
     @DisplayName("the real spawn: a task that prints a local address announces it, joins LiveRuns, and its exit withdraws both")
     void realSpawnJoinsLiveRunsAndServings() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeFalse(
-                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),
-                "the fixture is a POSIX shell (ledger 38 keeps the tree-kill exit POSIX-only)");
-        Files.writeString(project.resolve("keepalive"), "");
-        Launch launch = new Launch(List.of("/bin/sh", "-c",
-                "echo \"  Local:   http://localhost:45699/\"; while [ -e keepalive ]; do :; done"),
+        Launch launch = new Launch(org.nmox.studio.tools.JavaChild.command(org.nmox.studio.tools.JavaChild.Does.class,
+                "  Local:   http://localhost:45699/", "wait"),
                 project.toFile(), Map.of("FROM_TASK", "1"));
         CompletableFuture<VsCodeTaskSearchProvider.Exit> exit =
                 VsCodeTaskSearchProvider.launch("serve", launch, project.toFile());
 
         assertThat(poll(() -> ServingRegistry.getDefault().snapshot().stream()
-                .anyMatch(s -> s.url().equals("http://localhost:45699/")), 5_000))
+                .anyMatch(s -> s.url().equals("http://localhost:45699/")), 20_000))
                 .as("the printed address is a serving").isTrue();
         assertThat(LiveRuns.live()).as("the toolbar ■ can see the run")
                 .anyMatch(r -> r.id().startsWith("vscode-task:")
                         && r.label().equals("serve — " + project.getFileName()));
 
         LiveRuns.stopAll();
-        Files.deleteIfExists(project.resolve("keepalive"));
         assertThat(exit.get(10, TimeUnit.SECONDS).stopped())
                 .as("a run the ■ ended says so, whatever code the process left with").isTrue();
         assertThat(poll(() -> ServingRegistry.getDefault().snapshot().stream()

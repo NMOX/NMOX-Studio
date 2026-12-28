@@ -90,7 +90,8 @@ class ReleaseNotesGateTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: the release page is made on a Linux machine")
     @DisplayName("the page carries this version's entry, and nothing of the proof or of the version before")
     void thePageCarriesItsOwnEntry(@TempDir Path tmp) throws Exception {
         Run run = notes(tmp, "9.8.7", fixture(tmp));
@@ -106,7 +107,8 @@ class ReleaseNotesGateTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: the release page is made on a Linux machine")
     @DisplayName("an entry with no Proof section stops at the next entry, and the last one at the link definitions")
     void theEntryEndsWhereItEnds(@TempDir Path tmp) throws Exception {
         Path changelog = fixture(tmp);
@@ -118,7 +120,8 @@ class ReleaseNotesGateTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: the release page is made on a Linux machine")
     @DisplayName("a link to a file in the repository works from a release page; other links are left alone")
     void linksWorkFromAReleasePage(@TempDir Path tmp) throws Exception {
         Run run = notes(tmp, "9.8.7", fixture(tmp));
@@ -136,7 +139,8 @@ class ReleaseNotesGateTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: the release page is made on a Linux machine")
     @DisplayName("a version with nothing to say is refused, and so is something that is not a version")
     void nothingToSayIsRefused(@TempDir Path tmp) throws Exception {
         Path changelog = fixture(tmp);
@@ -155,7 +159,8 @@ class ReleaseNotesGateTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: the release page is made on a Linux machine")
     @DisplayName("the real changelog's newest entry makes a page")
     void theNewestEntryMakesAPage(@TempDir Path tmp) throws Exception {
         Matcher head = Pattern.compile("(?m)^## \\[(\\d+\\.\\d+\\.\\d+)\\] - ")

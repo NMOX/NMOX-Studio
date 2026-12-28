@@ -684,7 +684,7 @@ each refusal is tested:
 | `~/.nmox/irc-logs` | IRC logs, plain text |
 | `~/.nmox/learn` | learning spaces' homes |
 
-All six per-project files reload live on external edits, save
+All seven per-project files reload live on external edits, save
 atomically, and never clobber a foreign change.
 
 That's the sink. If you found a surface this tutorial missed, that's a

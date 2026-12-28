@@ -73,6 +73,8 @@ class TerminalCommandGateTest {
     private static final Path BUILD_DMG = Path.of("..", "packaging", "macos", "build-dmg.sh");
     private static final Path LINUX_NMOX = Path.of("..", "packaging", "linux", "nmox");
     private static final Path BUILD_PACKAGES = Path.of("..", "packaging", "linux", "build-packages.sh");
+    /** The Windows installer check starts {@code nmox.cmd} for real, see {@link #workflowRunsTheShim}. */
+    private static final String UNIX_LAUNCHER = "LAW_DOES_NOT_APPLY: the launchers are the Mac's and Linux's; the installer check runs nmox.cmd";
     private static final Path ISS = Path.of("..", "packaging", "windows", "nmox-studio.iss");
     private static final Path NMOX_CMD = Path.of("..", "packaging", "windows", "nmox.cmd");
     private static final Path CASK = Path.of("..", "Casks", "nmox-studio.rb");
@@ -103,7 +105,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("macOS: through a chain of links the launcher finds its bundle, aims folders, opens files, and returns at once")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void macLauncherFollowsLinksAndBackgrounds() throws Exception {
         Bundle b = bundle();
         // a relative hop and an absolute hop - both readlink branches
@@ -130,7 +132,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("macOS: run by its real path (Finder, the Dock, open) the launcher stays in the foreground and passes arguments as given")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void macLauncherRunDirectlyStaysInForeground() throws Exception {
         Bundle b = bundle();
         Files.writeString(b.release, "go"); // the stand-in exits at once
@@ -147,7 +149,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("macOS: started by LaunchServices in /, the IDE runs from home, so its Terminal does not open in /")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void macLauncherLeavesTheRootDirectory() throws Exception {
         Bundle b = bundle();
         Files.writeString(b.release, "go");
@@ -183,7 +185,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Linux: nmox, through a link, finds bin/nmoxstudio beside itself, aims folders, opens files, and returns")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void linuxCommandFollowsLinkAndBackgrounds() throws Exception {
         Path appBin = Files.createDirectories(tmp.resolve("opt/nmox-studio/bin"));
         Path nmox = appBin.resolve("nmox");
@@ -213,7 +215,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Linux: nmox with no nmoxstudio beside it says so and fails")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void linuxCommandRefusesOutLoud() throws Exception {
         Path lonely = tmp.resolve("nmox");
         Files.copy(LINUX_NMOX, lonely);
@@ -283,7 +285,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Unix: nmox -w FILE:LINE hands the IDE a waiting request and returns only when it is done")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void waitHoldsUntilDone() throws Exception {
         Path project = project();
         Path copy = tmp.resolve("request.copy");
@@ -313,7 +315,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Unix: nmox -d LEFT RIGHT hands the IDE a comparison and returns once it is accepted")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void diffReturnsOnceAccepted() throws Exception {
         Path project = project();
         Files.writeString(project.resolve("b.js"), "y");
@@ -339,7 +341,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Unix: the IDE's refusal is printed on the terminal and exits 2")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void refusalSpeaksOnTheTerminal() throws Exception {
         Path project = project();
         Path tmpdir = Files.createDirectories(tmp.resolve("t"));
@@ -354,7 +356,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Unix: an IDE that goes away without answering ends the wait with exit 1, not a hang")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void aVanishedIdeEndsTheWait() throws Exception {
         Path project = project();
         Path tmpdir = Files.createDirectories(tmp.resolve("t"));
@@ -369,7 +371,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Unix: a name holding a newline is refused, including one that ENDS in a newline and would otherwise name a different file")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void newlineNamesAreRefused() throws Exception {
         Path project = project();
         // the review's probes: "x<newline>" beside a real "x" (command
@@ -397,7 +399,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Unix: git's /dev/null for an added or a deleted file is handed over as an empty side")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void devNullIsAnEmptySide() throws Exception {
         Path project = project();
         Path copy = tmp.resolve("request.copy");
@@ -462,7 +464,7 @@ class TerminalCommandGateTest {
 
     @ParameterizedTest(name = "Linux: nmox {0} is refused before anything starts")
     @MethodSource("refusals")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void linuxCommandRefusesAMissingPath(List<String> typed, String said) throws Exception {
         Path appBin = Files.createDirectories(tmp.resolve("opt/nmox-studio/bin"));
         Path nmox = appBin.resolve("nmox");
@@ -475,7 +477,7 @@ class TerminalCommandGateTest {
 
     @ParameterizedTest(name = "macOS: nmox {0} is refused before anything starts")
     @MethodSource("refusals")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void macLauncherRefusesAMissingPath(List<String> typed, String said) throws Exception {
         Bundle b = bundle();
         Path started = tmp.resolve("started");
@@ -488,7 +490,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Linux: an explicit --aim naming a real folder is checked, accepted and handed over as typed")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void linuxCommandAcceptsAnExplicitAim() throws Exception {
         Path appBin = Files.createDirectories(tmp.resolve("opt/nmox-studio/bin"));
         Path nmox = appBin.resolve("nmox");
@@ -530,7 +532,7 @@ class TerminalCommandGateTest {
 
     @ParameterizedTest(name = "Linux: nmox {0} opens the file at the line")
     @MethodSource("gotos")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void linuxCommandGoesToALine(List<String> typed, List<String> want) throws Exception {
         Path appBin = Files.createDirectories(tmp.resolve("opt/nmox-studio/bin"));
         Path nmox = appBin.resolve("nmox");
@@ -549,7 +551,7 @@ class TerminalCommandGateTest {
 
     @ParameterizedTest(name = "macOS: nmox {0} opens the file at the line")
     @MethodSource("gotos")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void macLauncherGoesToALine(List<String> typed, List<String> want) throws Exception {
         Bundle b = bundle();
         Files.writeString(b.release, "go");
@@ -577,7 +579,7 @@ class TerminalCommandGateTest {
      */
     @ParameterizedTest(name = "Unix: a name ending in :12 is a name first ({0})")
     @org.junit.jupiter.params.provider.ValueSource(strings = {"linux", "mac"})
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void aNameEndingInDigitsIsANameFirst(String which) throws Exception {
         Path project = project();
         Files.writeString(project.resolve("src/x:12"), "x");
@@ -636,7 +638,7 @@ class TerminalCommandGateTest {
      */
     @ParameterizedTest(name = "Unix: nmox {0} prints the usage and starts nothing")
     @org.junit.jupiter.params.provider.ValueSource(strings = {"--help", "-h"})
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void unixHelpSpeaks(String flag) throws Exception {
         Path appBin = Files.createDirectories(tmp.resolve("opt/nmox-studio/bin"));
         Path nmox = appBin.resolve("nmox");
@@ -772,7 +774,7 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Windows: git's sh reaches nmox.cmd through an extensionless nmox, installed beside it, LF only")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): git's own sh reaches nmox.cmd, and only a Mac and Linux look")
     void gitShReachesTheWindowsCommand() throws Exception {
         // git runs core.editor ("nmox -w") and a difftool through its own sh,
         // which finds a command by exact name: nmox.cmd is never "nmox" to it

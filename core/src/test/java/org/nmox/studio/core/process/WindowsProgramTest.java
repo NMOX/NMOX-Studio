@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * error=193, %1 is not a valid Win32 application" (measured 2026-12-25 on
  * GitHub's windows-latest).
  */
-@EnabledOnOs(OS.WINDOWS)
+@EnabledOnOs(value = OS.WINDOWS,
+        disabledReason = "LAW_DOES_NOT_APPLY: only Windows starts a program by a name with an ending")
 class WindowsProgramTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(60);

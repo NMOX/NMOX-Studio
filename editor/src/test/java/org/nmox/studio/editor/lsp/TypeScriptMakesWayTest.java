@@ -33,7 +33,7 @@ import org.openide.util.lookup.Lookups;
  * servers. Every case here is one the 3.18.0 review found wrong or found
  * held by no test.
  */
-@DisabledOnOs(OS.WINDOWS) // the stand-ins for the servers are shell scripts
+@DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): the stand-in is a script, and on Windows the compiler must be an .exe")
 class TypeScriptMakesWayTest {
 
     private static final String SERVER = LanguageServers.TYPESCRIPT_BINARY;

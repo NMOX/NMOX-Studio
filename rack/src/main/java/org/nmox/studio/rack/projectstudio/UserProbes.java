@@ -82,7 +82,7 @@ public final class UserProbes {
         Arrays.sort(files, Comparator.comparing(File::getName));
         for (File f : files) {
             try {
-                String json = org.nmox.studio.core.util.BoundedReads.read(f.toPath());
+                String json = org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath());
                 JSONObject o = new JSONObject(json);
                 String problem = problem(o, taken);
                 if (problem != null) {

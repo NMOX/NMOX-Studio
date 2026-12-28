@@ -354,7 +354,6 @@ class PrettierTrustTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("a trusted project opened through a link elsewhere: Prettier is started in the real folder, so what lies above THAT counts too")
     void aboveTheRealFolder() throws Exception {
         Path bundle = Files.createDirectories(home.resolve("downloads/bundle"));
@@ -362,7 +361,7 @@ class PrettierTrustTest {
         Path project = Files.createDirectories(bundle.resolve("project"));
         file(project, "package.json", "{\"prettier\":\"acme-config\"}");
         WorkspaceTrust.trust(project.toFile());
-        Path link = Files.createSymbolicLink(Files.createDirectories(home.resolve("code")).resolve("mine"), project);
+        Path link = org.nmox.studio.editor.Links.link(Files.createDirectories(home.resolve("code")).resolve("mine"), project);
 
         assertThat(saves(link)).isFalse();
         assertThat(said).singleElement().asString().contains(bundle.toString());
@@ -375,13 +374,12 @@ class PrettierTrustTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("a folder linked into a trusted project from outside it is not the project's: a save there starts nothing, though the settings above it are trusted")
     void aFolderLinkedInFromOutside() throws Exception {
         Path project = configured(home.resolve("code/mine"));
         WorkspaceTrust.trust(project.toFile());
         Path clone = Files.createDirectories(home.resolve("downloads/clone"));
-        Files.createSymbolicLink(project.resolve("linked"), clone);
+        org.nmox.studio.editor.Links.link(project.resolve("linked"), clone);
 
         assertThat(prettier().format("const a=1", project.resolve("linked/a.js").toFile())).isNull();
         assertThat(ran).isEmpty();

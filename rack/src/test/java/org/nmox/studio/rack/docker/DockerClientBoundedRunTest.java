@@ -2,8 +2,7 @@ package org.nmox.studio.rack.docker;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
+import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,22 +15,22 @@ import static org.assertj.core.api.Assertions.assertThat;
  * for the child's whole lifetime — with only four fixed pool threads,
  * four wedged calls froze every docker feature until IDE restart.
  */
-@DisabledOnOs(OS.WINDOWS) // relies on POSIX sleep/echo
 class DockerClientBoundedRunTest {
 
     @Test
     @DisplayName("A silent, never-finishing CLI is killed at the timeout, not at EOF")
     void silentHangIsBoundedByTheTimeout() {
-        DockerClient client = new DockerClient("sleep");
+        java.util.List<String> silent = JavaChild.command(JavaChild.Waits.class);
+        DockerClient client = new DockerClient(silent.get(0));
 
         long start = System.nanoTime();
-        DockerClient.Result r = client.run(1, "5"); // sleep 5, budget 1s
+        DockerClient.Result r = client.run(1, silent.subList(1, silent.size()).toArray(String[]::new)); // a minute, budget 1s
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
         assertThat(elapsedMs)
                 .as("run() returns at the timeout — the old code blocked on "
-                        + "stdout EOF for the full 5s of the child's life")
-                .isLessThan(4_000);
+                        + "stdout EOF for the full minute of the child's life")
+                .isLessThan(20_000);
         assertThat(r.ok()).isFalse();
         assertThat(r.exit()).isEqualTo(-1);
         assertThat(r.stderr()).contains("timed out after 1s");
@@ -40,9 +39,10 @@ class DockerClientBoundedRunTest {
     @Test
     @DisplayName("A normal fast command keeps the success contract: exit 0 and full stdout")
     void fastCommandContractUnchanged() {
-        DockerClient client = new DockerClient("echo");
+        java.util.List<String> says = JavaChild.command(JavaChild.Says.class, "hello world");
+        DockerClient client = new DockerClient(says.get(0));
 
-        DockerClient.Result r = client.run(10, "hello", "world");
+        DockerClient.Result r = client.run(30, says.subList(1, says.size()).toArray(String[]::new));
 
         assertThat(r.ok()).isTrue();
         assertThat(r.exit()).isZero();

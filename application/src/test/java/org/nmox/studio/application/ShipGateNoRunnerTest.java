@@ -23,7 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code insteadOf} wins over the gate's own, and ssh is a program that
  * fails, so a mistake here cannot reach GitHub.
  */
-@DisabledOnOs(OS.WINDOWS)
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "LAW_DOES_NOT_APPLY: the script is one of ours, and no Windows machine runs it")
 class ShipGateNoRunnerTest {
 
     private static final String NO_MACHINE =

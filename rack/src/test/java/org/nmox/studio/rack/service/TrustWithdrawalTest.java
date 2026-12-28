@@ -11,7 +11,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
@@ -302,7 +301,7 @@ class TrustWithdrawalTest {
     }
 
     @Test
-    @EnabledOnOs({OS.MAC, OS.LINUX})
+    @EnabledOnOs(value = {OS.MAC, OS.LINUX}, disabledReason = "COVERED_BY(TrustWithdrawalTest#outOfReachOnWindows): a drive or a share there")
     @DisplayName("a folder on a disk that is not connected is out of reach, not gone")
     void outOfReach() {
         for (String away : List.of("/Volumes/No Such Disk 7/project", "/Volumes/No Such Disk 7", "/mnt/none-7/project",
@@ -312,7 +311,7 @@ class TrustWithdrawalTest {
     }
 
     @Test
-    @DisabledOnOs({OS.MAC, OS.LINUX})
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "COVERED_BY(TrustWithdrawalTest#outOfReach): a mount elsewhere")
     @DisplayName("on Windows a drive or a share that is away is out of reach, not gone")
     void outOfReachOnWindows() {
         for (String away : List.of("Q:\\project", "\\\\no-such-server-7\\share\\project")) {

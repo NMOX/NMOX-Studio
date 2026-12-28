@@ -185,10 +185,9 @@ class MarkdownLinksTest {
 
     @Test
     @DisplayName("a link inside the project that leads out through a symlink is refused, never read")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     void symlinkOut(@TempDir Path outside) throws Exception {
         Files.writeString(outside.resolve("secret.md"), "# Secret\n");
-        Files.createSymbolicLink(root.resolve("elsewhere"), outside);
+        org.nmox.studio.editor.Links.link(root.resolve("elsewhere"), outside);
         Path readme = write("README.md", "[s](elsewhere/secret.md#secret)\n");
         java.util.List<Path> read = new java.util.ArrayList<>();
         MarkdownLinks.Report r = MarkdownLinks.check(root, List.of(readme), p -> {
@@ -206,15 +205,14 @@ class MarkdownLinksTest {
 
     @Test
     @DisplayName("the walk reads regular files only, never follows a link out, and counts what is too large")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     void theWalk(@TempDir Path outside) throws Exception {
         write("README.md", "hi\n");
         write("docs/guide.md", "hi\n");
         write("node_modules/pkg/README.md", "hi\n");
         write(".github/notes.md", "hi\n");
         Files.writeString(outside.resolve("far.md"), "x");
-        Files.createSymbolicLink(root.resolve("docs/out"), outside);
-        Files.createSymbolicLink(root.resolve("zero.md"), Path.of("/dev/zero"));
+        org.nmox.studio.editor.Links.link(root.resolve("docs/out"), outside);
+        org.nmox.studio.editor.Links.link(root.resolve("zero.md"), Path.of("/dev/zero"));
         Path big = root.resolve("BIG.md");
         try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(big.toFile(), "rw")) {
             f.setLength(CheckMarkdownLinksAction.MAX_BYTES + 1);

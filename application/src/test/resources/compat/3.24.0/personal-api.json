@@ -1,0 +1,44 @@
+{
+  "activeEnvironment": "Local",
+  "credentialsSaid": ["api_key"],
+  "history": [{
+    "headers": [{
+      "name": "Accept",
+      "value": "*/*",
+      "enabled": true
+    }],
+    "signsIn": true,
+    "method": "POST",
+    "bodyFile": "users.csv",
+    "body": "{}",
+    "params": [{
+      "name": "page",
+      "value": "2",
+      "enabled": false
+    }],
+    "url": "{{base}}/users",
+    "sendsForm": true,
+    "form": [{
+      "file": true,
+      "name": "picture",
+      "type": "image/png",
+      "value": "cat.png",
+      "enabled": false
+    }],
+    "signIn": {
+      "redirect": "http://127.0.0.1:8123/",
+      "address": "https://id.example.com/authorize",
+      "clientId": "studio",
+      "secretVariable": "client_secret",
+      "scope": "openid",
+      "browser": false
+    },
+    "name": "Create",
+    "sendsFile": true,
+    "authType": "BEARER",
+    "durationMs": 84,
+    "timestamp": 1766880000000,
+    "status": 201
+  }],
+  "version": 1
+}

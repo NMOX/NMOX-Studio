@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * with stand-ins on the PATH for {@code uname}, {@code file}, {@code xattr}
  * and {@code osascript} (which records the dialog it was asked to show).
  */
-@DisabledOnOs(OS.WINDOWS)
+@DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the launcher is the Mac's")
 class MacLauncherProcessorTest {
 
     private static final Path BUILD_DMG = Path.of("..", "packaging", "macos", "build-dmg.sh");

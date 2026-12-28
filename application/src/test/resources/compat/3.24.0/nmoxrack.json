@@ -1,0 +1,863 @@
+{
+  "cables": [
+    {
+      "toTitle": "QUORUM",
+      "toId": "44444444-0000-4000-8000-000000000003",
+      "fromTitle": "REFLEX",
+      "toType": "join",
+      "fromType": "reflex",
+      "fromPort": "changed",
+      "fromDevice": 1,
+      "toPort": "in1",
+      "fromId": "44444444-0000-4000-8000-000000000002",
+      "toDevice": 2
+    },
+    {
+      "toTitle": "IGNITION",
+      "toId": "44444444-0000-4000-8000-000000000006",
+      "fromTitle": "INSPECTOR",
+      "toType": "run",
+      "fromType": "debug",
+      "fromPort": "ok",
+      "fromDevice": 6,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000007",
+      "toDevice": 5
+    },
+    {
+      "toTitle": "INSPECTOR",
+      "toId": "44444444-0000-4000-8000-000000000007",
+      "fromTitle": "HALO",
+      "toType": "debug",
+      "fromType": "angular",
+      "fromPort": "ok",
+      "fromDevice": 7,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000008",
+      "toDevice": 6
+    },
+    {
+      "toTitle": "HALO",
+      "toId": "44444444-0000-4000-8000-000000000008",
+      "fromTitle": "PHOENIX",
+      "toType": "angular",
+      "fromType": "phoenix",
+      "fromPort": "ok",
+      "fromDevice": 8,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000009",
+      "toDevice": 7
+    },
+    {
+      "toTitle": "PHOENIX",
+      "toId": "44444444-0000-4000-8000-000000000009",
+      "fromTitle": "NEXUS",
+      "toType": "phoenix",
+      "fromType": "nextjs",
+      "fromPort": "ok",
+      "fromDevice": 9,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000010",
+      "toDevice": 8
+    },
+    {
+      "toTitle": "NEXUS",
+      "toId": "44444444-0000-4000-8000-000000000010",
+      "fromTitle": "VELOCITY",
+      "toType": "nextjs",
+      "fromType": "vite",
+      "fromPort": "ok",
+      "fromDevice": 10,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000011",
+      "toDevice": 9
+    },
+    {
+      "toTitle": "VELOCITY",
+      "toId": "44444444-0000-4000-8000-000000000011",
+      "fromTitle": "COSMOS",
+      "toType": "vite",
+      "fromType": "astro",
+      "fromPort": "ok",
+      "fromDevice": 11,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000012",
+      "toDevice": 10
+    },
+    {
+      "toTitle": "COSMOS",
+      "toId": "44444444-0000-4000-8000-000000000012",
+      "fromTitle": "KINETIC",
+      "toType": "astro",
+      "fromType": "sveltekit",
+      "fromPort": "ok",
+      "fromDevice": 12,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000013",
+      "toDevice": 11
+    },
+    {
+      "toTitle": "KINETIC",
+      "toId": "44444444-0000-4000-8000-000000000013",
+      "fromTitle": "NIMBUS",
+      "toType": "sveltekit",
+      "fromType": "nuxt",
+      "fromPort": "ok",
+      "fromDevice": 13,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000014",
+      "toDevice": 12
+    },
+    {
+      "toTitle": "NIMBUS",
+      "toId": "44444444-0000-4000-8000-000000000014",
+      "fromTitle": "ARTISAN",
+      "toType": "nuxt",
+      "fromType": "artisan",
+      "fromPort": "ok",
+      "fromDevice": 14,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000015",
+      "toDevice": 13
+    },
+    {
+      "toTitle": "ARTISAN",
+      "toId": "44444444-0000-4000-8000-000000000015",
+      "fromTitle": "NPM-9000",
+      "toType": "artisan",
+      "fromType": "npm-script",
+      "fromPort": "ok",
+      "fromDevice": 15,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000016",
+      "toDevice": 14
+    },
+    {
+      "toTitle": "NPM-9000",
+      "toId": "44444444-0000-4000-8000-000000000016",
+      "fromTitle": "CRATE",
+      "toType": "npm-script",
+      "fromType": "package-manager",
+      "fromPort": "ok",
+      "fromDevice": 16,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000017",
+      "toDevice": 15
+    },
+    {
+      "toTitle": "CRATE",
+      "toId": "44444444-0000-4000-8000-000000000017",
+      "fromTitle": "FORGE",
+      "toType": "package-manager",
+      "fromType": "build",
+      "fromPort": "ok",
+      "fromDevice": 17,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000018",
+      "toDevice": 16
+    },
+    {
+      "toTitle": "FORGE",
+      "toId": "44444444-0000-4000-8000-000000000018",
+      "fromTitle": "VERITAS",
+      "toType": "build",
+      "fromType": "test",
+      "fromPort": "ok",
+      "fromDevice": 18,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000019",
+      "toDevice": 17
+    },
+    {
+      "toTitle": "VERITAS",
+      "toId": "44444444-0000-4000-8000-000000000019",
+      "fromTitle": "SURGE",
+      "toType": "test",
+      "fromType": "dev-server",
+      "fromPort": "ok",
+      "fromDevice": 19,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000020",
+      "toDevice": 18
+    },
+    {
+      "toTitle": "SURGE",
+      "toId": "44444444-0000-4000-8000-000000000020",
+      "fromTitle": "PURITY",
+      "toType": "dev-server",
+      "fromType": "lint",
+      "fromPort": "ok",
+      "fromDevice": 20,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000021",
+      "toDevice": 19
+    },
+    {
+      "toTitle": "PURITY",
+      "toId": "44444444-0000-4000-8000-000000000021",
+      "fromTitle": "GLOSS",
+      "toType": "lint",
+      "fromType": "format",
+      "fromPort": "ok",
+      "fromDevice": 21,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000022",
+      "toDevice": 20
+    },
+    {
+      "toTitle": "GLOSS",
+      "toId": "44444444-0000-4000-8000-000000000022",
+      "fromTitle": "TIMELINE",
+      "toType": "format",
+      "fromType": "git",
+      "fromPort": "ok",
+      "fromDevice": 22,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000023",
+      "toDevice": 21
+    },
+    {
+      "toTitle": "TIMELINE",
+      "toId": "44444444-0000-4000-8000-000000000023",
+      "fromTitle": "SENTRY",
+      "toType": "git",
+      "fromType": "audit",
+      "fromPort": "ok",
+      "fromDevice": 23,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000024",
+      "toDevice": 22
+    },
+    {
+      "toTitle": "SENTRY",
+      "toId": "44444444-0000-4000-8000-000000000024",
+      "fromTitle": "LAUNCHPAD",
+      "toType": "audit",
+      "fromType": "deploy",
+      "fromPort": "ok",
+      "fromDevice": 24,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000025",
+      "toDevice": 23
+    },
+    {
+      "toTitle": "LAUNCHPAD",
+      "toId": "44444444-0000-4000-8000-000000000025",
+      "fromTitle": "PING",
+      "toType": "deploy",
+      "fromType": "http",
+      "fromPort": "ok",
+      "fromDevice": 25,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000026",
+      "toDevice": 24
+    },
+    {
+      "toTitle": "PING",
+      "toId": "44444444-0000-4000-8000-000000000026",
+      "fromTitle": "SCOPE",
+      "toType": "http",
+      "fromType": "browser",
+      "fromPort": "opened",
+      "fromDevice": 26,
+      "toPort": "send",
+      "fromId": "44444444-0000-4000-8000-000000000027",
+      "toDevice": 25
+    },
+    {
+      "toTitle": "PHOSPHOR",
+      "toId": "44444444-0000-4000-8000-000000000029",
+      "fromTitle": "REPL",
+      "toType": "terminal",
+      "fromType": "repl",
+      "fromPort": "out",
+      "fromDevice": 29,
+      "toPort": "in",
+      "fromId": "44444444-0000-4000-8000-000000000030",
+      "toDevice": 28
+    },
+    {
+      "toTitle": "REPL",
+      "toId": "44444444-0000-4000-8000-000000000030",
+      "fromTitle": "ATMOS",
+      "toType": "repl",
+      "fromType": "env",
+      "fromPort": "env",
+      "fromDevice": 30,
+      "toPort": "eval",
+      "fromId": "44444444-0000-4000-8000-000000000031",
+      "toDevice": 29
+    },
+    {
+      "toTitle": "TEMPO",
+      "toId": "44444444-0000-4000-8000-000000000032",
+      "fromTitle": "TYPEGUARD",
+      "toType": "tempo",
+      "fromType": "typecheck",
+      "fromPort": "ok",
+      "fromDevice": 32,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000033",
+      "toDevice": 31
+    },
+    {
+      "toTitle": "TYPEGUARD",
+      "toId": "44444444-0000-4000-8000-000000000033",
+      "fromTitle": "WORMHOLE",
+      "toType": "typecheck",
+      "fromType": "tunnel",
+      "fromPort": "ok",
+      "fromDevice": 33,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000034",
+      "toDevice": 32
+    },
+    {
+      "toTitle": "WORMHOLE",
+      "toId": "44444444-0000-4000-8000-000000000034",
+      "fromTitle": "GAUNTLET",
+      "toType": "tunnel",
+      "fromType": "bench",
+      "fromPort": "ok",
+      "fromDevice": 34,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000035",
+      "toDevice": 33
+    },
+    {
+      "toTitle": "HARBOR",
+      "toId": "44444444-0000-4000-8000-000000000036",
+      "fromTitle": "GAUNTLET",
+      "toType": "docker",
+      "fromType": "bench",
+      "fromPort": "ok",
+      "fromDevice": 34,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000035",
+      "toDevice": 35
+    },
+    {
+      "toTitle": "SONAR",
+      "toId": "44444444-0000-4000-8000-000000000038",
+      "fromTitle": "PREFLIGHT",
+      "toType": "sonar",
+      "fromType": "preflight",
+      "fromPort": "ok",
+      "fromDevice": 38,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000039",
+      "toDevice": 37
+    },
+    {
+      "toTitle": "PREFLIGHT",
+      "toId": "44444444-0000-4000-8000-000000000039",
+      "fromTitle": "NEPTUNE",
+      "toType": "preflight",
+      "fromType": "database",
+      "fromPort": "ok",
+      "fromDevice": 39,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000040",
+      "toDevice": 38
+    },
+    {
+      "toTitle": "NEPTUNE",
+      "toId": "44444444-0000-4000-8000-000000000040",
+      "fromTitle": "SOLDER",
+      "toType": "database",
+      "fromType": "cmd",
+      "fromPort": "ok",
+      "fromDevice": 40,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000041",
+      "toDevice": 39
+    },
+    {
+      "toTitle": "VITALS",
+      "toId": "44444444-0000-4000-8000-000000000043",
+      "fromTitle": "TAIL",
+      "toType": "vitals",
+      "fromType": "tail",
+      "fromPort": "out",
+      "fromDevice": 41,
+      "toPort": "url",
+      "fromId": "44444444-0000-4000-8000-000000000042",
+      "toDevice": 42
+    },
+    {
+      "toTitle": "VITALS",
+      "toId": "44444444-0000-4000-8000-000000000043",
+      "fromTitle": "HELM",
+      "toType": "vitals",
+      "fromType": "ssh",
+      "fromPort": "ok",
+      "fromDevice": 43,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000044",
+      "toDevice": 42
+    },
+    {
+      "toTitle": "HELM",
+      "toId": "44444444-0000-4000-8000-000000000044",
+      "fromTitle": "BEACON",
+      "toType": "ssh",
+      "fromType": "beacon",
+      "fromPort": "ok",
+      "fromDevice": 44,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000045",
+      "toDevice": 43
+    },
+    {
+      "toTitle": "BEACON",
+      "toId": "44444444-0000-4000-8000-000000000045",
+      "fromTitle": "PRISM",
+      "toType": "beacon",
+      "fromType": "bundle-size",
+      "fromPort": "ok",
+      "fromDevice": 45,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000046",
+      "toDevice": 44
+    },
+    {
+      "toTitle": "PRISM",
+      "toId": "44444444-0000-4000-8000-000000000046",
+      "fromTitle": "ANVIL",
+      "toType": "bundle-size",
+      "fromType": "anvil",
+      "fromPort": "ok",
+      "fromDevice": 46,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000047",
+      "toDevice": 45
+    },
+    {
+      "toTitle": "ANVIL",
+      "toId": "44444444-0000-4000-8000-000000000047",
+      "fromTitle": "GOVERNOR",
+      "toType": "anvil",
+      "fromType": "gas-budget",
+      "fromPort": "ok",
+      "fromDevice": 47,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000048",
+      "toDevice": 46
+    },
+    {
+      "toTitle": "GOVERNOR",
+      "toId": "44444444-0000-4000-8000-000000000048",
+      "fromTitle": "DYNAMO",
+      "toType": "gas-budget",
+      "fromType": "task-runner",
+      "fromPort": "ok",
+      "fromDevice": 48,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000049",
+      "toDevice": 47
+    },
+    {
+      "toTitle": "KVASIR",
+      "toId": "44444444-0000-4000-8000-000000000050",
+      "fromTitle": "DYNAMO",
+      "toType": "kvasir",
+      "fromType": "task-runner",
+      "fromPort": "ok",
+      "fromDevice": 48,
+      "toPort": "explain",
+      "fromId": "44444444-0000-4000-8000-000000000049",
+      "toDevice": 49
+    },
+    {
+      "toTitle": "KVASIR",
+      "toId": "44444444-0000-4000-8000-000000000050",
+      "fromTitle": "SPECTER",
+      "toType": "kvasir",
+      "fromType": "e2e",
+      "fromPort": "ok",
+      "fromDevice": 50,
+      "toPort": "explain",
+      "fromId": "44444444-0000-4000-8000-000000000051",
+      "toDevice": 49
+    },
+    {
+      "toTitle": "SPECTER",
+      "toId": "44444444-0000-4000-8000-000000000051",
+      "fromTitle": "STELLAR",
+      "toType": "e2e",
+      "fromType": "stellar",
+      "fromPort": "ok",
+      "fromDevice": 51,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000052",
+      "toDevice": 50
+    },
+    {
+      "toTitle": "STELLAR",
+      "toId": "44444444-0000-4000-8000-000000000052",
+      "fromTitle": "ANCHOR",
+      "toType": "stellar",
+      "fromType": "anchor",
+      "fromPort": "ok",
+      "fromDevice": 52,
+      "toPort": "run",
+      "fromId": "44444444-0000-4000-8000-000000000053",
+      "toDevice": 51
+    }
+  ],
+  "devices": [
+    {
+      "id": "44444444-0000-4000-8000-000000000001",
+      "state": {},
+      "type": "master"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000002",
+      "state": {
+        "filter": "1",
+        "glob": "2",
+        "armed": "false"
+      },
+      "type": "reflex"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000003",
+      "state": {"mode": "1"},
+      "type": "join"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000004",
+      "state": {"toolchain": "auto"},
+      "type": "rosetta"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000005",
+      "state": {"workspace": "root"},
+      "type": "waypoint"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000006",
+      "state": {
+        "args": "2",
+        "target": "1"
+      },
+      "type": "run"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000007",
+      "state": {"target": "1"},
+      "type": "debug"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000008",
+      "state": {
+        "schematic": "1",
+        "genName": "widget2",
+        "prod": "true"
+      },
+      "type": "angular"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000009",
+      "state": {
+        "generator": "1",
+        "genArgs": "Blog Post posts title:string2"
+      },
+      "type": "phoenix"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000010",
+      "state": {},
+      "type": "nextjs"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000011",
+      "state": {},
+      "type": "vite"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000012",
+      "state": {},
+      "type": "astro"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000013",
+      "state": {},
+      "type": "sveltekit"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000014",
+      "state": {},
+      "type": "nuxt"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000015",
+      "state": {"action": "1"},
+      "type": "artisan"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000016",
+      "state": {
+        "manager": "3",
+        "script": "\u2014"
+      },
+      "type": "npm-script"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000017",
+      "state": {"manager": "1"},
+      "type": "package-manager"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000018",
+      "state": {
+        "watch": "false",
+        "tool": "1",
+        "prod": "true"
+      },
+      "type": "build"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000019",
+      "state": {
+        "coverage": "false",
+        "covMin": "1",
+        "framework": "1"
+      },
+      "type": "test"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000020",
+      "state": {
+        "server": "1",
+        "port": "3"
+      },
+      "type": "dev-server"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000021",
+      "state": {
+        "fix": "false",
+        "linter": "4"
+      },
+      "type": "lint"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000022",
+      "state": {"write": "true"},
+      "type": "format"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000023",
+      "state": {},
+      "type": "git"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000024",
+      "state": {},
+      "type": "audit"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000025",
+      "state": {"target": "1"},
+      "type": "deploy"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000026",
+      "state": {
+        "method": "1",
+        "body": "2",
+        "url": "http://localhost:30002"
+      },
+      "type": "http"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000027",
+      "state": {
+        "url": "http://localhost:51732",
+        "target": "1"
+      },
+      "type": "browser"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000028",
+      "state": {"tap": "2"},
+      "type": "console"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000029",
+      "state": {"follow": "true"},
+      "type": "terminal"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000030",
+      "state": {
+        "engine": "CUSTOM",
+        "install": "2",
+        "command": "python32",
+        "snippets": "2"
+      },
+      "type": "repl"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000031",
+      "state": {
+        "nodeEnv": "1",
+        "ci": "false"
+      },
+      "type": "env"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000032",
+      "state": {
+        "running": "false",
+        "rate": "3"
+      },
+      "type": "tempo"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000033",
+      "state": {
+        "strict": "false",
+        "watch": "false"
+      },
+      "type": "typecheck"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000034",
+      "state": {
+        "provider": "1",
+        "port": "3"
+      },
+      "type": "tunnel"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000035",
+      "state": {
+        "duration": "1",
+        "min": "1",
+        "connections": "1",
+        "url": "http://localhost:51732"
+      },
+      "type": "bench"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000036",
+      "state": {"poll": "3"},
+      "type": "docker"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000037",
+      "state": {},
+      "type": "blackbox"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000038",
+      "state": {"poll": "3"},
+      "type": "sonar"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000039",
+      "state": {},
+      "type": "preflight"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000040",
+      "state": {
+        "dbType": "1",
+        "conn": "localhost/db_name2"
+      },
+      "type": "database"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000041",
+      "state": {"command": "2"},
+      "type": "cmd"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000042",
+      "state": {
+        "follow": "false",
+        "path": "logs/app.log2"
+      },
+      "type": "tail"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000043",
+      "state": {
+        "url": "http://localhost:51732",
+        "min": "1",
+        "gate": "1"
+      },
+      "type": "vitals"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000044",
+      "state": {
+        "host": "2",
+        "command": "2"
+      },
+      "type": "ssh"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000045",
+      "state": {
+        "url": "https://example.com2",
+        "min": "1"
+      },
+      "type": "beacon"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000046",
+      "state": {
+        "dir": "dist2",
+        "max": "1"
+      },
+      "type": "bundle-size"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000047",
+      "state": {
+        "forkUrl": "2",
+        "blockTime": "1",
+        "port": "1",
+        "chainId": "31338"
+      },
+      "type": "anvil"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000048",
+      "state": {"tolerance": "1"},
+      "type": "gas-budget"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000049",
+      "state": {
+        "runner": "1",
+        "task": "\u2014"
+      },
+      "type": "task-runner"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000050",
+      "state": {"model": "1"},
+      "type": "kvasir"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000051",
+      "state": {},
+      "type": "e2e"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000052",
+      "state": {"action": "1"},
+      "type": "stellar"
+    },
+    {
+      "id": "44444444-0000-4000-8000-000000000053",
+      "state": {"action": "1"},
+      "type": "anchor"
+    }
+  ],
+  "version": 1
+}

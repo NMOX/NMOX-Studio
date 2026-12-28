@@ -92,13 +92,8 @@ class ProcessSupportTest {
     @Timeout(25)
     @org.junit.jupiter.api.condition.DisabledOnOs(
             value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "Git Bash breaks the Windows parent-PID chain at exec "
-                    + "(the MSYS fork stub exits), so the sleep grandchild is invisible "
-                    + "to any pure-Java descendants() walk — proven on the runner: both "
-                    + "drains block their full 5s even with the tree fully born (3s "
-                    + "deadline). Native Windows process trees keep intact chains and "
-                    + "ARE swept — shouldKillSilentChildOnTimeout passes there; only "
-                    + "this MSYS-shell fixture shape cannot be built on Windows.")
+            disabledReason = "NOT_PORTED(163): Git Bash breaks the parent chain when it starts a program, "
+                    + "so the sleep here is found by no walk from Java. A program of Windows' own keeps the chain")
     void shouldKillGrandchildHoldingPipeOnTimeout() throws Exception {
         // The Linux CI failure mode: a shell that SPAWNS its command (dash;
         // any `cmd &`) dies on destroyForcibly while the grandchild keeps the

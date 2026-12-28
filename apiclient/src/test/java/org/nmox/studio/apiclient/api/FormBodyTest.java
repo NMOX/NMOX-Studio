@@ -78,9 +78,18 @@ class FormBodyTest {
         return r;
     }
 
+    /** As the product hands it over: a path with no link in it. */
+    private static Path real(Path file) {
+        try {
+            return file.toRealPath();
+        } catch (java.io.IOException gone) {
+            throw new java.io.UncheckedIOException(gone);
+        }
+    }
+
     private static Part file(String name, String value, Path onDisk) {
         Part p = new Part(name, value, true);
-        p.onDisk = onDisk;
+        p.onDisk = real(onDisk);
         p.bytes = onDisk.toFile().length();
         return p;
     }
@@ -273,11 +282,10 @@ class FormBodyTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("what is read is the file agreed to: a link put in its place is not followed, and one that has grown since is not sent")
     void theFileItself(@TempDir Path dir) throws Exception {
         Path a = Files.writeString(dir.resolve("a.txt"), "agreed");
-        Path key = Files.writeString(dir.resolve("key"), "SECRET-KEY");
+        Path key = Files.writeString(dir.resolve("key"), "SECRET"); // as long as the agreed one, so that no size gives it away
         Request r = form("/up", new Part("f", a.toString(), true));
         assertThat(FormFiles.attach(r, null, FormFiles.find(r, null).files())).isNull();
         Files.writeString(a, "agreed and more");
@@ -286,10 +294,27 @@ class FormBodyTest {
                 .doesNotContain("and more"));
         seen.clear();
         Files.delete(a);
-        Files.createSymbolicLink(a, key);
+        org.nmox.studio.apiclient.Links.link(a, key);
         assertThat(new ApiClient().send(r, Map.of()).reached()).isFalse();
         assertThat(seen).allSatisfy(got -> assertThat(new String(got.body(), java.nio.charset.StandardCharsets.UTF_8))
-                .doesNotContain("SECRET-KEY"));
+                .doesNotContain("SECRET"));
+    }
+
+    @Test
+    @DisplayName("nor is a file reached through a folder that has become a link since")
+    void theFolderItself(@TempDir Path dir) throws Exception {
+        Path folder = Files.createDirectory(dir.resolve("pics"));
+        Path a = Files.writeString(folder.resolve("a.txt"), "agreed");
+        Path keys = Files.createDirectory(dir.resolve("keys"));
+        Files.writeString(keys.resolve("a.txt"), "SECRET");
+        Request r = form("/up", new Part("f", a.toString(), true));
+        assertThat(FormFiles.attach(r, null, FormFiles.find(r, null).files())).isNull();
+        Files.delete(a);
+        Files.delete(folder);
+        org.nmox.studio.apiclient.Links.link(folder, keys);
+        assertThat(new ApiClient().send(r, Map.of()).reached()).isFalse();
+        assertThat(seen).allSatisfy(got -> assertThat(new String(got.body(), java.nio.charset.StandardCharsets.UTF_8))
+                .doesNotContain("SECRET"));
     }
 
     @Test

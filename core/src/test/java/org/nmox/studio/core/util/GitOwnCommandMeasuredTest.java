@@ -11,8 +11,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.process.ProcessSupport;
 
@@ -24,7 +22,6 @@ import org.nmox.studio.core.process.ProcessSupport;
  * A status asked ANYWHERE in the outer repository starts a status inside
  * the clone, under the clone's configuration.
  */
-@DisabledOnOs(OS.WINDOWS) // the clone's program is a shell script
 class GitOwnCommandMeasuredTest {
 
     @TempDir
@@ -43,9 +40,9 @@ class GitOwnCommandMeasuredTest {
         git(clone, "init", "-q", ".");
         git(clone, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "one");
         Path program = clone.resolve("program.sh");
-        Files.writeString(program, "#!/bin/sh\necho ran >> '" + ran + "'\n");
+        Files.writeString(program, "#!/bin/sh\necho ran >> '" + slashed(ran) + "'\n");
         assertThat(program.toFile().setExecutable(true)).isTrue();
-        git(clone, "config", "core.fsmonitor", program.toString());
+        git(clone, "config", "core.fsmonitor", slashed(program));
         git(outer, "-c", "core.fsmonitor=false", "add", "-A");
         Files.deleteIfExists(ran);
         Files.createDirectories(outer.resolve("notes"));
@@ -86,6 +83,11 @@ class GitOwnCommandMeasuredTest {
         String all = run(notes, GitFacts.own("status", "--short", "--ignore-submodules=all"));
         assertThat(moved).as("the clone is at another commit than the one recorded").contains("AM");
         assertThat(all).as("and with =all nothing says so").doesNotContain("AM");
+    }
+
+    /** With {@code /}: the {@code sh} git runs it with on Windows reads a backslash as an escape. */
+    private static String slashed(Path path) {
+        return path.toString().replace(File.separatorChar, '/');
     }
 
     private static void git(Path dir, String... args) throws Exception {

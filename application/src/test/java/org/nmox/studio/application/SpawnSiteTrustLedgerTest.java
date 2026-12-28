@@ -160,7 +160,7 @@ class SpawnSiteTrustLedgerTest {
      * in four scans, and a module added to the build was in none of them
      * until somebody remembered.
      */
-    private static java.util.List<String> modules() throws IOException {
+    static java.util.List<String> modules() throws IOException {
         java.util.List<String> modules = new java.util.ArrayList<>();
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("<module>\\s*([^<\\s]+)\\s*</module>")
                 .matcher(Files.readString(Path.of("..", "pom.xml")).replace("\r\n", "\n"));

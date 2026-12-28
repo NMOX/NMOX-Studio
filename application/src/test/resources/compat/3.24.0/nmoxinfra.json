@@ -1,0 +1,731 @@
+{
+  "wires": [
+    {
+      "from": "droplet-1",
+      "to": "load_balancer-1"
+    },
+    {
+      "from": "droplet-1",
+      "to": "domain-1"
+    },
+    {
+      "from": "droplet-1",
+      "to": "monitor_alert-1"
+    },
+    {
+      "from": "droplet-1",
+      "to": "cf_dns_record-1"
+    },
+    {
+      "from": "gpu_droplet-1",
+      "to": "load_balancer-1"
+    },
+    {
+      "from": "gpu_droplet-1",
+      "to": "domain-1"
+    },
+    {
+      "from": "gpu_droplet-1",
+      "to": "monitor_alert-1"
+    },
+    {
+      "from": "gpu_droplet-1",
+      "to": "cf_dns_record-1"
+    },
+    {
+      "from": "kubernetes-1",
+      "to": "monitor_alert-1"
+    },
+    {
+      "from": "app_platform-1",
+      "to": "domain-1"
+    },
+    {
+      "from": "app_platform-1",
+      "to": "cf_dns_record-1"
+    },
+    {
+      "from": "functions-1",
+      "to": "domain-1"
+    },
+    {
+      "from": "functions-1",
+      "to": "cf_dns_record-1"
+    },
+    {
+      "from": "gradient_ai-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "gradient_ai-1",
+      "to": "functions-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "load_balancer-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "db_postgres-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "db_mysql-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "db_mongodb-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "db_valkey-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "db_kafka-1"
+    },
+    {
+      "from": "vpc-1",
+      "to": "db_opensearch-1"
+    },
+    {
+      "from": "load_balancer-1",
+      "to": "domain-1"
+    },
+    {
+      "from": "load_balancer-1",
+      "to": "cf_dns_record-1"
+    },
+    {
+      "from": "firewall-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "firewall-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "reserved_ip-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "reserved_ip-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "volume-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "volume-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "spaces-1",
+      "to": "cdn-1"
+    },
+    {
+      "from": "container_registry-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "container_registry-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "db_postgres-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "db_postgres-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "db_postgres-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "db_postgres-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "db_mysql-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "db_mysql-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "db_mysql-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "db_mysql-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "db_mongodb-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "db_mongodb-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "db_mongodb-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "db_mongodb-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "db_valkey-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "db_valkey-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "db_valkey-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "db_valkey-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "db_kafka-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "db_kafka-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "db_kafka-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "db_kafka-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "db_opensearch-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "db_opensearch-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "db_opensearch-1",
+      "to": "kubernetes-1"
+    },
+    {
+      "from": "db_opensearch-1",
+      "to": "app_platform-1"
+    },
+    {
+      "from": "ssh_key-1",
+      "to": "droplet-1"
+    },
+    {
+      "from": "ssh_key-1",
+      "to": "gpu_droplet-1"
+    },
+    {
+      "from": "certificate-1",
+      "to": "load_balancer-1"
+    },
+    {
+      "from": "certificate-1",
+      "to": "cdn-1"
+    },
+    {
+      "from": "hz_server-1",
+      "to": "hz_lb-1"
+    },
+    {
+      "from": "hz_server-1",
+      "to": "cf_dns_record-1"
+    },
+    {
+      "from": "hz_network-1",
+      "to": "hz_server-1"
+    },
+    {
+      "from": "hz_network-1",
+      "to": "hz_lb-1"
+    },
+    {
+      "from": "hz_lb-1",
+      "to": "cf_dns_record-1"
+    },
+    {
+      "from": "hz_volume-1",
+      "to": "hz_server-1"
+    },
+    {
+      "from": "hz_firewall-1",
+      "to": "hz_server-1"
+    },
+    {
+      "from": "hz_floating_ip-1",
+      "to": "hz_server-1"
+    }
+  ],
+  "nodes": [
+    {
+      "kind": "DROPLET",
+      "ip": "192.0.2.0",
+      "x": 40,
+      "y": 60,
+      "doId": "90",
+      "id": "droplet-1",
+      "label": "my DROPLET",
+      "props": {
+        "image": "ubuntu-24-04-x64'",
+        "userData": "'",
+        "size": "s-1vcpu-1gb'",
+        "region": "nyc3'",
+        "monitoring": "true'",
+        "backups": "false'"
+      }
+    },
+    {
+      "kind": "GPU_DROPLET",
+      "ip": "192.0.2.1",
+      "x": 50,
+      "y": 70,
+      "doId": "91",
+      "id": "gpu_droplet-1",
+      "label": "my GPU_DROPLET",
+      "props": {
+        "size": "gpu-h100x1-80gb'",
+        "region": "nyc2'",
+        "image": "gpu-h100x1-base'"
+      }
+    },
+    {
+      "kind": "KUBERNETES",
+      "ip": "192.0.2.2",
+      "x": 60,
+      "y": 80,
+      "doId": "92",
+      "id": "kubernetes-1",
+      "label": "my KUBERNETES",
+      "props": {
+        "ha": "false'",
+        "nodeCount": "3'",
+        "nodeSize": "s-2vcpu-4gb'",
+        "region": "nyc3'",
+        "autoscale": "false'"
+      }
+    },
+    {
+      "kind": "APP_PLATFORM",
+      "ip": "192.0.2.3",
+      "x": 70,
+      "y": 90,
+      "doId": "93",
+      "id": "app_platform-1",
+      "label": "my APP_PLATFORM",
+      "props": {
+        "instance": "basic-xxs'",
+        "region": "nyc'",
+        "instances": "1'",
+        "repo": "owner/app'"
+      }
+    },
+    {
+      "kind": "FUNCTIONS",
+      "ip": "192.0.2.4",
+      "x": 80,
+      "y": 100,
+      "doId": "94",
+      "id": "functions-1",
+      "label": "my FUNCTIONS",
+      "props": {
+        "region": "nyc1'",
+        "namespaceLabel": "fn-namespace'"
+      }
+    },
+    {
+      "kind": "GRADIENT_AI",
+      "ip": "192.0.2.5",
+      "x": 90,
+      "y": 110,
+      "doId": "95",
+      "id": "gradient_ai-1",
+      "label": "my GRADIENT_AI",
+      "props": {
+        "region": "tor1'",
+        "agentName": "assistant'",
+        "model": "llama3.3-70b-instruct'"
+      }
+    },
+    {
+      "kind": "VPC",
+      "ip": "192.0.2.6",
+      "x": 100,
+      "y": 120,
+      "doId": "96",
+      "id": "vpc-1",
+      "label": "my VPC",
+      "props": {
+        "ipRange": "10.10.0.0/20'",
+        "region": "nyc3'"
+      }
+    },
+    {
+      "kind": "LOAD_BALANCER",
+      "ip": "192.0.2.7",
+      "x": 110,
+      "y": 130,
+      "doId": "97",
+      "id": "load_balancer-1",
+      "label": "my LOAD_BALANCER",
+      "props": {
+        "forwardingRule": "http-80'",
+        "healthPath": "/'",
+        "size": "lb-small'",
+        "region": "nyc3'"
+      }
+    },
+    {
+      "kind": "FIREWALL",
+      "ip": "192.0.2.8",
+      "x": 120,
+      "y": 140,
+      "doId": "98",
+      "id": "firewall-1",
+      "label": "my FIREWALL",
+      "props": {
+        "inbound": "22/0.0.0.0/0, 80/0.0.0.0/0, 443/0.0.0.0/0'",
+        "outbound": "all/0.0.0.0/0'"
+      }
+    },
+    {
+      "kind": "RESERVED_IP",
+      "ip": "192.0.2.9",
+      "x": 130,
+      "y": 150,
+      "doId": "99",
+      "id": "reserved_ip-1",
+      "label": "my RESERVED_IP",
+      "props": {"region": "nyc3'"}
+    },
+    {
+      "kind": "DOMAIN",
+      "ip": "192.0.2.10",
+      "x": 140,
+      "y": 160,
+      "doId": "910",
+      "id": "domain-1",
+      "label": "my DOMAIN",
+      "props": {
+        "name": "example.com'",
+        "recordType": "A'",
+        "recordName": "@'"
+      }
+    },
+    {
+      "kind": "CDN",
+      "ip": "192.0.2.11",
+      "x": 150,
+      "y": 170,
+      "doId": "911",
+      "id": "cdn-1",
+      "label": "my CDN",
+      "props": {"ttl": "3600'"}
+    },
+    {
+      "kind": "VOLUME",
+      "ip": "192.0.2.12",
+      "x": 160,
+      "y": 180,
+      "doId": "912",
+      "id": "volume-1",
+      "label": "my VOLUME",
+      "props": {
+        "region": "nyc3'",
+        "sizeGb": "100'",
+        "fs": "ext4'"
+      }
+    },
+    {
+      "kind": "SPACES",
+      "ip": "192.0.2.13",
+      "x": 170,
+      "y": 190,
+      "doId": "913",
+      "id": "spaces-1",
+      "label": "my SPACES",
+      "props": {
+        "bucket": "my-bucket'",
+        "region": "nyc3'",
+        "publicRead": "false'"
+      }
+    },
+    {
+      "kind": "CONTAINER_REGISTRY",
+      "ip": "192.0.2.14",
+      "x": 180,
+      "y": 200,
+      "doId": "914",
+      "id": "container_registry-1",
+      "label": "my CONTAINER_REGISTRY",
+      "props": {
+        "tier": "basic'",
+        "region": "nyc3'"
+      }
+    },
+    {
+      "kind": "DB_POSTGRES",
+      "ip": "192.0.2.15",
+      "x": 190,
+      "y": 210,
+      "doId": "915",
+      "id": "db_postgres-1",
+      "label": "my DB_POSTGRES",
+      "props": {
+        "nodes": "1'",
+        "size": "db-s-1vcpu-1gb'",
+        "region": "nyc3'",
+        "version": "16'"
+      }
+    },
+    {
+      "kind": "DB_MYSQL",
+      "ip": "192.0.2.16",
+      "x": 200,
+      "y": 220,
+      "doId": "916",
+      "id": "db_mysql-1",
+      "label": "my DB_MYSQL",
+      "props": {
+        "nodes": "1'",
+        "size": "db-s-1vcpu-1gb'",
+        "region": "nyc3'",
+        "version": "8'"
+      }
+    },
+    {
+      "kind": "DB_MONGODB",
+      "ip": "192.0.2.17",
+      "x": 210,
+      "y": 230,
+      "doId": "917",
+      "id": "db_mongodb-1",
+      "label": "my DB_MONGODB",
+      "props": {
+        "nodes": "1'",
+        "size": "db-s-1vcpu-1gb'",
+        "region": "nyc3'",
+        "version": "7'"
+      }
+    },
+    {
+      "kind": "DB_VALKEY",
+      "ip": "192.0.2.18",
+      "x": 220,
+      "y": 240,
+      "doId": "918",
+      "id": "db_valkey-1",
+      "label": "my DB_VALKEY",
+      "props": {
+        "nodes": "1'",
+        "size": "db-s-1vcpu-1gb'",
+        "region": "nyc3'",
+        "version": "8'"
+      }
+    },
+    {
+      "kind": "DB_KAFKA",
+      "ip": "192.0.2.19",
+      "x": 230,
+      "y": 250,
+      "doId": "919",
+      "id": "db_kafka-1",
+      "label": "my DB_KAFKA",
+      "props": {
+        "nodes": "1'",
+        "size": "db-s-1vcpu-1gb'",
+        "region": "nyc3'",
+        "version": "3.8'"
+      }
+    },
+    {
+      "kind": "DB_OPENSEARCH",
+      "ip": "192.0.2.20",
+      "x": 240,
+      "y": 260,
+      "doId": "920",
+      "id": "db_opensearch-1",
+      "label": "my DB_OPENSEARCH",
+      "props": {
+        "nodes": "1'",
+        "size": "db-s-1vcpu-1gb'",
+        "region": "nyc3'",
+        "version": "2'"
+      }
+    },
+    {
+      "kind": "SSH_KEY",
+      "ip": "192.0.2.21",
+      "x": 250,
+      "y": 270,
+      "doId": "921",
+      "id": "ssh_key-1",
+      "label": "my SSH_KEY",
+      "props": {
+        "name": "workstation'",
+        "publicKey": "ssh-ed25519 AAAA...'"
+      }
+    },
+    {
+      "kind": "CERTIFICATE",
+      "ip": "192.0.2.22",
+      "x": 260,
+      "y": 280,
+      "doId": "922",
+      "id": "certificate-1",
+      "label": "my CERTIFICATE",
+      "props": {
+        "name": "site-cert'",
+        "certType": "lets_encrypt'",
+        "dnsNames": "example.com'"
+      }
+    },
+    {
+      "kind": "MONITOR_ALERT",
+      "ip": "192.0.2.23",
+      "x": 270,
+      "y": 290,
+      "doId": "923",
+      "id": "monitor_alert-1",
+      "label": "my MONITOR_ALERT",
+      "props": {
+        "metric": "v1/insights/droplet/cpu'",
+        "threshold": "80'",
+        "email": "ops@example.com'"
+      }
+    },
+    {
+      "kind": "HZ_SERVER",
+      "ip": "192.0.2.24",
+      "x": 280,
+      "y": 300,
+      "doId": "924",
+      "id": "hz_server-1",
+      "label": "my HZ_SERVER",
+      "props": {
+        "image": "ubuntu-24.04'",
+        "location": "fsn1'",
+        "userData": "'",
+        "serverType": "cx22'"
+      }
+    },
+    {
+      "kind": "HZ_NETWORK",
+      "ip": "192.0.2.25",
+      "x": 290,
+      "y": 310,
+      "doId": "925",
+      "id": "hz_network-1",
+      "label": "my HZ_NETWORK",
+      "props": {"ipRange": "10.0.0.0/16'"}
+    },
+    {
+      "kind": "HZ_LB",
+      "ip": "192.0.2.26",
+      "x": 300,
+      "y": 320,
+      "doId": "926",
+      "id": "hz_lb-1",
+      "label": "my HZ_LB",
+      "props": {
+        "lbType": "lb11'",
+        "location": "fsn1'"
+      }
+    },
+    {
+      "kind": "HZ_VOLUME",
+      "ip": "192.0.2.27",
+      "x": 310,
+      "y": 330,
+      "doId": "927",
+      "id": "hz_volume-1",
+      "label": "my HZ_VOLUME",
+      "props": {
+        "format": "ext4'",
+        "sizeGb": "50'",
+        "location": "fsn1'"
+      }
+    },
+    {
+      "kind": "HZ_FIREWALL",
+      "ip": "192.0.2.28",
+      "x": 320,
+      "y": 340,
+      "doId": "928",
+      "id": "hz_firewall-1",
+      "label": "my HZ_FIREWALL",
+      "props": {"inbound": "22/0.0.0.0/0, 80/0.0.0.0/0, 443/0.0.0.0/0'"}
+    },
+    {
+      "kind": "HZ_FLOATING_IP",
+      "ip": "192.0.2.29",
+      "x": 330,
+      "y": 350,
+      "doId": "929",
+      "id": "hz_floating_ip-1",
+      "label": "my HZ_FLOATING_IP",
+      "props": {"homeLocation": "fsn1'"}
+    },
+    {
+      "kind": "CF_DNS_RECORD",
+      "ip": "192.0.2.30",
+      "x": 340,
+      "y": 360,
+      "doId": "930",
+      "id": "cf_dns_record-1",
+      "label": "my CF_DNS_RECORD",
+      "props": {
+        "name": "app.example.com'",
+        "zoneId": "'",
+        "proxied": "true'",
+        "recordType": "A'"
+      }
+    },
+    {
+      "kind": "CF_R2_BUCKET",
+      "ip": "192.0.2.31",
+      "x": 350,
+      "y": 370,
+      "doId": "931",
+      "id": "cf_r2_bucket-1",
+      "label": "my CF_R2_BUCKET",
+      "props": {
+        "bucket": "my-bucket'",
+        "accountId": "'"
+      }
+    }
+  ],
+  "version": 1
+}

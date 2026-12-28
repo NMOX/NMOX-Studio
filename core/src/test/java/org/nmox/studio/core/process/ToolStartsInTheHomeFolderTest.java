@@ -7,8 +7,6 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,11 +25,24 @@ import static org.assertj.core.api.Assertions.assertThat;
  * questions with no folder.
  *
  * <p>This JVM's own folder is the module's, which is never the home
- * folder, so "inherited" and "home" are told apart by where {@code pwd}
- * says it is.
+ * folder, so "inherited" and "home" are told apart by where a program
+ * started here says it is.
  */
-@DisabledOnOs(OS.WINDOWS) // pwd
 class ToolStartsInTheHomeFolderTest {
+
+    /** What is started: it says which folder it is in. Java's own, because Windows has no {@code pwd}. */
+    public static final class WhereAmI {
+
+        public static void main(String[] args) {
+            System.out.println(System.getProperty("user.dir"));
+        }
+    }
+
+    private static List<String> whereAmI() {
+        return List.of(new File(System.getProperty("java.home"), "bin/java").getPath(), "-cp",
+                new File(java.net.URI.create(WhereAmI.class.getProtectionDomain().getCodeSource().getLocation().toString())).getPath(),
+                WhereAmI.class.getName());
+    }
 
     private static String real(File dir) throws Exception {
         return dir.toPath().toRealPath().toString();
@@ -70,7 +81,7 @@ class ToolStartsInTheHomeFolderTest {
     @Test
     @DisplayName("a bounded run with no folder answers from the home folder, not from where the IDE was started")
     void aBoundedRunWithNoFolder() throws Exception {
-        ProcessSupport.BoundedResult r = ProcessSupport.runBounded(List.of("pwd"), null, Duration.ofSeconds(10));
+        ProcessSupport.BoundedResult r = ProcessSupport.runBounded(whereAmI(), null, Duration.ofSeconds(60));
 
         assertThat(r.ok()).isTrue();
         assertThat(real(new File(r.stdout().trim())))
@@ -82,7 +93,7 @@ class ToolStartsInTheHomeFolderTest {
     @Test
     @DisplayName("a bounded run with a folder runs there")
     void aBoundedRunWithAFolder(@TempDir Path tmp) throws Exception {
-        ProcessSupport.BoundedResult r = ProcessSupport.runBounded(List.of("pwd"), tmp.toFile(), Duration.ofSeconds(10));
+        ProcessSupport.BoundedResult r = ProcessSupport.runBounded(whereAmI(), tmp.toFile(), Duration.ofSeconds(60));
 
         assertThat(r.ok()).isTrue();
         assertThat(real(new File(r.stdout().trim()))).isEqualTo(real(tmp.toFile()));
@@ -91,7 +102,7 @@ class ToolStartsInTheHomeFolderTest {
     @Test
     @DisplayName("every builder starts in the home folder until its caller names another")
     void theBuilderStartsAtHome(@TempDir Path tmp) throws Exception {
-        ProcessBuilder pb = ProcessSupport.builder(List.of("pwd"));
+        ProcessBuilder pb = ProcessSupport.builder(whereAmI());
         assertThat(pb.directory()).as("never null: null is the launch folder").isNotNull();
         assertThat(real(pb.directory())).isEqualTo(real(new File(System.getProperty("user.home"))));
 

@@ -294,10 +294,11 @@ class RealJsDebugIntegrationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): js-debug starts the runtime itself, and what it does with a batch file was never looked at")
     @DisplayName("a runtime named without a path is found in the workspace's node_modules/.bin, as under VS Code")
     void bareRuntimeIsFoundInNodeModulesBin() throws Exception {
         assumeTrue(nodePresent(), "node not installed");
-        assumeTrue(!org.openide.util.BaseUtilities.isWindows(), "the stand-in runtime is a shell script");
         Path dir = workspace("bare-runtime");
         Path runtime = Files.createDirectories(dir.resolve("node_modules/.bin")).resolve("nmox-standin-runtime");
         Files.writeString(runtime, "#!/bin/sh\nNMOX_STANDIN=ran\nexport NMOX_STANDIN\nexec node \"$@\"\n", StandardCharsets.UTF_8);

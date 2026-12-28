@@ -659,7 +659,7 @@ public final class WorkspaceIO {
             return null;
         }
         // .nmoxapi.json sits beside the project and travels with a clone
-        return fromJson(org.nmox.studio.core.util.BoundedReads.read(f.toPath()));
+        return fromJson(org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath()));
     }
 
     /**
@@ -723,7 +723,7 @@ public final class WorkspaceIO {
             return false;
         }
         try {
-            JSONArray envs = new JSONObject(org.nmox.studio.core.util.BoundedReads.read(f.toPath()))
+            JSONArray envs = new JSONObject(org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath()))
                     .optJSONArray("environments");
             for (int i = 0; envs != null && i < envs.length(); i++) {
                 JSONObject env = envs.optJSONObject(i);
@@ -756,7 +756,7 @@ public final class WorkspaceIO {
         }
         String text;
         try {
-            text = org.nmox.studio.core.util.BoundedReads.read(f.toPath());
+            text = org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath());
         } catch (IOException unreadable) {
             // No .bak here, and that is deliberate: the parse failure copies
             // the bytes aside because they are about to be replaced, while a
@@ -789,10 +789,14 @@ public final class WorkspaceIO {
             }
             return new LoadOutcome(parsed, null, false, false, !newer.isEmpty());
         } catch (RuntimeException malformed) {
+            if (org.nmox.studio.core.util.NewerFile.is(text, FORMAT_VERSION)) {
+                return new LoadOutcome(null, null, false, false, true); // in a shape this one cannot read
+            }
             LOG.log(java.util.logging.Level.WARNING,
                     "Malformed {0}; keeping a .bak and starting empty ({1})",
                     new Object[]{FILENAME, malformed.getMessage()});
-            return new LoadOutcome(null, backupCorrupt(f), false);
+            File kept = backupCorrupt(f);
+            return new LoadOutcome(null, kept, kept == null); // with no copy, this is the only one
         }
     }
 

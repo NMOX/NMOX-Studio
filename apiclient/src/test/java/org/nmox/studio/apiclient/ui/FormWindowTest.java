@@ -220,7 +220,6 @@ class FormWindowTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("a link put in the file's place while the question is up: nothing goes, and the next send asks about what it leads to")
     void swappedMeanwhile() throws Exception {
         Path a = Files.writeString(project.toPath().resolve("a.png"), "PICTURE");
@@ -232,7 +231,7 @@ class FormWindowTest {
                 try {
                     if (asked.size() == 1) {
                         Files.delete(a);
-                        Files.createSymbolicLink(a, key);
+                        org.nmox.studio.apiclient.Links.link(a, key);
                     }
                 } catch (java.io.IOException ex) {
                     throw new IllegalStateException(ex);

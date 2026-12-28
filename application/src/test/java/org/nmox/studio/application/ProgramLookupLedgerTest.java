@@ -76,6 +76,24 @@ class ProgramLookupLedgerTest {
     }
 
     @Test
+    @DisplayName("the PATH of a program is set in one place, which replaces the one Windows calls Path")
+    void thePathIsSetInOnePlace() throws IOException {
+        Pattern set = Pattern.compile("(?i)\\.put(?:IfAbsent)?\\(\\s*\"path\"\\s*,\\s*ToolLocator|environment\\(\\)\\s*\\.\\s*put(?:All|IfAbsent)?\\(\\s*(?:\"path\"|env\\b)");
+        assertThat(set.matcher("pb.environment().put(\"PATH\", x)").find()).isTrue();
+        assertThat(set.matcher("pb.environment().putAll(env)").find()).isTrue();
+        List<String> found = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(Path.of(".."), 14)) {
+            for (Path p : (Iterable<Path>) files.filter(f -> f.toString().replace('\\', '/').matches("\\.\\./[a-z0-9]+/src/main/java/.*\\.java"))::iterator) {
+                Matcher m = set.matcher(Files.readString(p));
+                if (m.find()) {
+                    found.add(p.getFileName() + ": " + m.group());
+                }
+            }
+        }
+        assertThat(found).as("use ProcessSupport.setVariable: put() leaves Windows' own Path beside the new one").isEmpty();
+    }
+
+    @Test
     @DisplayName("whether a file can be started is asked of ToolLocator.isProgram, or the asker is listed with its reason")
     void everyAskerIsListed() throws IOException {
         List<String> modules = new ArrayList<>();

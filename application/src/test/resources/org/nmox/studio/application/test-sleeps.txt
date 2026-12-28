@@ -1,0 +1,31 @@
+# How many times each module's tests sleep. Read by StructureRatchetGateTest.
+#
+# A sleep is Thread.sleep, any other .sleep( and LockSupport.parkNanos.
+# <module> <sleeps>. A module that is not here may not sleep at all. The
+# numbers only fall. A test that truly has to sleep raises its module's
+# number and says why on the line, <module> <sleeps> +<more> <why>; the
+# failing test prints the line. Sorted, with a blank line between entries,
+# so that two branches can change neighbours without a conflict. A first
+# number that changes takes RECORDED_SLEEPS in the test with it.
+
+apiclient 17
+
+application 20
+
+core 17
+
+dbstudio 35
+
+editor 17
+
+infra 2
+
+project 6
+
+rack 102
+
+tools 20 +1 a program the tests start and stop, told to do nothing for a minute
+
+ui 6
+
+web3 6

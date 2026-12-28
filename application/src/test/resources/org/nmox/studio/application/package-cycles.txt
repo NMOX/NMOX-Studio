@@ -1,0 +1,27 @@
+# The packages that import each other in a circle, one circle to a line.
+# Read by StructureRatchetGateTest. A circle may lose packages and may not
+# gain one, and a new one may not appear: this list is never added to.
+
+org.nmox.studio.core.spi org.nmox.studio.core.util
+
+org.nmox.studio.dbstudio.search org.nmox.studio.dbstudio.ui
+
+org.nmox.studio.editor org.nmox.studio.editor.angular org.nmox.studio.editor.lsp
+
+org.nmox.studio.editor.design org.nmox.studio.editor.fullstack
+
+org.nmox.studio.editor.format org.nmox.studio.editor.standards
+
+org.nmox.studio.editor.javascript org.nmox.studio.editor.typescript
+
+org.nmox.studio.infra.api org.nmox.studio.infra.model
+
+org.nmox.studio.rack org.nmox.studio.rack.sharing
+
+org.nmox.studio.rack.blockstudio org.nmox.studio.rack.blockstudio.search
+
+org.nmox.studio.rack.devices org.nmox.studio.rack.docker org.nmox.studio.rack.mcp org.nmox.studio.rack.model org.nmox.studio.rack.projectstudio org.nmox.studio.rack.service org.nmox.studio.rack.ui
+
+org.nmox.studio.ui.browser org.nmox.studio.ui.browser.fx
+
+org.nmox.studio.web3.search org.nmox.studio.web3.ui

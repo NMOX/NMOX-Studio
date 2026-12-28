@@ -493,7 +493,8 @@ class ReleaseSigningLanesGateTest {
      */
     @Test
     @DisplayName("the version job refuses anything but three dotted numbers, from a tag or a dispatch")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a POSIX shell reads these scripts, and the Linux and macOS builds ask it")
     void versionIsThreeDottedNumbers() throws Exception {
         String wf = read(WORKFLOW);
         Matcher m = Pattern.compile("\\n      - id: v\\n(?:        [^\\n]*\\n)*?        run: \\|\\n((?:          [^\\n]*\\n|\\n)+)")
@@ -537,7 +538,8 @@ class ReleaseSigningLanesGateTest {
 
     @Test
     @DisplayName("every packaging shell script parses (bash -n) — the ship-scripts law, one directory over")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a POSIX shell reads these scripts, and the Linux and macOS builds ask it")
     void packagingScriptsParse() throws Exception {
         List<Path> scripts;
         try (Stream<Path> walk = Files.walk(Path.of("..", "packaging"))) {

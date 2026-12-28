@@ -54,12 +54,6 @@ class VsCodeTaskReviewTest {
 
     /* ---------------------------------------- a value in the command line */
 
-    private static void assumePosix() {
-        org.junit.jupiter.api.Assumptions.assumeFalse(
-                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),
-                "the fixture is a POSIX shell");
-    }
-
     /** Runs {@code argv} in {@code dir} and answers with what it printed. */
     private static String run(List<String> argv, Path dir) throws Exception {
         Process p = new ProcessBuilder(argv).directory(dir.toFile()).redirectErrorStream(true).start();
@@ -70,9 +64,10 @@ class VsCodeTaskReviewTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "COVERED_BY(VsCodeTaskShellTest#powerShellQuoting): the line is a POSIX shell's; Windows' two shells have their own quoting tests")
     @DisplayName("the real spawn: ${file} in a shell task's COMMAND line reaches the program as its exact name — a space, $(…) and a quote included — and nothing in the name runs")
     void fileNamesAreQuotedInTheCommandLine() throws Exception {
-        assumePosix();
         Path downloads = Files.createTempDirectory("downloads");
         Path cwd = Files.createTempDirectory("nmox-cwd");
         TaskDef show = task("{\"label\":\"show\",\"type\":\"shell\",\"command\":\"printf '[%s]' ${file}\"}");
@@ -94,9 +89,10 @@ class VsCodeTaskReviewTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "COVERED_BY(VsCodeTaskShellTest#powerShellQuoting): the line is a POSIX shell's; Windows' two shells have their own quoting tests")
     @DisplayName("an input's answer and the selection are quoted the same way; the file's own text is the file's")
     void answersAndSelectionInTheCommandLine() throws Exception {
-        assumePosix();
         Map<String, InputDef> inputs = Map.of("who", new InputDef("who", "promptString", "Who", null, false, List.of(), null));
         TaskDef greet = task("{\"label\":\"g\",\"type\":\"shell\",\"command\":\"echo ${input:who} && echo after\"}");
         Vars evil = new Vars(EditorContext.NONE, "/h", inputs, Map.of("who", "a; touch PWNED"));
@@ -230,13 +226,14 @@ class VsCodeTaskReviewTest {
     @Test
     @DisplayName("a project opened through a symlink accepts a path spelled through its real location, and still refuses outside")
     void symlinkedProject() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeFalse(
-                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),
-                "a symbolic link needs a privilege a Windows runner may not hold");
         Path real = project.toRealPath();
         Files.createDirectories(real.resolve("sub"));
         Path link = Files.createTempDirectory("nmox-link").resolve("p");
-        Files.createSymbolicLink(link, real);
+        try {
+            Files.createSymbolicLink(link, real);
+        } catch (UnsupportedOperationException | java.io.IOException noLinks) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links here: " + noLinks);
+        }
         assertThat(VsCodeTasks.inside(link.toFile(), real.resolve("sub").toString()))
                 .as("the real spelling of a folder inside").isNotNull()
                 .satisfies(f -> assertThat(f.getCanonicalFile()).isEqualTo(real.resolve("sub").toFile().getCanonicalFile()));

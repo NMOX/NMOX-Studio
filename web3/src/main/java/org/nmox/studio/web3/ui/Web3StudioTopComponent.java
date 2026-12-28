@@ -2222,12 +2222,15 @@ public final class Web3StudioTopComponent extends TopComponent {
         final File dir = workspaceDir();
         final long seq = ++reloadSeq;
         RP.post(() -> {
+            // before the read: a pull that lands during it stays somebody else's
+            org.nmox.studio.core.util.SelfWriteTracker.Stamp seen =
+                    org.nmox.studio.core.util.SelfWriteTracker.Stamp.of(new File(dir, Web3WorkspaceIO.FILENAME));
             Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
             SwingUtilities.invokeLater(() -> {
                 if (seq != reloadSeq) {
                     return; // a newer reload superseded this read
                 }
-                applyReloadedWorkspace(dir, outcome);
+                applyReloadedWorkspace(dir, outcome, seen);
             });
         });
     }
@@ -2246,7 +2249,8 @@ public final class Web3StudioTopComponent extends TopComponent {
     private boolean workspaceReadOnly;
 
     /** EDT: swaps the studio onto a freshly read workspace. */
-    private void applyReloadedWorkspace(File dir, Web3WorkspaceIO.LoadOutcome outcome) {
+    private void applyReloadedWorkspace(File dir, Web3WorkspaceIO.LoadOutcome outcome,
+            org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
         boundDir = dir;
         Network previous = selectedNetwork();
         stopWatch();
@@ -2298,7 +2302,7 @@ public final class Web3StudioTopComponent extends TopComponent {
                     String.join(", ", outcome.renamedImported())), null, false);
         }
         if (!workspaceReadOnly) {
-            selfWrites.noteSync(new File(dir, Web3WorkspaceIO.FILENAME));
+            selfWrites.noteSync(seen);
         }
         rebuildNetworksBranch();
         rebuildDeploymentsBranch();

@@ -208,7 +208,8 @@ class BoundedReadsTest {
 
     @Test
     @DisplayName("a link to /dev/zero reports size 0 and never ends: it is refused as not a regular file, not read")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: no name there leads to a device without an end")
     void aDeviceIsNotAFile(@TempDir Path dir) throws Exception {
         Path link = Files.createSymbolicLink(dir.resolve("README.md"), Path.of("/dev/zero"));
         assertThat(Files.size(link)).as("the size check alone lets it through").isZero();
@@ -224,5 +225,21 @@ class BoundedReadsTest {
         assertThatThrownBy(() -> BoundedReads.read(f, 1024)).isInstanceOf(java.nio.charset.CharacterCodingException.class);
         Files.writeString(f, "héllo ✓");
         assertThat(BoundedReads.read(f, 1024)).isEqualTo("héllo ✓");
+    }
+
+    @Test
+    @DisplayName("one of our own files is read without the byte-order mark Notepad and PowerShell put there; a file another tool reads keeps it")
+    void theMarkIsLeftOut(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve(".nmoxapi.json");
+        Files.writeString(f, "\uFEFF{\"name\": \"x\"}");
+        assertThat(BoundedReads.readOwn(f, 1024)).isEqualTo("{\"name\": \"x\"}");
+        assertThat(BoundedReads.read(f, 1024)).as("what another tool makes of the mark is for its caller to know")
+                .isEqualTo("\uFEFF{\"name\": \"x\"}");
+        Files.writeString(f, "\uFEFF");
+        assertThat(BoundedReads.readOwn(f, 1024)).isEmpty();
+        Files.writeString(f, "a\uFEFFb");
+        assertThat(BoundedReads.readOwn(f, 1024)).as("only in front").isEqualTo("a\uFEFFb");
+        Files.writeString(f, "");
+        assertThat(BoundedReads.readOwn(f, 1024)).isEmpty();
     }
 }

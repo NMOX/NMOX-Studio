@@ -1,0 +1,127 @@
+{
+  "collections": [{
+    "name": "Users",
+    "requests": [
+      {
+        "headers": [
+          {
+            "name": "Accept",
+            "value": "application/json",
+            "enabled": false
+          },
+          {
+            "name": "X-Trace",
+            "value": "{{trace}}",
+            "enabled": true
+          }
+        ],
+        "tests": [
+          {
+            "kind": "STATUS_IS",
+            "target": "of STATUS_IS"
+          },
+          {
+            "kind": "TIME_UNDER_MS",
+            "target": "of TIME_UNDER_MS"
+          },
+          {
+            "kind": "BODY_CONTAINS",
+            "target": "of BODY_CONTAINS"
+          },
+          {
+            "kind": "JSON_HAS_PATH",
+            "target": "of JSON_HAS_PATH"
+          },
+          {
+            "kind": "HEADER_PRESENT",
+            "target": "of HEADER_PRESENT"
+          }
+        ],
+        "method": "POST",
+        "keep": [
+          {
+            "name": "user_id",
+            "header": false,
+            "from": "id",
+            "enabled": false
+          },
+          {
+            "name": "next",
+            "header": true,
+            "from": "Location",
+            "enabled": true
+          }
+        ],
+        "name": "Create",
+        "id": "11111111-0000-4000-8000-000000000001",
+        "body": "{\"name\": \"Ada\"}",
+        "authType": "BEARER",
+        "params": [{
+          "name": "page",
+          "value": "2",
+          "enabled": false
+        }],
+        "url": "{{base}}/users"
+      },
+      {
+        "headers": [],
+        "sendsForm": true,
+        "tests": [],
+        "method": "GET",
+        "form": [{
+          "file": true,
+          "name": "picture",
+          "type": "image/png",
+          "value": "cat.png",
+          "enabled": false
+        }],
+        "name": "Upload",
+        "id": "11111111-0000-4000-8000-000000000002",
+        "body": "",
+        "authType": "NONE",
+        "params": [],
+        "url": "{{base}}/users"
+      },
+      {
+        "headers": [],
+        "tests": [],
+        "method": "GET",
+        "name": "Import",
+        "bodyFile": "users.csv",
+        "id": "11111111-0000-4000-8000-000000000003",
+        "sendsFile": true,
+        "body": "",
+        "authType": "BASIC",
+        "params": [],
+        "url": "{{base}}/users"
+      },
+      {
+        "headers": [],
+        "signsIn": true,
+        "tests": [],
+        "method": "GET",
+        "signIn": {
+          "redirect": "http://127.0.0.1:8123/",
+          "address": "https://id.example.com/authorize",
+          "clientId": "studio",
+          "secretVariable": "client_secret",
+          "scope": "openid",
+          "browser": false
+        },
+        "name": "Sign in",
+        "id": "11111111-0000-4000-8000-000000000004",
+        "body": "",
+        "authType": "NONE",
+        "params": [],
+        "url": "{{base}}/users"
+      }
+    ]
+  }],
+  "environments": [{
+    "variables": {"base": "http://localhost:3000"},
+    "name": "Local",
+    "id": "22222222-0000-4000-8000-000000000001",
+    "secrets": ["client_secret"]
+  }],
+  "version": 6
+}

@@ -93,16 +93,15 @@ class FormFilesTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a link is the file it leads to: pointed somewhere else after the yes, it is asked about again")
     void links() throws Exception {
         Path photo = Files.writeString(dir.toPath().resolve("photo.png"), "x");
         Path key = Files.writeString(dir.toPath().resolve("id_ed25519"), "x");
-        Path link = Files.createSymbolicLink(dir.toPath().resolve("link"), photo);
+        Path link = org.nmox.studio.apiclient.Links.link(dir.toPath().resolve("link"), photo);
         FormFiles.allow(dir, found("link"), SHOP);
         assertThat(FormFiles.unasked(dir, found("photo.png"), SHOP)).isEmpty();
         Files.delete(link);
-        Files.createSymbolicLink(link, key);
+        org.nmox.studio.apiclient.Links.link(link, key);
         List<FormFiles.One> now = FormFiles.unasked(dir, found("link"), SHOP);
         assertThat(now).hasSize(1);
         assertThat(FormFiles.question(new FormFiles.Ask(SHOP, now))).contains(key.toRealPath().toString());
@@ -184,14 +183,20 @@ class FormFilesTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
-    @DisplayName("a file that is there and may not be read is not \"not on this machine\"; a name that ends in a space is its own file")
+    @DisplayName("a file that is there and may not be read is not \"not on this machine\"")
     void whatIsThere() throws Exception {
         Path loop = dir.toPath().resolve("loop");
-        Files.createSymbolicLink(loop, loop);
+        org.nmox.studio.apiclient.Links.link(loop, loop);
         assertThat(FormFiles.find(form("loop"), dir).refusal()).contains("is not a file that can be read: loop");
         Files.writeString(dir.toPath().resolve("scan.pdf"), "x");
         assertThat(FormFiles.find(form("scan.pdf "), dir).refusal()).contains("is not on this machine");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no name there can end in a space")
+    @DisplayName("a name that ends in a space is its own file")
+    void aNameThatEndsInASpace() throws Exception {
+        Files.writeString(dir.toPath().resolve("scan.pdf"), "x");
         Path spaced = Files.writeString(dir.toPath().resolve("scan.pdf "), "y");
         assertThat(found("scan.pdf ").get(0).real()).isEqualTo(spaced.toRealPath());
     }
@@ -209,7 +214,7 @@ class FormFilesTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.EnabledOnOs(OS.WINDOWS)
+    @org.junit.jupiter.api.condition.EnabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: only Windows opens a share by a path")
     @DisplayName("on Windows a share is refused in words, however it is spelled")
     void aShareOnWindows() {
         for (String path : List.of("\\\\nmox-no-such-host\\s\\a.png", "//nmox-no-such-host/s/a.png")) {

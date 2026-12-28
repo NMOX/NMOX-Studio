@@ -154,6 +154,37 @@ class PatchPulledUnderTheIdeTest {
     }
 
     @Test
+    @DisplayName("a pulled file that is no patch to this version leaves the rack on screen whole, and is not written over")
+    void anotherShapeLeavesTheRackAlone(@TempDir Path tmp) throws Exception {
+        Path proj = Files.createDirectory(tmp.resolve("proj"));
+        Path patch = proj.resolve(RackIO.DEFAULT_FILENAME);
+        PatchNeverOverwrittenTest.JSONPatch.write(patch, "reflex");
+        RackService service = new RackService();
+        Rack rack = service.getRack();
+        java.util.List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+        SpokenRefusal.heard = said::add;
+        try {
+            rack.setProjectDir(proj.toFile());
+            service.awaitPatchIdle();
+            for (String pulled : new String[]{"{\"version\": 2, \"devices\": [\"names\"]}",
+                "{\"version\": 1, \"devices\": [{\"type\": \"lint\"}, \"names\"]}",
+                "{\"version\": 1, \"devices\": [{\"type\": \"lint\", \"state\": {\"mode\": [1]}}]}"}) {
+                Files.writeString(patch, pulled);
+                service.tickPatchLock();
+                java.awt.EventQueue.invokeAndWait(() -> { });
+                assertThat(rack.getDevices()).as("not emptied, and not half of the pulled one").singleElement()
+                        .satisfies(d -> assertThat(d.getTypeId()).isEqualTo("reflex"));
+                assertThat(said).last().asString().contains("could not be read").contains("on screen stays");
+                assertThat(service.saveRefusal(patch.toFile())).isNotNull();
+                assertThat(Files.readString(patch)).isEqualTo(pulled);
+            }
+        } finally {
+            SpokenRefusal.resetHeard();
+            rack.shutdown();
+        }
+    }
+
+    @Test
     @DisplayName("a patch from a newer NMOX Studio is shown, and never written over")
     void newerFormatIsReadOnly(@TempDir Path tmp) throws Exception {
         Path proj = Files.createDirectory(tmp.resolve("proj"));

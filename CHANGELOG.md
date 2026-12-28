@@ -4,6 +4,43 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.1] - 2026-12-28
+
+**The files beside your project are safer.** Seven files hold what you make
+in the studios, on the rack and on the Task Board. All seven now keep the
+same rules, and four ways they could be lost or refused are closed.
+
+### Fixed
+
+- **A file from a newer NMOX Studio is never written over.** It already
+  opened read-only when this version could read it. One whose shape had
+  changed was taken for a broken file: API Studio, DB Studio, the Infra
+  Designer, the rack and the Task Board started empty and could save over
+  it. They show it as a newer version's now, and leave it alone.
+- **A broken file with no copy is left alone.** A file that cannot be read is
+  copied to `.bak` first. Where no copy could be made, in a full or locked
+  folder, API Studio, DB Studio, Contract Studio and the Infra Designer could
+  still save over the only one there was. They are read-only then, and say so.
+- **A `git pull` while a window loads is not undone.** A file that a pull
+  replaced in the moment API Studio, DB Studio, Contract Studio, the Infra
+  Designer or the Task Board was reading it counted as already read, and the
+  next save wrote the old one over it. The window asks now, as it does for a
+  pull at any other moment.
+- **A file saved in Notepad opens.** Notepad and PowerShell can put an
+  invisible mark at the start of a file. A studio's file, or one of your own
+  files in `~/.nmox`, saved that way read as broken.
+- **A pulled rack file that cannot be read leaves your rack alone.** The rack
+  on screen was emptied, or left half built. It stays as it is now, and the
+  status line says the pulled file could not be read.
+- **`git submodule` works on Windows.** It failed whenever NMOX Studio
+  started it there, with `git-sh-setup: file not found`. Every tool was given
+  two search paths, Windows' `Path` and the IDE's `PATH`, and git changed one
+  while its shell read the other. A tool is given one now.
+- **API Studio sends the file you agreed to, on Windows too.** A link put in
+  the file's place after you had said yes was followed there when it led to a
+  file of exactly the same size. A folder above it that had become a link was
+  followed on every system. Neither is sent now.
+
 ## [3.24.0] - 2026-12-28
 
 **You can see which folders you trusted, and take it back.** And the window
@@ -28135,6 +28172,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.0...v3.24.1
 [3.24.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.5...v3.24.0
 [3.23.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.4...v3.23.5
 [3.23.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.3...v3.23.4

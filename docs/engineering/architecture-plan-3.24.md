@@ -84,7 +84,7 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B1b | Journey lane, slice 2: real installs, the debugger, a commit, the installed compiler | M | B1 | done |
 | B1c | Journey lane, slice 3: the fifteen templates | M | B1b | done |
 | B1d | The promotion into `build-and-test` | S | B1, ten green nights | todo |
-| B2 | What Windows skips: 469 tests classed | S | | todo |
+| B2 | What Windows skips: 487 tests classed | S | | done |
 | B3 | The update path proven where it can fail | M | | todo |
 | B4 | DB Apply: the review it is owed, and tables without transactions | M | | done |
 | B5 | Trust tables say how each row is known | L | B1 (slice 1) | todo |
@@ -94,9 +94,9 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | C2 | The slow macOS gates and the named flaky tests | M | | todo |
 | C3 | One home for footprint numbers | S | | todo |
 | C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
-| D1 | Structure ratchets | M | | todo |
+| D1 | Structure ratchets | M | | done |
 | D2 | One secret store | M | D1 | todo |
-| D3 | Workspace files: a contract kit and a corpus | M | | todo |
+| D3 | Workspace files: a contract kit and a corpus | M | | done |
 | D4 | API Studio's window, split | L | D1 | todo |
 | D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | todo |
 | D6 | Contract Studio's and DB Studio's windows | L each | D4 | todo |
@@ -368,20 +368,35 @@ hide a flake: one attempt, and a failure keeps its screenshots.
 Windows only); the trust check before a spawn removed at one site (J2
 red). Slice 1 green on Windows and Linux runners, and locally.
 
-### B2. What Windows skips: 469 tests classed
+### B2. What Windows skips: 487 tests classed
 
-**Why.** The Windows lane skips 469 tests, Linux 133, macOS 128. 115 are
-database tests skipped everywhere. 47 classes carry tests disabled on
-Windows. Some are right (a POSIX permission has no Windows meaning). Some
-are a product path nobody ported, and a skipped test reads as green.
+**Why.** Of 3.24.0's tests the Windows lane skipped 487 (469 when this was
+written; Linux 133, macOS 128). 117 of them are database tests skipped
+everywhere. Some of the rest are right (a POSIX permission has no Windows
+meaning). Some are a product path nobody ported, and a skipped test reads
+as green. Reading them found a third kind that carries no annotation:
+eleven tests, a real `npm install` among them, said "npm not installed" on
+a machine that has npm, because they looked for a file without `.cmd`.
 
-**Design.** A census test in the house style: every
-`@DisabledOnOs`/`@EnabledOnOs` use carries a reason from a closed set
-(`LAW_DOES_NOT_APPLY`, `NOT_PORTED` with a ledger number,
-`NEEDS_TOOL_ABSENT_ON_RUNNER`). The count of `NOT_PORTED` may only fall.
-Then port the cheap ones; ledger the rest under one number.
+**Design.** A census test in the house style
+(`LeftOutOnWindowsLedgerTest`): every `@DisabledOnOs`/`@EnabledOnOs` use
+says why in its own `disabledReason`, which begins with a word of a closed
+set: `LAW_DOES_NOT_APPLY`, `NEEDS_TOOL_ABSENT_ON_RUNNER`,
+`COVERED_BY(Test#method)`, whose test must exist, be a test and run there (that it holds
+the same law is for a reader), or
+`NOT_PORTED(163)`, the ledger item that names them by product path. The
+last are counted, in tests and not in annotations, and the count may only
+fall. An assumption or a bare early return that asks which system it is,
+is refused, and so is a test that looks for a tool on the PATH by itself,
+one that takes a permission away and gives up where it cannot, and one that
+asks for the system through another of JUnit's conditions.
+The cheap ones are ported: a Java child (`JavaChild`) or a batch file in
+place of `/bin/sh`.
 
-**Proof.** A new disabled test with no reason fails the census.
+**Proof.** A new disabled test with no reason fails the census, and so does
+one more `NOT_PORTED`. The ported tests pass on a Windows runner. (Done: two of the ported ones
+found that every tool was started there with both `Path` and `PATH`, which
+broke `git submodule`.)
 
 ### B3. The update path proven where it can fail
 
@@ -655,29 +670,38 @@ root pom's comment says eight copies of org.json and there are nine.
 ### D1. Structure ratchets
 
 **Why.** 33 main classes exceed 1,000 lines. `rack` has seven packages in
-one dependency cycle. Tests call `Thread.sleep` 220 times, 101 of them in
-`rack`. Two classes name other modules' classes and actions as strings
-that no compiler checks (`ExtensionDoors`, 8 names;
-`VsCodeCommandSearchProvider`, 13 ids). None of this is an emergency. All
-of it gets worse by default.
+one dependency cycle, and eleven smaller cycles stand beside it. Tests
+sleep 248 times, 102 of them in `rack` (counted again on 3.24.0, with every
+`.sleep(` and `parkNanos`). Several
+classes name other modules' classes, actions and windows as strings that
+no compiler checks (`ExtensionDoors`, 12 names;
+`VsCodeCommandSearchProvider`, 73 ids, 24 of them ours). The ids handed to
+`Actions.forID` have been held to the assembled app since 3.1.0 by
+`ActionIdsResolveTest`; window ids and the names loaded by reflection were
+not. None of this is an emergency. All of it gets worse by default.
 
-**Design.** One gate class in `application`, populations derived from the
-tree:
+**Design.** Two gate classes in `application`, populations derived from the
+tree: `StructureRatchetGateTest` reads the sources, and
+`NamesAsStringsGateTest` reads the assembled app, so it runs with the
+packaged-app gates.
 - **Class size.** A checked-in list of every main class over 1,000 lines
   with its ceiling. A listed class may not pass its ceiling; a class not
   listed may not pass 1,000. Lowering a ceiling is a one-line edit.
   Raising one is possible and visible: the line carries a reason, and the
   failure message says so. A security fix is never blocked by this gate;
   it raises the number and says why.
-- **Package cycles.** Computed from imports. The recorded cycles
-  (`structure.md` section 3) may not gain a package; no new cycle may
-  appear.
-- **`Thread.sleep` in tests.** Per-module counts that may only fall.
-- **Names as strings.** Each class name and action id in the two classes
-  above (and `LaunchFailure`, `DocsShots`) resolves in the assembled app.
-  This is a packaged-app gate.
-- **Dead code.** `rack/…/projectstudio/FileOps.java` is used only by its
-  own test: remove both.
+- **Package cycles.** Computed from imports and from names written in
+  full in the code. The recorded cycles (`package-cycles.txt`) may not
+  gain a package; no new cycle may appear.
+- **Sleeps in tests.** Per-module counts that may only fall, or be raised
+  with a reason like a class's ceiling.
+- **Names as strings.** Each class name, action id and window id that a
+  compiled class of ours keeps as a string resolves in the assembled app:
+  the two classes above, `LaunchFailure`, `DocsShots` and every other. A
+  window lookup whose id the gate cannot read is listed with where its ids
+  come from.
+- **Dead code.** `FileOps` in `rack`'s `projectstudio` package was used
+  only by its own test: both are removed.
 
 **Proof.** One mutant per ratchet: a line added to
 `ApiClientTopComponent`, an import that closes a new cycle, a new sleep, a
@@ -717,9 +741,10 @@ files are checked in and shared between people on different versions.
 Once there are users, a format is forever.
 
 **Design.**
-- **A contract kit**: one abstract test class each IO's test extends
-  (a shared base class in main code would run into the per-module copies
-  of org.json; a shared test does not). The laws: a bounded read; a
+- **A contract kit**: one test in `application`, where every module's jar
+  is on one flat class path, asked of an enum of the seven files (corrected
+  while building: an abstract class each module's test extends would need a
+  test jar, and seven chances to forget one). The laws: a bounded read; a
   corrupt file goes to `.bak` and the refusal speaks; the write is atomic
   and never clobbers; a newer version is opened read-only and never saved
   over; no secret appears in the bytes written, given a workspace with
@@ -793,7 +818,8 @@ grant with no error. The node path must first become a literal pinned by
 a test. Build this only when B5 and B6 are done.
 
 **Proof.** `dbstudio` compiles and its 959 tests pass with no `rack` on
-its classpath. The boundary table in D1's gate shows it.
+its classpath. This package adds the table of which module may name which
+sibling, as a test, and in it `dbstudio` names only `core`.
 
 ### D6. Contract Studio's and DB Studio's windows
 

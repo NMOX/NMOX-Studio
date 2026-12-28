@@ -308,6 +308,11 @@ public final class FormBody {
                 // on Windows a OneDrive file is a reparse point too, and a link needs a privilege to make
                 in = File.separatorChar == '\\' ? Files.newInputStream(real)
                         : Files.newInputStream(real, LinkOption.NOFOLLOW_LINKS);
+                // the agreed path was free of links: one that has a link in it now, in the name or above it, is another file
+                if (!real.toRealPath().equals(real)) {
+                    close();
+                    throw new IOException(Bundle.FormBody_changed(FormFiles.said(real.getFileName().toString())));
+                }
             }
             int n = in.read(b, off, (int) Math.min(len, left));
             if (n < 0 || n == left && in.read() >= 0) {

@@ -4268,6 +4268,9 @@ public final class ApiClientTopComponent extends TopComponent {
      * over it.
      */
     private Loaded readWorkspace(File dir) {
+        // before the read: a pull that lands during it stays somebody else's
+        org.nmox.studio.core.util.SelfWriteTracker.Stamp seen =
+                org.nmox.studio.core.util.SelfWriteTracker.Stamp.of(new File(dir, WorkspaceIO.FILENAME));
         WorkspaceIO.LoadOutcome outcome = WorkspaceIO.loadGuarded(dir);
         // one person's history and active environment (3.4), read on the
         // same thread as the shared file and applied on the EDT with it
@@ -4297,11 +4300,11 @@ public final class ApiClientTopComponent extends TopComponent {
                     Bundle.ApiClientTopComponent_workspaceReadOnly(WorkspaceIO.FILENAME),
                     false, null));
         }
-        return new Loaded(outcome, personal);
+        return new Loaded(outcome, personal, seen);
     }
 
     /** One disk read's result: the shared file's outcome and this person's document. */
-    private record Loaded(WorkspaceIO.LoadOutcome outcome, String personal) {
+    private record Loaded(WorkspaceIO.LoadOutcome outcome, String personal, org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
     }
 
     /** The sentence the strip keeps while the bound file must not be written. */
@@ -4366,10 +4369,11 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         workspaceReadOnly = outcome.readOnly();
         readOnlyText = workspaceReadOnly ? readOnlyText(outcome) : "";
-        // a conflicted file's stand-in is EMPTY, never the starter: the
-        // starter would claim a collection this project does not have
+        // the stand-in for a conflicted file, or a newer version's that this
+        // one cannot read, is EMPTY, never the starter: the starter would
+        // claim a collection this project does not have
         workspace = outcome.workspace() != null ? outcome.workspace()
-                : outcome.conflicted() ? new Workspace() : starterWorkspace();
+                : outcome.conflicted() || outcome.newerFormat() ? new Workspace() : starterWorkspace();
         WorkspaceIO.applyPersonal(workspace, loaded.personal());
         adoptDefaultEnvironment(workspace);
         // before anything below can show, select or send a request: a token
@@ -4390,7 +4394,7 @@ public final class ApiClientTopComponent extends TopComponent {
             homes.clear();
             emptied.clear();
             if (!workspaceReadOnly) {
-                selfWrites.noteSync(new File(dir, WorkspaceIO.FILENAME));
+                selfWrites.noteSync(loaded.seen());
             }
             refreshHistory();
             DefaultComboBoxModel<String> envs = new DefaultComboBoxModel<>();

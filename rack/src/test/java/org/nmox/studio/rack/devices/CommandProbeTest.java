@@ -7,8 +7,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
+import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,7 +18,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that still reports its failure code. (The 15s bound itself lives in
  * ProcessSupport.runBounded, pinned by core's tests.)
  */
-@DisabledOnOs(OS.WINDOWS) // relies on POSIX printf
 class CommandProbeTest {
 
     /** A folder to probe in; these three promises are about a probe that RUNS, so it is trusted. */
@@ -45,13 +43,13 @@ class CommandProbeTest {
         AtomicInteger exit = new AtomicInteger(Integer.MIN_VALUE);
         CountDownLatch done = new CountDownLatch(1);
 
-        CommandProbe.run(HERE, List.of("printf", "one\\ntwo\\n"),
+        CommandProbe.run(HERE, JavaChild.command(JavaChild.Says.class, "one", "two"),
                 lines::add, code -> {
                     exit.set(code);
                     done.countDown();
                 });
 
-        assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
         assertThat(lines).containsExactly("one", "two");
         assertThat(exit.get()).isZero();
     }
@@ -64,7 +62,7 @@ class CommandProbeTest {
         AtomicInteger exit = new AtomicInteger(Integer.MIN_VALUE);
         CountDownLatch done = new CountDownLatch(1);
 
-        CommandProbe.run(HERE, List.of("printf", "boom\\nsafe\\n"),
+        CommandProbe.run(HERE, JavaChild.command(JavaChild.Says.class, "boom", "safe"),
                 line -> {
                     delivered.add(line);
                     if ("boom".equals(line)) {
@@ -76,7 +74,7 @@ class CommandProbeTest {
                     done.countDown();
                 });
 
-        assertThat(done.await(10, TimeUnit.SECONDS))
+        assertThat(done.await(30, TimeUnit.SECONDS))
                 .as("onExit fires despite the consumer exception").isTrue();
         assertThat(delivered).as("the line after the throw still arrives")
                 .containsExactly("boom", "safe");
@@ -97,7 +95,7 @@ class CommandProbeTest {
                     done.countDown();
                 });
 
-        assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
         assertThat(exit.get()).isEqualTo(-1);
     }
 }

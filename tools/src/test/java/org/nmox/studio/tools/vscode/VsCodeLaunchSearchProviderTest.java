@@ -345,30 +345,29 @@ class VsCodeLaunchSearchProviderTest {
 
     @Test
     @DisplayName("with a preLaunchTask only a MISSING path waits for it: a folder or env file outside the project is refused before the task")
-    void onlyMissingWaitsForTheTask() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeFalse(
-                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),
-                "the outside paths are POSIX paths");
+    void onlyMissingWaitsForTheTask(@TempDir Path outside) throws Exception {
+        Path folder = Files.createDirectory(outside.toRealPath().resolve("folder"));
+        Path env = Files.writeString(outside.toRealPath().resolve("env"), "A=1\n");
         tasks("{\"tasks\":[{\"label\":\"build\",\"type\":\"shell\",\"command\":\"make\"}]}");
         VsCodeLaunch.clearCache();
         Files.writeString(project.resolve(".vscode/launch.json"), """
                 {"configurations":[
                   {"type":"node","request":"launch","name":"Built, run outside",
-                   "program":"${workspaceFolder}/dist/server.js","cwd":"/","preLaunchTask":"build"},
+                   "program":"${workspaceFolder}/dist/server.js","cwd":%s,"preLaunchTask":"build"},
                   {"type":"node","request":"launch","name":"Built, env outside",
-                   "program":"${workspaceFolder}/dist/server.js","envFile":"/etc/hosts","preLaunchTask":"build"},
+                   "program":"${workspaceFolder}/dist/server.js","envFile":%s,"preLaunchTask":"build"},
                   {"type":"node","request":"launch","name":"Built, not yet",
                    "program":"${workspaceFolder}/dist/server.js","envFile":"${workspaceFolder}/dist/.env",
                    "cwd":"${workspaceFolder}/dist","preLaunchTask":"build"}
                 ]}
-                """);
+                """.formatted(org.json.JSONObject.quote(folder.toString()), org.json.JSONObject.quote(env.toString())));
         enter("Built, run outside");
         enter("Built, env outside");
         assertThat(tasksRun).as("neither task ran").isEmpty();
         assertThat(asked).as("and nobody was asked to trust anything").isEmpty();
         assertThat(said).containsExactly(
-                "Configuration \"Built, run outside\" points at /, outside the project; NMOX Studio will not debug it there.",
-                "Configuration \"Built, env outside\" points at /etc/hosts, outside the project; "
+                "Configuration \"Built, run outside\" points at " + folder + ", outside the project; NMOX Studio will not debug it there.",
+                "Configuration \"Built, env outside\" points at " + env + ", outside the project; "
                         + "NMOX Studio will not debug it there.");
 
         said.clear();

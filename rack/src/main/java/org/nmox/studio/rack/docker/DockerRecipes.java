@@ -80,7 +80,7 @@ public final class DockerRecipes {
         Arrays.sort(files, java.util.Comparator.comparing(File::getName));
         for (File f : files) {
             try {
-                out.add(parse(org.nmox.studio.core.util.BoundedReads.read(f.toPath())));
+                out.add(parse(org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath())));
             } catch (Exception ex) {
                 // one bad file must not hide the good ones — the drop-in law.
                 // An oversize drop-in lands here too, and its refusal message

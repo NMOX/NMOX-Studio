@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * two lawful answers, the view or an address nothing listens on, in the
  * plain run and the staged one, whatever the caller's own environment says.
  */
-@DisabledOnOs(OS.WINDOWS) // the forge runs on the developer's Mac: sh, unix sockets, python3
+@DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the pictures of the guide are made on a Mac")
 class DocsForgeDockerViewGateTest {
 
     private static final String VIEW = "DOCKER_HOST=tcp://127.0.0.1:23750";

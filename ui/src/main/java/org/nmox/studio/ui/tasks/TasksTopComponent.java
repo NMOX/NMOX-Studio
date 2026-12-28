@@ -358,16 +358,17 @@ public final class TasksTopComponent extends TopComponent {
         }
         int seq = ++loadSeq;
         IO_RP.post(() -> {
+            // before the read: a pull that lands during it stays somebody else's
+            SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(TasksIO.fileFor(dir));
             TasksIO.LoadOutcome outcome = TasksIO.load(dir);
-            File f = TasksIO.fileFor(dir);
             // A file we never read is never ours. Stamping it here was the
             // whole of the loss: an unreadable .nmoxtasks.json came back as
             // the starter board, this line said the starter WAS the file,
             // and mutate()'s foreign-edit guard then waved the first card
             // edit through onto a board nobody had seen. The stamp belongs
             // to a read that happened.
-            if (f.isFile() && !outcome.readOnly()) {
-                tracker.noteSync(f);
+            if (!outcome.readOnly()) {
+                tracker.noteSync(seen);
             }
             java.awt.EventQueue.invokeLater(() -> {
                 if (seq != loadSeq) {

@@ -24,7 +24,7 @@ class CoreLowSweepTest {
     // ---- 57: AtomicFiles keeps an existing target's permissions ----
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no file there has POSIX permissions")
     @DisplayName("Rewriting a 0644 file atomically leaves it 0644, not the temp's 0600")
     void rewriteKeepsExistingPerms(@TempDir Path dir) throws Exception {
         Path f = dir.resolve("workspace.json");
@@ -41,7 +41,7 @@ class CoreLowSweepTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no file there has POSIX permissions")
     @DisplayName("A file created fresh stays owner-only — tighter is the safe default")
     void freshFileStaysPrivate(@TempDir Path dir) throws Exception {
         Path f = dir.resolve("new.json");

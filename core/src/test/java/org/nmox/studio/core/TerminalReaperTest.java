@@ -32,7 +32,8 @@ class TerminalReaperTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): the end of a Terminal was never looked at there")
     @DisplayName("hanging up ends the helper among the children and leaves every other child running")
     void endsOnlyTheHelper(@TempDir Path dir) throws Exception {
         Path helperDir = Files.createDirectories(dir.resolve("dlight_test").resolve("h").resolve("1"));
@@ -163,7 +164,8 @@ class TerminalReaperTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): the end of a Terminal was never looked at there")
     @DisplayName("hanging up waits for a git whose editor is nmox, then ends the helper")
     void hangUpLetsGitLand(@TempDir Path dir) throws Exception {
         Process helper = gitCommitting(dir, "1");
@@ -182,7 +184,8 @@ class TerminalReaperTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): the end of a Terminal was never looked at there")
     @DisplayName("any other git (a pager, another editor) holds the quit up not at all")
     void otherGitIsNotWaitedFor(@TempDir Path dir) throws Exception {
         Path pty = fakePty(dir, "sleep 30 | git hash-object --stdin");
@@ -201,7 +204,8 @@ class TerminalReaperTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): the end of a Terminal was never looked at there")
     @DisplayName("a git whose nmox editor will not finish costs only the grace")
     void graceIsBounded(@TempDir Path dir) throws Exception {
         Process helper = gitCommitting(dir, "30");

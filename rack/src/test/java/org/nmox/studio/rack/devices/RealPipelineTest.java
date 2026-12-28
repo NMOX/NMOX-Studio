@@ -46,12 +46,8 @@ class RealPipelineTest {
     }
 
     private static boolean toolOnPath(String tool) {
-        for (String dir : ToolLocator.augmentedPath().split(File.pathSeparator)) {
-            if (new File(dir, tool).canExecute()) {
-                return true;
-            }
-        }
-        return false;
+        // as the product looks: on Windows the file is node.exe or npm.cmd, never the bare name
+        return ToolLocator.look(tool, found -> true) != null;
     }
 
     /** A zero-dependency npm project: no registry, no network, all real. */

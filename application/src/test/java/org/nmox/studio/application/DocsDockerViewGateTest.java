@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * docs container and one of the developer's, and the proxy must show only
  * the first and forward no write at all.
  */
-@DisabledOnOs(OS.WINDOWS) // the forge runs on the developer's Mac; unix sockets and python3
+@DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the pictures of the guide are made on a Mac")
 class DocsDockerViewGateTest {
 
     private static final String CONTAINERS = "[{\"Id\":\"aaaa1111\",\"Names\":[\"/storefront-db\"],"

@@ -300,6 +300,7 @@
                                 <exclude>**/OpenedProjectsGroupTest.java</exclude>
                                 <exclude>**/DeadDoorsTest.java</exclude>
                                 <exclude>**/ActionIdsResolveTest.java</exclude>
+                                <exclude>**/NamesAsStringsGateTest.java</exclude>
                                 <exclude>**/CloneRepositoryReflectionTest.java</exclude>
                                 <exclude>**/SystemLocaleReachTest.java</exclude>
                                 <exclude>**/WayfindingVocabularyTest.java</exclude>
@@ -366,6 +367,7 @@
                                 <include>**/OpenedProjectsGroupTest.java</include>
                                 <include>**/DeadDoorsTest.java</include>
                                 <include>**/ActionIdsResolveTest.java</include>
+                                <include>**/NamesAsStringsGateTest.java</include>
                                 <include>**/CloneRepositoryReflectionTest.java</include>
                                 <include>**/SystemLocaleReachTest.java</include>
                                 <include>**/WayfindingVocabularyTest.java</include>

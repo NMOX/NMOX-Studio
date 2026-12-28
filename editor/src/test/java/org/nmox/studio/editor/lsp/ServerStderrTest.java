@@ -11,8 +11,6 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -73,10 +71,10 @@ class ServerStderrTest {
 
     @Test
     @DisplayName("A real process that dies on start reports its last stderr line")
-    @DisabledOnOs(OS.WINDOWS)
     void realProcessCrashIsReported() throws Exception {
-        Process p = new ProcessBuilder("sh", "-c",
-                "echo 'starting' >&2; echo 'fatal: no tsconfig.json found' >&2; exit 3").start();
+        Process p = (org.openide.util.BaseUtilities.isWindows()
+                ? new ProcessBuilder("cmd", "/c", "echo starting>&2& echo fatal: no tsconfig.json found>&2& exit 3")
+                : new ProcessBuilder("sh", "-c", "echo 'starting' >&2; echo 'fatal: no tsconfig.json found' >&2; exit 3")).start();
         CompletableFuture<String> said = new CompletableFuture<>();
         ServerStderr.watch(p, "typescript-language-server", said::complete);
         String message = said.get(20, TimeUnit.SECONDS);

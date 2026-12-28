@@ -22,7 +22,6 @@ import org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer;
  * will be read, and one yes. Before, the person said yes and was then told
  * to open and trust another folder, for a submodule a hidden one.
  */
-@DisabledOnOs(value = OS.WINDOWS, disabledReason = "the fixtures write paths into git's files by hand")
 class KeptElsewhereTest {
 
     @TempDir
@@ -44,7 +43,7 @@ class KeptElsewhereTest {
         WorkspaceTrust.clearForTest();
         SpokenRefusal.heard = said::add;
         WorkspaceTrust.question = folder -> {
-            asked.add(home.relativize(folder.toPath()).toString());
+            asked.add(GitFixtures.slashed(home.relativize(folder.toPath())));
             // without the marks and line breaks that a path is drawn with
             words.add(WorkspaceTrust.wordsFor(folder, null).replace("<br>\u200E", "").replace("\u200E", ""));
             return WorkspaceTrust.answeredYes(folder);
@@ -52,7 +51,8 @@ class KeptElsewhereTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
+        GitFixtures.over(root);
         SpokenRefusal.resetHeard();
         WorkspaceTrust.resetQuestion();
         WorkspaceTrust.clearForTest();
@@ -61,7 +61,7 @@ class KeptElsewhereTest {
 
     /** {@code sup} with {@code lib} added to it as a submodule at {@code at}. */
     private Path submodule(Path sup, Path lib, String at) throws Exception {
-        GitFixtures.git(sup, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib.toString(), at);
+        GitFixtures.git(sup, "-c", "protocol.file.allow=always", "submodule", "add", "-q", GitFixtures.slashed(lib), at);
         GitFixtures.git(sup, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "-m", "sub");
         return sup.resolve(at);
     }
@@ -143,7 +143,7 @@ class KeptElsewhereTest {
     @DisplayName("a worktree of a bare repository beside it: both named, one yes")
     void aWorktreeOfABareRepository() throws Exception {
         Path proj = Files.createDirectories(home.resolve("work/proj"));
-        GitFixtures.git(proj, "clone", "-q", "--bare", GitFixtures.repository(root.resolve("lib")).toString(), ".bare");
+        GitFixtures.git(proj, "clone", "-q", "--bare", GitFixtures.slashed(GitFixtures.repository(root.resolve("lib"))), ".bare");
         GitFixtures.git(proj.resolve(".bare"), "worktree", "add", "-q", "--detach", proj.resolve("main").toString());
 
         oneYes(proj.resolve("main"), "work/proj/main");
@@ -243,7 +243,7 @@ class KeptElsewhereTest {
     }
 
     private String name(File folder) {
-        return folder == null ? "-" : home.relativize(folder.toPath()).toString();
+        return folder == null ? "-" : GitFixtures.slashed(home.relativize(folder.toPath()));
     }
 
     @Test
@@ -334,6 +334,7 @@ class KeptElsewhereTest {
     // ---- names git cannot be told ----
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no name there can hold a line break")
     @DisplayName("a line break in the path of a repository: the sentence says to rename the folder, not to try again")
     void aLineBreakInThePath() throws Exception {
         Path odd = GitFixtures.repository(home.resolve("two\nlines/app"));
@@ -345,28 +346,29 @@ class KeptElsewhereTest {
     }
 
     @Test
-    @DisplayName("a colon in the path above the trusted folder: git cannot be kept from the repository above, so that one is asked about, and where nobody may be the sentence says to rename")
+    @DisplayName("the mark that parts a list of folders (a colon; a semicolon on Windows) in the path above the trusted folder: git cannot be kept from the repository above, so that one is asked about, and where nobody may be the sentence says to rename")
     void aColonInThePath() throws Exception {
+        String mark = File.pathSeparator;
         Path above = GitFixtures.repository(home.resolve("jobs"));
-        Path app = Files.createDirectories(above.resolve("a:b/app"));
+        Path app = Files.createDirectories(above.resolve("a" + mark + "b/app"));
         WorkspaceTrust.trust(app.toFile());
         assertThat(WorkspaceTrust.start(app.toFile(), true).answer()).isEqualTo(StartAnswer.ASK);
         assertThat(WorkspaceTrust.start(app.toFile(), true).folder()).isEqualTo(above.toFile());
 
         GitFixtures.repository(home);
-        Path other = Files.createDirectories(home.resolve("c:d/app"));
+        Path other = Files.createDirectories(home.resolve("c" + mark + "d/app"));
         WorkspaceTrust.trust(other.toFile());
         assertThat(WorkspaceTrust.mayStart(other.toFile())).as("git would use the home folder's repository from here").isFalse();
         assertThat(WorkspaceTrust.requestTrust(other.toFile())).isFalse();
         assertThat(asked).isEmpty();
-        assertThat(said).singleElement().asString().contains("\u201cc:d\u201d").contains("Rename that folder")
+        assertThat(said).singleElement().asString().contains("\u201cc" + mark + "d\u201d").contains("Rename that folder")
                 .doesNotContain("trust");
     }
 
     @Test
-    @DisplayName("a colon in the path and no repository anywhere: an ordinary folder, and it starts")
+    @DisplayName("the mark that parts a list of folders (a colon; a semicolon on Windows) in the path and no repository anywhere: an ordinary folder, and it starts")
     void aColonAlone() throws Exception {
-        Path app = Files.createDirectories(home.resolve("a:b/app"));
+        Path app = Files.createDirectories(home.resolve("a" + File.pathSeparator + "b/app"));
         WorkspaceTrust.trust(app.toFile());
 
         assertThat(WorkspaceTrust.start(app.toFile(), true).answer()).isEqualTo(StartAnswer.STARTS);

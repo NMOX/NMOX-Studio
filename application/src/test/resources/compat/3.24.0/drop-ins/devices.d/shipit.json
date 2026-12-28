@@ -1,0 +1,23 @@
+{
+  "id": "com.example.deploy",
+  "title": "SHIPIT",
+  "tagline": "builds and uploads the site",
+  "accent": "#E0A458",
+  "category": "SHIP",
+  "units": 2,
+  "usage": "GO builds for the dialled TARGET and uploads it; STOP halts a run in flight.\nPatch DONE into PREFLIGHT's check input to gate a release on it.",
+  "knobs": [
+    { "key": "target", "label": "TARGET", "options": ["staging", "production"] }
+  ],
+  "ports": [
+    { "id": "go", "label": "GO", "direction": "IN", "signal": "TRIGGER" },
+    { "id": "done", "label": "DONE", "direction": "OUT", "signal": "TRIGGER" },
+    { "id": "out", "label": "OUT", "direction": "OUT", "signal": "DATA" }
+  ],
+  "lcd": { "label": "STATUS", "widthPx": 420 },
+  "buttons": [
+    { "label": "GO", "role": "GO", "command": ["npm", "run", "deploy:{{target}}"],
+      "emit": "done", "trigger": "go" },
+    { "label": "STOP", "role": "STOP" }
+  ]
+}

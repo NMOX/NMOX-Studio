@@ -193,7 +193,7 @@ class ActionIdsResolveTest {
         return constants.get(expr);
     }
 
-    private static Set<String> registeredActions() throws Exception {
+    static Set<String> registeredActions() throws Exception {
         Set<String> out = new HashSet<>();
         try (Stream<Path> jars = Files.walk(CLUSTER)) {
             for (Path jar : jars.filter(p -> p.toString().endsWith(".jar") && p.toString().contains("modules")).toList()) {

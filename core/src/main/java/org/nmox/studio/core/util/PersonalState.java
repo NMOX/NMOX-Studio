@@ -116,7 +116,7 @@ public final class PersonalState {
             return null;
         }
         try {
-            return BoundedReads.read(file, MAX_BYTES);
+            return BoundedReads.readOwn(file, MAX_BYTES);
         } catch (IOException unreadable) {
             java.util.logging.Logger.getLogger(PersonalState.class.getName()).log(
                     java.util.logging.Level.WARNING, "Cannot read personal state {0}: {1}",

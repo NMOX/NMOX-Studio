@@ -1,0 +1,130 @@
+{
+  "components": [
+    {
+      "nextId": 16,
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "kind": "PROP",
+            "id": "b15",
+            "params": {
+              "default": "my default",
+              "name": "my name"
+            }
+          },
+          {
+            "children": [{
+              "children": [],
+              "kind": "DISPATCH",
+              "id": "b14",
+              "params": {
+                "detail": "my detail",
+                "event": "my event"
+              }
+            }],
+            "kind": "TIMER",
+            "id": "b13",
+            "params": {"ms": "my ms"}
+          },
+          {
+            "children": [],
+            "kind": "SLOT",
+            "id": "b12",
+            "params": {"name": "my name"}
+          },
+          {
+            "children": [],
+            "kind": "STATE",
+            "id": "b6",
+            "params": {
+              "initial": "my initial",
+              "name": "my name"
+            }
+          },
+          {
+            "children": [],
+            "kind": "TEXT",
+            "id": "b3",
+            "params": {"text": "my text"}
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "IF_STATE",
+                    "id": "b11",
+                    "params": {
+                      "op": "my op",
+                      "name": "my name",
+                      "value": "my value"
+                    }
+                  },
+                  {
+                    "children": [],
+                    "kind": "LOG",
+                    "id": "b10",
+                    "params": {"message": "my message"}
+                  },
+                  {
+                    "children": [],
+                    "kind": "TOGGLE_CLASS",
+                    "id": "b9",
+                    "params": {"class": "my class"}
+                  },
+                  {
+                    "children": [],
+                    "kind": "SET_STATE",
+                    "id": "b8",
+                    "params": {
+                      "name": "my name",
+                      "expr": "my expr"
+                    }
+                  }
+                ],
+                "kind": "ON_EVENT",
+                "id": "b7",
+                "params": {"event": "my event"}
+              },
+              {
+                "children": [],
+                "kind": "STYLE",
+                "id": "b5",
+                "params": {"css": "my css"}
+              },
+              {
+                "children": [],
+                "kind": "SET_ATTR",
+                "id": "b4",
+                "params": {
+                  "name": "my name",
+                  "value": "my value"
+                }
+              }
+            ],
+            "kind": "ELEMENT",
+            "id": "b2",
+            "params": {"tag": "my tag"}
+          }
+        ],
+        "kind": "COMPONENT",
+        "id": "b1",
+        "params": {"tag": "my-widget"}
+      },
+      "version": 1
+    },
+    {
+      "nextId": 2,
+      "root": {
+        "children": [],
+        "kind": "COMPONENT",
+        "id": "b1",
+        "params": {"tag": "my-widget-2"}
+      },
+      "version": 1
+    }
+  ],
+  "version": 2
+}

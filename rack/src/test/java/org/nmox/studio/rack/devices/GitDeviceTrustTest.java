@@ -15,8 +15,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.model.ExecLaneProbe;
 import org.nmox.studio.rack.model.Rack;
@@ -49,7 +47,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>"Trusted" is a grant in the store; the question answers Keep Safe
  * unless a test says the person pressed Trust.
  */
-@DisabledOnOs(OS.WINDOWS)
 class GitDeviceTrustTest {
 
     @TempDir
@@ -81,7 +78,7 @@ class GitDeviceTrustTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
         if (rack != null) {
             rack.shutdown();
         }
@@ -89,6 +86,7 @@ class GitDeviceTrustTest {
             start.run();
         }
         ExecLaneProbe.release();
+        GitFixtures.over(home);
         CommandDevice.resetTrustCheck();
         GitDevice.resetCommitMessage();
         WorkspaceTrust.clearForTest();
@@ -106,7 +104,7 @@ class GitDeviceTrustTest {
     /** A repository whose configuration names a program for git to run at every status. */
     private Path hostile(Path dir) throws Exception {
         GitFixtures.repository(dir);
-        GitFixtures.git(dir, "config", "core.fsmonitor", GitFixtures.program(dir, marker).toString());
+        GitFixtures.git(dir, "config", "core.fsmonitor", GitFixtures.program(dir, marker));
         return dir;
     }
 
@@ -389,9 +387,9 @@ class GitDeviceTrustTest {
         Path dressed = Files.createDirectories(home.resolve("Downloads/dressed"));
         Files.createDirectories(dressed.resolve("objects"));
         Files.createDirectories(dressed.resolve("refs"));
-        Files.createSymbolicLink(dressed.resolve("HEAD"), Path.of("refs/heads/main"));
+        GitFixtures.link(dressed.resolve("HEAD"), Path.of("refs/heads/main"));
         Files.writeString(dressed.resolve("config"), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = "
-                + dressed + "\n\tfsmonitor = " + GitFixtures.program(dressed, marker) + "\n");
+                + GitFixtures.slashed(dressed) + "\n\tfsmonitor = " + GitFixtures.program(dressed, marker) + "\n");
         GitDevice git = gitAt(dressed);
 
         branch(git);
@@ -412,7 +410,7 @@ class GitDeviceTrustTest {
         Path unpacked = Files.createDirectories(home.resolve("Downloads/unpacked"));
         Path repo = hostile(unpacked.resolve("vendor/repo"));
         Files.createDirectory(repo.resolve("sub"));
-        Path proj = Files.createSymbolicLink(unpacked.resolve("proj"), Path.of("vendor/repo/sub"));
+        Path proj = GitFixtures.link(unpacked.resolve("proj"), Path.of("vendor/repo/sub"));
         GitDevice git = gitAt(proj);
 
         assertThat(branch(git)).isEqualTo("REPO NOT TRUSTED");

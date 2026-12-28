@@ -4,20 +4,21 @@ import java.io.File;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ToolLocatorTest {
 
+    /** A tool every machine of this kind has: on Windows its file name has an ending the caller leaves out. */
+    private static String standardTool() {
+        return org.openide.util.BaseUtilities.isWindows() ? "cmd" : "sh";
+    }
+
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("Should resolve a standard tool to an absolute path")
     void shouldResolveStandardTool() {
-        String resolved = ToolLocator.resolve("sh");
-        assertThat(resolved).startsWith("/");
-        assertThat(new File(resolved)).exists();
+        String resolved = ToolLocator.resolve(standardTool());
+        assertThat(new File(resolved)).isAbsolute().isFile();
     }
 
     @Test
@@ -35,11 +36,10 @@ class ToolLocatorTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("Should resolve only the executable of a command line")
     void shouldResolveCommandHead() {
-        List<String> resolved = ToolLocator.resolveCommand(List.of("sh", "-c", "echo hi"));
-        assertThat(resolved.get(0)).startsWith("/");
+        List<String> resolved = ToolLocator.resolveCommand(List.of(standardTool(), "-c", "echo hi"));
+        assertThat(new File(resolved.get(0))).isAbsolute().isFile();
         assertThat(resolved.subList(1, 3)).containsExactly("-c", "echo hi");
     }
 
@@ -252,7 +252,6 @@ class ToolLocatorTest {
 
     @Test
     @DisplayName("a DIRECTORY named like the tool is not the tool")
-    @DisabledOnOs(OS.WINDOWS)
     void foundInRefusesADirectory(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) {
         // directories are executable, so a bare canExecute() says yes to
         // a folder called node_modules/node — isFile() is load-bearing

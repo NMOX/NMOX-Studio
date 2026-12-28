@@ -188,7 +188,7 @@ public class BrowserDebugAction extends BaseAction {
     private static void debugChrome(String label, File root, File browser, String url)
             throws IOException, InterruptedException {
         File serverJs = org.openide.modules.InstalledFileLocator.getDefault().locate(
-                "jsdebug/js-debug/src/dapDebugServer.js", "org.nmox.studio.editor", false);
+                "jsdebug/js-debug/src/dapDebugServer.js", "org.nmox.NMOX.Studio.editor", false);
         if (serverJs == null) {
             throw new IOException("bundled js-debug adapter missing from this installation");
         }

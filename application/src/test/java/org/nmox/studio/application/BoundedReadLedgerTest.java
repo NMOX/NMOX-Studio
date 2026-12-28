@@ -75,7 +75,7 @@ class BoundedReadLedgerTest {
      * scar, one class over). Gate the outcome, not the spelling.
      */
     private static final Pattern BOUNDED_CALL = Pattern.compile(
-            "BoundedReads\\s*\\.\\s*(read|readLines)\\s*\\(");
+            "BoundedReads\\s*\\.\\s*(read|readOwn|readLines)\\s*\\(");
 
     private static final List<String> MODULES = List.of("core", "editor", "tools", "project",
             "ui", "rack", "apiclient", "dbstudio", "web3", "infra");
