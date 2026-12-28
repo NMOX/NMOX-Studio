@@ -4,12 +4,8 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
-import java.lang.classfile.CodeElement;
-import java.lang.classfile.PseudoInstruction;
 import java.lang.classfile.constantpool.PoolEntry;
 import java.lang.classfile.constantpool.StringEntry;
-import java.lang.classfile.instruction.ConstantInstruction;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,6 +19,7 @@ import java.util.TreeSet;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -50,8 +47,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The population is the compiled classes in the assembled app's own
  * jars: every string constant shaped like the full name of a class of the
  * product or the platform, every one shaped like a window's id, and every
- * constant handed straight to {@code findTopComponent}. So a new class that
- * names another one is held from its first build.
+ * id that reaches {@code findTopComponent}, handed over directly or through
+ * a method that passes its parameter on. A lookup whose id cannot be read
+ * that way fails until {@link #UNREAD} says where its ids come from. So a
+ * new class that names another one is held from its first build.
  *
  * <p>{@link ActionIdsResolveTest} holds the pair an {@code Actions.forID}
  * is called with, category and id together, where both can be read in the
@@ -73,6 +72,39 @@ class NamesAsStringsGateTest {
             "org.netbeans.modules.search.ui.Basic",
             "SearchResultsSplit looks for the platform's search and replace panels by the start both names share");
 
+    /** Constants that have the shape of a class's name and name none: a preference key, a system property. */
+    private static final Map<String, String> KEYS = Map.of();
+
+    /**
+     * A call whose constant is a window's id.
+     *
+     * @param method the method called, in the class the row is for
+     * @param fromEnd how many arguments come after the id
+     * @param receiver the static field it is called on, or null for any
+     */
+    private record Source(String method, int fromEnd, String receiver) {
+    }
+
+    /**
+     * The lookups in one class whose id the gate cannot read.
+     *
+     * @param lookups how many there are, exactly
+     * @param reason why they cannot be read
+     * @param sources by class, the calls the ids come from: each one's constant is held like any window id
+     */
+    private record Unread(int lookups, String reason, Map<String, Source> sources) {
+    }
+
+    private static final Map<String, Unread> UNREAD = Map.of(
+            "org.nmox.studio.ui.DocsShots", new Unread(1, "walks the table of pictures, window id to file name",
+                    Map.of("org.nmox.studio.ui.DocsShots", new Source("put", 1, "SHOTS"))),
+            "org.nmox.studio.ui.MainWindow", new Unread(2, "the door buttons and the Getting Started steps look their "
+                    + "window up when they are pressed, from a listener",
+                    Map.of("org.nmox.studio.ui.MainWindow", new Source("windowLink", 0, null),
+                            "org.nmox.studio.ui.gettingstarted.GettingStarted", new Source("window", 0, null))),
+            "org.nmox.studio.ui.actions.OpenFolderAction", new Unread(1, "looks windows up through a field a test replaces",
+                    Map.of("org.nmox.studio.ui.actions.OpenFolderAction", new Source("apply", 0, "windows"))));
+
     /** The four the package names; each must be seen to name something, or the census is not reading them. */
     private static final List<String> KNOWN_NAMERS = List.of(
             "org.nmox.studio.tools.vscode.ExtensionDoors", "org.nmox.studio.tools.npm.LaunchFailure",
@@ -80,8 +112,7 @@ class NamesAsStringsGateTest {
 
     /** A string constant of ours to the classes that hold it. */
     private static final Map<String, Set<String>> NAMED = new TreeMap<>();
-    /** A constant handed to {@code findTopComponent} to the classes that do so. */
-    private static final Map<String, Set<String>> OPENED = new TreeMap<>();
+    private static final WindowLookups LOOKUPS = new WindowLookups();
     private static final Set<String> CLASSES = new HashSet<>();
     /** The code names of the modules: {@code org.nmox.NMOX.Studio.ui} has the shape of a class's name. */
     private static final Set<String> MODULES = new HashSet<>();
@@ -120,33 +151,88 @@ class NamesAsStringsGateTest {
         for (String file : ActionIdsResolveTest.registeredActions()) {
             actions.add(file.substring(file.lastIndexOf('/') + 1).replace(".instance", ""));
         }
+        Map<String, Set<String>> names = new TreeMap<>();
+        NAMED.forEach((name, by) -> {
+            if (FULL_NAME.matcher(name).matches()) {
+                names.put(name, by);
+            }
+        });
         Set<String> namers = new HashSet<>();
-        List<String> missing = new ArrayList<>();
-        int names = 0;
-        for (Map.Entry<String, Set<String>> named : NAMED.entrySet()) {
-            String name = named.getKey();
-            if (!FULL_NAME.matcher(name).matches()) {
-                continue;
-            }
-            names++;
-            namers.addAll(named.getValue());
-            if (!CLASSES.contains(name) && !MODULES.contains(name) && !actions.contains(name.replace('.', '-'))
-                    && !BEGINNINGS.containsKey(name)) {
-                missing.add(name + ", named by " + String.join(", ", named.getValue()));
-            }
-        }
-        assertThat(names).as("full names found in the product's string constants").isGreaterThan(80);
+        names.values().forEach(namers::addAll);
+        assertThat(names).as("full names found in the product's string constants").hasSizeGreaterThan(80);
         assertThat(namers).as("classes that name others in strings").containsAll(KNOWN_NAMERS);
-        assertThat(missing).as("names in strings that nothing in the assembled app answers to. Correct the name "
-                + "where it is written, or, if it is only the beginning of one, add it to BEGINNINGS here with the reason")
-                .isEmpty();
+        assertThat(nameProblems(names, name -> CLASSES.contains(name) || MODULES.contains(name)
+                || actions.contains(name.replace('.', '-')), KEYS)).as("full names in strings").isEmpty();
+    }
+
+    /** The names nothing answers to, and the excused keys that need no excuse. */
+    private static List<String> nameProblems(Map<String, Set<String>> names, Predicate<String> there,
+            Map<String, String> keys) {
+        List<String> out = new ArrayList<>();
+        names.forEach((name, by) -> {
+            if (!there.test(name) && !BEGINNINGS.containsKey(name) && !keys.containsKey(name)) {
+                out.add(name + ", named by " + String.join(", ", by) + ": nothing in the assembled app answers to it. "
+                        + "Correct the name where it is written. If it is no class's name, give it a row with the reason in "
+                        + "NamesAsStringsGateTest: KEYS for a preference key or a property, BEGINNINGS for the start of a name");
+            }
+        });
+        keys.forEach((key, why) -> {
+            if (!names.containsKey(key)) {
+                out.add(key + " (" + why + ") is no longer in the product; delete its row from KEYS");
+            } else if (there.test(key)) {
+                out.add(key + " (" + why + ") is a name the assembled app answers to; delete its row from KEYS");
+            }
+        });
+        return out;
+    }
+
+    @Test
+    @DisplayName("a key shaped like a class's name can be excused with a reason, and an excuse nobody needs is refused")
+    void keysAreExcused() {
+        String key = "org.nmox.studio.ui.MainWindow.lastTab";
+        Map<String, Set<String>> names = Map.of(key, Set.of("A"), "org.nmox.studio.ui.MainWindow", Set.of("B"));
+        Predicate<String> there = "org.nmox.studio.ui.MainWindow"::equals;
+        assertThat(nameProblems(names, there, Map.of())).singleElement().asString().startsWith(key + ", named by A").contains("KEYS");
+        assertThat(nameProblems(names, there, Map.of(key, "a preference"))).isEmpty();
+        assertThat(nameProblems(names, there, Map.of(key, "a preference", "org.nmox.Gone", "a property")))
+                .singleElement().asString().contains("no longer in the product");
+        assertThat(nameProblems(names, there, Map.of(key, "a preference", "org.nmox.studio.ui.MainWindow", "a property")))
+                .singleElement().asString().contains("answers to");
     }
 
     @Test
     @DisplayName("every window the product names in a string is one a layer declares")
     void everyWindowIsThere() {
         assertThat(WINDOWS).as("windows the layers declare").hasSizeGreaterThan(30);
-        Map<String, Set<String>> asked = new TreeMap<>(OPENED);
+        LOOKUPS.resolve();
+        Map<String, Set<String>> asked = new TreeMap<>(LOOKUPS.ids());
+        List<String> unread = new ArrayList<>();
+        Set<String> classes = new TreeSet<>(LOOKUPS.unread().keySet());
+        classes.addAll(UNREAD.keySet());
+        for (String type : classes) {
+            List<String> lookups = LOOKUPS.unread().getOrDefault(type, List.of());
+            Unread row = UNREAD.get(type);
+            if (lookups.size() != (row == null ? 0 : row.lookups())) {
+                unread.add(type + " has " + lookups.size() + " findTopComponent lookup(s) whose id this gate cannot read, "
+                        + (row == null ? "and no row" : "and its row says " + row.lookups()) + ": " + lookups
+                        + ". Hand the constant over directly, or through a method that passes its parameter on; or say in "
+                        + "UNREAD how many there are, why, and where the ids come from");
+            }
+        }
+        UNREAD.forEach((type, row) -> row.sources().forEach((from, source) -> {
+            Set<String> ids = new TreeSet<>();
+            for (List<String> arguments : LOOKUPS.calls(from, source.method())) {
+                if (source.receiver() != null && !arguments.contains(WindowLookups.FIELD + source.receiver())) {
+                    continue; // the same method on something else
+                }
+                String id = WindowLookups.argument(arguments, source.fromEnd());
+                assertThat(WindowLookups.isText(id)).as("a call of " + source.method() + " in " + from
+                        + " whose window id cannot be read, for " + type + ", which " + row.reason()).isTrue();
+                ids.add(WindowLookups.text(id));
+            }
+            assertThat(ids).as("window ids " + type + " takes from " + from + "." + source.method()).isNotEmpty();
+            ids.forEach(id -> asked.computeIfAbsent(id, k -> new TreeSet<>()).add(from));
+        }));
         NAMED.forEach((name, by) -> {
             if (WINDOW_ID.matcher(name).matches()) {
                 asked.merge(name, by, (a, b) -> {
@@ -156,17 +242,16 @@ class NamesAsStringsGateTest {
                 });
             }
         });
-        assertThat(asked).as("windows the product names").hasSizeGreaterThan(15)
-                .containsKeys("RackTopComponent", "output", "localsView");
-        assertThat(asked.get("WebBrowserTopComponent")).as("the docs forge's table").contains("org.nmox.studio.ui.DocsShots");
-        List<String> missing = new ArrayList<>();
+        List<String> problems = new ArrayList<>(unread);
         asked.forEach((name, by) -> {
             if (!WINDOWS.contains(name)) {
-                missing.add(name + ", named by " + String.join(", ", by));
+                problems.add("no window has the id " + name + ", named by " + String.join(", ", by) + ": findTopComponent "
+                        + "answers with null. Correct it where it is written; a window's id is the preferredID of its "
+                        + "@TopComponent.Description");
             }
         });
-        assertThat(missing).as("window ids that findTopComponent answers with null. Correct the id where it is written; "
-                + "a window's id is the preferredID of its @TopComponent.Description").isEmpty();
+        assertThat(problems).as("window ids in strings").isEmpty();
+        assertThat(asked).as("windows the product names").hasSizeGreaterThan(15).containsKey("sessionsView");
     }
 
     @Test
@@ -187,20 +272,7 @@ class NamesAsStringsGateTest {
                 NAMED.computeIfAbsent(string.stringValue(), k -> new TreeSet<>()).add(outer);
             }
         }
-        model.methods().forEach(method -> method.code().ifPresent(code -> {
-            String last = null;
-            for (CodeElement element : code) {
-                if (element instanceof PseudoInstruction) {
-                    continue; // a line number or a label between the constant and the call
-                }
-                if (last != null && element instanceof InvokeInstruction call
-                        && call.name().equalsString("findTopComponent")) {
-                    OPENED.computeIfAbsent(last, k -> new TreeSet<>()).add(outer);
-                }
-                last = element instanceof ConstantInstruction constant
-                        && constant.constantValue() instanceof String value ? value : null;
-            }
-        }));
+        LOOKUPS.read(model, outer);
     }
 
     /** The module's code name, and the windows its layers declare or hide. */

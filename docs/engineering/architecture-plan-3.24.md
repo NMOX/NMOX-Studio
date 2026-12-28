@@ -656,7 +656,8 @@ root pom's comment says eight copies of org.json and there are nine.
 
 **Why.** 33 main classes exceed 1,000 lines. `rack` has seven packages in
 one dependency cycle, and eleven smaller cycles stand beside it. Tests
-sleep 246 times, 102 of them in `rack` (counted again on 3.24.0). Several
+sleep 248 times, 102 of them in `rack` (counted again on 3.24.0, with every
+`.sleep(` and `parkNanos`). Several
 classes name other modules' classes, actions and windows as strings that
 no compiler checks (`ExtensionDoors`, 12 names;
 `VsCodeCommandSearchProvider`, 73 ids, 24 of them ours). The ids handed to
@@ -677,10 +678,13 @@ packaged-app gates.
 - **Package cycles.** Computed from imports and from names written in
   full in the code. The recorded cycles (`package-cycles.txt`) may not
   gain a package; no new cycle may appear.
-- **`Thread.sleep` in tests.** Per-module counts that may only fall.
+- **Sleeps in tests.** Per-module counts that may only fall, or be raised
+  with a reason like a class's ceiling.
 - **Names as strings.** Each class name, action id and window id that a
   compiled class of ours keeps as a string resolves in the assembled app:
-  the two classes above, `LaunchFailure`, `DocsShots` and every other.
+  the two classes above, `LaunchFailure`, `DocsShots` and every other. A
+  window lookup whose id the gate cannot read is listed with where its ids
+  come from.
 - **Dead code.** `FileOps` in `rack`'s `projectstudio` package was used
   only by its own test: both are removed.
 
@@ -799,7 +803,8 @@ grant with no error. The node path must first become a literal pinned by
 a test. Build this only when B5 and B6 are done.
 
 **Proof.** `dbstudio` compiles and its 959 tests pass with no `rack` on
-its classpath. The boundary table in D1's gate shows it.
+its classpath. This package adds the table of which module may name which
+sibling, as a test, and in it `dbstudio` names only `core`.
 
 ### D6. Contract Studio's and DB Studio's windows
 

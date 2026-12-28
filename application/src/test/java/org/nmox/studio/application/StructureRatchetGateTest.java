@@ -43,9 +43,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * when the tree is well below it, so that removing a few lines costs
  * nobody an edit.
  *
- * <p>What this gate cannot see: a first number written higher in place of
- * a reason, once other numbers have come down by as much. The totals below
- * catch it until then, and the diff shows it always.
+ * <p>The first numbers of each list are added up, and the sum is held to a
+ * constant here, exactly. So a first number cannot be written higher in
+ * place of a reason, and an extraction that frees two thousand lines does
+ * not leave two thousand for the next class to take unseen: whoever changes
+ * a first number changes the constant in the same commit, where a reader
+ * of the diff finds both.
+ *
+ * <p>A sleep is a call: {@code Thread.sleep}, any other {@code .sleep(} and
+ * {@code LockSupport.parkNanos} count. A helper that sleeps counts once,
+ * where it is written, however many tests call it, and an {@code await}
+ * with a time limit does not count, because it ends when the condition
+ * holds.
  */
 class StructureRatchetGateTest {
 
@@ -53,21 +62,19 @@ class StructureRatchetGateTest {
     private static final int LINES_SLACK = 100;
     private static final int SLEEPS_SLACK = 5;
 
-    /** The first numbers of {@code class-size.txt} and {@code test-sleeps.txt} on 2026-12-27, added up. */
+    /** The first numbers of {@code class-size.txt} and {@code test-sleeps.txt} added up; {@link #totalProblems} holds them exactly. */
     private static final int RECORDED_LINES = 55221;
-    private static final int RECORDED_SLEEPS = 246;
-
-    private static final String HIDDEN_RAISE = "a first number was raised, or an entry was added with a first number of "
-            + "its own. Leave the first number as it was (%d for a new entry) and write the raise beside it: "
-            + "<name> <first number> +<more> <why>";
+    private static final int RECORDED_SLEEPS = 248;
 
     /** String, text block and character literals; the possessive loops keep a long literal off the stack. */
     private static final Pattern LITERAL = Pattern.compile(
             "\"\"\"[\\s\\S]*?(?<!\\\\)\"\"\"|\"[^\"\\\\\n]*+(?:\\\\.[^\"\\\\\n]*+)*+\"|'[^'\\\\\n]*+(?:\\\\.[^'\\\\\n]*+)*+'");
 
-    /** {@code Thread.sleep(}, a reference to it, a static import of it, and {@code TimeUnit}'s own spelling. */
-    private static final Pattern SLEEP = Pattern.compile(
-            "\\bThread\\s*(?:\\.|::)\\s*sleep\\b|\\bTimeUnit\\s*\\.\\s*\\w+\\s*\\.\\s*sleep\\s*\\(");
+    /** A call of {@code sleep} on anything, of a timed park, a reference to a sleep, and a static import of one. */
+    private static final Pattern SLEEP = Pattern.compile("\\.\\s*sleep\\s*\\(|::\\s*sleep\\b|\\bpark(?:Nanos|Until)\\s*\\("
+            + "|\\bimport\\s+static\\s+[\\w.]+\\.(?:sleep|parkNanos|parkUntil)\\s*;");
+
+    private static final String CYCLES = "application/src/test/resources/org/nmox/studio/application/package-cycles.txt";
 
     /** One of the product's packages, named by an import or in the middle of a line. */
     private static final Pattern OWN_PACKAGE = Pattern.compile("\\borg\\.nmox\\.studio(?:\\.[a-z][a-z0-9_]*)*");
@@ -84,10 +91,9 @@ class StructureRatchetGateTest {
 
         RatchetList ceilings = RatchetList.read("class-size.txt");
         assertThat(ceilings.problems(lines, UNLISTED_LINES, LINES_SLACK, "lines",
-                "Put the new code in a class of its own, or take something out of this one."))
+                "Put the new code in a class of its own, or take something out of this one.", "RECORDED_LINES"))
                 .as("classes and their ceilings").isEmpty();
-        assertThat(ceilings.recorded(UNLISTED_LINES)).as(HIDDEN_RAISE, UNLISTED_LINES)
-                .isLessThanOrEqualTo(RECORDED_LINES);
+        assertThat(totalProblems(ceilings, UNLISTED_LINES, RECORDED_LINES, "RECORDED_LINES")).isEmpty();
     }
 
     @Test
@@ -103,9 +109,23 @@ class StructureRatchetGateTest {
         RatchetList ceilings = RatchetList.read("test-sleeps.txt");
         assertThat(ceilings.problems(sleeps, 0, SLEEPS_SLACK, "sleeps in its tests",
                 "A sleep is too short on a slow runner and too long on every other: wait for the condition itself, "
-                + "with a deadline (a latch, a future, a queue's poll)."))
+                + "with a deadline (a latch, a future, a queue's poll).", "RECORDED_SLEEPS"))
                 .as("modules and their sleeps").isEmpty();
-        assertThat(ceilings.recorded(0)).as(HIDDEN_RAISE, 0).isLessThanOrEqualTo(RECORDED_SLEEPS);
+        assertThat(totalProblems(ceilings, 0, RECORDED_SLEEPS, "RECORDED_SLEEPS")).isEmpty();
+    }
+
+    /** The first numbers against their constant: neither may move without the other. */
+    private static List<String> totalProblems(RatchetList list, int unlisted, int constant, String name) {
+        int now = list.recorded(unlisted);
+        if (now == constant) {
+            return List.of();
+        }
+        String entry = "A raise, or a new entry, leaves the first number as it was (" + unlisted + " for a new entry) and is "
+                + "written beside it: <name> <first number> +<more> <why>.";
+        return List.of("the first numbers of the list add up to " + now + " and " + name + " is " + constant + ". "
+                + (now > constant ? "A first number was raised, or an entry was added with one of its own. " + entry
+                        : entry + " If this change only lowered or deleted entries, write in StructureRatchetGateTest:\n"
+                                + "    " + name + " = " + now + ";"));
     }
 
     @Test
@@ -135,37 +155,55 @@ class StructureRatchetGateTest {
     private static List<String> cycleProblems(Set<Set<String>> found, Set<Set<String>> recorded,
             Map<String, Map<String, Integer>> references) {
         List<String> out = new ArrayList<>();
+        Set<Set<String>> spokenOf = new java.util.HashSet<>();
+        for (Set<String> was : recorded) {
+            Set<String> gone = new TreeSet<>(was);
+            gone.removeAll(references.keySet());
+            if (gone.isEmpty()) {
+                continue;
+            }
+            // a renamed package looks like a new one in an old cycle: the same cycle, or less, with a name nobody recorded
+            found.stream().filter(cycle -> cycle.size() <= was.size() && !recorded.contains(cycle)
+                    && was.stream().allMatch(name -> gone.contains(name) || cycle.contains(name))
+                    && cycle.stream().allMatch(name -> was.contains(name)
+                            || recorded.stream().noneMatch(other -> other.contains(name))))
+                    .findFirst().ifPresent(cycle -> {
+                        spokenOf.add(cycle);
+                        spokenOf.add(was);
+                        out.add("a recorded cycle names a package that is no longer in the tree: " + String.join(" ", gone)
+                                + ". If it was renamed, rename it in the list: in " + CYCLES + " the line\n    "
+                                + String.join(" ", was) + "\nbecomes\n    " + String.join(" ", cycle));
+                    });
+        }
         for (Set<String> cycle : found) {
-            if (recorded.contains(cycle)) {
+            if (recorded.contains(cycle) || spokenOf.contains(cycle)) {
                 continue;
             }
             if (recorded.stream().anyMatch(was -> was.containsAll(cycle))) {
-                out.add("a recorded cycle is smaller now. Keep what was won: in application/src/test/resources/org/nmox/"
-                        + "studio/application/package-cycles.txt the line that has these packages becomes\n    "
+                out.add("a recorded cycle is smaller now. Keep what was won: in " + CYCLES + " the line that has these packages becomes\n    "
                         + String.join(" ", cycle));
                 continue;
             }
-            Set<String> known = new TreeSet<>();
-            recorded.stream().filter(was -> was.stream().anyMatch(cycle::contains)).forEach(known::addAll);
+            List<Set<String>> known = recorded.stream().filter(was -> was.stream().anyMatch(cycle::contains)).toList();
             StringBuilder edges = new StringBuilder();
             for (String from : cycle) {
                 references.get(from).forEach((to, count) -> {
-                    if (cycle.contains(to) && !(known.contains(from) && known.contains(to))) {
+                    if (cycle.contains(to) && known.stream().noneMatch(was -> was.contains(from) && was.contains(to))) {
                         edges.append("\n    ").append(from).append(" names ").append(to).append(' ')
                                 .append(count).append(count == 1 ? " time" : " times");
                     }
                 });
             }
-            out.add((known.isEmpty() ? "a new package cycle: " : "a recorded cycle has gained a package: ")
+            out.add((known.isEmpty() ? "a new package cycle: "
+                    : known.size() > 1 ? "recorded cycles have joined: " : "a recorded cycle has gained a package: ")
                     + String.join(" ", cycle) + ". Take back one direction: move the class both need into the package "
                     + "that is lower, or reach it through a seam. This list is not raised. The references that close it:"
                     + edges);
         }
         for (Set<String> was : recorded) {
             // a cycle that grew or shrank still holds two of these packages, and was spoken of above
-            if (found.stream().noneMatch(cycle -> cycle.stream().filter(was::contains).count() > 1)) {
-                out.add("a recorded cycle is gone. Keep what was won: delete its line from application/src/test/resources/"
-                        + "org/nmox/studio/application/package-cycles.txt\n    " + String.join(" ", was));
+            if (!spokenOf.contains(was) && found.stream().noneMatch(cycle -> cycle.stream().filter(was::contains).count() > 1)) {
+                out.add("a recorded cycle is gone. Keep what was won: delete its line from " + CYCLES + "\n    " + String.join(" ", was));
             }
         }
         return out;
@@ -273,7 +311,7 @@ class StructureRatchetGateTest {
                 .singleElement().asString().contains("sizes.txt below line 3").contains("\n    aa/New.java 1000 +7 <why");
         assertThat(problems(list, Map.of("a/A.java", 1100, "b/B.java", 900)))
                 .hasSize(2)
-                .anySatisfy(p -> assertThat(p).contains("sizes.txt line 3 to:\n    a/A.java 1100"))
+                .anySatisfy(p -> assertThat(p).contains("sizes.txt line 3 to the line below, and take 100 off TOTAL:\n    a/A.java 1100"))
                 .anySatisfy(p -> assertThat(p).contains("delete sizes.txt line 5"));
         assertThat(problems(list, Map.of("a/A.java", 1200))).singleElement().asString().contains("no longer in the tree");
         assertThat(list.recorded(1000)).isEqualTo(2300);
@@ -295,12 +333,55 @@ class StructureRatchetGateTest {
     }
 
     private static List<String> problems(RatchetList list, Map<String, Integer> measured) {
-        return list.problems(measured, 1000, 100, "lines", "Split it.");
+        return list.problems(measured, 1000, 100, "lines", "Split it.", "TOTAL");
+    }
+
+    @Test
+    @DisplayName("every line the gate prints is one the gate accepts, and one with no reason written in is not")
+    void thePrintedLinesAreTrue() {
+        String reason = " a security fix was urgent";
+        RatchetList raised = RatchetList.parse("s", "a/A.java 1508 +300" + reason);
+        assertThat(problems(raised, Map.of("a/A.java", 1658))).singleElement().asString()
+                .contains("s line 1 to:\n    a/A.java 1508 +150" + reason).doesNotContain("TOTAL");
+        assertThat(problems(raised, Map.of("a/A.java", 1400))).singleElement().asString()
+                .contains("take 108 off TOTAL:\n    a/A.java 1400");
+        assertThat(problems(raised, Map.of("a/A.java", 900))).singleElement().asString()
+                .contains("delete s line 1, and take 1508 off TOTAL");
+        assertThat(problems(RatchetList.parse("s", "n/New.java 1000 +300" + reason), Map.of("n/New.java", 1100)))
+                .singleElement().asString().contains("n/New.java 1000 +100" + reason).doesNotContain("TOTAL");
+        assertThat(problems(RatchetList.parse("s", "a/A.java 1508 +30 <why, in a few words>"), Map.of("a/A.java", 1538)))
+                .singleElement().asString().contains("s line 1").contains("write the reason");
+        assertThat(problems(RatchetList.parse("s", "a/A.java 1508 +30 an old reason; <why, in a few words>"),
+                Map.of("a/A.java", 1538))).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a number that reached nothing is always asked down, however small it was")
+    void nothingIsAskedDown() {
+        RatchetList sleeps = RatchetList.parse("s", "infra 2\n\nui 6\n");
+        assertThat(sleeps.problems(Map.of("infra", 1, "ui", 6), 0, 5, "sleeps", "Wait.", "TOTAL")).isEmpty();
+        assertThat(sleeps.problems(Map.of("infra", 0, "ui", 6), 0, 5, "sleeps", "Wait.", "TOTAL"))
+                .singleElement().asString().contains("delete s line 1, and take 2 off TOTAL");
+        assertThat(sleeps.problems(Map.of("infra", 2, "ui", 1), 0, 5, "sleeps", "Wait.", "TOTAL"))
+                .singleElement().asString().contains("take 5 off TOTAL:\n    ui 1");
+    }
+
+    @Test
+    @DisplayName("the first numbers and their constant move together, so what one class gave up is not there for another")
+    void theTotalIsExact() {
+        RatchetList list = RatchetList.parse("s", "a/A.java 1200\n\nb/B.java 1000 +50 one more reason\n");
+        assertThat(totalProblems(list, 1000, 1200, "TOTAL")).isEmpty();
+        assertThat(totalProblems(list, 1000, 1199, "TOTAL")).singleElement().asString()
+                .contains("was raised").doesNotContain("TOTAL = ");
+        assertThat(totalProblems(list, 1000, 1201, "TOTAL")).singleElement().asString()
+                .contains("only lowered or deleted").contains("TOTAL = 1200;");
     }
 
     @Test
     @DisplayName("a sleep is counted in code, however it is spelled, and not in a comment or a string")
     void whatASleepIs() {
+        assertThat(sleepsIn("LockSupport.parkNanos(5); parkUntil(d); Thread.currentThread().sleep(5); unit.sleep(1);\n"
+                + "MILLISECONDS\n .sleep(5); latch.await(5, SECONDS); nap(5); asleep(5);")).isEqualTo(5);
         assertThat(sleepsIn("Thread.sleep(5); java.lang.Thread . sleep(5); f(Thread::sleep); TimeUnit.SECONDS.sleep(1);\n"
                 + "import static java.lang.Thread.sleep;")).isEqualTo(5);
         assertThat(sleepsIn("// Thread.sleep(5)\n/* Thread.sleep(5) */ f(\"Thread.sleep(5)\", '\"', \"\"\"\n Thread.sleep(5)\n\"\"\");"))
@@ -332,9 +413,22 @@ class StructureRatchetGateTest {
                 .contains("gained a package").contains(root + "b names " + root + "d 1 time")
                 .doesNotContain(root + "a names " + root + "b");
 
+        // d is renamed inside its cycle, then a cycle of two is
+        String line = root + "a " + root + "b " + root + "c " + root + "d";
+        assertThat(cycleProblems(cycles(references), Set.of(Set.of(root + "a", root + "b", root + "c", root + "old")),
+                references)).singleElement().asString().contains("no longer in the tree: " + root + "old")
+                .contains("becomes\n    " + line).doesNotContain("gained");
+        // two recorded cycles that joined say through what
+        assertThat(cycleProblems(cycles(references), new java.util.LinkedHashSet<>(List.of(
+                Set.of(root + "a", root + "b"), Set.of(root + "c", root + "d"))), references)).singleElement().asString()
+                .contains("have joined").contains(root + "b names " + root + "c 1 time")
+                .doesNotContain(root + "a names " + root + "b");
+
         sources.put(root + "c", List.of());
         sources.put(root + "b", List.of("import org.nmox.studio.a.A;"));
         references = references(sources);
+        assertThat(cycleProblems(cycles(references), Set.of(Set.of(root + "a", root + "old")), references))
+                .singleElement().asString().contains("becomes\n    " + root + "a " + root + "b");
         assertThat(cycleProblems(cycles(references), Set.of(abc), references)).singleElement().asString()
                 .contains("smaller now").contains(root + "a " + root + "b");
         sources.put(root + "b", List.of());
