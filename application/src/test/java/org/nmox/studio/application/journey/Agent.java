@@ -374,7 +374,8 @@ public final class Agent {
     }
 
     private static void mouse(Component on, int x, int y, int clicks) {
-        for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
+        // it comes over it first: the Options window's categories take no click from a mouse that never did
+        for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_ENTERED, java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
             java.awt.event.MouseEvent.MOUSE_CLICKED}) {
             java.awt.event.MouseEvent event = new java.awt.event.MouseEvent(on, id, System.currentTimeMillis(),
                     java.awt.event.InputEvent.BUTTON1_DOWN_MASK, x, y, clicks, false, java.awt.event.MouseEvent.BUTTON1);

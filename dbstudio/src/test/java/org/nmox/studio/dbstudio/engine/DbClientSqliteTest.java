@@ -433,7 +433,7 @@ class DbClientSqliteTest {
                     .contains(" DB Studio cannot tell whether anything was changed.")
                     .endsWith(" DB Studio closed this connection, because it could not vouch for the state it"
                             + " was left in. The next query opens a new one, without anything that was SET in"
-                            + " the old session.")
+                            + " the old session. Changes that were not committed there are undone.")
                     .doesNotContain("Nothing was changed");
             assertThat(client.isOpen()).as("the connection is closed, not kept").isFalse();
             assertThat(rows(client, "SELECT id, name FROM users ORDER BY id;"))

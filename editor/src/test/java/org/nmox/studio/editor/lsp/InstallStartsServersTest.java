@@ -278,7 +278,7 @@ class InstallStartsServersTest {
         assertThat(body).contains("\"typescript-language-server\".equals(bin) ? eslintToInstall(dir)")
                 .contains("ESLINT_BINARY.equals(bin) ? typeScriptToInstall(dir) : null;")
                 .contains("LanguageServerHealth.reportMissing(bin, LanguageServerCatalog.forBinary(bin), also);");
-        assertThat(body.indexOf("if (server == null && !ServerTrust.tookRefusal()) {"))
+        assertThat(body.indexOf("if (missing(server)) {"))
                 .as("a server waiting for trust is not reported missing").isPositive()
                 .isLessThan(body.indexOf("LanguageServerHealth.reportMissing(bin,"));
 

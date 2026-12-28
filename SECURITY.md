@@ -30,6 +30,9 @@ These are the product's own promises. Breaking one is a vulnerability.
   folder above a trusted project that a tool the IDE starts would run, or
   take a program's name from, without a question that lists it. Your home
   folder, `~/NMOX` and the folders above home are yours and not asked about.
+  A folder whose trust you took back in Options is one you have not trusted:
+  a program that starts there afterwards, or that the app started and left
+  running without saying so, is in scope.
 - **Secrets live in the operating system's keychain and nowhere else.** A
   key, token or password written to a project file, a log, a problem
   report, a screenshot or a URL is in scope.

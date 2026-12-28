@@ -173,6 +173,34 @@ class ReadBackTest {
     }
 
     @Test
+    @DisplayName("the engine is asked for after the row was looked at, which holds the table: asked before, an ALTER that was still copying made the answer old")
+    void theEngineIsAskedForLast(@TempDir Path dir) throws SQLException {
+        List<String> asked = new java.util.ArrayList<>();
+        JdbcApply.Probe probe = new JdbcApply.Probe() {
+            @Override
+            public JdbcCore.TableEngine engine(Connection c, TableInfo table) {
+                asked.add(table.name());
+                return new JdbcCore.TableEngine("MyISAM", Answer.NO);
+            }
+        };
+        UpdateBuilder.Built one = UpdateBuilder.build(DbEngine.SQLITE, T, List.of(new ColumnInfo("id", "INTEGER", 0, false, true),
+                new ColumnInfo("v", "TEXT", 0, true, false)), List.of("id", "v"), List.of("1", "a"), Map.of(1, "b"), true, i -> CellMarks.Cell.value("a"));
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("w.db"));
+             Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+            st.execute("INSERT INTO t VALUES (1, 'newer')");
+            ApplyOutcome newer = run(c, probe, one, one.readBack());
+            assertThat(newer.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+            assertThat(newer.message()).as("the look came first").doesNotContain("MyISAM");
+            assertThat(asked).isEmpty();
+
+            st.execute("UPDATE t SET v = 'a'");
+            assertThat(run(c, probe, one, one.readBack()).message()).startsWith("t is stored by the MyISAM engine");
+            assertThat(asked).containsExactly("t");
+        }
+    }
+
+    @Test
     @DisplayName("a row that holds what was typed outranks a warning about something else; one that cannot be read back is not applied; where nothing is undone it says 'stored'")
     void theRowAndTheWarnings(@TempDir Path dir) throws SQLException {
         JdbcCore.TableEngine[] engine = {new JdbcCore.TableEngine("InnoDB", Answer.YES)};
@@ -222,9 +250,9 @@ class ReadBackTest {
             }
 
             ReadBack other = new ReadBack(DbEngine.SQLITE, "SELECT 'other', NULL", one.readBack().cells());
-            engine[0] = new JdbcCore.TableEngine("MyISAM", Answer.NO);
+            engine[0] = JdbcCore.TableEngine.UNREAD;
             assertThat(run(c, probe, one, other).message()).startsWith("Statement 1 of 1 stored a different value from"
-                    + " the one typed: v reads back as \"other\". What had already run could not be undone");
+                    + " the one typed: v reads back as \"other\". DB Studio could not confirm");
         }
     }
 

@@ -143,13 +143,22 @@ public final class JsDebugServer {
      * line. On timeout or early exit the process tree is killed and an
      * IOException names what happened; a Node older than the adapter loads
      * under is a {@link NodeTooOld}, thrown before anything is spawned.
+     *
+     * @param folder what is debugged: the adapter runs beside its own files,
+     *        and it ends with this folder's trust, from its first moment on
+     *        (3.24.0). What an attached session listens to is no child of
+     *        the adapter's and goes on. Null for no folder.
      */
-    public static JsDebugServer start(File dapDebugServerJs) throws IOException, InterruptedException {
-        return start(dapDebugServerJs, "node");
+    public static JsDebugServer start(File dapDebugServerJs, File folder) throws IOException, InterruptedException {
+        return start(dapDebugServerJs, "node", folder);
     }
 
     /** Test seam: {@code node} is the command that stands for the user's Node. */
     static JsDebugServer start(File dapDebugServerJs, String node) throws IOException, InterruptedException {
+        return start(dapDebugServerJs, node, null);
+    }
+
+    static JsDebugServer start(File dapDebugServerJs, String node, File folder) throws IOException, InterruptedException {
         requireNode(node, dapDebugServerJs.getParentFile());
         int port = freePort();
         ProcessBuilder pb = ProcessSupport.builder(List.of(
@@ -157,7 +166,7 @@ public final class JsDebugServer {
                 String.valueOf(port), "127.0.0.1"));
         ProcessSupport.startIn(pb, dapDebugServerJs.getParentFile());
         pb.redirectErrorStream(true);
-        Process p = pb.start();
+        Process p = org.nmox.studio.core.process.StartedIn.start(folder, pb);
 
         // The wait ends on EITHER outcome: the READY line, or the output
         // stream reaching EOF (the process died). Waiting only for READY

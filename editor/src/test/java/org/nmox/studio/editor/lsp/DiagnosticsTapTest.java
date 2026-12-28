@@ -291,7 +291,8 @@ class DiagnosticsTapTest {
         String servers = Files.readString(Path.of("src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java"));
         // the server's output, or (3.10.0) what PullDiagnostics makes of it: the tap is the last reader either way
         assertThat(servers).contains("java.io.InputStream serverOut = process.getInputStream();")
-                .contains("new DiagnosticsTap(serverOut, command.get(0))");
+                .contains("return described(command.get(0), process, serverIn, serverOut);")
+                .contains("new DiagnosticsTap(serverOut, command), serverIn, process,");
         assertThat(servers.split("LanguageServerDescription\\.create\\(", -1)).as("one launch seam").hasSize(2);
     }
 }

@@ -95,9 +95,11 @@ import org.openide.util.NbBundle.Messages;
  * <ul>
  *   <li>A connection that will not leave autocommit gets no statement.</li>
  *   <li>A MySQL or MariaDB table whose engine has no transactions (MyISAM,
- *       MEMORY, Aria) is still edited, as it always was, but a refused
- *       statement there is reported as what it is: rows changed, not
- *       undone.</li>
+ *       MEMORY, Aria) is not edited: no row there can be held between the
+ *       look at it and the statement, so a value somebody stored in
+ *       between was overwritten (measured, ledger 149), and nothing that
+ *       had run could be undone. The gate says so when the grid loads
+ *       ({@link EditGate}) and this class refuses it all the same.</li>
  *   <li>A table whose engine could not be read, or is not one known to
  *       have transactions ({@link JdbcCore#tableEngine}), is edited too,
  *       and once anything has run there a refusal is
@@ -195,7 +197,7 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_notOneUpdate=Statement {0,number,0} of {1,number,0} does not read as one UPDATE in this session, so none of the statements was run.",
     "JdbcApply_ranAsMore=Statement {0,number,0} of {1,number,0} did not run as one UPDATE: the database ran more than one statement, or answered with rows.",
     "JdbcApply_manyRows=Statement {0,number,0} of {1,number,0} would have changed {2,number,0} rows. An edit may change exactly one.",
-    // the same refusal on a table with no transactions, where it DID
+    // the same refusal on a table not known to have transactions, where it DID
     "JdbcApply_manyRowsKept=Statement {0,number,0} of {1,number,0} changed {2,number,0} rows. An edit may change exactly one.",
     // not "matched 0 rows": a count of 0 is all the server says, and a row that
     // matched and was left alone by a trigger answers the same (measured, PostgreSQL 16);
@@ -220,6 +222,8 @@ import org.openide.util.NbBundle.Messages;
     // 3.18: someone else stored a value in an edited cell after the grid loaded ({@link AsShown}).
     // {2} the column, {3} what the grid showed, {4} what the table holds
     "JdbcApply_changedSince=Statement {0,number,0} of {1,number,0} would overwrite a newer value: {2} was \"{3}\" when this grid loaded and is \"{4}\" now. Nothing was run. Run the query again to see the table as it is.",
+    // MySQL and MariaDB print a FLOAT with six digits. {2} the column, {3} what the grid showed, {4} all of its digits
+    "JdbcApply_moreDigits=Statement {0,number,0} of {1,number,0} was not run: {2} holds {4}, which the grid shows as \"{3}\", so DB Studio cannot tell whether it has changed since. Nothing was run. Change it with an UPDATE in the console.",
     "JdbcApply_warningsUnread=DB Studio could not read whether the server changed the value of statement {0,number,0} of {1,number,0} to fit the column.",
     // the four that carry the driver's own words close after them, so the
     // sentence joined on behind does not read as more of what the driver said
@@ -229,7 +233,8 @@ import org.openide.util.NbBundle.Messages;
     "JdbcApply_transactionLost=The transaction Apply began was ended before Apply ended it: by a statement that commits, or by something else using this connection.",
     "JdbcApply_rolledBack=Nothing was changed: the transaction was rolled back.",
     "JdbcApply_rolledBackByDatabase=Nothing was changed: the database rolled the transaction back itself.",
-    "JdbcApply_notUndone=What had already run could not be undone: {0} is stored by the {1} engine, which has no transactions. Re-run the query to see the table as it is.",
+    // {0} the edited table, {1} its engine: the grid is read-only there, and this is the floor under it
+    "JdbcApply_noTransactions={0} is stored by the {1} engine, which has no transactions: a newer value could be overwritten unseen, and an edit that failed could not be undone. Nothing was run. Change it with an UPDATE in the console.",
     // {0} the edited table: its engine was not read, or is not one known to have transactions
     "JdbcApply_undoUnknown=DB Studio could not confirm that {0} is stored by an engine that has transactions, so it cannot tell whether what had already run was undone. Re-run the query to see the table as it is.",
     "JdbcApply_rollbackFailed=The rollback failed ({0}).",
@@ -983,7 +988,6 @@ final class JdbcApply {
                 // the reading below is of characters; the server reads bytes
                 saysNothingRan = true;
             } else {
-                engine = probe.engine(c, table);
                 // every statement is read before any of them is run
                 for (int i = 0; head == null && i < total; i++) {
                     if (!isOneUpdate(statements.get(i), literals.readings())) {
@@ -999,6 +1003,19 @@ final class JdbcApply {
                 for (int i = 0; head == null && i < total; i++) {
                     head = changedSince(c, at(readBacks, i), i + 1, total, hook, cancelled, tally);
                     saysNothingRan = head != null && !tally.lastFailed && !tally.rowMissing;
+                }
+                // The engine last of all (3.24.0's review): from the look above on, the table
+                // keeps its shape until the transaction ends. Asked before it, the answer
+                // could be old: an ALTER by somebody else still copying is waited for BY the
+                // look (measured on both servers: InnoDB when asked, MyISAM when written,
+                // and a rollback that undid nothing). And asked twice, MySQL answers the
+                // second time from the snapshot the first one opened.
+                if (head == null) {
+                    engine = probe.engine(c, table);
+                    if (engine != null && engine.transactional().no()) {
+                        head = Bundle.JdbcApply_noTransactions(table == null ? "" : table.name(), engine.name());
+                        saysNothingRan = true;
+                    }
                 }
             }
             // "would have changed" is said only where what ran is known to be undone
@@ -1063,7 +1080,6 @@ final class JdbcApply {
                 String rollbackError = null;
                 String sideTable = null;
                 boolean rolledBackItself = false;
-                boolean kept = engine != null && engine.transactional().no();
                 boolean undoUnknown = engine != null && !engine.transactional().known();
                 try {
                     clearWarnings(c);
@@ -1073,11 +1089,7 @@ final class JdbcApply {
                         tally.lost = true;
                         said.add(Bundle.JdbcApply_transactionLost());
                     }
-                    // On a table already known to have no transactions the server's
-                    // warning says nothing new, and "the rollback failed" in front
-                    // of "could not be undone" says it twice (MySQL 8.4 raises the
-                    // warning for a MyISAM write; MariaDB 11.8 does not: measured).
-                    String incomplete = tally.sent > 0 && !kept ? probe.incompleteRollback(c) : null;
+                    String incomplete = tally.sent > 0 ? probe.incompleteRollback(c) : null;
                     if (incomplete != null && engine != null && engine.transactional().yes() && table != null) {
                         // the edited table HAS transactions, so the rollback did
                         // not fail for it: what the server is warning about is
@@ -1118,9 +1130,6 @@ final class JdbcApply {
                     // kept and it still takes them. "Nothing was changed" is
                     // NOT said: something else may have been.
                     said.add(Bundle.JdbcApply_sideTableKept(table.name(), sideTable));
-                } else if (tally.mayHaveChanged && kept) {
-                    state = ApplyOutcome.State.NOT_UNDONE;
-                    said.add(Bundle.JdbcApply_notUndone(table == null ? "" : table.name(), engine.name()));
                 } else if (undoUnknown && tally.sent > 0) {
                     state = ApplyOutcome.State.CANNOT_TELL;
                     said.add(Bundle.JdbcApply_undoUnknown(table == null ? "" : table.name()));
@@ -1260,8 +1269,8 @@ final class JdbcApply {
      * The refusal of an edit whose cell no longer holds what the grid
      * showed when it was typed, or whose row is gone, or null. The row
      * stays locked until the transaction ends, so what was asked is still
-     * true when the statement runs; not on a table without transactions,
-     * where the time between is short and nothing is held.
+     * true when the statement runs. A table without transactions, where
+     * nothing would be held, does not get this far.
      */
     private static String changedSince(Connection c, ReadBack readBack, int n, int total,
             JdbcCore.CancelHook hook, BooleanSupplier cancelled, Tally tally) {
@@ -1279,6 +1288,8 @@ final class JdbcApply {
                 return Bundle.JdbcApply_zeroRows(n, total);
             }
             return change == null ? null
+                    : change.moreDigits()
+                    ? Bundle.JdbcApply_moreDigits(n, total, change.column(), change.was(), change.now())
                     : Bundle.JdbcApply_changedSince(n, total, change.column(), change.was(), change.now());
         } catch (SQLException | RuntimeException e) {
             tally.lastFailed = true; // it may have taken the transaction with it, like any statement

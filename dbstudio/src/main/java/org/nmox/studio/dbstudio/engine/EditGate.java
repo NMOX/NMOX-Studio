@@ -50,6 +50,10 @@ import org.openide.util.NbBundle.Messages;
  *   <li>the text of every key column is that key and no other
  *       ({@link KeyText}: not an approximate number, not a MySQL-family
  *       TIMESTAMP or BIT, not a SQLite column that mixes kinds);</li>
+ *   <li>on MySQL and MariaDB, the table's engine is not one without
+ *       transactions ({@link Undo.Promise#NONE}): there no row can be
+ *       locked between the look at it and the UPDATE, and nothing can be
+ *       undone;</li>
  *   <li>on MySQL and MariaDB, the session reads, compares and answers in
  *       utf8mb4 ({@link SessionCharset});</li>
  *   <li>the connection is still the one the grid was read on
@@ -96,6 +100,8 @@ import org.openide.util.NbBundle.Messages;
     // {0} the setting's name, {1} its value, {2} the statement that puts it right
     "EditGate_sessionCharset=Read-only \u2014 this session''s {0} is {1}, so the text shown here may not be the text the table stores; run {2} in the console, then run the query again",
     "EditGate_sessionCharsetUnread=Read-only \u2014 this session''s {0} could not be read, so DB Studio cannot tell whether the text shown here is the text the table stores",
+    // 3.24 (ledger 149): {0} the table, {1} its engine
+    "EditGate_noTransactions=Read-only \u2014 {0} is stored by the {1} engine, which has no transactions, so an edit made here could overwrite a newer value or stop half done; change it with an UPDATE in the console",
     "EditGate_sessionGone=Read-only \u2014 this grid was read on a connection that has since been closed or changed; run the query again to edit it",
     // 3.14, fourth review: {@link LaterStatements}; the remedy first, as above
     "EditGate_laterStatement=Read-only \u2014 run the query again to edit: a later statement on this connection may have changed which table a name means or how a value reads",
@@ -202,6 +208,11 @@ public final class EditGate {
             return null;
         }
 
+        /** See {@link DbBackend#undo}; asked of MySQL and MariaDB only. */
+        default Undo undo(TableInfo table) {
+            return Undo.WHOLE;
+        }
+
         /** See {@link DbBackend#tableNamesAreExact()}; asked of MySQL and MariaDB only. */
         default boolean tableNamesAreExact() {
             return true;
@@ -253,6 +264,11 @@ public final class EditGate {
                 @Override
                 public String charsetReason() {
                     return backend.charsetReason();
+                }
+
+                @Override
+                public Undo undo(TableInfo table) {
+                    return backend.undo(table);
                 }
 
                 @Override
@@ -400,15 +416,20 @@ public final class EditGate {
                 return Decision.readOnly(Bundle.EditGate_insteadRule(table.name(), rule));
             }
         }
-        // these two cost a round trip each and are asked last, and not at
+        // these three cost a round trip each and are asked last, and not at
         // all of a connection whose grids are read-only anyway
         boolean shared = source.sharesConnection();
         String charset = mySqlFamily && !shared ? source.charsetReason() : null;
         if (charset != null) {
             return Decision.readOnly(charset);
         }
+        Undo undo = mySqlFamily && !shared ? source.undo(table) : Undo.WHOLE;
+        if (undo.promise() == Undo.Promise.NONE) {
+            return Decision.readOnly(Bundle.EditGate_noTransactions(table.name(), undo.engine()));
+        }
         EditSession session = new EditSession(engine, result, table, columns,
                 !mySqlFamily || shared || source.backslashEscapes());
+        session.undo(undo); // the preview says before Apply is pressed what Apply cannot undo on this table
         int key = session.keyNeverShown();
         if (key >= 0) {
             return Decision.readOnly(Bundle.EditGate_keyNotShown(result.columnNames().get(key)));

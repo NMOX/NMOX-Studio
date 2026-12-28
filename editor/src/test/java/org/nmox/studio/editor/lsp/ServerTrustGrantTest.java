@@ -163,6 +163,23 @@ class ServerTrustGrantTest {
     }
 
     @Test
+    @DisplayName("trust taken back: the open editors are sent to their servers again, and a server refused then waits for the next yes")
+    void trustTakenBack(@TempDir Path root) {
+        File project = root.resolve("app").toFile();
+        ServerTrust.trusted = dir -> true;
+        assertThat(ServerTrust.refuses("rust-analyzer", project)).isFalse();
+
+        ServerTrust.trusted = dir -> false;
+        ServerTrust.withdrawn(List.of(root.toFile()));
+        assertThat(restarts).as("the client asks for the servers again").isEqualTo(1);
+        assertThat(said).as("nothing is promised").isEmpty();
+
+        assertThat(ServerTrust.refuses("rust-analyzer", project)).isTrue();
+        assertThat(ServerTrust.granted(project)).isTrue();
+        assertThat(restarts).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("a file in no project is not waiting for any folder")
     void noProjectIsNotWaiting(@TempDir Path anywhere) {
         assertThat(ServerTrust.refuses("perl", null)).isTrue();

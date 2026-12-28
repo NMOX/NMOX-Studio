@@ -201,7 +201,7 @@ public final class UpdateBuilder {
         String where = String.join(" AND ", wheres);
         ReadBack readBack = ReadBack.of(engine, target, where, edited, new ArrayList<>(edits.values()));
         if (shownAt != null) {
-            readBack = readBack.after(AsShown.of(engine, target, where, edited.stream().map(ColumnInfo::name).toList(),
+            readBack = readBack.after(AsShown.of(engine, target, where, edited,
                     edits.keySet().stream().map(shownAt::apply).toList()));
         }
         return new Built("UPDATE " + target + " SET " + String.join(", ", sets) + " WHERE " + where + ";", readBack);

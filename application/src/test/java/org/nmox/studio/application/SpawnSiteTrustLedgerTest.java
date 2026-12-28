@@ -321,6 +321,7 @@ class SpawnSiteTrustLedgerTest {
         assertThat(classes().count(calls(trust, "isTrusted"))).isEqualTo(new java.util.TreeMap<>(Map.of(
                 "org.nmox.studio.rack.devices.MasterControlDevice", 1, // RUN SEQUENCE's question
                 "org.nmox.studio.rack.model.Rack", 1, // the cables
+                "org.nmox.studio.rack.service.TrustWithdrawal", 3, // where no yes is left: what may start, what is ended, what is counted (3.24.0)
                 "org.nmox.studio.rack.service.RackService", 1))); // the at-rest notice; what resumes
         Map<String, Integer> rule = classes().count(calls(trust, "trustedRoot"));
         rule.remove(trust.replace('/', '.'));
@@ -332,8 +333,8 @@ class SpawnSiteTrustLedgerTest {
                 readsTheStoredNames.add(site.method());
             }
         }
-        assertThat(readsTheStoredNames).as("the stored names are read by the one rule, by the list of those no longer counted, and to wake them, each through the one rule")
-                .containsExactly("setAside", "trustedRoot", "wakeBeneath");
+        assertThat(readsTheStoredNames).as("the stored names are read by the one rule, by the list of those no longer counted, to wake them, and to show them to the person, none of them a second answer")
+                .containsExactly("setAside", "trustedFolders", "trustedRoot", "wakeBeneath");
     }
 
     /**
@@ -674,7 +675,9 @@ class SpawnSiteTrustLedgerTest {
 
     /** {@code ProcessBuilder.start}: whoever calls it holds a builder that somebody made. */
     static boolean startsABuilder(ClassCensus.Site site) {
-        return site.ref().owner().equals(PROCESS_BUILDER) && site.ref().name().equals("start");
+        // by itself, or through the door that asks whether trust was taken back meanwhile (3.24.0)
+        return site.ref().name().equals("start") && (site.ref().owner().equals(PROCESS_BUILDER)
+                || site.ref().owner().equals("org/nmox/studio/core/process/StartedIn"));
     }
 
     @Test
@@ -733,6 +736,35 @@ class SpawnSiteTrustLedgerTest {
     }
 
     /**
+     * Who starts a program and does not hand it to {@code StartedIn}
+     * (3.24.0): when a folder's trust is taken back, what they started is
+     * not ended with it, and here is why it need not be.
+     */
+    private static final Map<String, String> NOT_ENDED_WITH_TRUST = Map.of(
+            "org.nmox.studio.editor.format.PrettierFormatter", "one file's formatting, killed at its own time limit",
+            "org.nmox.studio.editor.sass.SassCompiler", "one file's compiling, killed at its own time limit",
+            "org.nmox.studio.rack.docker.DockerClient", "a fixed docker verb in the neutral folder, for no project",
+            "org.nmox.studio.tools.npm.NpmService", "`npm --version` and its kin: a fixed tool's own answer, over at once",
+            "org.nmox.studio.infra.ops.remote.ProcessRemoteRunner", "ssh to the person's own server, for no project");
+
+    @Test
+    @DisplayName("a program that can outlive the press that started it is known by its folder, so that it ends when the folder's trust is taken back")
+    void whatIsStartedIsKnownByItsFolder() throws IOException {
+        Map<String, Integer> starts = classes().count(site -> outsideCore(site) && startsABuilder(site));
+        Map<String, Integer> noted = new java.util.TreeMap<>(classes().count(site -> outsideCore(site)
+                && calls("org/nmox/studio/core/process/StartedIn", "start").test(site)));
+        Map<String, Integer> kept = classes().count(site -> outsideCore(site) && calls("org/nmox/studio/core/process/StartedIn", "keep").test(site));
+        assertThat(kept).as("whoever may start something where nobody trusts the folder asks again itself; "
+                + "every other start goes through StartedIn.start, which refuses once trust was taken back")
+                .isEqualTo(Map.of("org.nmox.studio.editor.lsp.LanguageServers", 1));
+        kept.forEach((who, times) -> noted.merge(who, times, Integer::sum));
+        starts.keySet().removeAll(NOT_ENDED_WITH_TRUST.keySet());
+        assertThat(noted).as("each start is given to StartedIn.start or keep with the folder it is for; "
+                + "or say in NOT_ENDED_WITH_TRUST why it is over by itself").isEqualTo(starts);
+        assertThat(noted.keySet()).as("and nobody is on both lists").doesNotContainAnyElementsOf(NOT_ENDED_WITH_TRUST.keySet());
+    }
+
+    /**
      * The census of CORE (3.17.0). Core was left out of the scans above
      * because it hosts the primitives the other modules are counted for
      * calling, and so nothing counted core: a second way to make a process
@@ -749,7 +781,10 @@ class SpawnSiteTrustLedgerTest {
             "ProcessSupport.runBounded",
             "builder(), started and waited for: both streams drained, the capture capped, the child killed "
             + "at the timeout. The folder is its caller's (null is the neutral folder), and the four-argument "
-            + "form hands the child's environment to its caller before the start. It asks nobody");
+            + "form hands the child's environment to its caller before the start. It asks nobody",
+            "ProcessSupport.runTrusted",
+            "runBounded for a command that runs because its folder is trusted (3.24.0): the caller has asked, and "
+            + "StartedIn.start refuses it when that trust was taken back meanwhile");
 
     /** Core's own source files that make a process: the one place a {@code new ProcessBuilder} is at home. */
     private static final Set<String> CORE_FILES = Set.of("org.nmox.studio.core.process.ProcessSupport");
@@ -846,6 +881,9 @@ class SpawnSiteTrustLedgerTest {
                     + "and a column's schema"),
             Map.entry("org.nmox.studio.editor.lsp.ServerRestart", "1: the platform LSP client's own restart method, class and method constants. Servers it "
                     + "starts again go through LanguageServers.launch, which asks"),
+            Map.entry("org.nmox.studio.editor.lsp.ServerHello", "3: the platform LSP client's own greeting, handed a server that only "
+                    + "listens and no process, and lsp4j's own writer (getGson, toJson) for what it said. Constants; the server "
+                    + "itself was started by LanguageServers.launch, which asks (3.24.0)"),
             Map.entry("org.nmox.studio.editor.lsp.SilentServerErrors", "2: getResponseError and getCode of an lsp4j exception: two getters"),
             Map.entry("org.nmox.studio.editor.present.OutputFont", "7: the Output window's own options object: its font is read and set, for Presentation Mode. "
                     + "Constants"),

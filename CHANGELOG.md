@@ -4,6 +4,49 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.0] - 2026-12-28
+
+**You can see which folders you trusted, and take it back.** And the window
+no longer stands still while a language server starts.
+
+### Added
+
+- **Trusted Folders.** Options ▸ NMOX Studio ▸ Trusted Folders lists every
+  folder you said yes to. Withdraw Trust takes one back: nothing starts there
+  again without asking you, and what the IDE had started there is stopped,
+  a dev server, a run, a debugger or a language server that runs the
+  project's code. The status line says how many programs that was. Remove
+  Folders That No Longer Exist clears out old ones. Containers and programs
+  that went into the background by themselves are not stopped, and the page
+  says so.
+
+### Fixed
+
+- **The window no longer freezes while a language server starts.** Opening
+  the first file of a project held the whole window until its server had
+  answered: eight seconds for a server that takes eight, and for as long as
+  you waited for one that never answers. The file opens at once now, and
+  completion and errors arrive when the server is ready.
+- **DB Studio no longer edits a table it cannot protect.** On a MySQL or
+  MariaDB table whose engine has no transactions (MyISAM, for one), Apply
+  could overwrite a value somebody else had just stored, and an edit that
+  failed halfway stayed half done. Such a table is read-only in the grid now,
+  and the grid says why; an `UPDATE` in the console still works. That holds
+  also when the engine is changed while Apply is waiting.
+- **A `FLOAT` that changed is noticed.** MySQL and MariaDB show six digits of
+  a `FLOAT` and may hold more, so 1234567 replaced by 1234571 looked the same
+  and was overwritten. Apply compares all the digits, and refuses where the
+  grid did not show them.
+- **A closed connection says what went with it.** When DB Studio has to give
+  up a connection after a Cancel, the message now adds that changes you had
+  not committed there are undone.
+
+### Changed
+
+- For contributors: the release gate tells a machine GitHub did not provide
+  from a check that failed, and runs the first again by itself. It finds its
+  own repository.
+
 ## [3.23.5] - 2026-12-27
 
 **Every starter in the New Project wizard is made and used every night, on
@@ -28092,6 +28135,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.0]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.5...v3.24.0
 [3.23.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.4...v3.23.5
 [3.23.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.3...v3.23.4
 [3.23.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.2...v3.23.3

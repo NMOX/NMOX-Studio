@@ -11,18 +11,17 @@ import java.util.Objects;
  * that rewrote two rows was reported as applied (ledger 146). The states
  * here are the ones a person needs to tell apart after pressing Apply:
  * the rows are changed as shown; nothing is changed; nothing is changed
- * and the statements need writing again; rows are changed that could
- * not be changed back; or DB Studio cannot tell. The window gives each
- * its own title and its own advice ({@code ApplyReport}), and after the
- * last two the grid is out of date ({@link EditSession#stale()}).
+ * and the statements need writing again; or DB Studio cannot tell. The
+ * window gives each its own title and its own advice
+ * ({@code ApplyReport}), and after the last the grid is out of date ({@link EditSession#stale()}).
  *
- * <p>A sixth came with the third review: nothing was run, because the
+ * <p>Another came with the third review: nothing was run, because the
  * connection the grid was read on is no longer the backend's. And any of
  * the others can END that connection (Apply could not vouch for it, and
  * DB Studio closed it): {@link #sessionEnded}. Either way the grid takes
  * no more edits, since the next connection is another session.
  *
- * @param state        which of the seven it was
+ * @param state        which of the six it was
  * @param message      the sentence for the status line. When
  *                     {@link State#APPLIED} it is empty, except for the
  *                     one thing that can go wrong after a commit: the
@@ -33,7 +32,7 @@ import java.util.Objects;
  */
 public record ApplyOutcome(State state, String message, boolean sessionEnded) {
 
-    /** The seven things an Apply can have done. */
+    /** The six things an Apply can have done. */
     public enum State {
         /** Every statement changed exactly one row, and the transaction was committed. */
         APPLIED,
@@ -52,12 +51,6 @@ public record ApplyOutcome(State state, String message, boolean sessionEnded) {
          * be built again, and shown again, before they run.
          */
         REWRITE_NEEDED,
-        /**
-         * Rows were changed and could not be changed back: the table's
-         * engine has no transactions, so what ran before the refusal is
-         * kept.
-         */
-        NOT_UNDONE,
         /**
          * DB Studio cannot tell what was changed: the rollback failed, or
          * the database ran more than the one UPDATE it was handed, or the
@@ -84,7 +77,7 @@ public record ApplyOutcome(State state, String message, boolean sessionEnded) {
 
     /** True when the table may no longer be what the grid shows. */
     public boolean tableMayHaveChanged() {
-        return state == State.NOT_UNDONE || state == State.CANNOT_TELL;
+        return state == State.CANNOT_TELL;
     }
 
     public ApplyOutcome {

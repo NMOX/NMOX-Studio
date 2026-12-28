@@ -493,7 +493,7 @@ class CancelHookTest {
     @DisplayName("the script stops there and says so, the connection is closed, and a grid read on it is not edited any more")
     void theConnectionIsDropped(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         String closed = " DB Studio closed this connection, because it could not vouch for the state it was left in."
-                + " The next query opens a new one, without anything that was SET in the old session.";
+                + " The next query opens a new one, without anything that was SET in the old session. Changes that were not committed there are undone.";
         try (DbClient client = client(dir)) {
             client.runConsole("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT); INSERT INTO t VALUES (1, 'a')", 10);
             sendACancelNobodyAnswers(client);

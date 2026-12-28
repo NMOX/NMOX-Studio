@@ -62,7 +62,7 @@ class RealJsDebugIntegrationTest {
                 console.log('ARGS=' + process.argv.slice(2).join('|') + ' ENV=' + process.env.NMOX_PROBE);
                 """, StandardCharsets.UTF_8);
 
-        server = JsDebugServer.start(SERVER_JS);
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
         proxy = DapProxy.start(server.port(), () -> { });
         Client nb = new Client(proxy.clientInput(), proxy.clientOutput());
         nb.request("initialize", new JSONObject()
@@ -102,7 +102,7 @@ class RealJsDebugIntegrationTest {
                 console.log('done');
                 """, StandardCharsets.UTF_8);
 
-        server = JsDebugServer.start(SERVER_JS);
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
         proxy = DapProxy.start(server.port(), () -> { });
         Client nb = new Client(proxy.clientInput(), proxy.clientOutput());
 
@@ -182,7 +182,7 @@ class RealJsDebugIntegrationTest {
                 console.log('worker', y);
                 """, StandardCharsets.UTF_8);
 
-        server = JsDebugServer.start(SERVER_JS);
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
         proxy = DapProxy.start(server.port(), () -> { });
         // every session's breakpoint wishes — the platform sets the SAME
         // breakpoints on every session from its one Breakpoints window
@@ -245,7 +245,7 @@ class RealJsDebugIntegrationTest {
 
     /** A session opened and initialized, the way every test here begins. */
     private Client open() throws Exception {
-        server = JsDebugServer.start(SERVER_JS);
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
         proxy = DapProxy.start(server.port(), () -> { });
         Client nb = new Client(proxy.clientInput(), proxy.clientOutput());
         nb.request("initialize", new JSONObject()

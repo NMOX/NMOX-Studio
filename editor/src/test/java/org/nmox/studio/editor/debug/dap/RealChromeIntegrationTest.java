@@ -135,7 +135,7 @@ class RealChromeIntegrationTest {
         // the adapter's own output (Chrome launch errors land there) is the
         // other half of any post-mortem — tap it before the adapter starts
         adapterLog = new AdapterLogTap();
-        server = JsDebugServer.start(SERVER_JS);
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
         proxy = DapProxy.start(server.port(), () -> { });
         Client nb = new Client(proxy.clientInput(), proxy.clientOutput(),
                 adapterLog::dump);
@@ -271,7 +271,7 @@ class RealChromeIntegrationTest {
         profile = Files.createTempDirectory("nmox-chrome-e2e-profile-");
 
         adapterLog = new AdapterLogTap();
-        server = JsDebugServer.start(SERVER_JS);
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
         proxy = DapProxy.start(server.port(), () -> { });
         Client nb = new Client(proxy.clientInput(), proxy.clientOutput(),
                 adapterLog::dump);

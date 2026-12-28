@@ -60,6 +60,49 @@ Search surfaces matched text each in its own way, so an accent that one
 folded another did not. They share the product's matcher, held by
 `SearchSurfaceLedgerTest`.
 
+## Closed by 3.24.0 (2026-12-28)
+
+### 159. A language server that never answers freezes the window
+Status: closed v3.24.0
+
+**What the entry said (2026-12-27).** A server that starts and never
+answers `initialize` holds the event thread for more than 30 seconds: the
+platform's `LSPBindings` keeps its class lock while it waits, and a paint
+waits for the same lock. Seen twice, with a stand-in that said nothing.
+
+**It was wider than that.** The wait is as long as the server takes, so a
+server that is merely slow froze the window for as long: with one that
+answers after eight seconds, the window stood still for 7,950 ms
+(**measured**, journey `slow-server`). Every first file of a project whose
+server needs a while to start paid that.
+
+**What was done.** The product greets the server itself, beside the lock
+(`ServerHello`): it starts the program, says `initialize` in the platform's
+own words, and tells the platform that there is no server yet. When the
+answer is there the open editors ask again and get a server that has
+already answered. The longest silence in the same journey is 166 ms. A
+server that never answers is ended after ten minutes and tried again later,
+less often each time. The probes some launchers need first (is this
+`rust-analyzer` real, is Perl's package here) moved out from under the
+lock the same way.
+
+**What the one independent review found**, driving the platform's real
+client against a scripted server: a server that answered and died before it
+was handed over was started again without end (89 times in ten seconds),
+because the client never saw a death to count; and six ways a server that
+had worked would not have, from a first build longer than a minute to a
+line of text before the first header. All are fixed. The hello has the
+client's own first id now, so the server's bytes are passed on untouched,
+and a server that asks something before it answers is handed over as it
+stands.
+
+**What is left.** A file in no project is still greeted by the platform,
+because only it knows where it roots the file; the window waits there for
+30 seconds at most, once. So it does for a server that asks before it
+answers. The Navigator asks once for the panels a server brings and was not
+seen to ask again (**read**); this product's own outline does not depend on
+it.
+
 ## Closed by 3.23.5 (2026-12-27)
 
 ### 140. The project templates: moved to the current lines on 2026-11-13, and what the move did not prove

@@ -358,6 +358,7 @@ public final class LanguageServerHealth {
      * Servers…, which until 3.18.0 left the open files as they were.
      */
     static void startInstalled(String binaries) {
+        ServerHello.forgetPauses();
         lane.accept(() -> {
             // a TypeScript 7 that stood in for this server makes way for it
             StandIns.end(null);

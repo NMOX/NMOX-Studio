@@ -2049,12 +2049,12 @@ again. On PostgreSQL, MySQL and MariaDB the rows are locked from that
 reading until the end, so if another session holds one of them, Apply
 waits for it, until the server's own limit or until you press **Cancel**.
 SQLite locks the whole file and waits up to three seconds for another
-program. A MySQL or MariaDB table without transactions (MyISAM) cannot be
-locked this way, and a value stored in the instant between is lost. Only
-the cells you edited are compared, as the grid shows them: a change to
-another column of the same row is left as it is and stops nothing, and a
-MySQL `FLOAT`, shown with six digits, can change without a difference to
-see. Before anything runs, every statement is read the way
+program. Only the cells you edited are compared, as the grid shows them: a
+change to another column of the same row is left as it is and stops
+nothing. MySQL and MariaDB show a `FLOAT` with six digits and may hold
+more. Where the row holds a number the grid did not show in full, nothing
+runs either, and the status line gives the whole number; change it with an
+`UPDATE` in the console. Before anything runs, every statement is read the way
 the session reads it (backslashes and quotes included), and one that
 does not read as a single UPDATE stops them all.
 **What is stored is what you typed, or nothing is.** A database can store
@@ -2195,28 +2195,30 @@ names are matched exactly, capitals included; on any engine a table with
 two columns whose names differ only by letter case is read-only, because
 an edit could be written to the wrong one. A PostgreSQL table with a
 rule that runs in place of an UPDATE is read-only too, and the grid
-names the rule.
-The window says which of seven things happened. Applied. Nothing changed,
+names the rule. So is a MySQL or MariaDB table on an engine without
+transactions (MyISAM, for one): it cannot be locked while Apply compares,
+and what was written there cannot be taken back. The grid says so, and an
+`UPDATE` in the console still works.
+The window says which of six things happened. Applied. Nothing changed,
 with your edits kept. Preview again (the `sql_mode` case). Not run,
 because the connection this grid was read on is gone. Not run, because
-another statement ran after the grid was read. Stopped after
-rows were changed: a MySQL or MariaDB table on an engine without
-transactions (MyISAM, for one) keeps what each statement wrote, and for
-such a table the preview says so before you press Apply. Or stopped
+another statement ran after the grid was read. Or stopped
 without knowing what changed: the database ran more than the one UPDATE,
 the transaction was ended by something other than Apply, the database
 stopped saying whether it was still open, a rollback failed, or the
 table's engine is not one DB Studio knows to have transactions. That is
 InnoDB; when the server does not say which engine a table has, or names
 another one DB Studio has not proved, the preview warns that a failed
-Apply may not be undone, and no message afterwards claims that it was.
-After any of the last four the grid takes no more edits until you
+Apply may not be undone and that a value stored at the same moment may be
+overwritten, and no message afterwards claims otherwise.
+After any of the last three the grid takes no more edits until you
 re-run the query. When the edited table was rolled back
 and a trigger had also written a table without transactions, the message
 says exactly that: your table is as it was, and the other table may have
 kept what was written. When Apply cannot vouch for the state the
 connection was left in, DB Studio closes it (the next query opens a new
-one, without anything you had `SET` in the old session). In-grid editing
+one, without anything you had `SET` in the old session, and changes you had
+not committed there are undone). In-grid editing
 is for the SQL engines; a MongoDB or CouchDB grid is read-only.
 A MongoDB query reads past the driver's first batch up to the row limit and
 says when more remained, and **Cancel** stops the command on the server, so
@@ -2882,6 +2884,22 @@ keeps a chord in that profile too.
   disk is looked at, and if you opened it through a link, so are the
   folders above the link. Not asked, because they take nothing from above: git,
   ssh and the Docker window's builds.
+- **You can see what you trusted, and take it back.** Options ▸ NMOX
+  Studio ▸ **Trusted Folders** lists every folder you said yes to.
+  **Withdraw Trust** takes the chosen ones off the list, **Remove Folders
+  That No Longer Exist** clears out the ones you have deleted since (a
+  folder on a disk that is not connected stays), and OK or Apply makes it
+  so. From then on nothing starts there without asking you again. What the
+  IDE had started there is stopped: a dev server, a run, a debugger, a
+  language server that runs the project's code. The status line says how
+  many programs that was, and says so if one would not end. A folder inside
+  another trusted folder stays trusted, and the page tells you which one
+  covers it. Not stopped, because the IDE no longer holds them: containers
+  a compose file started (the Docker window lists those), a program that
+  went into the background by itself, such as Gradle's daemon, and what you
+  typed in the Terminal. The files above a project that you allowed are not
+  listed; what you allowed is forgotten with the last trusted folder below
+  them.
 - **What that does not cover.** The IDE knows these files by name, from a
   list. A tool that takes a program from above through a file not on it,
   or a program that your project's own scripts or git hooks start and that
@@ -3138,6 +3156,12 @@ six are done, or when you press **Hide this list**.
     trusted from the start.
   - A lone file that belongs to no project gets the servers that only
     read, and your own TypeScript or the app's.
+- **A file opens before its language server is ready.** The server is
+  started beside the window, so you can read and type at once; completion
+  and errors arrive when it answers. Some build themselves the first time
+  and take minutes; one that has said nothing for ten is ended. A single
+  file that belongs to no project is different: the window waits for its
+  server, for half a minute at most and once.
 - **Port already in use**: the error names the process squatting on it
   (SONAR will kill it).
 - **A device's GO does nothing**: check its LCD — devices explain

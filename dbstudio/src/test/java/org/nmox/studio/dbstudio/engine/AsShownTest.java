@@ -221,7 +221,7 @@ class AsShownTest {
             exec(mine, "CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b TEXT)", "INSERT INTO t VALUES (1, 'one', 'x')");
             List<String> sent = new ArrayList<>();
             AsShown asked = new AsShown("SELECT a FROM t WHERE id = 1", " /* the lock */", List.of("a"),
-                    List.of(CellMarks.Cell.value("one")));
+                    List.of(CellMarks.Cell.value("one")), List.of());
             assertThat(asked.ask(recording(mine, sent), new JdbcCore.CancelHook())).isNull();
             assertThat(sent).containsExactly("SELECT a FROM t WHERE id = 1 /* the lock */");
         }
@@ -273,11 +273,74 @@ class AsShownTest {
     @DisplayName("the row is locked the way the UPDATE will lock it, and SQLite is asked for no lock")
     void theLockIsTheEngines() {
         List<CellMarks.Cell> shown = List.of(CellMarks.Cell.value("v"));
-        assertThat(AsShown.of(DbEngine.POSTGRES, "t", "id = 1", List.of("a"), shown))
+        assertThat(AsShown.of(DbEngine.POSTGRES, "t", "id = 1", List.of(column("TEXT")), shown))
                 .extracting(AsShown::query, AsShown::lock)
                 .containsExactly("SELECT \"a\" FROM t WHERE id = 1", " FOR NO KEY UPDATE");
-        assertThat(AsShown.of(DbEngine.MYSQL, "t", "id = 1", List.of("a"), shown).lock()).isEqualTo(" FOR UPDATE");
-        assertThat(AsShown.of(DbEngine.MARIADB, "t", "id = 1", List.of("a"), shown).lock()).isEqualTo(" FOR UPDATE");
-        assertThat(AsShown.of(DbEngine.SQLITE, "t", "id = 1", List.of("a"), shown).lock()).isEmpty();
+        assertThat(AsShown.of(DbEngine.MYSQL, "t", "id = 1", List.of(column("TEXT")), shown).lock()).isEqualTo(" FOR UPDATE");
+        assertThat(AsShown.of(DbEngine.MARIADB, "t", "id = 1", List.of(column("TEXT")), shown).lock()).isEqualTo(" FOR UPDATE");
+        assertThat(AsShown.of(DbEngine.SQLITE, "t", "id = 1", List.of(column("TEXT")), shown).lock()).isEmpty();
+    }
+
+    private static ColumnInfo column(String type) {
+        return new ColumnInfo("a", type, 0, true, false);
+    }
+
+    @Test
+    @DisplayName("a FLOAT of MySQL and MariaDB is read again with all of its digits, behind the columns the grid showed; no other column and no other engine is")
+    void aFloatIsReadInFull() {
+        List<CellMarks.Cell> shown = List.of(CellMarks.Cell.value("1"), CellMarks.Cell.value("2"), CellMarks.Cell.value("3"));
+        List<ColumnInfo> edited = List.of(new ColumnInfo("a", "FLOAT UNSIGNED", 0, true, false),
+                new ColumnInfo("b", "DOUBLE", 0, true, false), new ColumnInfo("c", "float", 0, true, false));
+        for (DbEngine engine : List.of(DbEngine.MYSQL, DbEngine.MARIADB)) {
+            AsShown asked = AsShown.of(engine, "t", "id = 1", edited, shown);
+            assertThat(asked.singles()).containsExactly(0, 2);
+            assertThat(asked.query()).isEqualTo("SELECT `a`, `b`, `c`, CAST(`a` * 1e0 AS CHAR), CAST(`c` * 1e0 AS CHAR)"
+                    + " FROM t WHERE id = 1");
+        }
+        assertThat(AsShown.of(DbEngine.POSTGRES, "t", "id = 1", edited, shown).singles()).isEmpty();
+        assertThat(AsShown.of(DbEngine.SQLITE, "t", "id = 1", edited, shown).singles()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a FLOAT whose digits the grid cannot show is not overwritten; one that is the number the grid shows is")
+    void aFloatWithMoreDigits(@TempDir Path dir) throws SQLException {
+        try (Connection c = open(dir)) {
+            exec(c, "CREATE TABLE f (id INTEGER, short TEXT, full TEXT)",
+                    "INSERT INTO f VALUES (1, '1234570', '1234571'), (2, '1234570', '1234570'),"
+                    + " (3, '0.1', '0.10000000149011612'), (4, NULL, NULL), (5, '1.23457e20', '123456697802047750000')");
+            assertThat(asked(c, 1, "1234570")).as("both read 1234570: nobody can tell")
+                    .isEqualTo(new AsShown.Change("a", "1234570", "1234571", true));
+            assertThat(asked(c, 5, "1.23457e20").moreDigits()).isTrue();
+            assertThat(asked(c, 2, "1234570")).as("what the table holds is what the person saw").isNull();
+            assertThat(asked(c, 3, "0.1")).as("the nearest FLOAT to what the grid shows").isNull();
+            assertThat(asked(c, 4, null)).as("SQL NULL has no digits").isNull();
+            assertThat(asked(c, 2, "7")).as("a plain difference is still a newer value")
+                    .isEqualTo(new AsShown.Change("a", "7", "1234570"));
+        }
+    }
+
+    @Test
+    @DisplayName("and Apply says which of the two it is: a number the grid cannot show whole is not called a newer value")
+    void applySaysWhatTheGridCouldNotShow(@TempDir Path dir) throws SQLException {
+        try (Connection c = open(dir)) {
+            exec(c, "CREATE TABLE f (id INTEGER, short TEXT, full TEXT)", "INSERT INTO f VALUES (1, '1234570', '1234571')");
+            AsShown before = new AsShown("SELECT short, full FROM f WHERE id = 1", "", List.of("short"),
+                    List.of(CellMarks.Cell.value("1234570")), List.of(0));
+            ReadBack readBack = new ReadBack(DbEngine.SQLITE, "SELECT short, NULL FROM f WHERE id = 1",
+                    List.of(new ReadBack.Cell("short", "5", ReadBack.How.TEXT)), before);
+            ApplyOutcome outcome = JdbcApply.run(c, DbEngine.SQLITE, new TableInfo("", "", "f", "TABLE"),
+                    List.of("UPDATE f SET short = '5' WHERE id = 1;"), List.of(readBack), true, new JdbcCore.CancelHook(),
+                    () -> false).outcome();
+            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged("Statement 1 of 1 was not run: short holds 1234571,"
+                    + " which the grid shows as \"1234570\", so DB Studio cannot tell whether it has changed since. Nothing"
+                    + " was run. Change it with an UPDATE in the console."));
+        }
+    }
+
+    /** The question as the MySQL family is asked it, its two readings played by two columns. */
+    private static AsShown.Change asked(Connection c, int id, String shown) throws SQLException {
+        return new AsShown("SELECT short, full FROM f WHERE id = " + id, "", List.of("a"),
+                List.of(shown == null ? new CellMarks.Cell("NULL", CellMarks.Shown.NULL) : CellMarks.Cell.value(shown)),
+                List.of(0)).ask(c, new JdbcCore.CancelHook());
     }
 }

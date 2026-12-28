@@ -324,7 +324,7 @@ public class DapDebugAction extends BaseAction {
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
         pb.environment().put("PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
-        Process adapter = pb.start();
+        Process adapter = org.nmox.studio.core.process.StartedIn.start(file.getParentFile(), pb);
         // once launch() hands off, the platform's DAP client owns the
         // adapter's lifecycle; until then a failed configure/launch must
         // not leave the spawned adapter running for the IDE's lifetime
@@ -348,7 +348,7 @@ public class DapDebugAction extends BaseAction {
         pb.environment().put("PATH", ToolLocator.augmentedPath());
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
-        Process dlv = pb.start();
+        Process dlv = org.nmox.studio.core.process.StartedIn.start(file.getParentFile(), pb);
         // any failure between spawn and a successful launch() hand-off
         // must reap the listening dlv (and its socket) — otherwise every
         // failed attempt piles up an orphaned adapter until IDE exit
@@ -379,6 +379,14 @@ public class DapDebugAction extends BaseAction {
         }
     }
 
+    /** Whose work a request is: the folder it runs in, else the program's own. */
+    /* package */ static File folderOf(Map<String, Object> request) {
+        if (request.get("cwd") instanceof String cwd) {
+            return new File(cwd);
+        }
+        return request.get("program") instanceof String program ? new File(program).getParentFile() : null;
+    }
+
     /**
      * Node scripts debug through the vendored js-debug server. Its parent
      * connection only coordinates — the real target arrives on a child
@@ -400,7 +408,7 @@ public class DapDebugAction extends BaseAction {
         if (serverJs == null) {
             throw new IOException("bundled js-debug adapter missing from this installation");
         }
-        JsDebugServer server = JsDebugServer.start(serverJs);
+        JsDebugServer server = JsDebugServer.start(serverJs, folderOf(request));
         try {
             DapProxy proxy = DapProxy.start(server.port(), server::stop);
             // auto-attach stays ON (js-debug's default): every child

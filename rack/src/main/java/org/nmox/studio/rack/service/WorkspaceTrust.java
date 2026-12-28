@@ -191,6 +191,7 @@ public final class WorkspaceTrust {
         testMode = true;
         trustedPaths.clear();
         TrustAnswers.forgetForTest(); // a new session: no Keep Safe is remembered either
+        TrustWithdrawal.forgetForTest();
         OwnFolders.forgetForTest();
         FoldersAbove.clearForTest();
         forgetGitAnswers();
@@ -200,6 +201,16 @@ public final class WorkspaceTrust {
         } catch (BackingStoreException ignore) {
             // best effort
         }
+    }
+
+    /** Test hook: the paths in the store itself, which is what the next start of the app reads. */
+    static List<String> storedForTest() throws BackingStoreException {
+        List<String> out = new ArrayList<>();
+        for (String key : store().keys()) {
+            out.add(store().get(key, ""));
+        }
+        out.sort(null);
+        return out;
     }
 
     /**
@@ -355,6 +366,63 @@ public final class WorkspaceTrust {
         forgetGitAnswers(); // what git may use has changed
         tellGranted(dir);
         return true;
+    }
+
+    /**
+     * The folders the person said yes to and that count, as they are stored,
+     * in the order of their names (3.24.0). An old yes for the home folder
+     * is not among them: it is not used ({@link #setAside}). Reads the disk.
+     */
+    public static List<File> trustedFolders() {
+        List<File> out = new ArrayList<>();
+        for (String name : grants().keySet()) {
+            File folder = new File(name);
+            if (!neverOffered(folder)) {
+                out.add(folder);
+            }
+        }
+        out.sort(org.nmox.studio.core.util.Collate.byDisplayName(File::getPath)); // a person reads the list
+        return out;
+    }
+
+    /**
+     * Takes back the yes for each of {@code folders}, as {@link
+     * #trustedFolders} names them. The next start there asks again.
+     *
+     * <p>This is the store's half: what is running in the folders is ended
+     * by {@link TrustWithdrawal}, the one caller.
+     *
+     * @return whether the store kept it: false, and the yes is gone for this
+     *         session and may be back in the next
+     */
+    static boolean withdraw(java.util.Collection<File> folders) {
+        boolean kept = true;
+        synchronized (WorkspaceTrust.class) {
+            for (File folder : folders) {
+                if (trustedPaths.remove(folder.getPath()) != null) {
+                    store().remove(keyFor(folder.getPath()));
+                }
+            }
+            try {
+                store().flush();
+            } catch (BackingStoreException ex) {
+                java.util.logging.Logger.getLogger(WorkspaceTrust.class.getName()).log(
+                        java.util.logging.Level.WARNING, "what was taken back could not be stored", ex);
+                kept = false;
+            }
+        }
+        forgetGitAnswers();
+        return kept;
+    }
+
+    /** What was allowed above a folder goes with the last trusted folder that needed it. Reads the disk. */
+    static void forgetAboveNoFolder() {
+        List<Path> left = new ArrayList<>();
+        for (File folder : trustedFolders()) {
+            File place = place(folder);
+            left.add(place == null ? OwnFolders.written(folder) : place.toPath());
+        }
+        FoldersAbove.keepOnlyFor(left);
     }
 
     /** Outside every lock: a listener asks isTrusted, and may start a process. */
@@ -680,7 +748,7 @@ public final class WorkspaceTrust {
     }
 
     /** A name from the disk for a line of text: one line, no character that is not seen, and not too long. */
-    private static String plainly(String name, int max) {
+    static String plainly(String name, int max) {
         return PlainText.oneLine(PlainText.visible(name), max);
     }
 

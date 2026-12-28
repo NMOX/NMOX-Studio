@@ -582,6 +582,54 @@ class EditGateTest {
     // ---- how the session reads a backslash (3.13.4) -------------------
 
     @Test
+    @DisplayName("a MySQL or MariaDB table on an engine without transactions is read-only and named; one whose engine nobody could read is edited, and the preview is told")
+    void anEngineWithoutTransactions() {
+        TableOrigin shopUsers = new TableOrigin("shop", "", "users");
+        List<TableInfo> listed = List.of(new TableInfo("shop", "", "users", "TABLE"));
+        Undo unknown = new Undo(Undo.Promise.UNKNOWN, "ROCKSDB");
+        for (DbEngine engine : List.of(DbEngine.MYSQL, DbEngine.MARIADB, DbEngine.SQLITE)) {
+            for (Undo undo : List.of(Undo.WHOLE, unknown, new Undo(Undo.Promise.NONE, "MyISAM"))) {
+                EditGate.Decision decision = EditGate.decide(engine, DbEngine.Kind.SQL,
+                        grid("SELECT * FROM users", List.of("id", "name"), shopUsers), listed, new EditGate.Source() {
+                            @Override
+                            public List<ColumnInfo> columns(TableInfo table) {
+                                return WITH_PK;
+                            }
+
+                            @Override
+                            public boolean backslashEscapes() {
+                                return true;
+                            }
+
+                            @Override
+                            public Undo undo(TableInfo table) {
+                                assertThat(table.name()).isEqualTo("users");
+                                return undo;
+                            }
+                        });
+                if (engine == DbEngine.SQLITE) {
+                    assertThat(decision.session().undo()).as("not asked").isEqualTo(Undo.WHOLE);
+                } else if (undo.promise() == Undo.Promise.NONE) {
+                    assertThat(decision.reason()).isEqualTo("Read-only \u2014 users is stored by the MyISAM engine, which"
+                            + " has no transactions, so an edit made here could overwrite a newer value or stop half done;"
+                            + " change it with an UPDATE in the console");
+                } else {
+                    assertThat(decision.session().undo()).isEqualTo(undo);
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the engine a backend names is the one the gate hears of")
+    void theBackendsWordOnTheEngineReachesTheGate() {
+        Undo said = new Undo(Undo.Promise.NONE, "MEMORY");
+        DbBackend backend = (DbBackend) java.lang.reflect.Proxy.newProxyInstance(EditGateTest.class.getClassLoader(),
+                new Class<?>[]{DbBackend.class}, (proxy, method, args) -> method.getName().equals("undo") ? said : null);
+        assertThat(EditGate.Source.of(backend).undo(new TableInfo("shop", "", "users", "TABLE"))).isSameAs(said);
+    }
+
+    @Test
     @DisplayName("The backslash mode is asked once, of MySQL and MariaDB only, and only for an editable grid")
     void theBackslashModeIsAskedWhenItMatters() {
         TableOrigin shopUsers = new TableOrigin("shop", "", "users");

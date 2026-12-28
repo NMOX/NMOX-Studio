@@ -411,6 +411,22 @@ final class FoldersAbove {
         WorkspaceTrust.flush(store());
     }
 
+    /**
+     * Forgets what was allowed in every folder that none of {@code trusted}
+     * lies in or holds (3.24.0): it was allowed for a folder's sake whose
+     * trust has been taken back.
+     */
+    static synchronized void keepOnlyFor(List<Path> trusted) {
+        for (String allowed : List.copyOf(ALLOWED.keySet())) {
+            Path folder = Path.of(allowed);
+            if (trusted.stream().noneMatch(t -> t.startsWith(folder) || folder.startsWith(t))) {
+                ALLOWED.remove(allowed);
+                store().remove(WorkspaceTrust.keyFor(allowed));
+            }
+        }
+        WorkspaceTrust.flush(store());
+    }
+
     /** Test hook: nobody was asked about anything; from here on the test's own store. */
     static synchronized void clearForTest() {
         testMode = true;

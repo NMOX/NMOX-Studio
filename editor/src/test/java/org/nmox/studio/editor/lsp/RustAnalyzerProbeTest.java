@@ -54,7 +54,8 @@ class RustAnalyzerProbeTest {
         assertThat(body)
                 .as("the launch is gated on the probe, and a failed probe "
                         + "reports the missing server (one-click rustup hint)")
-                .contains("if (!analyzerAnswers())")
+                .contains("ServerHello.asked(\"rust-analyzer\", RustServer::analyzerAnswers)")
+                .contains("if (answers == null || !answers) {\n                return reported(null, \"rust-analyzer\");")
                 .contains("reported(null, \"rust-analyzer\")");
     }
 }

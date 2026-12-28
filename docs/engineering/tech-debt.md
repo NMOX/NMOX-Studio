@@ -39,15 +39,14 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 155 | security | What is looked for above a trusted project is a table, about half of it not measured. A tool's own child is not covered, and a yes can be neither listed nor taken back in the app. |
+| 155 | security | What is looked for above a trusted project is a table, about half of it not measured. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
-| 159 | correctness | A server that starts and never answers `initialize` holds the event thread for more than 30 seconds: the platform's `LSPBindings` keeps its class lock while it waits, and a paint waits for the same lock. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
-| 149 | correctness | Apply can still lose a newer value on MySQL and MariaDB tables without transactions and on `FLOAT`, and its last two blocker fixes have had no review. |
+| 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
 | 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), an install hint that brings too old a Node, and what Dockerize does not do for Yarn. |
 | 130 | correctness | A grammar pattern that joni accepts and matches differently from VS Code's engine passes every gate unless a sample shows it. |
 | 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread and a watcher that is blind when the project root is a link. |
@@ -65,6 +64,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
 | 141 | missing feature | The Ops Hub has created no live server and deployed to no real docker. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 162 | proof | `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed. |
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window and four newer database versions were not run. |
@@ -127,6 +127,22 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.0 (2026-12-28)
+
+### 162. What the release gate still takes on trust
+Status: open [proof] `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed.
+
+From the one independent review of package C1, played against the stand-in
+for `gh` (`ShipGateNoRunnerTest` runs the same scripts):
+
+- **The files outrank the run.** A release run that fails after it has
+  published everything reads as `RELEASE-COMPLETE`. That was so before
+  3.24.0. The run's own word should be asked for as well.
+- When main has moved, the gate reads the first run GitHub lists for that
+  commit. A second one, of another workflow, could stand in front of it.
+- A run started again by hand while the gate waits to do the same ends the
+  gate with `RERUN-REFUSED`. Nothing is merged; the gate is started again.
+
 ## Added by 3.23.5 (2026-12-27)
 
 ### 160. Run is grey in a new Python or PHP project
@@ -152,14 +168,6 @@ wizard could refuse the three, or put `app` in front.
 ## Added by 3.23.3 (2026-12-27)
 
 Both were found by the journeys, on their first day.
-
-### 159. A language server that never answers freezes the window
-Status: open [correctness] A server that starts and never answers `initialize` holds the event thread for more than 30 seconds: the platform's `LSPBindings` keeps its class lock while it waits, and a paint waits for the same lock.
-
-Seen twice, by the review of the journeys, with a stand-in that read its
-input and said nothing. A real server that hangs would do the same. To
-decide: a time limit around the first answer, in the launcher this product
-owns, or a repair in the platform's class.
 
 ### 158. SONAR counts no ports where there is no `lsof`
 Status: open [cross-platform] On Windows, and on a Linux machine without `lsof`, SONAR says "0 PORTS LISTENING" and "DEV BAND QUIET". It has not looked.
@@ -242,7 +250,7 @@ was given on Java 21 and 25, and its inputs are kept in
 ## Added by 3.23.0 (2026-12-25)
 
 ### 155. What the look above a trusted project does not see
-Status: open [security] What is looked for above a trusted project is a table, about half of it not measured. A tool's own child is not covered, and a yes can be neither listed nor taken back in the app.
+Status: open [security] What is looked for above a trusted project is a table, about half of it not measured. A tool's own child is not covered.
 
 Before a tool starts in a trusted folder, `FoldersAbove` looks at each
 folder above it for a fixed table of names, each with how it is known. The
@@ -278,8 +286,14 @@ home folder, `~/NMOX` and everything above home are gone past.
   session.
 - A stray `package.json` above a project now stops its language servers
   and tools until it is answered for. The list errs toward asking.
-- The names allowed are never listed for the person or taken back in the
-  app. They are in the preferences node `above`, beside `trusted`.
+- The trusted folders are listed and can be taken back since 3.24.0
+  (Options ▸ NMOX Studio ▸ Trusted Folders). The names allowed above them
+  are not listed; they go with the last trusted folder that needed them.
+- **What taking trust back does not end:** containers a compose file
+  started, a daemon that cut itself loose (Gradle's), what was typed in the
+  Terminal. A Run ended this way can still be reported as a failure by the
+  window that started it; the Output window and the flight recorder say
+  stopped.
 - The fourteen translated guides describe the older behaviour, and no
   native reader has read the new sentences.
 - In Hebrew and Arabic a trust question's text reads right to left and is
@@ -472,7 +486,7 @@ would make a stray space a yes.
 ## Added by 3.16.0 (2026-12-24)
 
 ### 149. What the rebuilt Apply does not promise
-Status: open [correctness] Apply can still lose a newer value on MySQL and MariaDB tables without transactions and on `FLOAT`, and its last two blocker fixes have had no review.
+Status: open [correctness] Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction.
 
 **In 3.15.0 and every earlier release with in-grid editing**, a script
 that reads a table and then creates, drops or renames one of the same
@@ -501,9 +515,18 @@ The seventh review found two blockers in the new code, never released:
 an ordinary Cancel on a healthy MySQL or MariaDB could close the
 connection and lose the open transaction (15 of 60 in the window), and
 every Apply was refused on a MySQL without `@@transaction_isolation`
-(before 5.7.20, simulated). Both were fixed, each with a test. **No
-eighth review read those fixes:** the owner chose to publish. Whoever
-touches `CancelHook` or `driverTransactionOpen` next starts there.
+(before 5.7.20, simulated). Both were fixed, each with a test, and
+3.16.0 was published without a review of those fixes.
+
+That review came with 3.24.0. It found the two fixes sound (3,000 cancelled
+rounds and 4,000 early presses on each server, 22 session states) and two
+things to repair: the engine was asked for before the table was held, so an
+`ALTER` still copying left half an edit in a table that had just lost its
+transactions, with a message that said it was rolled back (**measured**,
+MySQL 8.4); and the sentence for a closed connection did not say that
+uncommitted changes go with it. Both are repaired. Since then a table on an
+engine without transactions is read-only, and a `FLOAT` is compared with
+all of its digits.
 
 Open, by what is known:
 - **A key that moves is followed.** When the same script gives a row's key
@@ -520,12 +543,22 @@ Open, by what is known:
   grid loaded (`AsShown`). The person runs the query again, which drops
   the pending edits, and types them again. A choice to overwrite was left
   out: nobody has asked for one.
-- **Where a newer value can still be lost.** On a MySQL or MariaDB table
-  without transactions no lock is held, so a value stored between Apply's
-  reading and its statement is overwritten (**measured** on MyISAM with a
-  slow trigger). A MySQL or MariaDB `FLOAT` is printed with six digits:
-  1234567 replaced by 1234571 reads the same and is overwritten
-  (**measured**).
+- **Where a newer value can still be lost.** A MySQL or MariaDB
+  `TIMESTAMP` in the hour that comes twice when a clock is set back: 02:30
+  replaced by the 02:30 an hour later reads the same and is overwritten
+  (**measured**, `Europe/Berlin`). Refusing such an hour is the simple rule.
+  PostgreSQL's `float4` and `float8` after `SET extra_float_digits = 0`
+  or lower (**read**). A table on an engine DB Studio does not know, which
+  the preview says.
+- **A Cancel the server answered can still end the connection.** The press
+  lasts until the statement is over, and undoing a large one takes longer
+  than ten seconds: 524,288 rows, cancelled after 14, and the connection
+  was closed with the person's open transaction (**measured**, both
+  servers). The message now says so. Better: once the server has answered,
+  keep waiting, and let a second press give the connection up.
+- A MariaDB temporary table on MyISAM or MEMORY is read-only for a reason
+  that is not true of it: nobody else can see it. MySQL lets the same table
+  be edited, because its engine cannot be read there.
 - When the reading itself fails, the message says "Statement 1 of 1
   failed", though that statement was not sent.
 - A Cancel in the first few milliseconds of an Apply can take the full ten

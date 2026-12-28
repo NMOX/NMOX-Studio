@@ -446,6 +446,7 @@ final class ServerTrust {
             return false;
         }
         String waited = binary;
+        ServerHello.forgetPauses();
         lane.accept(() -> {
             // a TypeScript 7 that served meanwhile makes way first: the client
             // starts another server only where the last one is gone
@@ -457,8 +458,28 @@ final class ServerTrust {
         return true;
     }
 
+    /**
+     * Trust was taken back, and the servers of those folders are over
+     * (3.24.0). The open editors are sent to their servers again, which is
+     * what makes the client notice: a server that may read an untrusted
+     * project comes back, one that would run its code is refused, and the
+     * refusal is said again and waits for the next yes.
+     */
+    static void withdrawn(java.util.Collection<File> folders) {
+        for (File folder : folders) {
+            String root = folder.getAbsolutePath();
+            SPOKEN.removeIf(said -> {
+                String path = said.startsWith(ABOVE) ? said.substring(ABOVE.length()) : said;
+                return path.equals(root) || path.startsWith(root + File.separator);
+            });
+        }
+        ServerHello.forgetPauses();
+        lane.accept(restart::getAsBoolean);
+    }
+
     static {
         org.nmox.studio.rack.service.WorkspaceTrust.addGrantListener(ServerTrust::granted);
+        org.nmox.studio.rack.service.TrustWithdrawal.addListener(ServerTrust::withdrawn);
     }
 
     private static javax.swing.Icon icon() {
