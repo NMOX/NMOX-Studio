@@ -655,29 +655,34 @@ root pom's comment says eight copies of org.json and there are nine.
 ### D1. Structure ratchets
 
 **Why.** 33 main classes exceed 1,000 lines. `rack` has seven packages in
-one dependency cycle. Tests call `Thread.sleep` 220 times, 101 of them in
-`rack`. Two classes name other modules' classes and actions as strings
-that no compiler checks (`ExtensionDoors`, 8 names;
-`VsCodeCommandSearchProvider`, 13 ids). None of this is an emergency. All
-of it gets worse by default.
+one dependency cycle, and eleven smaller cycles stand beside it. Tests
+sleep 246 times, 102 of them in `rack` (counted again on 3.24.0). Several
+classes name other modules' classes, actions and windows as strings that
+no compiler checks (`ExtensionDoors`, 12 names;
+`VsCodeCommandSearchProvider`, 73 ids, 24 of them ours). The ids handed to
+`Actions.forID` have been held to the assembled app since 3.1.0 by
+`ActionIdsResolveTest`; window ids and the names loaded by reflection were
+not. None of this is an emergency. All of it gets worse by default.
 
-**Design.** One gate class in `application`, populations derived from the
-tree:
+**Design.** Two gate classes in `application`, populations derived from the
+tree: `StructureRatchetGateTest` reads the sources, and
+`NamesAsStringsGateTest` reads the assembled app, so it runs with the
+packaged-app gates.
 - **Class size.** A checked-in list of every main class over 1,000 lines
   with its ceiling. A listed class may not pass its ceiling; a class not
   listed may not pass 1,000. Lowering a ceiling is a one-line edit.
   Raising one is possible and visible: the line carries a reason, and the
   failure message says so. A security fix is never blocked by this gate;
   it raises the number and says why.
-- **Package cycles.** Computed from imports. The recorded cycles
-  (`structure.md` section 3) may not gain a package; no new cycle may
-  appear.
+- **Package cycles.** Computed from imports and from names written in
+  full in the code. The recorded cycles (`package-cycles.txt`) may not
+  gain a package; no new cycle may appear.
 - **`Thread.sleep` in tests.** Per-module counts that may only fall.
-- **Names as strings.** Each class name and action id in the two classes
-  above (and `LaunchFailure`, `DocsShots`) resolves in the assembled app.
-  This is a packaged-app gate.
-- **Dead code.** `rack/…/projectstudio/FileOps.java` is used only by its
-  own test: remove both.
+- **Names as strings.** Each class name, action id and window id that a
+  compiled class of ours keeps as a string resolves in the assembled app:
+  the two classes above, `LaunchFailure`, `DocsShots` and every other.
+- **Dead code.** `FileOps` in `rack`'s `projectstudio` package was used
+  only by its own test: both are removed.
 
 **Proof.** One mutant per ratchet: a line added to
 `ApiClientTopComponent`, an import that closes a new cycle, a new sleep, a

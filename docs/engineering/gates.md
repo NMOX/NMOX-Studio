@@ -257,6 +257,13 @@ Wiring laws for specific surfaces, each pinned because it would fail silently if
 - [`FilterWiringGateTest`](../../ui/src/test/java/org/nmox/studio/ui/irc/FilterWiringGateTest.java): Every place an IRC line reaches a transcript consults the user's filters, local echo included (v2.10.2).
 - [`NgSchematicParityGateTest`](../../ui/src/test/java/org/nmox/studio/ui/actions/NgSchematicParityGateTest.java): File ▸ New Angular Schematic offers exactly HALO's schematics, in order (v1.240.0).
 
+## Structure
+
+The shape of the code may get better, and may not get worse without somebody saying so. The lists these read are in `application/src/test/resources/org/nmox/studio/application/`.
+
+- [`StructureRatchetGateTest`](../../application/src/test/java/org/nmox/studio/application/StructureRatchetGateTest.java): A class over 1,000 lines does not pass its ceiling in `class-size.txt`, and no other class passes 1,000; no module's tests sleep more often than `test-sleeps.txt` says; the packages that import each other in a circle are the ones in `package-cycles.txt`. The first two are raised on the entry's own line with a reason, and the failure prints that line, so a security fix never waits; the cycles are not raised. A number well above the tree is asked down. Born from the architecture plan (D1): 33 classes over 1,000 lines, 246 sleeps in tests and a seven-package cycle in `rack` had each grown a little at a time.
+- [`NamesAsStringsGateTest`](../../application/src/test/java/org/nmox/studio/application/NamesAsStringsGateTest.java): Every string in the product's compiled classes that has the shape of a full class name of ours or the platform's is a class, a registered action or a module of the assembled app, and every window id is one a layer declares. A module reaches another it does not depend on by name, and no compiler reads the name (D1). `ActionIdsResolveTest` holds the category and id of each `Actions.forID`; this holds the names that are kept in tables, passed on or loaded by reflection.
+
 ## Named like a gate, testing a feature
 
 These match the naming pattern this page is held to, but the "gate" in their name is a product feature, not a build law. They are listed so the index stays complete.
