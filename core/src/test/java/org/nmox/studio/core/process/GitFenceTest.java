@@ -11,8 +11,6 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -30,6 +28,12 @@ import org.junit.jupiter.params.provider.ValueSource;
  * rest of the design stands on knowing it: a tool's own {@code -c} on
  * git's command line wins over the environment, and a folder whose
  * {@code .git} points elsewhere is found whatever the ceiling.
+ *
+ * <p>All of it runs on Windows too (3.24.1), where the ceiling is a path
+ * with a drive letter and git runs the program through its own {@code sh}.
+ * That {@code sh} reads a backslash as an escape, so a path written into a
+ * script or a setting has {@code /} in it, and what git prints is compared
+ * as a file.
  */
 class GitFenceTest {
 
@@ -82,10 +86,14 @@ class GitFenceTest {
 
     @Test
     @DisplayName("a folder reached through a link: the ceiling is the folder the link leads to")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     void theCeilingIsTheRealFolder() throws Exception {
         Path real = Files.createDirectory(tmp.resolve("real"));
-        Path link = Files.createSymbolicLink(tmp.resolve("link"), real);
+        Path link = tmp.resolve("link");
+        try {
+            Files.createSymbolicLink(link, real);
+        } catch (UnsupportedOperationException | java.io.IOException noLinks) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links here: " + noLinks);
+        }
 
         assertThat(ProcessSupport.gitFence(link.toFile()))
                 .containsEntry("GIT_CEILING_DIRECTORIES", real.toRealPath().toString());
@@ -168,11 +176,11 @@ class GitFenceTest {
         Map<String, String> env = pb.environment();
         env.keySet().removeIf(name -> name.startsWith("GIT_"));
         env.put("GIT_CONFIG_NOSYSTEM", "1");
-        env.put("GIT_CONFIG_GLOBAL", "/dev/null");
+        env.put("GIT_CONFIG_GLOBAL", ProcessSupport.nullDevice().getPath());
         env.put("LC_ALL", "C");
         env.putAll(fence);
         Path out = Files.createTempFile(tmp, "git", ".out");
-        pb.redirectOutput(out.toFile()).redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+        pb.redirectOutput(out.toFile()).redirectInput(ProcessBuilder.Redirect.from(ProcessSupport.nullDevice()));
         Process p = pb.start();
         assertThat(p.waitFor(60, TimeUnit.SECONDS)).as(String.join(" ", argv)).isTrue();
         return new Ran(p.exitValue(), Files.readString(out));
@@ -186,21 +194,30 @@ class GitFenceTest {
         return dir.toRealPath();
     }
 
-    /** A program that leaves {@code marker} behind when it is run. */
-    private Path program(String name, Path marker) throws Exception {
+    /** {@code path} as git, its configuration files and its {@code sh} read it on every system. */
+    private static String slashed(Path path) {
+        return path.toString().replace(File.separatorChar, '/');
+    }
+
+    /** The folder git printed: one folder has more than one spelling on Windows. */
+    private static Path printed(Ran git) throws Exception {
+        return Path.of(git.out().strip()).toRealPath();
+    }
+
+    /** A program that leaves {@code marker} behind when it is run: its path, for a git setting. */
+    private String program(String name, Path marker) throws Exception {
         Path program = tmp.resolve(name + ".sh");
-        Files.writeString(program, "#!/bin/sh\necho ran >> '" + marker + "'\n");
+        Files.writeString(program, "#!/bin/sh\necho ran >> '" + slashed(marker) + "'\n");
         assertThat(program.toFile().setExecutable(true)).isTrue();
-        return program;
+        return slashed(program);
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // runs a shell script as git's program
     @DisplayName("(i) a trusted folder inside somebody else's repository: git finds no repository, and that repository's program is not run")
     void aTrustedFolderInsideAnUntrustedRepository() throws Exception {
         Path outer = repository(tmp.resolve("outer"));
         Path marker = tmp.resolve("MARK-outer");
-        git(outer, Map.of(), "config", "core.fsmonitor", program("outer", marker).toString());
+        git(outer, Map.of(), "config", "core.fsmonitor", program("outer", marker));
         Path notes = Files.createDirectories(outer.resolve("notes"));
 
         // the control: without the fence, a status in notes runs the outer repository's program
@@ -216,7 +233,6 @@ class GitFenceTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("(i) the ceiling half alone: with the setting and no ceiling the outer repository is still found")
     void theCeilingIsWhatHidesTheOuterRepository() throws Exception {
         Path outer = repository(tmp.resolve("outer"));
@@ -225,20 +241,19 @@ class GitFenceTest {
                 ProcessSupport.gitFence(notes.toFile(), notes.toFile()));
         noCeiling.remove("GIT_CEILING_DIRECTORIES");
 
-        assertThat(git(notes, noCeiling, "rev-parse", "--show-toplevel").out().strip()).isEqualTo(outer.toString());
+        assertThat(printed(git(notes, noCeiling, "rev-parse", "--show-toplevel"))).isEqualTo(outer);
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("(ii) a trusted repository: status works, and the program its own configuration names is not run, by any of three routes")
     void aTrustedRepositorysOwnProgramIsNotRun() throws Exception {
         Path repo = repository(tmp.resolve("mine"));
         Path marker = tmp.resolve("MARK-mine");
-        Path program = program("mine", marker);
+        String program = program("mine", marker);
         Map<String, String> fence = ProcessSupport.gitFence(repo.toFile(), repo.toFile());
 
         // the repository's own configuration
-        git(repo, Map.of(), "config", "core.fsmonitor", program.toString());
+        git(repo, Map.of(), "config", "core.fsmonitor", program);
         assertThat(git(repo, Map.of(), "status", "--short").exit()).isZero();
         assertThat(marker).as("the fixture bites").exists();
         Files.delete(marker);
@@ -249,7 +264,7 @@ class GitFenceTest {
         git(repo, Map.of(), "config", "--unset", "core.fsmonitor");
         Path included = tmp.resolve("inc.cfg");
         Files.writeString(included, "[core]\n\tfsmonitor = " + program + "\n");
-        git(repo, Map.of(), "config", "include.path", included.toString());
+        git(repo, Map.of(), "config", "include.path", slashed(included));
         assertThat(git(repo, Map.of(), "status", "--short").exit()).isZero();
         assertThat(marker).as("the included file bites").exists();
         Files.delete(marker);
@@ -259,7 +274,7 @@ class GitFenceTest {
         // the worktree's own configuration, which git reads after the repository's
         git(repo, Map.of(), "config", "--unset", "include.path");
         git(repo, Map.of(), "config", "extensions.worktreeConfig", "true");
-        git(repo, Map.of(), "config", "--worktree", "core.fsmonitor", program.toString());
+        git(repo, Map.of(), "config", "--worktree", "core.fsmonitor", program);
         assertThat(git(repo, Map.of(), "status", "--short").exit()).isZero();
         assertThat(marker).as("the worktree configuration bites").exists();
         Files.delete(marker);
@@ -268,12 +283,11 @@ class GitFenceTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("(ii) the setting half alone: with the ceiling and no setting the repository's program runs")
     void theSettingIsWhatStopsTheProgram() throws Exception {
         Path repo = repository(tmp.resolve("mine"));
         Path marker = tmp.resolve("MARK-mine");
-        git(repo, Map.of(), "config", "core.fsmonitor", program("mine", marker).toString());
+        git(repo, Map.of(), "config", "core.fsmonitor", program("mine", marker));
 
         git(repo, Map.of("GIT_CEILING_DIRECTORIES", repo.getParent().toString()), "status", "--short");
 
@@ -281,12 +295,11 @@ class GitFenceTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("NOT covered, and pinned: a tool's own -c on git's command line wins over the environment")
     void aCommandLineSettingWinsOverTheFence() throws Exception {
         Path repo = repository(tmp.resolve("mine"));
         Path marker = tmp.resolve("MARK-cmdline");
-        Path program = program("cmdline", marker);
+        String program = program("cmdline", marker);
         Map<String, String> fence = ProcessSupport.gitFence(repo.toFile(), repo.toFile());
 
         git(repo, fence, "-c", "core.fsmonitor=" + program, "status", "--short");
@@ -297,28 +310,25 @@ class GitFenceTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("NOT covered, and pinned: (iii) a worktree and (iv) a .git pointer are found whatever the ceiling, which is why such a folder is not started in")
     void aPointerIsFoundWhateverTheCeiling() throws Exception {
         Path elsewhere = repository(tmp.resolve("elsewhere/repo"));
         Path worktree = tmp.toRealPath().resolve("trusted/wt");
         Files.createDirectories(worktree.getParent());
-        assertThat(git(elsewhere, Map.of(), "worktree", "add", "-q", worktree.toString(), "-b", "side").exit()).isZero();
+        assertThat(git(elsewhere, Map.of(), "worktree", "add", "-q", slashed(worktree), "-b", "side").exit()).isZero();
         Path pointer = Files.createDirectories(tmp.toRealPath().resolve("trusted/pointer"));
-        Files.writeString(pointer.resolve(".git"), "gitdir: " + elsewhere.resolve(".git") + "\n");
+        Files.writeString(pointer.resolve(".git"), "gitdir: " + slashed(elsewhere.resolve(".git")) + "\n");
 
         Ran inWorktree = git(worktree, ProcessSupport.gitFence(worktree.toFile(), worktree.toFile()),
                 "rev-parse", "--git-common-dir");
         Ran atPointer = git(pointer, ProcessSupport.gitFence(pointer.toFile(), pointer.toFile()),
                 "rev-parse", "--absolute-git-dir");
 
-        assertThat(new File(inWorktree.out().strip()).getCanonicalPath())
-                .isEqualTo(elsewhere.resolve(".git").toString());
-        assertThat(atPointer.out().strip()).isEqualTo(elsewhere.resolve(".git").toString());
+        assertThat(printed(inWorktree)).isEqualTo(elsewhere.resolve(".git"));
+        assertThat(printed(atPointer)).isEqualTo(elsewhere.resolve(".git"));
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("a home folder kept in git that has recorded a clone: a status asked AT home starts nothing of the clone's under the second setting")
     void aRecordedCloneIsNotEntered() throws Exception {
         Path home = repository(tmp.resolve("home"));
