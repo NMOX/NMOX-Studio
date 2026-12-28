@@ -38,7 +38,13 @@ The third slice of the journeys: the fifteen starters, from the wizard on.
    failures against none.
 4. A stand-in hides what the real tool does. The first look by hand used the
    harness's harmless `go`, which builds nothing, and all looked well.
-5. The product knew what the test did not. Java's HTTP client asks a dev
+5. The fix was the worst thing in the unit. An ignore line for the Go
+   program also hid a package folder of the same name, in the person's own
+   project, for good; the review found it by adding such a folder. Then it
+   found three Build steps that passed on a build that writes nothing: the
+   Run before had made the file they looked at. Take away what you are about
+   to look for.
+6. The product knew what the test did not. Java's HTTP client asks a dev
    server to change protocol and is never answered; `CleartextHttp` has said
    so for months.
 

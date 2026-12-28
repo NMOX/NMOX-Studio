@@ -5,8 +5,8 @@
 #
 # "all" needs no network. "installs" fetches real tools from their registries
 # into throwaway projects first, so it is for a runner. So is "templates": the
-# New Project wizard makes each of its fifteen starters, and each is installed,
-# run, tested and built. Two more go by name:
+# New Project wizard makes each of its fifteen starters, and what each offers
+# of Run, Test and Build is pressed. Two more go by name:
 # "mistyped" needs an INSTALLED app, which carries a TypeScript of its own
 # (NMOX_JOURNEY_APP names it, NMOX_JOURNEY_OWN_RUNTIME=1 leaves it the runtime
 # beside it), and "network-folder" needs Windows.

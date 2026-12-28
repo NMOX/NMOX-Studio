@@ -118,7 +118,7 @@ scripts/journey.sh all journey-out
 The last line is the verdict, `Journeys run: N, Failures: N`. `installs` in
 place of `all` makes the journeys that fetch real tools from npm and
 Packagist first, and `templates` makes every starter of the New Project
-wizard, installs, runs, tests and builds it; the runners do that each night.
+wizard and presses what it offers of Run, Test and Build; the runners do that each night.
 A new starter needs a journey in `Templates`. A new place
 that starts a process needs a door in `Journeys.DOORS`, or a written reason
 why it has none; `JourneyGateTest` asks for it. To write a journey, start

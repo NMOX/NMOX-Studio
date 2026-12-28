@@ -161,13 +161,10 @@ removed, Solid's environment line removed, and the learning space's
 
 **Not done, and still open.**
 
-- **One machine.** Every proof above ran on macOS arm64. CI runs the Java
-  tests on three systems and installs nothing from npm, so Windows and
-  Linux have not installed or built these templates.
-- **Not walked in the IDE.** The assembled app was not built or opened.
-  The wizard creating each project, the first Run, the rack's devices on
-  the new versions and the painted squiggle in an Angular template are
-  unverified; the server half of the squiggle is the headless probe above.
+- ~~**One machine**~~ and ~~**not walked in the IDE**~~. **Closed by
+  3.23.5**: the wizard makes each of the fifteen in the assembled app, on
+  Windows and Linux, every night. The painted squiggle in an Angular
+  template is still unseen.
 - ~~**The wizard still says "Angular 21".**~~ **Closed**: it says 22, and
   so do `docs/tour.md` and `docs/demo-script.md` since this ledger's status
   pass.

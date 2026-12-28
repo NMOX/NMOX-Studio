@@ -93,7 +93,8 @@ class ProjectTemplatesTest {
                 .substring("module ".length());
         assertThat(module).isEqualTo("myshop");
         assertThat(Files.readAllLines(project.toPath().resolve(".gitignore")))
-                .contains("/" + module, "/" + module + ".exe");
+                .as("the program, and not a package of the same name")
+                .containsSubsequence("/" + module, "!/" + module + "/").contains("/" + module + ".exe");
     }
 
     @Test

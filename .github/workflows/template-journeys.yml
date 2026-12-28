@@ -1,8 +1,8 @@
 name: Template journeys
 
 # Makes every starter the New Project wizard offers, in the assembled app, and
-# uses it as its first minutes go: installed, run and its page fetched,
-# tested, built (scripts/journey.sh templates). Fifteen projects with their
+# uses it as its first minutes go: installed, and what it offers of Run, Test
+# and Build pressed (scripts/journey.sh templates). Fifteen projects with their
 # real dependencies, so it is slow, and it is a workflow of its own: a release
 # of somebody's package can turn it red overnight. That is what it is for, and
 # it says nothing about the journeys that are to join build-and-test.
@@ -58,7 +58,7 @@ jobs:
             python3 -m pip install pytest
             # the image adds a python3.exe that python.org's installer does not leave
             # (measured 2026-12-27); a person's Windows has python.exe alone
-            rm -v "$(command -v python3)"
+            rm -v "$(command -v python3)"; hash -r
           else
             # for everybody: the app under a journey has a home of its own
             sudo python3 -m pip install --break-system-packages pytest

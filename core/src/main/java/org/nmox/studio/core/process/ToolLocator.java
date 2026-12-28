@@ -58,6 +58,12 @@ public final class ToolLocator {
             return command;
         }
         return CACHE.computeIfAbsent(command, name -> {
+            if (name.equals("python3") && BaseUtilities.isWindows()) {
+                File python = windowsPython(searchDirs(), pythonHomes(System.getenv()));
+                if (python != null) {
+                    return python.getAbsolutePath();
+                }
+            }
             for (String dir : searchDirs()) {
                 File found = foundIn(new File(dir), name);
                 if (found != null) {
@@ -66,6 +72,48 @@ public final class ToolLocator {
             }
             return name;
         });
+    }
+
+    /**
+     * What {@code python3} means on Windows (2026-12-27). It is a Unix name:
+     * python.org's installer leaves {@code python.exe} and nothing called
+     * {@code python3}, and unless a box is ticked it puts neither on the
+     * PATH. What Windows has under both names is an empty file that opens
+     * the Store, so the first name on the PATH answered "Python was not
+     * found" with Python installed (measured on a runner).
+     *
+     * <p>So: a {@code python3} that is a real file, wherever on the PATH;
+     * then a real {@code python.exe}, but not one in a folder an old Python 2
+     * calls its own; then the newest in the places the installer uses. With
+     * none of these the answer is null and the empty file stays the answer:
+     * the Store's own Python is started by just such a file.
+     */
+    static File windowsPython(List<String> path, List<File> homes) {
+        for (String name : List.of("python3", "python")) {
+            for (String dir : path) {
+                File found = foundIn(new File(dir), name, true);
+                if (found != null && found.length() > 0
+                        && (name.equals("python3") || !new File(dir).getName().matches("(?i)python2\\d*"))) {
+                    return found;
+                }
+            }
+        }
+        return homes.stream().filter(f -> f.getName().matches("(?i)python3\\d+(-(32|arm64))?"))
+                .sorted(Comparator.comparingInt((File f) -> Integer.parseInt(f.getName().replaceAll("(?i)^python|-.*$", ""))).reversed())
+                .map(f -> foundIn(f, "python", true)).filter(f -> f != null && f.length() > 0).findFirst().orElse(null);
+    }
+
+    /** The folders python.org's installer makes: for this person by default, or for everybody. */
+    private static List<File> pythonHomes(Map<String, String> env) {
+        List<File> homes = new ArrayList<>();
+        for (File parent : new File[]{env.get("LOCALAPPDATA") == null ? null : new File(env.get("LOCALAPPDATA"), "Programs/Python"),
+            env.get("ProgramFiles") == null ? null : new File(env.get("ProgramFiles"))}) {
+            File[] made = parent == null ? null : parent.listFiles(File::isDirectory);
+            if (made != null) {
+                homes.addAll(Arrays.asList(made));
+            }
+        }
+        return homes;
     }
 
     /**
@@ -95,12 +143,6 @@ public final class ToolLocator {
      * every file, so until then the script was the answer and its start
      * failed: "%1 is not a valid Win32 application" (error 193, measured
      * on a Windows runner with its own Node: npm and npx both).
-     *
-     * <p><b>{@code python3} is a Unix name</b> (2026-12-27). python.org's
-     * installer for Windows leaves {@code python.exe} and nothing called
-     * {@code python3}, measured on a runner; what Windows has under that
-     * name is an empty file that opens the Store. So the interpreter beside
-     * it is the one meant, folder by folder, in the order of the PATH.
      */
     public static File foundIn(File dir, String name) {
         return foundIn(dir, name, BaseUtilities.isWindows());
@@ -117,7 +159,7 @@ public final class ToolLocator {
                 return shim;
             }
         }
-        return windows && name.equals("python3") ? foundIn(dir, "python", true) : null;
+        return null;
     }
 
     /**

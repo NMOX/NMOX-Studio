@@ -6,17 +6,17 @@ All notable changes to NMOX Studio are documented here. The format follows
 
 ## [3.23.5] - 2026-12-27
 
-**Every starter in the New Project wizard is made, run, tested and built,
-every night, on Windows and Linux.** Doing it the first time found four
-things wrong.
+**Every starter in the New Project wizard is made and used every night, on
+Windows and Linux.** Doing it the first time found four things wrong.
 
 ### Fixed
 
-- **On Windows, Python is found.** The IDE asks for `python3`, and
-  python.org's installer for Windows leaves only `python.exe`. What Windows
-  has under the other name opens the Store, so with Python installed, Test in
-  a Python project and Run in a classic web project answered "Python was not
-  found". The `python.exe` in the same place is used now.
+- **On Windows, Python from python.org is found.** The IDE asks for
+  `python3`. That installer leaves only `python.exe`, and does not add it to
+  the PATH unless you tick a box; what Windows has under the other name opens
+  the Store. So with Python installed, Test in a Python project and Run in a
+  classic web project answered "Python was not found". The IDE now takes the
+  installed one, on the PATH or in the folder the installer uses.
 - **What a build leaves behind is no longer offered to your next commit.** In
   a new Go project, Build wrote the program into the project's folder, and
   git showed it as a new file. A new Angular project showed the build cache
@@ -28,9 +28,10 @@ things wrong.
 
 - **Fifteen more journeys**, one for each starter: `scripts/journey.sh
   templates` drives the wizard in the assembled app, in a folder with a space
-  in its name, and checks from outside that the install ended, the lockfile
-  is in the first commit, the page is served and gone after Stop, the tests
-  ran, the build wrote what it should, and git is clean at the end. Their
+  in its name, installs what the starter names, and presses what it offers
+  of Run, Test and Build. It checks from outside that the page is served and
+  gone after Stop, that the tests ran, that Build wrote what it should, and
+  that git shows nothing at the end but a lockfile you would commit. Their
   workflow is their own, so a broken package of somebody's says nothing about
   the other journeys.
 

@@ -807,9 +807,10 @@ public enum ProjectTemplates {
         @Override
         String gitignore(String name) {
             // Build is `go build ./...`, which writes the program into this
-            // folder under the module's name
+            // folder under the module's name; a package may have that name too
             return """
                 /%1$s
+                !/%1$s/
                 /%1$s.exe
                 bin/
                 *.test

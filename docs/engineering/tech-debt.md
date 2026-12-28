@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-32 items.
+33 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -44,6 +44,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only. |
+| 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
 | 159 | correctness | A server that starts and never answers `initialize` holds the event thread for more than 30 seconds: the platform's `LSPBindings` keeps its class lock while it waits, and a paint waits for the same lock. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
 | 149 | correctness | Apply can still lose a newer value on MySQL and MariaDB tables without transactions and on `FLOAT`, and its last two blocker fixes have had no review. |
@@ -139,6 +140,14 @@ and says why when it is pressed, because Run is what a newcomer presses
 first; these two never got that. The journeys `template-python-cli` and
 `template-php-web` hold what is true now: exactly Test can be pressed. Do it
 by asking the rack's own table, not with a second one.
+
+### 161. A few names make a Go starter that cannot build
+Status: open [correctness] A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses.
+
+`ProjectTemplates.goModule` keeps the letters and digits of the project's
+name. `go` and `cmd` are Go's own, and `___` leaves nothing (measured by the
+review of 3.23.5; `my.app`, `2048`, `v2`, `test` and `main` build). The
+wizard could refuse the three, or put `app` in front.
 
 ## Added by 3.23.3 (2026-12-27)
 
@@ -1231,7 +1240,7 @@ What was measured, and on what, is in
 [tech-debt-closed.md](tech-debt-closed.md) under this number. **Closed by
 3.23.5**: the wizard in the assembled app makes each of the fifteen starters
 on Windows and Linux every night, with the runner image's own languages, and
-each is run, tested and built (`Templates`, the Template journeys workflow).
+what each offers of Run, Test and Build is pressed (`Templates`, the Template journeys workflow).
 On macOS the five that need no network were made that way by hand. What is
 left:
 

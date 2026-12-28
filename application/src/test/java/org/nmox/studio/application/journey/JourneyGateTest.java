@@ -234,6 +234,7 @@ class JourneyGateTest {
                 .contains("grep -Eq '^Journeys run: " + offered.size() + ", Failures: 0$' journey-out/templates/verdict.txt")
                 .doesNotContain("|| true").doesNotContain("retry").doesNotContain("continue-on-error");
         assertThat(lines(workflow, "scripts/journey.sh templates")).as("Windows and Linux").hasSize(2);
+        assertThat(lines(workflow, "rm -v \"$(command -v python3)\"")).as("no person's Windows has the python3.exe the image adds").hasSize(1);
     }
 
     /**

@@ -56,6 +56,7 @@ final class Templates {
     }
 
     static {
+        String exe = App.windows() ? ".exe" : "";
         template("VANILLA", "Vanilla Web", made -> {
             made.installed();
             made.offers("Run");
@@ -75,8 +76,7 @@ final class Templates {
             made.installed();
             made.offers("Run", "Build", "Test");
             made.refused("Run", "no dev, start or serve script");
-            made.ended("Build", "npm run build");
-            made.holds("dist/index.js", "export function greet");
+            made.built("npm run build", "dist/index.js", "export function greet");
             made.holds("dist/index.d.ts", "greet(who: string): string");
             made.ended("Test", "npm test", "1 passed");
         });
@@ -88,14 +88,13 @@ final class Templates {
             made.offers("Run", "Build", "Test");
             made.served("go run .", "", "Hello, NMOX!");
             made.ended("Test", "go test ./...", "ok ");
-            made.ended("Build", "go build ./...");
+            made.built("go build ./...", "journeyshop" + exe, "");
         });
         template("RUST_CLI", "Rust CLI", made -> {
             made.offers("Run", "Build", "Test");
             made.ended("Run", "cargo run", "Hello, NMOX!");
             made.ended("Test", "cargo test", "1 passed");
-            made.ended("Build", "cargo build");
-            made.holds("target/debug/" + NAME + (App.windows() ? ".exe" : ""), "");
+            made.built("cargo build", "target/debug/" + NAME + exe, "");
             made.leaves("Cargo.lock");
         });
         template("ANGULAR", "Angular (standalone)", made -> {
@@ -103,16 +102,14 @@ final class Templates {
             made.offers("Run", "Build", "Test");
             made.served("npm start", "", "<app-root>", "main.js", "zoneless");
             made.ended("Test", "npm test", "1 passed");
-            made.ended("Build", "npm run build");
-            made.holds("dist/" + NAME + "/browser/index.html", "<app-root>");
+            made.built("npm run build", "dist/" + NAME + "/browser/index.html", "<app-root>");
         });
         template("ELIXIR_MIX", "Elixir (mix)", made -> {
             made.offers("Run", "Build", "Test");
             made.ended("Run", "mix run");
             made.ended("Test", "mix test", "2 passed");
             made.holds("_build/test/lib/journey_shop/ebin/journey_shop.app", "");
-            made.ended("Build", "mix compile");
-            made.holds("_build/dev/lib/journey_shop/ebin/journey_shop.app", "");
+            made.built("mix compile", "_build/dev/lib/journey_shop/ebin/journey_shop.app", "");
         });
         template("PHP_WEB", "PHP Web (LEMP)", made -> {
             made.pressed("CRATE", "INSTALL", "composer install");
@@ -130,8 +127,7 @@ final class Templates {
             made.offers("Run", "Build", "Test");
             made.served("npm run dev", "", TITLE, source, says);
             made.ended("Test", "npm test", "1 passed");
-            made.ended("Build", "npm run build");
-            made.holds("dist/index.html", TITLE);
+            made.built("npm run build", "dist/index.html", TITLE);
         });
     }
 
@@ -173,11 +169,20 @@ final class Templates {
                 Journal.check(left.equals(made.left()), "git shows " + left + " after all of it, and not " + made.left());
                 Journal.check(app.ask("dialogs").isEmpty(), "a question or a warning came up: " + app.ask("dialogs"));
             } finally {
-                app.picture("used");
-                journal.note("dialogs " + app.ask("dialogs"));
-                app.starts().stream().filter(s -> !s.get(2).contains("git")).forEach(s -> journal.note("started " + s.get(2)));
-                Files.writeString(stage.out().resolve("output.txt"), String.join("\n----\n", app.ask("output")));
+                evidence(stage, app);
             }
+        }
+    }
+
+    /** What is kept of it either way; an app that is gone has nothing to say, and must not hide why. */
+    private static void evidence(Runner.Stage stage, App app) {
+        try {
+            app.picture("used");
+            stage.journal().note("dialogs " + app.ask("dialogs"));
+            app.starts().stream().filter(s -> !s.get(2).contains("git")).forEach(s -> stage.journal().note("started " + s.get(2)));
+            Files.writeString(stage.out().resolve("output.txt"), String.join("\n----\n", app.ask("output")));
+        } catch (IOException | Failed ex) {
+            stage.journal().note("no more to see: " + ex.getMessage());
         }
     }
 
@@ -225,9 +230,17 @@ final class Templates {
             hands.action("Project", ACTIONS.get(action));
             String said = end(command);
             Journal.check(said.contains("[exit 0]"), command + " did not end well: " + tail(said));
+            Journal.check(!said.contains("no tests to run"), command + " ran no test: " + tail(said));
             for (String word : words) {
                 Journal.check(said.contains(word), command + " did not say \"" + word + "\": " + tail(said));
             }
+        }
+
+        /** Presses Build: that file is written by it, and not by the Run before it, whose copy is taken away first. */
+        void built(String command, String file, String text) throws Exception {
+            Files.deleteIfExists(project.resolve(file));
+            ended("Build", command);
+            holds(file, text);
         }
 
         /** Presses it: nothing is started, and the status line says why. */
@@ -263,7 +276,14 @@ final class Templates {
         /** Whether a program was started in the project with those last words, and has ended. */
         private boolean gone(String words) throws IOException {
             List<List<String>> starts = app.starts().stream().filter(s -> Journeys.under(project, s) && s.get(2).endsWith(words)).toList();
-            return !starts.isEmpty() && starts.stream().noneMatch(s -> ProcessHandle.of(Long.parseLong(s.get(0))).isPresent());
+            return !starts.isEmpty() && noneLeft(starts);
+        }
+
+        /** By the app's own children: Windows gives a number that is free to the next program at once. */
+        private boolean noneLeft(List<List<String>> starts) {
+            Set<String> now = new TreeSet<>();
+            app.children().forEach(p -> now.add(String.valueOf(p.pid())));
+            return starts.stream().noneMatch(s -> now.contains(s.get(0)));
         }
 
         /**
@@ -290,28 +310,29 @@ final class Templates {
                 throw new Failed(no.getMessage() + ": " + tail(String.join("\n", app.ask("output"))));
             }
             for (int i = 0; i < pages.length; i += 2) {
-                String[] answer = {""};
+                String[] answers = {""};
                 String page = at[0] + "/" + pages[i];
                 String holds = pages[i + 1];
                 try {
                     journal().await(page + " holds " + holds, 60, () -> {
-                        answer[0] = fetched(URI.create(page));
-                        return answer[0].contains(holds);
+                        List<Answer> all = fetched(URI.create(page));
+                        answers[0] = all.toString();
+                        return all.stream().anyMatch(a -> a.status() == 200 && a.body().contains(holds));
                     });
                 } catch (Failed no) {
-                    throw new Failed(no.getMessage() + "; it is " + tail(answer[0]));
+                    throw new Failed(no.getMessage() + "; it is " + tail(answers[0]));
                 }
             }
             Journal.check(String.join("\n", app.ask("output")).contains("$ " + command), "Run did not start " + command);
             app.picture("served");
             app.ask("act", "main", "push button", "Stop Running Command");
-            journal().await("nothing answers there after Stop", 30, () -> fetched(URI.create(at[0] + "/")).equals(NOBODY));
-            journal().await("nothing it started is left", 30, () -> app.starts().stream().filter(s -> Journeys.under(project, s))
-                    .noneMatch(s -> ProcessHandle.of(Long.parseLong(s.get(0))).isPresent()));
+            journal().await("nothing answers there after Stop", 30, () -> fetched(URI.create(at[0] + "/")).isEmpty());
+            journal().await("nothing it started is left", 30, () -> noneLeft(app.starts().stream().filter(s -> Journeys.under(project, s)).toList()));
         }
 
         void holds(String file, String text) throws IOException {
             Path built = project.resolve(file);
+            Journal.check(Files.isRegularFile(built), file + " was not written");
             Journal.check(Files.size(built) > 0 && (text.isEmpty() || Files.readString(built).contains(text)), file + " does not hold " + text);
             journal().note(file + " was built");
         }
@@ -326,10 +347,17 @@ final class Templates {
         }
     }
 
-    private static final String NOBODY = "nobody answers";
+    /** What an address said; {@code status} is 0 where it was reached and did not get to an answer. */
+    record Answer(int status, String body) {
+    }
 
-    /** "localhost" is two addresses, and a server may listen on either; a browser tries both. */
-    private static String fetched(URI page) throws IOException, InterruptedException {
+    /**
+     * What each address of the host says: "localhost" is two, and a server
+     * may listen on either. Empty where every one refuses the connection,
+     * which is the only way to know that nobody is there.
+     */
+    static List<Answer> fetched(URI page) throws IOException, InterruptedException {
+        List<Answer> answers = new ArrayList<>();
         for (InetAddress address : InetAddress.getAllByName(page.getHost())) {
             String host = address instanceof java.net.Inet6Address ? "[" + address.getHostAddress() + "]" : address.getHostAddress();
             URI there = URI.create(page.getScheme() + "://" + host + ":" + page.getPort() + page.getPath());
@@ -337,13 +365,16 @@ final class Templates {
                 // Java's client asks a plain address to change to HTTP/2 by default, and a dev server that waits
                 // for web sockets never answers that (the product's CleartextHttp is why its own requests do not ask)
                 HttpResponse<String> answer = HttpClient.newHttpClient().send(
-                        HttpRequest.newBuilder(there).version(HttpClient.Version.HTTP_1_1).timeout(Duration.ofSeconds(20)).build(), HttpResponse.BodyHandlers.ofString());
-                return answer.statusCode() == 200 ? answer.body() : answer.statusCode() + " " + answer.body();
-            } catch (java.net.ConnectException next) {
+                        HttpRequest.newBuilder(there).version(HttpClient.Version.HTTP_1_1).timeout(Duration.ofSeconds(20)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                answers.add(new Answer(answer.statusCode(), answer.body()));
+            } catch (java.net.ConnectException refused) {
                 // the other address, then
+            } catch (IOException cutOff) {
+                answers.add(new Answer(0, String.valueOf(cutOff)));
             }
         }
-        return NOBODY;
+        return answers;
     }
 
     private static String tail(String text) {
