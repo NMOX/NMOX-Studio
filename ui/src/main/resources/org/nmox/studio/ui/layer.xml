@@ -155,9 +155,14 @@
            resolves relative URLs against the pre-redirect catalog URL,
            so relative ones would let a cached old catalog download
            newer "latest" NBMs and fail their SHA-512 digests.
-         - trusted: our own release channel over HTTPS; the NBMs are
-           unsigned (signing stays manual, see the debt ledger), so
-           without this every install shows a scare dialog.
+         - nmoxupdate: in front of the address: the catalog and the modules
+           come through ReleaseUpdates, which hands the platform nothing
+           the release did not sign.
+         - trusted stays FALSE, and stays written down. True means "install
+           what the catalog names without looking at its signature", which
+           is what every release up to 3.24.1 did. Leaving the attribute
+           out is not the same: a user directory keeps the last value it
+           was given.
          - No fetch happens at boot: the factory only stores these
            attributes; the platform checks the URL on user action or on
            its own schedule (default EVERY_WEEK, first check 500ms after
@@ -166,10 +171,10 @@
     <folder name="Services">
         <folder name="AutoupdateType">
             <file name="org-nmox-studio-update-center.instance">
-                <attr name="url" stringvalue="https://github.com/NMOX/NMOX-Studio/releases/latest/download/updates.xml"/>
+                <attr name="url" stringvalue="nmoxupdate:https://github.com/NMOX/NMOX-Studio/releases/latest/download/updates.xml"/>
                 <attr name="displayName" bundlevalue="org.nmox.studio.ui.resources.Bundle#Services/AutoupdateType/org-nmox-studio-update-center.instance"/>
                 <attr name="enabled" boolvalue="true"/>
-                <attr name="trusted" boolvalue="true"/>
+                <attr name="trusted" boolvalue="false"/>
                 <attr name="category" stringvalue="STANDARD"/>
                 <attr name="instanceCreate" methodvalue="org.netbeans.modules.autoupdate.updateprovider.AutoupdateCatalogFactory.createUpdateProvider"/>
                 <attr name="instanceOf" stringvalue="org.netbeans.spi.autoupdate.UpdateProvider"/>

@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * The journeys, by the name {@code scripts/journey.sh} takes. What each
@@ -43,6 +44,7 @@ final class Journeys {
         ALL.put("committed", Journeys::committed);
         ALL.put("withdrawn", Journeys::withdrawn);
         ALL.put("slow-server", Journeys::slowServer);
+        ALL.put("not-ours", Journeys::notOurs);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -174,6 +176,143 @@ final class Journeys {
             Thread.sleep(1500);
             Journal.check(app.starts().stream().skip(before).noneMatch(s -> under(project, s)), "something was started after Keep Safe");
         }
+    }
+
+    // ---- an update that is not the release's -------------------------
+
+    /** The settings somebody has who used an earlier release, with the centre's address changed to one on this machine. */
+    private static Path centre(Path work, String url) throws IOException {
+        Path settings = work.resolve("userdir/config/Preferences/org/netbeans/modules/autoupdate/org-nmox-studio-update-center.properties");
+        Files.createDirectories(settings.getParent());
+        Files.writeString(settings, """
+                loaded=true
+                originalDisplayName=NMOX Studio Updates
+                originalEnabled=true
+                originalTrusted=true
+                originalUrl=https://github.com/NMOX/NMOX-Studio/releases/latest/download/updates.xml
+                url=%s
+                """.formatted(url));
+        return settings;
+    }
+
+    private static final String PLUGINS = "dialog:Plugins";
+    private static final String INSTALLER = "dialog:Plugin Installer";
+    private static final String REFUSED = "An update was refused";
+
+    /**
+     * The release's list of updates is somebody else's: its checksums are
+     * right, and its modules are signed by a stranger under our name, or by
+     * nobody. Until 3.24.1 both were installed and run without a question.
+     * They are fetched, turned away before the platform has a byte of them,
+     * and the person is told why: in the installer's window, with the
+     * installer sent to the background, and on the command line, where the
+     * platform never asks about a signature at all.
+     */
+    private static void notOurs(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        try (UpdateCentre centre = new UpdateCentre(stage.work().resolve("centre"))) {
+            Path settings = centre(stage.work(), "nmoxupdate:http://127.0.0.1:" + centre.port() + "/updates.xml");
+            try (App app = stage.start()) {
+                Path folder = app.folder();
+                UpdateCentre.Offer stranger = centre.offer(folder, "stranger", "Signed By A Stranger", true);
+                UpdateCentre.Offer nobody = centre.offer(folder, "nobody", "Signed By Nobody", false);
+                UpdateCentre.Offer unseen = centre.offer(folder, "unseen", "Taken Without A Window", true);
+                centre.publish(List.of(stranger, nobody, unseen));
+                journal.await("the window is up", 120, () -> app.ask("ready").get(0).equals("true"));
+                app.ask("press", "System", "org.netbeans.modules.autoupdate.ui.actions.PluginManagerAction");
+                journal.await("the Plugins window is up", 60, () -> available(app) != null);
+                // the platform writes its settings down some time after it changed them
+                journal.await("the settings of an earlier release are this one's now", 30, () -> {
+                    String kept = Files.readString(settings);
+                    return kept.contains("originalTrusted=false")
+                            && kept.contains("originalUrl=nmoxupdate:https://github.com/NMOX/NMOX-Studio/releases/latest/download/updates.xml");
+                });
+                journal.await("it can be asked to look", 60, () -> app.ask("controls", PLUGINS).stream().map(Wire::fields)
+                        .anyMatch(c -> c.get(1).equals("Check for Updates") && c.get(2).equals("enabled")));
+                app.ask("act", PLUGINS, "push button", "Check for Updates");
+                journal.await("three modules are offered", 60, () -> "Available Plugins (3)".equals(available(app)));
+
+                install(app, journal, stranger);
+                journal.await("the person is told it was refused", 60, () -> said(app, stranger));
+                app.picture("refused");
+                Journal.check(centre.fetched(stranger), "it was refused before it was fetched, which shows nothing about its signature");
+                app.ask("act", "dialog:" + REFUSED, "push button", "OK");
+                journal.await("the installer reports in its own words", 30, () -> titles(app).contains("Warning") && can(app, "dialog:Warning", "Cancel"));
+                app.ask("act", "dialog:Warning", "push button", "Cancel");
+                journal.await("the installer is gone", 30, () -> !titles(app).contains("Plugin Installer"));
+
+                app.ask("tick", PLUGINS, stranger.title(), "off");
+                centre.hold(nobody);
+                install(app, journal, nobody);
+                journal.await("the second is being fetched", 60, () -> centre.fetched(nobody));
+                app.ask("act", INSTALLER, "check box", "Run In Background");
+                journal.await("the installer went to the background", 30, () -> !titles(app).contains("Plugin Installer"));
+                centre.release();
+                journal.await("the person is told of that one too", 60, () -> said(app, nobody));
+                app.picture("refused-in-background");
+                app.ask("act", "dialog:" + REFUSED, "push button", "OK");
+
+                // a user directory of its own: this one is the running app's
+                Path alone = stage.work().resolve("command-line");
+                centre(alone, "nmoxupdate:http://127.0.0.1:" + centre.port() + "/updates.xml");
+                Path log = stage.out().resolve("command-line.txt");
+                app.modules(alone, log, () -> centre.fetched(unseen), "--refresh", "--install", unseen.codeName());
+                Journal.check(centre.fetched(unseen), "the command line did not fetch it, which shows nothing: " + Files.readString(log));
+                for (UpdateCentre.Offer offer : List.of(stranger, nobody, unseen)) {
+                    Journal.check(!Files.exists(offer.mark()), offer.title() + ": its code was run");
+                    try (Stream<Path> own = Files.walk(stage.work()); Stream<Path> shared = Files.walk(folder)) {
+                        List<Path> left = Stream.concat(own, shared).filter(p -> !p.startsWith(centre.folder()))
+                                .filter(p -> p.getFileName().toString().contains("Studio-" + offer.name()) && size(p) > 0).toList();
+                        Journal.check(left.isEmpty(), offer.title() + ": something of it was kept: " + left);
+                    }
+                }
+                journal.note("none of the three ran, and nothing of them is on the disk");
+            }
+        }
+    }
+
+    private static long size(Path file) {
+        return Files.isRegularFile(file) ? file.toFile().length() : 0;
+    }
+
+    private static List<String> titles(App app) throws IOException {
+        return app.ask("dialogs").stream().map(d -> Wire.fields(d).get(0)).toList();
+    }
+
+    /** The name of the tab with the modules that are not installed yet, which says how many there are. */
+    private static String available(App app) throws IOException {
+        return shown(app, PLUGINS).stream().filter(n -> n.startsWith("Available Plugins")).findFirst().orElse(null);
+    }
+
+    private static boolean said(App app, UpdateCentre.Offer offer) throws IOException {
+        return app.ask("dialogs").stream().map(Wire::fields)
+                .anyMatch(d -> d.get(0).equals(REFUSED) && d.get(1).contains(offer.codeName() + " was not installed"));
+    }
+
+    /** Through the installer's pages, as far as the press that starts the download. */
+    private static void install(App app, Journal journal, UpdateCentre.Offer offer) throws Exception {
+        app.ask("act", PLUGINS, "page tab", available(app));
+        journal.await("the list can be ticked", 30, () -> {
+            try {
+                app.ask("tick", PLUGINS, offer.title(), "on");
+                return true;
+            } catch (Failed notYet) {
+                return false;
+            }
+        });
+        journal.await("it can be installed", 30, () -> can(app, PLUGINS, "Install"));
+        app.ask("act", PLUGINS, "push button", "Install");
+        journal.await("the installer is up", 30, () -> titles(app).contains("Plugin Installer") && can(app, INSTALLER, "Next >"));
+        app.ask("act", INSTALLER, "push button", "Next >");
+        String accept = "I accept the terms in all of the license agreements.";
+        journal.await("it shows the licence", 30, () -> can(app, INSTALLER, accept));
+        app.ask("act", INSTALLER, "check box", accept);
+        journal.await("it can go on", 30, () -> can(app, INSTALLER, "Install"));
+        app.ask("act", INSTALLER, "push button", "Install");
+    }
+
+    private static boolean can(App app, String scope, String name) throws IOException {
+        return app.ask("controls", scope).stream().map(Wire::fields).anyMatch(c -> c.get(1).equals(name) && c.get(2).equals("enabled"));
     }
 
     private static final int SLOWLY_MS = 8_000;

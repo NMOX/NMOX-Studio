@@ -99,9 +99,16 @@ center, which points at the latest GitHub release. Install, restart when
 prompted, done. The platform also checks on its own, weekly by default
 (change it under **Tools ▸ Plugins ▸ Settings**), and separately the IDE
 mentions a newer release once a day; turn that off in Options ▸ General
-(NMOX Studio ▸ Settings… on macOS, Tools ▸ Options elsewhere). Every
-module is signed and the certificate ships inside the product, so
-updates install without certificate prompts.
+(NMOX Studio ▸ Settings… on macOS, Tools ▸ Options elsewhere).
+
+Every module is signed, and the certificate ships inside the product.
+Since 3.24.2 the updater installs nothing that certificate did not sign,
+nor an older module offered as a new one. If you ever see **An update was
+refused**, nothing of that module was installed: the file was not the one
+the release published. The installer then speaks of a networking problem,
+which it is not. Please [report it](../SECURITY.md), and install the
+release from its page instead. An update center you add yourself under
+**Settings** is not checked this way: add only one you trust.
 
 The updater replaces modules, not the application around them. The
 bundled Java runtime, the launcher and the NetBeans Platform itself

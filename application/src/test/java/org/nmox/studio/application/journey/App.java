@@ -41,6 +41,8 @@ final class App implements AutoCloseable {
             "TMPDIR", "TEMP", "TMP", "LANG", "DISPLAY", "XAUTHORITY", "JAVA_HOME");
 
     private final Path folder;
+    private final Path agentJar;
+    private final Path jdk;
     private final Path work;
     private final Path out;
     private final Process launcher;
@@ -59,6 +61,8 @@ final class App implements AutoCloseable {
     /** @param jdk what the app runs on, or null for the runtime an installer put beside it */
     App(Path appDir, Path agentJar, Path jdk, Path work, Path out, Journal journal, List<String> arguments) throws IOException {
         this.folder = appDir;
+        this.agentJar = agentJar;
+        this.jdk = jdk;
         this.work = work;
         this.out = out;
         this.journal = journal;
@@ -72,14 +76,8 @@ final class App implements AutoCloseable {
         boolean windows = windows();
         Path program = appDir.resolve("bin").resolve(windows ? "nmoxstudio64.exe" : "nmoxstudio");
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            List<String> command = new ArrayList<>(List.of(program.toString(), "--nosplash",
-                    "--userdir", userDir.toString(), "--cachedir", work.resolve("cachedir").toString(), "--locale", "en",
-                    "-J-javaagent:" + agentJar + "=" + server.getLocalPort(),
-                    "-J-Djava.util.prefs.PreferencesFactory=" + MemoryPreferences.class.getName(),
-                    "-J-Duser.home=" + home,
-                    "-J-Dplugin.manager.check.updates=false", "-J-Dnmox.update.check=false",
-                    // no keychain of this machine's is opened, and no master password asked for
-                    "-J-Dnetbeans.keyring.no.native=true", "-J-Dnetbeans.keyring.no.master=true",
+            List<String> command = command(program, work, home);
+            command.addAll(List.of("-J-javaagent:" + agentJar + "=" + server.getLocalPort(),
                     // the event stream keeps its files here and not in the machine's temporary folder
                     "-J-XX:FlightRecorderOptions:repository=" + Files.createDirectories(work.resolve("events"))));
             if (jdk != null) {
@@ -185,6 +183,54 @@ final class App implements AutoCloseable {
             ask("picture", out.resolve(name).toString());
         } catch (IOException | Failed ex) {
             journal.note("no picture " + name + ": " + ex.getMessage());
+        }
+    }
+
+    /** What every start of the program under a journey has in common: nothing it keeps is this machine's. */
+    private static List<String> command(Path program, Path work, Path home) {
+        return new ArrayList<>(List.of(program.toString(), "--nosplash",
+                "--userdir", work.resolve("userdir").toString(), "--cachedir", work.resolve("cachedir").toString(), "--locale", "en",
+                "-J-Djava.util.prefs.PreferencesFactory=" + MemoryPreferences.class.getName(),
+                "-J-Duser.home=" + home,
+                "-J-Dplugin.manager.check.updates=false", "-J-Dnmox.update.check=false",
+                // no keychain of this machine's is opened, and no master password asked for
+                "-J-Dnetbeans.keyring.no.native=true", "-J-Dnetbeans.keyring.no.master=true"));
+    }
+
+    /**
+     * The platform's own command line for modules: the program again, beside
+     * this app and with a user directory of its own under {@code alone}, asked
+     * to do one thing without a window. It has been measured to stay long
+     * after it did it, so it is given twenty seconds from {@code done} and ended.
+     */
+    void modules(Path alone, Path log, java.util.function.BooleanSupplier done, String... asked) throws IOException, InterruptedException {
+        Path home = work.resolve("home");
+        List<String> command = command(folder.resolve("bin").resolve(windows() ? "nmoxstudio64.exe" : "nmoxstudio"), alone, home);
+        // the preference store comes from the agent's jar, and there is no agent here to bring it
+        command.addAll(List.of("-J-Xbootclasspath/a:" + agentJar, "-J-Djava.awt.headless=true", "-J-Dnetbeans.close=true"));
+        if (jdk != null) {
+            command.addAll(List.of("--jdkhome", jdk.toString()));
+        }
+        command.add("--modules");
+        command.addAll(List.of(asked));
+        ProcessBuilder pb = new ProcessBuilder(command);
+        pb.environment().clear();
+        pb.environment().putAll(environment(System.getenv(), home, work.resolve("tools")));
+        if (jdk == null) {
+            pb.environment().remove("JAVA_HOME");
+        }
+        pb.directory(home.toFile());
+        Process program = pb.redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        try {
+            for (int i = 0; i < 90 && program.isAlive() && !done.getAsBoolean(); i++) {
+                program.waitFor(1, TimeUnit.SECONDS);
+            }
+            program.waitFor(20, TimeUnit.SECONDS);
+        } finally {
+            List<ProcessHandle> left = new ArrayList<>(program.descendants().toList());
+            left.add(program.toHandle());
+            left.forEach(ProcessHandle::destroyForcibly);
+            program.waitFor(20, TimeUnit.SECONDS);
         }
     }
 

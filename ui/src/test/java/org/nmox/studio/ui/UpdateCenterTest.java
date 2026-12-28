@@ -38,7 +38,7 @@ class UpdateCenterTest {
 
     /** The one URL a shipped app dials. The registration and docs must agree on it. */
     private static final String CATALOG_URL =
-            "https://github.com/NMOX/NMOX-Studio/releases/latest/download/updates.xml";
+            "nmoxupdate:https://github.com/NMOX/NMOX-Studio/releases/latest/download/updates.xml";
 
     /** Where each release's NBMs are pinned (script appends /v<version>/<file>.nbm). */
     private static final String PINNED_PREFIX =
@@ -91,7 +91,9 @@ class UpdateCenterTest {
         assertThat(block)
                 .contains("<attr name=\"url\" stringvalue=\"" + CATALOG_URL + "\"/>")
                 .contains("<attr name=\"enabled\" boolvalue=\"true\"/>")
-                .contains("<attr name=\"trusted\" boolvalue=\"true\"/>")
+                .as("true installs what the catalog names without a look at its signature, "
+                        + "and a missing attribute leaves the true an older release wrote")
+                .contains("<attr name=\"trusted\" boolvalue=\"false\"/>")
                 .contains("<attr name=\"category\" stringvalue=\"STANDARD\"/>")
                 .contains("<attr name=\"instanceCreate\" methodvalue=\"org.netbeans.modules"
                         + ".autoupdate.updateprovider.AutoupdateCatalogFactory.createUpdateProvider\"/>")

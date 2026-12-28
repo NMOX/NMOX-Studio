@@ -543,7 +543,8 @@ itself through its own update center — a stock v2.2.1 install has
 walked that road to the current release in one in-app update,
 digest-verified, in our release gauntlets. Since v2.42.0 every
 module NBM is signed and the certificate ships inside the product,
-so the whole update flow runs with no certificate prompts at all. The git chip on the status
+and since 3.24.2 the updater refuses whatever that certificate did not
+sign. The git chip on the status
 line knows your branch; the Team menu is the full git suite.
 
 ## 24. Point an agent at it

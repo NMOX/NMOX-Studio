@@ -6,16 +6,14 @@ on:
   # A signed-and-notarized macOS DMG WITHOUT a release: the signing lane
   # cannot run without its secrets, so before 3.1.0 the only way to test it
   # was to publish (v2.188.0-v2.188.3 are tags with no release). A dispatch
-  # runs `version`, `macos` and (since 3.14.0) `linux` - windows is
-  # push-only, so the release and homebrew jobs, which need it, never run -
-  # and the installers land as run artifacts: the DMG to be downloaded,
-  # quarantined and launched the way a user's copy is, and both to be
-  # installed on a machine with no Java BEFORE the tag (Installed boot,
-  # .github/installed-boot.from-run). Linux joined because the launcher
-  # defect 3.14.0 fixed was on Linux too, and a fix to what an installer
-  # does can only be proven on an installer. The linux lane publishes
-  # nothing: it uploads artifacts. The Update gauntlet ignores dispatched
-  # runs.
+  # builds what a tag builds, on all three systems (Windows since 3.24.2),
+  # and publishes nothing: the release job runs on a pushed tag only, and
+  # homebrew needs it. The installers land as run artifacts: the DMG to be
+  # downloaded, quarantined and launched the way a user's copy is, and each
+  # to be installed on a machine with no Java BEFORE the tag (Installed
+  # boot, .github/installed-boot.from-run): a fix to what an installer does
+  # can only be proven on an installer. The Update gauntlet ignores
+  # dispatched runs.
   workflow_dispatch:
     inputs:
       version:
@@ -62,7 +60,7 @@ jobs:
       # not after four platforms have built it, and so a dry run shows the
       # page in its summary. A dry run for a version with no entry (the
       # default 0.0.1) goes on without notes: it publishes nothing.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             CHANGELOG.md
@@ -81,7 +79,7 @@ jobs:
             echo "::error::CHANGELOG.md has no entry for $VERSION. A release page that says nothing is not published."
             exit 1
           fi
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
           path: release-notes.md
@@ -90,8 +88,8 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           # zulu, not temurin: these jobs JLINK the bundled runtime, and
           # Temurin 25 ships neither a jmods/ directory nor a linkable
@@ -111,33 +109,28 @@ jobs:
           # manifest interpolates the root <spec.version> property.
           sed -i "s|<spec.version>.*</spec.version>|<spec.version>${{ needs.version.outputs.version }}</spec.version>|" \
             pom.xml
-      - name: Decode NBM signing keystore (optional)
-        # Off unless the NBM_SIGNING_KEYSTORE_BASE64 secret is set. When it
-        # is, the base64 secret becomes a keystore file and the -Dnbm.keystore
-        # property activates the root pom's `sign-nbms` profile, so every
-        # module NBM (and thus the update-center catalog) ships signed. Absent
-        # the secret, NBMs ship unsigned exactly as before — no regression.
-        # See docs/engineering/nbm-signing.md for keystore + secret setup.
+      - name: Decode NBM signing keystore
+        # Not optional since 3.24.2: the app refuses an update the release's
+        # own certificate did not sign, so a release without this key would
+        # publish eleven modules no installed copy accepts. Before, it
+        # shipped them unsigned with a notice. A fork that releases under
+        # its own name brings its own key and certificate
+        # (docs/engineering/nbm-signing.md).
         env:
           KEYSTORE_B64: ${{ secrets.NBM_SIGNING_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nmox-signing.jks"
-            echo "NBM_SIGN=1" >> "$GITHUB_ENV"
-            echo "::notice::NBM signing enabled — module NBMs will be signed."
-          else
-            echo "::notice::NBM signing skipped (NBM_SIGNING_KEYSTORE_BASE64 not set); NBMs ship unsigned."
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::NBM_SIGNING_KEYSTORE_BASE64 is not set. Unsigned modules are not published: every installed copy would refuse them."
+            exit 1
           fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nmox-signing.jks"
       - name: Build application
         env:
           NBM_ALIAS: ${{ secrets.NBM_SIGNING_ALIAS }}
           NBM_PASS: ${{ secrets.NBM_SIGNING_PASSWORD }}
         run: |
-          SIGN_ARGS=""
-          if [ "${NBM_SIGN:-}" = "1" ]; then
-            SIGN_ARGS="-Dnbm.keystore=$RUNNER_TEMP/nmox-signing.jks -Dnbm.keystorealias=$NBM_ALIAS -Dnbm.keystorepass=$NBM_PASS"
-          fi
-          mvn -B clean package -DskipTests $SIGN_ARGS
+          mvn -B clean package -DskipTests "-Dnbm.keystore=$RUNNER_TEMP/nmox-signing.jks" \
+            "-Dnbm.keystorealias=$NBM_ALIAS" "-Dnbm.keystorepass=$NBM_PASS"
       - name: Software Bill of Materials (CycloneDX)
         run: |
           mvn -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom \
@@ -173,6 +166,10 @@ jobs:
         # a cached older catalog must never download newer NBM bytes and
         # trip its own SHA-512 digests) and gates the module set.
         run: ./scripts/build-update-site.sh "${{ needs.version.outputs.version }}"
+      - name: The product accepts its own updates
+        # The same code an installed copy runs on a download, on the list and
+        # the eleven modules that are about to be published.
+        run: ./scripts/release-accepts-its-updates.sh target/netbeans_site
       - name: Portable zip
         run: |
           cp application/target/NMOX-Studio-app-*.zip \
@@ -196,13 +193,13 @@ jobs:
         # v2.38.9: the image is a pure function of the JDK build + the
         # FX pins inside bundle-jre.sh — hashing that script (and this
         # workflow, which pins the JDK) invalidates on any pin move.
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nmox-jre-image
           key: jre-image-${{ runner.os }}-${{ hashFiles('packaging/tools/bundle-jre.sh', '.github/workflows/release.yml') }}
       - name: Linux tar.gz and deb
         run: NMOX_JRE_IMAGE_CACHE="$HOME/.nmox-jre-image" ./packaging/linux/build-packages.sh "${{ needs.version.outputs.version }}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-artifacts
           path: |
@@ -218,8 +215,8 @@ jobs:
     needs: version
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           # zulu, not temurin: these jobs JLINK the bundled runtime, and
           # Temurin 25 ships neither a jmods/ directory nor a linkable
@@ -244,7 +241,7 @@ jobs:
         # v2.38.9: the image is a pure function of the JDK build + the
         # FX pins inside bundle-jre.sh — hashing that script (and this
         # workflow, which pins the JDK) invalidates on any pin move.
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nmox-jre-image
           key: jre-image-${{ runner.os }}-${{ hashFiles('packaging/tools/bundle-jre.sh', '.github/workflows/release.yml') }}
@@ -323,14 +320,13 @@ jobs:
           MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
           MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
         run: NMOX_JRE_IMAGE_CACHE="$HOME/.nmox-jre-image" ./packaging/macos/build-dmg.sh "${{ needs.version.outputs.version }}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-artifacts
           path: application/target/dist/NMOX-Studio-*-macos.dmg
 
   windows:
     needs: version
-    if: github.event_name == 'push'
     runs-on: windows-latest
     # ONE home for the Authenticode credentials, read by
     # packaging/windows/authenticode-sign.ps1 at both signing steps below.
@@ -348,8 +344,8 @@ jobs:
       WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
       WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           # zulu, not temurin: these jobs JLINK the bundled runtime, and
           # Temurin 25 ships neither a jmods/ directory nor a linkable
@@ -372,7 +368,7 @@ jobs:
       - name: Build application
         run: mvn -B clean package -DskipTests
       - name: Cache the jlinked runtime image
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: jre-image
           key: jre-image-${{ runner.os }}-${{ hashFiles('.github/workflows/release.yml') }}
@@ -472,6 +468,9 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile rcedit.exe
+          # it rewrites the programs a user runs, so it is this file or none
+          $actual = (Get-FileHash rcedit.exe -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne "3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a") { throw "rcedit sha256 mismatch: $actual" }
           $launchers = Get-ChildItem application\target\nmoxstudio\bin\*.exe
           if (-not $launchers) { throw "no launcher exes found to brand" }
           foreach ($exe in $launchers) {
@@ -489,7 +488,7 @@ jobs:
           if (-not $launchers) { throw "no launcher exes found to sign" }
           ./packaging/windows/authenticode-sign.ps1 @launchers
       - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
+        run: choco install innosetup --version 6.7.1 --no-progress -y
       - name: Build installer
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
@@ -504,16 +503,19 @@ jobs:
           $setup = Get-ChildItem application\target\dist\NMOX-Studio-*-windows-setup.exe | ForEach-Object { $_.FullName }
           if (-not $setup) { throw "no installer found to sign" }
           ./packaging/windows/authenticode-sign.ps1 @setup
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-artifacts
           path: application/target/dist/NMOX-Studio-*-windows-setup.exe
 
   release:
     needs: [version, linux, macos, windows]
+    # A dispatch builds everything and publishes nothing. homebrew needs this
+    # job, so it is skipped with it.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           merge-multiple: true
           path: artifacts
@@ -542,7 +544,7 @@ jobs:
           echo "--- SHA256SUMS ($(wc -l < SHA256SUMS) entries) ---"
           cat SHA256SUMS
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           name: NMOX Studio ${{ needs.version.outputs.version }}
           draft: false
@@ -569,12 +571,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
 
       - name: Download macOS DMG
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: macos-artifacts
           path: dmg

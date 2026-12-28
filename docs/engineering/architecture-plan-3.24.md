@@ -85,7 +85,8 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B1c | Journey lane, slice 3: the fifteen templates | M | B1b | done |
 | B1d | The promotion into `build-and-test` | S | B1, ten green nights | todo |
 | B2 | What Windows skips: 487 tests classed | S | | done |
-| B3 | The update path proven where it can fail | M | | todo |
+| B3 | The update path proven where it can fail, slice 1: the app refuses what the release did not sign | M | | done |
+| B3b | The update path, slice 2: the gauntlet on Windows and macOS, and from an old release | S | B3 | todo |
 | B4 | DB Apply: the review it is owed, and tables without transactions | M | | done |
 | B5 | Trust tables say how each row is known | L | B1 (slice 1) | todo |
 | B6 | Trust can be seen and taken back | M | | done |
@@ -410,28 +411,40 @@ asking when measured at v2.43.0, and the gauntlet uses that path; the
 gauntlet covers the Linux portable zip and one hop; the release dry run
 skips Windows.
 
-**Design.**
-- **Negative gauntlet.** A local update centre serves one NBM signed by a
-  different key and one unsigned. The in-app path a person uses must
-  refuse both, and say so. Driven by the B1 agent if B1 exists, otherwise
-  measured by hand first and automated after. Measure the headless path
-  again on RELEASE310 and write the result into `nbm-signing.md`; if it
-  still accepts, state plainly in the docs that it is not a supported way
-  to update, and make sure nothing the product offers a user takes it.
-- **Release job.** A missing NBM keystore secret fails the release.
-  `rcedit` gets a sha256 (the pattern is already in
-  `bundle-typescript.sh`). Inno Setup gets a pinned version. Actions are
-  pinned by commit; Dependabot's `github-actions` group keeps them moving.
+**What the recon found (2026-12-28).** Worse than the measurements said. The
+update centre was registered with the platform's `trusted` flag, which means
+that a module whose checksum agrees with the list is installed and its
+signature is not looked at. So neither the signing (v2.42.0) nor
+`NmoxTrustedCerts` (v2.43.0) had any effect, and a stranger's module, offered
+by a list with the right checksums, was installed and run with no question.
+Without the flag the platform still only asks, and its command line does not
+even do that. "The in-app path must refuse both" was therefore something to
+build and not something to measure.
+
+**Slice 1, done.**
+- The product checks every download itself, before the platform has a byte of
+  it (`ReleaseUpdates`; [nbm-signing.md](./nbm-signing.md) says how), and makes
+  the list again from what the platform needs, because the platform writes a
+  list's licences wherever their names lead (found by the review).
+- The journey `not-ours` offers the assembled app a module signed by a
+  stranger and one signed by nobody: in the window, sent to the background,
+  and on the command line. It fails when the check is emptied, and when the
+  flag is put back. (The first text asked for a mutant that empties
+  `NmoxTrustedCerts`. That one refuses everything now; a unit test holds it.)
+- A release without the module key fails, and asks the product about its own
+  updates before it publishes them. `rcedit` has its sha256, Inno Setup its
+  version, every action its commit. The dry run builds Windows too; what
+  keeps it from publishing is a condition on the release job.
+
+**Slice 2, B3b.**
 - **Gauntlet.** Add the Windows installer and the macOS app, or write down
   the measured reason one cannot be done. Add a second starting point: the
   oldest release whose update centre still works. When the product is
   first shown to people, that release becomes a permanent starting point.
-- **Dry run** includes Windows.
-
-**Proof.** The negative gauntlet fails when `NmoxTrustedCerts` is emptied
-(mutant). The release dry run fails with the keystore secret withheld (run
-it on a fork or with the step's input blanked; never edit the real
-secrets).
+- 3.24.2 is the first release that checks. The gauntlet from it to the next
+  one is the first that proves the check lets the release through, on a
+  user's own way. Until then the proof is the one made for 3.24.2: a build of
+  this tree updated itself to the published 3.24.1 on three systems.
 
 ### B4. DB Apply: the review it is owed, and tables without transactions
 
@@ -645,7 +658,8 @@ NetBeans platform (RELEASE310, pinned 2026-08-23), JavaFX (26.0.2) and
 slf4j, each for a stated reason. Outside its sight: js-debug 1.140.1, the
 bundled TypeScript 7.1.2, the JavaFX jmods, the core TextMate grammars
 (from VS Code 1.95.0), eight classic JavaScript libraries, the Azure
-signing client. The record's lesson from 3.13: the age is in what no bot
+signing client, and since 3.24.2 `rcedit` (by sha256) and Inno Setup (by
+version). The record's lesson from 3.13: the age is in what no bot
 reads.
 
 **Design.** A generated `docs/engineering/dependencies.md`: every pinned
