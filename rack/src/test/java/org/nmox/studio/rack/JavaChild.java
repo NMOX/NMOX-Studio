@@ -19,7 +19,7 @@ public final class JavaChild {
     /** The command that runs {@code main}'s own main method; the class must need nothing but the JDK. */
     public static List<String> command(Class<?> main, String... args) {
         List<String> command = new ArrayList<>(List.of(
-                new File(System.getProperty("java.home"), "bin/java").getPath(), "-cp",
+                ProcessHandle.current().info().command().orElseThrow(), "-cp",
                 new File(URI.create(main.getProtectionDomain().getCodeSource().getLocation().toString())).getPath(),
                 main.getName()));
         command.addAll(List.of(args));

@@ -286,7 +286,7 @@ class PrettierFormatterTest {
     /** A program every system has: a main method of this test's, run by the Java the tests run on. */
     private static List<String> java(Class<?> main, String... args) {
         List<String> command = new java.util.ArrayList<>(List.of(
-                new File(System.getProperty("java.home"), "bin/java").getPath(), "-cp",
+                ProcessHandle.current().info().command().orElseThrow(), "-cp",
                 new File(java.net.URI.create(main.getProtectionDomain().getCodeSource().getLocation().toString())).getPath(),
                 main.getName()));
         command.addAll(List.of(args));

@@ -370,18 +370,28 @@ red). Slice 1 green on Windows and Linux runners, and locally.
 
 ### B2. What Windows skips: 469 tests classed
 
-**Why.** The Windows lane skips 469 tests, Linux 133, macOS 128. 115 are
-database tests skipped everywhere. 47 classes carry tests disabled on
-Windows. Some are right (a POSIX permission has no Windows meaning). Some
-are a product path nobody ported, and a skipped test reads as green.
+**Why.** Of 3.24.0's tests the Windows lane skipped 487 (469 when this was
+written; Linux 133, macOS 128). 117 of them are database tests skipped
+everywhere. Some of the rest are right (a POSIX permission has no Windows
+meaning). Some are a product path nobody ported, and a skipped test reads
+as green. Reading them found a third kind that carries no annotation:
+eleven tests, a real `npm install` among them, said "npm not installed" on
+a machine that has npm, because they looked for a file without `.cmd`.
 
-**Design.** A census test in the house style: every
-`@DisabledOnOs`/`@EnabledOnOs` use carries a reason from a closed set
-(`LAW_DOES_NOT_APPLY`, `NOT_PORTED` with a ledger number,
-`NEEDS_TOOL_ABSENT_ON_RUNNER`). The count of `NOT_PORTED` may only fall.
-Then port the cheap ones; ledger the rest under one number.
+**Design.** A census test in the house style
+(`LeftOutOnWindowsLedgerTest`): every `@DisabledOnOs`/`@EnabledOnOs` use
+says why in its own `disabledReason`, which begins with a word of a closed
+set: `LAW_DOES_NOT_APPLY`, `NEEDS_TOOL_ABSENT_ON_RUNNER`,
+`COVERED_BY(Test#method)`, whose test must exist and run there, or
+`NOT_PORTED(163)`, the ledger item that names them by product path. The
+last are counted, in tests and not in annotations, and the count may only
+fall. An assumption or a bare early return that asks which system it is,
+is refused, and so is a test that looks for a tool on the PATH by itself.
+The cheap ones are ported: a Java child (`JavaChild`) or a batch file in
+place of `/bin/sh`.
 
-**Proof.** A new disabled test with no reason fails the census.
+**Proof.** A new disabled test with no reason fails the census, and so does
+one more `NOT_PORTED`. The ported tests pass on a Windows runner.
 
 ### B3. The update path proven where it can fail
 

@@ -111,6 +111,7 @@ class ExtensionLifecycleTest {
                 };
             }
         });
+        org.nmox.studio.rack.service.WorkspaceTrust.clearForTest();
         org.nmox.studio.rack.service.WorkspaceTrust.trust(project.toFile());
         Rack rack = new Rack();
         rack.setProjectDir(project.toFile());
