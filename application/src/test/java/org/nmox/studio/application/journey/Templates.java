@@ -179,11 +179,16 @@ final class Templates {
         try {
             app.picture("used");
             stage.journal().note("dialogs " + app.ask("dialogs"));
-            app.starts().stream().filter(s -> !s.get(2).contains("git")).forEach(s -> stage.journal().note("started " + s.get(2)));
+            programs(app).forEach(p -> stage.journal().note("started " + p));
             Files.writeString(stage.out().resolve("output.txt"), String.join("\n----\n", app.ask("output")));
         } catch (IOException | Failed ex) {
             stage.journal().note("no more to see: " + ex.getMessage());
         }
+    }
+
+    /** Everything the app has started but git, which it asks for the state of the folder whenever it likes. */
+    private static List<String> programs(App app) throws IOException {
+        return app.starts().stream().map(s -> s.get(2)).filter(p -> !p.contains("git")).toList();
     }
 
     /** A project the wizard has made, and what a person does with it. {@code left}: what git may show at the end. */
@@ -245,10 +250,10 @@ final class Templates {
 
         /** Presses it: nothing is started, and the status line says why. */
         void refused(String action, String why) throws Exception {
-            int before = app.starts().size();
+            List<String> before = programs(app);
             hands.action("Project", ACTIONS.get(action));
             journal().await(action + " says why it does nothing", 30, () -> app.ask("status").get(0).contains(why));
-            Journal.check(app.starts().size() == before, action + " started something");
+            Journal.check(programs(app).equals(before), action + " started something: " + programs(app) + " and not " + before);
         }
 
         private String end(String command) throws Exception {
