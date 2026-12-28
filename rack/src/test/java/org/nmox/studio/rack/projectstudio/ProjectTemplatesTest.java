@@ -70,6 +70,19 @@ class ProjectTemplatesTest {
         }
     }
 
+    /** Build is {@code go build ./...}: it writes the program into the project's own folder. */
+    @Test
+    @DisplayName("what Build writes in the Go starter is not offered to the next commit")
+    void theGoStarterIgnoresItsProgram() throws Exception {
+        File project = parent.resolve("my-shop").toFile();
+        ProjectTemplates.GO_SERVICE.generate(project, "my-shop");
+        String module = Files.readString(project.toPath().resolve("go.mod")).lines().findFirst().orElseThrow()
+                .substring("module ".length());
+        assertThat(module).isEqualTo("myshop");
+        assertThat(Files.readAllLines(project.toPath().resolve(".gitignore")))
+                .contains("/" + module, "/" + module + ".exe");
+    }
+
     @Test
     @DisplayName("PHP Web (LEMP) generates the full composer + compose + droplet stack")
     void phpWebLempTemplate() throws Exception {
