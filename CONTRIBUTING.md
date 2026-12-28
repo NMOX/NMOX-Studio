@@ -117,12 +117,15 @@ scripts/journey.sh all journey-out
 
 The last line is the verdict, `Journeys run: N, Failures: N`. `installs` in
 place of `all` makes the journeys that fetch real tools from npm and
-Packagist first; the runners do that each night. A new place
+Packagist first, and `templates` makes every starter of the New Project
+wizard, installs, runs, tests and builds it; the runners do that each night.
+A new starter needs a journey in `Templates`. A new place
 that starts a process needs a door in `Journeys.DOORS`, or a written reason
 why it has none; `JourneyGateTest` asks for it. To write a journey, start
 `scripts/journey.sh talk <out>` and speak to the app line by line. The
 **Journeys** workflow runs them on Windows, Linux and macOS each night and
-on a push to a `journey/**` branch.
+on a push to a `journey/**` branch; **Template journeys** does the same for
+the starters, on Windows and Linux, on `templates/**`.
 
 **Before you open a PR**, run the whole gate:
 

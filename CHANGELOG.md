@@ -4,6 +4,36 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.23.5] - 2026-12-27
+
+**Every starter in the New Project wizard is made, run, tested and built,
+every night, on Windows and Linux.** Doing it the first time found four
+things wrong.
+
+### Fixed
+
+- **On Windows, Python is found.** The IDE asks for `python3`, and
+  python.org's installer for Windows leaves only `python.exe`. What Windows
+  has under the other name opens the Store, so with Python installed, Test in
+  a Python project and Run in a classic web project answered "Python was not
+  found". The `python.exe` in the same place is used now.
+- **What a build leaves behind is no longer offered to your next commit.** In
+  a new Go project, Build wrote the program into the project's folder, and
+  git showed it as a new file. A new Angular project showed the build cache
+  `.angular/`, and a new PHP project PHPUnit's `.phpunit.result.cache`. All
+  three are ignored now. In a project you have already made, add the name to
+  its `.gitignore`.
+
+### Added
+
+- **Fifteen more journeys**, one for each starter: `scripts/journey.sh
+  templates` drives the wizard in the assembled app, in a folder with a space
+  in its name, and checks from outside that the install ended, the lockfile
+  is in the first commit, the page is served and gone after Stop, the tests
+  ran, the build wrote what it should, and git is clean at the end. Their
+  workflow is their own, so a broken package of somebody's says nothing about
+  the other journeys.
+
 ## [3.23.4] - 2026-12-27
 
 **PHP's own tools start on Windows, and more of the app is used every
@@ -28061,6 +28091,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.23.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.4...v3.23.5
 [3.23.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.3...v3.23.4
 [3.23.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.2...v3.23.3
 [3.23.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.23.1...v3.23.2

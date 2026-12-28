@@ -58,6 +58,7 @@ code again is a decision; one you only remember making is a guess.
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
+| 160 | missing feature | The toolbar's Run is grey in a project made from the Python or PHP starter, and nothing says why. IGNITION on the rack runs both. |
 | 154 | missing feature | An OAuth 2 sign-in is not renewed, does not check the answer's `iss`, and has met no real identity provider. |
 | 152 | missing feature | Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents, and a Text body with GET is dropped in silence. |
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
@@ -66,7 +67,6 @@ code again is a decision; one you only remember making is a guess.
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window and four newer database versions were not run. |
-| 140 | proof | The project templates were installed and built on macOS arm64 only, and not walked from the wizard to Run. |
 | 131 | proof | `GeneralOptionsPanelControllerTest` writes the shared preferences node and failed once. Not reproduced. |
 | 11 | proof | No MongoDB or CouchDB runs in CI. The live MongoDB tests are run by hand. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
@@ -74,7 +74,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Left over from something closed
 
-9 items.
+10 items.
 
 | Item | Kind | What is left | Closed by |
 |---|---|---|---|
@@ -82,6 +82,7 @@ code again is a decision; one you only remember making is a guess.
 | 99 | cross-platform | The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again. | v2.173.0 |
 | 85 | cross-platform | Whether the Windows launcher reads the language from the user's own conf was never verified. The rack's faceplates stay English by decision. | v2.153.0 |
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
+| 140 | proof | In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
 | 26 | proof | The js-debug adapter was not measured on Node 20 or 21, no breakpoint was walked after its bump, and the product's own licence is missing from the published SBOM. | v3.13.0 |
 | 25 | proof | A debug session for a grandchild process was answered only by a stand-in for the platform. | v2.156.0 |
@@ -124,6 +125,20 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.23.5 (2026-12-27)
+
+### 160. Run is grey in a new Python or PHP project
+Status: open [missing feature] The toolbar's Run is grey in a project made from the Python or PHP starter, and nothing says why. IGNITION on the rack runs both.
+
+`WebProjectCommands` gives those two kinds a Test and no Run: a PHP page
+needs to know its public folder, and a Python program its first file.
+`RunDevice` answers both (`main.py`, `public/`), so the answer exists one
+module away. Since 3.1.0 a Node project with nothing to run keeps its Run
+and says why when it is pressed, because Run is what a newcomer presses
+first; these two never got that. The journeys `template-python-cli` and
+`template-php-web` hold what is true now: exactly Test can be pressed. Do it
+by asking the rack's own table, not with a second one.
 
 ## Added by 3.23.3 (2026-12-27)
 
@@ -1210,116 +1225,19 @@ after shutdown). Found and deliberately left, none of them reachable with
   What the platform's client does with it at shutdown was not walked.
 
 ### 140. The project templates: moved to the current lines on 2026-11-13, and what the move did not prove
-Status: open [proof] The project templates were installed and built on macOS arm64 only, and not walked from the wizard to Run.
+Status: closed v3.23.5, remainder open [proof] In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind.
 
-**What the entry said (2026-11-06).** The Angular template pinned `~21.2`
-with TypeScript `~5.9` while Angular was 22.2 on TypeScript 6, and the Vite
-templates pinned `^6` while Vite was 8. Both ceilings had reasons written
-at the pins: the editor needed tsserver, and Vite 7+ refused a Node below
-22.12. The first reason went away in 3.10.0. The second depended on what
-Node a newcomer has.
+What was measured, and on what, is in
+[tech-debt-closed.md](tech-debt-closed.md) under this number. **Closed by
+3.23.5**: the wizard in the assembled app makes each of the fifteen starters
+on Windows and Linux every night, with the runner image's own languages, and
+each is run, tested and built (`Templates`, the Template journeys workflow).
+On macOS the five that need no network were made that way by hand. What is
+left:
 
-**What was measured (2026-11-13).** The Node lines in support and their
-current patches: 22.23.5, 24.22.3, 26.13.1 (Node 20's newest release is
-from March 2026). The registry, with the Node each package declares:
-
-| Package | Latest | Declares |
-| --- | --- | --- |
-| vite | 8.3.8 | `^20.19.0 \|\| >=22.12.0` |
-| vitest | 5.1.0 | `^22.12.0 \|\| ^24.0.0 \|\| >=26.0.0`, peers on vite `^6.4 \|\| ^7 \|\| ^8` |
-| @vitejs/plugin-react | 6.3.0 | peers on vite `^8` |
-| @vitejs/plugin-vue | 6.0.11 | peers on vite `^5` to `^8` |
-| @sveltejs/vite-plugin-svelte | 7.3.1 | peers on vite `^8`, svelte `^5.46.4` |
-| vite-plugin-solid | 2.11.16 | peers on vite `^3` to `^9` |
-| @angular/core, cli, build | 22.2.6 / 22.2.7 | `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0`; build and compiler-cli peer on typescript `>=6.0 <6.1` |
-| typescript | 7.0.2 (6.0.3 is the last 6) | `>=16.20.0` |
-| eslint | 10.14.0 | `^20.19.0 \|\| ^22.13.0 \|\| >=24` (already the templates' pin) |
-| jsdom | 31.0.1 (`ng new` 22.2 writes `^30.0.0`) | 30 and 31: `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0` |
-
-Every floor in that table is met by the current patch of every supported
-Node line, which is the test a starter has to pass: it must run on an
-up-to-date Node, and a Node that was installed and never updated gets the
-tool's own refusal, translated at the `CommandExecutor` pump and named in
-the template's README.
-
-**What moved.** Each template below was generated by the real generator
-(`ProjectTemplates.generate`, the catalog's own files for the learning
-space) into an empty directory and run with nothing else in it.
-
-| Template | Was | Is | `npm install` / build / test on Node 22.23.5 (npm 10.9.9) | Same on Node 24.20.0 (npm 11.19.0) |
-| --- | --- | --- | --- | --- |
-| Vite + React | vite `^6`, vitest `^3`, plugin-react `^5` | vite `^8`, vitest `^5`, plugin-react `^6` | 0 / 0 / 0, `eslint .` 0 | 0 / 0 / 0 |
-| Vite + Vue | vite `^6`, vitest `^3`, plugin-vue `^5.2` | vite `^8`, vitest `^5`, plugin-vue `^6` | 0 / 0 / 0, `eslint .` 0 | 0 / 0 / 0 |
-| Vite + Solid | vite `^6`, vitest `^3` | vite `^8`, vitest `^5`, `test.environment: 'node'` | 0 / 0 / 0, `eslint .` 0 | 0 / 0 / 0 |
-| Vite + Svelte | vite `^6`, vitest `^3`, vite-plugin-svelte `^5`, svelte `^5.0` | vite `^8`, vitest `^5`, vite-plugin-svelte `^7`, svelte `^5.46.4` | 0 / 0 / 0, `eslint .` 0 | 0 / 0 / 0 |
-| TypeScript Library | typescript `^5.5.4`, vitest `^3` | typescript `^7`, vitest `^5`, `rootDir`, `vitest.config.ts` | 0 / 0 (`dist/index.js` and `.d.ts` present) / 0, `tsc --noEmit` 0, `prepublishOnly` 0 | 0 / 0 / 0 |
-| Angular (standalone) | `~21.2`, typescript `~5.9` | `~22.2`, typescript `~6.0`, vitest `^5`, jsdom `^30`, `tsconfig.spec.json` | 0 / 0 / 0, `ng generate component widget` 0 and it wrote `widget.component.*` | 0 / 0 / 0 |
-| Angular learning space | `~21.2`, typescript `~5.9` | `~22.2`, typescript `~6.0` | 0 / 0 (it has no test script) | 0 / 0 |
-
-Installs on 22.23.5 printed no engine warning. What resolved: vite 8.3.8,
-vitest 5.1.0, typescript 7.0.2 (library) and 6.0.3 (Angular), Angular
-22.2.6 with CLI and build 22.2.7, svelte 5.57.3, vue 3.5.45, react 19.3.1,
-solid-js 1.9.19. Express API and Vanilla Web needed no pin moved (their
-majors are current); both were installed on the same Node as a control
-(Express: install 0, `npm test` 0, `eslint .` 0; Vanilla: install 0,
-`eslint .` 0).
-
-**Three things the proof found that were not version numbers.**
-
-- *Vite + Solid's `npm test` never ran.* `vite-plugin-solid` points Vitest
-  at jsdom unless the config names an environment, the starter installs no
-  jsdom, and the script exited 1 with `Cannot find package 'jsdom'` on the
-  old pins as well as the new. The August proof was install and build. The
-  config names `node` now, as the other three Vite templates run.
-- *The Angular template's `npm test` never ran either.* `ng test` is the
-  unit-test builder, which needs vitest, a DOM package and a spec tsconfig
-  naming `vitest/globals`. The template shipped none of the three and the
-  script exited 1 on `~21.2` too. It ships what `ng new` 22.2 writes.
-- *TypeScript 6 and 7 refuse the library's old tsconfig.* An `outDir`
-  without a `rootDir` is error TS5011 (`tsc` exit 2), and what it emitted
-  went to `dist/src/`, not where `"main"` points. Vitest 4 and later also
-  stopped skipping `dist/`, so a build followed by a test ran every test
-  twice. Both are fixed in the template and held by a test.
-
-**The Node floor, measured on a stale Node (22.9.0, this machine's default).**
-Vite 8.3.8 prints *"You are using Node.js 22.9.0. Vite requires Node.js
-version 20.19+ or 22.12+."* and then builds and tests with exit 0; the
-August record says it failed outright there. Angular 22's CLI prints *"The Angular CLI
-requires a minimum Node.js version of v22.22.3 or v24.15.0 or v26.0.0."*
-and exits 3. Both lines still match `looksLikeNodeTooOld`.
-
-**The language servers, headlessly, on the generated projects (Node 22.23.5).**
-`tsc --lsp --stdio` from the library's own TypeScript 7.0.2 returned 1
-problem for a planted type error when asked (and pushed none, the shape
-3.10.0's bridge exists for). The catalog's own install
-(`npm install --save-dev @angular/language-server @angular/language-service`)
-in the Angular 22 project brought 22.2.6 of both, left the project's
-`typescript` at `~6.0` (6.0.3), `ng build` still exited 0, and `ngserver`
-pushed 1 diagnostic for a misspelled member in `app.component.html`.
-
-**Held by.** `ProjectTemplatesTest.viteTemplatesObeyTheCeilings`,
-`angularObeysItsCeilings`, `viteSolidTestsRunWithoutADom`,
-`tsLibraryBuildsWhereItsManifestPoints`, and `AngularSpacePinParityTest`
-(which now compares the CLI, build and compiler-cli pins too). Nine
-mutants, each killed by name: vite `^9`, vitest `^3`, the README floor
-removed, TypeScript `^7` in the Angular template, jsdom removed, `rootDir`
-removed, Solid's environment line removed, and the learning space's
-`@angular/core` or `typescript` moved alone.
-
-**Not done, and still open.**
-
-- **One machine.** Every proof above ran on macOS arm64. CI runs the Java
-  tests on three systems and installs nothing from npm, so Windows and
-  Linux have not installed or built these templates.
-- **Not walked in the IDE.** The assembled app was not built or opened.
-  The wizard creating each project, the first Run, the rack's devices on
-  the new versions and the painted squiggle in an Angular template are
-  unverified; the server half of the squiggle is the headless probe above.
-- ~~**The wizard still says "Angular 21".**~~ **Closed**: it says 22, and
-  so do `docs/tour.md` and `docs/demo-script.md` since this ledger's status
-  pass.
-- ~~**Run Focused Test does not work in an Angular 21 or 22 workspace.**~~
-  **Closed by 3.13.0**: the action goes through the `unit-test` builder.
+- **The painted underline in an Angular template** was not seen in the app.
+  Its server half was: `ngserver` 22.2.6 pushed one diagnostic for a
+  misspelled member in `app.component.html`, headlessly.
 - **A stale Node gets an Angular language server four majors behind.** On Node
   22.9.0 with npm 11.21.2 the same catalog install wrote
   `@angular/language-server ^18.1.2` and `@angular/language-service
@@ -1327,19 +1245,8 @@ removed, Solid's environment line removed, and the learning space's
   accept the running Node, and says nothing. That server pushed no
   diagnostic in 12 seconds. True of the 21.2 line too (its server declares
   Node 22.12).
-- **Left where they were.** PHP Web (phpunit is 13.4.7 and needs PHP 8.4.1;
-  the template pins `^11` on PHP `>=8.2`; no composer on this machine to
-  prove a move), Go, Rust, Python, Elixir and the two classic templates
-  (floors and vendored files, not registry pins). The other learning
-  spaces carried `vite ^5.4` and `svelte ^4.2` pins when this was
-  written; they moved the same day, and `ViteSpacePinParityTest` holds
-  them to the templates' majors (ledger 143 has what was left).
-
-**The generators, the same day.** Node 26 is the Active LTS (26.13.1);
-24.22.3 and 22.23.5 are in maintenance. Dockerize's base is
-`node:26-alpine` and Export CI installs 26 (tags and action inputs
-checked against the registries, nothing built). The templates above were
-proven on 22 and 24; see the changelog for what ran on 26.
+- **PHPUnit stays at `^11`** in the PHP starter. It installs and passes on
+  PHP 8.3 and 8.5; 13 needs PHP 8.4.1 and the starter says `>=8.2`.
 
 ## Added by 3.8.2
 

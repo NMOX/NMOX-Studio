@@ -20,6 +20,28 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-27: v3.23.5
+
+The third slice of the journeys: the fifteen starters, from the wizard on.
+
+1. Ask git at the end. "It builds" was measured for these templates in
+   November and was true. The question nobody had asked was what a build
+   leaves lying about, and three starters failed it. One line of
+   `git status` found all three.
+2. A runner is kinder than a person's machine. GitHub's Windows image adds a
+   `python3.exe`, so three starters were green there and dead on an ordinary
+   Windows. The lane has to be made as poor as the machine it stands for,
+   and what that machine has is measured, not remembered: python.org's own
+   installer was run on a runner and its folder listed.
+3. Run the same journeys on the old product. Two branches at once, the
+   product as it was and as fixed, cost nothing extra and gave six named
+   failures against none.
+4. A stand-in hides what the real tool does. The first look by hand used the
+   harness's harmless `go`, which builds nothing, and all looked well.
+5. The product knew what the test did not. Java's HTTP client asks a dev
+   server to change protocol and is never answered; `CleartextHttp` has said
+   so for months.
+
 ## 2026-12-27: v3.23.4
 
 The second slice of the journeys: real installs, a debugger, a commit, a

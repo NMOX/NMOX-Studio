@@ -82,7 +82,7 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | A3 | `plan.md` becomes the standing plan; stale documents corrected | M | A1 | done |
 | B1 | Journey lane, slice 1: the assembled app works, asserted, on three systems | L | | done |
 | B1b | Journey lane, slice 2: real installs, the debugger, a commit, the installed compiler | M | B1 | done |
-| B1c | Journey lane, slice 3: the fifteen templates | M | B1b | todo |
+| B1c | Journey lane, slice 3: the fifteen templates | M | B1b | done |
 | B1d | The promotion into `build-and-test` | S | B1, ten green nights | todo |
 | B2 | What Windows skips: 469 tests classed | S | | todo |
 | B3 | The update path proven where it can fail | M | | todo |
@@ -323,7 +323,16 @@ own rule, and stays in ledger 156. The debugger's early stop has not been
 seen in the app so far; the count is in each night's `debugged/steps.txt`,
 any on a Mac or on Linux fails the journey, and so do ten of ten on Windows.
 
-**Slices.** Slice 1 is B1 and slice 2 is B1b, both done. Slice 3 is B1c.
+**Slice 3, as built (3.23.5, 2026-12-27).** `Templates` makes each starter
+with the real wizard; `JourneyGateTest` holds its list against
+`ProjectTemplates`, so a new starter needs a journey. It is a workflow of its
+own, `template-journeys.yml`, because its fifteen installs follow the npm
+registry and Packagist: a red night there must not restart B1d's count. Not
+every starter has a build, so "finished" is what it offers of Run, Test and
+Build, which the journey also checks. The runner image adds a `python3.exe`
+that no person's Windows has; the workflow takes it away.
+
+**Slices.** Slice 1 is B1, slice 2 is B1b, slice 3 is B1c; all are done.
 The promotion waits for ten green nights and is B1d.
 1. Harness plus two journeys that need no network anywhere, so they also
    run on the owner's Mac under the sandbox:
