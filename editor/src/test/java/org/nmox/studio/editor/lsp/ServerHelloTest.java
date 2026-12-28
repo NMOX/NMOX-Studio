@@ -370,9 +370,10 @@ class ServerHelloTest {
     @Test
     @DisplayName("one that never answers is ended when its time is up, also when it will not end for being asked")
     void neverAnswers() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(new File("/bin/sh").canExecute());
         ServerHello.answerMillis = 300;
-        Process deaf = new ProcessBuilder("/bin/sh", "-c", "trap '' TERM; while :; do sleep 1; done").start();
+        // on Windows no program can refuse to end; there it is one that does not listen to its input
+        Process deaf = (org.openide.util.BaseUtilities.isWindows() ? new ProcessBuilder("ping", "-n", "60", "127.0.0.1")
+                : new ProcessBuilder("/bin/sh", "-c", "trap '' TERM; while :; do sleep 1; done")).start();
         try {
             Thread.sleep(300); // the trap is set
             ServerHello.greet(key(), "deaf", deaf, deaf.getOutputStream(), deaf.getInputStream());
@@ -409,12 +410,14 @@ class ServerHelloTest {
     @Test
     @DisplayName("a package that is there is asked for once; one that is not is looked for again, so that installing it by hand needs no restart")
     void aPackageInsideAnInterpreter() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(new File("/bin/sh").canExecute());
         LanguageServers.Hosted.forgetForTest();
         ServerHello.platformWaits = () -> true;
         ServerHello.noMillis = 0;
         Path there = dir.resolve("installed");
-        List<String> probe = List.of("/bin/sh", "-c", "test -e '" + there + "'");
+        List<String> probe = org.openide.util.BaseUtilities.isWindows()
+                ? List.of(java.nio.file.Files.writeString(dir.resolve("probe.cmd"),
+                        "@if exist \"" + there + "\" exit 0\r\n@exit 1\r\n").toString())
+                : List.of("/bin/sh", "-c", "test -e '" + there + "'");
         try {
             assertThat(LanguageServers.Hosted.absent("pkg", probe)).isTrue();
             assertThat(ServerHello.isLater()).isTrue();

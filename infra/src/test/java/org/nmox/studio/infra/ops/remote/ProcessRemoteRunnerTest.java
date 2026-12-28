@@ -12,13 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** The real runner against a stand-in ssh: a shell script that prints its argv, echoes stdin, exits as told. */
+/** The real runner against a stand-in ssh: a script that prints its argv, echoes stdin, exits as told; a batch file on Windows. */
 class ProcessRemoteRunnerTest {
 
-    private static Path fakeSsh(Path dir, String body) throws Exception {
-        assumeTrue(!org.openide.util.BaseUtilities.isWindows(), "a POSIX sh stand-in");
+    private static Path fakeSsh(Path dir, String body, String... onWindows) throws Exception {
+        if (org.openide.util.BaseUtilities.isWindows()) {
+            return Files.writeString(dir.resolve("ssh.cmd"), "@echo off\r\n" + String.join("\r\n", onWindows) + "\r\n");
+        }
         Path script = dir.resolve("ssh");
         Files.writeString(script, "#!/bin/sh\n" + body);
         script.toFile().setExecutable(true);
@@ -28,7 +29,8 @@ class ProcessRemoteRunnerTest {
     @Test
     @DisplayName("stdout and stderr lines arrive in order, stdin reaches the command, the exit code comes back")
     void streams(@TempDir Path dir) throws Exception {
-        Path ssh = fakeSsh(dir, "echo \"argv: $*\"\necho err 1>&2\ncat\nexit 3\n");
+        Path ssh = fakeSsh(dir, "echo \"argv: $*\"\necho err 1>&2\ncat\nexit 3\n",
+                "echo argv: %*", ">&2 echo err", "findstr .", "exit 3");
         ProcessRemoteRunner r = new ProcessRemoteRunner("/kh", ssh.toString());
         List<String> lines = new ArrayList<>();
         RemoteRunner.Result result = r.run(new SshTarget("root", "203.0.113.9", 2222, null), "uptime",
@@ -47,7 +49,8 @@ class ProcessRemoteRunnerTest {
     @Test
     @DisplayName("a run past its leash is killed, said, and reported as timed out")
     void leash(@TempDir Path dir) throws Exception {
-        Path ssh = fakeSsh(dir, "echo started\nsleep 30\necho never\n");
+        Path ssh = fakeSsh(dir, "echo started\nsleep 30\necho never\n",
+                "echo started", "ping -n 30 127.0.0.1 >nul", "echo never");
         ProcessRemoteRunner r = new ProcessRemoteRunner(null, ssh.toString());
         List<String> lines = new ArrayList<>();
         long t0 = System.currentTimeMillis();
@@ -63,7 +66,8 @@ class ProcessRemoteRunnerTest {
     @Test
     @DisplayName("an endless line is cut, never held whole")
     void longLine(@TempDir Path dir) throws Exception {
-        Path ssh = fakeSsh(dir, "head -c 100000 /dev/zero | tr '\\0' 'x'\necho\n");
+        Path ssh = fakeSsh(dir, "cat '" + dir.resolve("long") + "'\n", "type \"" + dir.resolve("long") + "\"");
+        Files.writeString(dir.resolve("long"), "x".repeat(100_000) + "\n");
         ProcessRemoteRunner r = new ProcessRemoteRunner(null, ssh.toString());
         List<String> lines = new ArrayList<>();
         r.run(new SshTarget("root", "h", 22, null), "x", null, lines::add, Duration.ofSeconds(10));

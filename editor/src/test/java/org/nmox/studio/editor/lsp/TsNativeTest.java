@@ -83,19 +83,23 @@ class TsNativeTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "every file is executable there, and a link needs a privilege")
-    @DisplayName("a file that cannot be run is not the compiler, and pnpm's linked package is followed to its store")
-    void notExecutableAndLinked(@TempDir Path project) throws Exception {
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: no permission there says that a file is a program")
+    @DisplayName("a file that cannot be run is not the compiler")
+    void notExecutable(@TempDir Path project) throws Exception {
         Path ts = typescript7(project.resolve("node_modules"));
         Path exe = compiler(project.resolve("node_modules"), "tsc");
         exe.toFile().setExecutable(false);
         assertThat(TsNative.exe(ts.toFile(), PKG, false)).isNull();
+    }
 
+    @Test
+    @DisplayName("pnpm's linked package is followed to its store")
+    void linked(@TempDir Path project) throws Exception {
         Path store = project.resolve("pnpm/node_modules/.pnpm/typescript@7.0.2/node_modules");
         Path real = typescript7(store);
         Path stored = compiler(store, "tsc");
         Path link = project.resolve("pnpm/node_modules/typescript");
-        Files.createSymbolicLink(link, real);
+        org.nmox.studio.editor.Links.link(link, real);
         File found = TsNative.exe(link.toFile(), PKG, false);
         assertThat(found).as("seen from the package's real path").isNotNull();
         assertThat(found.getCanonicalFile()).isEqualTo(stored.toFile().getCanonicalFile());
@@ -121,7 +125,7 @@ class TsNativeTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "npm links the launcher on POSIX; the Windows layout is its own test")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "COVERED_BY(TsNativeTest#ownCompilerByLayout): npm makes no link there, it writes a batch file")
     @DisplayName("the user's own compiler is the one the tsc on the PATH belongs to: TypeScript 7 only, and never the project's")
     void ownCompiler(@TempDir Path prefix, @TempDir Path project) throws Exception {
         String pkg = TsNative.platformPackage();

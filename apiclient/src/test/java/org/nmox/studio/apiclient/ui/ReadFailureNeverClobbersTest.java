@@ -125,7 +125,7 @@ class ReadFailureNeverClobbersTest {
 
     @Test
     @DisplayName("an unreadable workspace survives too (POSIX permissions)")
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): there it is a file another program holds locked, and no test makes one")
     void unreadableWorkspaceSurvives(@TempDir File dir) throws Exception {
         File f = new File(dir, WorkspaceIO.FILENAME);
         org.nmox.studio.apiclient.model.ApiModel.Workspace w =

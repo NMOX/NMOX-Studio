@@ -264,7 +264,8 @@ class Web3WorkspaceIOTest {
 
     @Test
     @DisplayName("an unreadable workspace file loads as empty — the studio opens either way")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): there it is a file another program holds locked, and no test makes one")
     void unreadableFileLoadsEmpty(@org.junit.jupiter.api.io.TempDir java.io.File dir)
             throws Exception {
         java.io.File file = new java.io.File(dir, Web3WorkspaceIO.FILENAME);
@@ -315,7 +316,8 @@ class Web3WorkspaceIOTest {
 
     @Test
     @DisplayName("when even the corrupt-file backup fails, the load still degrades gracefully")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): there it is a folder the account may not write in, and no test makes one")
     void unbackupableCorruptFile(@org.junit.jupiter.api.io.TempDir java.io.File dir)
             throws Exception {
         java.nio.file.Files.writeString(

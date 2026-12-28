@@ -273,7 +273,6 @@ class FormBodyTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("what is read is the file agreed to: a link put in its place is not followed, and one that has grown since is not sent")
     void theFileItself(@TempDir Path dir) throws Exception {
         Path a = Files.writeString(dir.resolve("a.txt"), "agreed");
@@ -286,7 +285,7 @@ class FormBodyTest {
                 .doesNotContain("and more"));
         seen.clear();
         Files.delete(a);
-        Files.createSymbolicLink(a, key);
+        org.nmox.studio.apiclient.Links.link(a, key);
         assertThat(new ApiClient().send(r, Map.of()).reached()).isFalse();
         assertThat(seen).allSatisfy(got -> assertThat(new String(got.body(), java.nio.charset.StandardCharsets.UTF_8))
                 .doesNotContain("SECRET-KEY"));

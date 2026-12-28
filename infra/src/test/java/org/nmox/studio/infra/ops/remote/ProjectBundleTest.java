@@ -219,7 +219,8 @@ class ProjectBundleTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a backslash there ends a folder, so no file can be named with one")
     @DisplayName("a file NAMED with backslashes is a name, not a path: nothing outside the project is read")
     void backslashNameDoesNotClimbOut(@TempDir Path outer) throws Exception {
         // a cloned repository can carry a file literally called "..\..\secret.txt"; rewriting '\' to '/' on a
@@ -250,7 +251,6 @@ class ProjectBundleTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     @DisplayName("a file swapped for a symlink after the plan is not followed, whether the link leads out or stays inside")
     void swappedSymlinkIsNotFollowed(@TempDir Path outer) throws Exception {
         Path project = Files.createDirectories(outer.resolve("project"));
@@ -259,7 +259,11 @@ class ProjectBundleTest {
         Files.writeString(project.resolve("notes.txt"), "plain");
         ProjectBundle.Manifest m = ProjectBundle.plan(project);
         Files.delete(project.resolve("notes.txt"));
-        Files.createSymbolicLink(project.resolve("notes.txt"), outer.resolve("secret.txt"));
+        try {
+            Files.createSymbolicLink(project.resolve("notes.txt"), outer.resolve("secret.txt"));
+        } catch (UnsupportedOperationException | IOException noLinks) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links here: " + noLinks);
+        }
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         // a link that leads out: the one containment guard refuses it
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> ProjectBundle.write(project, m, out))

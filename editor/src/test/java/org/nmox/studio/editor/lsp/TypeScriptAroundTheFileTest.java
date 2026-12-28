@@ -113,7 +113,7 @@ class TypeScriptAroundTheFileTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // the stand-in for the server is a shell script
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): npm lays its folders out otherwise there, and nobody looked")
     @DisplayName("a file in no project: the server is told to load its own TypeScript, and one that has none is not started")
     void aLoneFile() throws Exception {
         Path prefix = tmp.resolve("prefix");
@@ -156,7 +156,7 @@ class TypeScriptAroundTheFileTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // a link needs a right there that a build may not have
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: npm makes no link there, it writes a batch file")
     @DisplayName("Homebrew's shape: a link in bin to a server kept elsewhere with its TypeScript")
     void theLinkIsFollowed() throws Exception {
         Path kept = tmp.resolve("Cellar/node_modules");

@@ -230,7 +230,8 @@ class PrettierFormatterTest {
 
     @Test
     @DisplayName("The real process runner feeds stdin and drains stdout (fake prettier script)")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "COVERED_BY(PrettierFormatterTest#realRunnerRoundTripOnWindows): the shim there is a batch file")
     void realRunnerRoundTrip() throws IOException {
         Files.createFile(root.resolve(".prettierrc"));
         Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
@@ -247,7 +248,8 @@ class PrettierFormatterTest {
 
     @Test
     @DisplayName("Windows: the real shim runs, not the script beside it, for a file whose name cmd.exe would read")
-    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.EnabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "COVERED_BY(PrettierFormatterTest#realRunnerRoundTrip): the shim elsewhere is a script")
     void realRunnerRoundTripOnWindows() throws IOException {
         Files.createFile(root.resolve(".prettierrc"));
         Path bin = Files.createDirectories(root.resolve("node_modules/.bin"));
@@ -281,15 +283,39 @@ class PrettierFormatterTest {
 
     // ---- the real runner (ledger 55 M2) ------------------------------------
 
+    /** A program every system has: a main method of this test's, run by the Java the tests run on. */
+    private static List<String> java(Class<?> main, String... args) {
+        List<String> command = new java.util.ArrayList<>(List.of(
+                new File(System.getProperty("java.home"), "bin/java").getPath(), "-cp",
+                new File(java.net.URI.create(main.getProtectionDomain().getCodeSource().getLocation().toString())).getPath(),
+                main.getName()));
+        command.addAll(List.of(args));
+        return command;
+    }
+
+    /** It gives back what it is given. */
+    public static final class Repeats {
+
+        public static void main(String[] args) throws IOException {
+            System.in.transferTo(System.out);
+        }
+    }
+
+    /** It says as many bytes as it is told to. */
+    public static final class Says {
+
+        public static void main(String[] args) throws IOException {
+            System.out.write(new byte[Integer.parseInt(args[0])]);
+            System.out.flush();
+        }
+    }
+
     @Test
     @DisplayName("exec captures a normal process's stdout with its exit code")
     @org.junit.jupiter.api.Timeout(30)
-    @org.junit.jupiter.api.condition.DisabledOnOs(
-            value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "sh fixture; the exec path itself is OS-neutral")
     void execCapturesNormalOutput() throws Exception {
         PrettierFormatter.Result r = PrettierFormatter.exec(
-                List.of("sh", "-c", "cat"), root.toFile(), "hello world");
+                java(Repeats.class), root.toFile(), "hello world");
         assertThat(r.exitCode()).isZero();
         assertThat(r.stdout()).isEqualTo("hello world");
     }
@@ -297,17 +323,13 @@ class PrettierFormatterTest {
     @Test
     @DisplayName("output past the cap is refused outright — truncated text must never reach the document")
     @org.junit.jupiter.api.Timeout(30)
-    @org.junit.jupiter.api.condition.DisabledOnOs(
-            value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "sh fixture; the cap check itself is OS-neutral")
     void execRefusesOversizedOutput() throws Exception {
         // ledger 55 M2: the old drain readAllBytes()'d without bound — a
         // runaway formatter grew the heap unbounded. Worse than the OOM
         // would be capping silently: writing a TRUNCATED format result into
         // the document destroys the file's tail. Past the cap = refuse.
         PrettierFormatter.Result r = PrettierFormatter.exec(
-                List.of("sh", "-c", "head -c " + (PrettierFormatter.OUTPUT_CAP_BYTES + 1024)
-                        + " /dev/zero"), root.toFile(), "");
+                java(Says.class, String.valueOf(PrettierFormatter.OUTPUT_CAP_BYTES + 1024)), root.toFile(), "");
         assertThat(r.exitCode())
                 .as("oversized output collapses to the failure shape")
                 .isEqualTo(-1);
