@@ -20,6 +20,28 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-28: v3.24.1
+
+One set of laws for the seven project files, a structure that may not quietly
+get worse, and the tests that Windows left out.
+
+1. Note which version of a file you have before you read it, never after.
+   Five of seven windows noted it after, so a pull that landed during the
+   read counted as read, and the next save wrote over it.
+2. Seven readers written one after the other had five answers to the same
+   question. Asking all seven in one test found four defects in an evening
+   that seven separate test classes had each looked past.
+3. A reader that is more forgiving than the tool whose file it reads gives
+   wrong trust answers. Accepting a byte-order mark everywhere looked like a
+   kindness. Prettier does not accept it and goes on to the folder above, and
+   the IDE would have stopped asking about that folder.
+4. A frozen example is worth something only when it cannot be written again.
+   The first switch that made the examples would have replaced a released
+   one, and a new field got by without a new version.
+5. A check that prints the line that satisfies it will have that line pasted.
+   The first ratchet accepted its own placeholder as a reason, and printed a
+   line that then failed.
+
 ## 2026-12-28: v3.24.0
 
 Trust that can be taken back, a window that does not wait for a language

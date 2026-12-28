@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-33 items.
+34 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -44,6 +44,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | The table of language servers rests on documentation: one of forty-four mechanisms was measured, three servers are held on doubt, and pyright was measured on macOS only. |
+| 163 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
 | 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
@@ -126,6 +127,25 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.1 (2026-12-28)
+
+### 163. What the project files still do not do
+Status: open [correctness] A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more.
+
+From package D3 and its one independent review:
+
+- **A linked file stops being one.** `AtomicFiles` moves the new file over
+  the old name, so a `.nmoxapi.json` that is a link into another folder
+  becomes a file of its own, and the other folder keeps the old text.
+- **A `package.json` that starts with a byte-order mark reads as broken.**
+  The studios' own files may carry one since 3.24.1. This one may not, on
+  purpose: Prettier does not accept it either and then takes the settings of
+  the folder above, so an IDE that accepted it would stop asking for trust
+  where the tool still needs it. What npm does with one is not measured.
+- **Load Patch** says why a file cannot be read in the parser's own English.
+- A rack file of a newer version, in a shape this one cannot read, "could
+  not be read". The Task Board says that it is a newer version's.
 
 ## Added by 3.24.0 (2026-12-28)
 

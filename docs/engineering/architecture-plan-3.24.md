@@ -94,7 +94,7 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | C2 | The slow macOS gates and the named flaky tests | M | | todo |
 | C3 | One home for footprint numbers | S | | todo |
 | C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
-| D1 | Structure ratchets | M | | todo |
+| D1 | Structure ratchets | M | | done |
 | D2 | One secret store | M | D1 | todo |
 | D3 | Workspace files: a contract kit and a corpus | M | | done |
 | D4 | API Studio's window, split | L | D1 | todo |
