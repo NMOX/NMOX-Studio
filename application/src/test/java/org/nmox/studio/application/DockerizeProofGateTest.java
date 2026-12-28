@@ -55,7 +55,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * stand-in cannot say whether a Dockerfile builds; that is what the runner is
  * for. It can say what the script asks a daemon to remove.
  */
-@DisabledOnOs(OS.WINDOWS) // the script and its stand-in docker are POSIX shell; the proof runs on a Linux runner
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "LAW_DOES_NOT_APPLY: the proof runs on a Linux machine, never on Windows")
 class DockerizeProofGateTest {
 
     private static final Path REPO = Path.of("..").toAbsolutePath().normalize();

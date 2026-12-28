@@ -380,7 +380,8 @@ class GitFactsTest {
 
     @Test
     @DisplayName("a HEAD that is not a regular file (a FIFO planted in .git) reads as nothing, never blocks")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: no folder there holds a named pipe")
     void headNotARegularFile() throws Exception {
         Path gitDir = dir.resolve("fifo/.git");
         Files.createDirectories(gitDir);

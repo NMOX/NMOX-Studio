@@ -208,7 +208,8 @@ class BoundedReadsTest {
 
     @Test
     @DisplayName("a link to /dev/zero reports size 0 and never ends: it is refused as not a regular file, not read")
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: no name there leads to a device without an end")
     void aDeviceIsNotAFile(@TempDir Path dir) throws Exception {
         Path link = Files.createSymbolicLink(dir.resolve("README.md"), Path.of("/dev/zero"));
         assertThat(Files.size(link)).as("the size check alone lets it through").isZero();

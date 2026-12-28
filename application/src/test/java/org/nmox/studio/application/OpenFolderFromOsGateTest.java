@@ -138,7 +138,7 @@ class OpenFolderFromOsGateTest {
 
     @Test
     @DisplayName("macOS: the generated Info.plist is one plutil accepts")
-    @EnabledOnOs(OS.MAC)
+    @EnabledOnOs(value = OS.MAC, disabledReason = "NEEDS_TOOL_ABSENT_ON_RUNNER: plutil, which only a Mac has")
     void infoPlistLints() throws Exception {
         Path p = tmp.resolve("Info.plist");
         Files.writeString(p, plist());

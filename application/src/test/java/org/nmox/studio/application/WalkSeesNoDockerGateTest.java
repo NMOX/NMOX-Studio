@@ -28,7 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>This runs the script against a stand-in app that writes down the
  * {@code DOCKER_HOST} it was started with.
  */
-@DisabledOnOs(OS.WINDOWS) // the stand-in launcher is a shell script; the script's own Windows branch starts an .exe
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "NOT_PORTED(163): the script starts an .exe there, and the stand-in is a script")
 class WalkSeesNoDockerGateTest {
 
     private static String dockerHostSeenBy(Path tmp, String developers, String asked) throws Exception {

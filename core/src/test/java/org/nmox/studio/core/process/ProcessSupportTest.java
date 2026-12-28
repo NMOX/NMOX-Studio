@@ -92,7 +92,7 @@ class ProcessSupportTest {
     @Timeout(25)
     @org.junit.jupiter.api.condition.DisabledOnOs(
             value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "Git Bash breaks the Windows parent-PID chain at exec "
+            disabledReason = "LAW_DOES_NOT_APPLY: Git Bash breaks the Windows parent-PID chain at exec "
                     + "(the MSYS fork stub exits), so the sleep grandchild is invisible "
                     + "to any pure-Java descendants() walk — proven on the runner: both "
                     + "drains block their full 5s even with the tree fully born (3s "

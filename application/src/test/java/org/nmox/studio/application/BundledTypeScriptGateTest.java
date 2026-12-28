@@ -117,7 +117,8 @@ class BundledTypeScriptGateTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): the release makes the Windows installer with these scripts, in Git Bash")
     @DisplayName("run: an archive with another hash is refused and nothing is installed; an unknown system is passed over by hand and refused on a build machine")
     void theScriptRefuses(@org.junit.jupiter.api.io.TempDir Path work) throws Exception {
         Path cluster = Files.createDirectories(work.resolve("app/nmoxstudio")).getParent();
@@ -140,7 +141,8 @@ class BundledTypeScriptGateTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "NOT_PORTED(163): the release makes the Windows installer with these scripts, in Git Bash")
     @DisplayName("run: the check passes over a release before 3.18.0 and fails a later one that carries nothing")
     void theCheckKnowsWhichReleases(@org.junit.jupiter.api.io.TempDir Path work) throws Exception {
         for (String old : new String[] {"v3.17.0", "3.9.0", "v2.99.9"}) {

@@ -27,7 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * says 124, and nothing it started is still running, its children's children
  * included.
  */
-@DisabledOnOs(OS.WINDOWS) // the script's own leash is for systems without timeout(1); Git Bash has one
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "LAW_DOES_NOT_APPLY: the limit of its own is for systems without timeout(1), and Git Bash has one")
 class WalkKeepsItsOwnTimeGateTest {
 
     @Test

@@ -27,7 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * assert which {@code jdkhome} comes out — the same way the real
  * launcher consumes it.
  */
-@DisabledOnOs(OS.WINDOWS)
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "LAW_DOES_NOT_APPLY: the launcher there is an .exe and reads no shell in its settings")
 class LauncherJavaSelectionTest {
 
     private static Path conf;

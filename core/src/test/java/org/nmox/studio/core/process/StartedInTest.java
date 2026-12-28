@@ -16,7 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The programs running for a folder, and their end (3.24.0). */
-@DisabledOnOs(value = OS.WINDOWS, disabledReason = "the programs are /bin/sh scripts")
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "COVERED_BY(StartedInEverywhereTest): the programs here are /bin/sh scripts")
 class StartedInTest {
 
     @TempDir

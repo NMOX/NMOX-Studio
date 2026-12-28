@@ -20,7 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * (a masked rebase exit, a title spliced into a script, no PR and no
  * error) are exactly what a script with usage checks refuses to repeat.
  */
-@DisabledOnOs(OS.WINDOWS)
+@DisabledOnOs(value = OS.WINDOWS,
+        disabledReason = "LAW_DOES_NOT_APPLY: the script is one of ours, and no Windows machine runs it")
 class ShipScriptsGateTest {
 
     private static final Path SCRIPTS = Path.of("..", "scripts");
