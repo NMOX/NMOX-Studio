@@ -22,7 +22,7 @@ checks faster.
 
 ### Behind the scenes
 
-- **A Mac build takes about MEDIAN minutes instead of 23.** Two small servers
+- **A Mac build takes about 16 minutes instead of 23.** Two small servers
   behind our documentation pictures asked for their own name when they
   started, and on GitHub's Macs the answer could take 35 seconds, nine times
   in every build. They no longer ask, because nothing used the name.

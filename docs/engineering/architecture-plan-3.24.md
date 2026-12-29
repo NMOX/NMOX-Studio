@@ -683,11 +683,16 @@ got it in 0.04 seconds, so a stack trace of the slow process was needed to
 settle it. The terminal class slept 1.5 seconds in each of 46 cases to see
 that nothing had been started, and now waits for the end of everything that
 holds the command's output, with one look a second and a half after the last
-case for a program that let go of it. Six smaller waits went the same way, and the
-secret census no longer disassembles the same class three times. The
+case for a program that let go of it. Six smaller waits went the same way,
+and the secret census no longer disassembles the same class three times. The
 closed port is real too: a Mac leaves a connect to a port that is bound and
 not yet listening hanging, so a wait for a server gives each try a limit.
-MEASURED
+**Measured:** the macOS job's median was 22.8 minutes over the ten runs
+before, and is 15.6 over twelve builds of this unit (13.8 to 17.2; the
+rendering probe's ten seconds, which the measuring job left out, are added).
+A thirteenth failed, and is told below. Eighteen more
+requests never got a machine. What is left is work: real git, real
+browsers, SpotBugs for three minutes.
 
 Of the tests named above none is still a flake. Each was read against today's
 code: `StuckConnectionWindowTest` had found a defect in the product (fixed in
@@ -695,8 +700,9 @@ code: `StuckConnectionWindowTest` had found a defect in the product (fixed in
 (3.17.0), `SignInReviewTest` was a runner's refusal of a port (3.23.1), and
 `RealJsDebugIntegrationTest` was an adapter that hung up without a word,
 which `DapProxyTest.aSilentHangUpIsStillAnEnd` has made deterministic since
-3.16.0. One new one turned up: a night of the journeys failed on Windows, because the journey's own agent had left its `java
--version` running. `JourneyGateTest.theAgentLeavesNothingRunning` holds that.
+3.16.0. One new one turned up: a night of the journeys failed on Windows,
+because the journey's own agent had left its `java -version` running.
+`JourneyGateTest.theAgentLeavesNothingRunning` holds that.
 The ten measuring builds then met one nobody had named:
 `WaypointDeviceTest.patchLoadOrderRestoresSelection`, once. It was a defect in
 the product. The platform opens a project, and so restores its rack, on its
