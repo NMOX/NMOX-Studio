@@ -253,8 +253,8 @@ class OpsHubLiveTest {
     @DisplayName("live: the two doors open on a real container: its log is followed, and a shell in it answers")
     void theDoors() throws Exception {
         page(); // a line for the log
-        String log = door(ContainerDoors.logs("nmox-shop"), "", "GET /", 20);
-        assertThat(log).contains("GET /");
+        String log = door(ContainerDoors.logs("nmox-shop"), "", "response:200", 20);
+        assertThat(log).as("busybox's own word for a page it gave").contains("response:200");
         String shell = door(ContainerDoors.shell("nmox-shop"), "echo in-$((40 + 2)); cat /app/www/index.html; exit\n", "the first page", 20);
         assertThat(shell).contains("in-42").contains("the first page");
     }
@@ -294,6 +294,7 @@ class OpsHubLiveTest {
     @Order(6)
     @DisplayName("live: the image built from what the Hub sends holds the same files as one built from the whole folder")
     void dockerIgnoreAsDockerReadsIt() throws Exception {
+        List<String> differ = new ArrayList<>();
         for (String ignore : List.of(
                 "*.log\n**/*.tmp\ndata/**\n**/cache/*/blob\ndocs\n# a comment\n  spaced  \nsub/\n/rooted\nq?.txt\n",
                 "*\n", "**/deep\nnot/there\n./dotted\ndata\n", "*.md\n!README.md\n", "[a-c]*.txt\ndist\n")) {
@@ -321,8 +322,15 @@ class OpsHubLiveTest {
             TreeSet<String> fromAll = image("all", whole.toByteArray());
             System.out.println("[live] .dockerignore " + ignore.replace("\n", " | ") + ": " + everything.size() + " files, " + sent.files().size()
                     + " sent, " + fromAll.size() + " in the image");
-            assertThat(fromOurs).as(ignore).isEqualTo(fromAll);
+            TreeSet<String> missing = new TreeSet<>(fromAll);
+            missing.removeAll(fromOurs);
+            TreeSet<String> extra = new TreeSet<>(fromOurs);
+            extra.removeAll(fromAll);
+            if (!missing.isEmpty() || !extra.isEmpty()) {
+                differ.add(ignore.replace("\n", " | ") + "\n   docker keeps, the Hub did not send: " + missing + "\n   the other way about: " + extra);
+            }
         }
+        assertThat(differ).as(String.join("\n", differ)).isEmpty();
     }
 
     /** Builds a folder on the server and lists the files under /app in the image. */

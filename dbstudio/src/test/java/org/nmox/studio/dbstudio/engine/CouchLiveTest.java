@@ -53,7 +53,8 @@ class CouchLiveTest {
                 .header("Content-Type", "application/json")
                 .method(method, HttpRequest.BodyPublishers.ofString(body)).build();
         HttpResponse<String> answer = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
-        if (answer.statusCode() >= 400 && !method.equals("DELETE")) {
+        // a wrong password is said at once: CouchDB locks an account after five of them, and then says only that
+        if (answer.statusCode() >= 400 && !(method.equals("DELETE") && answer.statusCode() == 404)) {
             throw new AssertionError(method + " " + path + " " + answer.statusCode() + " " + answer.body());
         }
         return answer.statusCode();

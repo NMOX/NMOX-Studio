@@ -177,8 +177,11 @@ class KeycloakLiveTest {
             opened.add(url);
             Thread t = new Thread(() -> {
                 try {
-                    answers.add(new Person().visits(url, credential(1), consents));
+                    String came = new Person().visits(url, credential(1), consents);
+                    System.out.println("[live] the browser went to " + came.replaceAll("=[^&]*", "=…"));
+                    answers.add(came);
                 } catch (Exception | AssertionError broken) {
+                    System.out.println("[live] the browser stopped: " + broken.toString().lines().limit(60).toList());
                     answers.add(broken.toString());
                 }
             });

@@ -150,15 +150,17 @@ ask() {
   SUITE=$([ -z "$REPORT" ] || grep -m 1 '<testsuite ' "$REPORT")
   TESTS=$(count tests); FAILURES=$(count failures); ERRORS=$(count errors); SKIPPED=$(count skipped)
 }
+# what each failed test said, whole, without the way it got there
+failed() { sed -n '/<<< \(FAILURE\|ERROR\)!/,/^\[INFO\] Results:/p' "$1" | grep -avE '^[[:space:]]+at |^\[live\]|^$' | cut -c1-2000 | head -150; }
 count() { n=$(printf '%s' "$SUITE" | sed -n "s/.* $1=\"\([0-9]*\)\".*/\1/p"); echo "${n:-none}"; }
 
 ask "$WORK/right.log" "$RIGHT"
-grep -aE '^\[live\]|Tests run:|^\[ERROR\]' "$WORK/right.log" | head -200
+grep -aE '^\[live\]|Tests run:' "$WORK/right.log" | head -200
 VERDICT="tests=$TESTS failures=$FAILURES errors=$ERRORS skipped=$SKIPPED"
 GOOD=no
 [ "$EXIT" -eq 0 ] && [ "$TESTS" != none ] && [ "$TESTS" -gt 0 ] && [ "$FAILURES$ERRORS$SKIPPED" = 000 ] && GOOD=yes
 if [ "$GOOD" = no ]; then
-  [ "$TESTS" = none ] && tail -60 "$WORK/right.log"
+  if [ "$TESTS" = none ]; then tail -60 "$WORK/right.log"; else failed "$WORK/right.log"; fi
   docker logs --tail 40 "$ID" 2>&1 | sed 's/^/  server | /'
 fi
 
@@ -170,7 +172,7 @@ elif [ $((FAILURES + ERRORS)) -gt 0 ]; then
   grep -aqF "$REFUSED" "$REPORT" && WRONGLY=refused || WRONGLY=failed-otherwise
 fi
 if [ "$WRONGLY" != refused ]; then
-  grep -aE 'Tests run:|^\[ERROR\]' "$WORK/wrong.log" | head -40
+  if [ "$TESTS" = none ]; then tail -40 "$WORK/wrong.log"; else failed "$WORK/wrong.log"; fi
 fi
 
 echo "LIVE $NAME: server=$SERVER $VERDICT wrong-credential=$WRONGLY seconds=$(($(date +%s) - BEGAN))"
