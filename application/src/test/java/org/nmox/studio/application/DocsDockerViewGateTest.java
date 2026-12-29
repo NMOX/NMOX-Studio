@@ -73,11 +73,14 @@ class DocsDockerViewGateTest {
      * is generous, and a server that exits or never listens reports its
      * output. The 35 s a start took on the macOS runners from v2.164.0 to
      * 3.24.4 were not the interpreter: see {@link #noServerLooksItsNameUp}.
+     * Each try has a limit, because a Mac does not refuse a connect to a port
+     * that is bound and not listening yet: it leaves it hanging.
      */
     private static void awaitListening(Process server, int port, Path log) throws Exception {
         long until = System.currentTimeMillis() + 60_000;
         while (System.currentTimeMillis() < until) {
-            try (var probe = new java.net.Socket("127.0.0.1", port)) {
+            try (var probe = new java.net.Socket()) {
+                probe.connect(new InetSocketAddress("127.0.0.1", port), 1_000);
                 return;
             } catch (IOException notYet) {
                 if (!server.isAlive()) {
@@ -166,7 +169,7 @@ class DocsDockerViewGateTest {
     }
 
     @Test
-    @DisplayName("no server of the scripts looks its own name up when it starts: Python's does, and a Mac without a name service then waits half a minute")
+    @DisplayName("no server of the scripts looks its own name up when it starts: Python's does, and on a macOS runner the answer can take 35 seconds")
     void noServerLooksItsNameUp() throws Exception {
         java.util.Map<String, List<String>> arguments = java.util.Map.of(
                 "docs-docker-proxy.py", List.of(dir.resolve("d.sock").toString()), "docs-fixture-server.py", List.of());

@@ -78,9 +78,9 @@ class Health(http.server.BaseHTTPRequestHandler):
 
 
 class Quiet(http.server.HTTPServer):
-    """The standard server, but it does not look its own name up when it binds:
-    on a Mac without a name service that takes half a minute, and nothing here
-    uses the name (measured on the CI runners, 2026-12-29)."""
+    """The standard server, but it does not look its own name up when it binds.
+    Nothing here uses the name, and on a macOS CI runner the first lookup of
+    127.0.0.1 took 35 seconds (measured 2026-12-29)."""
 
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)
