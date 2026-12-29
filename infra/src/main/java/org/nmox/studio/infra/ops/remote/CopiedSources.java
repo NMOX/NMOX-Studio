@@ -41,7 +41,7 @@ final class CopiedSources {
     private static final int MAX_LENGTH = 160;
     private static final int MAX_UNREAD = 5;
 
-    private static final Pattern VARIABLE = Pattern.compile("\\$(?:\\{(\\w+)(?::?-([^}$]*))?}|(\\w+))");
+    private static final Pattern VARIABLE = Pattern.compile("\\$\\{(\\w+)([^}$]*)}|\\$(\\w+)");
     private static final Pattern ASSIGNED = Pattern.compile("(\\w+)=(\"[^\"]*\"|'[^']*'|\\S*)");
     private static final Pattern HERE_DOCUMENT = Pattern.compile("<<-?[\"']?([A-Za-z_]\\w*)[\"']?");
 
@@ -181,7 +181,7 @@ final class CopiedSources {
                 Matcher m = VARIABLE.matcher(filled);
                 StringBuilder b = new StringBuilder();
                 while (m.find()) {
-                    String value = values.getOrDefault(m.group(1) != null ? m.group(1) : m.group(3), m.group(2));
+                    String value = values.getOrDefault(m.group(1) != null ? m.group(1) : m.group(3), otherwise(m.group(2)));
                     if (value == null || b.length() + value.length() > MAX_LENGTH) {
                         return null;
                     }
@@ -190,6 +190,14 @@ final class CopiedSources {
                 filled = m.appendTail(b).toString();
             }
             return filled;
+        }
+
+        /** What {@code ${NAME:-this}} says to use when the name has no value, or null. */
+        private static String otherwise(String afterTheName) {
+            if (afterTheName == null) {
+                return null;
+            }
+            return afterTheName.startsWith(":-") ? afterTheName.substring(2) : afterTheName.startsWith("-") ? afterTheName.substring(1) : null;
         }
 
         private void notRead(String source) {
