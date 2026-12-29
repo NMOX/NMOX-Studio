@@ -64,7 +64,7 @@ class StructureRatchetGateTest {
 
     /** The first numbers of {@code class-size.txt} and {@code test-sleeps.txt} added up; {@link #totalProblems} holds them exactly. */
     private static final int RECORDED_LINES = 55221;
-    private static final int RECORDED_SLEEPS = 248;
+    private static final int RECORDED_SLEEPS = 244;
 
     /** String, text block and character literals; the possessive loops keep a long literal off the stack. */
     private static final Pattern LITERAL = Pattern.compile(

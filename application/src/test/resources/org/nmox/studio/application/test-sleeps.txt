@@ -8,9 +8,9 @@
 # so that two branches can change neighbours without a conflict. A first
 # number that changes takes RECORDED_SLEEPS in the test with it.
 
-apiclient 17
+apiclient 15
 
-application 20
+application 18
 
 core 17
 
