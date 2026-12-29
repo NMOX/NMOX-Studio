@@ -339,6 +339,20 @@ class JourneyGateTest {
         }
     }
 
+    @Test
+    @DisplayName("a start made just before the census is in it, also when the agent's own program is given a number it had before")
+    void aNumberGivenOutAgain() throws Exception {
+        String[] atOnce = App.windows() ? new String[]{"ping", "-n", "1", "127.0.0.1"} : new String[]{"sleep", "0"};
+        try (var ear = Agent.listen()) {
+            Agent.starts(atOnce); // the ear is up
+            Process app = new ProcessBuilder(atOnce).start();
+            for (long pid = app.pid() + 1; pid < app.pid() + 3000; pid++) {
+                Agent.STARTS.add(Wire.line(List.of(String.valueOf(pid), "", "an earlier one", Agent.class.getName())));
+            }
+            assertThat(Agent.starts(atOnce).stream().map(start -> Wire.fields(start).get(0)).toList()).contains(String.valueOf(app.pid()));
+        }
+    }
+
     private static List<String> lines(String text, String with) {
         return text.lines().map(String::strip).filter(l -> l.contains(with) && !l.startsWith("#")).toList();
     }

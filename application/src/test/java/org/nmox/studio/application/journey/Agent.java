@@ -59,7 +59,7 @@ public final class Agent {
      * a program that is not there leaves nothing here, which is why the
      * clone's journeys bring stand-ins.
      */
-    private static final List<String> STARTS = new CopyOnWriteArrayList<>();
+    static final List<String> STARTS = new CopyOnWriteArrayList<>();
 
     private Agent() {
     }
