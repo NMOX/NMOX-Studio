@@ -117,9 +117,29 @@ class BundleHeadGateTest {
         return pairs;
     }
 
+    private record Shipped(String module, String locale, Properties props) {
+    }
+
+    /** Every module's bundles, in the order they are looked in; read once, they are asked for some fifty keys. */
+    private static List<Shipped> shipped;
+
     /** Every value for a key, per locale, across every module's bundles. */
     private static Map<String, Map<String, String>> valuesByLocale(String key) throws IOException {
+        if (shipped == null) {
+            shipped = readShipped();
+        }
         Map<String, Map<String, String>> out = new java.util.HashMap<>();
+        for (Shipped bundle : shipped) {
+            String v = bundle.props().getProperty(key);
+            if (v != null) {
+                out.computeIfAbsent(bundle.locale(), k -> new java.util.HashMap<>()).put(bundle.module(), v);
+            }
+        }
+        return out;
+    }
+
+    private static List<Shipped> readShipped() throws IOException {
+        List<Shipped> out = new ArrayList<>();
         for (String module : MODULES) {
             for (String where : new String[] {"target/classes", "src/main"}) {
                 Path root = Path.of("..", module, where);
@@ -139,10 +159,7 @@ class BundleHeadGateTest {
                         try (java.io.Reader in = Files.newBufferedReader(p, java.nio.charset.StandardCharsets.UTF_8)) {
                             props.load(in);
                         }
-                        String v = props.getProperty(key);
-                        if (v != null) {
-                            out.computeIfAbsent(locale, k -> new java.util.HashMap<>()).put(module, v);
-                        }
+                        out.add(new Shipped(module, locale, props));
                     }
                 }
             }

@@ -4,6 +4,35 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.5] - 2026-12-29
+
+**A project opens with the script you had chosen.** Now and then a dial in the
+rack went back to its first position. We found out why while making our own
+checks faster.
+
+### Fixed
+
+- **A rack's dials keep their saved choice when a project is opened.** The npm
+  script on NPM-9000, the task on DYNAMO and the workspace on WAYPOINT are read
+  from the project while its rack is being restored. If the two met at the
+  wrong moment, the saved choice was dropped without a word and the dial stood
+  at its first entry, so RUN would have started that one.
+- **WAYPOINT and the rack always agree on the workspace.** In the same moment
+  the dial could show a package while the commands ran in the project's root.
+
+### Behind the scenes
+
+- **A Mac build takes about 16 minutes instead of 23.** Two small servers
+  behind our documentation pictures asked for their own name when they
+  started, and on GitHub's Macs the answer could take 35 seconds, nine times
+  in every build. They no longer ask, because nothing used the name.
+- **The check that a refused command starts nothing is stricter.** It used to
+  look after a second and a half. It now waits until everything the command
+  started has ended, and then looks.
+- **A nightly check no longer reports its own helper.** On Windows it had
+  found a Java program still running after the app refused to start one. It
+  was the program the check itself starts to prove that it can hear.
+
 ## [3.24.4] - 2026-12-28
 
 **Deploy sends what your Dockerfile asks for.** The Ops Hub had never met a
@@ -28276,6 +28305,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.4...v3.24.5
 [3.24.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.3...v3.24.4
 [3.24.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.2...v3.24.3
 [3.24.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.1...v3.24.2

@@ -92,7 +92,7 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B6 | Trust can be seen and taken back | M | | done |
 | B7 | Live lane: real counterparts on the Linux runner | M | | done |
 | C1 | The ship scripts survive a missing runner and another machine | S | | done |
-| C2 | The slow macOS gates and the named flaky tests | M | | todo |
+| C2 | The slow macOS gates and the named flaky tests | M | | done |
 | C3 | One home for footprint numbers | S | | todo |
 | C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
 | D1 | Structure ratchets | M | | done |
@@ -674,6 +674,40 @@ retries.
 
 **Proof.** macOS job median under 16 minutes over ten runs. Each fixed
 flake: the race made deterministic in a test first, then fixed.
+
+**As built (3.24.5, 2026-12-29).** The three waits had two causes, and the
+closed port was neither. Python's `HTTPServer` looks up the name of the
+address it binds. On a macOS runner that took 35.04 seconds, measured, and
+then nothing until the answer was forgotten; a first probe on another runner
+got it in 0.04 seconds, so a stack trace of the slow process was needed to
+settle it. The terminal class slept 1.5 seconds in each of 46 cases to see
+that nothing had been started, and now waits for the end of everything that
+holds the command's output, with one look a second and a half after the last
+case for a program that let go of it. Six smaller waits went the same way,
+and the secret census no longer disassembles the same class three times. The
+closed port is real too: a Mac leaves a connect to a port that is bound and
+not yet listening hanging, so a wait for a server gives each try a limit.
+**Measured:** the macOS job's median was 22.8 minutes over the ten runs
+before, and is 15.6 over twelve builds of this unit (13.8 to 17.2; the
+rendering probe's ten seconds, which the measuring job left out, are added).
+A thirteenth failed, and is told below. Eighteen more
+requests never got a machine. What is left is work: real git, real
+browsers, SpotBugs for three minutes.
+
+Of the tests named above none is still a flake. Each was read against today's
+code: `StuckConnectionWindowTest` had found a defect in the product (fixed in
+3.16.0), `RackAtRestNoticeTest` and `SpokenRefusalTest` shared one status line
+(3.17.0), `SignInReviewTest` was a runner's refusal of a port (3.23.1), and
+`RealJsDebugIntegrationTest` was an adapter that hung up without a word,
+which `DapProxyTest.aSilentHangUpIsStillAnEnd` has made deterministic since
+3.16.0. One new one turned up: a night of the journeys failed on Windows,
+because the journey's own agent had left its `java -version` running.
+`JourneyGateTest.theAgentLeavesNothingRunning` holds that.
+The ten measuring builds then met one nobody had named:
+`WaypointDeviceTest.patchLoadOrderRestoresSelection`, once. It was a defect in
+the product. The platform opens a project, and so restores its rack, on its
+own thread, and a dial whose options came from the event thread in that moment
+lost its saved choice. `KnobWishRaceTest` lost 66 of 20,000 before the fix.
 
 ### C3. One home for footprint numbers
 

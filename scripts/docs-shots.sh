@@ -128,8 +128,7 @@ if [ -n "$DOCKER_SOCK" ] && [ -S "$DOCKER_SOCK" ] && docker_answers; then
   SERVICES="$SERVICES $VIEW_PID"
   # the view must be answering before the app asks it anything: a view that
   # never comes up leaves the dead address in place, never the daemon
-  # (a cold interpreter can take tens of seconds to start; the wait ends the
-  # moment the view answers or its process is gone)
+  # (the wait ends the moment the view answers or its process is gone)
   tries=0
   while [ "$tries" -lt 240 ]; do
     if curl -fs -o /dev/null --max-time 2 http://127.0.0.1:23750/_ping; then

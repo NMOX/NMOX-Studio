@@ -177,6 +177,32 @@ class WaypointDeviceTest {
     }
 
     @Test
+    @DisplayName("the rack is steered on the event thread only, whichever thread restores the dial: two threads could leave the dial on a package and the rack on the root")
+    void steersOnOneThread() throws Exception {
+        monorepo();
+        Rack rack = new Rack();
+        rack.setProjectDir(dir.toFile());
+        try {
+            WaypointDevice waypoint = new WaypointDevice();
+            rack.addDevice(waypoint);
+            awaitOptions(waypoint, 3);
+            java.util.List<String> steeredOn = new java.util.concurrent.CopyOnWriteArrayList<>();
+            rack.addDevice(new org.nmox.studio.rack.model.RackDevice("probe", "PROBE", "", java.awt.Color.GRAY, 1) {
+                @Override
+                public void projectChanged(java.io.File project) {
+                    steeredOn.add(javax.swing.SwingUtilities.isEventDispatchThread() ? "the event thread" : Thread.currentThread().getName());
+                }
+            });
+            // as the platform does it: a project is opened, and its rack restored, on a thread of its own
+            waypoint.applyState(Map.of("workspace", "@mono/web"));
+            await(() -> rack.getWorkspaceOverride() != null && rack.getWorkspaceOverride().endsWith("web"));
+            assertThat(steeredOn).isNotEmpty().containsOnly("the event thread");
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
     @DisplayName("CI export composes: a steered lane exports its working-directory honestly")
     void ciExportCarriesWorkspaceDir() throws Exception {
         monorepo();

@@ -113,7 +113,16 @@ public class WaypointDevice extends RackDevice {
         });
     }
 
+    /**
+     * Steers the rack to where the dial stands, on the event thread only: a
+     * rack restored on the platform's thread would read the dial there and
+     * steer after a newer reading had been followed.
+     */
     private void apply() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            onEdt(this::apply);
+            return;
+        }
         // a half-disposed device must not steer (the ghost-device law)
         if (isDisposed() || getRack() == null) {
             return;

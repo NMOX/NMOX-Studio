@@ -330,26 +330,28 @@ class PluralCopyGateTest {
         assertThat(branched).as("the product ships branched counts to check").isNotEmpty();
 
         List<String> wrong = new ArrayList<>();
-        for (Map.Entry<String, List<Integer>> e : branched.entrySet()) {
-            Pattern call = Pattern.compile("\\bBundle\\." + Pattern.quote(e.getKey()) + "\\s*\\(");
-            for (Path p : javaSources()) {
-                String text = Files.readString(p);
-                Matcher m = call.matcher(text);
-                while (m.find()) {
-                    int close = closingParen(text, m.end() - 1);
-                    if (close < 0) {
-                        continue;
-                    }
-                    List<String> args = topLevelArguments(text.substring(m.end(), close));
-                    for (int idx : e.getValue()) {
-                        if (idx < args.size() && args.get(idx).contains("String.valueOf(")) {
-                            wrong.add(e.getKey() + " arg " + idx + " in "
-                                    + p.getFileName() + ": " + args.get(idx).strip());
-                        }
+        int seen = 0;
+        Pattern call = Pattern.compile("\\bBundle\\.(\\w+)\\s*\\(");
+        for (Path p : javaSources()) {
+            String text = Files.readString(p);
+            Matcher m = call.matcher(text);
+            while (m.find()) {
+                List<Integer> indexes = branched.get(m.group(1));
+                int close = indexes == null ? -1 : closingParen(text, m.end() - 1);
+                if (close < 0) {
+                    continue;
+                }
+                seen++;
+                List<String> args = topLevelArguments(text.substring(m.end(), close));
+                for (int idx : indexes) {
+                    if (idx < args.size() && args.get(idx).contains("String.valueOf(")) {
+                        wrong.add(m.group(1) + " arg " + idx + " in "
+                                + p.getFileName() + ": " + args.get(idx).strip());
                     }
                 }
             }
         }
+        assertThat(seen).as("calls with a branched count were found").isGreaterThan(20);
         assertThat(wrong)
                 .as("a ChoiceFormat branch cannot format a String — pass the count itself")
                 .isEmpty();

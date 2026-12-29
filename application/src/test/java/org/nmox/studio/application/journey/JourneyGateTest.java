@@ -327,6 +327,32 @@ class JourneyGateTest {
         assertThat(Updated.running(tmp.resolve("no.log"))).as("not written yet").isEmpty();
     }
 
+    @Test
+    @DisplayName("the program the agent starts to prove that it hears is gone when it answers, also one that would run for a minute")
+    void theAgentLeavesNothingRunning() throws Exception {
+        String[] aMinute = App.windows() ? new String[]{"ping", "-n", "60", "127.0.0.1"} : new String[]{"sleep", "60"};
+        try (var ear = Agent.listen()) {
+            Set<Long> before = ProcessHandle.current().children().map(ProcessHandle::pid).collect(Collectors.toSet());
+            Agent.starts(aMinute);
+            assertThat(ProcessHandle.current().children().filter(p -> !before.contains(p.pid())).map(p -> p.info().command().orElse("?")).toList())
+                    .as("a start of the agent's own was a finding against the app").isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a start made just before the census is in it, also when the agent's own program is given a number it had before")
+    void aNumberGivenOutAgain() throws Exception {
+        String[] atOnce = App.windows() ? new String[]{"ping", "-n", "1", "127.0.0.1"} : new String[]{"sleep", "0"};
+        try (var ear = Agent.listen()) {
+            Agent.starts(atOnce); // the ear is up
+            Process app = new ProcessBuilder(atOnce).start();
+            for (long pid = app.pid() + 1; pid < app.pid() + 3000; pid++) {
+                Agent.STARTS.add(Wire.line(List.of(String.valueOf(pid), "", "an earlier one", Agent.class.getName())));
+            }
+            assertThat(Agent.starts(atOnce).stream().map(start -> Wire.fields(start).get(0)).toList()).contains(String.valueOf(app.pid()));
+        }
+    }
+
     private static List<String> lines(String text, String with) {
         return text.lines().map(String::strip).filter(l -> l.contains(with) && !l.startsWith("#")).toList();
     }

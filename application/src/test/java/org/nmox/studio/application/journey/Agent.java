@@ -59,7 +59,7 @@ public final class Agent {
      * a program that is not there leaves nothing here, which is why the
      * clone's journeys bring stand-ins.
      */
-    private static final List<String> STARTS = new CopyOnWriteArrayList<>();
+    static final List<String> STARTS = new CopyOnWriteArrayList<>();
 
     private Agent() {
     }
@@ -67,15 +67,19 @@ public final class Agent {
     public static void premain(String port, Instrumentation app) {
         app.redefineModule(Component.class.getModule(), Set.of(), java.util.Map.of(),
                 java.util.Map.of("java.awt", Set.of(Agent.class.getModule())), Set.of(), java.util.Map.of());
-        // opened before the product runs a line, and never closed: the stream is the evidence
+        listen(); // before the product runs a line, and never closed: the stream is the evidence
+        Thread t = new Thread(() -> converse(Integer.parseInt(port)), "journey-agent");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    static RecordingStream listen() {
         RecordingStream starts = new RecordingStream();
         starts.enable("jdk.ProcessStart").withStackTrace();
         starts.onEvent("jdk.ProcessStart", e -> STARTS.add(Wire.line(List.of(
                 String.valueOf(e.getLong("pid")), String.valueOf(e.getString("directory")), String.valueOf(e.getString("command")), askedBy(e)))));
         starts.startAsync();
-        Thread t = new Thread(() -> converse(Integer.parseInt(port)), "journey-agent");
-        t.setDaemon(true);
-        t.start();
+        return starts;
     }
 
     private static void converse(int port) {
@@ -117,7 +121,8 @@ public final class Agent {
         return switch (ask.get(0)) {
             case "pid" -> List.of(String.valueOf(ProcessHandle.current().pid()));
             case "ready" -> List.of(String.valueOf(onEdt(Agent::mainWindowShows)));
-            case "starts" -> starts();
+            case "starts" -> starts(File.separatorChar == '\\' ? System.getProperty("java.home") + "\\bin\\java.exe"
+                    : System.getProperty("java.home") + "/bin/java", "-version"); // by path: this process's own program is the app's launcher on Windows
             case "dialogs" -> onEdt(Agent::dialogs);
             case "controls" -> onEdt(() -> controls(ask.get(1)));
             case "act" -> onEdt(() -> act(ask.get(1), ask.get(2), ask.get(3)));
@@ -651,20 +656,25 @@ public final class Agent {
      * Every start heard so far. The agent starts a process itself and
      * answers once it has heard that one: what was started before is then
      * in the list too, and a list that is empty means that nothing was
-     * started, not that nobody listened.
+     * started, not that nobody listened. Its own process is gone by then:
+     * whoever asks next what still runs beneath the app would find it, and
+     * did (Windows, the night of 2026-12-29).
      */
-    private static List<String> starts() throws Exception {
-        Process own = new ProcessBuilder(File.separatorChar == '\\' ? System.getProperty("java.home") + "\\bin\\java.exe"
-                : System.getProperty("java.home") + "/bin/java", "-version") // by path: this process's own program is the app's launcher on Windows
-                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+    static List<String> starts(String... program) throws Exception {
+        int before = STARTS.size(); // a number can be given out again: only what is heard from here on can be this start
+        Process own = new ProcessBuilder(program).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         String mark = String.valueOf(own.pid());
-        for (int i = 0; i < 400; i++) {
-            if (STARTS.stream().anyMatch(s -> Wire.fields(s).get(0).equals(mark))) {
-                return STARTS.stream().filter(s -> !Wire.fields(s).get(3).equals(Agent.class.getName())).toList();
+        try {
+            for (int i = 0; i < 400; i++) {
+                if (STARTS.stream().skip(before).anyMatch(s -> Wire.fields(s).get(0).equals(mark))) {
+                    return STARTS.stream().filter(s -> !Wire.fields(s).get(3).equals(Agent.class.getName())).toList();
+                }
+                Thread.sleep(50);
             }
-            Thread.sleep(50);
+            throw new Refused("the census did not hear the agent's own start");
+        } finally {
+            own.destroyForcibly().waitFor();
         }
-        throw new Refused("the census did not hear the agent's own start");
     }
 
     /** Every showing window, painted by Swing itself: no screen permission is needed. */

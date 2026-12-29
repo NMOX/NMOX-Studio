@@ -39,10 +39,10 @@ public class Knob extends JComponent implements javax.accessibility.Accessible {
     private final String label;
     private String[] options;           // null => continuous
     private int selectedIndex;
-    private double value;               // continuous 0..1
+    private volatile double value;               // continuous 0..1
     private final List<Runnable> changeListeners = new ArrayList<>();
     private Point dragOrigin;
-    private double dragStartValue;
+    private volatile double dragStartValue;
     private int dragStartIndex;
 
     /** Stepped selector knob. */
@@ -201,25 +201,46 @@ public class Knob extends JComponent implements javax.accessibility.Accessible {
      */
     private String pendingSelection;
 
+    /**
+     * Held while the options, the position and the wish change or are read
+     * together. The platform opens a project on a thread of its own and the
+     * saved rack is restored there, while a dynamic knob's options arrive on
+     * the event thread: a wish noted just after the options came was never
+     * granted, and the dial stood at its first position. Nobody is told
+     * anything while it is held.
+     */
+    private final Object choosing = new Object();
+
     /** Replaces the option list of a stepped knob (e.g. project scripts changed). */
     public void setOptions(String[] newOptions) {
         if (options == null || newOptions == null || newOptions.length == 0) {
             return;
         }
-        String current = pendingSelection != null ? pendingSelection : options[selectedIndex];
-        int old = selectedIndex;
-        options = newOptions.clone();
-        selectedIndex = 0;
-        for (int i = 0; i < options.length; i++) {
-            if (options[i].equals(current)) {
-                selectedIndex = i;
+        int old;
+        int now = 0;
+        synchronized (choosing) {
+            String current = pendingSelection != null ? pendingSelection : options[selectedIndex];
+            old = selectedIndex;
+            options = newOptions.clone();
+            int at = positionOf(current);
+            if (at >= 0) {
+                now = at;
                 pendingSelection = null; // the wish is granted
-                break;
             }
+            selectedIndex = now;
         }
         repaint();
         fireChanged();
-        fireAccessibleValue(old, selectedIndex);
+        fireAccessibleValue(old, now);
+    }
+
+    private int positionOf(String option) {
+        for (int i = 0; i < options.length; i++) {
+            if (options[i].equals(option)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public boolean isStepped() {
@@ -232,7 +253,9 @@ public class Knob extends JComponent implements javax.accessibility.Accessible {
      * {@link #setOptions}, which always fires a change event.
      */
     public String[] getOptions() {
-        return options == null ? null : options.clone();
+        synchronized (choosing) {
+            return options == null ? null : options.clone();
+        }
     }
 
     /**
@@ -244,42 +267,58 @@ public class Knob extends JComponent implements javax.accessibility.Accessible {
         if (options == null || value == null) {
             return;
         }
-        for (int i = 0; i < options.length; i++) {
-            if (options[i].equals(value)) {
-                pendingSelection = null;
-                setSelectedIndex(i);
-                return;
+        int old;
+        int now;
+        synchronized (choosing) {
+            int at = positionOf(value);
+            if (at < 0) {
+                try {
+                    at = Integer.parseInt(value);
+                } catch (NumberFormatException ignored) {
+                    // not here YET: dynamic knobs load options asynchronously and
+                    // patch restore runs first — remember the name for setOptions
+                    pendingSelection = value;
+                    return;
+                }
             }
+            old = selectedIndex;
+            now = choose(at);
         }
-        try {
-            setSelectedIndex(Integer.parseInt(value));
-            pendingSelection = null;
-        } catch (NumberFormatException ignored) {
-            // not here YET: dynamic knobs load options asynchronously and
-            // patch restore runs first — remember the name for setOptions
-            pendingSelection = value;
-        }
+        moved(old, now);
     }
 
     public String getSelectedOption() {
-        return options == null ? null : options[selectedIndex];
+        synchronized (choosing) {
+            return options == null ? null : options[selectedIndex];
+        }
     }
 
     public void setSelectedIndex(int idx) {
         if (options == null) {
             return;
         }
-        // an explicit selection (user dial, arrow key, legacy index)
-        // supersedes any remembered by-name wish
+        int old;
+        int now;
+        synchronized (choosing) {
+            old = selectedIndex;
+            now = choose(idx);
+        }
+        moved(old, now);
+    }
+
+    /** Under {@link #choosing}: an explicit selection (user dial, arrow key, legacy index) supersedes any remembered wish. */
+    private int choose(int idx) {
         pendingSelection = null;
-        int clamped = Math.max(0, Math.min(idx, options.length - 1));
-        if (clamped != selectedIndex) {
-            int old = selectedIndex;
-            selectedIndex = clamped;
-            setToolTipText(PlainText.plain(label + ": " + options[selectedIndex]));
+        selectedIndex = Math.max(0, Math.min(idx, options.length - 1));
+        return selectedIndex;
+    }
+
+    private void moved(int old, int now) {
+        if (now != old) {
+            setToolTipText(PlainText.plain(label + ": " + getSelectedOption()));
             repaint();
             fireChanged();
-            fireAccessibleValue(old, clamped);
+            fireAccessibleValue(old, now);
         }
     }
 

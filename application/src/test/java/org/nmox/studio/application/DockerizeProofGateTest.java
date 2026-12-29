@@ -174,6 +174,20 @@ class DockerizeProofGateTest {
         return Files.isRegularFile(file) ? Files.readAllLines(file, StandardCharsets.UTF_8) : List.of();
     }
 
+    @TempDir
+    private static Path wholeRun;
+    private static Ran whole;
+    private static List<String> kept;
+
+    /** Every way of proving, run once: what it did is asked about in four tests and changed in none. */
+    private Ran aWholeRun() throws Exception {
+        if (whole == null) {
+            whole = run(wholeRun, everyWay(), 0, null);
+            kept = lines(wholeRun.resolve("out/verdicts.txt"));
+        }
+        return whole;
+    }
+
     /** One recipe of each way of proving, all answered by the stand-in. */
     private List<String> everyWay() {
         int port = answering.getAddress().getPort();
@@ -186,8 +200,8 @@ class DockerizeProofGateTest {
 
     @Test
     @DisplayName("it removes the containers and images of its own run, found by its own label, and never a neighbour's")
-    void removesOnlyWhatItLabelled(@TempDir Path tmp) throws Exception {
-        Ran ran = run(tmp, everyWay(), 0, null);
+    void removesOnlyWhatItLabelled() throws Exception {
+        Ran ran = aWholeRun();
         assertThat(ran.exit()).as(ran.output()).isZero();
 
         List<String> builds = ran.commands("build");
@@ -219,8 +233,8 @@ class DockerizeProofGateTest {
 
     @Test
     @DisplayName("a compose stack is brought up and taken down under the project name of this run, volumes and built images included")
-    void aStackIsTakenDownByItsOwnName(@TempDir Path tmp) throws Exception {
-        Ran ran = run(tmp, everyWay(), 0, null);
+    void aStackIsTakenDownByItsOwnName() throws Exception {
+        Ran ran = aWholeRun();
         List<String> compose = ran.commands("compose");
         assertThat(compose).as("config, build, up, ps, logs, down").hasSizeGreaterThanOrEqualTo(6);
         TreeSet<String> projects = new TreeSet<>();
@@ -241,8 +255,8 @@ class DockerizeProofGateTest {
 
     @Test
     @DisplayName("it never prunes: not in a run, and not anywhere in the script")
-    void neverPrunes(@TempDir Path tmp) throws Exception {
-        Ran ran = run(tmp, everyWay(), 0, null);
+    void neverPrunes() throws Exception {
+        Ran ran = aWholeRun();
         assertThat(ran.docker()).as("the commands of a whole run").isNotEmpty()
                 .noneSatisfy(c -> assertThat(c).contains("prune"));
         String code = GateSources.stripHashComments(Files.readString(SCRIPT, StandardCharsets.UTF_8));
@@ -284,8 +298,8 @@ class DockerizeProofGateTest {
 
     @Test
     @DisplayName("every recipe gets one verdict line in the fixed form, and a run where all of them answer exits 0")
-    void oneVerdictLinePerRecipe(@TempDir Path tmp) throws Exception {
-        Ran ran = run(tmp, everyWay(), 0, null);
+    void oneVerdictLinePerRecipe() throws Exception {
+        Ran ran = aWholeRun();
         assertThat(ran.exit()).as(ran.output()).isZero();
         assertThat(ran.verdicts()).hasSize(4).allSatisfy(v -> assertThat(v).matches(VERDICT));
         assertThat(ran.verdicts().stream().map(v -> v.replaceFirst(" seconds=\\d+$", ""))).containsExactly(
@@ -293,7 +307,7 @@ class DockerizeProofGateTest {
                 "PROOF spa: build=0 run=0 http=200 deep=200",
                 "PROOF stack: build=0 run=0 http=200 deep=200",
                 "PROOF generic: build=0 run=0 http=n/a deep=n/a");
-        assertThat(Files.readAllLines(tmp.resolve("out/verdicts.txt"), StandardCharsets.UTF_8))
+        assertThat(kept)
                 .as("the same lines, kept beside the projects for the artifact").isEqualTo(ran.verdicts());
         assertThat(ran.output()).contains("dockerize-proof: PASS - 4 recipes");
     }

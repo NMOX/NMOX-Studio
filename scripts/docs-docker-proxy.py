@@ -24,6 +24,7 @@ import http.server
 import json
 import re
 import socket
+import socketserver
 import sys
 
 LABEL = "org.nmox.docs"
@@ -171,13 +172,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
     do_PATCH = do_POST
 
 
+class View(http.server.ThreadingHTTPServer):
+    """The standard server, but it does not look its own name up when it binds.
+    Nothing here uses the name, and on a macOS CI runner the first lookup of
+    127.0.0.1 took 35 seconds (measured 2026-12-29)."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main():
     if len(sys.argv) != 3:
         print(__doc__.strip().splitlines()[0], file=sys.stderr)
         print("usage: docs-docker-proxy.py <port> <daemon unix socket path>", file=sys.stderr)
         sys.exit(2)
     Handler.daemon_socket = sys.argv[2]
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+    server = View(("127.0.0.1", int(sys.argv[1])), Handler)
     server.serve_forever()
 
 

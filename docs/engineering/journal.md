@@ -20,6 +20,42 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-29: v3.24.5
+
+The Mac build waited for minutes on something nobody had asked for, and
+measuring it ten times found a defect in the product.
+
+1. **"A cold interpreter can take tens of seconds" stood in two files for
+   three months.** It was a guess made on the day of v2.164.0 to explain 35
+   seconds, and the waits were made longer to suit it. Nobody asked the
+   process where it stood. Python's `faulthandler` answers that with two
+   lines, and the answer was a name lookup that nothing used.
+2. The guess that replaced it was right and the first probe said it was
+   wrong: the lookup took 0.04 seconds on that runner. A probe that does not
+   show the slowness has not measured it. Measure the slow thing itself.
+3. **A constant time is a wait.** The three classes took 216, 81 and 73
+   seconds in build after build. Work varies; a sleep, a timeout and a
+   retry do not. Sorting a build's classes by how little they vary finds
+   them.
+4. "Nothing was started" was checked by looking after a second and a half.
+   That is slow on every machine and too short on a bad one. A pipe that
+   every descendant inherits ends when the last of them does: no time in it.
+5. A night that found "java still running" was the harness finding itself.
+   It starts a program to prove that it hears, answered when it had heard
+   it, and the next question was what still ran. An instrument has to be
+   gone before the reading is taken.
+6. The review took "no check was weakened" as the claim to break, planted
+   the same defects under the old tests and the new, and found two that only
+   the old ones saw. A pipe does not hold a program that was started with its
+   descriptors closed, and a second object asked beside the first had taken
+   its flag out of sight. When a test is made faster, run the old one against
+   the same mutants.
+7. **Ten builds of one commit are a test of their own.** One of them failed in
+   a class nobody had listed as flaky. The test restored a rack on its own
+   thread, which looked like the test's mistake and was what the platform does
+   when it opens a project. The saved choice of a dial was lost, in the test
+   and in the app. Pattern 8 again.
+
 ## 2026-12-28: v3.24.4
 
 Fifteen real servers in place of stand-ins. One defect in the product.

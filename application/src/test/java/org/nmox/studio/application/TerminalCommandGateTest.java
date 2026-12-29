@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -83,8 +85,15 @@ class TerminalCommandGateTest {
 
     private static final String LAUNCHER_OPEN = "cat > \"$BUNDLE/Contents/MacOS/nmox-studio\" <<'LAUNCHER'\n";
 
+    /** Holds every test's folder until the class is done: a stand-in that comes up late still finds itself. */
     @TempDir
-    Path tmp;
+    private static Path all;
+    private Path tmp;
+
+    @BeforeEach
+    void ownFolder() throws IOException {
+        tmp = Files.createTempDirectory(all, "t");
+    }
 
     private static String read(Path p) throws IOException {
         assertThat(p).as("%s exists", p).exists();
@@ -470,9 +479,9 @@ class TerminalCommandGateTest {
         Path nmox = appBin.resolve("nmox");
         Files.copy(LINUX_NMOX, nmox);
         executable(nmox);
-        Path started = tmp.resolve("started");
+        Path started = tripwire();
         writeTripwireIde(appBin.resolve("nmoxstudio"), started);
-        assertRefused(start(project(), nmox.toString(), typed), said, started);
+        assertRefused(nmox, typed, said, started);
     }
 
     @ParameterizedTest(name = "macOS: nmox {0} is refused before anything starts")
@@ -480,12 +489,12 @@ class TerminalCommandGateTest {
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void macLauncherRefusesAMissingPath(List<String> typed, String said) throws Exception {
         Bundle b = bundle();
-        Path started = tmp.resolve("started");
+        Path started = tripwire();
         writeTripwireIde(b.launcher.resolveSibling("../Resources/nmoxstudio/bin/nmoxstudio").normalize(), started);
         Path bin = Files.createDirectories(tmp.resolve("brew/bin"));
         Path nmox = bin.resolve("nmox");
         Files.createSymbolicLink(nmox, b.launcher);
-        assertRefused(start(project(), nmox.toString(), typed), said, started);
+        assertRefused(nmox, typed, said, started);
     }
 
     @Test
@@ -644,20 +653,18 @@ class TerminalCommandGateTest {
         Path nmox = appBin.resolve("nmox");
         Files.copy(LINUX_NMOX, nmox);
         executable(nmox);
-        Path started = tmp.resolve("started");
+        Path started = tripwire();
         writeTripwireIde(appBin.resolve("nmoxstudio"), started);
         Bundle b = bundle();
         writeTripwireIde(b.launcher.resolveSibling("../Resources/nmoxstudio/bin/nmoxstudio").normalize(), started);
         Path link = Files.createDirectories(tmp.resolve("brew/bin")).resolve("nmox");
         Files.createSymbolicLink(link, b.launcher);
         for (Path command : List.of(nmox, link)) {
-            Process p = start(project(), command.toString(), List.of(".", flag));
-            assertThat(p.waitFor(20, TimeUnit.SECONDS)).isTrue();
+            int exit = runToTheEnd(project(), command.toString(), List.of(".", flag));
             String out = slurp(tmp.resolve("launcher.out"));
-            assertThat(p.exitValue()).as("%s %s said: %s", command, flag, out).isZero();
+            assertThat(exit).as("%s %s said: %s", command, flag, out).isZero();
             assertThat(out).startsWith(USAGE.get(0)).contains(USAGE.get(4));
         }
-        Thread.sleep(1500);
         assertThat(started).as("--help starts nothing").doesNotExist();
     }
 
@@ -969,6 +976,72 @@ class TerminalCommandGateTest {
                 .redirectOutput(tmp.resolve("launcher.out").toFile()).start();
     }
 
+    /** Where the stand-ins of the refusals write that they were started; none of these files may ever be there. */
+    private static final List<Path> TRIPWIRES = new ArrayList<>();
+
+    private Path tripwire() {
+        Path started = tmp.resolve("started");
+        TRIPWIRES.add(started);
+        return started;
+    }
+
+    /**
+     * A program started without the descriptor that {@link #runToTheEnd}
+     * waits on escapes that wait. So every tripwire is looked at once more,
+     * a second and a half after the last refusal.
+     */
+    @AfterAll
+    static void nothingCameUpLater() throws Exception {
+        if (!TRIPWIRES.isEmpty()) {
+            Thread.sleep(1500);
+            assertThat(TRIPWIRES).as("nothing was started for any argv the launchers refused").noneMatch(Files::exists);
+        }
+    }
+
+    /**
+     * Runs the launcher and everything it leaves behind, and says how the
+     * launcher ended. {@code cat} reads until nobody holds the other end of
+     * its pipe any more, and a program started in the background holds it
+     * too, wherever its own output goes: so when this returns, a stand-in
+     * that was started as the launchers start it has already done what it
+     * does. One that was started with its descriptors closed has not:
+     * {@link #nothingCameUpLater} looks for those.
+     */
+    private int runToTheEnd(Path cwd, String command, List<String> args) throws Exception {
+        Path code = tmp.resolve("launcher.exit");
+        List<String> argv = new ArrayList<>(List.of("/bin/sh", "-c",
+                "out=$1; code=$2; shift 2; { \"$@\" 9>&1 >\"$out\" 2>&1; echo $? >\"$code\"; } | cat", "sh",
+                tmp.resolve("launcher.out").toString(), code.toString(), command));
+        argv.addAll(args);
+        Process p = new ProcessBuilder(argv).directory(cwd.toFile()).redirectErrorStream(true)
+                .redirectOutput(tmp.resolve("sh.out").toFile()).start();
+        assertThat(p.waitFor(20, TimeUnit.SECONDS)).as("the launcher, and all it started, came to an end").isTrue();
+        return Integer.parseInt(Files.readString(code).strip());
+    }
+
+    @ParameterizedTest(name = "a stand-in started in the background is seen, a second late: {0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"linux", "mac"})
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
+    void aBackgroundStartIsSeen(String which) throws Exception {
+        Path started = tmp.resolve("started");
+        Path command;
+        Path ide;
+        if (which.equals("linux")) {
+            Path appBin = Files.createDirectories(tmp.resolve("opt/nmox-studio/bin"));
+            command = appBin.resolve("nmox");
+            Files.copy(LINUX_NMOX, command);
+            executable(command);
+            ide = appBin.resolve("nmoxstudio");
+        } else {
+            Bundle b = bundle();
+            command = Files.createSymbolicLink(Files.createDirectories(tmp.resolve("brew/bin")).resolve("nmox"), b.launcher);
+            ide = b.launcher.resolveSibling("../Resources/nmoxstudio/bin/nmoxstudio").normalize();
+        }
+        Files.writeString(ide, "#!/bin/sh\nsleep 1\n: > '" + started + "'\n");
+        assertThat(runToTheEnd(project(), command.toString(), List.of("."))).isZero();
+        assertThat(started).as("the refusals below rest on this: what the launcher starts is waited for").exists();
+    }
+
     /** The record of an IDE started with {@link #TYPED} from {@code project}, argv beginning at {@code from}. */
     private static void assertTranslated(List<String> rec, int from, Path project) throws IOException {
         Path real = project.toRealPath();
@@ -1059,19 +1132,17 @@ class TerminalCommandGateTest {
     /**
      * A platform launcher that records, as its FIRST act, that it was ever
      * started - no waiting, no release file. A refusal test that finds no
-     * tripwire after the launcher returned (and a grace period for a
-     * detached start) has proved nothing started.
+     * tripwire once {@link #runToTheEnd} is back has proved nothing started.
      */
     private static void writeTripwireIde(Path at, Path started) throws IOException {
         Files.writeString(at, "#!/bin/sh\n: > '" + started + "'\nexit 0\n");
     }
 
-    private void assertRefused(Process p, String said, Path started) throws Exception {
-        assertThat(p.waitFor(20, TimeUnit.SECONDS)).as("the refusal returns").isTrue();
+    private void assertRefused(Path command, List<String> typed, String said, Path started) throws Exception {
+        int exit = runToTheEnd(project(), command.toString(), typed);
         String out = slurp(tmp.resolve("launcher.out"));
-        assertThat(p.exitValue()).as("a refusal exits 2 (AimOption's code); the launcher said: %s", out).isEqualTo(2);
+        assertThat(exit).as("a refusal exits 2 (AimOption's code); the launcher said: %s", out).isEqualTo(2);
         assertThat(out).as("the refusal names what was not there").contains(said);
-        Thread.sleep(1500); // a detached start, had there been one, would have tripped by now
         assertThat(started).as("nothing was started for an argv the launcher refused").doesNotExist();
     }
 
