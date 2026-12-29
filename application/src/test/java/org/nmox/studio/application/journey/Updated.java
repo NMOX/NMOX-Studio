@@ -52,6 +52,8 @@ final class Updated {
             journal.await("it can be asked to look", 120, () -> can(app, PLUGINS, "Check for Updates"));
             app.ask("act", PLUGINS, "push button", "Check for Updates");
             journal.await("the modules are offered", 120, () -> updates(app) != null && updates(app).equals("Updates (" + MODULES + ")"));
+            // the tab has its name a moment before it can be pressed (3.24.3's gauntlet, on Linux)
+            journal.await("their tab can be opened", 60, () -> can(app, PLUGINS, "Updates (" + MODULES + ")"));
             app.ask("act", PLUGINS, "page tab", updates(app));
             journal.await("they can be updated", 60, () -> can(app, PLUGINS, "Update"));
             app.picture("offered");
