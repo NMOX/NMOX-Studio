@@ -178,7 +178,7 @@ added when a defect shipped through it, or when it has happened twice.
    v2.182, v2.184, v2.187, 3.2.0, 3.23.1.
 7. A "done" or "nothing is open" that was not checked against the thing it
    sums up. v1.126, v2.183, and the ledger and this file until 3.23.1.
-8. A flaky test was a real race. v2.99, v2.175, 3.5.2, 3.5.5, 3.16.
+8. A flaky test was a real race. v2.99, v2.175, 3.5.2, 3.5.5, 3.16, 3.24.5.
 9. A stale build gives a false verdict: `surefire:test` does not compile, a
    missing `-am` takes old jars from `~/.m2`, old reports are read as new.
    v1.242, v2.128, v2.136, v2.141, v2.162, v2.182.

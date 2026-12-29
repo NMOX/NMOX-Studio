@@ -22,7 +22,8 @@ lessons are here, under 2026-07-13.
 
 ## 2026-12-29: v3.24.5
 
-The Mac build waited for minutes on something nobody had asked for.
+The Mac build waited for minutes on something nobody had asked for, and
+measuring it ten times found a defect in the product.
 
 1. **"A cold interpreter can take tens of seconds" stood in two files for
    three months.** It was a guess made on the day of v2.164.0 to explain 35
@@ -49,6 +50,11 @@ The Mac build waited for minutes on something nobody had asked for.
    descriptors closed, and a second object asked beside the first had taken
    its flag out of sight. When a test is made faster, run the old one against
    the same mutants.
+7. **Ten builds of one commit are a test of their own.** One of them failed in
+   a class nobody had listed as flaky. The test restored a rack on its own
+   thread, which looked like the test's mistake and was what the platform does
+   when it opens a project. The saved choice of a dial was lost, in the test
+   and in the app. Pattern 8 again.
 
 ## 2026-12-28: v3.24.4
 

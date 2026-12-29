@@ -6,9 +6,19 @@ All notable changes to NMOX Studio are documented here. The format follows
 
 ## [3.24.5] - 2026-12-29
 
-**The checks wait for things, not for a time.** Nothing changes in the app
-itself. The builds that prove it on a Mac took 23 minutes, and a good part of
-that was waiting.
+**A project opens with the script you had chosen.** Now and then a dial in the
+rack went back to its first position. We found out why while making our own
+checks faster.
+
+### Fixed
+
+- **A rack's dials keep their saved choice when a project is opened.** The npm
+  script on NPM-9000, the task on DYNAMO and the workspace on WAYPOINT are read
+  from the project while its rack is being restored. If the two met at the
+  wrong moment, the saved choice was dropped without a word and the dial stood
+  at its first entry, so RUN would have started that one.
+- **WAYPOINT and the rack always agree on the workspace.** In the same moment
+  the dial could show a package while the commands ran in the project's root.
 
 ### Behind the scenes
 

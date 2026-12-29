@@ -696,6 +696,11 @@ code: `StuckConnectionWindowTest` had found a defect in the product (fixed in
 which `DapProxyTest.aSilentHangUpIsStillAnEnd` has made deterministic since
 3.16.0. One new one turned up: a night of the journeys failed on Windows, because the journey's own agent had left its `java
 -version` running. `JourneyGateTest.theAgentLeavesNothingRunning` holds that.
+The ten measuring builds then met one nobody had named:
+`WaypointDeviceTest.patchLoadOrderRestoresSelection`, once. It was a defect in
+the product. The platform opens a project, and so restores its rack, on its
+own thread, and a dial whose options came from the event thread in that moment
+lost its saved choice. `KnobWishRaceTest` lost 66 of 20,000 before the fix.
 
 ### C3. One home for footprint numbers
 
