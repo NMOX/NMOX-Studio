@@ -39,10 +39,10 @@ public class Knob extends JComponent implements javax.accessibility.Accessible {
     private final String label;
     private String[] options;           // null => continuous
     private int selectedIndex;
-    private double value;               // continuous 0..1
+    private volatile double value;               // continuous 0..1
     private final List<Runnable> changeListeners = new ArrayList<>();
     private Point dragOrigin;
-    private double dragStartValue;
+    private volatile double dragStartValue;
     private int dragStartIndex;
 
     /** Stepped selector knob. */
