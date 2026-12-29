@@ -81,12 +81,46 @@ class ProjectBundleTest {
     }
 
     @Test
-    @DisplayName("a folder of source called build travels; the same name beside a build file does not")
+    @DisplayName("a name that stands in an ARG or ENV is read, and one that cannot be read is in the log")
+    void whatAVariableNames(@TempDir Path root) throws IOException {
+        write(root, "pom.xml", "target/app.jar", "target/dependency/lib/a.jar", "dist/x", "build/x", "out/x", "coverage/x");
+        Files.writeString(root.resolve("Dockerfile"), """
+                ARG JAR_FILE=target/*.jar OTHER='out'
+                FROM eclipse-temurin:25
+                ARG JAR_FILE
+                ENV DEPENDENCY target/dependency
+                ENV WHOLE="$DEPENDENCY/lib"
+                COPY ${JAR_FILE} app.jar
+                COPY ${WHOLE} /app/lib
+                COPY ${NOWHERE:-dist} $OTHER /srv/
+                COPY "build" /b
+                RUN <<EOF
+                COPY coverage /never
+                EOF
+                """);
+        ProjectBundle.Manifest m = ProjectBundle.plan(root);
+        assertThat(m.files()).containsExactly("Dockerfile", "build/x", "dist/x", "out/x", "pom.xml", "target/app.jar", "target/dependency/lib/a.jar");
+        assertThat(m.notes()).isEmpty();
+
+        Files.writeString(root.resolve("Dockerfile"), "FROM scratch\nARG WHERE\nCOPY $WHERE/x [d]ist ../out /srv/\n");
+        m = ProjectBundle.plan(root);
+        assertThat(m.files()).containsExactly("Dockerfile", "pom.xml");
+        assertThat(m.notes()).hasSize(3).allMatch(n -> n.startsWith("COPY source not read")).anyMatch(n -> n.endsWith(": $WHERE/x"));
+
+        Files.writeString(root.resolve("Dockerfile"), "FROM scratch\n" + "#".repeat(ProjectBundle.MAX_IGNORE_BYTES) + "\nCOPY dist /x\n");
+        assertThat(ProjectBundle.plan(root).notes()).singleElement().asString().startsWith("the Dockerfile was not read (");
+    }
+
+    @Test
+    @DisplayName("a folder of source called build under src travels; everywhere else it stays, as it did, and the log names it")
     void aSourceFolderCalledBuild(@TempDir Path root) throws IOException {
-        write(root, "Dockerfile", "package.json", "build/bundle.js", "src/build/index.js", "src/dist/x.js", "src/out/x.js", "src/target/x.js",
-                "src/coverage/x.js", "src/node_modules/x.js", "lib/Cargo.toml", "lib/target/x");
-        assertThat(ProjectBundle.plan(root).files()).containsExactly("Dockerfile", "lib/Cargo.toml", "package.json",
-                "src/build/index.js", "src/coverage/x.js", "src/dist/x.js", "src/out/x.js", "src/target/x.js");
+        write(root, "Dockerfile", "src/build/index.js", "src/dist/x.js", "src/out/x.js", "src/target/x.js", "src/coverage/x.js",
+                "web/src/a/build/x.js", "src/node_modules/x.js", "src/web/package.json", "src/web/dist/x.js",
+                "build/bundle.js", "project/target/x", "app/build/x", "mysrc/build/x");
+        ProjectBundle.Manifest m = ProjectBundle.plan(root);
+        assertThat(m.files()).containsExactly("Dockerfile", "src/build/index.js", "src/coverage/x.js", "src/dist/x.js", "src/out/x.js",
+                "src/target/x.js", "src/web/package.json", "web/src/a/build/x.js");
+        assertThat(m.skipped()).anyMatch(s -> s.startsWith("build/ (")).anyMatch(s -> s.startsWith("app/build/ ("));
     }
 
     @Test

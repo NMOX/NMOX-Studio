@@ -2071,6 +2071,8 @@ abstract class MySqlFamilyLive {
             System.out.println("[live] " + engine() + ": " + outcome);
             if (outcome.message().contains("GTID consistency")) {
                 // MySQL 9.7 starts with GTIDs on, and then refuses such a trigger itself: nothing is kept anywhere
+                assertThat(engine()).isEqualTo(DbEngine.MYSQL);
+                assertThat(rows(client, "SELECT CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 9;")).as("no older server").containsExactly(List.of("1"));
                 assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
                 assertThat(outcome.message()).startsWith("Statement 1 of 1 failed (")
                         .endsWith("). Nothing was changed: the transaction was rolled back.");

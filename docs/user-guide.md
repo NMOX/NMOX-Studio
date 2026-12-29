@@ -2350,8 +2350,8 @@ files and build output, and without what the project's `.dockerignore`
 names. What a `COPY` line in the Dockerfile takes from a build folder does go
 along: with `COPY target/*.jar app.jar` the jar is sent and the rest of
 `target` stays. A folder called `build`, `dist`, `out`, `target` or
-`coverage` counts as build output only when a build file, such as
-`package.json`, is beside it. The ignore
+`coverage` counts as build output, except under `src`. If yours holds source,
+name it in the Dockerfile: `COPY . .` does not take it along. The ignore
 file is applied only where the result is certain: a file with an
 exception line (`!keep.me`), or with a `Dockerfile.dockerignore` beside
 it, is not applied to the upload at all, and docker applies it on the

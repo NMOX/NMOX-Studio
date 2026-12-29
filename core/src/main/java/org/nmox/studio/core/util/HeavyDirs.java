@@ -80,7 +80,7 @@ public final class HeavyDirs {
      * The five of {@link #NAMES} that are also ordinary words, and so the
      * names people give to folders of source. A walk that only shows or
      * searches may skip them; one whose answer would be WRONG without the
-     * folder (what a deploy uploads) has to look for a build file beside it.
+     * folder (what a deploy uploads) has to look at where it stands.
      */
     public static final Set<String> PLAIN_WORDS = Set.of("dist", "build", "out", "target", "coverage");
 

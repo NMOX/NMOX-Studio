@@ -9,8 +9,8 @@
 #   scripts/live.sh <name>         one of them: started, asked, removed
 #
 # Every counterpart is asked TWICE. The second time the credential is wrong,
-# and the same tests must then fail with the words that counterpart uses for
-# it. A lane that cannot fail proves nothing, and one that fails for another
+# and the test class must then fail, with the words that counterpart uses for
+# it in the report. A lane that cannot fail proves nothing, and one that fails for another
 # reason (no server, no compiler) proves as little.
 #
 # One verdict line each, and exit 0 only for this shape of it:
@@ -96,7 +96,7 @@ case "$NAME" in
   mongo-*)
     ID=$(MONGO_INITDB_ROOT_PASSWORD=$SECRET started -e MONGO_INITDB_ROOT_USERNAME=root -e MONGO_INITDB_ROOT_PASSWORD "$IMAGE") || exit 1
     # the server that sets the first user up listens on the loopback only; this asks for the one that stays
-    ready() { docker exec "$ID" sh -c 'mongosh --quiet --host "$(hostname)" -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --eval 1'; }
+    ready() { docker exec "$ID" sh -c 'mongosh --quiet --host "$(hostname)" --eval "db.getSiblingDB(\"admin\").auth(\"root\", process.env.MONGO_INITDB_ROOT_PASSWORD)"'; }
     version() { docker exec "$ID" mongod --version | sed -n 's/^db version v//p'; } ;;
   couchdb-*)
     ID=$(COUCHDB_PASSWORD=$SECRET started -e COUCHDB_USER=root -e COUCHDB_PASSWORD "$IMAGE") || exit 1
@@ -106,7 +106,8 @@ case "$NAME" in
     # the second line is the person's own password, the same in both files: only the app's secret is wrong
     PERSON=$(random)
     printf '\n%s\n' "$PERSON" | tee -a "$WORK/right" >> "$WORK/wrong"
-    sed -e "s/@SECRET@/$SECRET/" -e "s/@PERSON@/$PERSON/" scripts/live/keycloak-realm.json > "$WORK/realm.json"
+    printf 's/@SECRET@/%s/\ns/@PERSON@/%s/\n' "$SECRET" "$PERSON" > "$WORK/fill" # not on sed's command line
+    sed -f "$WORK/fill" scripts/live/keycloak-realm.json > "$WORK/realm.json"
     chmod 755 "$WORK"; chmod 644 "$WORK/realm.json" # another user reads it in the container
     ID=$(started -v "$WORK/realm.json:/opt/keycloak/data/import/realm.json:ro" "$IMAGE" start-dev --import-realm) || exit 1
     ready() { curl -fsS -m 5 "http://$AT/realms/nmox/.well-known/openid-configuration"; }
@@ -138,6 +139,7 @@ if [ "$well" -lt 3 ]; then
   exit 1
 fi
 SERVER=$(version | head -1)
+[ -n "$SERVER" ] || { echo "LIVE $NAME: server=unknown"; exit 1; }
 echo "$NAME is $IMAGE, version $SERVER, at $AT"
 
 # ask <file for the output> <credential>: the tests, and their count out of surefire's own report

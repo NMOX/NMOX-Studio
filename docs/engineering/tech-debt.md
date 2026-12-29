@@ -1183,7 +1183,11 @@ open, each with its door, none built:
   `OpsHubLiveTest` deploys to one every night, in an Ubuntu container with the
   packages the Hub's first boot installs. The first run found that a build
   folder the Dockerfile copies never travelled, and that a folder of source
-  called `build` was dropped; both are fixed. What it said before: the deploy, the rollback and
+  called `build` was dropped. The first is fixed, the second under `src`
+  only: `build/` beside a `package.json` or a `go.mod` may be source as well,
+  and with `COPY . .` it still stays, named in the log. Git's ignore rules
+  could tell the two apart; nothing here reads them. What it said before: the
+  deploy, the rollback and
   the service doors are proven against recording runners, the
   simulation, and — over real ssh and a real pty — a STUB docker on a
   throwaway sshd (3.12.0's walk; the stub prints docker's shapes and is

@@ -15,12 +15,13 @@ real docker. The first one showed two mistakes in what it uploads.
   `COPY dist /usr/share/nginx/html` and `COPY target/*.jar app.jar` stopped
   at the build, because the Ops Hub leaves build folders behind. It now sends
   what the Dockerfile names in such a folder, and no more than that: the jar,
-  not the rest of `target`.
+  not the rest of `target`. The name may stand in an `ARG` or `ENV`, as in
+  `ARG JAR_FILE=target/*.jar`.
 - **A folder of source called `build`, `dist`, `out`, `target` or `coverage`
-  goes along.** `src/build/` was taken for build output and left behind, and
-  the image was made without it. Only a line in the deploy's log said so. A
-  folder with one of these names stays behind now only when a build file, such
-  as `package.json` or `pom.xml`, is beside it.
+  under `src` goes along.** It was taken for build output and left behind, and
+  the image was made without it. Only a line in the deploy's log said so.
+  Outside `src` a folder with one of these names still stays, unless the
+  Dockerfile names it.
 
 ### Behind the scenes
 

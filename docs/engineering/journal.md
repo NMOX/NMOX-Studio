@@ -38,6 +38,11 @@ Fifteen real servers in place of stand-ins. One defect in the product.
    setting PostgreSQL 19 removed, a refusal new in MySQL 9.7, an account
    CouchDB had locked after five wrong tries, and a script that cut the reason
    off a failure. Print the whole reason from the first run on.
+5. The review broke the fix with the best-known Dockerfile there is: Spring's
+   guide puts the jar's path in an `ARG`. The unit had been tried with the
+   Dockerfiles its author thought of, and passed them all. It also killed the
+   new gate's claim to hold the script: 14 of 21 breaks went through, because
+   the gate ran one row of fifteen.
 
 ## 2026-12-28: v3.24.3
 

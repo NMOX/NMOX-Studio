@@ -165,10 +165,16 @@ class OpsHubLiveTest {
 
     @Test
     @Order(1)
-    @DisplayName("live: the probe reads a real server: its load, memory, disk, docker and mosh, and the new key is the Hub's own to keep")
+    @DisplayName("live: the probe reads a real server's load, memory, disk, docker and mosh, and its key goes to the Hub's own known_hosts")
     void theProbe() throws Exception {
         System.out.println("[live] " + onEdt(() -> host.facts));
-        assertThat(onEdt(() -> host.facts)).containsEntry("docker", "yes");
+        assertThat(onEdt(() -> host.facts)).containsEntry("docker", "yes").containsEntry("mosh-server", "yes").containsEntry("os", "Linux");
+        org.nmox.studio.infra.ops.model.Telemetry.Sample sample = onEdt(() -> host.telemetry.latest());
+        System.out.println("[live] " + sample);
+        assertThat(sample.cpus()).isPositive();
+        assertThat(sample.memTotalKb()).isGreaterThan(sample.memUsedKb());
+        assertThat(sample.memUsedKb()).isPositive();
+        assertThat(sample.diskShare()).isBetween(0.0, 1.0);
         assertThat(onEdt(() -> hub.deployRefusal(host, tmp.toFile()))).as("no Dockerfile here").isNotNull();
         assertThat(Files.readString(tmp.resolve("known hosts"))).contains("ssh-ed25519");
     }
@@ -210,7 +216,7 @@ class OpsHubLiveTest {
     @Order(3)
     @DisplayName("live: a page that was built on this machine is served, because the Dockerfile names its folder")
     void whatWasBuiltHere() throws Exception {
-        Path project = project("built", "not this one", "FROM busybox:1", "COPY dist/ /app/", "CMD [\"httpd\", \"-f\", \"-p\", \"3000\", \"-h\", \"/app\"]");
+        Path project = project("built", "not this one", "FROM busybox:1", "ARG PAGES=dist", "COPY ${PAGES}/ /app/", "CMD [\"httpd\", \"-f\", \"-p\", \"3000\", \"-h\", \"/app\"]");
         Files.writeString(project.resolve("package.json"), "{}");
         Files.createDirectories(project.resolve("dist"));
         Files.writeString(project.resolve("dist/index.html"), "built here");
@@ -305,14 +311,14 @@ class OpsHubLiveTest {
         List<String> differ = new ArrayList<>();
         for (String ignore : List.of(
                 "*.log\n**/*.tmp\ndata/**\n**/cache/*/blob\ndocs\n# a comment\n  spaced  \nsub/\n/rooted\nq?.txt\n",
-                "*\n", "**/deep\nnot/there\n./dotted\ndata\n", "*.md\n!README.md\n", "[a-c]*.txt\ndist\n")) {
+                "*\n", "**/deep\nnot/there\n./dotted\ndata\n", "*.md\n!README.md\n", "[a-c]*.txt\nsrc/dist\n")) {
             Path project = project("ignore", "page", "FROM busybox:1", "COPY . /app", "CMD [\"true\"]");
             Files.delete(project.resolve(".env")); // held back whatever the file says, so it would be a difference by design
             Files.writeString(project.resolve(".dockerignore"), ignore);
             for (String file : List.of("a.log", "src/a.log", "x.tmp", "a/b/c/x.tmp", "data/big.bin", "data/a/b/big.bin", "cache/y/blob",
                     "x/cache/y/blob", "x/cache/y/z/blob", "docs/index.md", "docs2/index.md", "spaced", "sub/one", "other/sub/one", "rooted",
                     "other/rooted", "q1.txt", "q12.txt", "deep/x", "a/deep/x", "dotted", "README.md", "CHANGES.md", "src/NOTES.md",
-                    "a1.txt", "d1.txt", "dist/app.js", "src/dist/app.js")) {
+                    "a1.txt", "d1.txt", "src/build/index.js", "src/dist/app.js")) {
                 Path at = project.resolve(file);
                 Files.createDirectories(at.getParent());
                 Files.writeString(at, file);

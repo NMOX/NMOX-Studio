@@ -93,7 +93,7 @@ public final class ProjectBundle {
         Path base = root.toAbsolutePath().normalize();
         DockerIgnore ignore = readIgnore(base, notes);
         int[] ignored = {0};
-        walk(base, base, 0, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored, copied(base), false);
+        walk(base, base, 0, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored, copied(base, notes), false);
         if (ignored[0] > MAX_IGNORED_NAMED) {
             skipped.add((ignored[0] - MAX_IGNORED_NAMED) + " more entries (.dockerignore)");
         }
@@ -144,13 +144,20 @@ public final class ProjectBundle {
     }
 
     /** What the Dockerfile's own lines name; nothing where it cannot be read, and then docker says what is wrong with it. */
-    private static CopiedSources copied(Path base) {
+    private static CopiedSources copied(Path base, List<String> notes) {
         for (String name : List.of("Dockerfile", "dockerfile")) {
             Path file = base.resolve(name);
             if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
                 try {
-                    return CopiedSources.parse(org.nmox.studio.core.util.BoundedReads.read(file.toFile(), MAX_IGNORE_BYTES));
+                    CopiedSources copied = CopiedSources.parse(
+                            org.nmox.studio.core.util.BoundedReads.read(file.toFile(), MAX_IGNORE_BYTES));
+                    for (String source : copied.unread()) {
+                        notes.add("COPY source not read, so nothing in a build folder was sent for it: " + source);
+                    }
+                    return copied;
                 } catch (IOException tooBigOrUnreadable) {
+                    notes.add("the Dockerfile was not read (" + tooBigOrUnreadable.getMessage()
+                            + "), so nothing in a build folder was sent for its COPY lines");
                     return CopiedSources.NONE;
                 }
             }
@@ -158,26 +165,24 @@ public final class ProjectBundle {
         return CopiedSources.NONE;
     }
 
-    /**
-     * The build files whose tools write into {@code dist}, {@code build},
-     * {@code out}, {@code target} or {@code coverage} beside them.
-     */
-    private static final List<String> BUILD_FILES = List.of("package.json", "deno.json", "deno.jsonc", "pom.xml",
-            "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "Cargo.toml", "CMakeLists.txt",
-            "Makefile", "meson.build", "pyproject.toml", "setup.py", "foundry.toml", "pubspec.yaml", "composer.json",
-            "go.mod", "mix.exs", "build.sbt");
+    /** Beside one of these, a plain word under {@code src} is a package's build output after all ({@code src/web/dist}). */
+    private static final List<String> BUILD_FILES = List.of("package.json", "deno.json", "pom.xml", "build.gradle",
+            "build.gradle.kts", "Cargo.toml", "CMakeLists.txt", "pyproject.toml", "setup.py", "foundry.toml", "pubspec.yaml");
 
     /**
      * Whether a folder is what an install or a build left. The five plain
-     * words are also names people give to SOURCE ({@code src/build/}), and
-     * an image without that folder is a wrong image nobody was told about;
-     * so one of them counts only with a build file beside it.
+     * words are also names people give to SOURCE, and an image without
+     * {@code src/build/} is a wrong image: under a folder called
+     * {@code src} they are source, unless a build file is beside them.
+     * Anywhere else they stay, as they always did, and the log names each:
+     * {@code build/} next to a {@code package.json} may be webpack's own
+     * scripts, and no name can tell that from what webpack wrote.
      */
-    private static boolean isOutput(Path folder, String name) {
+    private static boolean isOutput(Path folder, String rel, String name) {
         if (!HeavyDirs.isHeavy(name)) {
             return false;
         }
-        return !HeavyDirs.PLAIN_WORDS.contains(name)
+        return !HeavyDirs.PLAIN_WORDS.contains(name) || !("/" + rel).contains("/src/")
                 || BUILD_FILES.stream().anyMatch(f -> Files.isRegularFile(folder.resolveSibling(f)));
     }
 
@@ -248,21 +253,22 @@ public final class ProjectBundle {
                 continue;
             }
             if (directory) {
-                boolean output = false;
+                CopiedSources taken = copied;
+                boolean output = inOutput;
                 if (name.equals(".git")) {
                     skipped.add(rel + "/ (the repository stays on this machine)");
                     continue;
                 }
-                if (!inOutput && isOutput(child, name)) {
-                    if (!copied.names(rel)) {
-                        skipped.add(rel + "/ (the image builds its own; a COPY line that names it takes it along)");
+                if (!inOutput && isOutput(child, rel, name)) {
+                    taken = copied.naming(rel);
+                    if (taken.isEmpty()) {
+                        skipped.add(rel + "/ (taken for build output; a COPY line that names it takes it along)");
                         continue;
                     }
                     skipped.add(rel + "/ (all but what the Dockerfile names)");
                     output = true;
                 }
-                walk(base, child, depth + 1, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored, copied,
-                        inOutput || output);
+                walk(base, child, depth + 1, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored, taken, output);
                 if (refusal[0] != null) {
                     return;
                 }

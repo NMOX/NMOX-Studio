@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -52,6 +54,7 @@ class LiveLaneGateTest {
     private static final Path REPO = Path.of("..").toAbsolutePath().normalize();
     private static final Path SCRIPT = REPO.resolve("scripts/live.sh");
     private static final String PASSED = "tests=\"3\" errors=\"0\" skipped=\"0\" failures=\"0\"";
+    private static final String FAILED = "tests=\"3\" errors=\"0\" skipped=\"0\" failures=\"1\"";
     private static final String REFUSED = "tests=\"3\" errors=\"1\" skipped=\"0\" failures=\"2\"";
     private static final String WORDS = "FATAL: password authentication failed for user";
 
@@ -78,41 +81,49 @@ class LiveLaneGateTest {
         }
     }
 
+    /** Every program the script starts writes its whole command line here first. */
+    private static final String SAID = "printf '%s\\n' \"$(basename \"$0\") $*\" >> \"$FAKE/argv\"";
+
     /** Runs the script for one counterpart; {@code right} and {@code wrong} are what surefire reports for the two askings. */
     private static Ran run(Path tmp, String name, int info, String right, String wrong, String words) throws Exception {
-        Path copy = Files.createDirectories(tmp.resolve("repo/scripts")).resolve("live.sh");
+        return run(tmp, name, info, right, 0, wrong, words);
+    }
+
+    private static Ran run(Path tmp, String name, int info, String right, int exit, String wrong, String words) throws Exception {
+        Path copy = Files.createDirectories(tmp.resolve("repo/scripts/live")).resolveSibling("live.sh");
         Files.copy(SCRIPT, copy);
+        Files.copy(REPO.resolve("scripts/live/keycloak-realm.json"), tmp.resolve("repo/scripts/live/keycloak-realm.json"));
         Path bin = Files.createDirectories(tmp.resolve("bin"));
         Path state = Files.createDirectories(tmp.resolve("state"));
-        Files.writeString(state.resolve("containers"), "someones-postgres\n");
-        Files.writeString(state.resolve("images"), "someones-image\n");
-        tool(bin.resolve("docker"),
-                "#!/bin/sh",
-                "printf '%s\\n' \"$*\" >> \"$FAKE/docker\"",
-                "labelled() { case \"$*\" in *'--filter label=org.nmox.live='*) return 0;; esac; return 1; }",
+        tool(bin.resolve("docker"), "#!/bin/sh", SAID,
+                "case \"$*\" in *'--filter label=org.nmox.live='*) mine=yes ;; *) mine=no ;; esac",
                 "case \"$1\" in",
                 "  info) exit \"$FAKE_INFO\" ;;",
-                "  run) echo made-container >> \"$FAKE/containers\"; echo made-container ;;",
+                "  run) echo made-container ;;",
+                "  build) echo made-image ;;",
                 "  port) echo 127.0.0.1:49876 ;;",
-                "  exec) echo 'postgres (PostgreSQL) 16.9' ;;",
-                "  ps) if labelled \"$@\"; then grep made \"$FAKE/containers\"; else cat \"$FAKE/containers\"; fi ;;",
-                "  images) if labelled \"$@\"; then grep made \"$FAKE/images\"; else cat \"$FAKE/images\"; fi ;;",
+                "  exec|image) case \"$FAKE_NAME\" in mongo*) echo 'db version v8.0' ;; *) echo 'postgres (PostgreSQL) 16.9' ;; esac ;;",
+                "  ps) [ $mine = yes ] && echo made-container || echo someones-container ;;",
+                "  images) [ $mine = yes ] && { case \"$FAKE_NAME\" in server) echo made-image ;; esac; true; } || echo someones-image ;;",
                 "  rm|rmi) shift; for id in \"$@\"; do case \"$id\" in -*) ;; *) echo \"$id\" >> \"$FAKE/removed\" ;; esac; done ;;",
                 "esac", "exit 0");
-        tool(bin.resolve("mvn"),
-                "#!/bin/sh",
-                "printf '%s\\n' \"$*\" >> \"$FAKE/mvn\"",
+        tool(bin.resolve("mvn"), "#!/bin/sh", SAID,
                 "for a in \"$@\"; do case \"$a\" in -Dtest=*) t=${a#-Dtest=} ;; -Dnmox.live.passwordFile=*) cat \"${a#*=}\" >> \"$FAKE/given\"; echo >> \"$FAKE/given\" ;; esac; done",
-                "case \"$*\" in */wrong*) suite=$FAKE_WRONG; words=$FAKE_WORDS ;; *) suite=$FAKE_RIGHT; words= ;; esac",
+                "case \"$*\" in */wrong*|*/other*) suite=$FAKE_WRONG; words=$FAKE_WORDS; x=1 ;; *) suite=$FAKE_RIGHT; words=; x=$FAKE_EXIT ;; esac",
                 "[ -n \"$suite\" ] || exit 1",
-                "mkdir -p dbstudio/target/surefire-reports",
-                "printf '<testsuite name=\"x\" time=\"1\" %s>\\n%s\\n</testsuite>\\n' \"$suite\" \"$words\" > \"dbstudio/target/surefire-reports/TEST-x.$t.xml\"",
-                "case \"$suite\" in *'errors=\"0\"'*'failures=\"0\"'*) exit 0 ;; esac", "exit 1");
+                "for m in dbstudio apiclient infra; do mkdir -p $m/target/surefire-reports",
+                "printf '<testsuite name=\"x\" time=\"1\" %s>\\n%s\\n</testsuite>\\n' \"$suite\" \"$words\" > \"$m/target/surefire-reports/TEST-x.$t.xml\"; done",
+                "exit $x");
+        tool(bin.resolve("curl"), "#!/bin/sh", SAID, "echo '{\"version\":\"3.5\"}'");
         tool(bin.resolve("sleep"), "#!/bin/sh", "exit 0");
+        for (String real : List.of("sed", "grep", "tee", "ssh-keygen", "cat")) { // the real one, after it was written down
+            tool(bin.resolve(real), "#!/bin/sh", SAID, "PATH=$REAL_PATH exec " + real + " \"$@\"");
+        }
         ProcessBuilder pb = new ProcessBuilder("bash", copy.toString(), name).redirectErrorStream(true)
                 .redirectOutput(tmp.resolve("output.txt").toFile());
-        pb.environment().putAll(Map.of("PATH", bin + File.pathSeparator + System.getenv("PATH"), "FAKE", state.toString(),
-                "FAKE_INFO", String.valueOf(info), "FAKE_RIGHT", right, "FAKE_WRONG", wrong, "FAKE_WORDS", words,
+        pb.environment().putAll(Map.of("PATH", bin + File.pathSeparator + System.getenv("PATH"), "REAL_PATH", System.getenv("PATH"),
+                "FAKE", state.toString(), "FAKE_NAME", name, "FAKE_INFO", String.valueOf(info), "FAKE_RIGHT", right,
+                "FAKE_EXIT", String.valueOf(exit), "FAKE_WRONG", wrong, "FAKE_WORDS", words,
                 "TMPDIR", Files.createDirectories(tmp.resolve("t")).toString()));
         Process p = pb.start();
         try {
@@ -124,12 +135,19 @@ class LiveLaneGateTest {
             assertThat(left).as("the work folder, with the credentials in it, is gone").isEmpty();
         }
         String output = Files.readString(tmp.resolve("output.txt"), StandardCharsets.UTF_8);
+        List<String> argv = lines(state.resolve("argv"));
         for (String credential : lines(state.resolve("given"))) {
-            assertThat(credential).hasSizeGreaterThan(20);
-            assertThat(output + lines(state.resolve("docker")) + lines(state.resolve("mvn")))
-                    .as("a credential is handed over in the environment or in a file").doesNotContain(credential);
+            if (!credential.isBlank()) {
+                assertThat(credential).hasSizeGreaterThan(20);
+                assertThat((output + argv).contains(credential))
+                        .as("a credential of %s is on a command line or in the output; it belongs in the environment or a file", name).isFalse();
+            }
         }
-        return new Ran(p.exitValue(), output, lines(state.resolve("docker")), lines(state.resolve("mvn")), lines(state.resolve("removed")));
+        return new Ran(p.exitValue(), output, said(argv, "docker "), said(argv, "mvn "), lines(state.resolve("removed")));
+    }
+
+    private static List<String> said(List<String> argv, String program) {
+        return argv.stream().filter(l -> l.startsWith(program)).map(l -> l.substring(program.length())).toList();
     }
 
     private static void tool(Path file, String... lines) throws IOException {
@@ -151,7 +169,10 @@ class LiveLaneGateTest {
         assertThat(good.mvn()).hasSize(2).allSatisfy(m -> assertThat(m).contains("-Dtest=PostgresLiveTest", "-Dnmox.pg.live=127.0.0.1:49876"));
 
         Map<String, Ran> bad = new TreeMap<>();
-        bad.put("a test failed", run(tmp.resolve("b1"), "postgres-16", 0, REFUSED, REFUSED, WORDS));
+        bad.put("a test failed", run(tmp.resolve("b1"), "postgres-16", 0, FAILED, 0, REFUSED, WORDS));
+        bad.put("a test broke", run(tmp.resolve("b8"), "postgres-16", 0, "tests=\"3\" errors=\"1\" skipped=\"0\" failures=\"0\"", 0, REFUSED, WORDS));
+        bad.put("one test was skipped", run(tmp.resolve("b9"), "postgres-16", 0, "tests=\"3\" errors=\"0\" skipped=\"1\" failures=\"0\"", 0, REFUSED, WORDS));
+        bad.put("Maven said no", run(tmp.resolve("b10"), "postgres-16", 0, PASSED, 1, REFUSED, WORDS));
         bad.put("every test was skipped", run(tmp.resolve("b2"), "postgres-16", 0, "tests=\"3\" errors=\"0\" skipped=\"3\" failures=\"0\"", REFUSED, WORDS));
         bad.put("no test ran", run(tmp.resolve("b3"), "postgres-16", 0, "tests=\"0\" errors=\"0\" skipped=\"0\" failures=\"0\"", REFUSED, WORDS));
         bad.put("nothing compiled", run(tmp.resolve("b4"), "postgres-16", 0, "", "", ""));
@@ -186,6 +207,22 @@ class LiveLaneGateTest {
         assertThat(none.mvn()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"postgres-16", "mysql-9", "mariadb-12", "mongo-8", "couchdb-3", "keycloak-26", "server"})
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the live lane runs on a Linux machine, never on Windows")
+    @DisplayName("each kind of counterpart is reached on 127.0.0.1 alone, told apart by its own words, and taken away whole")
+    void everyKind(String name, @TempDir Path tmp) throws Exception {
+        String refusal = table().stream().filter(r -> r.name().equals(name)).findFirst().orElseThrow().refusal();
+        Ran ran = run(tmp, name, 0, PASSED, REFUSED, refusal);
+        assertThat(ran.exit()).as(ran.output()).isZero();
+        assertThat(ran.docker().stream().filter(c -> c.startsWith("run "))).hasSize(1).allSatisfy(c -> {
+            List<String> published = Pattern.compile("(?<!\\S)(?:-p|--publish)[ =](\\S+)").matcher(c).results().map(m -> m.group(1)).toList();
+            assertThat(published).isNotEmpty().allMatch(p -> p.startsWith("127.0.0.1::"));
+            assertThat(c).contains("--label org.nmox.live=" + name + "-").doesNotContain("--network", "--net=", "-P ");
+        });
+        assertThat(ran.removed()).containsExactlyElementsOf(name.equals("server") ? List.of("made-container", "made-image") : List.of("made-container"));
+    }
+
     @Test
     @DisplayName("every test that asks for a real server is asked for by the lane, under the property it reads")
     void noLiveTestIsLeftOut() throws Exception {
@@ -206,7 +243,7 @@ class LiveLaneGateTest {
         Map<String, String> asked = new TreeMap<>();
         for (Row row : table()) {
             asked.put(row.module() + " " + row.test(), row.property());
-            assertThat(row.refusal()).as(row.name()).isNotBlank();
+            assertThat(row.refusal()).as("%s: words, not a letter any report has", row.name()).hasSizeGreaterThan(12);
         }
         assertThat(written).hasSizeGreaterThan(5).isEqualTo(asked);
     }
@@ -231,6 +268,12 @@ class LiveLaneGateTest {
         assertThat(on).contains("workflow_dispatch:", "branches: ['live/**']").containsPattern("cron: '\\d+ \\d+ \\* \\* \\*'")
                 .doesNotContain("pull_request", "workflow_run", "workflow_call");
         assertThat(wf).contains("\npermissions:\n  contents: read\n", "scripts/live.sh names", "fromJSON(needs.names.outputs.names)",
-                "set -o pipefail", "scripts/live.sh \"$NAME\"").doesNotContain("secrets.", "continue-on-error");
+                "          set -o pipefail\n          scripts/live.sh").doesNotContain("secrets.", "github.token", "GITHUB_TOKEN", "continue-on-error", "write", "container:");
+        assertThat(wf.lines().map(String::strip).filter(l -> l.startsWith("permissions:"))).as("one grant, at the top").hasSize(1);
+        assertThat(wf.lines().map(String::strip).filter(l -> l.contains("live.sh"))).as("nothing after it on the line to swallow its exit code")
+                .containsExactly("run: echo \"names=$(scripts/live.sh names | jq -Rnc '[inputs]')\" >> \"$GITHUB_OUTPUT\"",
+                        "scripts/live.sh \"$NAME\" | tee \"$RUNNER_TEMP/live.txt\"");
+        assertThat(wf.lines().map(String::strip).filter(l -> l.startsWith("if:") || l.startsWith("- if:"))).as("the asking is under no condition")
+                .containsExactly("if: always()");
     }
 }
