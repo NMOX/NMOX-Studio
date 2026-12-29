@@ -43,6 +43,12 @@ The Mac build waited for minutes on something nobody had asked for.
    It starts a program to prove that it hears, answered when it had heard
    it, and the next question was what still ran. An instrument has to be
    gone before the reading is taken.
+6. The review took "no check was weakened" as the claim to break, planted
+   the same defects under the old tests and the new, and found two that only
+   the old ones saw. A pipe does not hold a program that was started with its
+   descriptors closed, and a second object asked beside the first had taken
+   its flag out of sight. When a test is made faster, run the old one against
+   the same mutants.
 
 ## 2026-12-28: v3.24.4
 
