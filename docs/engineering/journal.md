@@ -20,6 +20,30 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-28: v3.24.4
+
+Fifteen real servers in place of stand-ins. One defect in the product.
+
+1. The stand-ins had been good. OAuth, CouchDB, the deploy's five remote
+   lines and the rollback all worked against the real thing at the first try.
+   What no stand-in could show was a rule of our own that was wrong: "the
+   server builds its own" left a folder of source called `build` out of the
+   image. A stand-in agrees with the person who wrote it.
+2. The find came from asking docker the same question twice, once with what
+   the product sends and once with everything, and comparing the two images. A
+   test that asked "is `.dockerignore` read correctly" would have passed.
+3. The lane's break is made every night. Asking again with a wrong password
+   costs a minute, and it answers "would this have noticed" for good.
+4. Five of the first fifteen were red, and four of those were the tests: a
+   setting PostgreSQL 19 removed, a refusal new in MySQL 9.7, an account
+   CouchDB had locked after five wrong tries, and a script that cut the reason
+   off a failure. Print the whole reason from the first run on.
+5. The review broke the fix with the best-known Dockerfile there is: Spring's
+   guide puts the jar's path in an `ARG`. The unit had been tried with the
+   Dockerfiles its author thought of, and passed them all. It also killed the
+   new gate's claim to hold the script: 14 of 21 breaks went through, because
+   the gate ran one row of fifteen.
+
 ## 2026-12-28: v3.24.3
 
 Sixteen language servers were said to only read. Six were wrong.

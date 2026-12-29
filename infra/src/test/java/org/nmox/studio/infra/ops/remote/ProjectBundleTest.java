@@ -44,6 +44,85 @@ class ProjectBundleTest {
                 .anyMatch(s -> s.startsWith(".env.production ("));
     }
 
+    private static void write(Path root, String... files) throws IOException {
+        for (String file : files) {
+            Files.createDirectories(root.resolve(file).getParent());
+            Files.writeString(root.resolve(file), "x");
+        }
+    }
+
+    @Test
+    @DisplayName("what the Dockerfile names travels out of a build folder, that part alone, and never .git or .env")
+    void whatTheDockerfileNamesTravels(@TempDir Path root) throws IOException {
+        write(root, "pom.xml", "target/app.jar", "target/classes/A.class", "target/surefire/report.xml", "web/package.json",
+                "web/dist/index.html", "web/dist/js/app.js", "web/dist/.env", "web/dist/.git/config", "web/node_modules/x/i.js", "coverage/index.html", ".git/config");
+        Files.writeString(root.resolve("Dockerfile"), """
+                FROM eclipse-temurin:25
+                # COPY coverage /never
+                copy --chown=1:1 \\
+                  target/*.jar /app/
+                COPY ["./web/dist/", "/srv/web/"]
+                COPY --from=build /coverage /srv/coverage
+                COPY .git /repo
+                """);
+        ProjectBundle.Manifest m = ProjectBundle.plan(root);
+        assertThat(m.files()).containsExactly("Dockerfile", "pom.xml", "target/app.jar", "web/dist/index.html", "web/dist/js/app.js", "web/package.json");
+        assertThat(m.skipped()).anyMatch(s -> s.startsWith("coverage/ (")).anyMatch(s -> s.startsWith("web/node_modules/ ("))
+                .contains("target/ (all but what the Dockerfile names)").anyMatch(s -> s.startsWith(".git/ (")).anyMatch(s -> s.startsWith("web/dist/.env ("));
+
+        Files.writeString(root.resolve("Dockerfile"), "FROM scratch\nCOPY . .\nCOPY * /all/\nCOPY $OUT/target /x\nCOPY ../target /y\nRUN COPY target /z\nCOPY target\n");
+        assertThat(ProjectBundle.plan(root).files()).as("none of these names a build folder")
+                .containsExactly("Dockerfile", "pom.xml", "web/package.json");
+
+        write(root, "target/release/app", "target/release/deps/huge.rlib");
+        Files.writeString(root.resolve("Dockerfile"), "FROM scratch\nCOPY target/release/app /app\n");
+        assertThat(ProjectBundle.plan(root).files()).as("the program, and not the gigabytes beside it")
+                .containsExactly("Dockerfile", "pom.xml", "target/release/app", "web/package.json");
+    }
+
+    @Test
+    @DisplayName("a name that stands in an ARG or ENV is read, and one that cannot be read is in the log")
+    void whatAVariableNames(@TempDir Path root) throws IOException {
+        write(root, "pom.xml", "target/app.jar", "target/dependency/lib/a.jar", "dist/x", "build/x", "out/x", "coverage/x");
+        Files.writeString(root.resolve("Dockerfile"), """
+                ARG JAR_FILE=target/*.jar OTHER='out'
+                FROM eclipse-temurin:25
+                ARG JAR_FILE
+                ENV DEPENDENCY target/dependency
+                ENV WHOLE="$DEPENDENCY/lib"
+                COPY ${JAR_FILE} app.jar
+                COPY ${WHOLE} /app/lib
+                COPY ${NOWHERE:-dist} $OTHER /srv/
+                COPY "build" /b
+                RUN <<EOF
+                COPY coverage /never
+                EOF
+                """);
+        ProjectBundle.Manifest m = ProjectBundle.plan(root);
+        assertThat(m.files()).containsExactly("Dockerfile", "build/x", "dist/x", "out/x", "pom.xml", "target/app.jar", "target/dependency/lib/a.jar");
+        assertThat(m.notes()).isEmpty();
+
+        Files.writeString(root.resolve("Dockerfile"), "FROM scratch\nARG WHERE\nCOPY $WHERE/x [d]ist ../out /srv/\n");
+        m = ProjectBundle.plan(root);
+        assertThat(m.files()).containsExactly("Dockerfile", "pom.xml");
+        assertThat(m.notes()).hasSize(3).allMatch(n -> n.startsWith("COPY source not read")).anyMatch(n -> n.endsWith(": $WHERE/x"));
+
+        Files.writeString(root.resolve("Dockerfile"), "FROM scratch\n" + "#".repeat(ProjectBundle.MAX_IGNORE_BYTES) + "\nCOPY dist /x\n");
+        assertThat(ProjectBundle.plan(root).notes()).singleElement().asString().startsWith("the Dockerfile was not read (");
+    }
+
+    @Test
+    @DisplayName("a folder of source called build under src travels; everywhere else it stays, as it did, and the log names it")
+    void aSourceFolderCalledBuild(@TempDir Path root) throws IOException {
+        write(root, "Dockerfile", "src/build/index.js", "src/dist/x.js", "src/out/x.js", "src/target/x.js", "src/coverage/x.js",
+                "web/src/a/build/x.js", "src/node_modules/x.js", "src/web/package.json", "src/web/dist/x.js",
+                "build/bundle.js", "project/target/x", "app/build/x", "mysrc/build/x");
+        ProjectBundle.Manifest m = ProjectBundle.plan(root);
+        assertThat(m.files()).containsExactly("Dockerfile", "src/build/index.js", "src/coverage/x.js", "src/dist/x.js", "src/out/x.js",
+                "src/target/x.js", "src/web/package.json", "web/src/a/build/x.js");
+        assertThat(m.skipped()).anyMatch(s -> s.startsWith("build/ (")).anyMatch(s -> s.startsWith("app/build/ ("));
+    }
+
     @Test
     @DisplayName("what .dockerignore names stays home and does not count against the caps; the Dockerfile and secrets keep their own rules")
     void dockerignoreIsApplied(@TempDir Path root) throws IOException {

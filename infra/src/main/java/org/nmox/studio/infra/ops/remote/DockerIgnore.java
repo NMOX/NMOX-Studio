@@ -128,7 +128,7 @@ public final class DockerIgnore {
     }
 
     /** A passed-over line as the log may repeat it: one line, no control characters, not longer than a path. */
-    private static String printable(String line) {
+    static String printable(String line) {
         int shown = Math.min(line.length(), MAX_SHOWN);
         if (shown < line.length() && Character.isHighSurrogate(line.charAt(shown - 1))) {
             shown--;

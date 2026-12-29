@@ -76,6 +76,14 @@ public final class HeavyDirs {
             ".next", ".nuxt", ".svelte-kit", ".angular",
             "__pycache__");
 
+    /**
+     * The five of {@link #NAMES} that are also ordinary words, and so the
+     * names people give to folders of source. A walk that only shows or
+     * searches may skip them; one whose answer would be WRONG without the
+     * folder (what a deploy uploads) has to look at where it stands.
+     */
+    public static final Set<String> PLAIN_WORDS = Set.of("dist", "build", "out", "target", "coverage");
+
     private HeavyDirs() {
     }
 

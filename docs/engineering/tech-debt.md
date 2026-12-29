@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-37 items.
+36 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -61,19 +61,18 @@ code again is a decision; one you only remember making is a guess.
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
 | 160 | missing feature | The toolbar's Run is grey in a project made from the Python or PHP starter, and nothing says why. IGNITION on the rack runs both. |
-| 154 | missing feature | An OAuth 2 sign-in is not renewed, does not check the answer's `iss`, and has met no real identity provider. |
+| 154 | missing feature | An OAuth 2 sign-in is not renewed and does not check the answer's `iss`. Keycloak is the only real identity provider it has met. |
 | 152 | missing feature | Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents, and a Text body with GET is dropped in silence. |
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
-| 141 | missing feature | The Ops Hub has created no live server and deployed to no real docker. Old images are never pruned, and it and the Infra Designer do not know each other. |
+| 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
 | 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
 | 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
 | 162 | proof | `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed. |
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
-| 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window and four newer database versions were not run. |
+| 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
 | 131 | proof | `GeneralOptionsPanelControllerTest` writes the shared preferences node and failed once. Not reproduced. |
-| 11 | proof | No MongoDB or CouchDB runs in CI. The live MongoDB tests are run by hand. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
 | 121 | words | Ukrainian has two words for "debug", one in the product and one in the documents. |
 
@@ -180,10 +179,9 @@ From package B3:
   licences outside their folder. The check could stand in front of every
   centre for the second, and not for the first: another centre's modules are
   signed by somebody else or by nobody, and that is why it was added.
-- **No released copy has updated itself through the check yet**, because
-  3.24.2 is the first that has it. The Update gauntlet from 3.24.2 to the
-  release after it is that proof, by command line and from the window on each
-  system (package B3b).
+- ~~**No released copy has updated itself through the check yet.**~~ 3.24.2
+  brought itself to 3.24.3 on all three systems, by command line and from the
+  window (the Update gauntlet of 2026-12-28).
 
 ## Added by 3.24.1 (2026-12-28)
 
@@ -431,7 +429,7 @@ home folder, `~/NMOX` and everything above home are gone past.
 ## Added by 3.22.0 (2026-12-25)
 
 ### 154. What an OAuth 2 sign-in in API Studio does not do
-Status: open [missing feature] An OAuth 2 sign-in is not renewed, does not check the answer's `iss`, and has met no real identity provider.
+Status: open [missing feature] An OAuth 2 sign-in is not renewed and does not check the answer's `iss`. Keycloak is the only real identity provider it has met.
 
 - A token that runs out is not renewed. A refresh token in the answer is
   not kept, and an API's 401 is shown as the 401 it is, with no hint that
@@ -445,8 +443,12 @@ Status: open [missing feature] An OAuth 2 sign-in is not renewed, does not check
   audience, a resource and Postman's extra parameters are not sent, and the
   import report names them. One more for the browser can stand in the
   sign-in page's address (`?audience=…`); one for the token cannot be said.
-- Walked against a server written for the walk, which checks PKCE. **No
-  real identity provider was signed in to.**
+- Walked against a server written for the walk, which checks PKCE. ~~No
+  real identity provider was signed in to.~~ **Keycloak 26 since 3.24.4,
+  every night** (`KeycloakLiveTest`): both grants through the window's own
+  Send, the secret in the form and in the header, and a No on the consent
+  page. A small HTTP client plays the person, so no real browser was in it,
+  and no provider in the cloud (Google, Microsoft, Auth0, Okta) was tried.
 - The one independent review found four blockers, six things to fix and
   eight small ones, and all were fixed. The blockers: a user name in the
   token address hid the host from the question, long texts were cut there,
@@ -918,7 +920,7 @@ imported.**
 ## Added by 3.13.4 (2026-12-20)
 
 ### 146. What the second live database run measured and left
-Status: open [proof] The extra questions that arm an edit are not timed on a slow link, and the Services window and four newer database versions were not run.
+Status: open [proof] The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand.
 
 3.13.4 closed ledger 145 against PostgreSQL 16.16, MariaDB 11.8.10,
 MySQL 8.4.13 and MongoDB 8.0.40. These are what it measured and did not
@@ -961,7 +963,11 @@ API (`PostgresLiveTest.aServicesConnectionBehavesTheSame`), the window
 was not. Oracle's own Connector/J registered in Services against a
 MySQL: it may report a table's alias as its name, which the gate would
 now refuse as "the server did not say which table", a safe answer and
-an unmeasured one. MySQL 9, MariaDB 12, PostgreSQL 17 and 18. A
+an unmeasured one. ~~MySQL 9, MariaDB 12, PostgreSQL 17 and 18.~~ **Run
+every night since 3.24.4**, with PostgreSQL 19 and MariaDB 13 beside them.
+Two servers have changed under the tests: PostgreSQL 19 no longer lets a
+session turn `standard_conforming_strings` off, and MySQL 9.7 starts with
+GTIDs on and refuses a trigger that writes to a table without transactions. A
 PostgreSQL foreign table that takes writes (`postgres_fdw`) with a key
 declared on it: the one in the test is `file_fdw`.
 
@@ -1149,7 +1155,7 @@ reason:
 ## Added by 3.11.0, narrowed by 3.12.0
 
 ### 141. The Ops Hub: what it does not do yet
-Status: open [missing feature] The Ops Hub has created no live server and deployed to no real docker. Old images are never pruned, and it and the Infra Designer do not know each other.
+Status: open [missing feature] The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other.
 
 3.11.0 shipped Create → watch → connect → deploy → observe. 3.12.0 took
 four items off this list (the camera David asked about on 2026-11-07,
@@ -1173,7 +1179,15 @@ open, each with its door, none built:
   documented shapes. The first live walk is one click in the Hub once
   David decides to spend the cents; expect the first real difference to
   be a shape the documentation did not show.
-- **No real docker has been deployed to.** The deploy, the rollback and
+- ~~**No real docker has been deployed to.**~~ **Closed by 3.24.4**:
+  `OpsHubLiveTest` deploys to one every night, in an Ubuntu container with the
+  packages the Hub's first boot installs. The first run found that a build
+  folder the Dockerfile copies never travelled, and that a folder of source
+  called `build` was dropped. The first is fixed, the second under `src`
+  only: `build/` beside a `package.json` or a `go.mod` may be source as well,
+  and with `COPY . .` it still stays, named in the log. Git's ignore rules
+  could tell the two apart; nothing here reads them. What it said before: the
+  deploy, the rollback and
   the service doors are proven against recording runners, the
   simulation, and — over real ssh and a real pty — a STUB docker on a
   throwaway sshd (3.12.0's walk; the stub prints docker's shapes and is
@@ -1230,8 +1244,9 @@ open, each with its door, none built:
   class, an escape or one of `+ ( ) | { } ^` is passed over; the log
   says so and the server's `docker build` applies the whole file as
   before. The class was reviewed against moby's reader from memory of
-  its source, not against a running docker: the rules it keeps are the
-  ones where being wrong leaves out LESS. The
+  its source. Since 3.24.4 five ignore files are also read by a running
+  docker (29.1, its older builder; BuildKit was not asked), and the image
+  holds the same files either way. The
   consequence is the old one for those projects: a whitelist-style
   ignore file (`*` then `!src`) uploads everything and can still meet
   the caps. Applying exceptions needs docker's own matcher, tested
@@ -2758,14 +2773,6 @@ where the key still never enters the IDE. What IS deferred:
   wizard that runs `forge init` itself still does not exist.)*
 
 ## Added by v1.29.0
-
-### 11. DB Studio: no live Mongo/Couch tests in CI
-Status: open [proof] No MongoDB or CouchDB runs in CI. The live MongoDB tests are run by hand.
-
-The parse/command/flatten logic is seam-tested against canned responses
-(the DigitalOceanClient idiom); SQLite carries the real end-to-end JDBC
-burden in CI. `MongoBackend` has live tests since v2.155.0, run by hand
-against a container; CouchDB has none. In CI both would need containers.
 
 ## Added by v1.28.0
 

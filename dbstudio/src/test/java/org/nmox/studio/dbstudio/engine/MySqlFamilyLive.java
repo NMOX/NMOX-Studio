@@ -2069,6 +2069,17 @@ abstract class MySqlFamilyLive {
                     List.of("UPDATE `nmox_live`.`loose` SET `body` = 'EDITED' WHERE `id` = 1;"), true);
 
             System.out.println("[live] " + engine() + ": " + outcome);
+            if (outcome.message().contains("GTID consistency")) {
+                // MySQL 9.7 starts with GTIDs on, and then refuses such a trigger itself: nothing is kept anywhere
+                assertThat(engine()).isEqualTo(DbEngine.MYSQL);
+                assertThat(rows(client, "SELECT CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 9;")).as("no older server").containsExactly(List.of("1"));
+                assertThat(outcome.state()).isEqualTo(ApplyOutcome.State.NOTHING_CHANGED);
+                assertThat(outcome.message()).startsWith("Statement 1 of 1 failed (")
+                        .endsWith("). Nothing was changed: the transaction was rolled back.");
+                assertThat(rows(client, "SELECT id, body FROM loose ORDER BY body;")).containsExactly(List.of("1", "a"), List.of("1", "b"));
+                assertThat(rows(client, "SELECT count(*) FROM audit;")).containsExactly(List.of("0"));
+                return;
+            }
             assertThat(outcome.state()).as("true of the table the grid shows").isEqualTo(
                     ApplyOutcome.State.NOTHING_CHANGED);
             assertThat(outcome.message()).startsWith("Statement 1 of 1 would have changed 2 rows."
