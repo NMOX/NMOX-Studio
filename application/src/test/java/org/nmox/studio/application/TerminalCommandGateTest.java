@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -83,8 +85,15 @@ class TerminalCommandGateTest {
 
     private static final String LAUNCHER_OPEN = "cat > \"$BUNDLE/Contents/MacOS/nmox-studio\" <<'LAUNCHER'\n";
 
+    /** Holds every test's folder until the class is done: a stand-in that comes up late still finds itself. */
     @TempDir
-    Path tmp;
+    private static Path all;
+    private Path tmp;
+
+    @BeforeEach
+    void ownFolder() throws IOException {
+        tmp = Files.createTempDirectory(all, "t");
+    }
 
     private static String read(Path p) throws IOException {
         assertThat(p).as("%s exists", p).exists();
@@ -470,7 +479,7 @@ class TerminalCommandGateTest {
         Path nmox = appBin.resolve("nmox");
         Files.copy(LINUX_NMOX, nmox);
         executable(nmox);
-        Path started = tmp.resolve("started");
+        Path started = tripwire();
         writeTripwireIde(appBin.resolve("nmoxstudio"), started);
         assertRefused(nmox, typed, said, started);
     }
@@ -480,7 +489,7 @@ class TerminalCommandGateTest {
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_LAUNCHER)
     void macLauncherRefusesAMissingPath(List<String> typed, String said) throws Exception {
         Bundle b = bundle();
-        Path started = tmp.resolve("started");
+        Path started = tripwire();
         writeTripwireIde(b.launcher.resolveSibling("../Resources/nmoxstudio/bin/nmoxstudio").normalize(), started);
         Path bin = Files.createDirectories(tmp.resolve("brew/bin"));
         Path nmox = bin.resolve("nmox");
@@ -644,7 +653,7 @@ class TerminalCommandGateTest {
         Path nmox = appBin.resolve("nmox");
         Files.copy(LINUX_NMOX, nmox);
         executable(nmox);
-        Path started = tmp.resolve("started");
+        Path started = tripwire();
         writeTripwireIde(appBin.resolve("nmoxstudio"), started);
         Bundle b = bundle();
         writeTripwireIde(b.launcher.resolveSibling("../Resources/nmoxstudio/bin/nmoxstudio").normalize(), started);
@@ -967,13 +976,36 @@ class TerminalCommandGateTest {
                 .redirectOutput(tmp.resolve("launcher.out").toFile()).start();
     }
 
+    /** Where the stand-ins of the refusals write that they were started; none of these files may ever be there. */
+    private static final List<Path> TRIPWIRES = new ArrayList<>();
+
+    private Path tripwire() {
+        Path started = tmp.resolve("started");
+        TRIPWIRES.add(started);
+        return started;
+    }
+
+    /**
+     * A program started without the descriptor that {@link #runToTheEnd}
+     * waits on escapes that wait. So every tripwire is looked at once more,
+     * a second and a half after the last refusal.
+     */
+    @AfterAll
+    static void nothingCameUpLater() throws Exception {
+        if (!TRIPWIRES.isEmpty()) {
+            Thread.sleep(1500);
+            assertThat(TRIPWIRES).as("nothing was started for any argv the launchers refused").noneMatch(Files::exists);
+        }
+    }
+
     /**
      * Runs the launcher and everything it leaves behind, and says how the
      * launcher ended. {@code cat} reads until nobody holds the other end of
      * its pipe any more, and a program started in the background holds it
      * too, wherever its own output goes: so when this returns, a stand-in
-     * that was started has already done what it does. It used to be given a
-     * second and a half to be noticed in, 48 times.
+     * that was started as the launchers start it has already done what it
+     * does. One that was started with its descriptors closed has not:
+     * {@link #nothingCameUpLater} looks for those.
      */
     private int runToTheEnd(Path cwd, String command, List<String> args) throws Exception {
         Path code = tmp.resolve("launcher.exit");

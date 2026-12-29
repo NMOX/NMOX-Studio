@@ -661,11 +661,12 @@ public final class Agent {
      * did (Windows, the night of 2026-12-29).
      */
     static List<String> starts(String... program) throws Exception {
+        int before = STARTS.size(); // a number can be given out again: only what is heard from here on can be this start
         Process own = new ProcessBuilder(program).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         String mark = String.valueOf(own.pid());
         try {
             for (int i = 0; i < 400; i++) {
-                if (STARTS.stream().anyMatch(s -> Wire.fields(s).get(0).equals(mark))) {
+                if (STARTS.stream().skip(before).anyMatch(s -> Wire.fields(s).get(0).equals(mark))) {
                     return STARTS.stream().filter(s -> !Wire.fields(s).get(3).equals(Agent.class.getName())).toList();
                 }
                 Thread.sleep(50);

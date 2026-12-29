@@ -42,6 +42,7 @@ class MongoBackendOfflineTest {
             var test = java.util.concurrent.CompletableFuture.supplyAsync(asked::test);
             assertThat(backend.open()).as("open() reports, never throws").isNotBlank();
             assertThat(test.get(30, java.util.concurrent.TimeUnit.SECONDS)).as("test() reports the same failure").isNotBlank();
+            assertThat(asked.isOpen()).as("a Test that failed leaves nothing open").isFalse();
             assertThat(backend.isOpen()).isFalse();
             assertThat(backend.columns(null)).isEmpty();
         } finally {
