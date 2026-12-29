@@ -6,6 +6,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterAll;
@@ -26,6 +28,8 @@ class ApiSendRobustnessTest {
 
     private static HttpServer server;
     private static int port;
+    private static final CountDownLatch ASKED = new CountDownLatch(1);
+    private static final CountDownLatch DONE = new CountDownLatch(1);
 
     @BeforeAll
     static void serve() throws Exception {
@@ -53,7 +57,8 @@ class ApiSendRobustnessTest {
         });
         server.createContext("/slow", ex -> {
             try {
-                Thread.sleep(20_000);
+                ASKED.countDown();
+                DONE.await(20, TimeUnit.SECONDS);
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
             }
@@ -66,6 +71,8 @@ class ApiSendRobustnessTest {
 
     @AfterAll
     static void stop() {
+        // since JDK 25 stop(0) waits for a handler that is still at work
+        DONE.countDown();
         server.stop(0);
     }
 
@@ -103,7 +110,7 @@ class ApiSendRobustnessTest {
         AtomicReference<ApiResponse> out = new AtomicReference<>();
         Thread worker = new Thread(() -> out.set(new ApiClient().send(req("/slow"), Map.of())));
         worker.start();
-        Thread.sleep(500); // let the exchange begin blocking
+        assertThat(ASKED.await(20, TimeUnit.SECONDS)).as("the send is out").isTrue();
         worker.interrupt();
         worker.join(10_000);
 

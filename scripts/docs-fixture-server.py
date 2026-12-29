@@ -20,6 +20,7 @@ answer 404; only .html and .css are served.
 import http.server
 import json
 import os
+import socketserver
 import sys
 
 DOCROOT = None
@@ -76,7 +77,17 @@ class Health(http.server.BaseHTTPRequestHandler):
         pass  # the forge's own output is the only thing worth reading
 
 
+class Quiet(http.server.HTTPServer):
+    """The standard server, but it does not look its own name up when it binds:
+    on a Mac without a name service that takes half a minute, and nothing here
+    uses the name (measured on the CI runners, 2026-12-29)."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
     DOCROOT = sys.argv[2] if len(sys.argv) > 2 else None
-    http.server.HTTPServer(("127.0.0.1", port), Health).serve_forever()
+    Quiet(("127.0.0.1", port), Health).serve_forever()

@@ -36,13 +36,17 @@ class MongoBackendOfflineTest {
     @Timeout(40)
     void refusedConnectionIsHumanized() throws Exception {
         MongoBackend backend = new MongoBackend(unreachableSpec(), "pw".toCharArray());
+        MongoBackend asked = new MongoBackend(unreachableSpec(), "pw".toCharArray());
         try {
-            assertThat(backend.test()).as("test() reports, never throws").isNotBlank();
-            assertThat(backend.open()).as("open() reports the same failure").isNotBlank();
+            // each looks for a server for its whole five seconds, so beside each other
+            var test = java.util.concurrent.CompletableFuture.supplyAsync(asked::test);
+            assertThat(backend.open()).as("open() reports, never throws").isNotBlank();
+            assertThat(test.get(30, java.util.concurrent.TimeUnit.SECONDS)).as("test() reports the same failure").isNotBlank();
             assertThat(backend.isOpen()).isFalse();
             assertThat(backend.columns(null)).isEmpty();
         } finally {
             backend.close();
+            asked.close();
         }
     }
 

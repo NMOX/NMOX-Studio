@@ -60,32 +60,42 @@ class DocsDockerViewGateTest {
         Thread t = new Thread(this::serve, "fake-docker-daemon");
         t.setDaemon(true);
         t.start();
-        try (ServerSocket s = new ServerSocket()) {
-            s.bind(new InetSocketAddress("127.0.0.1", 0));
-            port = s.getLocalPort();
-        }
+        port = freePort();
         Path log = dir.resolve("proxy.log");
         proxy = new ProcessBuilder("python3", Path.of("../scripts/docs-docker-proxy.py").toString(),
                 String.valueOf(port), sock.toString())
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        // a cold CI runner can take seconds to start an interpreter; the first
-        // macOS run gave up at 10 s and could not say why, and the passing run
-        // needed ~35 s per start against a 45 s leash (v2.164.0) — so the leash
-        // is generous, and a proxy that exits or never listens reports its output
-        long until = System.currentTimeMillis() + 120_000;
+        awaitListening(proxy, port, log);
+    }
+
+    /**
+     * A cold CI runner can take seconds to start an interpreter, so the leash
+     * is generous, and a server that exits or never listens reports its
+     * output. The 35 s a start took on the macOS runners from v2.164.0 to
+     * 3.24.4 were not the interpreter: see {@link #noServerLooksItsNameUp}.
+     */
+    private static void awaitListening(Process server, int port, Path log) throws Exception {
+        long until = System.currentTimeMillis() + 60_000;
         while (System.currentTimeMillis() < until) {
             try (var probe = new java.net.Socket("127.0.0.1", port)) {
                 return;
             } catch (IOException notYet) {
-                if (!proxy.isAlive()) {
+                if (!server.isAlive()) {
                     break;
                 }
                 Thread.sleep(100);
             }
         }
-        throw new IllegalStateException("the proxy never listened on " + port
-                + (proxy.isAlive() ? " (still running)" : " (exited " + proxy.exitValue() + ")")
+        throw new IllegalStateException("the server never listened on " + port
+                + (server.isAlive() ? " (still running)" : " (exited " + server.exitValue() + ")")
                 + ": " + Files.readString(log));
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket s = new ServerSocket()) {
+            s.bind(new InetSocketAddress("127.0.0.1", 0));
+            return s.getLocalPort();
+        }
     }
 
     @AfterEach
@@ -153,6 +163,47 @@ class DocsDockerViewGateTest {
         assertThat(images).contains("sha256:pg").doesNotContain("sha256:mine");
         assertThat(send("GET", "/v1.45/containers/my-private-work/json").statusCode()).isEqualTo(404);
         assertThat(send("GET", "/v1.45/info").statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("no server of the scripts looks its own name up when it starts: Python's does, and a Mac without a name service then waits half a minute")
+    void noServerLooksItsNameUp() throws Exception {
+        java.util.Map<String, List<String>> arguments = java.util.Map.of(
+                "docs-docker-proxy.py", List.of(dir.resolve("d.sock").toString()), "docs-fixture-server.py", List.of());
+        try (var scripts = Files.list(Path.of("..", "scripts"))) {
+            assertThat(scripts.filter(p -> p.toString().endsWith(".py")).filter(p -> read(p).contains("http.server"))
+                    .map(p -> p.getFileName().toString())).as("every script that serves is started here").hasSameElementsAs(arguments.keySet());
+        }
+        // Python runs this file before the script: the question ends the program
+        Files.writeString(dir.resolve("sitecustomize.py"),
+                "import os, socket\ndef asked(*a):\n    print('it looked its name up', flush=True)\n    os._exit(97)\nsocket.getfqdn = asked\n");
+        for (var script : arguments.entrySet()) {
+            int at = freePort();
+            List<String> argv = new java.util.ArrayList<>(List.of("python3", Path.of("../scripts", script.getKey()).toString(), String.valueOf(at)));
+            argv.addAll(script.getValue());
+            Path log = dir.resolve(script.getKey() + ".log");
+            ProcessBuilder pb = new ProcessBuilder(argv).redirectErrorStream(true).redirectOutput(log.toFile());
+            pb.environment().put("PYTHONPATH", dir.toString());
+            Process server = pb.start();
+            try {
+                awaitListening(server, at, log);
+            } finally {
+                server.destroyForcibly().waitFor();
+            }
+        }
+        // and the trap is a trap: Python's own server falls into it
+        ProcessBuilder own = new ProcessBuilder("python3", "-c",
+                "import http.server as h; h.HTTPServer(('127.0.0.1', 0), h.BaseHTTPRequestHandler)");
+        own.environment().put("PYTHONPATH", dir.toString());
+        assertThat(own.redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor()).isEqualTo(97);
+    }
+
+    private static String read(Path p) {
+        try {
+            return Files.readString(p);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     @Test
