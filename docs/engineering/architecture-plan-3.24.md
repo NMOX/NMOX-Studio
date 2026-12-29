@@ -683,7 +683,8 @@ got it in 0.04 seconds, so a stack trace of the slow process was needed to
 settle it. The terminal class slept 1.5 seconds in each of 46 cases to see
 that nothing had been started, and now waits for the end of everything that
 holds the command's output, with one look a second and a half after the last
-case for a program that let go of it. Six smaller waits went the same way. The
+case for a program that let go of it. Six smaller waits went the same way, and the
+secret census no longer disassembles the same class three times. The
 closed port is real too: a Mac leaves a connect to a port that is bound and
 not yet listening hanging, so a wait for a server gives each try a limit.
 MEASURED

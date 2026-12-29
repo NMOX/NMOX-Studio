@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.spi.ToolProvider;
@@ -131,8 +133,6 @@ final class ValueReaders {
      *        its calls to its own accessor methods are
      */
     static Scan scan(Path root, Set<String> accessors) throws IOException {
-        ToolProvider javap = ToolProvider.findFirst("javap").orElseThrow(
-                () -> new AssertionError("no javap: this census needs a JDK, not a JRE"));
         Map<String, Integer> rows = new TreeMap<>();
         Set<String> reflection = new TreeSet<>();
         Set<String> keyring = new TreeSet<>();
@@ -146,15 +146,33 @@ final class ValueReaders {
         for (Path file : classFiles) {
             // root is a classes directory: a class's name is its path from there
             String owner = root.relativize(file).toString().replace(File.separatorChar, '/').replace(".class", "");
-            StringWriter out = new StringWriter();
-            StringWriter err = new StringWriter();
-            int exit = javap.run(new PrintWriter(out), new PrintWriter(err), "-p", "-c", "-v", file.toString());
-            if (exit != 0) {
-                throw new AssertionError("javap " + file + ": " + err);
-            }
-            scanClass(owner, out.toString().split("\\R"), accessors, rows, reflection, keyring);
+            scanClass(owner, disassembled(file).split("\\R"), accessors, rows, reflection, keyring);
         }
         return new Scan(rows, reflection, keyring);
+    }
+
+    /**
+     * What javap says of a class file, by the file's bytes. A planted class is
+     * scanned in the middle of the whole module, and the module's own classes
+     * read the same each time.
+     */
+    private static final Map<ByteBuffer, String> SAID = new ConcurrentHashMap<>();
+
+    private static String disassembled(Path file) throws IOException {
+        ByteBuffer bytes = ByteBuffer.wrap(Files.readAllBytes(file));
+        String said = SAID.get(bytes);
+        if (said == null) {
+            ToolProvider javap = ToolProvider.findFirst("javap").orElseThrow(
+                    () -> new AssertionError("no javap: this census needs a JDK, not a JRE"));
+            StringWriter out = new StringWriter();
+            StringWriter err = new StringWriter();
+            if (javap.run(new PrintWriter(out), new PrintWriter(err), "-p", "-c", "-v", file.toString()) != 0) {
+                throw new AssertionError("javap " + file + ": " + err);
+            }
+            said = out.toString();
+            SAID.put(bytes, said);
+        }
+        return said;
     }
 
     private static void scanClass(String owner, String[] lines, Set<String> accessors,
