@@ -123,6 +123,12 @@ every_pid_under() {
     every_pid_under "$child"
   done
 }
+any_left() {
+  for pid in "$@"; do
+    kill -0 "$pid" 2>/dev/null && return 0
+  done
+  return 1
+}
 run_leashed() {
   "$@" > "$OUT_ABS/launcher-output.txt" 2>&1 &
   leashed=$!
@@ -131,14 +137,20 @@ run_leashed() {
     if [ "$waited" -ge "$TIMEOUT" ]; then
       echo "platform-walk: still running after ${TIMEOUT}s; asking for its threads, then stopping it"
       pids="$(every_pid_under "$leashed")"
+      dumping=0
       for pid in $pids; do
         case "$(ps -o comm= -p "$pid" 2>/dev/null)" in
-          *java*) kill -QUIT "$pid" 2>/dev/null ;;
+          *java*) kill -QUIT "$pid" 2>/dev/null; dumping=1 ;;
         esac
       done
-      sleep 3
+      [ "$dumping" = 1 ] && sleep 3
       for pid in $pids; do kill -TERM "$pid" 2>/dev/null; done
-      sleep 5
+      # five seconds to end in, and no longer than it takes
+      grace=0
+      while [ "$grace" -lt 5 ] && any_left $pids; do
+        sleep 1
+        grace=$((grace + 1))
+      done
       for pid in $pids; do kill -KILL "$pid" 2>/dev/null; done
       wait "$leashed" 2>/dev/null
       return 124
