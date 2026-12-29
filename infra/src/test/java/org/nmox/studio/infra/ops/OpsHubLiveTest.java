@@ -16,6 +16,7 @@ import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -109,9 +110,11 @@ class OpsHubLiveTest {
         }
     }
 
-    private static String stamp() throws InterruptedException {
-        Thread.sleep(2); // no two alike
-        return Long.toString(System.currentTimeMillis());
+    private static final AtomicLong STAMP = new AtomicLong(System.currentTimeMillis());
+
+    /** No two alike, and each later than the one before. */
+    private static String stamp() {
+        return Long.toString(STAMP.incrementAndGet());
     }
 
     /** A project whose page says {@code words}, and which is a real image build. */
@@ -134,21 +137,11 @@ class OpsHubLiveTest {
         assertThat(run).as("the deploy was not refused: %s", feed).isNotNull();
         await("the deploy ends", 300, () -> run.finished);
         System.out.println("[live] " + run.steps + " " + run.outcome + "\n  " + String.join("\n  ", onEdt(run::tail)));
-        settled();
-        return run;
-    }
-
-    /** The Hub looks again by itself after a run; this waits for a look that began after now. */
-    private void settled() throws Exception {
-        String before = onEdt(() -> host.facts.toString());
-        onEdt(() -> {
-            hub.probe(host);
-            return null;
-        });
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
-        while (onEdt(() -> host.facts.toString()).equals(before) && System.nanoTime() < until) {
-            Thread.sleep(100);
+        if (run.ok()) {
+            await("the Hub has looked again by itself and shows what runs now", 60, () -> hub.topology().nodes().stream()
+                    .anyMatch(n -> plan.image().equals(n.facts.get("image"))));
         }
+        return run;
     }
 
     private OpsNode service(String container) throws Exception {
@@ -287,10 +280,10 @@ class OpsHubLiveTest {
         try {
             p.getOutputStream().write(typed.getBytes(StandardCharsets.UTF_8));
             p.getOutputStream().flush();
-            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
-            while (!Files.readString(out).contains(wanted)) {
-                assertThat(System.nanoTime()).as("still waiting for %s in: %s", wanted, Files.readString(out)).isLessThan(until);
-                Thread.sleep(100);
+            try {
+                await(wanted + " in the door", seconds, () -> Files.readString(out).contains(wanted));
+            } catch (AssertionError late) {
+                throw new AssertionError(late.getMessage() + ", which shows: " + Files.readString(out), late);
             }
             return Files.readString(out);
         } finally {
