@@ -138,8 +138,10 @@ class PostgresLiveTest {
             try (DbClient client = client()) {
                 assertThat(client.open()).isNull();
                 List<ColumnInfo> columns = client.columns(plain);
-                assertThat(client.runConsole("SET standard_conforming_strings = " + setting + ";", 10)
-                        .get(0).isError()).isFalse();
+                if (setting.equals("off") && !quotesCanBeRead(client)) {
+                    continue;
+                }
+                run(client, "SET standard_conforming_strings = " + setting + ";");
                 for (String typed : List.of("C:\\", "x\\'; DELETE FROM nmox_live.plain WHERE id = 2; --",
                         "no backslash, it's plain")) {
                     String sql = UpdateBuilder.update(DbEngine.POSTGRES, plain, columns, List.of("id", "body"),
@@ -157,6 +159,21 @@ class PostgresLiveTest {
                 }
             }
         }
+    }
+
+    /**
+     * Whether this server still has the setting that makes a backslash
+     * escape a quote. PostgreSQL 19 took it away, and with it the whole
+     * hazard the tests of it are about; what it says instead is held here,
+     * so a server that refused for another reason is not passed over.
+     */
+    private static boolean quotesCanBeRead(DbClient client) {
+        String refused = client.runConsole("SET standard_conforming_strings = off;", 10).get(0).error();
+        if (refused != null) {
+            assertThat(refused).contains("non-standard string literals are not supported");
+            assertThat(rows(client, "SHOW server_version_num;").get(0).get(0)).satisfies(v -> assertThat(Integer.parseInt(v)).isGreaterThanOrEqualTo(190000));
+        }
+        return refused == null;
     }
 
     private static void run(DbClient client, String script) {
@@ -235,15 +252,16 @@ class PostgresLiveTest {
             assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(plainSeeded);
 
             // 3.13.3's statement, as it was written before that release's fix
-            run(client, "SET standard_conforming_strings = off;");
-            ApplyOutcome brokeOut = client.applyEdits(new TableInfo("", "nmox_live", "plain", "TABLE"), List.of(
-                    "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'x\\''; DELETE FROM nmox_live.plain WHERE id = 2; --'"
-                    + " WHERE \"id\" = 1;"), true);
-            System.out.println("[live] " + brokeOut);
-            assertThat(brokeOut).as("since the 3.14 review it is not even sent: this session reads it as two")
-                    .isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
-            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
-                    .as("neither the UPDATE that lost its WHERE nor the DELETE is kept").isEqualTo(plainSeeded);
+            if (quotesCanBeRead(client)) {
+                ApplyOutcome brokeOut = client.applyEdits(new TableInfo("", "nmox_live", "plain", "TABLE"), List.of(
+                        "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'x\\''; DELETE FROM nmox_live.plain WHERE id = 2; --'"
+                        + " WHERE \"id\" = 1;"), true);
+                System.out.println("[live] " + brokeOut);
+                assertThat(brokeOut).as("since the 3.14 review it is not even sent: this session reads it as two")
+                        .isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
+                assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                        .as("neither the UPDATE that lost its WHERE nor the DELETE is kept").isEqualTo(plainSeeded);
+            }
 
             assertThat(client.applyEdits(loose, List.of(good), true).applied())
                     .as("and the same connection applies a good edit afterwards").isTrue();
@@ -356,22 +374,22 @@ class PostgresLiveTest {
             assertThat(client.open()).isNull();
             assertThat(other.open()).isNull();
             assertThat(SqlSplitter.split(SMUGGLED)).as("the console's reading: one statement").hasSize(1);
-            run(client, "SET standard_conforming_strings = off;");
+            if (quotesCanBeRead(client)) {
+                ApplyOutcome outcome = client.applyEdits(PLAIN, List.of(SMUGGLED), true);
 
-            ApplyOutcome outcome = client.applyEdits(PLAIN, List.of(SMUGGLED), true);
+                System.out.println("[live] " + outcome);
+                assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
+                assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
+                        .as("and it is true: every row is as it was").isEqualTo(PLAIN_SEEDED);
+                assertThat(client.isOpen()).as("nothing ran, so the connection is kept").isTrue();
 
-            System.out.println("[live] " + outcome);
-            assertThat(outcome).isEqualTo(ApplyOutcome.nothingChanged(NOT_ONE_UPDATE));
-            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;"))
-                    .as("and it is true: every row is as it was").isEqualTo(PLAIN_SEEDED);
-            assertThat(client.isOpen()).as("nothing ran, so the connection is kept").isTrue();
-
-            // a good statement behind it is not run either: all are read before any is sent
-            assertThat(client.applyEdits(PLAIN, List.of(
-                    "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 2;", SMUGGLED), true))
-                    .isEqualTo(ApplyOutcome.nothingChanged("Statement 2 of 2 does not read as one UPDATE in this"
-                            + " session, so none of the statements was run. " + ROLLED_BACK));
-            assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
+                // a good statement behind it is not run either: all are read before any is sent
+                assertThat(client.applyEdits(PLAIN, List.of(
+                        "UPDATE \"nmox_live\".\"plain\" SET \"body\" = 'EDITED' WHERE \"id\" = 2;", SMUGGLED), true))
+                        .isEqualTo(ApplyOutcome.nothingChanged("Statement 2 of 2 does not read as one UPDATE in this"
+                                + " session, so none of the statements was run. " + ROLLED_BACK));
+                assertThat(rows(other, "SELECT id, body FROM nmox_live.plain ORDER BY id;")).isEqualTo(PLAIN_SEEDED);
+            }
 
             // with the setting on, the same text IS one UPDATE of one row, and it runs as one
             run(client, "SET standard_conforming_strings = on;");
@@ -408,6 +426,9 @@ class PostgresLiveTest {
         };
         try (Connection c = raw(); DbClient other = client()) {
             assertThat(other.open()).isNull();
+            if (!quotesCanBeRead(other)) {
+                return; // no session of this server can be brought to read the text as three statements
+            }
             try (Statement st = c.createStatement()) {
                 st.execute("SET standard_conforming_strings = off");
             }
@@ -1454,7 +1475,7 @@ class PostgresLiveTest {
             }
             for (String style : List.of("ISO, MDY", "ISO, DMY")) { // pgJDBC takes no other kind
                 run(client, "SET datestyle = '" + style + "'; SET standard_conforming_strings = "
-                        + (style.endsWith("DMY") ? "off" : "on") + "; UPDATE nmox_live.typed SET b = NULL, low = 'x', da = NULL,"
+                        + (style.endsWith("DMY") && quotesCanBeRead(client) ? "off" : "on") + "; UPDATE nmox_live.typed SET b = NULL, low = 'x', da = NULL,"
                         + " ts = NULL, sr = 1;");
                 for (String[] one : same) {
                     assertThat(type(client, one[0], one[1])).as("%s: %s typed into %s", style, one[1], one[0])

@@ -13,8 +13,10 @@ import org.nmox.studio.core.util.HeavyDirs;
 /**
  * Turns a project folder into the bytes a deploy uploads, with the
  * bounds and refusals a stranger's checkout deserves. Heavy directories
- * ({@code node_modules}, {@code .git}, build output) never travel — the
- * server builds its own; {@code .env} and its siblings never travel
+ * ({@code node_modules}, build output) stay here, because the image builds
+ * its own, except for what the Dockerfile takes from one by name
+ * ({@link CopiedSources}); {@code .git} never travels;
+ * {@code .env} and its siblings never travel
  * either, because a secret that was never meant to leave this machine
  * must not ride a deploy by accident; symlinks are skipped by name. Past
  * the caps the bundle is REFUSED, not cut: a half-uploaded project builds
@@ -91,7 +93,7 @@ public final class ProjectBundle {
         Path base = root.toAbsolutePath().normalize();
         DockerIgnore ignore = readIgnore(base, notes);
         int[] ignored = {0};
-        walk(base, base, 0, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored);
+        walk(base, base, 0, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored, copied(base), false);
         if (ignored[0] > MAX_IGNORED_NAMED) {
             skipped.add((ignored[0] - MAX_IGNORED_NAMED) + " more entries (.dockerignore)");
         }
@@ -141,6 +143,44 @@ public final class ProjectBundle {
         return ignore;
     }
 
+    /** What the Dockerfile's own lines name; nothing where it cannot be read, and then docker says what is wrong with it. */
+    private static CopiedSources copied(Path base) {
+        for (String name : List.of("Dockerfile", "dockerfile")) {
+            Path file = base.resolve(name);
+            if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                try {
+                    return CopiedSources.parse(org.nmox.studio.core.util.BoundedReads.read(file.toFile(), MAX_IGNORE_BYTES));
+                } catch (IOException tooBigOrUnreadable) {
+                    return CopiedSources.NONE;
+                }
+            }
+        }
+        return CopiedSources.NONE;
+    }
+
+    /**
+     * The build files whose tools write into {@code dist}, {@code build},
+     * {@code out}, {@code target} or {@code coverage} beside them.
+     */
+    private static final List<String> BUILD_FILES = List.of("package.json", "deno.json", "deno.jsonc", "pom.xml",
+            "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "Cargo.toml", "CMakeLists.txt",
+            "Makefile", "meson.build", "pyproject.toml", "setup.py", "foundry.toml", "pubspec.yaml", "composer.json",
+            "go.mod", "mix.exs", "build.sbt");
+
+    /**
+     * Whether a folder is what an install or a build left. The five plain
+     * words are also names people give to SOURCE ({@code src/build/}), and
+     * an image without that folder is a wrong image nobody was told about;
+     * so one of them counts only with a build file beside it.
+     */
+    private static boolean isOutput(Path folder, String name) {
+        if (!HeavyDirs.isHeavy(name)) {
+            return false;
+        }
+        return !HeavyDirs.PLAIN_WORDS.contains(name)
+                || BUILD_FILES.stream().anyMatch(f -> Files.isRegularFile(folder.resolveSibling(f)));
+    }
+
     /** Whether the file's own directory entry has exactly this name (a case-insensitive filesystem answers to others). */
     static boolean spelledOnDiskAs(Path file, String name) {
         try {
@@ -161,8 +201,8 @@ public final class ProjectBundle {
     }
 
     private static void walk(Path base, Path dir, int depth, List<String> files, List<String> skipped,
-            long[] bytes, Refusal[] refusal, int maxFiles, long maxBytes, DockerIgnore ignore, int[] ignored)
-            throws IOException {
+            long[] bytes, Refusal[] refusal, int maxFiles, long maxBytes, DockerIgnore ignore, int[] ignored,
+            CopiedSources copied, boolean inOutput) throws IOException {
         if (refusal[0] != null) {
             return;
         }
@@ -191,6 +231,9 @@ public final class ProjectBundle {
                 rel = rel.replace('\\', '/');
             }
             String name = child.getFileName().toString();
+            if (inOutput && !copied.take(rel)) {
+                continue; // the folder itself is in the log, as taken in part
+            }
             if (Files.isSymbolicLink(child)) {
                 skipped.add(rel + " (a symlink)");
                 continue;
@@ -205,11 +248,21 @@ public final class ProjectBundle {
                 continue;
             }
             if (directory) {
-                if (HeavyDirs.isHeavy(name) || name.equals(".git")) {
-                    skipped.add(rel + "/ (the server builds its own)");
+                boolean output = false;
+                if (name.equals(".git")) {
+                    skipped.add(rel + "/ (the repository stays on this machine)");
                     continue;
                 }
-                walk(base, child, depth + 1, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored);
+                if (!inOutput && isOutput(child, name)) {
+                    if (!copied.names(rel)) {
+                        skipped.add(rel + "/ (the image builds its own; a COPY line that names it takes it along)");
+                        continue;
+                    }
+                    skipped.add(rel + "/ (all but what the Dockerfile names)");
+                    output = true;
+                }
+                walk(base, child, depth + 1, files, skipped, bytes, refusal, maxFiles, maxBytes, ignore, ignored, copied,
+                        inOutput || output);
                 if (refusal[0] != null) {
                     return;
                 }

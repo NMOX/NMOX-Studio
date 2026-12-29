@@ -213,6 +213,21 @@ class OpsHubLiveTest {
         assertThat(remote("docker ps --format '{{.Names}} {{.Image}}'", null)).containsExactly("nmox-shop nmox/shop:" + first.stamp());
     }
 
+    @Test
+    @Order(3)
+    @DisplayName("live: a page that was built on this machine is served, because the Dockerfile names its folder")
+    void whatWasBuiltHere() throws Exception {
+        Path project = project("built", "not this one", "FROM busybox:1", "COPY dist/ /app/", "CMD [\"httpd\", \"-f\", \"-p\", \"3000\", \"-h\", \"/app\"]");
+        Files.writeString(project.resolve("package.json"), "{}");
+        Files.createDirectories(project.resolve("dist"));
+        Files.writeString(project.resolve("dist/index.html"), "built here");
+        remote("docker rm -f nmox-shop", null);
+        assertThat(deploy(project, new DeployPlan("built", WEB, 3000, stamp())).ok()).isTrue();
+        assertThat(page()).isEqualTo("built here");
+        remote("docker rm -f nmox-built", null);
+        assertThat(deploy(project("one", "the first page"), new DeployPlan("shop", WEB, 3000, stamp())).ok()).isTrue();
+    }
+
     private OpsHub.RollbackOffer offer(OpsNode service) throws Exception {
         OpsHub.RollbackOffer[] got = {null};
         onEdt(() -> {
@@ -225,7 +240,7 @@ class OpsHubLiveTest {
     }
 
     @Test
-    @Order(3)
+    @Order(4)
     @DisplayName("live: a build that fails stops there with docker's words, and what ran keeps running")
     void aBrokenBuild() throws Exception {
         DeployRun run = deploy(project("broken", "never seen", "FROM busybox:1", "RUN echo about-to-fail && exit 7"),
@@ -237,7 +252,7 @@ class OpsHubLiveTest {
     }
 
     @Test
-    @Order(4)
+    @Order(5)
     @DisplayName("live: an app that ends at once is not called running, and docker's word for it is the reason")
     void aCrashingApp() throws Exception {
         DeployRun run = deploy(project("crash", "never seen", "FROM busybox:1", "CMD [\"sh\", \"-c\", \"exit 3\"]"),
@@ -249,7 +264,7 @@ class OpsHubLiveTest {
     }
 
     @Test
-    @Order(5)
+    @Order(6)
     @DisplayName("live: the two doors open on a real container: its log is followed, and a shell in it answers")
     void theDoors() throws Exception {
         page(); // a line for the log
@@ -291,7 +306,7 @@ class OpsHubLiveTest {
      * what the Hub sends and once from all of it.
      */
     @Test
-    @Order(6)
+    @Order(7)
     @DisplayName("live: the image built from what the Hub sends holds the same files as one built from the whole folder")
     void dockerIgnoreAsDockerReadsIt() throws Exception {
         List<String> differ = new ArrayList<>();

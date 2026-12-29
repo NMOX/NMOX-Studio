@@ -84,7 +84,8 @@ class KeycloakLiveTest {
 
         /** Opens the page, signs in, answers a question about consent, and follows the last redirect to this machine. */
         String visits(String url, String password, boolean consents) throws Exception {
-            HttpResponse<String> page = go(url, null);
+            String at = url;
+            HttpResponse<String> page = go(at, null);
             for (int pages = 0; pages < 5; pages++) {
                 if (page.statusCode() / 100 == 3) {
                     String to = page.headers().firstValue("Location").orElseThrow();
@@ -93,7 +94,8 @@ class KeycloakLiveTest {
                         assertThat(back.statusCode()).as("the product takes the answer").isEqualTo(200);
                         return to;
                     }
-                    page = go(URI.create(url).resolve(to).toString(), null);
+                    at = URI.create(at).resolve(to).toString();
+                    page = go(at, null);
                     continue;
                 }
                 Matcher form = FORM.matcher(page.body());
@@ -109,7 +111,8 @@ class KeycloakLiveTest {
                 } else {
                     fields.put(consents ? "accept" : "cancel", consents ? "Yes" : "No");
                 }
-                page = go(form.group(1).replace("&amp;", "&"), fields);
+                at = URI.create(at).resolve(form.group(1).replace("&amp;", "&")).toString(); // the consent page's is a path
+                page = go(at, fields);
             }
             throw new AssertionError("no answer after five pages; the last was " + page.statusCode() + " " + page.body());
         }
@@ -232,7 +235,10 @@ class KeycloakLiveTest {
             assertThat(asked).hasSize(1);
             assertThat(opened.get(0)).contains("code_challenge_method=S256").doesNotContain(credential(0));
             assertThat(answers.get(0)).as("a real server sends more than a code").contains("iss=").contains("session_state=");
-            assertThat(signedIn).as("the token is kept, not shown").contains("access_token").doesNotContain("eyJ");
+            assertThat(signedIn).as("the pane shows the answer, and a real one has three tokens in it")
+                    .contains("access_token").contains("refresh_token").contains("id_token");
+            assertThat(String.valueOf(window.disclosable().response())).as("none of the three may reach Explain")
+                    .contains("refresh_token").doesNotContain("eyJ");
             assertThat(go(f, window, 1)).startsWith("200").contains("walker@example.org");
             f.save(window);
             assertThat(Files.readString(project.toPath().resolve(WorkspaceIO.FILENAME))).doesNotContain("eyJ").doesNotContain(credential(0));
@@ -247,9 +253,9 @@ class KeycloakLiveTest {
             Request inTheHeader = signIn("studio", false);
             inTheHeader.authType = AuthType.BASIC;
             ApiClientTopComponent window = open(f, true, signIn("studio", false), whoAmI(), inTheHeader);
-            assertThat(go(f, window, 0)).startsWith("200").contains("access_token").doesNotContain("eyJ");
+            assertThat(go(f, window, 0)).startsWith("200").contains("access_token");
             assertThat(go(f, window, 1)).startsWith("200").contains("service-account-studio");
-            assertThat(go(f, window, 2)).startsWith("200").contains("access_token").doesNotContain("eyJ");
+            assertThat(go(f, window, 2)).startsWith("200").contains("access_token");
             assertThat(opened).as("no browser").isEmpty();
         }
     }
