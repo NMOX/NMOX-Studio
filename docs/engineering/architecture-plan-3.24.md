@@ -90,7 +90,7 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B4 | DB Apply: the review it is owed, and tables without transactions | M | | done |
 | B5 | Trust tables say how each row is known | L | B1 (slice 1) | done |
 | B6 | Trust can be seen and taken back | M | | done |
-| B7 | Live lane: real counterparts on the Linux runner | M | | todo |
+| B7 | Live lane: real counterparts on the Linux runner | M | | done |
 | C1 | The ship scripts survive a missing runner and another machine | S | | done |
 | C2 | The slow macOS gates and the named flaky tests | M | | todo |
 | C3 | One home for footprint numbers | S | | todo |
@@ -334,7 +334,9 @@ Build, which the journey also checks. The runner image adds a `python3.exe`
 that no person's Windows has; the workflow takes it away.
 
 **Slices.** Slice 1 is B1, slice 2 is B1b, slice 3 is B1c; all are done.
-The promotion waits for ten green nights and is B1d.
+The promotion waits for ten green nights and is B1d. The count has not begun:
+the first night on `main`, 2026-12-28, was red on Windows, where the journey
+`withdrawn` did not see the editor show its file within 30 seconds.
 1. Harness plus two journeys that need no network anywhere, so they also
    run on the owner's Mac under the sandbox:
    - **J1 start.** A fixture project whose `package.json` has
@@ -604,6 +606,17 @@ runs is struck.
 
 **Proof.** The lane's verdict lines per engine. One deliberate break per
 counterpart (wrong client secret, wrong ssh key) shows the test can fail.
+
+**As built (3.24.4, 2026-12-28).** `scripts/live.sh` holds a table: a name,
+an image, a test class, and the words a wrong credential is told.
+`live.yml` takes its jobs from it, so a new version is one line. The break is
+part of every run, not made once: each counterpart is asked a second time
+with a wrong password, secret or key, and the night is red unless it is
+refused for that reason. PostgreSQL 16 and 19, MySQL 8.4, MariaDB 11 and 13
+and MongoDB 7 and 9 were added to the list above, because they cost a line
+each. The first night found one defect in the product, in what a deploy
+uploads, and two databases that had changed under the tests. When a database
+publishes a new major version, add its line.
 
 ## C. The pipeline
 

@@ -60,6 +60,22 @@ Search surfaces matched text each in its own way, so an accent that one
 folded another did not. They share the product's matcher, held by
 `SearchSurfaceLedgerTest`.
 
+## Closed by 3.24.4 (2026-12-28)
+
+### 11. DB Studio: no live Mongo/Couch tests in CI
+Status: closed v3.24.4
+
+**What the entry said (v1.29.0).** The parse, command and flatten logic is
+tested against canned responses, and SQLite carries the real end-to-end
+burden in CI. `MongoBackend` had live tests run by hand since v2.155.0;
+CouchDB had none.
+
+**What closed it.** The live lane (`scripts/live.sh`, `live.yml`) starts
+MongoDB 7, 8 and 9 and CouchDB 3 every night, each with a password, and runs
+`MongoLiveCursorTest` and `CouchLiveTest` against them. The CouchDB code
+needed no change. CouchDB locks an account after five wrong passwords and
+then says only that; DB Studio shows the sentence as it comes.
+
 ## Closed by 3.24.0 (2026-12-28)
 
 ### 159. A language server that never answers freezes the window

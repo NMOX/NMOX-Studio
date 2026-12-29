@@ -81,8 +81,8 @@ Hub read; the HUD sweeps the ring while any of them is pending.
 previous source, `docker build` tagged with a stamp, replace the one
 container by name with the `nmox.ops.app` label, read it back. The only
 values spliced in are a validated slug, two validated ports and a digit
-stamp; the bundle leaves `node_modules`, `.git`, build output and every
-`.env` at home, skips symlinks, and is refused whole past its caps.
+stamp; the bundle leaves `node_modules`, `.git`, build output (all but
+what the Dockerfile names, `CopiedSources`) and every `.env` at home, skips symlinks, and is refused whole past its caps.
 
 **The HUD** is one painted surface (`HudCanvas`, classified GEOMETRY in
 the painted-surface ledger) over a deterministic layout (`HudLayout`:
@@ -399,7 +399,13 @@ owns the token.
   the sshd's `docker` was a stub script, labeled in its own output, that
   keeps one container's state in a file and prints docker's shapes. The
   Hub's ssh, probe parser, deployer and Terminal door were the real
-  ones; docker was not. A real daemon is the next walk.
+  ones; docker was not. **A real docker since 3.24.4:** `OpsHubLiveTest`
+  drives the engine against an Ubuntu container with an sshd and a docker of
+  its own, every night (`scripts/live.sh server`): the probe, two deploys, the
+  rollback, a build that fails, an app that ends at once, both doors under a
+  pty, and `.dockerignore` read beside docker's own reader. The window's
+  buttons were not pressed against it, and it is a container, not a server
+  with its own kernel.
 - **Not pressed**: the zoom and pan keys and the Quick Search row (the
   background tools deliver neither; tests fire the canvas's named
   actions and the provider, and the layer entry was read out of the

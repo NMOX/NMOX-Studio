@@ -119,6 +119,11 @@ The last line is the verdict, `Journeys run: N, Failures: N`. `installs` in
 place of `all` makes the journeys that fetch real tools from npm and
 Packagist first, and `templates` makes every starter of the New Project
 wizard and presses what it offers of Run, Test and Build; the runners do that each night.
+**See it meet a real server.** `scripts/live.sh postgres-18` starts one in
+docker, runs its live test with the right password and then with a wrong one,
+and removes it. `scripts/live.sh names` lists the fifteen it knows. A new
+live test, or a new version of a server, is a line in its table.
+
 A new starter needs a journey in `Templates`. A new place
 that starts a process needs a door in `Journeys.DOORS`, or a written reason
 why it has none; `JourneyGateTest` asks for it. To write a journey, start

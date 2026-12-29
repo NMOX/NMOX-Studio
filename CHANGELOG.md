@@ -4,6 +4,34 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.4] - 2026-12-28
+
+**Deploy sends what your Dockerfile asks for.** The Ops Hub had never met a
+real docker. The first one showed two mistakes in what it uploads.
+
+### Fixed
+
+- **A Dockerfile that copies what you built here can be deployed.**
+  `COPY dist /usr/share/nginx/html` and `COPY target/*.jar app.jar` stopped
+  at the build, because the Ops Hub leaves build folders behind. It now sends
+  what the Dockerfile names in such a folder, and no more than that: the jar,
+  not the rest of `target`.
+- **A folder of source called `build`, `dist`, `out`, `target` or `coverage`
+  goes along.** `src/build/` was taken for build output and left behind, and
+  the image was made without it. Only a line in the deploy's log said so. A
+  folder with one of these names stays behind now only when a build file, such
+  as `package.json` or `pom.xml`, is beside it.
+
+### Behind the scenes
+
+- **Real servers, every night.** The tests that need one now run against
+  PostgreSQL 16 to 19, MySQL 8.4 and 9.7, MariaDB 11.8 to 13.1, MongoDB 7 to
+  9, CouchDB 3.5, a Keycloak that signs a person in, and an Ubuntu server with
+  its own docker that is deployed to and rolled back. Each is asked twice, the
+  second time with a wrong password, secret or key, which must be refused.
+- Signing in with OAuth 2, CouchDB, and the deploy and its rollback had only
+  met stand-ins before. They needed no change.
+
 ## [3.24.3] - 2026-12-28
 
 **Six language servers wait for your trust, C and C++ among them.** Sixteen
@@ -28247,6 +28275,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.3...v3.24.4
 [3.24.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.2...v3.24.3
 [3.24.2]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.1...v3.24.2
 [3.24.1]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.0...v3.24.1

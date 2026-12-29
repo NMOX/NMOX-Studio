@@ -2345,8 +2345,13 @@ loop without a bill. The Hub keeps its own `known_hosts` under
 `~/.nmox/ops/` and never writes yours. Tab into the HUD and use the
 arrow keys, Enter and Escape to move without a mouse.
 
-A deploy uploads the project without `node_modules`, `.git` and `.env`
-files, and without what the project's `.dockerignore` names. The ignore
+A deploy uploads the project without `node_modules`, `.git`, `.env`
+files and build output, and without what the project's `.dockerignore`
+names. What a `COPY` line in the Dockerfile takes from a build folder does go
+along: with `COPY target/*.jar app.jar` the jar is sent and the rest of
+`target` stays. A folder called `build`, `dist`, `out`, `target` or
+`coverage` counts as build output only when a build file, such as
+`package.json`, is beside it. The ignore
 file is applied only where the result is certain: a file with an
 exception line (`!keep.me`), or with a `Dockerfile.dockerignore` beside
 it, is not applied to the upload at all, and docker applies it on the
