@@ -59,7 +59,7 @@ class ProjectBundleTest {
         Files.writeString(root.resolve("Dockerfile"), """
                 FROM eclipse-temurin:25
                 # COPY coverage /never
-                copy --chown=1:1 \
+                copy --chown=1:1 \\
                   target/*.jar /app/
                 COPY ["./web/dist/", "/srv/web/"]
                 COPY --from=build /coverage /srv/coverage
