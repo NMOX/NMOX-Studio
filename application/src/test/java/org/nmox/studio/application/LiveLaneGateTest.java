@@ -102,7 +102,7 @@ class LiveLaneGateTest {
                 "  run) echo made-container ;;",
                 "  build) echo made-image ;;",
                 "  port) echo 127.0.0.1:49876 ;;",
-                "  exec|image) case \"$FAKE_NAME\" in mongo*) echo 'db version v8.0' ;; *) echo 'postgres (PostgreSQL) 16.9' ;; esac ;;",
+                "  exec|image) [ -f \"$FAKE/mute\" ] && exit 0; case \"$FAKE_NAME\" in mongo*) echo 'db version v8.0' ;; *) echo 'postgres (PostgreSQL) 16.9' ;; esac ;;",
                 "  ps) [ $mine = yes ] && echo made-container || echo someones-container ;;",
                 "  images) [ $mine = yes ] && { case \"$FAKE_NAME\" in server) echo made-image ;; esac; true; } || echo someones-image ;;",
                 "  rm|rmi) shift; for id in \"$@\"; do case \"$id\" in -*) ;; *) echo \"$id\" >> \"$FAKE/removed\" ;; esac; done ;;",
@@ -179,6 +179,8 @@ class LiveLaneGateTest {
         bad.put("the wrong credential was good enough", run(tmp.resolve("b5"), "postgres-16", 0, PASSED, PASSED, ""));
         bad.put("it failed for another reason", run(tmp.resolve("b6"), "postgres-16", 0, PASSED, REFUSED, "Connection refused"));
         bad.put("the second asking never ran", run(tmp.resolve("b7"), "postgres-16", 0, PASSED, "", ""));
+        Files.createFile(Files.createDirectories(tmp.resolve("b11/state")).resolve("mute"));
+        bad.put("the server did not say which it is", run(tmp.resolve("b11"), "postgres-16", 0, PASSED, REFUSED, WORDS));
         bad.forEach((what, ran) -> assertThat(ran.exit()).as("%s: %s", what, ran.verdict()).isEqualTo(1));
         assertThat(bad.get("the wrong credential was good enough").verdict()).endsWith("wrong-credential=accepted");
         assertThat(bad.get("it failed for another reason").verdict()).endsWith("wrong-credential=failed-otherwise");
