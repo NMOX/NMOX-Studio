@@ -20,10 +20,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The paging and cancel decisions against a REAL MongoDB — skipped
- * unless {@code -Dnmox.mongo.live=host:port} names one (debt ledger 11:
- * CI has no server). Run it against a throwaway container:
+ * unless {@code -Dnmox.mongo.live=host:port} names one. The Live
+ * workflow does so every night, against a server that asks for a password
+ * ({@code scripts/live.sh mongo-8}). By hand, against a throwaway container:
  * {@code docker run --rm -p 127.0.0.1:27777:27017 mongo:7}, then
- * {@code -Dnmox.mongo.live=127.0.0.1:27777}.
+ * {@code -Dnmox.mongo.live=127.0.0.1:27777}; it signs in as {@code root}
+ * when {@link LivePassword} has a password for it.
  */
 @EnabledIfSystemProperty(named = "nmox.mongo.live", matches = ".+:\\d+")
 class MongoLiveCursorTest {
@@ -38,13 +40,19 @@ class MongoLiveCursorTest {
         return Integer.parseInt(System.getProperty("nmox.mongo.live").split(":")[1]);
     }
 
+    private static String password() {
+        return LivePassword.of("nmox.mongo.live");
+    }
+
     private static MongoClient admin() {
-        return MongoClients.create("mongodb://" + host() + ":" + port());
+        // hexadecimal in the Live workflow, so it needs no encoding here; the backend under test does its own
+        return MongoClients.create("mongodb://" + (password().isEmpty() ? "" : "root:" + password() + "@") + host() + ":" + port());
     }
 
     private static MongoBackend backend() {
         return new MongoBackend(new ConnectionSpec("live", "live", DbEngine.MONGODB,
-                host(), port(), DB, "", ""), null);
+                host(), port(), DB, password().isEmpty() ? "" : "root", ""),
+                password().isEmpty() ? null : password().toCharArray());
     }
 
     private static void seed(MongoClient client, int count) {

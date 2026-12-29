@@ -1,0 +1,335 @@
+package org.nmox.studio.infra.ops;
+
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.TreeSet;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.infra.ops.model.OpsKind;
+import org.nmox.studio.infra.ops.model.OpsNode;
+import org.nmox.studio.infra.ops.remote.ContainerDoors;
+import org.nmox.studio.infra.ops.remote.DeployPlan;
+import org.nmox.studio.infra.ops.remote.Deployer;
+import org.nmox.studio.infra.ops.remote.ProcessRemoteRunner;
+import org.nmox.studio.infra.ops.remote.ProjectBundle;
+import org.nmox.studio.infra.ops.remote.RemoteRunner;
+import org.nmox.studio.infra.ops.remote.SshTarget;
+import org.openide.util.RequestProcessor;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The Hub's deploy, rollback and doors on a server with a REAL docker, over
+ * the machine's own ssh (debt ledger 141: until this test docker was a
+ * recording runner or a stub that printed its shapes). Skipped unless
+ * {@code -Dnmox.ssh.live=host:port} names a server; the Live workflow makes
+ * one every night ({@code scripts/live.sh server}): Ubuntu with the packages
+ * the Hub's own first boot installs, an sshd that takes the key
+ * {@code -Dnmox.live.keyFile} names, and port 8081 published as
+ * {@code -Dnmox.ssh.live.web}. No cloud provider is involved.
+ *
+ * <p>It signs in as root and uses {@code /srv/nmox}, so it is for a
+ * throwaway server only. The cases are one story and run in order.
+ */
+@EnabledIfSystemProperty(named = "nmox.ssh.live", matches = ".+:\\d+")
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class OpsHubLiveTest {
+
+    private static final int WEB = 8081;
+
+    @TempDir
+    Path tmp;
+
+    private final List<OpsEvent> feed = Collections.synchronizedList(new ArrayList<>());
+    private OpsHub hub;
+    private RemoteRunner ssh;
+    private SshTarget target;
+    private OpsNode host;
+
+    @BeforeEach
+    void connect() throws Exception {
+        String[] at = System.getProperty("nmox.ssh.live").split(":");
+        target = new SshTarget("root", at[0], Integer.parseInt(at[1]), System.getProperty("nmox.live.keyFile"));
+        ssh = new ProcessRemoteRunner(tmp.resolve("known hosts").toString());
+        hub = onEdt(() -> new OpsHub(System::currentTimeMillis, SwingUtilities::invokeLater, ssh,
+                new OpsHubTest.MemoryPrefs(null, ""), OpsHub.lane(new RequestProcessor("live cloud", 1, true)),
+                OpsHub.lane(new RequestProcessor("live ssh", 2, true))).withProviders(List.of()));
+        onEdt(() -> {
+            hub.addListener(new OpsHub.Listener() {
+                @Override
+                public void event(OpsEvent event) {
+                    feed.add(event);
+                    System.out.println("[live] " + event.text());
+                }
+
+                @Override
+                public void stateChanged() {
+                }
+            });
+            host = hub.addManualHost(target, "live");
+            hub.probe(host);
+            return null;
+        });
+        await("the server answers the probe", 60, () -> host.status.reachable() || !feed.isEmpty() && feed.stream()
+                .anyMatch(e -> e.text().contains("Permission denied")));
+        assertThat(onEdt(() -> host.status.reachable())).as("the server let us in: %s", feed).isTrue();
+    }
+
+    private static <T> T onEdt(Callable<T> body) throws Exception {
+        FutureTask<T> task = new FutureTask<>(body);
+        SwingUtilities.invokeAndWait(task);
+        return task.get();
+    }
+
+    private static void await(String what, int seconds, Callable<Boolean> done) throws Exception {
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        while (!onEdt(done)) {
+            assertThat(System.nanoTime()).as("still waiting: %s", what).isLessThan(until);
+            Thread.sleep(100);
+        }
+    }
+
+    private static String stamp() throws InterruptedException {
+        Thread.sleep(2); // no two alike
+        return Long.toString(System.currentTimeMillis());
+    }
+
+    /** A project whose page says {@code words}, and which is a real image build. */
+    private Path project(String name, String words, String... dockerfile) throws Exception {
+        Path project = Files.createDirectories(tmp.resolve(name));
+        Files.createDirectories(project.resolve("www"));
+        Files.writeString(project.resolve("www/index.html"), words);
+        Files.writeString(project.resolve(".env"), "NEVER=travels");
+        Files.writeString(project.resolve("Dockerfile"), dockerfile.length > 0 ? String.join("\n", dockerfile) + "\n" : """
+                FROM busybox:1
+                COPY . /app
+                EXPOSE 3000
+                CMD ["httpd", "-f", "-v", "-p", "3000", "-h", "/app/www"]
+                """);
+        return project;
+    }
+
+    private DeployRun deploy(Path project, DeployPlan plan) throws Exception {
+        DeployRun run = onEdt(() -> hub.deploy(host, project.toFile(), plan));
+        assertThat(run).as("the deploy was not refused: %s", feed).isNotNull();
+        await("the deploy ends", 300, () -> run.finished);
+        System.out.println("[live] " + run.steps + " " + run.outcome + "\n  " + String.join("\n  ", onEdt(run::tail)));
+        settled();
+        return run;
+    }
+
+    /** The Hub looks again by itself after a run; this waits for a look that began after now. */
+    private void settled() throws Exception {
+        String before = onEdt(() -> host.facts.toString());
+        onEdt(() -> {
+            hub.probe(host);
+            return null;
+        });
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
+        while (onEdt(() -> host.facts.toString()).equals(before) && System.nanoTime() < until) {
+            Thread.sleep(100);
+        }
+    }
+
+    private OpsNode service(String container) throws Exception {
+        return onEdt(() -> hub.topology().nodes().stream()
+                .filter(n -> n.kind == OpsKind.SERVICE && container.equals(n.facts.get("container"))).findFirst().orElse(null));
+    }
+
+    /** The page as somebody outside the server gets it. */
+    private static String page() throws Exception {
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://" + System.getProperty("nmox.ssh.live.web") + "/"))
+                .timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString()).body();
+    }
+
+    /** One line on the server, by the product's own runner; its output. */
+    private List<String> remote(String command, byte[] stdin) {
+        List<String> lines = Collections.synchronizedList(new ArrayList<>());
+        RemoteRunner.Result r = ssh.run(target, command, stdin == null ? null : new ByteArrayInputStream(stdin), lines::add, Duration.ofMinutes(3));
+        assertThat(r.ok()).as("%s: %s", command, r.tail()).isTrue();
+        return lines;
+    }
+
+    @Test
+    @Order(1)
+    @DisplayName("live: the probe reads a real server: its load, memory, disk, docker and mosh, and the new key is the Hub's own to keep")
+    void theProbe() throws Exception {
+        System.out.println("[live] " + onEdt(() -> host.facts));
+        assertThat(onEdt(() -> host.facts)).containsEntry("docker", "yes");
+        assertThat(onEdt(() -> hub.deployRefusal(host, tmp.toFile()))).as("no Dockerfile here").isNotNull();
+        assertThat(Files.readString(tmp.resolve("known hosts"))).contains("ssh-ed25519");
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("live: a project is built and runs on the server, a second replaces it, and a rollback brings the first back")
+    void deployDeployRollback() throws Exception {
+        DeployPlan first = new DeployPlan("shop", WEB, 3000, stamp());
+        DeployRun one = deploy(project("one", "the first page"), first);
+        assertThat(one.ok()).as("%s", one.outcome).isTrue();
+        assertThat(one.outcome.httpCode()).isEqualTo("200");
+        assertThat(one.steps.values()).containsOnly(DeployRun.StepState.OK);
+        assertThat(page()).isEqualTo("the first page");
+        assertThat(remote("docker exec nmox-shop ls -a /app", null)).contains("Dockerfile", "www").doesNotContain(".env");
+
+        OpsNode shop = service("nmox-shop");
+        assertThat(shop).as("the service is on the Hub").isNotNull();
+        assertThat(shop.app).isEqualTo("shop");
+        OpsHub.RollbackOffer none = offer(shop);
+        assertThat(none.ok()).as("nothing older to go back to").isFalse();
+
+        DeployPlan second = new DeployPlan("shop", WEB, 3000, stamp());
+        assertThat(deploy(project("two", "the second page"), second).ok()).isTrue();
+        assertThat(page()).isEqualTo("the second page");
+
+        OpsHub.RollbackOffer offer = offer(service("nmox-shop"));
+        assertThat(offer.refusal()).isNull();
+        assertThat(offer.fromStamp()).isEqualTo(second.stamp());
+        assertThat(offer.plan()).as("the first image, on the ports docker reports").isEqualTo(first);
+        DeployRun back = onEdt(() -> hub.rollback(host, offer.plan(), offer.fromStamp()));
+        await("the rollback ends", 120, () -> back.finished);
+        assertThat(back.ok()).as("%s", back.outcome).isTrue();
+        assertThat(page()).isEqualTo("the first page");
+        assertThat(remote("docker ps --format '{{.Names}} {{.Image}}'", null)).containsExactly("nmox-shop nmox/shop:" + first.stamp());
+    }
+
+    private OpsHub.RollbackOffer offer(OpsNode service) throws Exception {
+        OpsHub.RollbackOffer[] got = {null};
+        onEdt(() -> {
+            hub.rollbackOffer(service, o -> got[0] = o);
+            return null;
+        });
+        await("the server says which images it holds", 60, () -> got[0] != null);
+        System.out.println("[live] " + got[0]);
+        return got[0];
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("live: a build that fails stops there with docker's words, and what ran keeps running")
+    void aBrokenBuild() throws Exception {
+        DeployRun run = deploy(project("broken", "never seen", "FROM busybox:1", "RUN echo about-to-fail && exit 7"),
+                new DeployPlan("shop", WEB, 3000, stamp()));
+        assertThat(run.ok()).isFalse();
+        assertThat(run.outcome.failedAt()).isEqualTo(Deployer.Step.BUILD);
+        assertThat(run.outcome.reason()).contains("exit 7").contains("7");
+        assertThat(page()).isEqualTo("the first page");
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("live: an app that ends at once is not called running, and docker's word for it is the reason")
+    void aCrashingApp() throws Exception {
+        DeployRun run = deploy(project("crash", "never seen", "FROM busybox:1", "CMD [\"sh\", \"-c\", \"exit 3\"]"),
+                new DeployPlan("crash", WEB + 1, 3000, stamp()));
+        assertThat(run.ok()).isFalse();
+        assertThat(run.outcome.failedAt()).isEqualTo(Deployer.Step.VERIFY);
+        assertThat(OpsHub.reasonOf(run.outcome)).contains("Restarting");
+        remote("docker rm -f nmox-crash", null);
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("live: the two doors open on a real container: its log is followed, and a shell in it answers")
+    void theDoors() throws Exception {
+        page(); // a line for the log
+        String log = door(ContainerDoors.logs("nmox-shop"), "", "GET /", 20);
+        assertThat(log).contains("GET /");
+        String shell = door(ContainerDoors.shell("nmox-shop"), "echo in-$((40 + 2)); cat /app/www/index.html; exit\n", "the first page", 20);
+        assertThat(shell).contains("in-42").contains("the first page");
+    }
+
+    /** What the Terminal tab runs, under a pty of its own (util-linux's {@code script}), until {@code wanted} was printed. */
+    private String door(String line, String typed, String wanted, int seconds) throws Exception {
+        List<String> argv = target.interactiveSsh(tmp.resolve("known hosts").toString(), line);
+        StringBuilder quoted = new StringBuilder();
+        for (String arg : argv) {
+            quoted.append(quoted.isEmpty() ? "" : " ").append('\'').append(arg.replace("'", "'\\''")).append('\'');
+        }
+        Path out = Files.createTempFile(tmp, "door", ".txt");
+        Process p = new ProcessBuilder("script", "-qefc", quoted.toString(), "/dev/null").redirectErrorStream(true)
+                .redirectOutput(out.toFile()).start();
+        try {
+            p.getOutputStream().write(typed.getBytes(StandardCharsets.UTF_8));
+            p.getOutputStream().flush();
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+            while (!Files.readString(out).contains(wanted)) {
+                assertThat(System.nanoTime()).as("still waiting for %s in: %s", wanted, Files.readString(out)).isLessThan(until);
+                Thread.sleep(100);
+            }
+            return Files.readString(out);
+        } finally {
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+            p.destroyForcibly();
+        }
+    }
+
+    /**
+     * The upload leaves out what {@code .dockerignore} names, by a reader
+     * of our own. The rule it must keep: the image is the one docker makes
+     * from the whole folder. So the same folder is built twice, once from
+     * what the Hub sends and once from all of it.
+     */
+    @Test
+    @Order(6)
+    @DisplayName("live: the image built from what the Hub sends holds the same files as one built from the whole folder")
+    void dockerIgnoreAsDockerReadsIt() throws Exception {
+        for (String ignore : List.of(
+                "*.log\n**/*.tmp\ndata/**\n**/cache/*/blob\ndocs\n# a comment\n  spaced  \nsub/\n/rooted\nq?.txt\n",
+                "*\n", "**/deep\nnot/there\n./dotted\ndata\n", "*.md\n!README.md\n", "[a-c]*.txt\ndist\n")) {
+            Path project = project("ignore", "page", "FROM busybox:1", "COPY . /app", "CMD [\"true\"]");
+            Files.delete(project.resolve(".env")); // held back whatever the file says, so it would be a difference by design
+            Files.writeString(project.resolve(".dockerignore"), ignore);
+            for (String file : List.of("a.log", "src/a.log", "x.tmp", "a/b/c/x.tmp", "data/big.bin", "data/a/b/big.bin", "cache/y/blob",
+                    "x/cache/y/blob", "x/cache/y/z/blob", "docs/index.md", "docs2/index.md", "spaced", "sub/one", "other/sub/one", "rooted",
+                    "other/rooted", "q1.txt", "q12.txt", "deep/x", "a/deep/x", "dotted", "README.md", "CHANGES.md", "src/NOTES.md",
+                    "a1.txt", "d1.txt", "dist/app.js", "src/dist/app.js")) {
+                Path at = project.resolve(file);
+                Files.createDirectories(at.getParent());
+                Files.writeString(at, file);
+            }
+            ProjectBundle.Manifest sent = ProjectBundle.plan(project);
+            java.io.ByteArrayOutputStream ours = new java.io.ByteArrayOutputStream();
+            ProjectBundle.write(project, sent, ours);
+            List<String> everything;
+            try (var walk = Files.walk(project)) {
+                everything = walk.filter(Files::isRegularFile).map(p -> project.relativize(p).toString()).sorted().toList();
+            }
+            java.io.ByteArrayOutputStream whole = new java.io.ByteArrayOutputStream();
+            ProjectBundle.write(project, new ProjectBundle.Manifest(everything, 0, List.of(), null), whole);
+            TreeSet<String> fromOurs = image("ours", ours.toByteArray());
+            TreeSet<String> fromAll = image("all", whole.toByteArray());
+            System.out.println("[live] .dockerignore " + ignore.replace("\n", " | ") + ": " + everything.size() + " files, " + sent.files().size()
+                    + " sent, " + fromAll.size() + " in the image");
+            assertThat(fromOurs).as(ignore).isEqualTo(fromAll);
+        }
+    }
+
+    /** Builds a folder on the server and lists the files under /app in the image. */
+    private TreeSet<String> image(String tag, byte[] tarGz) {
+        String dir = "/srv/nmox-live/" + tag;
+        remote("set -e; rm -rf " + dir + "; mkdir -p " + dir + "; tar xzf - -C " + dir, tarGz);
+        remote("docker build -q -t live/" + tag + " " + dir, null);
+        return new TreeSet<>(remote("docker run --rm live/" + tag + " sh -c 'cd /app 2>/dev/null && find . -type f'", null));
+    }
+}

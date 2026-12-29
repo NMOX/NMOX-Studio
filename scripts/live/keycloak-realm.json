@@ -1,0 +1,38 @@
+{
+  "realm": "nmox",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "studio",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "@SECRET@",
+      "standardFlowEnabled": true,
+      "serviceAccountsEnabled": true,
+      "redirectUris": ["http://127.0.0.1/callback", "http://localhost/callback"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    },
+    {
+      "clientId": "studio-asks",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "@SECRET@",
+      "standardFlowEnabled": true,
+      "consentRequired": true,
+      "redirectUris": ["http://127.0.0.1/callback"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "walker",
+      "enabled": true,
+      "email": "walker@example.org",
+      "emailVerified": true,
+      "firstName": "Wal",
+      "lastName": "Ker",
+      "credentials": [{ "type": "password", "value": "@PERSON@", "temporary": false }]
+    }
+  ]
+}

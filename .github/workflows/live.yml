@@ -1,0 +1,67 @@
+name: Live
+
+# The tests that need a real counterpart, against real ones: DB Studio against
+# the database versions people run, API Studio's sign-in against an identity
+# provider, and an Ops Hub deploy and rollback on a server with its own docker
+# (scripts/live.sh, architecture plan 3.24, B7). Every counterpart is asked a
+# second time with a wrong credential and must refuse it.
+#
+# Nightly, on demand, and on a push to a live/** branch, which is how a change
+# to this lane is seen before its branch merges. Informational: it has no
+# pull_request trigger, so it cannot be made a required check, and no release
+# waits for it. The images are named by major version and move under it, so a
+# red night can be a database's new release; that is what it is for.
+# It creates nothing at a cloud provider and holds no token.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 2 * * *'
+  push:
+    branches: ['live/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  names:
+    name: the counterparts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.names.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: names
+        run: echo "names=$(scripts/live.sh names | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  live:
+    name: live (${{ matrix.name }})
+    needs: names
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.names.outputs.names) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: 25
+          cache: maven
+      - name: Ask it
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -o pipefail
+          scripts/live.sh "$NAME" | tee "$RUNNER_TEMP/live.txt"
+      - name: The verdict
+        if: always()
+        run: |
+          grep '^LIVE ' "$RUNNER_TEMP/live.txt" >> "$GITHUB_STEP_SUMMARY" || echo "no verdict was written" >> "$GITHUB_STEP_SUMMARY"
