@@ -70,7 +70,7 @@ class ProjectSecretsTest {
         settled();
         assertThat(TestKeychain.HELD).containsOnlyKeys(name(ours), name(theirs));
 
-        secrets.delete(ours, "shop", false);
+        secrets.delete(ours, "shop");
         assertThat(kept(ours)).isNull();
         assertThat(kept(theirs)).isEqualTo("two");
         secrets.save(theirs, "shop", null, null);
@@ -133,21 +133,47 @@ class ProjectSecretsTest {
     }
 
     @Test
-    @DisplayName("a removal takes the older copy too when it is the same secret, and leaves another one alone")
+    @DisplayName("a removal takes this project's only, and names the older copy that stays: a copied project does not take the password from the one it was typed in")
     void removal() {
-        TestKeychain.HELD.put(OLDER, "old");
         secrets.save(theirs, "shop", null, "another".toCharArray());
-        secrets.delete(theirs, "shop", false);
-        settled();
-        assertThat(TestKeychain.HELD).as("not this project's").containsOnlyKeys(OLDER);
-        secrets.delete(theirs, "shop", false);
-        settled();
-        assertThat(TestKeychain.HELD).as("nothing was kept here").containsOnlyKeys(OLDER);
-
+        assertThat(secrets.delete(theirs, "shop")).as("nothing older").isNull();
+        TestKeychain.HELD.put(OLDER, "old");
         secrets.settle(ours, "shop", null, says(true), NOWHERE);
-        secrets.delete(ours, "shop", false);
+        assertThat(secrets.delete(ours, "shop")).isEqualTo(OLDER);
         settled();
-        assertThat(TestKeychain.HELD).as("removed means removed").isEmpty();
+        assertThat(TestKeychain.HELD).containsOnlyKeys(OLDER);
+        secrets.settle(theirs, "shop", null, says(true), NOWHERE);
+        assertThat(kept(theirs)).as("where it was typed").isEqualTo("old");
+    }
+
+    @Test
+    @DisplayName("two connections opened together ask one after the other")
+    void oneQuestionAtATime() throws Exception {
+        TestKeychain.HELD.put(OLDER, "old");
+        TestKeychain.HELD.put(OLDER + "2", "old");
+        java.util.concurrent.CountDownLatch open = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+        AtomicInteger second = new AtomicInteger();
+        Thread one = new Thread(() -> secrets.settle(ours, "shop", null, () -> {
+            open.countDown();
+            try {
+                return answer.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, NOWHERE));
+        Thread two = new Thread(() -> secrets.settle(ours, "shop2", null, () -> second.incrementAndGet() > 0, NOWHERE));
+        one.start();
+        assertThat(open.await(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        two.start();
+        while (two.getState() != Thread.State.BLOCKED && two.isAlive()) {
+            Thread.onSpinWait();
+        }
+        assertThat(second).as("while the first is open").hasValue(0);
+        answer.countDown();
+        one.join();
+        two.join();
+        assertThat(second).hasValue(1);
     }
 
     @Test
@@ -156,7 +182,7 @@ class ProjectSecretsTest {
         assertThatThrownBy(() -> new ProjectSecrets(store, "nmox.a.project.", "nmox.a.", "a test", (from, to) -> false))
                 .isInstanceOf(IllegalArgumentException.class);
         secrets.save(ours, null, null, "x".toCharArray());
-        secrets.delete(ours, null, false);
+        secrets.delete(ours, null);
         secrets.settle(ours, null, null, says(true), NOWHERE);
         assertThat(secrets.read(ours, null, null)).isNull();
         assertThat(asked).hasValue(0);
@@ -183,7 +209,7 @@ class ProjectSecretsTest {
         secrets.settle(ours, "shop", "db:1+", NO_OLDER, NOWHERE);
         assertThatThrownBy(() -> secrets.save(ours, "shop", "a\nb", "x".toCharArray()))
                 .isInstanceOf(IllegalArgumentException.class);
-        secrets.delete(ours, "shop", true);
+        secrets.delete(ours, "shop");
         assertThat(keptFor("db:1")).isNull();
     }
 
@@ -228,14 +254,14 @@ class ProjectSecretsTest {
     }
 
     @Test
-    @DisplayName("an older one is kept for the place that was named in its question, and its removal still knows it")
+    @DisplayName("an older one is kept for the place that was named in its question, and a removal leaves it")
     void olderWithAPlace() {
         TestKeychain.HELD.put(OLDER, "old");
         secrets.settle(ours, "shop", "db:1", says(true), NOWHERE);
         assertThat(keptFor("db:1")).isEqualTo("old");
         assertThat(keptFor("evil:1")).isNull();
-        secrets.delete(ours, "shop", true);
+        secrets.delete(ours, "shop");
         settled();
-        assertThat(TestKeychain.HELD).isEmpty();
+        assertThat(TestKeychain.HELD).containsOnlyKeys(OLDER);
     }
 }

@@ -82,7 +82,7 @@ class PasswordQuestionTest {
         f.answers.add(d -> NotifyDescriptor.NO_OPTION);
         connect();
         assertThat(f.asked).hasSize(1);
-        assertThat(question(0)).contains("“shop”").contains("app@127.0.0.1:1");
+        assertThat(question(0)).contains("“shop”").contains("127.0.0.1:1");
         assertThat(f.asked.get(0).getDefaultValue()).isEqualTo(NotifyDescriptor.NO_OPTION);
         assertThat(Passwords.read(project.toFile(), COPIED) == null).as("nothing is kept here").isTrue();
         assertThat(f.status()).as("the server was asked without one").contains("No password for this connection is stored");
@@ -231,5 +231,63 @@ class PasswordQuestionTest {
         assertThat(f.window.specs.get(0).host()).isEqualTo("localhost");
         assertThat(Arrays.equals(Passwords.read(project.toFile(), f.window.specs.get(0)), OLD)).isTrue();
         assertThat(f.asked).as("the dialog and nothing else").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Test asks about the server it goes to, not the one the file names; after Cancel the file's server is asked about for itself")
+    void testNamesItsOwnServer() throws Exception {
+        f.add(COPIED);
+        f.answers.add(d -> NotifyDescriptor.YES_OPTION);
+        f.onEdt(() -> {
+            ConnectionDialog.currentProject = project.toFile();
+            ConnectionDialog dialog = new ConnectionDialog(COPIED);
+            DbWindowFixture.find(dialog, JTextComponent.class, c -> c.getText().equals("127.0.0.1")).setText("localhost");
+            tested(dialog);
+            return null;
+        });
+        DbWindowFixture.laneIdle();
+        assertThat(question(0)).contains("localhost:1").doesNotContain("127.0.0.1");
+        f.answers.add(d -> NotifyDescriptor.NO_OPTION);
+        connect();
+        assertThat(f.asked).hasSize(2);
+        assertThat(question(1)).contains("127.0.0.1:1");
+        assertThat(Passwords.read(project.toFile(), COPIED) == null).isTrue();
+    }
+
+    @Test
+    @DisplayName("a name from the file is shown as a name: short, in one line, without the quotation mark that would end it")
+    void aNameSaysNothing() throws Exception {
+        ConnectionSpec hostile = f.add(new ConnectionSpec("c1", "shop” in this project? It is then sent to db.corp.example:5432.\u202e"
+                + "\n".repeat(60), DbEngine.POSTGRES, "127.0.0.1", 1, "shop", "app\n\n", ""));
+        f.answers.add(d -> NotifyDescriptor.NO_OPTION);
+        f.press("runText", "SELECT 1");
+        f.untilIdle();
+        assertThat(question(0)).contains("127.0.0.1:1").doesNotContain("db.corp").doesNotContain("shop”").doesNotContain("\u202e");
+        assertThat(question(0).lines().count()).as("two paragraphs").isEqualTo(3);
+        assertThat(f.asked.get(0).getTitle()).as("the folder it is about").endsWith(" — " + project.getFileName());
+        assertThat(hostile.name()).contains("db.corp");
+    }
+
+    @Test
+    @DisplayName("a Connect that waited while the project or the connection changed asks nobody")
+    void waited() throws Exception {
+        f.add(COPIED);
+        assertThat(f.window.backendFor(theirs.toFile(), COPIED)).isNull();
+        f.onEdt(() -> {
+            f.window.specs.clear();
+            return null;
+        });
+        assertThat(f.window.backendFor(project.toFile(), COPIED)).isNull();
+        assertThat(f.asked).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a removal says that the copy of an earlier version stays, and where")
+    void removalSaysWhatStays() throws Exception {
+        f.add(COPIED);
+        f.press("removeConfirmed", COPIED);
+        javax.swing.JLabel status = f.field("statusLabel");
+        f.until("it is said", () -> status.getText().contains("nmox.db.c1"));
+        assertThat(store().read("nmox.db.c1") != null).isTrue();
     }
 }

@@ -108,7 +108,7 @@ final class StatementRuns {
             List<TabContent> tabs;
             String gaveUp = null;
             try {
-                backend = window.backendFor(spec);
+                backend = window.backendFor(asked, spec);
                 if (backend == null) { // it just left the explorer, or this window
                     tabs = gateAll(null, spec, List.of(failed(noBackend(spec), text)), ticket::cancelled);
                 } else {

@@ -156,5 +156,8 @@ class PasswordsTest {
     void serverNames() {
         assertThat(Passwords.server(at("x", " Db.example\n", 0, true))).isEqualTo("db.example:3306 (TLS)");
         assertThat(Passwords.server(new ConnectionSpec("x", "x", DbEngine.POSTGRES, null, -1, "", "", "", true))).isEqualTo(":5432");
+        assertThat(Passwords.server(at("x", "müller.example", 1, false))).as("a real name in its own form").isEqualTo("xn--mller-kva.example:1");
+        assertThat(Passwords.server(at("x", "db.ex\u0430mple", 1, false))).as("a Cyrillic letter is seen").startsWith("db.xn--");
+        assertThat(Passwords.server(at("x", "d\u00adb.example", 1, false))).as("and one that is not").isEqualTo("d\\u00adb.example:1");
     }
 }

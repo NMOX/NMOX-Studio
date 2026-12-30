@@ -111,8 +111,8 @@ is read under both names, as `nmox.oracle.apikey` still is.
 | `nmox.api.` and the request, or `nmox.api.var.` and the variable | API Studio's credentials |
 | `nmox.project.db.`, the project folder's key and the connection | database passwords, each after its server and a line end |
 | `nmox.project.web3.`, the project folder's key and the network | secret RPC addresses |
-| `nmox.db.` and the connection | database passwords from before 3.24.8; copied after a yes, never written |
-| `nmox.web3.` and the network | secret RPC addresses from before 3.24.8; copied after a yes, never written |
+| `nmox.db.` and the connection | database passwords from before 3.24.8; copied after a yes, never written, never removed |
+| `nmox.web3.` and the network | secret RPC addresses from before 3.24.8; copied after a yes, never written, never removed |
 | `nmox.cloud.` and the provider | cloud tokens |
 | `nmox.irc.` and the network | NickServ passwords |
 | `nmox.kvasir.apikey`, `nmox.kvasir.openai.apikey`, `nmox.kvasir.google.apikey`, `nmox.kvasir.local.apikey` | KVASIR's keys |

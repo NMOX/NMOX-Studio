@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.dbstudio.engine.Passwords;
 import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
@@ -21,7 +22,9 @@ import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.RP;
 @Messages({
     "DbStudioTopComponent_askedElsewhere=Nothing was changed — the question was about another project",
     "DbStudioTopComponent_savedInItsOwn={0} was saved in {1}, the project it was made for",
-    "DbStudioTopComponent_connectionWaiting={0} is not saved in {1} yet — it is kept here and written as soon as the file can be; its password stays in the keychain"
+    "DbStudioTopComponent_connectionWaiting={0} is not saved in {1} yet — it is kept here and written as soon as the file can be; its password stays in the keychain",
+    // {0} the entry's name in the system's keychain
+    "DbStudioTopComponent_olderStays=The password saved by an earlier version stays in the keychain as {0}, since another project may use it"
 })
 final class PendingConnections {
 
@@ -177,9 +180,20 @@ final class PendingConnections {
             removalsPending.remove(removal);
             String id = removal.spec().id();
             if (window.specs.stream().noneMatch(s -> s.id().equals(id))) {
-                RP.post(() -> Passwords.delete(dir, id)); // keyring may block — off the EDT
+                deletePassword(dir, id);
             }
         }
+    }
+
+    /** Off the event thread: the keyring may block. One that an older release kept stays, and that is said. */
+    private void deletePassword(File dir, String id) {
+        RP.post(() -> {
+            String stays = Passwords.delete(dir, id);
+            if (stays != null) {
+                javax.swing.SwingUtilities.invokeLater(() ->
+                        window.status(Bundle.DbStudioTopComponent_olderStays(PlainText.oneLine(stays, 80)), Color.GRAY));
+            }
+        });
     }
 
     /** Save lane → EDT: a write without these connections landed; their passwords go now. */
@@ -187,7 +201,7 @@ final class PendingConnections {
         removalsPending.removeAll(removed);
         for (HeldConnection removal : removed) {
             String id = removal.spec().id();
-            RP.post(() -> Passwords.delete(removal.dir(), id)); // keyring may block — off the EDT
+            deletePassword(removal.dir(), id);
         }
     }
 

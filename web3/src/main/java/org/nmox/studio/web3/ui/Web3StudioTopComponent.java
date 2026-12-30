@@ -1076,7 +1076,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         networks.remove(network);
         if (network.secretUrl()) {
             String name = network.name();
-            RP.post(() -> RpcSecrets.delete(asked, name));
+            RP.post(() -> OlderAddress.saidThatItStays(this, RpcSecrets.delete(asked, name)));
         }
         saveWorkspace();
         rebuildNetworksBranch();

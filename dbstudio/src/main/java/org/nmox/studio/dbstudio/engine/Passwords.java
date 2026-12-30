@@ -1,6 +1,7 @@
 package org.nmox.studio.dbstudio.engine;
 
 import java.io.File;
+import java.net.IDN;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -56,7 +57,25 @@ public final class Passwords {
     public static String server(ConnectionSpec spec) {
         int port = spec.port() > 0 ? spec.port() : spec.engine().defaultPort();
         String host = spec.host() == null ? "" : spec.host().strip().replaceAll("\\p{Cntrl}", "").toLowerCase(Locale.ROOT);
-        return host + ":" + port + (spec.secure() && spec.engine().offersTls() ? TLS : "");
+        return written(host) + ":" + port + (spec.secure() && spec.engine().offersTls() ? TLS : "");
+    }
+
+    /** A host in the letters every reader can tell apart: a Cyrillic "a" looks like the Latin one and is another server. */
+    private static String written(String host) {
+        if (host.chars().allMatch(c -> c < 128)) {
+            return host;
+        }
+        try {
+            String ascii = IDN.toASCII(host);
+            if (IDN.toUnicode(ascii).equals(host)) {
+                return ascii;
+            }
+        } catch (IllegalArgumentException noSuchName) {
+            // written out below
+        }
+        StringBuilder out = new StringBuilder();
+        host.chars().forEach(c -> out.append(c < 128 ? String.valueOf((char) c) : String.format("\\u%04x", c)));
+        return out.toString();
     }
 
     /**
@@ -77,9 +96,9 @@ public final class Passwords {
         return KEPT.read(project, spec.id(), server(spec));
     }
 
-    /** Removes the stored password for a connection of a project, if any. */
-    public static void delete(File project, String specId) {
-        KEPT.delete(project, specId, true);
+    /** Removes the stored password for a connection of a project, if any. See {@link ProjectSecrets#delete} for the answer. */
+    public static String delete(File project, String specId) {
+        return KEPT.delete(project, specId);
     }
 
     /** The person has edited the connection themselves and typed no new password: the one it has goes to the server they named. */

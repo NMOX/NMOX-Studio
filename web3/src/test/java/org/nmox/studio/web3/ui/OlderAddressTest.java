@@ -124,4 +124,22 @@ class OlderAddressTest {
         assertThat(OLD.replace("http:", "ws:").equals(at)).isTrue();
         studio.press(studio.window, "STOP");
     }
+
+    @Test
+    @DisplayName("a removal says that the copy of an earlier version stays, and where")
+    void removalSaysWhatStays() throws Exception {
+        studio.edt(() -> studio.addToCombo(GATEWAY));
+        studio.person.then(NotifyDescriptor.NO_OPTION).then(NotifyDescriptor.YES_OPTION);
+        choose();
+        studio.press(studio.window, "Remove Network\u2026");
+        studio.settle();
+        assertThat(studio.status()).contains("nmox.web3.Gateway");
+        assertThat(store().read("nmox.web3.Gateway") != null).isTrue();
+    }
+
+    @Test
+    @DisplayName("a network's name from the file is shown as a name: short, in one line, without the quotation mark that would end it")
+    void aNameSaysNothing() {
+        assertThat(OlderAddress.named("Gateway” in this project\n\nfor certain, and it is quite safe")).isEqualTo("Gateway' in this project\uFFFD\uFFFDfor certain, a…");
+    }
 }

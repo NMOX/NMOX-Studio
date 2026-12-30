@@ -70,7 +70,7 @@ class CrossProjectAnswersTest {
 
     private void lateRun(String sql) throws Exception {
         ConnectionSpec shop = f.sqlite("shop");
-        DbBackend real = (DbBackend) f.press("backendFor", shop);
+        DbBackend real = (DbBackend) f.press("backendFor", f.window.boundDir(), shop);
         f.window.backends.put(shop.id(), (DbBackend) java.lang.reflect.Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[]{DbBackend.class}, (proxy, method, args) -> {
                     Object answer = method.invoke(real, args);
@@ -193,9 +193,9 @@ class CrossProjectAnswersTest {
         f.answers.add(q -> {
             bind(theirs);
             try {
-                java.lang.reflect.Method m = DbStudioTopComponent.class.getDeclaredMethod("backendFor", ConnectionSpec.class);
+                java.lang.reflect.Method m = DbStudioTopComponent.class.getDeclaredMethod("backendFor", java.io.File.class, ConnectionSpec.class);
                 m.setAccessible(true);
-                ((DbBackend) m.invoke(f.window, shop)).open();
+                ((DbBackend) m.invoke(f.window, f.window.boundDir(), shop)).open();
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }

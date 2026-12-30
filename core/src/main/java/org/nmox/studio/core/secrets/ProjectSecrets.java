@@ -119,7 +119,7 @@ public final class ProjectSecrets {
             return;
         }
         if (value == null) {
-            delete(project, item, place != null);
+            delete(project, item);
             return;
         }
         keep(name(project, item), item, place, value);
@@ -143,26 +143,20 @@ public final class ProjectSecrets {
     }
 
     /**
-     * Removes what this project keeps. The older copy goes with it when it
-     * is the same value: it is this secret then, and a person who removes a
-     * connection is told that its password is deleted. Any other is
-     * somebody else's and stays.
+     * Removes what this project keeps. Never the older copy, also when it is
+     * the same value: it was typed in one project, and nobody can say that
+     * it was this one. A copied project that said yes and then removed its
+     * connection took the password from the project it was typed in.
+     *
+     * @return the name the keychain holds the older copy under, or null when there is none:
+     *         a person who was told that a password is deleted is told of this one
      */
-    public synchronized void delete(File project, String item, boolean placed) {
+    public synchronized String delete(File project, String item) {
         if (item == null) {
-            return;
+            return null;
         }
-        Kept ours = open(name(project, item), placed);
-        char[] older = store.read(olderPrefix + item);
-        boolean same = ours != null && Arrays.equals(ours.value(), older);
-        if (ours != null) {
-            wipe(ours.value());
-        }
-        wipe(older);
         store.delete(name(project, item));
-        if (same) {
-            store.delete(olderPrefix + item);
-        }
+        return holds(olderPrefix + item) ? olderPrefix + item : null;
     }
 
     /** The person has named another place themselves, by hand: what is kept from {@code from} may go there. */

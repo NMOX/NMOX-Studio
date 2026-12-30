@@ -26,13 +26,25 @@ now belong to one project folder, and a password also to one server.
   second "mainnet" used to replace the address of the first, and transactions
   sent from the first project then went to the second one's address.
 
+### Fixed
+
+- **A question with three lines or more is readable again.** On a Mac the
+  dialog showed its icon and its buttons, and the text lay far below the edge
+  of the dialog, out of sight. Every longer message and question of the app
+  was affected. A screen reader read them aloud, which is why no check saw it.
+- **Test in the connection dialog asks about the server it tests.** The
+  question of whether a password may go there named the server in the
+  project's file, also after you had typed another one.
+
 ### Changed
 
 - **You are asked once about what an earlier version saved.** It is not
   recorded which project it was for. So the first time a connection or a
   secret network is used, the app asks whether it may be used in this
   project. For a password the question names the server it would be sent to.
-  After a no, nothing is used, and you can type a new one.
+  After a no, nothing is used, and you can type a new one. When you remove the
+  connection, the copy of the earlier version stays in the keychain, since
+  another project may use it, and the status line says under which name.
 - **A project folder that you move or rename asks for its passwords and
   secret addresses again**, and so does a second copy of a repository.
 

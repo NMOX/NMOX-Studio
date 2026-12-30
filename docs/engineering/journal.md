@@ -38,6 +38,20 @@ how the names are made showed the larger half next to it.
 3. **A test that waits for the cause and then reads the effect** passes on
    every machine but a busy one. The rack notes where it is steered and then
    tells its devices; the test waited for the note.
+4. **A dialog that is read by its accessible text is not seen.** Tests and
+   walks asked a question for its words and got them. The walk's picture had
+   none: the text area said the height it has a few pixels wide, the box kept
+   it, and the words were 2,300 pixels down. Every message of three lines or
+   more in 53 files was like that on a Mac. A walk looks at each new dialog.
+5. **A question's words come from the file as well.** A connection's name with
+   a sentence and sixty line ends in it wrote a question of its own above the
+   real one. What a file names goes into a question short, in one line and
+   without a quotation mark; a host in letters that are not ASCII is written
+   so that they show.
+6. **"It is the same value" does not say whose it is.** The first cut removed
+   the older copy when it matched. A copied project that said yes and then
+   removed its connection took the password from the project it was typed in.
+   The reviewer's probe; a test of mine had asserted the wrong thing.
 
 ## 2026-12-30: v3.24.7
 

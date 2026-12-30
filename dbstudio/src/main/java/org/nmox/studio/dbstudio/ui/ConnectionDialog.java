@@ -329,12 +329,18 @@ final class ConnectionDialog extends JPanel {
         });
     }
 
-    /** Worker. A server typed into these fields is this person's word; one that the file named is asked about. */
+    /**
+     * Worker. The password for the file's server goes to the one typed into these fields: that is
+     * this person's word. Any other is asked about, with the server the Test goes to.
+     */
     private char[] stored(ConnectionSpec probe) {
         char[] password = Passwords.read(project, probe);
         if (password == null) {
-            PasswordQuestion.settle(project, existing);
             password = Passwords.read(project, existing);
+        }
+        if (password == null) {
+            PasswordQuestion.settle(project, probe);
+            password = Passwords.read(project, probe);
         }
         return password;
     }

@@ -17,7 +17,7 @@ dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcCore.java 2402
 
-dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java 1631 +20 what a dialog confirmed belongs to the project it was asked for; a password is asked about before it is used
+dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java 1631 +25 what a dialog confirmed belongs to the project it was asked for; a password is asked about before it is used
 
 editor/src/main/java/org/nmox/studio/editor/i18n/I18nCatalogs.java 1289
 

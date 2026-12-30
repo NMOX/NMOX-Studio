@@ -60,8 +60,8 @@ public final class RpcSecrets {
     }
 
     /** Removes the stored URL for a network of a project, if any. */
-    public static void delete(File project, String networkId) {
-        KEPT.delete(project, networkId, false);
+    public static String delete(File project, String networkId) {
+        return KEPT.delete(project, networkId);
     }
 
     /** Before an address is used: asks about one that a release through 3.24.7 kept. See {@link ProjectSecrets#settle}. */
