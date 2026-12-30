@@ -27,7 +27,8 @@ public final class WindowSource {
     private static final List<String> PARTS = List.of(
             "ForgeRuns",
             "ImportedAbis",
-            "ChainLookups");
+            "ChainLookups",
+            "TokenStrip");
 
     private WindowSource() {
     }
