@@ -277,28 +277,8 @@ import org.openide.windows.TopComponent;
     "# {0} contract name, {1} its address, {2} the workspace file name",
     "Web3StudioTopComponent_deploymentUnsaved=Deployed {0} at {1}, but {2} cannot be written now \u2014 the address book keeps it in this window, and it is saved as soon as the file can be",
     "Web3StudioTopComponent_workspaceBackupKept=The unreadable original was kept at {0}.",
-    "Web3StudioTopComponent_contractNameA11y=Contract name",
-    "Web3StudioTopComponent_deployedAddressA11y=Deployed address, optional",
-    "Web3StudioTopComponent_abiJsonA11y=ABI JSON array",
-    "Web3StudioTopComponent_nameRow=Name:",
     "Web3StudioTopComponent_addressRow=Address:",
-    "Web3StudioTopComponent_importAbiHint=Paste the ABI JSON array \u2014 from a block explorer's "
-        + "Contract tab, an artifact's abi field, or a teammate.",
-    "Web3StudioTopComponent_importAbiTitle=Import ABI",
-    "Web3StudioTopComponent_importNeedsName=Import needs a name",
-    "Web3StudioTopComponent_importNameTaken=\"{0}\" already exists \u2014 imported names can''t "
-        + "shadow an artifact",
     "Web3StudioTopComponent_notAnAddress=Not an address \u2014 expected 0x + 40 hex characters",
-    "Web3StudioTopComponent_importCapReached=Import cap reached ({0}) \u2014 remove one first",
-    "Web3StudioTopComponent_abiDidNotParse=ABI didn''t parse: {0}",
-    "Web3StudioTopComponent_abiEmpty=That ABI has no functions or events \u2014 nothing to interact with",
-    "Web3StudioTopComponent_importedStatus=Imported \"{0}\" \u2014 "
-        + "{1,choice,0#{1} functions|1#{1} function|1<{1} functions}, "
-        + "{2,choice,0#{2} events|1#{2} event|1<{2} events}",
-    "Web3StudioTopComponent_noImportedAbis=No imported ABIs to remove",
-    "Web3StudioTopComponent_importedToRemoveA11y=Imported contract to remove",
-    "Web3StudioTopComponent_removeImportedTitle=Remove imported ABI",
-    "Web3StudioTopComponent_removedImported=Removed imported \"{0}\" \u2014 the chain is untouched",
     "Web3StudioTopComponent_saveFailedTitle=Contract Studio can't save its workspace",
     "Web3StudioTopComponent_saveFailedDetail=Changes are not being persisted: {0}",
     "Web3StudioTopComponent_reloadedTitle=Reloaded {0}",
@@ -402,8 +382,8 @@ public final class Web3StudioTopComponent extends TopComponent {
     static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
     static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
     static final Color AMBER = new Color(0xC9, 0x93, 0x2B);
-    private static final Color ACCENT = new Color(0x1D, 0x9E, 0x75);
-    private static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
+    static final Color ACCENT = new Color(0x1D, 0x9E, 0x75);
+    static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
 
     // ---- state ------------------------------------------------------------
 
@@ -437,9 +417,6 @@ public final class Web3StudioTopComponent extends TopComponent {
         return boundDir != null ? boundDir : workspaceDir();
     }
     private List<ContractArtifact> artifacts = List.of();
-    /** Imported-ABI contracts (v2.45.0) — survive rescans by design. */
-    private List<org.nmox.studio.web3.model.ImportedContract> importedContracts = List.of();
-    private List<ContractArtifact> importedArtifacts = List.of();
     /** Read by the Watch poller thread. */
     private volatile EventMatcher eventMatcher = EventMatcher.empty();
     /** Read by the Watch poller thread. */
@@ -454,7 +431,9 @@ public final class Web3StudioTopComponent extends TopComponent {
     private int connectSeq;
     /** True while a send/deploy waits for its receipt; serializes writes. */
     private boolean running;
-    private InteractSession session;
+    InteractSession session;
+    /** Contracts imported by their ABI. */
+    private final ImportedAbis imports = new ImportedAbis(this);
     /** Compile and the gas report. */
     private final ForgeRuns forge = new ForgeRuns(this);
 
@@ -613,13 +592,13 @@ public final class Web3StudioTopComponent extends TopComponent {
         JButton importAbiButton = new JButton(Bundle.Web3StudioTopComponent_importAbi());
         importAbiButton.setToolTipText(Bundle.Web3StudioTopComponent_importAbiTip());
         importAbiButton.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_importAbiA11y());
-        importAbiButton.addActionListener(e -> importAbi());
+        importAbiButton.addActionListener(e -> imports.importAbi());
         bar.add(importAbiButton);
         JButton removeImportedButton = new JButton(Bundle.Web3StudioTopComponent_removeImported());
         removeImportedButton.setToolTipText(Bundle.Web3StudioTopComponent_removeImportedTip());
         removeImportedButton.getAccessibleContext().setAccessibleName(
                 Bundle.Web3StudioTopComponent_removeImportedA11y());
-        removeImportedButton.addActionListener(e -> removeImported());
+        removeImportedButton.addActionListener(e -> imports.removeImported());
         bar.add(removeImportedButton);
         bar.addSeparator();
         chipLabel.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
@@ -663,7 +642,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         ((DefaultTreeModel) tree.getModel()).nodeStructureChanged(networksNode);
     }
 
-    private void rebuildContractsBranch() {
+    void rebuildContractsBranch() {
         contractsNode.removeAllChildren();
         if (projectDirOrNull() == null) {
             contractsNode.add(new DefaultMutableTreeNode(NO_PROJECT_HINT));
@@ -716,7 +695,7 @@ public final class Web3StudioTopComponent extends TopComponent {
             // an import that carries its deployed address opens ATTACHED —
             // the whole point of importing by address is skipping the
             // attach dance (v2.46.0, the walk note)
-            String importedAddress = importedAddressFor(artifact.name());
+            String importedAddress = imports.importedAddressFor(artifact.name());
             openInteractFor(importedAddress != null
                     ? InteractSession.attached(artifact, importedAddress, hasAccounts())
                     : InteractSession.deploying(artifact, hasAccounts()));
@@ -742,14 +721,14 @@ public final class Web3StudioTopComponent extends TopComponent {
         interactPanel.repaint();
     }
 
-    private void openInteractFor(InteractSession newSession) {
+    void openInteractFor(InteractSession newSession) {
         session = newSession;
         tokenDecimals = null; // the next strip read re-learns it (v1.172.0)
         rebuildInteract();
         tabs.setSelectedIndex(0);
     }
 
-    private void rebuildInteract() {
+    void rebuildInteract() {
         InteractSession s = session;
         if (s == null) {
             showInteractHint(Bundle.Web3StudioTopComponent_selectSomething());
@@ -1261,20 +1240,10 @@ public final class Web3StudioTopComponent extends TopComponent {
         }
     }
 
-    private ContractArtifact artifactByName(String name) {
+    ContractArtifact artifactByName(String name) {
         for (ContractArtifact artifact : allArtifacts()) {
             if (artifact.name().equals(name)) {
                 return artifact;
-            }
-        }
-        return null;
-    }
-
-    /** The saved address of an imported contract, or null. */
-    private String importedAddressFor(String name) {
-        for (org.nmox.studio.web3.model.ImportedContract record : importedContracts) {
-            if (record.name().equals(name) && !record.address().isEmpty()) {
-                return record.address();
             }
         }
         return null;
@@ -1286,11 +1255,11 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     /** Built artifacts + imported ABIs — every consumer sees both. */
     private List<ContractArtifact> allArtifacts() {
-        if (importedArtifacts.isEmpty()) {
+        if (imports.importedArtifacts.isEmpty()) {
             return artifacts;
         }
         List<ContractArtifact> all = new ArrayList<>(artifacts);
-        all.addAll(importedArtifacts);
+        all.addAll(imports.importedArtifacts);
         return all;
     }
 
@@ -1720,7 +1689,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         return (Network) networkCombo.getSelectedItem();
     }
 
-    private boolean hasAccounts() {
+    boolean hasAccounts() {
         return !accounts.isEmpty();
     }
 
@@ -2096,7 +2065,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         List<DeploymentRecord> unwritten = dir.equals(pendingDir)
                 ? unwrittenOver(workspace.deployments()) : List.of();
         deployments.addAll(0, unwritten);
-        applyImported(workspace.imported());
+        imports.applyImported(workspace.imported());
         // A file we never read is never ours. Stamping it here unconditionally
         // was half of the loss; the other half is that saveWorkspace() writes
         // without consulting the stamp at all, so the studio needs an explicit
@@ -2206,144 +2175,6 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** What the status line says while {@link #workspaceReadOnly} holds (3.4: which reason). */
     private String readOnlyText = "";
 
-
-    /**
-     * Rebuilds the imported-artifact list from the workspace records. A
-     * record whose stored ABI no longer parses (a hand-edit) is skipped
-     * with a log line and kept in the FILE untouched — the studio never
-     * destroys what it cannot read (the .bak law's little sibling).
-     */
-    private void applyImported(List<org.nmox.studio.web3.model.ImportedContract> records) {
-        importedContracts = new ArrayList<>(records);
-        List<ContractArtifact> parsed = new ArrayList<>();
-        for (org.nmox.studio.web3.model.ImportedContract record : records) {
-            try {
-                parsed.add(org.nmox.studio.web3.engine.ArtifactScanner.fromImported(record));
-            } catch (RuntimeException malformed) {
-                java.util.logging.Logger.getLogger(Web3StudioTopComponent.class.getName())
-                        .log(java.util.logging.Level.WARNING,
-                                "Imported ABI \"{0}\" no longer parses ({1}) — skipping",
-                                new Object[]{record.name(), malformed.getMessage()});
-            }
-        }
-        importedArtifacts = parsed;
-        rebuildContractsBranch();
-    }
-
-    /** Import ABI… — any deployed contract becomes interactable (v2.45.0). */
-    private void importAbi() {
-        JTextField nameField = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField(24));
-        nameField.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_contractNameA11y());
-        JTextField addressField = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextField(44));
-        addressField.getAccessibleContext().setAccessibleName(
-                Bundle.Web3StudioTopComponent_deployedAddressA11y());
-        javax.swing.JTextArea abiArea = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new javax.swing.JTextArea(12, 48));
-        abiArea.setFont(MONO);
-        abiArea.setLineWrap(true);
-        abiArea.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_abiJsonA11y());
-        JPanel form = new JPanel(new BorderLayout(0, 6));
-        JPanel top = new JPanel(new GridBagLayout());
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.gridx = 0; gc.gridy = 0; gc.anchor = GridBagConstraints.LINE_START;
-        gc.insets = new java.awt.Insets(2, 2, 2, 6);
-        top.add(new JLabel(Bundle.Web3StudioTopComponent_nameRow()), gc);
-        gc.gridx = 1;
-        top.add(nameField, gc);
-        gc.gridx = 0; gc.gridy = 1;
-        top.add(new JLabel(Bundle.Web3StudioTopComponent_addressRow()), gc);
-        gc.gridx = 1;
-        top.add(addressField, gc);
-        form.add(top, BorderLayout.NORTH);
-        form.add(new JScrollPane(abiArea), BorderLayout.CENTER);
-        JLabel hint = new JLabel(Bundle.Web3StudioTopComponent_importAbiHint());
-        hint.setForeground(Color.GRAY);
-        form.add(hint, BorderLayout.SOUTH);
-        NotifyDescriptor descriptor = new NotifyDescriptor(form, Bundle.Web3StudioTopComponent_importAbiTitle(),
-                NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.PLAIN_MESSAGE,
-                null, NotifyDescriptor.OK_OPTION);
-        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION) {
-            return;
-        }
-        String name = nameField.getText().trim();
-        String address = addressField.getText().trim();
-        String abiJson = abiArea.getText().trim();
-        if (name.isEmpty()) {
-            status(Bundle.Web3StudioTopComponent_importNeedsName(), FAIL_RED);
-            return;
-        }
-        if (artifactByName(name) != null) {
-            status(Bundle.Web3StudioTopComponent_importNameTaken(name), FAIL_RED);
-            return;
-        }
-        if (!address.isEmpty() && !address.matches("0x[0-9a-fA-F]{40}")) {
-            status(Bundle.Web3StudioTopComponent_notAnAddress(), FAIL_RED);
-            return;
-        }
-        if (importedContracts.size() >= Web3WorkspaceIO.IMPORTED_CAP) {
-            status(Bundle.Web3StudioTopComponent_importCapReached(
-                    String.valueOf(Web3WorkspaceIO.IMPORTED_CAP)), FAIL_RED);
-            return;
-        }
-        org.nmox.studio.web3.model.ImportedContract record;
-        ContractArtifact artifact;
-        try {
-            record = new org.nmox.studio.web3.model.ImportedContract(
-                    name, abiJson, address);
-            artifact = org.nmox.studio.web3.engine.ArtifactScanner.fromImported(record);
-        } catch (RuntimeException bad) {
-            status(Bundle.Web3StudioTopComponent_abiDidNotParse(bad.getMessage()), FAIL_RED);
-            return;
-        }
-        if (artifact.abi().isEmpty()) {
-            status(Bundle.Web3StudioTopComponent_abiEmpty(), FAIL_RED);
-            return;
-        }
-        List<org.nmox.studio.web3.model.ImportedContract> grown =
-                new ArrayList<>(importedContracts);
-        grown.add(record);
-        applyImported(grown);
-        saveWorkspace();
-        publishSearch();
-        // the counts ride as NUMBERS: a ChoiceFormat branch refuses a String
-        status(Bundle.Web3StudioTopComponent_importedStatus(name,
-                artifact.functions().size(),
-                artifact.events().size()), ACCENT);
-        if (!address.isEmpty()) {
-            openInteractFor(InteractSession.attached(artifact, address, hasAccounts()));
-        }
-    }
-
-    /** The inverse gesture (the organize law): imports can be removed. */
-    private void removeImported() {
-        if (importedContracts.isEmpty()) {
-            status(Bundle.Web3StudioTopComponent_noImportedAbis(), FAIL_RED);
-            return;
-        }
-        javax.swing.JComboBox<String> which = new javax.swing.JComboBox<>(
-                importedContracts.stream()
-                        .map(org.nmox.studio.web3.model.ImportedContract::name)
-                        .toArray(String[]::new));
-        which.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_importedToRemoveA11y());
-        NotifyDescriptor descriptor = new NotifyDescriptor(which,
-                Bundle.Web3StudioTopComponent_removeImportedTitle(), NotifyDescriptor.OK_CANCEL_OPTION,
-                NotifyDescriptor.PLAIN_MESSAGE, null, NotifyDescriptor.CANCEL_OPTION);
-        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION) {
-            return;
-        }
-        String name = (String) which.getSelectedItem();
-        List<org.nmox.studio.web3.model.ImportedContract> shrunk =
-                new ArrayList<>(importedContracts);
-        shrunk.removeIf(c -> c.name().equals(name));
-        applyImported(shrunk);
-        saveWorkspace();
-        publishSearch();
-        if (session != null && session.artifact().name().equals(name)) {
-            session = null;
-            rebuildInteract();
-        }
-        status(Bundle.Web3StudioTopComponent_removedImported(name), ACCENT);
-    }
-
     /**
      * Writes networks AND deployments together — adding one never
      * clobbers the other. EDT: both lists are EDT-confined, so the JSON
@@ -2362,13 +2193,18 @@ public final class Web3StudioTopComponent extends TopComponent {
         }
         File file = new File(boundDir(), Web3WorkspaceIO.FILENAME);
         String json = Web3WorkspaceIO.toJson(
-                new Web3WorkspaceIO.Workspace(networks, deployments, importedContracts));
+                new Web3WorkspaceIO.Workspace(networks, deployments, imports.importedContracts));
         List<DeploymentRecord> carried = List.copyOf(pendingDeployments);
         SAVES.save(() -> {
             if (writeSnapshot(file, json) && !carried.isEmpty()) {
                 SwingUtilities.invokeLater(() -> pendingDeployments.removeAll(carried));
             }
         });
+    }
+
+    /** EDT. {@link #saveWorkspace} for the window's parts, with every refusal it makes. */
+    void saveChanges() {
+        saveWorkspace();
     }
 
     /**
@@ -2426,7 +2262,7 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     // ---- Quick Search entry points -------------------------------------------------
 
-    private void publishSearch() {
+    void publishSearch() {
         Web3SearchProvider.publish(List.copyOf(artifacts), List.copyOf(deployments));
     }
 

@@ -73,4 +73,4 @@ ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
 ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +1 the file is noted before it is read, so a pull during the load is not written over
 
-web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 3511
+web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 3347

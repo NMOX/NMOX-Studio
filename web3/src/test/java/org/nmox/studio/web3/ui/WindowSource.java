@@ -25,7 +25,8 @@ public final class WindowSource {
 
     /** The classes the window was split into, in reading order. */
     private static final List<String> PARTS = List.of(
-            "ForgeRuns");
+            "ForgeRuns",
+            "ImportedAbis");
 
     private WindowSource() {
     }
