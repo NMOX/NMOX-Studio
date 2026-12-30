@@ -176,6 +176,32 @@ final class DbWindowFixture implements AutoCloseable {
         });
     }
 
+    /** EDT, also inside a dialog: the window is bound to {@code dir}, as the end of a re-aim does it. */
+    void apply(File dir) throws Exception {
+        Method apply = DbStudioTopComponent.class.getDeclaredMethod("applyReloadedWorkspace", File.class,
+                DbWorkspaceIO.LoadOutcome.class, org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.class, List.class);
+        apply.setAccessible(true);
+        System.setProperty("user.home", dir.getPath()); // the aim, where there is no rack
+        org.nmox.studio.dbstudio.io.ExternalEdits.Stamp seen = org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(
+                new File(dir, DbWorkspaceIO.FILENAME));
+        apply.invoke(window, dir, DbWorkspaceIO.loadWorkspaceGuarded(dir), seen, null);
+    }
+
+    /** Until every task posted to the window's lane, which has three places, is done. */
+    static void laneIdle() throws Exception {
+        java.util.concurrent.CyclicBarrier full = new java.util.concurrent.CyclicBarrier(4);
+        for (int i = 0; i < 3; i++) {
+            DbStudioTopComponent.RP.post(() -> {
+                try {
+                    full.await(20, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        }
+        full.await(20, TimeUnit.SECONDS);
+    }
+
     void click(AbstractButton button) throws Exception {
         assertThat(button.isEnabled()).as("%s is enabled", button.getText()).isTrue();
         onEdt(() -> {

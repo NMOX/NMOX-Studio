@@ -202,9 +202,12 @@ class LookupsWindowTest {
         answers(COIN, Map.of("name", text("Coin"), "decimals", word(6)));
         attach(COIN);
         assertThat(studio.window.tokenStrip.tokenDecimals).isEqualTo(6);
-        answers(COIN, Map.of("name", text("Coin")));
-        studio.connect("http://127.0.0.1:8546", ACCOUNT);
-        assertThat(studio.window.tokenStrip.tokenDecimals).isNull();
+        Integer[] atOnce = {-1};
+        studio.edt(() -> {
+            studio.call("refreshSessionAccounts", new Class<?>[0]); // what a new connection does
+            atOnce[0] = studio.window.tokenStrip.tokenDecimals;
+        });
+        assertThat(atOnce[0]).as("before the next network has answered").isNull();
     }
 
     @Test

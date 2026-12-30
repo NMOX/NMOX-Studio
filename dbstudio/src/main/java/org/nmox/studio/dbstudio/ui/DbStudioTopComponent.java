@@ -675,8 +675,14 @@ public final class DbStudioTopComponent extends TopComponent {
             java.util.function.Supplier<ConnectionSpec> dialog) {
         connectionDialogOpen = true;
         aimDialog();
+        File asked = boundDir();
         try {
-            return dialog.get();
+            ConnectionSpec confirmed = dialog.get();
+            if (confirmed != null && !asked.equals(boundDir())) {
+                pending.holdForTheOneThatWasLeft(asked, confirmed);
+                return null; // it is not this project's
+            }
+            return confirmed;
         } finally {
             connectionDialogOpen = false;
             recheckDeferredExternal();
@@ -1165,7 +1171,8 @@ public final class DbStudioTopComponent extends TopComponent {
                 NotifyDescriptor.QUESTION_MESSAGE,
                 new Object[]{NotifyDescriptor.OK_OPTION, NotifyDescriptor.CANCEL_OPTION},
                 NotifyDescriptor.CANCEL_OPTION);
-        if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.OK_OPTION) {
+        File asked = boundDir();
+        if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.OK_OPTION || pending.leftSince(asked)) {
             return;
         }
         removeConfirmed(spec);

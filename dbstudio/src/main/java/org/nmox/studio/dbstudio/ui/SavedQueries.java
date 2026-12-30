@@ -88,7 +88,9 @@ final class SavedQueries {
         NotifyDescriptor.InputLine input =
                 new NotifyDescriptor.InputLine(Bundle.DbStudioTopComponent_nameInput(), Bundle.DbStudioTopComponent_saveQueryTitle());
         input.setInputText(WorkspaceEdits.defaultName(text));
-        if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION) {
+        java.io.File asked = window.boundDir();
+        if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION
+                || window.pending.leftSince(asked)) {
             return;
         }
         String name = input.getInputText().strip();
@@ -136,6 +138,7 @@ final class SavedQueries {
      * with a status line rather than silently destroying it.
      */
     private void manageSavedQueries() {
+        java.io.File asked = window.boundDir(); // the list below is that project's
         javax.swing.DefaultListModel<DbWorkspaceIO.SavedQuery> model =
                 new javax.swing.DefaultListModel<>();
         savedQueries.forEach(model::addElement);
@@ -162,7 +165,8 @@ final class SavedQueries {
             NotifyDescriptor.InputLine input =
                     new NotifyDescriptor.InputLine(Bundle.DbStudioTopComponent_newNameInput(), Bundle.DbStudioTopComponent_renameSavedQueryTitle());
             input.setInputText(q.name());
-            if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION) {
+            if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION
+                    || window.pending.leftSince(asked)) {
                 return;
             }
             String newName = input.getInputText().strip();
@@ -197,7 +201,8 @@ final class SavedQueries {
                     NotifyDescriptor.QUESTION_MESSAGE,
                     null,
                     NotifyDescriptor.NO_OPTION);
-            if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.YES_OPTION) {
+            if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.YES_OPTION
+                    || window.pending.leftSince(asked)) {
                 return;
             }
             savedQueries = WorkspaceEdits.withoutSaved(savedQueries, q.name());

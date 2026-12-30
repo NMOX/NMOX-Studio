@@ -85,7 +85,13 @@ final class ConnectionOffers {
                 return; // no signal, no offer
             }
             EnvConnections.fromEnv(content).ifPresent(suggestion ->
-                    SwingUtilities.invokeLater(() -> maybeOfferEnv(suggestion)));
+                    SwingUtilities.invokeLater(() -> {
+                        if (dir.equals(window.boundDir())) {
+                            maybeOfferEnv(suggestion);
+                        } else {
+                            envOfferedProjects.remove(dir.getAbsolutePath()); // offered when it is shown
+                        }
+                    }));
         });
     }
 
@@ -94,11 +100,18 @@ final class ConnectionOffers {
         if (WorkspaceEdits.alreadyConfigured(suggestion, window.specs)) {
             return;
         }
+        File asked = window.boundDir();
         org.openide.awt.NotificationDisplayer.getDefault().notify(
                 Bundle.DbStudioTopComponent_envConfigFound(),
                 javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
                 Bundle.DbStudioTopComponent_envOffer(suggestion.database(), suggestion.engine().displayName()),
-                e -> createFromSuggestion(suggestion),
+                e -> {
+                    if (window.pending.leftSince(asked)) { // a balloon outlives a project change
+                        envOfferedProjects.remove(asked.getAbsolutePath());
+                    } else {
+                        createFromSuggestion(suggestion);
+                    }
+                },
                 org.openide.awt.NotificationDisplayer.Priority.LOW);
     }
 

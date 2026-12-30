@@ -9,6 +9,7 @@ import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.openide.util.NbBundle.Messages;
 
+import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.FAIL_RED;
 import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.RP;
 
 /**
@@ -18,6 +19,7 @@ import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.RP;
  * connection's password goes only when the file no longer names it.
  */
 @Messages({
+    "DbStudioTopComponent_askedElsewhere=Nothing was changed — the question was about another project",
     "DbStudioTopComponent_connectionWaiting={0} is not saved in {1} yet — it is kept here and written as soon as the file can be; its password stays in the keychain"
 })
 final class PendingConnections {
@@ -47,9 +49,34 @@ final class PendingConnections {
 
     /** EDT: {@code spec} was just confirmed; it is held until a write carries it. */
     void holdUntilSaved(ConnectionSpec spec) {
-        File dir = window.boundDir();
+        hold(window.boundDir(), spec);
+    }
+
+    /**
+     * EDT: {@code spec} was confirmed for {@code dir}, and the window reads another project by now:
+     * a dialog does not stop a project change. It is held for its own project, written when that one
+     * is read again, and said.
+     */
+    void holdForTheOneThatWasLeft(File dir, ConnectionSpec spec) {
+        HeldConnection held = hold(dir, spec);
+        heldSaid.add(held);
+        sayHeldWaiting(List.of(spec.name()));
+    }
+
+    private HeldConnection hold(File dir, ConnectionSpec spec) {
+        HeldConnection held = new HeldConnection(dir, spec);
         heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
-        heldConnections.add(new HeldConnection(dir, spec));
+        heldConnections.add(held);
+        return held;
+    }
+
+    /** EDT. True, and said, when the window reads another project than the one a question was asked for. */
+    boolean leftSince(File asked) {
+        if (asked.equals(window.boundDir())) {
+            return false;
+        }
+        window.status(Bundle.DbStudioTopComponent_askedElsewhere(), FAIL_RED);
+        return true;
     }
 
     /**
