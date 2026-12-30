@@ -48,7 +48,6 @@ import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import org.netbeans.api.db.explorer.ConnectionManager;
 import org.netbeans.api.db.explorer.DatabaseConnection;
-import org.nmox.studio.dbstudio.engine.ApplyOutcome;
 import org.nmox.studio.dbstudio.engine.ApplyTicket;
 import org.nmox.studio.dbstudio.engine.DbBackend;
 import org.nmox.studio.dbstudio.engine.EditGate;
@@ -69,6 +68,7 @@ import org.nmox.studio.dbstudio.model.TableInfo;
 import org.nmox.studio.dbstudio.search.DbSearchProvider;
 import org.openide.DialogDescriptor;
 import org.nmox.studio.dbstudio.ui.PendingConnections.HeldConnection;
+import org.nmox.studio.dbstudio.ui.StatementRuns.TabContent;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
@@ -161,10 +161,7 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_savedComboTooltip=Saved queries — selecting one loads it into the console",
     "DbStudioTopComponent_history=History",
     "DbStudioTopComponent_peekOtherDatabase=Console queries \"{0}\" — Edit the connection''s database to \"{1}\" to query it",
-    "DbStudioTopComponent_consoleEmpty=Console is empty — type a query first",
     "DbStudioTopComponent_selectConnectionFirst=Select a connection first",
-    "DbStudioTopComponent_nothingToRun=Nothing to run",
-    "DbStudioTopComponent_running=Running…",
     "DbStudioTopComponent_connectionGone=Connection no longer exists in the Services window",
     // the settings were edited, or the connection removed, while a Run or a Connect was on its way
     "DbStudioTopComponent_connectionReplaced=This connection was edited or removed before it could be used. Nothing was run on it. Try again.",
@@ -198,15 +195,12 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_exportedRows=Exported {0,number,0} row(s)",
     "DbStudioTopComponent_exportFailedWith=Export failed: {0}",
     "DbStudioTopComponent_exportFailed=Export failed",
-    "DbStudioTopComponent_runInFlightRetry=A run is in flight — try again when it finishes",
-    "DbStudioTopComponent_applying=Applying {0,number,0} update(s)…",
     "DbStudioTopComponent_applyStopped=Apply stopped: {0}",
     // 3.14: Apply is all or nothing, so "stopped after 2 of 5" has nothing
     // left to count; the sentences themselves are JdbcApply's
     "DbStudioTopComponent_applyDidNotGoThrough=Apply did not go through",
     // {0} is the outcome's own sentences, which end in a full stop
     "DbStudioTopComponent_editsKept={0} Your edits are kept in the grid.",
-    "DbStudioTopComponent_appliedRefreshed=Applied {0,number,0} update(s) — grid refreshed",
     "DbStudioTopComponent_appliedTo=Applied {0,number,0} update(s) to {1}",
     "DbStudioTopComponent_headerMs=   ·   {0,number,0} ms",
     "DbStudioTopComponent_headerFirstRows=   ·   first {0,number,0} rows only",
@@ -311,7 +305,7 @@ public final class DbStudioTopComponent extends TopComponent {
      */
     private final Map<String, RequestProcessor> lanes = new ConcurrentHashMap<>();
 
-    private RequestProcessor lane(ConnectionSpec spec) {
+    RequestProcessor lane(ConnectionSpec spec) {
         return lanes.computeIfAbsent(spec.id(), id -> new RequestProcessor("DB Studio connection", 1));
     }
 
@@ -324,8 +318,8 @@ public final class DbStudioTopComponent extends TopComponent {
     static final org.nmox.studio.core.util.SaveLane SAVES =
             new org.nmox.studio.core.util.SaveLane("DB Studio workspace saves");
 
-    private static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
-    private static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
+    static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
+    static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
     private static final Color ACCENT = new Color(0x1D, 0x9E, 0x75);
     static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
     // a history row is read by a person, so its clock follows their language
@@ -342,18 +336,20 @@ public final class DbStudioTopComponent extends TopComponent {
     /** The live NetBeans explorer connection behind each Services spec id. */
     private final Map<String, DatabaseConnection> serviceConnections = new ConcurrentHashMap<>();
     /** At most one live backend per spec id; entries leave on disconnect/remove/close. */
-    private final Map<String, DbBackend> backends = new ConcurrentHashMap<>();
+    final Map<String, DbBackend> backends = new ConcurrentHashMap<>();
     /** Containers the tree has fetched, by spec id — feeds Quick Search, never re-fetched there. */
-    private final Map<String, List<TableInfo>> containerCache = new ConcurrentHashMap<>();
+    final Map<String, List<TableInfo>> containerCache = new ConcurrentHashMap<>();
     /** The connects on their way, by spec id. EDT only. */
     private final Map<String, ApplyTicket> connecting = new HashMap<>();
+    /** The console's runs and the grids' Applies. */
+    private final StatementRuns runs = new StatementRuns(this, backends);
     /** What was run here, and its tab. */
-    private final RunHistory runHistory = new RunHistory(this);
+    final RunHistory runHistory = new RunHistory(this);
     /** What was confirmed in a dialog and is not in the file yet. */
     private final PendingConnections pending = new PendingConnections(this);
     private final Set<Object> loadingNodes = ConcurrentHashMap.newKeySet();
 
-    private final JTree tree = new JTree();
+    final JTree tree = new JTree();
     {
         tree.getAccessibleContext().setAccessibleName(Bundle.DbStudioTopComponent_treeA11y());
     }
@@ -374,7 +370,7 @@ public final class DbStudioTopComponent extends TopComponent {
     private static final String MANAGE_SAVED = Bundle.DbStudioTopComponent_manageSaved();
     /** Guards the saved-combo's action listener during programmatic refills. */
     private boolean savedComboRefreshing;
-    private final JSpinner limitSpinner = new JSpinner(new SpinnerNumberModel(200, 1, 1_000_000, 100));
+    final JSpinner limitSpinner = new JSpinner(new SpinnerNumberModel(200, 1, 1_000_000, 100));
     {
         limitSpinner.getAccessibleContext().setAccessibleName(Bundle.DbStudioTopComponent_limitA11y());
     }
@@ -419,7 +415,7 @@ public final class DbStudioTopComponent extends TopComponent {
         }
     };
 
-    private final JTabbedPane resultsTabs = new JTabbedPane();
+    final JTabbedPane resultsTabs = new JTabbedPane();
 
     private final org.nmox.studio.core.spi.ProjectAim.Listener rackListener;
     private boolean rackListenerAttached;
@@ -431,13 +427,13 @@ public final class DbStudioTopComponent extends TopComponent {
     private DefaultMutableTreeNode servicesBranchNode;
     private String activeSpecId;
     /** True while a console run is in flight; gates RUN and re-entry. */
-    private boolean running;
+    boolean running;
     /**
      * The run or Apply in flight, from the moment Cancel is enabled for it
      * until it reports; null otherwise. EDT only. Cancel is asked of the
      * ticket, where it cannot be lost, as well as of the backend.
      */
-    private ApplyTicket applyTicket;
+    ApplyTicket applyTicket;
     /** The connects, listings and Tests in flight that Cancel can end. EDT only. */
     private final Set<ApplyTicket> reading = new java.util.LinkedHashSet<>();
     private String consoleMime = "";
@@ -564,10 +560,10 @@ public final class DbStudioTopComponent extends TopComponent {
                 java.awt.FlowLayout.LEADING, 4, 2));
         runButton.setForeground(ACCENT);
         runButton.setToolTipText(Bundle.DbStudioTopComponent_runTooltip());
-        runButton.addActionListener(e -> run());
+        runButton.addActionListener(e -> runs.run());
         bar.add(runButton);
         explainButton.setEnabled(false);
-        explainButton.addActionListener(e -> explain());
+        explainButton.addActionListener(e -> runs.explain());
         bar.add(explainButton);
         bar.addSeparator();
         bar.add(new JLabel(Bundle.DbStudioTopComponent_limitLabel()));
@@ -672,7 +668,7 @@ public final class DbStudioTopComponent extends TopComponent {
         int limit = (Integer) limitSpinner.getValue();
         console.setText(peekTextFor(spec, info, limit));
         if (PeekQueries.runnableAgainst(spec, info)) {
-            run();
+            runs.run();
         } else {
             status(Bundle.DbStudioTopComponent_peekOtherDatabase(spec.database(), info.name()), FAIL_RED);
         }
@@ -691,142 +687,6 @@ public final class DbStudioTopComponent extends TopComponent {
         String quote = JdbcUrlDialects.identifierQuote(
                 connection == null ? null : connection.getDatabaseURL());
         return PeekQueries.consoleTextFor(quote, info, limit);
-    }
-
-    private void run() {
-        if (ConsoleMimes.isPlaceholderOrBlank(console.getText())) {
-            status(Bundle.DbStudioTopComponent_consoleEmpty(), Color.GRAY);
-            return;
-        }
-        runText(console.getText());
-    }
-
-    /**
-     * Runs the engine's EXPLAIN wrapping of the console text through
-     * the normal run path — the plan lands in the results tabs like any
-     * other statement (and, starting with EXPLAIN, its grid naturally
-     * stays read-only).
-     */
-    private void explain() {
-        ConnectionSpec spec = activeSpec();
-        if (spec == null || spec.engine() == null
-                || !ExplainQueries.explainable(spec.engine(), console.getText())) {
-            return; // the button is disabled in these states; belt and braces
-        }
-        runText(ExplainQueries.explain(spec.engine(), console.getText()));
-    }
-
-    private void runText(String text) {
-        if (running) {
-            return;
-        }
-        ConnectionSpec spec = activeSpec();
-        if (spec == null) {
-            status(Bundle.DbStudioTopComponent_selectConnectionFirst(), FAIL_RED);
-            return;
-        }
-        if (ConsoleMimes.isPlaceholderOrBlank(text)) {
-            status(Bundle.DbStudioTopComponent_nothingToRun(), FAIL_RED);
-            return;
-        }
-        int limit = (Integer) limitSpinner.getValue();
-        running = true;
-        // this run's own Cancel, made before the button is lit: pressed
-        // while the connection is still being opened it used to find nothing
-        // to cancel, and the statement ran (sixth review of 3.14)
-        ApplyTicket ticket = new ApplyTicket(spec.id());
-        applyTicket = ticket;
-        refreshActions();
-        status(Bundle.DbStudioTopComponent_running(), Color.GRAY);
-        long started = System.currentTimeMillis();
-        lane(spec).post(() -> {
-            DbBackend backend;
-            List<TabContent> tabs;
-            String gaveUp = null;
-            try {
-                backend = backendFor(spec);
-                if (backend == null) { // it just left the explorer, or this window
-                    tabs = gateAll(null, spec, List.of(failed(noBackend(spec), text)), ticket::cancelled);
-                } else {
-                    // the run and the gate's questions after it are one piece of work to Cancel
-                    try (DbBackend.Work whole = backend.working()) {
-                        ticket.runningOn(backend);
-                        String openError = null;
-                        if (!backend.isOpen() && !ticket.cancelled()) {
-                            openError = backend.open();
-                            SwingUtilities.invokeLater(this::refreshActions); // Disconnect, from here on
-                        }
-                        tabs = gateAll(backend, spec, openError != null && !ticket.cancelled()
-                                ? List.of(failed(openError, text))
-                                : backend.runConsole(text, limit, ticket::cancelled), ticket::cancelled);
-                    }
-                    gaveUp = backend.gaveUp();
-                }
-            } finally {
-                ticket.reported(); // a close may be waiting on it
-            }
-            String gone = gaveUp;
-            long totalMs = System.currentTimeMillis() - started;
-            SwingUtilities.invokeLater(() -> {
-                running = false;
-                clearTicket(ticket);
-                runHistory.ran(text, engineLabel(spec));
-                showResults(spec, tabs, totalMs);
-                if (ticket.cancelled() && !tabs.isEmpty()) {
-                    // what became of a cancelled script is on its last tab; the first one
-                    // holds the driver's word for a closed socket (seen in the 3.16 walk)
-                    resultsTabs.setSelectedIndex(tabs.size() - 1);
-                }
-                if (backend != null && leftTheWindow(spec, backend)) {
-                    // edited, disconnected or removed while it ran: what it
-                    // read is shown, and is edited on no other connection
-                    connectionGone(spec.id());
-                } else if (gone != null) {
-                    // the statements had ended; what was given up is a question of the edit gate's
-                    connectionGone(spec.id());
-                    status(gone, FAIL_RED);
-                }
-                refreshActions(); // the run may have opened the connection
-                tree.repaint();
-                recheckDeferredExternal(); // a foreign .nmoxdb.json may have waited on us
-            });
-        });
-    }
-
-    /** The one result of a run that never reached its first statement. */
-    private static QueryResult failed(String why, String text) {
-        return new QueryResult(List.of(), List.of(), 0, -1, false, 0, why, text);
-    }
-
-    /** One result plus its editability verdict — what a results tab shows. */
-    private record TabContent(QueryResult result, EditGate.Decision decision) {
-    }
-
-    /**
-     * The editability verdict for each result, computed off-EDT right
-     * after the run (metadata lookups ride the still-warm backend).
-     * Only result grids get a verdict; updates and errors carry null.
-     *
-     * @param cancelled whether Cancel was pressed for this run: the grids
-     *                  not asked about by then are read-only, and say so
-     */
-    private List<TabContent> gateAll(DbBackend backend, ConnectionSpec spec,
-            List<QueryResult> results, java.util.function.BooleanSupplier cancelled) {
-        List<TabContent> tabs = new ArrayList<>();
-        for (QueryResult result : results) {
-            EditGate.Decision decision = null;
-            if (result.isResultSet() && backend != null) {
-                List<TableInfo> containers =
-                        containerCache.getOrDefault(spec.id(), List.of());
-                // the backend answers for itself, and one of its answers is
-                // whether the connection is DB Studio's own: a Services
-                // connection's grids are read-only, and the gate says why
-                decision = EditGate.decide(spec.engine(), backend.kind(), result,
-                        containers, EditGate.Source.of(backend, cancelled));
-            }
-            tabs.add(new TabContent(result, decision));
-        }
-        return tabs;
     }
 
     private void cancel() {
@@ -925,7 +785,7 @@ public final class DbStudioTopComponent extends TopComponent {
      *
      * @param specId the connection's, or null for every grid
      */
-    private void connectionGone(String specId) {
+    void connectionGone(String specId) {
         for (Component tab : resultsTabs.getComponents()) {
             if (tab instanceof JComponent panel && panel.getClientProperty(ARMED_GRID) instanceof ArmedGrid grid
                     && (specId == null || specId.equals(grid.specId()))) {
@@ -943,7 +803,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * an Apply; the backend refuses such a grid's Apply whether or not
      * the window has asked.
      */
-    private void ranOn(ConnectionSpec spec, DbBackend backend) {
+    void ranOn(ConnectionSpec spec, DbBackend backend) {
         for (Component tab : resultsTabs.getComponents()) {
             if (tab instanceof JComponent panel && panel.getClientProperty(ARMED_GRID) instanceof ArmedGrid grid
                     && spec.id().equals(grid.specId())) {
@@ -960,7 +820,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * connection was retired has dialed again, and nobody else is left
      * to close that.
      */
-    private boolean leftTheWindow(ConnectionSpec spec, DbBackend backend) {
+    boolean leftTheWindow(ConnectionSpec spec, DbBackend backend) {
         if (backends.get(spec.id()) == backend) {
             return false;
         }
@@ -970,7 +830,7 @@ public final class DbStudioTopComponent extends TopComponent {
     }
 
     /** Why {@link #backendFor} had none to give. */
-    private static String noBackend(ConnectionSpec spec) {
+    static String noBackend(ConnectionSpec spec) {
         return isServicesSpec(spec) ? Bundle.DbStudioTopComponent_connectionGone()
                 : Bundle.DbStudioTopComponent_connectionReplaced();
     }
@@ -987,7 +847,7 @@ public final class DbStudioTopComponent extends TopComponent {
         }
     }
 
-    private void showResults(ConnectionSpec spec, List<TabContent> tabs, long totalMs) {
+    void showResults(ConnectionSpec spec, List<TabContent> tabs, long totalMs) {
         clearResultTabs();
         int failed = 0;
         for (int i = 0; i < tabs.size(); i++) {
@@ -1030,7 +890,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * re-running the query and refilling the same panel with the fresh
      * truth.
      */
-    private void fillResultPanel(JPanel panel, ConnectionSpec spec, TabContent content) {
+    void fillResultPanel(JPanel panel, ConnectionSpec spec, TabContent content) {
         panel.removeAll();
         panel.putClientProperty(ARMED_GRID, null);
         QueryResult result = content.result();
@@ -1127,7 +987,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 org.nmox.studio.core.util.PlainTables.plain(new DirtyCellRenderer(model)));
         table.setToolTipText(Bundle.DbStudioTopComponent_editableGridTooltip());
         org.nmox.studio.core.util.TableColumns.fitToContent(table);
-        applyButton.addActionListener(e -> applyEdits(tabPanel, spec, content, model));
+        applyButton.addActionListener(e -> runs.apply(tabPanel, spec, content, model));
         revertButton.addActionListener(e -> model.revertAll());
 
         JToolBar strip = new JToolBar();
@@ -1203,157 +1063,6 @@ public final class DbStudioTopComponent extends TopComponent {
                 });
             }
         });
-    }
-
-    /**
-     * The Apply gesture: build the UPDATEs (any {@link UpdateBuilder}
-     * refusal lands verbatim in the status bar), preview them in a
-     * modal dialog, then hand exactly those statements to the backend,
-     * which runs them as one transaction and keeps them only when every
-     * one changed exactly one row ({@link EditSession#applyTo}). Anything
-     * else is a refusal in the status bar, in the words of the outcome it
-     * was ({@link ApplyReport}): when nothing was changed the dirty state
-     * is kept for retry, and when the table may have been changed the grid
-     * is marked out of date instead. Cancel is live while it runs. On
-     * success the original query re-runs and the tab refills with fresh
-     * truth; the session is gone with the old grid.
-     */
-    private void applyEdits(JPanel tabPanel, ConnectionSpec spec, TabContent content,
-            EditableResultsModel model) {
-        if (running) {
-            status(Bundle.DbStudioTopComponent_runInFlightRetry(), FAIL_RED);
-            return;
-        }
-        EditSession session = model.session();
-        if (session.stale()) {
-            status(ApplyReport.chip(session), FAIL_RED); // Apply is disabled then; belt and braces
-            return;
-        }
-        List<String> statements;
-        try {
-            statements = session.statements(spec.engine());
-        } catch (IllegalArgumentException refusal) {
-            status(refusal.getMessage(), FAIL_RED);
-            return;
-        }
-        if (statements.isEmpty()) {
-            return; // Apply is disabled when clean; belt and braces
-        }
-        if (!ApplyPreviewDialog.confirm(statements, session.dirtyRowCount(),
-                session.table().name(), session.undo())) {
-            return;
-        }
-        int limit = (Integer) limitSpinner.getValue();
-        running = true;
-        // Apply holds a transaction, and a statement of its own can wait on
-        // a lock someone else holds: Cancel is the way out (3.14 review,
-        // measured on PostgreSQL: Run and Apply disabled, nothing to press)
-        // This Apply's own Cancel, made before the button is enabled and
-        // kept until the Apply reports: a Cancel pressed while the worker
-        // is still on its way to the driver is not forgotten
-        ApplyTicket ticket = new ApplyTicket(spec.id());
-        applyTicket = ticket;
-        refreshActions();
-        status(Bundle.DbStudioTopComponent_applying(statements.size()), Color.GRAY);
-        int count = statements.size();
-        String tableName = session.table().name();
-        lane(spec).post(() -> {
-            ApplyOutcome outcome;
-            // The backend the window holds, or none: never made here, never
-            // opened here. This road used to do both, from the settings the
-            // grid was read with, and so put a connection to the OLD server
-            // under the edited one's name (third review of 3.14).
-            DbBackend backend = backends.get(spec.id());
-            try {
-                // Every statement changes exactly one row, or nothing is
-                // changed: one transaction, counted and committed or rolled
-                // back by the backend (JdbcApply), on the session this grid
-                // was read on or not at all. The window only reports what
-                // came back, and reads WHICH of the six outcomes it was:
-                // each has its own title and its own advice (ApplyReport),
-                // and four of them leave this grid out of date.
-                outcome = session.applyTo(backend, statements, ticket);
-            } finally {
-                ticket.reported(); // also when nothing was run: a close may be waiting on it
-            }
-            if (!outcome.applied()) {
-                ApplyOutcome stopped = outcome;
-                SwingUtilities.invokeLater(() -> {
-                    running = false;
-                    clearTicket(ticket);
-                    refreshActions();
-                    status(ApplyReport.status(stopped), FAIL_RED);
-                    balloon(ApplyReport.title(stopped, count, tableName), ApplyReport.detail(stopped),
-                            false);
-                    if (stopped.sessionEnded()) {
-                        connectionGone(spec.id()); // the other tabs were read on it too
-                    }
-                    if (session.stale()) {
-                        model.staleChanged(); // the chip says so, Apply goes grey, no cell takes an edit
-                    }
-                    recheckDeferredExternal();
-                });
-                return;
-            }
-            ApplyOutcome applied = outcome;
-            if (leftTheWindow(spec, backend)) {
-                // applied, and the connection was edited or disconnected
-                // meanwhile: there is nothing to read the rows again on
-                SwingUtilities.invokeLater(() -> {
-                    running = false;
-                    clearTicket(ticket);
-                    refreshActions();
-                    session.connectionGone();
-                    model.staleChanged();
-                    String title = ApplyReport.title(applied, count, tableName);
-                    status(title, OK_GREEN);
-                    balloon(title, ApplyReport.detail(applied), true);
-                    recheckDeferredExternal();
-                });
-                return;
-            }
-            // fresh truth: re-run the original query, re-gate, refill the tab
-            // A Cancel pressed too late to stop the Apply is not for this, unless it took
-            // the connection: then nothing is dialled for a server that did not answer it
-            boolean tooLate = ticket.cancelled() && backend.isOpen();
-            java.util.function.BooleanSupplier cancelled = () -> !tooLate && ticket.cancelled();
-            QueryResult freshResult;
-            List<TabContent> regated;
-            try (DbBackend.Work whole = backend.working()) {
-                List<QueryResult> fresh = backend.runConsole(content.result().statement(), limit, cancelled);
-                freshResult = fresh.isEmpty() ? content.result() : fresh.get(0);
-                regated = gateAll(backend, spec, List.of(freshResult), cancelled);
-            }
-            String gaveUp = backend.gaveUp();
-            SwingUtilities.invokeLater(() -> {
-                running = false;
-                clearTicket(ticket);
-                refreshActions();
-                if (applied.sessionEnded()) {
-                    connectionGone(spec.id()); // the other tabs; this one is refilled below
-                }
-                fillResultPanel(tabPanel, spec, regated.get(0));
-                ranOn(spec, backend);
-                if (leftTheWindow(spec, backend) || gaveUp != null) {
-                    connectionGone(spec.id());
-                }
-                // refreshed only when it was: a Cancel or a lost connection leaves the error in the tab
-                status(freshResult.error() != null || gaveUp != null ? ApplyReport.title(applied, count, tableName)
-                        : Bundle.DbStudioTopComponent_appliedRefreshed(count), OK_GREEN);
-                // what a committed Apply can still have to say: the connection
-                // would not go back to autocommit, or was given up since
-                String note = gaveUp != null ? gaveUp : ApplyReport.detail(applied);
-                balloon(ApplyReport.title(applied, count, tableName), note, note == null);
-                recheckDeferredExternal();
-            });
-        });
-    }
-
-    /** EDT: the run or Apply has reported; its ticket is no longer the one Cancel speaks to. */
-    private void clearTicket(ApplyTicket ticket) {
-        if (applyTicket == ticket) {
-            applyTicket = null;
-        }
     }
 
     private static String headerText(QueryResult result) {
@@ -1810,7 +1519,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * changed again, including by our own just-completed save, which
      * the core then correctly ignores — and re-decide.
      */
-    private void recheckDeferredExternal() {
+    void recheckDeferredExternal() {
         if (deferredExternalStamp == null) {
             return;
         }
@@ -2074,7 +1783,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * {@link #specs} changes it before taking the backend out, so of the
      * two orders one is caught here and the other there.
      */
-    private DbBackend backendFor(ConnectionSpec spec) {
+    DbBackend backendFor(ConnectionSpec spec) {
         DbBackend held = backends.computeIfAbsent(spec.id(), id -> {
             if (id.startsWith(ServicesBackend.ID_PREFIX)) {
                 DatabaseConnection connection = serviceConnections.get(id);
@@ -2208,7 +1917,7 @@ public final class DbStudioTopComponent extends TopComponent {
     }
 
     /** The engine badge/history label; Services connections may have no modeled engine. */
-    private static String engineLabel(ConnectionSpec spec) {
+    static String engineLabel(ConnectionSpec spec) {
         return spec.engine() != null ? spec.engine().displayName() : "JDBC";
     }
 
@@ -2366,7 +2075,7 @@ public final class DbStudioTopComponent extends TopComponent {
         activeSpecId = spec.id();
         connect(spec, node, true);
         console.setText(sql);
-        runText(sql);
+        runs.runText(sql);
     }
 
     /** The connection tree's node for {@code spec}, or null. */
@@ -2384,7 +2093,7 @@ public final class DbStudioTopComponent extends TopComponent {
         return null;
     }
 
-    private ConnectionSpec activeSpec() {
+    ConnectionSpec activeSpec() {
         if (activeSpecId == null) {
             return null;
         }
@@ -2401,7 +2110,7 @@ public final class DbStudioTopComponent extends TopComponent {
         return null;
     }
 
-    private void refreshActions() {
+    void refreshActions() {
         ConnectionSpec spec = selectedConnection();
         boolean selected = spec != null;
         boolean services = isServicesSpec(spec);

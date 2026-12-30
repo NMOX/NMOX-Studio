@@ -17,7 +17,7 @@ dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcCore.java 2402
 
-dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java 3183
+dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java 2892
 
 editor/src/main/java/org/nmox/studio/editor/i18n/I18nCatalogs.java 1289
 
