@@ -93,14 +93,15 @@ class TeamDbWindowTest {
     }
 
     private static void run(DbStudioTopComponent window, String sql) throws Exception {
-        Method record = DbStudioTopComponent.class.getDeclaredMethod(
+        Object holder = WindowSource.holder(window, "recordRun");
+        Method record = holder.getClass().getDeclaredMethod(
                 "recordRun", String.class, String.class);
         record.setAccessible(true);
         Method save = DbStudioTopComponent.class.getDeclaredMethod("saveWorkspace");
         save.setAccessible(true);
         SwingUtilities.invokeAndWait(() -> {
             try {
-                record.invoke(window, sql, "SQLite");
+                record.invoke(holder, sql, "SQLite");
                 save.invoke(window);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
@@ -171,12 +172,13 @@ class TeamDbWindowTest {
         assertThat(f.setLastModified(marker)).isTrue();
         DbStudioTopComponent window = bound(dir);
 
-        Method record = DbStudioTopComponent.class.getDeclaredMethod(
+        Object holder = WindowSource.holder(window, "recordRun");
+        Method record = holder.getClass().getDeclaredMethod(
                 "recordRun", String.class, String.class);
         record.setAccessible(true);
         SwingUtilities.invokeAndWait(() -> {
             try {
-                record.invoke(window, "SELECT salary FROM payroll;", "SQLite");
+                record.invoke(holder, "SELECT salary FROM payroll;", "SQLite");
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }

@@ -207,9 +207,10 @@ class StuckConnectionWindowTest {
 
     @SuppressWarnings("unchecked")
     private <T> T field(String name) throws Exception {
-        Field f = DbStudioTopComponent.class.getDeclaredField(name);
+        Object holder = WindowSource.holder(window, name);
+        Field f = holder.getClass().getDeclaredField(name);
         f.setAccessible(true);
-        return (T) f.get(window);
+        return (T) f.get(holder);
     }
 
     private Map<String, DbBackend> backends() throws Exception {
@@ -217,10 +218,11 @@ class StuckConnectionWindowTest {
     }
 
     private Object call(String name, Class<?>[] types, Object... args) throws Exception {
-        Method m = DbStudioTopComponent.class.getDeclaredMethod(name, types);
+        Object holder = WindowSource.holder(window, name);
+        Method m = holder.getClass().getDeclaredMethod(name, types);
         m.setAccessible(true);
         try {
-            return m.invoke(window, args);
+            return m.invoke(holder, args);
         } catch (InvocationTargetException e) {
             throw e.getCause() instanceof Exception cause ? cause : e;
         }

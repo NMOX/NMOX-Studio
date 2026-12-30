@@ -1,6 +1,7 @@
 package org.nmox.studio.dbstudio.ui;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,6 +45,29 @@ public final class WindowSource {
             all.append(text(part)).append('\n');
         }
         return all.append(text(WINDOW)).toString();
+    }
+
+    /**
+     * What declares the field or method {@code name}: the window, or the
+     * class that was taken out of it. A test that reaches a member by its
+     * name asks here, and does not have to know which class it lives in.
+     */
+    static Object holder(DbStudioTopComponent window, String name) throws IllegalAccessException {
+        if (declares(DbStudioTopComponent.class, name)) {
+            return window;
+        }
+        for (Field field : DbStudioTopComponent.class.getDeclaredFields()) {
+            if (PARTS.contains(field.getType().getSimpleName()) && declares(field.getType(), name)) {
+                field.setAccessible(true);
+                return field.get(window);
+            }
+        }
+        throw new AssertionError("neither the window nor a part of it has " + name);
+    }
+
+    private static boolean declares(Class<?> type, String name) {
+        return Stream.concat(Stream.of(type.getDeclaredFields()), Stream.of(type.getDeclaredMethods()))
+                .anyMatch(member -> member.getName().equals(name));
     }
 
     private static String text(String name) throws IOException {
