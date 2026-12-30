@@ -272,12 +272,13 @@ class PasswordQuestionTest {
     @DisplayName("a Connect that waited while the project or the connection changed asks nobody")
     void waited() throws Exception {
         f.add(COPIED);
-        assertThat(f.window.backendFor(theirs.toFile(), COPIED)).isNull();
+        assertThat(f.press("backendFor", theirs.toFile(), COPIED)).isNull();
+        assertThat(f.asked).as("another project").isEmpty();
         f.onEdt(() -> {
             f.window.specs.clear();
             return null;
         });
-        assertThat(f.window.backendFor(project.toFile(), COPIED)).isNull();
+        assertThat(f.press("backendFor", project.toFile(), COPIED)).isNull();
         assertThat(f.asked).isEmpty();
     }
 

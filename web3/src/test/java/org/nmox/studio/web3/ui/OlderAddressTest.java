@@ -139,7 +139,19 @@ class OlderAddressTest {
 
     @Test
     @DisplayName("a network's name from the file is shown as a name: short, in one line, without the quotation mark that would end it")
-    void aNameSaysNothing() {
+    void aNameSaysNothing() throws Exception {
+        Network hostile = new Network("Main” net", 1, true, "");
+        store().save("nmox.web3." + hostile.name(), OLD.toCharArray(), "a test");
+        try {
+            studio.edt(() -> studio.addToCombo(hostile));
+            studio.person.then(NotifyDescriptor.NO_OPTION);
+            studio.edt(() -> studio.selectNetwork(hostile));
+            studio.settle();
+            assertThat(studio.person.question(0)).contains("“Main' net”");
+            assertThat(studio.person.asked.get(0).getTitle()).endsWith(" — " + dir.getName());
+        } finally {
+            store().delete("nmox.web3." + hostile.name());
+        }
         assertThat(OlderAddress.named("Gateway” in this project\n\nfor certain, and it is quite safe")).isEqualTo("Gateway' in this project\uFFFD\uFFFDfor certain, a…");
     }
 }
