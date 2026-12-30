@@ -183,4 +183,28 @@ class FootprintGateTest {
         assertThat(Files.readString(REPO.resolve("README.md"))).as("and the front page the same size")
                 .contains("; " + faq.group(1) + " MB installed on macOS");
     }
+
+    @Test
+    @DisplayName("the README, INSTALL.md and the FAQ name the same downloads: their release, each size, and the README's range")
+    void oneSetOfDownloads() throws IOException {
+        String faq = Files.readString(REPO.resolve("docs/faq.md"), StandardCharsets.UTF_8);
+        String install = Files.readString(REPO.resolve("INSTALL.md"), StandardCharsets.UTF_8);
+        String readme = Files.readString(REPO.resolve("README.md"), StandardCharsets.UTF_8);
+        List<Integer> sizes = Pattern.compile("\\| Download, [^|]+ \\| (\\d+) MB \\|").matcher(faq).results()
+                .map(m -> Integer.valueOf(m.group(1))).toList();
+        assertThat(sizes).as("the FAQ's downloads, the portable zip last").hasSize(5);
+        assertThat(Pattern.compile("(?m)^\\| .* \\| (\\d+) MB \\|$").matcher(install).results().map(m -> Integer.valueOf(m.group(1))).toList())
+                .as("INSTALL.md's").isEqualTo(sizes);
+        List<Integer> installers = sizes.subList(0, 4).stream().sorted().toList();
+        assertThat(readme).contains("| Download | " + installers.get(0) + " to " + installers.get(3) + " MB by platform;");
+        String release = "release ([\\d.]+\\d)'s";
+        assertThat(List.of(first("downloads are\\s+" + release, faq), first("Sizes are " + release, install), first("Downloads are " + release, readme)))
+                .as("the release they are taken from: FAQ, INSTALL.md, README").containsOnly(first("Sizes are " + release, install));
+    }
+
+    private static String first(String regex, String text) {
+        Matcher m = Pattern.compile(regex).matcher(text);
+        assertThat(m.find()).as(regex).isTrue();
+        return m.group(1);
+    }
 }

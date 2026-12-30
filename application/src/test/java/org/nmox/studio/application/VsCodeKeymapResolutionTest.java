@@ -129,7 +129,7 @@ class VsCodeKeymapResolutionTest {
         return null;
     }
 
-    private void load() throws Exception {
+    void load() throws Exception {
         if (!files.isEmpty()) {
             return;
         }
@@ -305,7 +305,27 @@ class VsCodeKeymapResolutionTest {
                 default -> { return null; } // not a keystroke name
             }
         }
-        return String.join("+", m) + "|" + key.toUpperCase(java.util.Locale.ROOT);
+        String code = key.toUpperCase(java.util.Locale.ROOT);
+        if (mac && mods.indexOf('D') >= 0 && takenByMacOs(code, m)) {
+            // the platform reads D as Control here: the default profile's D-SPACE is Control+Space on macOS
+            m.remove("meta");
+            m.add("ctrl");
+            if (mods.indexOf('O') >= 0) {
+                m.add("alt");
+            }
+        }
+        return String.join("+", m) + "|" + code;
+    }
+
+    /** Utilities.usableKeyOnMac, the other way round (read from its bytecode, RELEASE310). */
+    private static boolean takenByMacOs(String code, Set<String> m) {
+        if ("Q".equals(code)) {
+            return true;
+        }
+        if (m.equals(Set.of("meta"))) {
+            return Set.of("H", "SPACE", "TAB").contains(code);
+        }
+        return "D".equals(code) && m.contains("alt") || "SPACE".equals(code) && m.contains("ctrl");
     }
 
     /** A shadow whose target only exists on some OS answers null elsewhere (getStringRep4Unixes). */
@@ -854,7 +874,7 @@ class VsCodeKeymapResolutionTest {
     }
 
     /** Every global binding of the profile, merged the NbKeymap way: upper-cased bare name -> {bare, target}. */
-    private Map<String, String[]> globalsOf(String profile) {
+    Map<String, String[]> globalsOf(String profile) {
         Map<String, String[]> byName = new LinkedHashMap<>();
         for (String folder : List.of("Shortcuts", "Keymaps/" + profile)) {
             visible(folder).forEach((n, o) -> {
@@ -872,7 +892,7 @@ class VsCodeKeymapResolutionTest {
     }
 
     /** The targets the profile's global keymap fires for exactly this sequence on this OS. */
-    private List<String> globalFires(String profile, String seq, Os os) {
+    List<String> globalFires(String profile, String seq, Os os) {
         List<String> out = new ArrayList<>();
         for (String[] b : globalsOf(profile).values()) {
             if (seq.equals(sequence(b[0], os))) {
@@ -914,7 +934,7 @@ class VsCodeKeymapResolutionTest {
     }
 
     /** What an editor of the mime ("" for the base every editor shares) resolves on an OS: its own bindings over the base's. */
-    private Map<String, String> editorOf(String profile, String mime, Os os) {
+    Map<String, String> editorOf(String profile, String mime, Os os) {
         Map<String, String> out = new LinkedHashMap<>(editorResolved("Editors/Keybindings/" + profile + "/Defaults", os));
         if (!mime.isEmpty()) {
             out.putAll(editorResolved("Editors/" + mime + "/Keybindings/" + profile + "/Defaults", os));
@@ -923,7 +943,7 @@ class VsCodeKeymapResolutionTest {
     }
 
     /** The mimes with keybindings of their own in the profile, and the base "". */
-    private Set<String> editorMimes(String profile) {
+    Set<String> editorMimes(String profile) {
         Set<String> out = new TreeSet<>(Set.of(""));
         String tail = "/Keybindings/" + profile + "/Defaults";
         for (String[] r : editorRecords) {
