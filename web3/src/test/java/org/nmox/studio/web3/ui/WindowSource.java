@@ -24,7 +24,8 @@ public final class WindowSource {
     private static final String WINDOW = "Web3StudioTopComponent";
 
     /** The classes the window was split into, in reading order. */
-    private static final List<String> PARTS = List.of();
+    private static final List<String> PARTS = List.of(
+            "ForgeRuns");
 
     private WindowSource() {
     }

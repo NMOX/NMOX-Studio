@@ -2,7 +2,6 @@ package org.nmox.studio.web3.ui;
 
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.core.util.PlainTables;
-import org.nmox.studio.core.util.Threads;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -12,18 +11,14 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -54,8 +49,6 @@ import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
-import org.nmox.studio.core.process.ProcessSupport;
-import org.nmox.studio.core.process.ToolLocator;
 import org.nmox.studio.web3.engine.AbiCodec;
 import org.nmox.studio.web3.engine.ArtifactScanner;
 import org.nmox.studio.web3.engine.ContractSizeCheck;
@@ -262,19 +255,6 @@ import org.openide.windows.TopComponent;
     "Web3StudioTopComponent_forgotStatus=Forgot {0}",
     "Web3StudioTopComponent_deploymentsTableTip=Double-click to open in Interact; right-click to copy the address or forget the row",
     "Web3StudioTopComponent_deploymentsTitle=Deployments (address book)",
-    "Web3StudioTopComponent_gasReportRunning=Running forge test --gas-report\u2026",
-    "Web3StudioTopComponent_noGasTable=No gas table in the output \u2014 does the project have tests?",
-    "Web3StudioTopComponent_forgeTestFailed=forge test failed (exit {0}) \u2014 see the log",
-    "Web3StudioTopComponent_gasRowsOne={0} function row",
-    "Web3StudioTopComponent_gasRowsMany={0} function rows",
-    "Web3StudioTopComponent_gasRowsExit={0} \u00b7 forge exit {1}",
-    "Web3StudioTopComponent_forgeNotFound=forge not found",
-    "Web3StudioTopComponent_gasReportInterrupted=Gas report interrupted",
-    "Web3StudioTopComponent_forgeBuilding=forge build\u2026",
-    "Web3StudioTopComponent_forgeBuildOk=forge build OK",
-    "Web3StudioTopComponent_forgeBuildFailed=forge build failed (exit {0}) \u2014 see the log",
-    "Web3StudioTopComponent_compileInterrupted=Compile interrupted",
-    "Web3StudioTopComponent_notTrusted=Not run \u2014 workspace not trusted",
     "Web3StudioTopComponent_scanningArtifacts=Scanning artifacts\u2026",
     "Web3StudioTopComponent_artifactsFoundOne={0} contract artifact",
     "Web3StudioTopComponent_artifactsFoundMany={0} contract artifacts",
@@ -419,9 +399,9 @@ public final class Web3StudioTopComponent extends TopComponent {
     static final String FORGE_HINT = Bundle.Web3StudioTopComponent_forgeHint();
     static final String NO_PROJECT_HINT = Bundle.Web3StudioTopComponent_noProjectHint();
 
-    private static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
-    private static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
-    private static final Color AMBER = new Color(0xC9, 0x93, 0x2B);
+    static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
+    static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
+    static final Color AMBER = new Color(0xC9, 0x93, 0x2B);
     private static final Color ACCENT = new Color(0x1D, 0x9E, 0x75);
     private static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
 
@@ -474,16 +454,16 @@ public final class Web3StudioTopComponent extends TopComponent {
     private int connectSeq;
     /** True while a send/deploy waits for its receipt; serializes writes. */
     private boolean running;
-    private boolean compiling;
-    private boolean gasRunning;
     private InteractSession session;
+    /** Compile and the gas report. */
+    private final ForgeRuns forge = new ForgeRuns(this);
 
     // ---- UI ------------------------------------------------------------------
 
     private final JComboBox<Network> networkCombo = new JComboBox<>();
     private boolean networkComboRefreshing;
     private final JLabel chipLabel = new JLabel(PlainText.plain(NOT_CONNECTED));
-    private final JButton compileButton = new JButton(Bundle.Web3StudioTopComponent_compile());
+    final JButton compileButton = new JButton(Bundle.Web3StudioTopComponent_compile());
     {
         // the button says what it runs (v1.38.1, the rack's GO tooltip law):
         // it was the only control in this toolbar without one
@@ -535,9 +515,9 @@ public final class Web3StudioTopComponent extends TopComponent {
     private volatile String watchNetworkName = "";
 
     private final SizeModel sizeModel = new SizeModel();
-    private final GasModel gasModel = new GasModel();
+    final GasModel gasModel = new GasModel();
     private final DeploymentsModel deploymentsModel = new DeploymentsModel();
-    private final JButton gasButton = new JButton(Bundle.Web3StudioTopComponent_runGasReport());
+    final JButton gasButton = new JButton(Bundle.Web3StudioTopComponent_runGasReport());
 
     private final JTextArea logArea = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea(5, 40));
 
@@ -647,7 +627,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         bar.add(chipLabel);
         bar.addSeparator();
         compileButton.setForeground(ACCENT);
-        compileButton.addActionListener(e -> compile());
+        compileButton.addActionListener(e -> forge.compile());
         bar.add(compileButton);
         rescanButton.setToolTipText(Bundle.Web3StudioTopComponent_rescanTip());
         rescanButton.addActionListener(e -> rescan());
@@ -1550,7 +1530,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         JToolBar gasBar = new JToolBar();
         gasBar.setFloatable(false);
         gasButton.setToolTipText(Bundle.Web3StudioTopComponent_gasButtonTip());
-        gasButton.addActionListener(e -> runGasReport());
+        gasButton.addActionListener(e -> forge.runGasReport());
         gasBar.add(gasButton);
         gasPanel.add(gasBar, BorderLayout.NORTH);
         JTable gasTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable(gasModel));
@@ -1629,174 +1609,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         return panel;
     }
 
-    private void runGasReport() {
-        File dir = projectDirOrNull();
-        if (dir == null) {
-            status(NO_PROJECT_HINT, FAIL_RED);
-            return;
-        }
-        if (!trustedToRunProjectCode(dir)) {
-            return;
-        }
-        if (gasRunning) {
-            return;
-        }
-        gasRunning = true;
-        gasButton.setEnabled(false);
-        appendLog("$ forge test --gas-report\n");
-        status(Bundle.Web3StudioTopComponent_gasReportRunning(), Color.GRAY);
-        RP.post(() -> {
-            try {
-                StringBuilder output = new StringBuilder();
-                int exit = streamProcess(
-                        List.of(forgeCommand(), "test", "--gas-report"), dir, output);
-                List<GasReportParser.FunctionGas> rows =
-                        GasReportParser.parseGasReport(output.toString());
-                SwingUtilities.invokeLater(() -> {
-                    gasRunning = false;
-                    gasButton.setEnabled(true);
-                    gasModel.set(rows);
-                    if (rows.isEmpty()) {
-                        status(exit == 0
-                                ? Bundle.Web3StudioTopComponent_noGasTable()
-                                : Bundle.Web3StudioTopComponent_forgeTestFailed(String.valueOf(exit)),
-                                FAIL_RED);
-                    } else {
-                        String rowText = rows.size() == 1
-                                ? Bundle.Web3StudioTopComponent_gasRowsOne(String.valueOf(rows.size()))
-                                : Bundle.Web3StudioTopComponent_gasRowsMany(String.valueOf(rows.size()));
-                        status(exit == 0 ? rowText
-                                : Bundle.Web3StudioTopComponent_gasRowsExit(rowText, String.valueOf(exit)),
-                                exit == 0 ? OK_GREEN : AMBER);
-                    }
-                });
-            } catch (IOException notFound) {
-                SwingUtilities.invokeLater(() -> {
-                    gasRunning = false;
-                    gasButton.setEnabled(true);
-                    status(FORGE_HINT, FAIL_RED);
-                    balloon(Bundle.Web3StudioTopComponent_forgeNotFound(), FORGE_HINT, false);
-                });
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                SwingUtilities.invokeLater(() -> {
-                    gasRunning = false;
-                    gasButton.setEnabled(true);
-                    status(Bundle.Web3StudioTopComponent_gasReportInterrupted(), FAIL_RED);
-                });
-            }
-        });
-    }
-
-    // ---- Compile / Rescan ------------------------------------------------------
-
-    private void compile() {
-        File dir = projectDirOrNull();
-        if (dir == null) {
-            status(NO_PROJECT_HINT, FAIL_RED);
-            return;
-        }
-        if (!trustedToRunProjectCode(dir)) {
-            return;
-        }
-        if (compiling) {
-            return;
-        }
-        compiling = true;
-        compileButton.setEnabled(false);
-        appendLog("$ forge build\n");
-        status(Bundle.Web3StudioTopComponent_forgeBuilding(), Color.GRAY);
-        RP.post(() -> {
-            try {
-                StringBuilder ignored = new StringBuilder(0);
-                int exit = streamProcess(List.of(forgeCommand(), "build"), dir, ignored);
-                SwingUtilities.invokeLater(() -> {
-                    compiling = false;
-                    compileButton.setEnabled(true);
-                    if (exit == 0) {
-                        status(Bundle.Web3StudioTopComponent_forgeBuildOk(), OK_GREEN);
-                        rescan();
-                    } else {
-                        status(Bundle.Web3StudioTopComponent_forgeBuildFailed(String.valueOf(exit)),
-                                FAIL_RED);
-                    }
-                });
-            } catch (IOException notFound) {
-                SwingUtilities.invokeLater(() -> {
-                    compiling = false;
-                    compileButton.setEnabled(true);
-                    appendLog(FORGE_HINT + "\n");
-                    status(FORGE_HINT, FAIL_RED);
-                    balloon(Bundle.Web3StudioTopComponent_forgeNotFound(), FORGE_HINT, false);
-                });
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                SwingUtilities.invokeLater(() -> {
-                    compiling = false;
-                    compileButton.setEnabled(true);
-                    status(Bundle.Web3StudioTopComponent_compileInterrupted(), FAIL_RED);
-                });
-            }
-        });
-    }
-
-    /**
-     * Workspace Trust for the forge buttons (v1.224.0 spawn-site
-     * sweep): {@code forge build} honors the repo's own foundry.toml
-     * and {@code forge test} executes the repo's test contracts —
-     * with Foundry's {@code ffi} cheatcode enabled those tests can run
-     * ARBITRARY HOST COMMANDS, so this is the same inward-execution
-     * flow every other project-code spawn gates. web3 carries no rack
-     * dependency (v1.46.0), so the gate rides the {@link
-     * org.nmox.studio.core.spi.TrustGate} facade; a null lookup means
-     * the rack module is absent (no trust service exists to consult —
-     * a degenerate install this product never ships).
-     */
-    private boolean trustedToRunProjectCode(File dir) {
-        org.nmox.studio.core.spi.TrustGate gate =
-                org.nmox.studio.core.spi.TrustGate.find();
-        if (gate != null && !gate.requestTrust(dir)) {
-            status(Bundle.Web3StudioTopComponent_notTrusted(), FAIL_RED);
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Off-EDT: runs the command in {@code dir}, streaming each output
-     * line to the log strip (and into {@code collector}); returns the
-     * exit code. UTF-8, stderr merged — a compiler's diagnostics belong
-     * in the same stream.
-     */
-    private int streamProcess(List<String> command, File dir, StringBuilder collector)
-            throws IOException, InterruptedException {
-        ProcessBuilder builder = ProcessSupport.startIn(ProcessSupport.builder(command), dir)
-                .redirectErrorStream(true);
-        Process process = org.nmox.studio.core.process.StartedIn.start(dir, builder);
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                process.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                collector.append(line).append('\n');
-                String shown = line;
-                SwingUtilities.invokeLater(() -> appendLog(shown + "\n"));
-            }
-        }
-        return process.waitFor();
-    }
-
-    /**
-     * Foundry's installer puts forge in ~/.foundry/bin, which the IDE's
-     * augmented PATH doesn't cover — fall back to it explicitly before
-     * letting the OS report "not found".
-     */
-    private static String forgeCommand() {
-        if (!"forge".equals(ToolLocator.resolve("forge"))) {
-            return "forge"; // resolvable on the augmented PATH
-        }
-        File foundry = ToolLocator.foundIn(new File(System.getProperty("user.home"), ".foundry/bin"), "forge");
-        return foundry != null ? foundry.getAbsolutePath() : "forge";
-    }
+    // ---- Rescan -----------------------------------------------------------------
 
     private void rescan() {
         File dir = projectDirOrNull();
@@ -1830,6 +1643,11 @@ public final class Web3StudioTopComponent extends TopComponent {
                         Color.GRAY);
             });
         });
+    }
+
+    /** EDT. {@link #rescan} for the window's parts: a build that ended is read again. */
+    void scanAgain() {
+        rescan();
     }
 
     /**
@@ -2189,7 +2007,7 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     // ---- persistence (.nmoxweb3.json, the RackService idiom) ---------------------
 
-    private File projectDirOrNull() {
+    File projectDirOrNull() {
         // soft dependency by lookup (ledger 30): a null provider means the
         // rack is absent (plain tests, stripped platform) — no aim to read
         org.nmox.studio.core.spi.ProjectAim aim =
@@ -3308,14 +3126,14 @@ public final class Web3StudioTopComponent extends TopComponent {
         dialog.setVisible(true);
     }
 
-    private void status(String message, Color color) {
+    void status(String message, Color color) {
         statusLabel.setForeground(color);
         statusLabel.setText(PlainText.plain(message));
         org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(message));
     }
 
     /** Async outcomes land as balloons too — the DB Studio feedback idiom. */
-    private static void balloon(String title, String detail, boolean ok) {
+    static void balloon(String title, String detail, boolean ok) {
         javax.swing.Icon icon = javax.swing.UIManager.getIcon(
                 ok ? "OptionPane.informationIcon" : "OptionPane.errorIcon");
         org.openide.awt.NotificationDisplayer.getDefault().notify(
@@ -3325,7 +3143,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     }
 
     /** Appends to the log strip, keeping roughly the last 100k characters. */
-    private void appendLog(String text) {
+    void appendLog(String text) {
         logArea.append(text);
         int over = logArea.getDocument().getLength() - 100_000;
         if (over > 0) {
@@ -3568,7 +3386,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     }
 
     /** The gas-report table over {@link GasReportParser} rows. */
-    private static final class GasModel extends AbstractTableModel {
+    static final class GasModel extends AbstractTableModel {
 
         private final String[] columns = {Bundle.Web3StudioTopComponent_columnContract(),
             Bundle.Web3StudioTopComponent_columnFunction(), Bundle.Web3StudioTopComponent_columnMin(), Bundle.Web3StudioTopComponent_columnAvg(),

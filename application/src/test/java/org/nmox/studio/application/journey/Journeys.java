@@ -728,7 +728,7 @@ final class Journeys {
             }),
             new Door("Check My Work", "org.nmox.studio.ui.actions.CheckMyWorkAction", TRUST,
                     h -> h.action("File", "org.nmox.studio.ui.actions.CheckMyWorkAction")),
-            new Door("Contract Studio's Compile", "org.nmox.studio.web3.ui.Web3StudioTopComponent", TRUST, h -> {
+            new Door("Contract Studio's Compile", "org.nmox.studio.web3.ui.ForgeRuns", TRUST, h -> {
                 h.window("Web3StudioTopComponent");
                 h.button("tab:Web3StudioTopComponent", "Compile");
             }),

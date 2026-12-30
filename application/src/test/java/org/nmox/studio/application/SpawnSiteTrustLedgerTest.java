@@ -248,7 +248,7 @@ class SpawnSiteTrustLedgerTest {
                 .isGreaterThan(decided);
         assertThat(device.indexOf("CommandExecutor.run(")).isGreaterThan(decided);
         // web3's forge buttons gate through the soft-dependency facade
-        assertThat(codeOf("../web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java"))
+        assertThat(codeOf("../web3/src/main/java/org/nmox/studio/web3/ui/ForgeRuns.java"))
                 .as("Contract Studio's forge build/test execute the repo's Foundry "
                         + "project (ffi = host commands) — gated via TrustGate (v1.224.0)")
                 .contains("TrustGate.find()");
@@ -437,7 +437,7 @@ class SpawnSiteTrustLedgerTest {
                 + "argv': the command is an LCD saved in the folder's own .nmoxrack.json, and the "
                 + "interpreter starts in the project folder and reads it. Measured there: `irb` ran "
                 + ".irbrc, `iex` ran .iex.exs, `python3 -i` imported the folder's readline.py"),
-            Map.entry("org.nmox.studio.web3.ui.Web3StudioTopComponent",
+            Map.entry("org.nmox.studio.web3.ui.ForgeRuns",
                 "GATED: forge build/test behind the TrustGate facade (v1.224.0)"),
             // the runBounded callers, visible since the scan widened (v2.39.1):
             Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction",
@@ -1208,7 +1208,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.editor.debug.dap.JsDebugServer", 2), Map.entry("org.nmox.studio.editor.format.PrettierFormatter", 1),
             Map.entry("org.nmox.studio.editor.sass.SassCompiler", 1), Map.entry("org.nmox.studio.core.docker.DockerClient", 1),
             Map.entry("org.nmox.studio.rack.engine.CommandExecutor", 1), Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", 1),
-            Map.entry("org.nmox.studio.web3.ui.Web3StudioTopComponent", 1), Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction", 1),
+            Map.entry("org.nmox.studio.web3.ui.ForgeRuns", 1), Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction", 1),
             Map.entry("org.nmox.studio.ui.browser.fx.ComplexTextShaping", 1), Map.entry("org.nmox.studio.rack.devices.CommandProbe", 1),
             Map.entry("org.nmox.studio.infra.ops.OpsHub", 1), Map.entry("org.nmox.studio.infra.ops.ui.ReducedMotion", 1), Map.entry("org.nmox.studio.rack.service.GitWhere", 2),
             Map.entry("org.nmox.studio.infra.ops.remote.ProcessRemoteRunner", 1), Map.entry("org.nmox.studio.rack.projectstudio.EnvironmentDoctor", 1),
