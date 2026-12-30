@@ -341,6 +341,24 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then set -- xvfb-run -a --server-args="-screen 0 1920x1200x24"; else set --; fi
           JAVA_HOME="$JDK" NMOX_JOURNEY_APP="$APP" NMOX_JOURNEY_OWN_RUNTIME=1 "$@" scripts/journey.sh mistyped journey-out
 
+      # What the installed release takes from this machine: the one place
+      # these numbers come from (scripts/measure-footprint.sh). A number is
+      # not a verdict, so this step can only fail when it could not measure.
+      - name: Measure what it takes
+        if: ${{ !cancelled() && (runner.os != 'Windows' || steps.pick.outputs.run == '') }}
+        shell: bash
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          set -eu
+          case "$RUNNER_OS" in
+            Windows) APP="$(cygpath -u "$LOCALAPPDATA")/Programs/NMOX Studio"; WHOLE="$APP" ;;
+            Linux)   APP=/opt/nmox-studio; WHOLE="$APP" ;;
+            macOS)   WHOLE="$RUNNER_TEMP/Applications/NMOX Studio.app"; APP="$WHOLE/Contents/Resources/nmoxstudio" ;;
+          esac
+          if [ "$RUNNER_OS" = Linux ]; then set -- xvfb-run -a --server-args="-screen 0 1920x1200x24"; else set --; fi
+          env -u JAVA_HOME "$@" scripts/measure-footprint.sh "$APP" "${TAG#v}" "$WHOLE" | tee footprint.json
+
       - name: Keep the log and the pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -350,4 +368,47 @@ jobs:
             messages.log
             walk-out/
             journey-out/
+            footprint.json
           if-no-files-found: warn
+
+  # One line for each system, on the metrics branch and nowhere else. Only for
+  # a release: a run on an installed/** branch measures and prints.
+  footprint:
+    name: keep the footprint
+    needs: boot
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.boot.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The three lines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -p 'installed-boot-*' -D lanes
+
+      - name: Keep them
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          shopt -s nullglob
+          lines=(lanes/*/footprint.json)
+          [ "${#lines[@]}" -gt 0 ] || { echo "no lane measured anything"; exit 1; }
+          # the Funnel writes to this branch too: on a collision, start again from what is there
+          for try in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/metrics"
+            git worktree prune
+            git fetch --depth=1 origin metrics
+            git worktree add --detach "$RUNNER_TEMP/metrics" FETCH_HEAD
+            scripts/footprint.sh keep "$RUNNER_TEMP/metrics/footprint.jsonl" "${lines[@]}"
+            git -C "$RUNNER_TEMP/metrics" add footprint.jsonl
+            git -C "$RUNNER_TEMP/metrics" diff --cached --quiet && break
+            git -C "$RUNNER_TEMP/metrics" commit -q -m "footprint: $(jq -r .version "${lines[0]}")"
+            git -C "$RUNNER_TEMP/metrics" push origin HEAD:refs/heads/metrics && break
+            [ "$try" -lt 3 ] || { echo "the metrics branch would not take the lines"; exit 1; }
+          done
+          { echo '```'; scripts/footprint.sh report "$RUNNER_TEMP/metrics/footprint.jsonl"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
