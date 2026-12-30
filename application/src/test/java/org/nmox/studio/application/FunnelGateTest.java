@@ -365,8 +365,9 @@ class FunnelGateTest {
         String wf = workflow();
         String permissions = wf.substring(wf.indexOf("\npermissions:"), wf.indexOf("\nconcurrency:"));
         assertThat(permissions.strip()).isEqualTo("permissions:\n  contents: write");
-        List<String> pushes = wf.lines().map(String::strip).filter(l -> l.startsWith("git push")).toList();
-        assertThat(pushes).containsExactly("git push origin HEAD:refs/heads/metrics");
+        List<String> pushes = wf.lines().map(String::strip).filter(l -> l.contains("git push")).toList();
+        assertThat(pushes).as("the push, and once more on top of a footprint line that came first")
+                .containsExactly("git push origin HEAD:refs/heads/metrics || {", "git push origin HEAD:refs/heads/metrics");
         assertThat(wf).as("the numbers never ride the source tree's history").contains("git worktree add --orphan -b metrics");
         assertThat(wf).doesNotContain("--force").doesNotContain("refs/heads/main");
     }

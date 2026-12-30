@@ -148,7 +148,7 @@ class FootprintGateTest {
         String wf = Files.readString(REPO.resolve(".github/workflows/installed-boot.yml"), StandardCharsets.UTF_8).replace("\r", "");
         assertThat(wf).contains("os: [windows-latest, ubuntu-latest, macos-latest]", "scripts/measure-footprint.sh \"$APP\" \"${TAG#v}\" \"$WHOLE\"");
         String keep = wf.substring(wf.indexOf("\n  footprint:\n"));
-        assertThat(keep).contains("github.event_name != 'push' && !startsWith(github.ref, 'refs/heads/installed/')", "group: funnel", "needs: boot", "contents: write", "HEAD:refs/heads/metrics");
+        assertThat(keep).contains("github.event_name != 'push' && !startsWith(github.ref, 'refs/heads/installed/')", "needs: boot", "contents: write", "HEAD:refs/heads/metrics");
         assertThat(wf.substring(0, wf.indexOf("\n  footprint:\n"))).as("nothing else in this workflow may write").doesNotContain("contents: write");
         assertThat(Pattern.compile("git (?:-C \\S+ )?push .*").matcher(keep).results().map(m -> m.group()).toList())
                 .as("one push, to one branch").hasSize(1);

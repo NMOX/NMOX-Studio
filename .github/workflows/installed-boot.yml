@@ -379,10 +379,6 @@ jobs:
     if: ${{ !cancelled() && github.event_name != 'push' && !startsWith(github.ref, 'refs/heads/installed/') && needs.boot.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # the Funnel writes to the same branch and does not try twice
-    concurrency:
-      group: funnel
-      cancel-in-progress: false
     permissions:
       contents: write
       actions: read

@@ -46,9 +46,10 @@ Heavier than a text editor, lighter than a browser with forty tabs.
 | Time to the first window | 9.2 to 11.1 seconds |
 
 The last three are release 3.24.5's, measured on 2026-12-30 on one of
-GitHub's small Macs (three cores), on three first launches, each in a fresh
-profile. A Mac of your own is faster: about 8 seconds on an Apple Silicon
-desktop that was busy with a build. The same release on GitHub's Linux
+GitHub's small Macs (three cores), on three launches, each in a fresh
+profile. The downloads are release 3.18.0's, the first to carry TypeScript's
+compiler. A Mac of your own is faster: about 7 seconds on an Apple Silicon
+machine that was busy with a build. The same release on GitHub's Linux
 machine took 7 seconds and 522 to 593 MB, and on its Windows machine 8 to
 14 seconds and 439 to 462 MB. Every release is measured this way once it is
 installed, and `scripts/footprint.sh report` prints the record. The
