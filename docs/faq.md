@@ -42,16 +42,16 @@ Heavier than a text editor, lighter than a browser with forty tabs.
 | Download, Linux `.tar.gz` | 289 MB |
 | Download, portable zip (no Java inside) | 161 MB |
 | Installed size, macOS | 631 MB |
-| Memory, idle on the Welcome tab | 490 to 512 MB resident |
-| Time to the first window | 9.2 to 11.1 seconds |
+| Memory, idle on the Welcome tab | 507 to 530 MB resident |
+| Time to the first window | 9.4 to 10.9 seconds |
 
 The last three are release 3.24.5's, measured on 2026-12-30 on one of
 GitHub's small Macs (three cores), on three launches, each in a fresh
 profile. The downloads are release 3.18.0's, the first to carry TypeScript's
 compiler. A Mac of your own is faster: about 7 seconds on an Apple Silicon
 machine that was busy with a build. The same release on GitHub's Linux
-machine took 7 seconds and 522 to 593 MB, and on its Windows machine 8 to
-14 seconds and 439 to 462 MB. Every release is measured this way once it is
+machine took 5 seconds and 564 to 620 MB, and on its Windows machine 11
+seconds and 420 to 455 MB. Every release is measured this way once it is
 installed, and `scripts/footprint.sh report` prints the record. The
 installers also carry their own Java runtime, which is most of the size. It is
 not Electron: the window is Swing on the NetBeans Platform.
