@@ -262,7 +262,7 @@ public final class Web3StudioTopComponent extends TopComponent {
      */
     private File boundDir;
 
-    private File boundDir() {
+    File boundDir() {
         return boundDir != null ? boundDir : workspaceDir();
     }
     List<ContractArtifact> artifacts = List.of();
@@ -1090,6 +1090,9 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** EDT: swaps the studio onto a freshly read workspace. */
     private void applyReloadedWorkspace(File dir, Web3WorkspaceIO.LoadOutcome outcome,
             org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
+        if (!dir.equals(boundDir)) {
+            oversight.gasModel.set(List.of()); // the last project's report
+        }
         boundDir = dir;
         Network previous = selectedNetwork();
         watch.stopWatch();

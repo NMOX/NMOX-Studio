@@ -70,6 +70,7 @@ final class ForgeRuns {
         window.oversight.gasButton.setEnabled(false);
         window.appendLog("$ forge test --gas-report\n");
         window.status(Bundle.Web3StudioTopComponent_gasReportRunning(), Color.GRAY);
+        File reading = window.boundDir();
         RP.post(() -> {
             try {
                 StringBuilder output = new StringBuilder();
@@ -80,6 +81,9 @@ final class ForgeRuns {
                 SwingUtilities.invokeLater(() -> {
                     gasRunning = false;
                     window.oversight.gasButton.setEnabled(true);
+                    if (!reading.equals(window.boundDir())) {
+                        return; // the window reads another project now; the log has the report
+                    }
                     window.oversight.gasModel.set(rows);
                     if (rows.isEmpty()) {
                         window.status(exit == 0

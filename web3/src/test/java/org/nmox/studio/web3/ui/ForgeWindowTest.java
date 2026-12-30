@@ -198,6 +198,30 @@ class ForgeWindowTest {
     }
 
     @Test
+    @DisplayName("a gas report is the project's that was asked for: aimed elsewhere, the table is empty, whether the report was there or still to come")
+    void gasReportOfTheProjectThatWasLeft() throws Exception {
+        trust.yes = true;
+        File other = new File(dir, "other");
+        assertThat(other.mkdir()).isTrue();
+        var table = studio.table("Gas report");
+        gasReport();
+        studio.bind(dir);
+        assertThat(table.getRowCount()).as("the same project read again keeps it").isEqualTo(1);
+        studio.bind(other);
+        assertThat(table.getRowCount()).isZero();
+
+        studio.bind(dir);
+        Runnable go = studio.holdLane();
+        studio.edt(() -> studio.window.oversight.gasButton.doClick());
+        studio.bindNow(other);
+        go.run();
+        studio.settle();
+        assertThat(ran("test")).isTrue();
+        assertThat(table.getRowCount()).isZero();
+        assertThat(studio.window.oversight.gasButton.isEnabled()).isTrue();
+    }
+
+    @Test
     @DisplayName("a forge that is not there is named, with how to get it, and the buttons come back")
     void noForge() throws Exception {
         trust.yes = true;
