@@ -235,6 +235,18 @@ class SoakLaneGateTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = REPORT)
+    @DisplayName("the summary lists a test's runs in their order, however the folder lists the files")
+    void theRunsAreInOrder() throws Exception {
+        for (int run : new int[] {10, 9, 2}) { // by name 10 comes first; Linux lists them in no order at all
+            said("ubuntu-latest", run, "SOAK system=ubuntu-latest run=" + run + " order=x build=0 tests=9 failed=1 skipped=1 waited=0 red",
+                    "FAILED ubuntu-latest " + run + " rack PatchTest.cable");
+        }
+        assertThat(report("summary", "said", "10", "ubuntu-latest").out())
+                .contains("- 3 of the runs: PatchTest.cable (rack, ubuntu-latest), run 2 9 10");
+    }
+
+    @Test
     @DisplayName("the workflow builds ten times on Linux and Windows and never on a Mac, half in reverse, weekly and on soak/**, and nothing waits for it")
     void theWorkflow() throws Exception {
         String wf = GateSources.stripHashComments(Files.readString(REPO.resolve(".github/workflows/soak.yml"), StandardCharsets.UTF_8));

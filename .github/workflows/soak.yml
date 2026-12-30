@@ -67,7 +67,7 @@ jobs:
           EXIT=0
           mvn -B -ntp verify -Dsurefire.runOrder="$ORDER" -Dmaven.test.failure.ignore=true -Dspotbugs.skip=true > soak-out/build.log 2>&1 || EXIT=$?
           echo "$ORDER $EXIT" > soak-out/ended
-          grep -aE '^\[(ERROR|WARNING)\].*(Tests run|Rule violated)|BUILD|^\[left open\]' soak-out/build.log | tail -200 || true
+          grep -aE '^\[(ERROR|WARNING)\].*(Tests run|Rule violated)|^\[ERROR\]   |BUILD|^\[left open\]' soak-out/build.log | tail -200 || true
       # its exit code is this job's: green is said by the reports or not at all
       - name: The verdict
         if: always()

@@ -36,6 +36,11 @@ them had no cure. Both had one since 3.16.0 and 3.17.0; nobody had proven it.
    tests asked npm's registry each time a device was mounted.
 4. **A probe can change what it measures.** The delay of the event thread
    also switched headless mode off, so its green run says nothing.
+5. **Ten builds found what one never would, in the first ten minutes.** Every
+   Linux build was red. A stand-in app, ended by its test, left a `sleep 20`
+   standing in the test's folder. And the summary of the Soak workflow listed
+   a test's runs in the order the folder gave its files, so its own test
+   passed on every Mac and in four of ten Linux builds.
 
 ## 2026-12-30: v3.24.9
 

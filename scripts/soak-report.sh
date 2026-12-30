@@ -92,8 +92,8 @@ summary() {
 "
   done
   echo
-  # one test a line: how many runs, and which
-  FAILED=$(printf '%s\n' "$ALL" | awk '$1 == "FAILED" {
+  # one test a line: how many runs, and which, in their order (a folder on Linux lists its files in none)
+  FAILED=$(printf '%s\n' "$ALL" | sort -k3,3n | awk '$1 == "FAILED" {
       key = $5 " (" $4 ", " $2 ")"; count[key]++; runs[key] = runs[key] " " $3
     } END { for (k in count) printf "- %s of the runs: %s, run%s\n", count[k], k, runs[k] }' | sort -t' ' -k2,2nr -k6)
   if [ -n "$FAILED" ]; then echo "Failed in at least one run:"; echo; printf '%s\n' "$FAILED"; else echo "No test failed in any run."; fi
