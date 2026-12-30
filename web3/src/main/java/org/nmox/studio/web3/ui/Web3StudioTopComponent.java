@@ -626,7 +626,10 @@ public final class Web3StudioTopComponent extends TopComponent {
                     NotifyDescriptor.NO_OPTION);
             File asked = boundDir();
             if (DialogDisplayer.getDefault().notify(confirm)
-                    != NotifyDescriptor.YES_OPTION || leftSince(asked)) {
+                    != NotifyDescriptor.YES_OPTION) {
+                return;
+            }
+            if (leftSince(asked)) {
                 return;
             }
             if (!deployments.remove(record)) {

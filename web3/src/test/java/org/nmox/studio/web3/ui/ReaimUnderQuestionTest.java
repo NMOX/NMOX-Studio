@@ -177,7 +177,7 @@ class ReaimUnderQuestionTest {
         studio.bind(ours);
         answers(NotifyDescriptor.YES_OPTION, asked -> { });
         studio.edt(() -> {
-            javax.swing.JTable book = studio.table("Deployments");
+            javax.swing.JTable book = studio.table("Deployment address book");
             book.setRowSelectionInterval(0, 0);
             for (Component item : book.getComponentPopupMenu().getComponents()) {
                 if (item instanceof javax.swing.JMenuItem entry && "Forget deployment".equals(entry.getText())) {

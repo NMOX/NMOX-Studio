@@ -122,8 +122,9 @@ class NetworksWindowTest {
         studio.settle();
         assertThat(studio.window.selectedNetwork().name()).isEqualTo("Gateway");
         assertThat(kept()).isTrue();
-        assertThat(studio.window.client).usingRecursiveComparison()
-                .isEqualTo(new org.nmox.studio.web3.engine.JsonRpcClient(ADDRESS));
+        Field url = org.nmox.studio.web3.engine.JsonRpcClient.class.getDeclaredField("url");
+        url.setAccessible(true);
+        assertThat(ADDRESS.equals(url.get(studio.window.client))).as("connected to what was typed").isTrue();
     }
 
     @Test

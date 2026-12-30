@@ -328,7 +328,6 @@ class BroadcastWindowTest {
             studio.window.client = new org.nmox.studio.web3.engine.JsonRpcClient("https://elsewhere.example.test", other);
             org.nmox.studio.web3.model.Network sepolia =
                     new org.nmox.studio.web3.model.Network("sepolia", 1, false, "http://127.0.0.1:1");
-            studio.window.networks.add(sepolia);
             studio.addToCombo(sepolia);
             studio.selectNetwork(sepolia);
             return NotifyDescriptor.YES_OPTION;
