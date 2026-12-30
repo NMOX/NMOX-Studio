@@ -1076,6 +1076,18 @@ by D4's recipe, one package each, only after D4 has shown the recipe
 holds. `Web3StudioTopComponent` also starts processes and makes trust
 decisions; its review brief adds the spawn laws.
 
+Recon for Contract Studio. Seven parts went out by concern: deploy, call and
+send with the question before a broadcast (`InteractPane`), the Watch tab,
+the token line, the lookups, the imported ABIs, the size and gas tables, and
+`ForgeRuns`, the only class of the window that starts a process, so the
+spawn ledger, the census and the journeys name it and nothing else moved.
+The one write and the reload stay, as in D4, and so do both scans, the
+networks with their secret addresses, the tree and the address book: the
+tests read those by their declaration, and the target was met without them.
+The module's coverage floor counts every class but the window, so a part
+that leaves it needs tests of its own: `StudioFixture` drives the window
+with a chain made of a map and a person made of a queue of answers.
+
 ## Held, with the condition that reopens each
 
 These were considered and are deliberately not in the plan. Most carry a
