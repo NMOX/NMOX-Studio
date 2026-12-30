@@ -146,6 +146,40 @@ class ConnectionOffersTest {
         assertThat(listeners).as("a closed window listens to nothing").isEmpty();
     }
 
+    /** How many balloons the platform's own displayer holds; it does not say so in its API. */
+    private static int raised(Object displayer) throws Exception {
+        java.lang.reflect.Method size = displayer.getClass().getDeclaredMethod("size");
+        size.setAccessible(true);
+        return (Integer) size.invoke(displayer);
+    }
+
+    @Test
+    @DisplayName("a second read of the workspace does not offer the same .env again")
+    void offeredOnce() throws Exception {
+        Files.writeString(project.resolve(".env"), "DATABASE_URL=postgres://shop:" + FOUND + "@db.example:5432/shop\n");
+        // asked for here: on the event thread this test's own would answer
+        Object displayer = org.openide.awt.NotificationDisplayer.getDefault();
+        int before = raised(displayer);
+        f.press("offerEnvConnection");
+        f.until("the .env is read off the event thread and offered on it", () -> raised(displayer) == before + 1);
+        f.press("offerEnvConnection");
+        // three tasks that wait for each other need all three of the lane's
+        // threads, so what a second offer would have posted is over by then
+        java.util.concurrent.CyclicBarrier all = new java.util.concurrent.CyclicBarrier(4);
+        for (int t = 0; t < 3; t++) {
+            DbStudioTopComponent.RP.post(() -> {
+                try {
+                    all.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        }
+        all.await(20, java.util.concurrent.TimeUnit.SECONDS);
+        f.onEdt(() -> null);
+        assertThat(raised(displayer)).isEqualTo(before + 1);
+    }
+
     @Test
     @DisplayName("a container is offered once, what a hidden window found waits for it to be seen, and the click asks first")
     void aContainerIsOfferedOnce() throws Exception {

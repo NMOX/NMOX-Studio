@@ -257,15 +257,11 @@ class StatementRunsTest {
         f.press("selectConnection", shop.id());
         EditableResultsModel model = typed("changed");
         ConnectionSpec now = shop.withFilePath(project.resolve("prod.sqlite").toString());
-        DbBackend real = f.window.backends.get(shop.id());
-        f.window.backends.put(shop.id(), (DbBackend) java.lang.reflect.Proxy.newProxyInstance(
-                getClass().getClassLoader(), new Class<?>[]{DbBackend.class}, (proxy, method, args) -> {
-                    Object answer = method.invoke(real, args);
-                    if (method.getName().equals("applyEdits")) { // committed, and then the edit
-                        f.press("editConfirmed", shop, now);
-                    }
-                    return answer;
-                }));
+        List<String> since = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        after(shop, "applyEdits", since, answer -> { // committed, and then the edit
+            f.press("editConfirmed", shop, now);
+            return answer;
+        });
         f.answers.add(StatementRunsTest::pressApply);
         f.click(apply());
         f.untilIdle();
@@ -273,7 +269,101 @@ class StatementRunsTest {
         assertThat(f.stored("prod")).isEqualTo("prod");
         assertThat(model.session().stale()).isTrue();
         assertThat(f.window.backends).as("nothing was dialled for the refresh").isEmpty();
+        assertThat(since).as("nor was the old one asked for the rows again").doesNotContain("runConsole", "open");
         assertThat(f.status()).as("it says that it was applied").startsWith("Applied");
+    }
+
+    /** What a backend's method answered, and what happens before the worker hears it. */
+    private interface Meanwhile {
+        Object then(Object answer) throws Exception;
+    }
+
+    /** Puts {@code meanwhile} after one method of the connection's live backend; {@code since} names what was asked later. */
+    private void after(ConnectionSpec spec, String asked, List<String> since, Meanwhile meanwhile) {
+        DbBackend real = f.window.backends.get(spec.id());
+        f.window.backends.put(spec.id(), (DbBackend) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{DbBackend.class}, (proxy, method, args) -> {
+                    since.add(method.getName());
+                    Object answer = method.invoke(real, args);
+                    if (method.getName().equals(asked)) {
+                        since.clear();
+                        return meanwhile.then(answer);
+                    }
+                    return answer;
+                }));
+    }
+
+    @Test
+    @DisplayName("an Apply that went through and ended its connection leaves the other grids of it for reading, and says which reason")
+    void appliedAndTheConnectionEnded() throws Exception {
+        ConnectionSpec shop = f.sqlite("shop");
+        run("SELECT * FROM t; SELECT id, v FROM t;");
+        EditableResultsModel first = grid();
+        EditableResultsModel other = f.onEdt(() ->
+                (EditableResultsModel) DbWindowFixture.find(tabs.getComponentAt(1), JTable.class).getModel());
+        f.onEdt(() -> {
+            first.setValueAt("changed", 0, 1);
+            return null;
+        });
+        after(shop, "applyEdits", new java.util.ArrayList<>(), answer ->
+                ((org.nmox.studio.dbstudio.engine.ApplyOutcome) answer).andSessionEnded("The connection was closed."));
+        f.answers.add(StatementRunsTest::pressApply);
+        f.click(apply());
+        f.untilIdle();
+        assertThat(f.stored("shop")).isEqualTo("changed");
+        assertThat(other.session().stale()).isTrue();
+        assertThat(other.session().laterStatement()).as("it is the connection that is gone").isFalse();
+    }
+
+    @Test
+    @DisplayName("rows whose connection was edited while they were read are shown, and take no edit")
+    void editedWhileItRan() throws Exception {
+        ConnectionSpec shop = f.sqlite("shop");
+        f.sqlite("prod");
+        f.press("selectConnection", shop.id());
+        run("SELECT * FROM t;");
+        ConnectionSpec now = shop.withFilePath(project.resolve("prod.sqlite").toString());
+        // the last thing a run asks: the grid's verdict has been given by then
+        after(shop, "gaveUp", new java.util.ArrayList<>(), answer -> {
+            f.press("editConfirmed", shop, now);
+            return answer;
+        });
+        run("SELECT * FROM t;");
+        assertThat(grid().getValueAt(0, 1)).isEqualTo("shop");
+        assertThat(grid().session().stale()).isTrue();
+        assertThat(grid().isCellEditable(0, 1)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a second Run while one is under way starts nothing and takes no Cancel from the first")
+    void oneRunAtATime() throws Exception {
+        f.sqlite("shop");
+        run("SELECT * FROM t;");
+        org.nmox.studio.dbstudio.engine.ApplyTicket first = new org.nmox.studio.dbstudio.engine.ApplyTicket("shop");
+        f.onEdt(() -> {
+            f.window.running = true;
+            f.window.applyTicket = first;
+            f.window.console.setText("DELETE FROM t;");
+            f.window.runs.run();
+            return null;
+        });
+        assertThat(f.window.applyTicket).isSameAs(first);
+        f.onEdt(() -> f.window.running = false);
+        f.window.lane(f.window.specs.get(0)).post(() -> { }).waitFinished();
+        assertThat(f.stored("shop")).isEqualTo("shop");
+    }
+
+    @Test
+    @DisplayName("a run reports, so that a close of its connection does not wait for one that is over")
+    void aRunReports() throws Exception {
+        f.sqlite("shop");
+        org.nmox.studio.dbstudio.engine.ApplyTicket ticket = f.onEdt(() -> {
+            f.window.console.setText("SELECT * FROM t;");
+            f.window.runs.run();
+            return f.window.applyTicket;
+        });
+        f.untilIdle();
+        assertThat(ticket.hasReported()).isTrue();
     }
 
     @Test
