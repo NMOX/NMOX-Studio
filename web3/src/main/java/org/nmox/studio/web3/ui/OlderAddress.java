@@ -17,7 +17,7 @@ import org.openide.util.NbBundle.Messages;
 @Messages({
     "OlderAddress_title=Use the saved address here?",
     // {0} the network's name
-    "OlderAddress_question=An earlier version of NMOX Studio saved a secret address for a network named “{0}” without recording which project it was for. Use it in this project? Transactions you send on “{0}” then go to that address.\n\nIf you say No, remove the network and add it again with this project’s address."
+    "OlderAddress_question=An earlier version of NMOX Studio saved a secret address for a network named “{0}”, but not which project it was for. Use it in this project? Transactions you send on this network then go to that address.\n\nIf you say No, remove the network and add it again with this project’s address."
 })
 final class OlderAddress {
 

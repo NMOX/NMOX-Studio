@@ -19,7 +19,7 @@ import org.openide.util.NbBundle.Messages;
 @Messages({
     "OlderPassword_title=Use the saved password here?",
     // {0} the connection's name, {1} its server, with the user before an @
-    "OlderPassword_question=An earlier version of NMOX Studio saved a password for this connection without recording which project it was for. Use it for “{0}” in this project? It is then sent to {1}.\n\nSay No if you do not know that server. You can type a password under Edit Connection."
+    "OlderPassword_question=An earlier version of NMOX Studio saved a password for this connection, but not which project it was for. Use it for “{0}” in this project? It is then sent to {1}.\n\nSay No if you do not know that server. To type a password instead, edit the connection."
 })
 final class OlderPassword {
 
