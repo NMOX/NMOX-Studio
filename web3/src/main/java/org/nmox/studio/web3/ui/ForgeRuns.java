@@ -67,7 +67,7 @@ final class ForgeRuns {
             return;
         }
         gasRunning = true;
-        window.gasButton.setEnabled(false);
+        window.oversight.gasButton.setEnabled(false);
         window.appendLog("$ forge test --gas-report\n");
         window.status(Bundle.Web3StudioTopComponent_gasReportRunning(), Color.GRAY);
         RP.post(() -> {
@@ -79,8 +79,8 @@ final class ForgeRuns {
                         GasReportParser.parseGasReport(output.toString());
                 SwingUtilities.invokeLater(() -> {
                     gasRunning = false;
-                    window.gasButton.setEnabled(true);
-                    window.gasModel.set(rows);
+                    window.oversight.gasButton.setEnabled(true);
+                    window.oversight.gasModel.set(rows);
                     if (rows.isEmpty()) {
                         window.status(exit == 0
                                 ? Bundle.Web3StudioTopComponent_noGasTable()
@@ -98,7 +98,7 @@ final class ForgeRuns {
             } catch (IOException notFound) {
                 SwingUtilities.invokeLater(() -> {
                     gasRunning = false;
-                    window.gasButton.setEnabled(true);
+                    window.oversight.gasButton.setEnabled(true);
                     window.status(FORGE_HINT, FAIL_RED);
                     balloon(Bundle.Web3StudioTopComponent_forgeNotFound(), FORGE_HINT, false);
                 });
@@ -106,7 +106,7 @@ final class ForgeRuns {
                 Thread.currentThread().interrupt();
                 SwingUtilities.invokeLater(() -> {
                     gasRunning = false;
-                    window.gasButton.setEnabled(true);
+                    window.oversight.gasButton.setEnabled(true);
                     window.status(Bundle.Web3StudioTopComponent_gasReportInterrupted(), FAIL_RED);
                 });
             }

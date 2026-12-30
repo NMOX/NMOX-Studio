@@ -30,7 +30,6 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
@@ -41,8 +40,6 @@ import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.TableCellRenderer;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
@@ -53,7 +50,6 @@ import org.nmox.studio.web3.engine.ArtifactScanner;
 import org.nmox.studio.web3.engine.ContractSizeCheck;
 import org.nmox.studio.web3.engine.DisplayValues;
 import org.nmox.studio.web3.engine.EventMatcher;
-import org.nmox.studio.web3.engine.GasReportParser;
 import org.nmox.studio.web3.engine.InteractSession;
 import org.nmox.studio.web3.engine.JsonRpcClient;
 import org.nmox.studio.web3.engine.ErcStandards;
@@ -127,7 +123,6 @@ import org.openide.windows.TopComponent;
     "Web3StudioTopComponent_compile=Compile",
     "Web3StudioTopComponent_rescan=Rescan",
     "Web3StudioTopComponent_treeA11y=Contract artifacts and networks",
-    "Web3StudioTopComponent_runGasReport=Run gas report",
     "Web3StudioTopComponent_networkA11y=Network",
     "Web3StudioTopComponent_fromAccountA11y=From account",
     "Web3StudioTopComponent_watchFilterA11y=Watch filter",
@@ -207,11 +202,6 @@ import org.openide.windows.TopComponent;
     "Web3StudioTopComponent_chipGas={0} \u00b7 gas {1}",
     "Web3StudioTopComponent_chipConnecting=connecting\u2026",
     "Web3StudioTopComponent_chipNoRpcUrl=no RPC URL stored for {0} \u2014 remove and re-add the network",
-    "Web3StudioTopComponent_sizeTableA11y=Contract sizes",
-    "Web3StudioTopComponent_sizeTableTitle=Contract sizes \u2014 EIP-170 caps deployed bytecode at 24,576 bytes",
-    "Web3StudioTopComponent_gasButtonTip=forge test --gas-report, parsed into the table",
-    "Web3StudioTopComponent_gasTableA11y=Gas report",
-    "Web3StudioTopComponent_gasPanelTitle=Gas report",
     "Web3StudioTopComponent_deploymentsTableA11y=Deployment address book",
     "Web3StudioTopComponent_copyAddress=Copy address",
     "Web3StudioTopComponent_copiedStatus=Copied {0}",
@@ -257,15 +247,6 @@ import org.openide.windows.TopComponent;
     "Web3StudioTopComponent_keyringBadge=\u00b7 keyring",
     "Web3StudioTopComponent_chainBadge=chain {0}",
     "Web3StudioTopComponent_columnContract=Contract",
-    "Web3StudioTopComponent_columnBytes=Bytes",
-    "Web3StudioTopComponent_columnOfLimit=Of limit",
-    "Web3StudioTopComponent_columnVerdict=Verdict",
-    "Web3StudioTopComponent_columnFunction=Function",
-    "Web3StudioTopComponent_columnMin=Min",
-    "Web3StudioTopComponent_columnAvg=Avg",
-    "Web3StudioTopComponent_columnMedian=Median",
-    "Web3StudioTopComponent_columnMax=Max",
-    "Web3StudioTopComponent_columnCalls=Calls",
     "Web3StudioTopComponent_columnAddress=Address",
     "Web3StudioTopComponent_columnNetwork=Network",
     "Web3StudioTopComponent_columnBlock=Block",
@@ -330,7 +311,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     private File boundDir() {
         return boundDir != null ? boundDir : workspaceDir();
     }
-    private List<ContractArtifact> artifacts = List.of();
+    List<ContractArtifact> artifacts = List.of();
     /** Read by the Watch poller thread. */
     volatile EventMatcher eventMatcher = EventMatcher.empty();
     /** Read by the Watch poller thread. */
@@ -344,6 +325,8 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** True while a send/deploy waits for its receipt; serializes writes. */
     private boolean running;
     InteractSession session;
+    /** The size and gas tables of Oversight. */
+    final OversightPane oversight = new OversightPane(this);
     /** The Watch tab. */
     private final WatchPane watch = new WatchPane(this);
     /** The line over an attached token. */
@@ -353,7 +336,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** Contracts imported by their ABI. */
     private final ImportedAbis imports = new ImportedAbis(this);
     /** Compile and the gas report. */
-    private final ForgeRuns forge = new ForgeRuns(this);
+    final ForgeRuns forge = new ForgeRuns(this);
 
     // ---- UI ------------------------------------------------------------------
 
@@ -384,11 +367,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     private final JTabbedPane tabs = new JTabbedPane();
     private final JPanel interactPanel = new JPanel(new BorderLayout());
     private final JComboBox<String> fromCombo = new JComboBox<>();
-
-    private final SizeModel sizeModel = new SizeModel();
-    final GasModel gasModel = new GasModel();
     private final DeploymentsModel deploymentsModel = new DeploymentsModel();
-    final JButton gasButton = new JButton(Bundle.Web3StudioTopComponent_runGasReport());
 
     private final JTextArea logArea = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea(5, 40));
 
@@ -1155,30 +1134,8 @@ public final class Web3StudioTopComponent extends TopComponent {
     private JComponent buildOversightTab() {
         JPanel panel = new JPanel(new java.awt.GridLayout(3, 1));
 
-        JTable sizeTable = new JTable(sizeModel);
-        sizeTable.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_sizeTableA11y());
-        sizeTable.setFont(MONO);
-        sizeTable.setDefaultRenderer(Object.class,
-                org.nmox.studio.core.util.PlainTables.plain(new SizeCellRenderer()));
-        sizeTable.getColumnModel().getColumn(2).setCellRenderer(new HeadroomBarRenderer());
-        JScrollPane sizeScroll = new JScrollPane(sizeTable);
-        sizeScroll.setBorder(BorderFactory.createTitledBorder(
-                Bundle.Web3StudioTopComponent_sizeTableTitle()));
-        panel.add(sizeScroll);
-
-        JPanel gasPanel = new JPanel(new BorderLayout());
-        JToolBar gasBar = new JToolBar();
-        gasBar.setFloatable(false);
-        gasButton.setToolTipText(Bundle.Web3StudioTopComponent_gasButtonTip());
-        gasButton.addActionListener(e -> forge.runGasReport());
-        gasBar.add(gasButton);
-        gasPanel.add(gasBar, BorderLayout.NORTH);
-        JTable gasTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable(gasModel));
-        gasTable.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_gasTableA11y());
-        gasTable.setFont(MONO);
-        gasPanel.add(new JScrollPane(gasTable), BorderLayout.CENTER);
-        gasPanel.setBorder(BorderFactory.createTitledBorder(Bundle.Web3StudioTopComponent_gasPanelTitle()));
-        panel.add(gasPanel);
+        panel.add(oversight.sizePanel());
+        panel.add(oversight.gasPanel());
 
         JTable deployTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable(deploymentsModel));
         deployTable.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_deploymentsTableA11y());
@@ -1257,7 +1214,7 @@ public final class Web3StudioTopComponent extends TopComponent {
             artifacts = List.of();
             eventMatcher = EventMatcher.empty();
             rebuildContractsBranch();
-            sizeModel.refresh();
+            oversight.sizeModel.refresh();
             publishSearch();
             status(NO_PROJECT_HINT, Color.GRAY);
             return;
@@ -1345,7 +1302,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         artifacts = found;
         eventMatcher = matcher;
         rebuildContractsBranch();
-        sizeModel.refresh();
+        oversight.sizeModel.refresh();
         publishSearch();
         if (session != null
                 && artifactByName(session.artifact().name()) == null) {
@@ -2352,98 +2309,6 @@ public final class Web3StudioTopComponent extends TopComponent {
         }
     }
 
-    /** The Oversight size table over {@link ContractSizeCheck} verdicts. */
-    private final class SizeModel extends AbstractTableModel {
-
-        private final String[] columns = {Bundle.Web3StudioTopComponent_columnContract(),
-            Bundle.Web3StudioTopComponent_columnBytes(), Bundle.Web3StudioTopComponent_columnOfLimit(), Bundle.Web3StudioTopComponent_columnVerdict()};
-
-        private List<ContractSizeCheck.Verdict> verdicts = List.of();
-
-        void refresh() {
-            List<ContractSizeCheck.Verdict> fresh = new ArrayList<>();
-            for (ContractArtifact artifact : artifacts) {
-                fresh.add(ContractSizeCheck.check(artifact));
-            }
-            verdicts = fresh;
-            fireTableDataChanged();
-        }
-
-        ContractSizeCheck.Verdict verdictAt(int row) {
-            return verdicts.get(row);
-        }
-
-        @Override
-        public int getRowCount() {
-            return verdicts.size();
-        }
-
-        @Override
-        public int getColumnCount() {
-            return columns.length;
-        }
-
-        @Override
-        public String getColumnName(int column) {
-            return columns[column];
-        }
-
-        @Override
-        public Object getValueAt(int rowIndex, int columnIndex) {
-            ContractSizeCheck.Verdict verdict = verdicts.get(rowIndex);
-            return switch (columnIndex) {
-                case 0 -> verdict.contractName();
-                case 1 -> String.format(Locale.ROOT, "%,d", verdict.sizeBytes());
-                case 2 -> verdict; // the headroom bar renders this
-                default -> verdict.message();
-            };
-        }
-    }
-
-    /** The gas-report table over {@link GasReportParser} rows. */
-    static final class GasModel extends AbstractTableModel {
-
-        private final String[] columns = {Bundle.Web3StudioTopComponent_columnContract(),
-            Bundle.Web3StudioTopComponent_columnFunction(), Bundle.Web3StudioTopComponent_columnMin(), Bundle.Web3StudioTopComponent_columnAvg(),
-            Bundle.Web3StudioTopComponent_columnMedian(), Bundle.Web3StudioTopComponent_columnMax(), Bundle.Web3StudioTopComponent_columnCalls()};
-
-        private List<GasReportParser.FunctionGas> rows = List.of();
-
-        void set(List<GasReportParser.FunctionGas> fresh) {
-            rows = List.copyOf(fresh);
-            fireTableDataChanged();
-        }
-
-        @Override
-        public int getRowCount() {
-            return rows.size();
-        }
-
-        @Override
-        public int getColumnCount() {
-            return columns.length;
-        }
-
-        @Override
-        public String getColumnName(int column) {
-            return columns[column];
-        }
-
-        @Override
-        public Object getValueAt(int rowIndex, int columnIndex) {
-            GasReportParser.FunctionGas row = rows.get(rowIndex);
-            return switch (columnIndex) {
-                case 0 -> row.contract();
-                case 1 -> row.function();
-                case 2 -> String.format(Locale.ROOT, "%,d", row.min());
-                case 3 -> String.format(Locale.ROOT, "%,d", row.avg());
-                case 4 -> String.format(Locale.ROOT, "%,d", row.median());
-                case 5 -> String.format(Locale.ROOT, "%,d", row.max());
-                default -> String.valueOf(row.calls());
-            };
-        }
-    }
-
     /** The address book table; ages via {@link DisplayValues#age}. */
     private final class DeploymentsModel extends AbstractTableModel {
 
@@ -2481,46 +2346,6 @@ public final class Web3StudioTopComponent extends TopComponent {
                 default -> DisplayValues.age(record.timestampMillis(),
                         System.currentTimeMillis());
             };
-        }
-    }
-
-    /** Size rows over the EIP-170 limit read red across all their text cells. */
-    private final class SizeCellRenderer extends DefaultTableCellRenderer {
-
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
-            super.getTableCellRendererComponent(table, value, isSelected, hasFocus,
-                    row, column);
-            int modelRow = table.convertRowIndexToModel(row);
-            boolean over = modelRow < sizeModel.getRowCount()
-                    && sizeModel.verdictAt(modelRow).over();
-            if (!isSelected) {
-                setForeground(over ? FAIL_RED : table.getForeground());
-            }
-            return this;
-        }
-    }
-
-    /** The headroom bar: percent of the EIP-170 limit, red when over. */
-    private static final class HeadroomBarRenderer implements TableCellRenderer {
-
-        private final JProgressBar bar = new JProgressBar(0, 100);
-
-        HeadroomBarRenderer() {
-            bar.setStringPainted(true);
-        }
-
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
-            if (value instanceof ContractSizeCheck.Verdict verdict) {
-                bar.setValue((int) Math.min(100, Math.round(verdict.pct())));
-                bar.setString(String.format(Locale.ROOT, "%.1f%%", verdict.pct()));
-                bar.setForeground(verdict.over() ? FAIL_RED
-                        : verdict.pct() >= 80.0 ? AMBER : OK_GREEN);
-            }
-            return bar;
         }
     }
 }

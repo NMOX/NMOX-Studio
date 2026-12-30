@@ -29,7 +29,8 @@ public final class WindowSource {
             "ImportedAbis",
             "ChainLookups",
             "TokenStrip",
-            "WatchPane");
+            "WatchPane",
+            "OversightPane");
 
     private WindowSource() {
     }
