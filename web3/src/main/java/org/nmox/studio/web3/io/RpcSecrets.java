@@ -47,7 +47,7 @@ public final class RpcSecrets {
      * (a copy is stored) and may wipe it afterwards.
      */
     public static void save(File project, String networkId, char[] url) {
-        KEPT.save(project, networkId, url);
+        KEPT.save(project, networkId, null, url);
     }
 
     /**
@@ -56,17 +56,17 @@ public final class RpcSecrets {
      * building the client.
      */
     public static char[] read(File project, String networkId) {
-        return KEPT.read(project, networkId);
+        return KEPT.read(project, networkId, null);
     }
 
     /** Removes the stored URL for a network of a project, if any. */
     public static void delete(File project, String networkId) {
-        KEPT.delete(project, networkId);
+        KEPT.delete(project, networkId, false);
     }
 
-    /** Before an address is used: asks about one that a release through 3.24.7 kept. See {@link ProjectSecrets#settleOlder}. */
+    /** Before an address is used: asks about one that a release through 3.24.7 kept. See {@link ProjectSecrets#settle}. */
     public static void settleOlder(File project, String networkId, BooleanSupplier ask) {
-        KEPT.settleOlder(project, networkId, ask);
+        KEPT.settle(project, networkId, null, ask, typedFor -> false);
     }
 
     private static void degrade(Throwable t) {
@@ -81,5 +81,5 @@ public final class RpcSecrets {
             new SecretStore.Warning(Bundle::RpcSecrets_keychainUnavailableTitle, Bundle::RpcSecrets_keychainUnavailableDetail));
 
     private static final ProjectSecrets KEPT = new ProjectSecrets(STORE, "nmox.project.web3.", "nmox.web3.",
-            "NMOX Studio Web3 RPC endpoint");
+            "NMOX Studio Web3 RPC endpoint", (typedFor, now) -> false);
 }

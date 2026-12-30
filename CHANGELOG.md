@@ -4,6 +4,43 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.8] - 2026-12-30
+
+**A saved password goes where you typed it for, and nowhere else.** DB Studio
+found a saved password by an id that is in the shared project file, and
+Contract Studio found a secret network address by the network's name. Both
+now belong to one project folder, and a password also to one server.
+
+### Security
+
+- **A copied project is no longer sent your database password.** The id of a
+  connection is in `.nmoxdb.json`, which is meant to be shared. A copy of a
+  repository that kept the id and named another server was sent the password
+  you had saved for the first one. A password is now kept for each project
+  folder.
+- **A changed server is not sent the old password.** When a pull changes the
+  server of a connection, or takes its encryption away, the app asks before
+  it sends the password there. The question names both servers. A server you
+  change yourself, in the connection dialog, is not asked about.
+- **Two projects can each have their own secret network of one name.** The
+  second "mainnet" used to replace the address of the first, and transactions
+  sent from the first project then went to the second one's address.
+
+### Changed
+
+- **You are asked once about what an earlier version saved.** It is not
+  recorded which project it was for. So the first time a connection or a
+  secret network is used, the app asks whether it may be used in this
+  project. For a password the question names the server it would be sent to.
+  After a no, nothing is used, and you can type a new one.
+- **A project folder that you move or rename asks for its passwords and
+  secret addresses again**, and so does a second copy of a repository.
+
+### Behind the scenes
+
+- A test of the workspace selector could fail on a busy machine. It looked
+  before the rack had told its devices. The selector itself was right.
+
 ## [3.24.7] - 2026-12-30
 
 **What you answer belongs to the project you were asked about.** API Studio,
@@ -28387,6 +28424,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.8]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.7...v3.24.8
 [3.24.7]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.6...v3.24.7
 [3.24.6]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.5...v3.24.6
 [3.24.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.4...v3.24.5

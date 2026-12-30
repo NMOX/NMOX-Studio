@@ -20,6 +20,25 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-30: v3.24.8
+
+The ledger said that two projects share one secret network address. Reading
+how the names are made showed the larger half next to it.
+
+1. **An id in a shared file is not a secret's owner.** API Studio's tokens
+   had this defect until 3.17, and it was fixed there and not looked for
+   elsewhere. Two more studios built their keychain names from ids that a
+   stranger's file can carry. A finding in one owner of secrets is asked of
+   every owner of secrets.
+2. **Change a stored name once.** The first cut put the folder in the name and
+   wrote "the server may still change under it" on the ledger. The cure for
+   that needs the server beside the password, so a later release would have
+   asked every person a second time. What the next fix of the same thing
+   needs is put into the new form while it is still new.
+3. **A test that waits for the cause and then reads the effect** passes on
+   every machine but a busy one. The rack notes where it is steered and then
+   tells its devices; the test waited for the note.
+
 ## 2026-12-30: v3.24.7
 
 Three windows taken apart, 12,275 lines down to 5,449 between them, by the

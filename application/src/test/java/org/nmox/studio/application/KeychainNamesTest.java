@@ -18,6 +18,8 @@ import org.netbeans.spi.keyring.KeyringProvider;
 import org.nmox.studio.apiclient.api.ApiSecrets;
 import org.nmox.studio.core.util.PersonalState;
 import org.nmox.studio.dbstudio.engine.Passwords;
+import org.nmox.studio.dbstudio.model.ConnectionSpec;
+import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.rack.engine.KvasirProvider;
 import org.nmox.studio.rack.service.KvasirKeys;
 import org.nmox.studio.ui.irc.engine.IrcSecrets;
@@ -100,11 +102,15 @@ class KeychainNamesTest {
 
     /** The name a save, then a read, then a delete go to: one and the same, and the value is found under it. */
     private static void filedUnder(String name, Doing save, Doing read, Doing delete) throws Exception {
+        filedUnder(name, VALUE, save, read, delete);
+    }
+
+    private static void filedUnder(String name, String kept, Doing save, Doing read, Doing delete) throws Exception {
         forget();
         save.run();
         settle();
         assertThat(PinnedKeychain.HELD).as("what the save left in the keychain").containsOnlyKeys(name);
-        assertThat(new String(PinnedKeychain.HELD.get(name))).isEqualTo(VALUE);
+        assertThat(new String(PinnedKeychain.HELD.get(name))).isEqualTo(kept);
         PinnedKeychain.CALLS.clear();
         read.run();
         settle();
@@ -116,13 +122,15 @@ class KeychainNamesTest {
     }
 
     @Test
-    @DisplayName("a database password is filed under nmox.project.db.<folder>.<connection>; the one from before 3.24.8, under nmox.db.<connection>, is copied after a yes")
+    @DisplayName("a database password is filed under nmox.project.db.<folder>.<connection>, after its server and a line end; the one from before 3.24.8, under nmox.db.<connection>, is copied after a yes")
     void databasePasswords() throws Exception {
         String name = "nmox.project.db." + PersonalState.key(workspace) + ".orders";
-        filedUnder(name, () -> Passwords.save(workspace, "orders", VALUE.toCharArray()),
-                () -> assertThat(Passwords.read(workspace, "orders")).containsExactly(VALUE.toCharArray()),
+        ConnectionSpec orders = new ConnectionSpec("orders", "orders", DbEngine.POSTGRES, "db.example", -1, "", "", "");
+        String kept = "db.example:5432\n" + VALUE;
+        filedUnder(name, kept, () -> Passwords.save(workspace, orders, VALUE.toCharArray()),
+                () -> assertThat(Passwords.read(workspace, orders)).containsExactly(VALUE.toCharArray()),
                 () -> Passwords.delete(workspace, "orders"));
-        olderIsCopied("nmox.db.orders", name, () -> Passwords.settleOlder(workspace, "orders", () -> true));
+        olderIsCopied("nmox.db.orders", name, kept, () -> Passwords.settle(workspace, orders, () -> true, typedFor -> false));
     }
 
     @Test
@@ -132,16 +140,16 @@ class KeychainNamesTest {
         filedUnder(name, () -> RpcSecrets.save(workspace, "sepolia", VALUE.toCharArray()),
                 () -> assertThat(RpcSecrets.read(workspace, "sepolia")).containsExactly(VALUE.toCharArray()),
                 () -> RpcSecrets.delete(workspace, "sepolia"));
-        olderIsCopied("nmox.web3.sepolia", name, () -> RpcSecrets.settleOlder(workspace, "sepolia", () -> true));
+        olderIsCopied("nmox.web3.sepolia", name, VALUE, () -> RpcSecrets.settleOlder(workspace, "sepolia", () -> true));
     }
 
-    private static void olderIsCopied(String older, String name, Doing settle) throws Exception {
+    private static void olderIsCopied(String older, String name, String kept, Doing settle) throws Exception {
         forget();
         PinnedKeychain.HELD.put(older, VALUE.toCharArray());
         settle.run();
         settle();
         assertThat(PinnedKeychain.HELD).containsOnlyKeys(older, name);
-        assertThat(new String(PinnedKeychain.HELD.get(name))).isEqualTo(VALUE);
+        assertThat(new String(PinnedKeychain.HELD.get(name))).isEqualTo(kept);
     }
 
     @Test

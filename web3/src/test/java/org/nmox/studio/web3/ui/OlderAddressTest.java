@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.secrets.SecretStore;
 import org.nmox.studio.web3.engine.JsonRpcClient;
+import org.nmox.studio.web3.engine.WatchRunner;
 import org.nmox.studio.web3.io.RpcSecrets;
 import org.nmox.studio.web3.model.Network;
 import org.openide.NotifyDescriptor;
@@ -105,5 +106,22 @@ class OlderAddressTest {
         choose();
         assertThat(studio.person.asked).as("this project has its own").isEmpty();
         assertThat(connectedTo(OLD)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Watch listens at the address this project keeps for the network")
+    void watch() throws Exception {
+        RpcSecrets.save(dir, "Gateway", OLD.toCharArray());
+        studio.edt(() -> studio.addToCombo(GATEWAY));
+        choose();
+        studio.connect(StudioFixture.LOCAL);
+        studio.press(studio.window, "START");
+        Field runner = WatchPane.class.getDeclaredField("watchRunner");
+        runner.setAccessible(true);
+        Field source = WatchRunner.class.getDeclaredField("source");
+        source.setAccessible(true);
+        String at = ((WatchRunner.Source) source.get(runner.get(studio.window.watch))).wsUrl();
+        assertThat(OLD.replace("http:", "ws:").equals(at)).isTrue();
+        studio.press(studio.window, "STOP");
     }
 }

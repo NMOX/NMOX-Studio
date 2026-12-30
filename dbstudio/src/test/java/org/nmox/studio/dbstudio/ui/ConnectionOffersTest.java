@@ -99,7 +99,7 @@ class ConnectionOffersTest {
         assertThat(file.contains(FOUND)).as("the shared file carries the password").isFalse();
         try {
             f.until("the password is in the keychain's stand-in",
-                    () -> Arrays.equals(Passwords.read(project.toFile(), added.id()), FOUND.toCharArray()));
+                    () -> Arrays.equals(Passwords.read(project.toFile(), added), FOUND.toCharArray()));
         } finally {
             Passwords.delete(project.toFile(), added.id());
         }

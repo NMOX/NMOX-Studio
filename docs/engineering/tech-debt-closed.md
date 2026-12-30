@@ -60,6 +60,26 @@ Search surfaces matched text each in its own way, so an accent that one
 folded another did not. They share the product's matcher, held by
 `SearchSurfaceLedgerTest`.
 
+## Closed by 3.24.8 (2026-12-30)
+
+### 169. A secret network's address is kept under its name, for every project
+Status: closed v3.24.8
+
+From the review of package D6. The keychain name of a secret RPC address is
+made from the network's name only (`RpcSecrets`). A person who adds "mainnet"
+as a secret network in a second project replaces the address the first
+project connects to, and a SEND there goes to the new one. The question
+before a broadcast names the network and the chain, not the address, since
+the address is the secret. A name that includes the project needs the old
+name read once and moved, as D2 did for the cloud tokens.
+
+**As closed.** The same was true of database passwords, and worse: the
+connection's id is in `.nmoxdb.json`, so a copied repository that kept the id
+and named another server was sent the password. `ProjectSecrets` puts the
+project folder's key in the name of both, and keeps a password together with
+the server it was typed for. What an older release kept is copied after a yes
+and not moved, since nobody can say whose it was.
+
 ## Closed by 3.24.4 (2026-12-28)
 
 ### 11. DB Studio: no live Mongo/Couch tests in CI

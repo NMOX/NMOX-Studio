@@ -1,11 +1,14 @@
 package org.nmox.studio.dbstudio.engine;
 
 import java.io.File;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.nmox.studio.core.secrets.ProjectSecrets;
 import org.nmox.studio.core.secrets.SecretStore;
+import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.openide.util.NbBundle.Messages;
 
 /**
@@ -14,7 +17,7 @@ import org.openide.util.NbBundle.Messages;
  * folder's key and the connection's id ({@link ProjectSecrets} says why the
  * folder is in it). The {@code .nmoxdb.json} workspace file never carries a
  * secret — this class is the only door. Releases through 3.24.7 used {@code
- * "nmox.db." + id}; what they kept is used after a yes ({@link #settleOlder}).
+ * "nmox.db." + id}; what they kept is used after a yes ({@link #settle}).
  *
  * <p>When the keychain cannot be used, {@link SecretStore} holds the value
  * in memory until the application ends, never in a file, and the balloon
@@ -33,6 +36,7 @@ import org.openide.util.NbBundle.Messages;
 public final class Passwords {
 
     private static final Logger LOG = Logger.getLogger(Passwords.class.getName());
+    private static final String TLS = " (TLS)";
 
     /**
      * Flipped to false the first time the keyring throws, so a broken
@@ -45,31 +49,52 @@ public final class Passwords {
     }
 
     /**
-     * Stores the password for a connection of a project. A null password is a
-     * {@link #delete}. The caller keeps ownership of the array
-     * (a copy is stored) and may wipe it afterwards.
+     * Where a connection's password goes: its server and port, and whether the
+     * way there is encrypted. The file that names them is shared, so this is
+     * kept with the password, and is what a question shows.
      */
-    public static void save(File project, String specId, char[] password) {
-        KEPT.save(project, specId, password);
+    public static String server(ConnectionSpec spec) {
+        int port = spec.port() > 0 ? spec.port() : spec.engine().defaultPort();
+        String host = spec.host() == null ? "" : spec.host().strip().replaceAll("\\p{Cntrl}", "").toLowerCase(Locale.ROOT);
+        return host + ":" + port + (spec.secure() && spec.engine().offersTls() ? TLS : "");
+    }
+
+    /**
+     * Stores the password for a connection of a project, for the server the
+     * connection names. A null password is a {@link #delete}. The caller keeps
+     * ownership of the array (a copy is stored) and may wipe it afterwards.
+     */
+    public static void save(File project, ConnectionSpec spec, char[] password) {
+        KEPT.save(project, spec.id(), server(spec), password);
     }
 
     /**
      * Reads the password for a connection of a project, or null when none is
-     * stored. The returned array is the caller's copy — wipe it after
-     * building the connection.
+     * stored for the server the connection names. The returned array is the
+     * caller's copy — wipe it after building the connection.
      */
-    public static char[] read(File project, String specId) {
-        return KEPT.read(project, specId);
+    public static char[] read(File project, ConnectionSpec spec) {
+        return KEPT.read(project, spec.id(), server(spec));
     }
 
     /** Removes the stored password for a connection of a project, if any. */
     public static void delete(File project, String specId) {
-        KEPT.delete(project, specId);
+        KEPT.delete(project, specId, true);
     }
 
-    /** Before a password is used: asks about one that a release through 3.24.7 kept. See {@link ProjectSecrets#settleOlder}. */
-    public static void settleOlder(File project, String specId, BooleanSupplier ask) {
-        KEPT.settleOlder(project, specId, ask);
+    /** The person has edited the connection themselves and typed no new password: the one it has goes to the server they named. */
+    public static void edited(File project, ConnectionSpec before, ConnectionSpec after) {
+        if (!server(before).equals(server(after))) {
+            KEPT.moved(project, after.id(), server(before), server(after));
+        }
+    }
+
+    /**
+     * Before a password is used: asks about one that a release through 3.24.7
+     * kept, or one that was typed for another server. See {@link ProjectSecrets#settle}.
+     */
+    public static void settle(File project, ConnectionSpec spec, BooleanSupplier older, Predicate<String> elsewhere) {
+        KEPT.settle(project, spec.id(), server(spec), older, elsewhere);
     }
 
     private static void degrade(Throwable t) {
@@ -84,5 +109,5 @@ public final class Passwords {
             new SecretStore.Warning(Bundle::Passwords_keychainUnavailableTitle, Bundle::Passwords_keychainUnavailableDetail));
 
     private static final ProjectSecrets KEPT = new ProjectSecrets(STORE, "nmox.project.db.", "nmox.db.",
-            "NMOX Studio database connection");
+            "NMOX Studio database connection", (typedFor, now) -> now.equals(typedFor + TLS)); // encrypted now: no worse
 }

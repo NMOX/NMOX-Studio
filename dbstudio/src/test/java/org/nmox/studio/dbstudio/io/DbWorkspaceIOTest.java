@@ -74,7 +74,7 @@ class DbWorkspaceIOTest {
     void noPasswordEverWritten(@TempDir Path dir) throws Exception {
         String password = "hunter2-super-secret";
         // a password exists for this connection (in the keyring/fallback)...
-        Passwords.save(dir.toFile(), "id-mysql", password.toCharArray());
+        Passwords.save(dir.toFile(), richWorkspace().stream().filter(c -> c.id().equals("id-mysql")).findFirst().orElseThrow(), password.toCharArray());
         try {
             DbWorkspaceIO.save(dir.toFile(), richWorkspace());
 

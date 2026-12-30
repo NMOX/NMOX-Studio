@@ -136,28 +136,16 @@ code again is a decision; one you only remember making is a guess.
 
 ## Added by 3.24.7 (2026-12-30)
 
-### 169. A secret network's address is kept under its name, for every project
-Status: open [security] Two projects with a secret network of the same name share one address, so the second one replaces the first one's.
-
-From the review of package D6. The keychain name of a secret RPC address is
-made from the network's name only (`RpcSecrets`). A person who adds "mainnet"
-as a secret network in a second project replaces the address the first
-project connects to, and a SEND there goes to the new one. The question
-before a broadcast names the network and the chain, not the address, since
-the address is the secret. A name that includes the project needs the old
-name read once and moved, as D2 did for the cloud tokens.
-
 ### 170. What the split of the three windows left
-Status: open [correctness] Two copies of one repository share a database password, and a late receipt that cannot be saved is only in its balloon.
+Status: open [correctness] A late receipt that cannot be saved is only in its balloon, and a connection held for a file that cannot be written is lost when the app closes.
 
 From the reviews of packages D4 and D6.
 
 - A deployment that is confirmed after its address book became unreadable is
   refused, and its address is said in a balloon. Nothing tries again.
-- A database password is kept under the connection's id alone, and two
-  worktrees of one repository name the same id. "Remove connection" in one
-  deletes the password the other still needs; it is asked for again there.
-  The cure is item 169's: a name that includes the project.
+- ~~Two worktrees of one repository shared a database password, and removing
+  the connection in one deleted it for both.~~ Closed in 3.24.8: the name
+  includes the project folder.
 - A connection confirmed under a project change is written into its own
   project's file. If that file cannot be written, the connection is held in
   memory, and closing the app before the project is opened again loses it.

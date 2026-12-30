@@ -876,8 +876,8 @@ public final class DbStudioTopComponent extends TopComponent {
         status(Bundle.DbStudioTopComponent_testing(spec.name()), Color.GRAY);
         File project = boundDir();
         RP.post(() -> {
-            OlderPassword.settle(project, spec);
-            char[] password = Passwords.read(project, spec.id());
+            PasswordQuestion.settle(project, spec);
+            char[] password = Passwords.read(project, spec);
             DbBackend backend = DbBackend.create(
                     org.nmox.studio.dbstudio.model.SqlitePaths.forOpening(project, spec), password);
             if (password != null) {
@@ -921,7 +921,7 @@ public final class DbStudioTopComponent extends TopComponent {
     DbBackend backendFor(ConnectionSpec spec) {
         if (!isServicesSpec(spec) && !backends.containsKey(spec.id())) {
             File asked = boundDir();
-            OlderPassword.settle(asked, spec); // before the map's lock: the event thread waits for that one
+            PasswordQuestion.settle(asked, spec); // before the map's lock: the event thread waits for that one
             if (!asked.equals(boundDir())) {
                 return null; // it was asked for in a project that is no longer open here
             }
@@ -935,7 +935,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 return null;
             }
             File project = boundDir();
-            char[] password = Passwords.read(project, id);
+            char[] password = Passwords.read(project, spec);
             try {
                 // a stored SQLite path may be project-relative (3.4)
                 return DbBackend.create(org.nmox.studio.dbstudio.model.SqlitePaths.forOpening(

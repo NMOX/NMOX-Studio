@@ -68,14 +68,14 @@ class PendingConnectionsTest {
     @Test
     @DisplayName("reading another project settles no removal of this one: the password stays")
     void anotherProjectSettlesNothing() throws Exception {
-        Passwords.save(project.toFile(), shop.id(), "made-up".toCharArray());
+        Passwords.save(project.toFile(), shop, "made-up".toCharArray());
         try {
             f.onEdt(() -> f.window.pending.removalsPending.add(
                     new PendingConnections.HeldConnection(project.toFile(), shop)));
             f.press("settleRemovals", other(), false);
             DbStudioTopComponent.RP.post(() -> { }).waitFinished();
             assertThat(f.window.pending.removalsPending).hasSize(1);
-            assertThat(Passwords.read(project.toFile(), shop.id()) != null).as("the password is still there").isTrue();
+            assertThat(Passwords.read(project.toFile(), shop) != null).as("the password is still there").isTrue();
         } finally {
             Passwords.delete(project.toFile(), shop.id());
         }

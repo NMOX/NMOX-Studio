@@ -22,12 +22,13 @@ import org.openide.NotifyDescriptor;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A password that a release through 3.24.7 kept is under the connection's id
+ * A saved password goes, unasked, only where it was typed: in its project
+ * folder, for its server. One that a release through 3.24.7 kept is under the connection's id
  * alone, and the id is in a file people copy. A copied project that names
  * another server is not sent it unless the person says so. Port 1 answers
  * nobody, so nothing here reaches a server.
  */
-class OlderPasswordTest {
+class PasswordQuestionTest {
 
     private static final char[] OLD = "made-up-old".toCharArray();
     private static final ConnectionSpec COPIED = new ConnectionSpec("c1", "shop", DbEngine.POSTGRES,
@@ -59,7 +60,7 @@ class OlderPasswordTest {
     }
 
     private static boolean keeps(Path dir) {
-        return Arrays.equals(Passwords.read(dir.toFile(), "c1"), OLD);
+        return Arrays.equals(Passwords.read(dir.toFile(), COPIED), OLD);
     }
 
     private void connect() throws Exception {
@@ -83,7 +84,7 @@ class OlderPasswordTest {
         assertThat(f.asked).hasSize(1);
         assertThat(question(0)).contains("“shop”").contains("app@127.0.0.1:1");
         assertThat(f.asked.get(0).getDefaultValue()).isEqualTo(NotifyDescriptor.NO_OPTION);
-        assertThat(Passwords.read(project.toFile(), "c1") == null).as("nothing is kept here").isTrue();
+        assertThat(Passwords.read(project.toFile(), COPIED) == null).as("nothing is kept here").isTrue();
         assertThat(f.status()).as("the server was asked without one").contains("No password for this connection is stored");
         f.press("runText", "SELECT 1");
         f.untilIdle();
@@ -98,7 +99,7 @@ class OlderPasswordTest {
         f.press("runText", "SELECT 1");
         f.untilIdle();
         assertThat(keeps(project)).isTrue();
-        assertThat(Passwords.read(theirs.toFile(), "c1") == null).isTrue();
+        assertThat(Passwords.read(theirs.toFile(), COPIED) == null).isTrue();
         connect();
         assertThat(f.asked).hasSize(1);
         assertThat(f.status()).contains("failed").doesNotContain("No password for this connection is stored");
@@ -113,7 +114,7 @@ class OlderPasswordTest {
         javax.swing.JLabel status = f.field("statusLabel");
         f.until("the test has reported", () -> !status.getText().contains("Testing"));
         assertThat(f.asked).hasSize(1);
-        assertThat(Passwords.read(project.toFile(), "c1") == null).isTrue();
+        assertThat(Passwords.read(project.toFile(), COPIED) == null).isTrue();
     }
 
     @Test
@@ -131,7 +132,7 @@ class OlderPasswordTest {
         });
         connect();
         assertThat(keeps(project)).isTrue();
-        assertThat(Passwords.read(theirs.toFile(), "c1") == null).as("not asked about").isTrue();
+        assertThat(Passwords.read(theirs.toFile(), COPIED) == null).as("not asked about").isTrue();
         assertThat(f.window.backends).as("nothing dialled for the next project with it").isEmpty();
 
         f.answers.add(d -> NotifyDescriptor.NO_OPTION);
@@ -153,10 +154,82 @@ class OlderPasswordTest {
         }
     }
 
+    /** A pull has changed the server; the password was typed for the one before. */
+    private ConnectionSpec pulled() throws Exception {
+        store().delete("nmox.db.c1");
+        Passwords.save(project.toFile(), COPIED, OLD);
+        return f.add(new ConnectionSpec("c1", "shop", DbEngine.POSTGRES, "localhost", 1, "shop", "app", ""));
+    }
+
     @Test
-    @DisplayName("the server is named with its engine's own port, and without a user when there is none")
-    void server() {
-        assertThat(OlderPassword.server(new ConnectionSpec("x", "x", DbEngine.POSTGRES, "db.example", -1, "", "", "")))
-                .isEqualTo("db.example:5432");
+    @DisplayName("a password typed for one server is not sent to another that the file names since, unless the person says so")
+    void anotherServer() throws Exception {
+        ConnectionSpec pulled = pulled();
+        f.answers.add(d -> NotifyDescriptor.NO_OPTION);
+        f.press("runText", "SELECT 1");
+        f.untilIdle();
+        assertThat(question(0)).contains("“shop”").contains("127.0.0.1:1").contains("localhost:1");
+        assertThat(f.asked.get(0).getDefaultValue()).isEqualTo(NotifyDescriptor.NO_OPTION);
+        assertThat(Passwords.read(project.toFile(), pulled) == null).as("not for that server").isTrue();
+        assertThat(keeps(project)).as("nothing is lost").isTrue();
+    }
+
+    @Test
+    @DisplayName("after a yes the password is the new server's")
+    void anotherServerYes() throws Exception {
+        ConnectionSpec pulled = pulled();
+        f.answers.add(d -> NotifyDescriptor.YES_OPTION);
+        f.press("runText", "SELECT 1");
+        f.untilIdle();
+        assertThat(Arrays.equals(Passwords.read(project.toFile(), pulled), OLD)).isTrue();
+        assertThat(f.asked).hasSize(1);
+    }
+
+    private void tested(Component dialog) throws Exception {
+        DbWindowFixture.button(dialog, "Test").doClick(0);
+    }
+
+    @Test
+    @DisplayName("Test in the connection dialog asks before a server the file named is sent the password, and not for one the person typed there")
+    void testInTheDialog() throws Exception {
+        ConnectionSpec pulled = pulled();
+        ConnectionDialog[] dialog = new ConnectionDialog[1];
+        f.onEdt(() -> {
+            ConnectionDialog.currentProject = project.toFile();
+            dialog[0] = new ConnectionDialog(pulled);
+            JTextComponent host = DbWindowFixture.find(dialog[0], JTextComponent.class, c -> c.getText().equals("localhost"));
+            host.setText("127.0.0.1");
+            tested(dialog[0]);
+            return null;
+        });
+        DbWindowFixture.laneIdle();
+        assertThat(f.asked).as("typed here, and what the password is for").isEmpty();
+
+        f.answers.add(d -> NotifyDescriptor.NO_OPTION);
+        f.onEdt(() -> {
+            tested(new ConnectionDialog(pulled));
+            return null;
+        });
+        DbWindowFixture.laneIdle();
+        assertThat(f.asked).hasSize(1);
+        assertThat(question(0)).contains("localhost:1");
+    }
+
+    @Test
+    @DisplayName("a server the person changes in the dialog takes the password along, with no question")
+    void editedByHand() throws Exception {
+        store().delete("nmox.db.c1");
+        Passwords.save(project.toFile(), COPIED, OLD);
+        f.add(COPIED);
+        f.answers.add(d -> {
+            DbWindowFixture.find((Component) d.getMessage(), JTextComponent.class, c -> c.getText().equals("127.0.0.1"))
+                    .setText("localhost");
+            return NotifyDescriptor.OK_OPTION;
+        });
+        f.press("editSelected");
+        DbWindowFixture.laneIdle();
+        assertThat(f.window.specs.get(0).host()).isEqualTo("localhost");
+        assertThat(Arrays.equals(Passwords.read(project.toFile(), f.window.specs.get(0)), OLD)).isTrue();
+        assertThat(f.asked).as("the dialog and nothing else").hasSize(1);
     }
 }

@@ -149,7 +149,7 @@ class RemovalKeepsPasswordTest {
     @DisplayName("a removal whose save is refused leaves the password with the connection the reload brings back")
     void aRefusedRemovalKeepsThePassword(@TempDir File dir) throws Exception {
         DbWorkspaceIO.save(dir, List.of(LOCAL, REPORTS));
-        Passwords.save(dir, REPORTS.id(), "s3cret".toCharArray());
+        Passwords.save(dir, REPORTS, "s3cret".toCharArray());
         DbStudioTopComponent w = boundTo(dir);
         // a pull lands meanwhile; the file still names reports
         Files.writeString(new File(dir, DbWorkspaceIO.FILENAME).toPath(),
@@ -167,7 +167,7 @@ class RemovalKeepsPasswordTest {
         assertThat(idsOnDisk(dir)).as("the refused save wrote nothing").contains("r2");
         assertThat(shownIds(w)).as("the reload brought the connection back").contains("r2");
         // a boolean, never the password itself: a failing comparison prints its actual value
-        assertThat(java.util.Arrays.equals(Passwords.read(dir, REPORTS.id()), "s3cret".toCharArray()))
+        assertThat(java.util.Arrays.equals(Passwords.read(dir, REPORTS), "s3cret".toCharArray()))
                 .as("and its password with it").isTrue();
     }
 
@@ -175,21 +175,21 @@ class RemovalKeepsPasswordTest {
     @DisplayName("a removal whose save lands deletes the password")
     void aLandedRemovalDeletesThePassword(@TempDir File dir) throws Exception {
         DbWorkspaceIO.save(dir, List.of(LOCAL, REPORTS));
-        Passwords.save(dir, REPORTS.id(), "s3cret".toCharArray());
+        Passwords.save(dir, REPORTS, "s3cret".toCharArray());
         DbStudioTopComponent w = boundTo(dir);
 
         removeConfirmed(w, REPORTS);
-        until(() -> !idsOnDisk(dir).contains("r2") && Passwords.read(dir, REPORTS.id()) == null);
+        until(() -> !idsOnDisk(dir).contains("r2") && Passwords.read(dir, REPORTS) == null);
 
         assertThat(idsOnDisk(dir)).containsExactly("c1");
-        assertThat(Passwords.read(dir, REPORTS.id())).as("nothing names it any more").isNull();
+        assertThat(Passwords.read(dir, REPORTS)).as("nothing names it any more").isNull();
     }
 
     @Test
     @DisplayName("a refused removal the teammate's version agrees with deletes the password on the read")
     void aRefusedRemovalTheirVersionAgreesWith(@TempDir File dir) throws Exception {
         DbWorkspaceIO.save(dir, List.of(LOCAL, REPORTS));
-        Passwords.save(dir, REPORTS.id(), "s3cret".toCharArray());
+        Passwords.save(dir, REPORTS, "s3cret".toCharArray());
         DbStudioTopComponent w = boundTo(dir);
         // their version dropped reports too, and added orders
         Files.writeString(new File(dir, DbWorkspaceIO.FILENAME).toPath(),
@@ -198,21 +198,21 @@ class RemovalKeepsPasswordTest {
         removeConfirmed(w, REPORTS);
         until(() -> {
             try {
-                return shownIds(w).contains("c9") && Passwords.read(dir, REPORTS.id()) == null;
+                return shownIds(w).contains("c9") && Passwords.read(dir, REPORTS) == null;
             } catch (Exception e) {
                 return false;
             }
         });
 
         assertThat(shownIds(w)).doesNotContain("r2");
-        assertThat(Passwords.read(dir, REPORTS.id())).as("no file names it, so nothing needs it").isNull();
+        assertThat(Passwords.read(dir, REPORTS)).as("no file names it, so nothing needs it").isNull();
     }
 
     @Test
     @DisplayName("a removal refused by a file in conflict settles nothing: the password stays until the file can be read")
     void aConflictSettlesNothing(@TempDir File dir) throws Exception {
         DbWorkspaceIO.save(dir, List.of(LOCAL, REPORTS));
-        Passwords.save(dir, REPORTS.id(), "s3cret".toCharArray());
+        Passwords.save(dir, REPORTS, "s3cret".toCharArray());
         DbStudioTopComponent w = boundTo(dir);
         String theirs = DbWorkspaceIO.toJson(List.of(LOCAL, REPORTS, ORDERS));
         Files.writeString(new File(dir, DbWorkspaceIO.FILENAME).toPath(),
@@ -230,7 +230,7 @@ class RemovalKeepsPasswordTest {
         });
 
         assertThat(readOnly.getBoolean(w)).as("the conflict was read").isTrue();
-        assertThat(java.util.Arrays.equals(Passwords.read(dir, REPORTS.id()), "s3cret".toCharArray()))
+        assertThat(java.util.Arrays.equals(Passwords.read(dir, REPORTS), "s3cret".toCharArray()))
                 .as("the password is still there").isTrue();
     }
 }
