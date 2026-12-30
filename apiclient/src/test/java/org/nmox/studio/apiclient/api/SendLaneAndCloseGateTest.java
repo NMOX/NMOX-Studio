@@ -1,11 +1,9 @@
 package org.nmox.studio.apiclient.api;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.apiclient.ui.WindowSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,9 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SendLaneAndCloseGateTest {
 
     private static String source() throws Exception {
-        return Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"),
-                StandardCharsets.UTF_8);
+        return WindowSource.read();
     }
 
     @Test

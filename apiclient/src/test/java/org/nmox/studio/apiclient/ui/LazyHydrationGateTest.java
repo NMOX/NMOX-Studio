@@ -1,7 +1,5 @@
 package org.nmox.studio.apiclient.ui;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,8 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LazyHydrationGateTest {
 
     private static String source() throws Exception {
-        return Files.readString(Path.of("src", "main", "java", "org", "nmox",
-                "studio", "apiclient", "ui", "ApiClientTopComponent.java"));
+        return WindowSource.read();
     }
 
     private static String method(String src, String signature) {

@@ -1,8 +1,5 @@
 package org.nmox.studio.apiclient.ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,9 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ApiStudioLifecycleGateTest {
 
     private static String source() throws Exception {
-        return Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"),
-                StandardCharsets.UTF_8);
+        return WindowSource.read();
     }
 
     private static String method(String source, String signature) {

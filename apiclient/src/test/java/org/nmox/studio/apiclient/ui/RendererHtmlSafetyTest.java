@@ -1,8 +1,5 @@
 package org.nmox.studio.apiclient.ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import javax.swing.JComponent;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
@@ -50,9 +47,7 @@ class RendererHtmlSafetyTest {
     @DisplayName("the send-history renderer disables HTML too (URLs can be imported)")
     void historyRendererIsPlain() throws Exception {
         // CRLF checkouts (the windows lane) — normalize before asserting
-        String src = Files.readString(Path.of("src", "main", "java", "org", "nmox",
-                "studio", "apiclient", "ui", "ApiClientTopComponent.java"),
-                StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String src = WindowSource.read();
         assertThat(src)
                 .as("the history row shows a sent METHOD and URL — an imported"
                         + " request carries an external URL, so keep it literal")

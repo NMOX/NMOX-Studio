@@ -1,7 +1,5 @@
 package org.nmox.studio.apiclient.ui;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,8 +40,7 @@ class ResponseSearchTest {
     @Test
     @DisplayName("Save writes the RAW body off the EDT and announces truncation")
     void saveLaws() throws Exception {
-        String s = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"));
+        String s = WindowSource.read();
         int save = s.indexOf("private void saveResponseBody()");
         int end = s.indexOf("\n    // ---- sending ----", save);
         String body = s.substring(save, end);
@@ -56,8 +53,7 @@ class ResponseSearchTest {
     @Test
     @DisplayName("A fresh response re-runs the find — stale highlights can't survive")
     void freshResponseRefinds() throws Exception {
-        String s = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"));
+        String s = WindowSource.read();
         int show = s.indexOf("private void showResponse(");
         int end = s.indexOf("\n    private ", show + 10);
         assertThat(s.substring(show, end).split("refindInBody\\(\\)", -1).length - 1)

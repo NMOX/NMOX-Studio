@@ -1,10 +1,9 @@
 package org.nmox.studio.apiclient;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.apiclient.ui.WindowSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,10 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LoadingGuardShapeTest {
 
     private static List<String> studioLines() throws Exception {
-        Path src = Path.of("src", "main", "java", "org", "nmox", "studio",
-                "apiclient", "ui", "ApiClientTopComponent.java");
-        assertThat(src).exists();
-        return Files.readAllLines(src);
+        return WindowSource.read().lines().toList();
     }
 
     @Test
