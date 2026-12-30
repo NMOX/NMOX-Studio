@@ -341,7 +341,7 @@ All 15 project templates (React/Vue/Svelte/Solid via Vite, Angular, vanilla, PHP
 See the tables at the top of `docs/engineering/tech-debt.md` for what is open. Key items:
 
 1. **Built-in templates live in code** (ProjectTemplates.java) - deliberate since v1.293.0: their pins carry gate-enforced version ceilings. User templates ARE data-driven now: ~/.nmox/templates.d drop-ins join the wizard (see docs/project-templates.md)
-2. **Startup** - window in 10.7 to 12.3 s, 519 to 534 MB at rest, 631 MB on disk, 519 jars (3.24.5 on macOS, 2026-12-30, `scripts/footprint.sh report`: GitHub's three-core Mac, launcher and JVM included; the docs quote that file and nothing else). ZERO processes spawned at boot; the module system scanning its jars is ~90% of it, the deliberate feature-set price
+2. **Startup** - window in 9.2 to 11.1 s, 490 to 512 MB at rest, 631 MB on disk, 519 jars (3.24.5 on macOS, 2026-12-30, `scripts/footprint.sh report`: GitHub's three-core Mac, launcher and JVM included; the docs quote that file and nothing else). ZERO processes spawned at boot; the module system scanning its jars is ~90% of it, the deliberate feature-set price
 3. **JS/TS use a custom lexer pipeline** while the other languages ride TextMate+CSL; two code paths to maintain
 4. ~~.sass shares the SCSS grammar~~ - CLOSED v2.20.0: indented Sass has its own mime + the canonical indented grammar
 

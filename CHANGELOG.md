@@ -24,7 +24,7 @@ tidies how the app keeps secrets, and two mistakes came to light on the way.
 - **The figures for size, memory and start-up time are measured on every
   release.** On macOS, Windows and Linux, on the installed app, and written
   to one file that the FAQ quotes. The FAQ's start time was too good: on a
-  small Mac the first window takes 11 to 12 seconds, not 6.
+  small Mac the first window takes 9 to 11 seconds, not 6.
 
 ### Behind the scenes
 
