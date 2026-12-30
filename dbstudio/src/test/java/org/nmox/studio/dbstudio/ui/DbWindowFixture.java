@@ -58,6 +58,9 @@ final class DbWindowFixture implements AutoCloseable {
     /** The clicks of the balloons that were raised, and what each said. */
     final List<ActionListener> clicks = new ArrayList<>();
     final List<String> balloons = new ArrayList<>();
+    /** Every connection the window was seen to hold, also those that have left it. */
+    private final java.util.Set<DbBackend> held = java.util.Collections.synchronizedSet(
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
     private final List<Object> services = new ArrayList<>();
     private final String home = System.getProperty("user.home");
 
@@ -140,6 +143,7 @@ final class DbWindowFixture implements AutoCloseable {
         List<Throwable> thrown = new ArrayList<>();
         Lookup lookup = new ProxyLookup(Lookups.fixed(services.toArray()), Lookup.getDefault());
         SwingUtilities.invokeAndWait(() -> Lookups.executeWith(lookup, () -> {
+            held.addAll(window.backends.values());
             try {
                 answer.add(gesture.call());
             } catch (Throwable t) {
@@ -181,6 +185,7 @@ final class DbWindowFixture implements AutoCloseable {
         Method apply = DbStudioTopComponent.class.getDeclaredMethod("applyReloadedWorkspace", File.class,
                 DbWorkspaceIO.LoadOutcome.class, org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.class, List.class);
         apply.setAccessible(true);
+        held.addAll(window.backends.values()); // they leave here
         System.setProperty("user.home", dir.getPath()); // the aim, where there is no rack
         org.nmox.studio.dbstudio.io.ExternalEdits.Stamp seen = org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(
                 new File(dir, DbWorkspaceIO.FILENAME));
@@ -305,8 +310,10 @@ final class DbWindowFixture implements AutoCloseable {
 
     @Override
     public void close() throws Exception {
-        List<DbBackend> open = new ArrayList<>(window.backends.values());
-        open.forEach(DbBackend::close);
+        onEdt(() -> null); // the last report has had its turn, and what is held now is noted
+        // One that left the window is closed on a thread of the window's own.
+        // A second close waits for that one, and Windows deletes no open file.
+        held.forEach(DbBackend::close);
         flush();
         PersonalState.setBaseForTest(null);
         System.setProperty("user.home", home);

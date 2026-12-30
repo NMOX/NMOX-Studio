@@ -86,6 +86,7 @@ class CrossProjectAnswersTest {
         });
         f.untilIdle();
         f.saved();
+        f.until("the connection of the project that was left is closed", () -> !real.isOpen());
     }
 
     @Test
