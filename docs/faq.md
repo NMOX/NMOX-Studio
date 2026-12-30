@@ -85,13 +85,15 @@ downloading type packages is switched off, and it is started with no way
 to find `npm`.
 
 Everything else happens because you pressed the thing that does it. API
-Studio sends the request you press Send on. DB Studio connects to a database
-when you open its connection. The Infra Designer talks to DigitalOcean,
-Hetzner or Cloudflare when you press Sync or Deploy. IRC connects when you
-press Connect. The built-in Browser loads the page you open. KVASIR, the AI helper, sends what its consent
-dialog lists to one of four recipients, the one you picked: Anthropic,
-OpenAI, Google, or a model server at an address you typed. The fourth
-may be this machine, in which case the request does not leave it.
+Studio sends the request you press Send on. DB Studio connects to a
+database when you open its connection. The Infra Designer talks to
+DigitalOcean, Hetzner or Cloudflare when you press Sync or Deploy. IRC
+connects when you press Connect. The built-in Browser loads the page you
+open. Debugging with an attach configuration connects to the address your
+`launch.json` gives. KVASIR, the AI helper, sends what its consent dialog
+lists to one of four recipients, the one you picked: Anthropic, OpenAI,
+Google, or a model server at an address you typed. The fourth may be this
+machine, in which case the request does not leave it.
 
 A saved rack can hold a clock wired to an HTTP request. From 3.14.0 a
 folder you have not trusted mounts its rack with every such switch off and

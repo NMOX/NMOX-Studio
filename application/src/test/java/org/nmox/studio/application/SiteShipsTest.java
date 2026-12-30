@@ -622,8 +622,10 @@ class SiteShipsTest {
      * needs no entry: its shape says it is a name.
      */
     private static final java.util.Set<String> KEPT = java.util.Set.of(
-            "Agent", "Angular", "Apache", "Claude", "Components", "Gemini", "Go", "Homebrew", "Kitchen", "Linux",
-            "Mac", "Meridian", "Port", "Python", "Ruby", "Rust", "Sink", "Windows", "curl", "tap");
+            "Agent", "Angular", "Apache", "Apple", "Claude", "Components", "Gemini", "Go", "Homebrew", "Kitchen", "Linux",
+            "Mac", "Meridian", "Port", "Python", "Ruby", "Rust", "Sink", "Windows", "curl", "tap",
+            // SmartScreen's two buttons, as an English Windows shows them: a translation says them beside its own words
+            "More", "Run");
 
     /**
      * Capitalised words inside an English sentence that are a word of a

@@ -176,6 +176,9 @@ IRC connects when you press Connect.
 The built-in Browser loads the page you open.
   = PromisesLedgerTest
 
+Debugging with an attach configuration connects to the address your launch.json gives.
+  = PromisesLedgerTest
+
 KVASIR, the AI helper, sends what its consent dialog lists to one of four recipients, the one you picked: Anthropic, OpenAI, Google, or a model server at an address you typed.
   = KvasirProviderConsentTest, KvasirKindConsentTest, KvasirEndpointTest
 

@@ -183,8 +183,10 @@ class PromisesLedgerTest {
             Map.entry("core/HttpClientFactory", "network requests the product makes"),
             Map.entry("core/LoopbackUrls", "The fourth may be this machine"),
             Map.entry("dbstudio/CouchBackend", "DB Studio connects to a database"),
-            Map.entry("dbstudio/JdbcCore", "DB Studio connects to a database"),
-            Map.entry("editor/DapDebugAction", LOCAL),
+            Map.entry("dbstudio/DbClient", "DB Studio connects to a database"),
+            Map.entry("dbstudio/DocsDb", LOCAL),
+            Map.entry("dbstudio/MongoBackend", "DB Studio connects to a database"),
+            Map.entry("editor/DapDebugAction", "attach configuration connects to the address"),
             Map.entry("editor/DapProxy", LOCAL),
             Map.entry("infra/CloudHttp", "DigitalOcean, Hetzner or Cloudflare"),
             Map.entry("rack/BeaconDevice", "BEACON or HTTP device"),
@@ -199,7 +201,7 @@ class PromisesLedgerTest {
     @Test
     @DisplayName("\"the whole list\": each class of the product that opens a connection is told of on the questions page, or talks to this machine only")
     void everyNetworkDoorIsTold() throws IOException {
-        Pattern opens = Pattern.compile("HttpClientFactory|HttpClient\\.new|\\.openConnection\\(|new Socket\\(|SSLSocket|newWebSocketBuilder|DriverManager");
+        Pattern opens = Pattern.compile("HttpClientFactory|HttpClient\\.new|\\.openConnection\\(|new Socket\\(|SSLSocket|newWebSocketBuilder|DriverManager|MongoClients\\.create|SocketChannel|DatagramSocket");
         Set<String> doors = new TreeSet<>();
         try (Stream<Path> modules = Files.list(REPO)) {
             for (Path module : modules.filter(m -> Files.isDirectory(m.resolve("src/main/java")) && !m.endsWith("NMOX-Studio-sample")).toList()) {
