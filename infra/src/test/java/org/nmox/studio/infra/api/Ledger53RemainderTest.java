@@ -68,7 +68,7 @@ class Ledger53RemainderTest {
         // ...and the window wires them there: a guarded seam nobody calls guards nothing
         assertThat(tc).contains("new InfraPalette(graph, canvas::refusedWhileLocked)");
         assertThat(tc).contains("remove.addActionListener(e -> canvas.removeNode(node))");
-        int run = tc.indexOf("private void runExclusive(");
+        int run = tc.indexOf("void runExclusive(");
         String runBody = tc.substring(run, tc.indexOf("\n    }\n", run));
         // a DEPTH, not a flag: the popup destroy path can queue a second op
         // behind a running one, and a boolean's first finally lifted the
@@ -88,7 +88,7 @@ class Ledger53RemainderTest {
     void reaimForceSavesBoundFile() throws Exception {
         String src = source("src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java");
         // save() must target the bound file, never the live aim
-        int saveAt = src.indexOf("private void save()");
+        int saveAt = src.indexOf("void save()");
         String saveBody = src.substring(saveAt, src.indexOf("\n    }", saveAt));
         assertThat(saveBody).contains("boundDesignFile");
         // the re-aim path stops the debounce and saves BEFORE load

@@ -41,6 +41,17 @@ public final class DigitalOceanClient {
     public static final String API = "https://api.digitalocean.com";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{(id|ip)-of:([^}]+)}");
 
+    private final java.util.function.Function<CloudProvider, CloudHttp.Transport> wire;
+
+    public DigitalOceanClient() {
+        this(CloudHttp::over);
+    }
+
+    /** With a wire of one's own: a test records what would have been sent, and sends nothing. */
+    public DigitalOceanClient(java.util.function.Function<CloudProvider, CloudHttp.Transport> wire) {
+        this.wire = wire;
+    }
+
     // ---- plan execution ----
 
     /**
@@ -204,7 +215,7 @@ public final class DigitalOceanClient {
             throws IOException, InterruptedException {
         // one home for the bearer round trip since 3.11.0: CloudHttp (the Ops
         // Hub's providers send through the same leash and the same bounded read)
-        return CloudHttp.over(provider).send(method, path, body);
+        return wire.apply(provider).send(method, path, body);
     }
 
     /** Pulls the new resource's id out of a creation response, per kind. */

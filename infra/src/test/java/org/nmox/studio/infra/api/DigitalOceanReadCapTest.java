@@ -33,7 +33,8 @@ class DigitalOceanReadCapTest {
         String client = Files.readString(Path.of(
                 "src/main/java/org/nmox/studio/infra/api/DigitalOceanClient.java"), StandardCharsets.UTF_8);
         assertThat(client)
-                .contains("CloudHttp.over(provider).send(")
+                .contains("this(CloudHttp::over);")
+                .contains("return wire.apply(provider).send(")
                 .doesNotContain("BodyHandlers.");
     }
 }
