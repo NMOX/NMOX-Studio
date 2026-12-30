@@ -43,14 +43,18 @@ class BootGateTest {
     @DisplayName("Docker panel generates dockerize previews on first show, not at boot")
     void dockerizeWalkDefersToShowing() throws Exception {
         String source = Files.readString(Path.of(
+                "src/main/java/org/nmox/studio/rack/docker/DockerizeTab.java"),
+                StandardCharsets.UTF_8);
+        String window = Files.readString(Path.of(
                 "src/main/java/org/nmox/studio/rack/docker/DockerPanelTopComponent.java"),
                 StandardCharsets.UTF_8);
 
-        assertThat(method(source, "private Component buildDockerizeTab()"))
+        assertThat(method(source, "Component build()"))
                 .as("construction happens at boot behind the selected tab — no detect walk there")
                 .doesNotContain("regenerateDockerize();")
                 .contains("dockerizePending = true");
-        assertThat(method(source, "protected void componentShowing()"))
+        assertThat(method(window, "protected void componentShowing()")).contains("dockerize.showing()");
+        assertThat(method(source, "void showing()"))
                 .as("first show serves the deferred preview generation")
                 .contains("dockerizePending")
                 .contains("regenerateDockerize()");

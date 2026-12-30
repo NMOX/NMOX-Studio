@@ -41,8 +41,6 @@ rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java
 
 rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023
 
-rack/src/main/java/org/nmox/studio/rack/docker/DockerPanelTopComponent.java 1045
-
 rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGenerator.java 1063
 
 rack/src/main/java/org/nmox/studio/rack/engine/KvasirClient.java 1055

@@ -507,7 +507,7 @@ class DockerizeFactsTest {
     @DisplayName("the panel generates from what the project holds, and previews whichever compose file was written")
     void thePanelReadsTheProject() throws IOException {
         String panel = Files.readString(Path.of("src", "main", "java", "org", "nmox", "studio", "rack", "docker",
-                "DockerPanelTopComponent.java"), StandardCharsets.UTF_8);
+                "DockerizeTab.java"), StandardCharsets.UTF_8);
         assertThat(panel).contains("DockerizeGenerator.generate(kind, image, DockerizeGenerator.inspect(dir, kind))")
                 .doesNotContain("DockerizeGenerator.generate(kind, image, statics)")
                 .contains("files.getOrDefault(DockerizeGenerator.SIDE_COMPOSE, \"\")");
