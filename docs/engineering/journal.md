@@ -46,7 +46,7 @@ that only showed because something was moved.
    border is the primitives' own package.
 5. **A number needs its clock.** 6 seconds and 1.4 to 2.7 seconds were both
    measured and both printed. One began with the launcher, the other with the
-   platform's first line of code, on two machines, a year of releases apart.
+   platform's first line of code, on two machines, and many releases apart.
    The new record keeps both clocks and names the machine.
 
 ## 2026-12-29: v3.24.5
