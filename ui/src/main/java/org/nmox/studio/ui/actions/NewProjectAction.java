@@ -33,8 +33,10 @@ import org.openide.windows.WindowManager;
 @ActionReferences({
     @ActionReference(path = "Menu/File", position = 110),
     @ActionReference(path = "Toolbars/File", position = 95),
-    // no keyboard shortcut: D-N belongs to New File
-    @ActionReference(path = "Shortcuts", name = "DS-N")
+    // Command+N is New File's. Shift+Command+N is written SD-N on purpose: the
+    // platform's own New Project wizard holds it as DS-N, the layer masks that
+    // name, and a mask takes every file of its name, ours included
+    @ActionReference(path = "Shortcuts", name = "SD-N")
 })
 @Messages("CTL_NewProjectAction=New Project…")
 public final class NewProjectAction implements ActionListener {

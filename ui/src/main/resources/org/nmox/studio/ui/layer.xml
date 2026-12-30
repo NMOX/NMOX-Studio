@@ -85,7 +85,8 @@
     </folder>
     <folder name="Shortcuts">
         <!-- free Cmd+Shift+N from the hidden platform wizard so it
-             reaches our New Project action instead -->
+             reaches our New Project action instead, which is registered as
+             SD-N: this mask hides any file called DS-N -->
         <file name="DS-N.shadow_hidden"/>
         <!-- the bug-tracking Find Tasks chord: disabled forever with no
              connector (see Menu/Versioning above) -->
