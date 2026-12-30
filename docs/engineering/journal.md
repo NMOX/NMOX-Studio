@@ -31,6 +31,12 @@ that only showed because something was moved.
    and returns; what the keychain says later goes to a log. The comment was
    right about the rule and wrong about the call. Whoever destroys the other
    copy reads the new one back.
+   The first repair was itself worse than the defect. It left the old copy in
+   place after a refused read-back, which is right, and never looked at it
+   again. The platform answers "refused" and "nothing there" with the same
+   null, so at the next refusal the old copy would have been written over a
+   newer secret. The review found it with six probes; they are tests now. A
+   copy that is kept needs a rule for when it goes.
 2. **The test was written before the move, on the old code.** Seven tests
    that pin the keychain's names passed on seven classes, and then on one.
    That is what "no behaviour change" costs, and it is cheap. A test written
@@ -48,6 +54,9 @@ that only showed because something was moved.
    measured and both printed. One began with the launcher, the other with the
    platform's first line of code, on two machines, and many releases apart.
    The new record keeps both clocks and names the machine.
+   And a number needs a second pair of eyes: the first version of the script
+   waited for a line in the log file, which the platform writes up to five
+   seconds late. The review printed the same line to the console beside it.
 
 ## 2026-12-29: v3.24.5
 
