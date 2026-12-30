@@ -149,7 +149,7 @@ class TeamWorkspaceWindowTest {
         File f = new File(dir, WorkspaceIO.FILENAME);
         Files.writeString(f.toPath(), "{\"version\":1,\"collections\":[{\"name\":\"mine\",\"requests\":[]}]}");
         ApiClientTopComponent window = loaded(dir);
-        Method read = ApiClientTopComponent.class.getDeclaredMethod("readWorkspace", File.class);
+        Method read = WorkspaceFile.class.getDeclaredMethod("readWorkspace", File.class);
         read.setAccessible(true);
         Object loaded = read.invoke(window, dir);
         String pulled = "{\"version\":1,\"collections\":[{\"name\":\"a teammate's, pulled just now\",\"requests\":[]}]}";

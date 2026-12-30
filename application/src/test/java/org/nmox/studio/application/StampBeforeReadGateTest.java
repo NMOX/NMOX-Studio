@@ -23,7 +23,7 @@ class StampBeforeReadGateTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java, Stamp.of(, WorkspaceIO.loadGuarded(",
+        "apiclient/src/main/java/org/nmox/studio/apiclient/ui/WorkspaceFile.java, Stamp.of(, WorkspaceIO.loadGuarded(",
         "dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java, Stamp.of(, DbWorkspaceIO.loadWorkspaceGuarded(",
         "web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java, Stamp.of(, Web3WorkspaceIO.loadGuarded(",
         "infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java, Stamp.of(, GraphIO.loadGuarded(",

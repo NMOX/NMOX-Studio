@@ -1,7 +1,6 @@
 package org.nmox.studio.apiclient.ui;
 
 import org.nmox.studio.core.util.PlainText;
-import org.nmox.studio.core.util.PlainTables;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
@@ -39,6 +38,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Collection;
 import org.nmox.studio.apiclient.model.ApiModel.Environment;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
+import org.nmox.studio.apiclient.ui.WorkspaceFile.Loaded;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
@@ -224,11 +224,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_standards=Standards",
     "ApiClientTopComponent_typeLabel=Type: ",
     "ApiClientTopComponent_tokenLabel=Token (Bearer), or user:password (Basic) — {{vars}} allowed:",
-    // the first-run workspace a project gets when it has no
-    // .nmoxapi.json yet; base_url stays an identifier and is not here
-    "ApiClientTopComponent_starterCollection=My API",
-    "ApiClientTopComponent_starterRequest=Health check",
-    "ApiClientTopComponent_starterEnvironment=Local",
     "ApiClientTopComponent_signIn=Use an OAuth 2 Sign-In",
     "ApiClientTopComponent_signInTip=Send the token this collection's sign-in keeps. Without one, adds the request that signs in",
     "ApiClientTopComponent_signInItself=This request is the sign-in itself. Select one that needs its token",
@@ -382,12 +377,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_variablesStale=These edits were not applied: the workspace was reloaded while the dialog was open. Open Variables… again.",
     "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
     "ApiClientTopComponent_plainCredentialsDetail=Click to open Variables… and tick Secret to move a value to this machine’s keychain: {0}.",
-    "ApiClientTopComponent_couldNotRead=Couldn''t read {0} — starting empty",
-    "ApiClientTopComponent_backupKept=The unreadable original was kept at {0}.",
-    "ApiClientTopComponent_workspaceReadOnly={0} could not be read — the workspace is read-only so nothing overwrites it",
-    // 3.4: a teammate's merge left git's markers in the file; nothing is written until it is resolved
-    "ApiClientTopComponent_workspaceConflicted={0} has unresolved merge conflicts — resolve them in git; NMOX Studio won’t write it until then",
-    "ApiClientTopComponent_workspaceNewer={0} was written by a newer NMOX Studio — it is read-only here so nothing it holds is lost",
     // {0} is the auth scheme's own name (Bearer, Basic)
     "ApiClientTopComponent_tokenMissing=Not sent — this request uses {0} authentication and this machine’s keychain holds no token for it. Tokens stay in each person’s own keychain, never in the shared file: enter yours on the Auth tab.",
     // {0} is the auth type's name as a newer version wrote it
@@ -2572,7 +2561,7 @@ public final class ApiClientTopComponent extends TopComponent {
         signsInNow = org.nmox.studio.apiclient.api.OAuth.opensBrowser(request);
         // the file's request ids: what says whether this folder still holds
         // the project this machine knew here (SecretLedger.takenOver)
-        java.util.List<String> fileIds = requestIds(workspace);
+        java.util.List<String> fileIds = WorkspaceFile.requestIds(workspace);
         // A token typed a moment ago is stored BEFORE the question, not by
         // the debounce after it: what the ledger remembers is about the
         // value in the keychain, and the question must be about this one.
@@ -3619,19 +3608,6 @@ public final class ApiClientTopComponent extends TopComponent {
                 note == TokenNote.NONE ? null : tokenNote.getText().replaceAll("<[^>]+>", ""));
     }
 
-    /** EDT: every request id of a workspace, in file order. */
-    private static java.util.List<String> requestIds(Workspace w) {
-        java.util.List<String> ids = new java.util.ArrayList<>();
-        if (w != null) {
-            for (Collection c : w.collections) {
-                for (Request r : c.requests) {
-                    ids.add(r.id);
-                }
-            }
-        }
-        return ids;
-    }
-
     private void restoreSelection() {
         if (current == null) {
             return;
@@ -4256,86 +4232,6 @@ public final class ApiClientTopComponent extends TopComponent {
         return rebind.boundDir();
     }
 
-    /**
-     * Disk half of a load — safe off the EDT.
-     *
-     * <p>The outcome travels to {@link #applyWorkspace} whole, because the
-     * one fact the EDT half cannot work out for itself is whether the file
-     * was READ. This used to return a bare workspace and swallow every
-     * failure into {@link #starterWorkspace()}: an unreadable
-     * {@code .nmoxapi.json} arrived looking exactly like a fresh project,
-     * the studio stamped it as its own, and the next edit wrote the starter
-     * over it.
-     */
-    private Loaded readWorkspace(File dir) {
-        // before the read: a pull that lands during it stays somebody else's
-        org.nmox.studio.core.util.SelfWriteTracker.Stamp seen =
-                org.nmox.studio.core.util.SelfWriteTracker.Stamp.of(new File(dir, WorkspaceIO.FILENAME));
-        WorkspaceIO.LoadOutcome outcome = WorkspaceIO.loadGuarded(dir);
-        // one person's history and active environment (3.4), read on the
-        // same thread as the shared file and applied on the EDT with it
-        String personal = org.nmox.studio.core.util.PersonalState.read(
-                dir, WorkspaceIO.PERSONAL_STUDIO);
-        if (outcome.conflicted()) {
-            SwingUtilities.invokeLater(() -> balloon(
-                    Bundle.ApiClientTopComponent_workspaceConflicted(WorkspaceIO.FILENAME),
-                    null, false, null));
-        } else if (outcome.newerFormat()) {
-            SwingUtilities.invokeLater(() -> balloon(
-                    Bundle.ApiClientTopComponent_workspaceNewer(WorkspaceIO.FILENAME),
-                    null, false, null));
-        } else if (outcome.backup() != null) {
-            // corrupt file: the IO layer copied it aside BEFORE handing us
-            // the empty fallback (the next autosave can't clobber it) — say so
-            File backup = outcome.backup();
-            SwingUtilities.invokeLater(() -> balloon(
-                    Bundle.ApiClientTopComponent_couldNotRead(WorkspaceIO.FILENAME),
-                    Bundle.ApiClientTopComponent_backupKept(backup.getName()),
-                    false, null));
-        } else if (outcome.unreadable()) {
-            // a different failure and a different promise: nothing was read,
-            // so nothing is copied aside and nothing will be written over
-            SwingUtilities.invokeLater(() -> balloon(
-                    Bundle.ApiClientTopComponent_couldNotRead(WorkspaceIO.FILENAME),
-                    Bundle.ApiClientTopComponent_workspaceReadOnly(WorkspaceIO.FILENAME),
-                    false, null));
-        }
-        return new Loaded(outcome, personal, seen);
-    }
-
-    /** One disk read's result: the shared file's outcome and this person's document. */
-    private record Loaded(WorkspaceIO.LoadOutcome outcome, String personal, org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
-    }
-
-    /** The sentence the strip keeps while the bound file must not be written. */
-    private static String readOnlyText(WorkspaceIO.LoadOutcome outcome) {
-        if (outcome.conflicted()) {
-            return Bundle.ApiClientTopComponent_workspaceConflicted(WorkspaceIO.FILENAME);
-        }
-        if (outcome.newerFormat()) {
-            return Bundle.ApiClientTopComponent_workspaceNewer(WorkspaceIO.FILENAME);
-        }
-        return Bundle.ApiClientTopComponent_workspaceReadOnly(WorkspaceIO.FILENAME);
-    }
-
-    /**
-     * The first-run workspace in the reader's own language.
-     *
-     * <p>The consumer half of the v2.101.0 rule: {@code ApiModel} returns
-     * data and knows nothing about words, and the one place a workspace is
-     * CREATED reads the bundle. A German walk found this one reading My API
-     * / Health check / Local in a fully translated build — English that no
-     * l10n gate could see, because it never passed through a bundle at all.
-     *
-     * <p>Only a NEW workspace is named this way. One already on disk keeps
-     * the names it has, because by then they are the user's.
-     */
-    static Workspace starterWorkspace() {
-        return Workspace.starter(Bundle.ApiClientTopComponent_starterCollection(),
-                Bundle.ApiClientTopComponent_starterRequest(),
-                Bundle.ApiClientTopComponent_starterEnvironment());
-    }
-
     /** (Re)loads the bound project's workspace in place — EDT. */
     private void loadWorkspace() {
         if (secretHold > 0) {
@@ -4349,7 +4245,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // still in flight on the lane must not resurrect the older file
         // (bounded ms drain; see SaveLane.flush)
         SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
-        applyWorkspace(readWorkspace(boundDir()), boundDir());
+        applyWorkspace(WorkspaceFile.readWorkspace(boundDir()), boundDir());
     }
 
     /**
@@ -4368,17 +4264,17 @@ public final class ApiClientTopComponent extends TopComponent {
             leaveSignIn();
         }
         workspaceReadOnly = outcome.readOnly();
-        readOnlyText = workspaceReadOnly ? readOnlyText(outcome) : "";
+        readOnlyText = workspaceReadOnly ? WorkspaceFile.readOnlyText(outcome) : "";
         // the stand-in for a conflicted file, or a newer version's that this
         // one cannot read, is EMPTY, never the starter: the starter would
         // claim a collection this project does not have
         workspace = outcome.workspace() != null ? outcome.workspace()
-                : outcome.conflicted() || outcome.newerFormat() ? new Workspace() : starterWorkspace();
+                : outcome.conflicted() || outcome.newerFormat() ? new Workspace() : WorkspaceFile.starterWorkspace();
         WorkspaceIO.applyPersonal(workspace, loaded.personal());
-        adoptDefaultEnvironment(workspace);
+        WorkspaceFile.adoptDefaultEnvironment(workspace);
         // before anything below can show, select or send a request: a token
         // that came in the file is not the request's token (reconcileSecrets)
-        Map<Request, String> carried = takeFileTokens(workspace);
+        Map<Request, String> carried = WorkspaceFile.takeFileTokens(workspace);
         current = null;
         loading = true;
         try {
@@ -4443,7 +4339,7 @@ public final class ApiClientTopComponent extends TopComponent {
         if (workspaceReadOnly) {
             return;
         }
-        java.util.List<String> fileIds = requestIds(workspace);
+        java.util.List<String> fileIds = WorkspaceFile.requestIds(workspace);
         KEYCHAIN.post(() -> org.nmox.studio.apiclient.api.SecretLedger.sameProject(dir, fileIds));
     }
 
@@ -4503,29 +4399,6 @@ public final class ApiClientTopComponent extends TopComponent {
             }
         }
         editEnvironment(); // they were dealt with meanwhile: the door still opens
-    }
-
-    /**
-     * EDT, first thing after a read: every token that ARRIVED IN THE FILE is
-     * taken off the model, before the first request is selected. Whether it
-     * may be used is decided off the EDT ({@link #reconcileSecrets}); until
-     * then the request has the token this machine saved for it, or none.
-     * Taken after the selection, the selection's own keychain look-up could
-     * see the file's token on the model, skip the read, and leave the
-     * request marked as looked up with nothing: the next save would then
-     * have cleared the person's own token.
-     */
-    private static Map<Request, String> takeFileTokens(Workspace ws) {
-        Map<Request, String> carried = new java.util.LinkedHashMap<>();
-        for (var c : ws.collections) {
-            for (Request r : c.requests) {
-                if (r.authToken != null && !r.authToken.isEmpty()) {
-                    carried.put(r, r.authToken);
-                    r.authToken = "";
-                }
-            }
-        }
-        return carried;
     }
 
     /**
@@ -4644,18 +4517,6 @@ public final class ApiClientTopComponent extends TopComponent {
         });
     }
 
-    /**
-     * The active environment is one person's choice, so a teammate's clone
-     * arrives with none (3.4). The combo shows the first environment in
-     * that case, so the workspace resolves {@code {{vars}}} against the
-     * one on screen instead of against nothing.
-     */
-    static void adoptDefaultEnvironment(Workspace w) {
-        if (w.active() == null && !w.environments.isEmpty()) {
-            w.activeEnvironment = w.environments.get(0).name;
-        }
-    }
-
     /** Save-lane-thread confined — only {@link #writeSnapshot} touches it. */
     private boolean saveFailureNotified;
 
@@ -4726,7 +4587,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 }
             }
         }
-        java.util.List<String> fileIds = requestIds(workspace);
+        java.util.List<String> fileIds = WorkspaceFile.requestIds(workspace);
         SAVES.save(() -> {
             Written how = Written.FAILED;
             try {
@@ -4994,7 +4855,7 @@ public final class ApiClientTopComponent extends TopComponent {
             SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
         }
         RP.post(() -> {
-            Loaded loaded = readWorkspace(aimed);
+            Loaded loaded = WorkspaceFile.readWorkspace(aimed);
             SwingUtilities.invokeLater(() -> whenSecretsSettle(() -> {
                 if (!rebind.shouldApply(aimed, projectDir())) {
                     return; // re-aimed again while reading — the newer aim wins
@@ -5144,7 +5005,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** Balloons, the Contract Studio shape — plus an optional click action. */
-    private static void balloon(String title, String detail, boolean ok,
+    static void balloon(String title, String detail, boolean ok,
             java.awt.event.ActionListener action) {
         javax.swing.Icon icon = javax.swing.UIManager.getIcon(
                 ok ? "OptionPane.informationIcon" : "OptionPane.warningIcon");

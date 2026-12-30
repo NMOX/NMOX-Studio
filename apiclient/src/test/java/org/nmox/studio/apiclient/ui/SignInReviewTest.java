@@ -237,7 +237,7 @@ class SignInReviewTest {
         try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
             ApiClientTopComponent window = open(f, signIn(f));
             RequestProcessor.Task task = waiting(f, window);
-            var read = ApiClientTopComponent.class.getDeclaredMethod("readWorkspace", File.class);
+            var read = WorkspaceFile.class.getDeclaredMethod("readWorkspace", File.class);
             read.setAccessible(true);
             Object loaded = read.invoke(java.lang.reflect.Modifier.isStatic(read.getModifiers()) ? null : window, elsewhere);
             var apply = ApiClientTopComponent.class.getDeclaredMethod("applyWorkspace", loaded.getClass(), File.class);
