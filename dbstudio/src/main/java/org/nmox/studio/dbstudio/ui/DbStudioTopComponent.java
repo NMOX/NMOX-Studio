@@ -1714,18 +1714,8 @@ public final class DbStudioTopComponent extends TopComponent {
         if (dockerProbeInFlight) {
             return;
         }
-        java.util.concurrent.CompletableFuture<java.util.List<
-                org.nmox.studio.rack.docker.DockerClient.ContainerInfo>> probe;
-        try {
-            probe = org.nmox.studio.rack.docker.DockerClient.getDefault().containers();
-        } catch (RuntimeException | LinkageError rackUnavailable) {
-            // KEPT (ledger 30): DockerClient is rack UI-cluster surface with
-            // no core facade; dbstudio hard-depends on rack for it, and this
-            // guard covers stripped test platforms where its init can fail
-            return;
-        }
         dockerProbeInFlight = true;
-        probe.whenComplete((containers, error) -> SwingUtilities.invokeLater(() -> {
+        org.nmox.studio.core.docker.DockerClient.getDefault().containers().whenComplete((containers, error) -> SwingUtilities.invokeLater(() -> {
             dockerProbeInFlight = false;
             if (error != null || containers == null || !isOpened()) {
                 return; // daemon trouble or a since-closed tab — silence
@@ -1737,7 +1727,7 @@ public final class DbStudioTopComponent extends TopComponent {
     }
 
     private void showDockerOffers(
-            java.util.List<org.nmox.studio.rack.docker.DockerClient.ContainerInfo> containers) {
+            java.util.List<org.nmox.studio.core.docker.DockerClient.ContainerInfo> containers) {
         List<ConnectionSpec> existing = new ArrayList<>(specs);
         existing.addAll(serviceSpecs);
         for (org.nmox.studio.dbstudio.io.DockerDbOffers.Offer offer
@@ -3202,7 +3192,7 @@ public final class DbStudioTopComponent extends TopComponent {
     @Override
     public void componentShowing() {
         aimFollower.showing(); // v1.235.0: ambient aim selection (ledger 29)
-        java.util.List<org.nmox.studio.rack.docker.DockerClient.ContainerInfo> held =
+        java.util.List<org.nmox.studio.core.docker.DockerClient.ContainerInfo> held =
                 dockerHold.onShowing();
         if (held.isEmpty()) {
             offerDockerConnections();

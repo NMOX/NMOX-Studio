@@ -2,7 +2,7 @@ package org.nmox.studio.rack.devices;
 
 import java.awt.Color;
 import java.util.List;
-import org.nmox.studio.rack.docker.DockerClient;
+import org.nmox.studio.core.docker.DockerClient;
 import org.nmox.studio.rack.docker.DockerPanelTopComponent;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.RackDevice;

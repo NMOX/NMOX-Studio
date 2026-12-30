@@ -31,13 +31,13 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import org.nmox.studio.rack.devices.ProjectInspector;
-import org.nmox.studio.rack.docker.DockerClient.ContainerInfo;
-import org.nmox.studio.rack.docker.DockerClient.DfRow;
-import org.nmox.studio.rack.docker.DockerClient.ImageInfo;
-import org.nmox.studio.rack.docker.DockerClient.NetworkInfo;
-import org.nmox.studio.rack.docker.DockerClient.Result;
-import org.nmox.studio.rack.docker.DockerClient.StatRow;
-import org.nmox.studio.rack.docker.DockerClient.VolumeInfo;
+import org.nmox.studio.core.docker.DockerClient.ContainerInfo;
+import org.nmox.studio.core.docker.DockerClient.DfRow;
+import org.nmox.studio.core.docker.DockerClient.ImageInfo;
+import org.nmox.studio.core.docker.DockerClient.NetworkInfo;
+import org.nmox.studio.core.docker.DockerClient.Result;
+import org.nmox.studio.core.docker.DockerClient.StatRow;
+import org.nmox.studio.core.docker.DockerClient.VolumeInfo;
 import org.nmox.studio.rack.service.RackService;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
@@ -206,7 +206,7 @@ public final class DockerPanelTopComponent extends TopComponent {
     /** Fallback only — used when the window system cannot supply the panel. */
     private static DockerPanelTopComponent fallbackInstance;
 
-    private final DockerClient client = DockerClient.getDefault();
+    private final org.nmox.studio.core.docker.DockerClient client = org.nmox.studio.core.docker.DockerClient.getDefault();
     private final JLabel engineLabel = new JLabel(Bundle.DockerPanelTopComponent_engineChecking());
     private final JLabel statusLabel = new JLabel(" ");
     private final javax.swing.Timer autoTimer = new javax.swing.Timer(15_000, e -> refreshAll());

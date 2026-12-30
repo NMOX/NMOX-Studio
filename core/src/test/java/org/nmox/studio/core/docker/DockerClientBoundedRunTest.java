@@ -1,8 +1,7 @@
-package org.nmox.studio.rack.docker;
+package org.nmox.studio.core.docker;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,10 +16,33 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class DockerClientBoundedRunTest {
 
+    /** Another Java, running one of the two programs below: the same on every system, and no shell. */
+    private static java.util.List<String> child(Class<?> main, String... args) throws Exception {
+        java.util.List<String> command = new java.util.ArrayList<>(java.util.List.of(
+                ProcessHandle.current().info().command().orElseThrow(), "-cp",
+                new java.io.File(main.getProtectionDomain().getCodeSource().getLocation().toURI()).getPath(), main.getName()));
+        command.addAll(java.util.List.of(args));
+        return command;
+    }
+
+    /** Says nothing for a minute. */
+    public static final class Waits {
+        public static void main(String[] args) throws Exception {
+            new java.util.concurrent.CountDownLatch(1).await(1, java.util.concurrent.TimeUnit.MINUTES);
+        }
+    }
+
+    /** Says its argument and ends. */
+    public static final class Says {
+        public static void main(String[] args) {
+            System.out.println(args[0]);
+        }
+    }
+
     @Test
     @DisplayName("A silent, never-finishing CLI is killed at the timeout, not at EOF")
-    void silentHangIsBoundedByTheTimeout() {
-        java.util.List<String> silent = JavaChild.command(JavaChild.Waits.class);
+    void silentHangIsBoundedByTheTimeout() throws Exception {
+        java.util.List<String> silent = child(Waits.class);
         DockerClient client = new DockerClient(silent.get(0));
 
         long start = System.nanoTime();
@@ -38,8 +60,8 @@ class DockerClientBoundedRunTest {
 
     @Test
     @DisplayName("A normal fast command keeps the success contract: exit 0 and full stdout")
-    void fastCommandContractUnchanged() {
-        java.util.List<String> says = JavaChild.command(JavaChild.Says.class, "hello world");
+    void fastCommandContractUnchanged() throws Exception {
+        java.util.List<String> says = child(Says.class, "hello world");
         DockerClient client = new DockerClient(says.get(0));
 
         DockerClient.Result r = client.run(30, says.subList(1, says.size()).toArray(String[]::new));
@@ -60,5 +82,19 @@ class DockerClientBoundedRunTest {
         assertThat(r.ok()).isFalse();
         assertThat(r.exit()).isEqualTo(-1);
         assertThat(r.stderr()).contains("not found");
+    }
+
+    @Test
+    @DisplayName("the polled verbs start in the home folder, never the project's: another tool run through the client says where it is")
+    void thePollStartsInTheHomeFolder() throws Exception {
+        boolean windows = org.openide.util.BaseUtilities.isWindows();
+        DockerClient client = new DockerClient(windows ? "cmd" : "pwd");
+
+        DockerClient.Result where = windows ? client.run(10, "/c", "cd") : client.run(10);
+
+        assertThat(where.ok()).as(where.stderr()).isTrue();
+        assertThat(java.nio.file.Path.of(where.stdout().trim()).toRealPath())
+                .isEqualTo(org.nmox.studio.core.process.ProcessSupport.neutralDir().toPath().toRealPath())
+                .isNotEqualTo(java.nio.file.Path.of("").toRealPath());
     }
 }

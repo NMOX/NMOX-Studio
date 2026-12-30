@@ -245,7 +245,7 @@
                                  (core stays friend-less on purpose: its
                                  minimal exports ARE the public utility
                                  surface, blessed by the v1.36 audit.) -->
-                            <OpenIDE-Module-Friends>org.nmox.NMOX.Studio.editor, org.nmox.NMOX.Studio.tools, org.nmox.NMOX.Studio.project, org.nmox.NMOX.Studio.ui, org.nmox.NMOX.Studio.dbstudio</OpenIDE-Module-Friends>
+                            <OpenIDE-Module-Friends>org.nmox.NMOX.Studio.editor, org.nmox.NMOX.Studio.tools, org.nmox.NMOX.Studio.project, org.nmox.NMOX.Studio.ui</OpenIDE-Module-Friends>
                         </manifestEntries>
                     </archive>
                 </configuration>

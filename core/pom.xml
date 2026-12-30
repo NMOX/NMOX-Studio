@@ -127,6 +127,8 @@
                         <publicPackage>org.nmox.studio.core.process</publicPackage>
                         <publicPackage>org.nmox.studio.core.util</publicPackage>
                         <publicPackage>org.nmox.studio.core.http</publicPackage>
+                        <!-- DB Studio, HARBOR, SONAR and the Docker Panel all ask through it -->
+                        <publicPackage>org.nmox.studio.core.docker</publicPackage>
                         <!-- how every studio keeps a secret -->
                         <publicPackage>org.nmox.studio.core.secrets</publicPackage>
                         <!-- the shared search matcher (v1.215.0): every

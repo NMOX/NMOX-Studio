@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.docker;
+package org.nmox.studio.core.docker;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;

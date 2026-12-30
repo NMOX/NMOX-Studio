@@ -173,15 +173,16 @@ class SpawnSiteTrustLedgerTest {
         return modules;
     }
 
-    /** {@link #modules()} without core, which hosts the primitives the other modules are counted for calling. */
-    private static java.util.List<String> modulesOutsideCore() throws IOException {
-        java.util.List<String> modules = modules();
-        modules.remove("core");
-        return modules;
-    }
+    /** Core's package that hosts the primitives everybody else is counted for calling. */
+    private static final String PRIMITIVES = "org/nmox/studio/core/process/";
 
-    private static boolean outsideCore(ClassCensus.Site site) {
-        return !site.module().equals("core");
+    /**
+     * Everything but the primitives themselves. Until 3.24.6 this was
+     * "every module but core"; since the Docker client moved there, a class
+     * of core that starts something is a row like any other module's.
+     */
+    private static boolean outsideThePrimitives(ClassCensus.Site site) {
+        return !site.type().startsWith(PRIMITIVES);
     }
 
     private static String codeOf(String path) throws IOException {
@@ -402,7 +403,7 @@ class SpawnSiteTrustLedgerTest {
                 + "what that imports, and runs none of it; in a project nobody trusted it is started in the "
                 + "neutral folder with both files by full path, because a version manager's shim reads the "
                 + "folder it is started in (3.17.0)"),
-            Map.entry("org.nmox.studio.rack.docker.DockerClient",
+            Map.entry("org.nmox.studio.core.docker.DockerClient",
                 "BLESSED: runs in: the neutral folder (the builder's default; the client names none). "
                 + "Measured with docker 29.10.2 in a hostile folder (.env naming DOCKER_HOST, "
                 + "DOCKER_CONFIG and DOCKER_CONTEXT, a .docker/config.json naming a credential "
@@ -683,7 +684,7 @@ class SpawnSiteTrustLedgerTest {
     @Test
     @DisplayName("every process made without ProcessSupport outside core is classified too, and its gate is in its source")
     void everyRawSpawnIsClassified() throws IOException {
-        Map<String, Integer> found = classes().count(site -> outsideCore(site) && makesAProcess(site));
+        Map<String, Integer> found = classes().count(site -> outsideThePrimitives(site) && makesAProcess(site));
         classes().countStrings(SpawnSiteTrustLedgerTest::namesAProcessMaker).forEach((file, n) -> {
             if (!CORE_FILES.contains(file)) {
                 found.merge(file, n, Integer::sum);
@@ -701,7 +702,7 @@ class SpawnSiteTrustLedgerTest {
                 .contains("WorkspaceTrust.requestTrustForFile(");
         // the limits on git every child carries, and the folder it starts in, are put by one method:
         // a builder made here goes through it too, once for each builder
-        Map<String, Integer> made = classes().count(site -> outsideCore(site)
+        Map<String, Integer> made = classes().count(site -> outsideThePrimitives(site)
                 && site.ref().owner().equals(PROCESS_BUILDER) && site.ref().name().equals("<init>"));
         Map<String, Integer> fenced = classes().count(calls("org/nmox/studio/core/process/ProcessSupport", "startIn"));
         made.forEach((file, n) -> assertThat(fenced.getOrDefault(file, 0))
@@ -729,7 +730,7 @@ class SpawnSiteTrustLedgerTest {
     void everyStarterIsClassified() throws IOException {
         Set<String> classified = new TreeSet<>(BUILDER_LEDGER.keySet());
         classified.addAll(RAW_LEDGER.keySet());
-        assertThat(classes().count(site -> outsideCore(site) && startsABuilder(site)).keySet())
+        assertThat(classes().count(site -> outsideThePrimitives(site) && startsABuilder(site)).keySet())
                 .as("a file that starts a ProcessBuilder it neither made nor asked ProcessSupport for: "
                         + "find where the builder comes from, and classify this file with it")
                 .isSubsetOf(classified);
@@ -743,17 +744,17 @@ class SpawnSiteTrustLedgerTest {
     private static final Map<String, String> NOT_ENDED_WITH_TRUST = Map.of(
             "org.nmox.studio.editor.format.PrettierFormatter", "one file's formatting, killed at its own time limit",
             "org.nmox.studio.editor.sass.SassCompiler", "one file's compiling, killed at its own time limit",
-            "org.nmox.studio.rack.docker.DockerClient", "a fixed docker verb in the neutral folder, for no project",
+            "org.nmox.studio.core.docker.DockerClient", "a fixed docker verb in the neutral folder, for no project",
             "org.nmox.studio.tools.npm.NpmService", "`npm --version` and its kin: a fixed tool's own answer, over at once",
             "org.nmox.studio.infra.ops.remote.ProcessRemoteRunner", "ssh to the person's own server, for no project");
 
     @Test
     @DisplayName("a program that can outlive the press that started it is known by its folder, so that it ends when the folder's trust is taken back")
     void whatIsStartedIsKnownByItsFolder() throws IOException {
-        Map<String, Integer> starts = classes().count(site -> outsideCore(site) && startsABuilder(site));
-        Map<String, Integer> noted = new java.util.TreeMap<>(classes().count(site -> outsideCore(site)
+        Map<String, Integer> starts = classes().count(site -> outsideThePrimitives(site) && startsABuilder(site));
+        Map<String, Integer> noted = new java.util.TreeMap<>(classes().count(site -> outsideThePrimitives(site)
                 && calls("org/nmox/studio/core/process/StartedIn", "start").test(site)));
-        Map<String, Integer> kept = classes().count(site -> outsideCore(site) && calls("org/nmox/studio/core/process/StartedIn", "keep").test(site));
+        Map<String, Integer> kept = classes().count(site -> outsideThePrimitives(site) && calls("org/nmox/studio/core/process/StartedIn", "keep").test(site));
         assertThat(kept).as("whoever may start something where nobody trusts the folder asks again itself; "
                 + "every other start goes through StartedIn.start, which refuses once trust was taken back")
                 .isEqualTo(Map.of("org.nmox.studio.editor.lsp.LanguageServers", 1));
@@ -768,10 +769,11 @@ class SpawnSiteTrustLedgerTest {
      * The census of CORE (3.17.0). Core was left out of the scans above
      * because it hosts the primitives the other modules are counted for
      * calling, and so nothing counted core: a second way to make a process
-     * added there would have been in no ledger. Every method of core that
-     * can reach a process, through any chain of calls inside core, is
-     * named here with its contract, and the callers of each are the
-     * population of {@link #BUILDER_LEDGER}.
+     * added there would have been in no ledger. Every method of its process
+     * package that can reach a process, through any chain of calls inside
+     * core, is named here with its contract, and the callers of each, in
+     * core's other packages too, are the population of {@link
+     * #BUILDER_LEDGER}.
      */
     private static final Map<String, String> CORE_PRIMITIVES = Map.of(
             "ProcessSupport.builder",
@@ -790,13 +792,14 @@ class SpawnSiteTrustLedgerTest {
     private static final Set<String> CORE_FILES = Set.of("org.nmox.studio.core.process.ProcessSupport");
 
     private static Set<String> coreClosure() throws IOException {
-        return classes().closure("core", SpawnSiteTrustLedgerTest::makesAProcess);
+        return classes().closure("core", SpawnSiteTrustLedgerTest::makesAProcess).stream()
+                .filter(method -> method.startsWith(PRIMITIVES)).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
     }
 
     @Test
     @DisplayName("every method of core that can make a process is a named primitive with its contract")
     void everyCorePrimitiveIsNamed() throws IOException {
-        assertThat(classes().count(site -> !outsideCore(site) && makesAProcess(site)))
+        assertThat(classes().count(site -> site.module().equals("core") && makesAProcess(site)))
                 .as("core makes a process in one place").isEqualTo(Map.of("org.nmox.studio.core.process.ProcessSupport", 1));
         assertThat(classes().countStrings(SpawnSiteTrustLedgerTest::namesAProcessMaker).keySet())
                 .as("and names no process-making class for reflection").doesNotContainAnyElementsOf(CORE_FILES);
@@ -809,7 +812,7 @@ class SpawnSiteTrustLedgerTest {
             }
         }
         assertThat(doors)
-                .as("a method of core that reaches a process and is not private: it is a door every other "
+                .as("a method of core's process package that reaches a process and is not private: it is a door every other "
                         + "module can use. Write its contract here, and its callers join BUILDER_LEDGER")
                 .isEqualTo(new TreeSet<>(CORE_PRIMITIVES.keySet()));
     }
@@ -1167,7 +1170,7 @@ class SpawnSiteTrustLedgerTest {
         java.util.regex.Pattern bounded = java.util.regex.Pattern.compile(
                 "runBounded\\s*\\((?s:.*?)\\)\\s*;");
         Set<String> checked = new TreeSet<>();
-        for (String module : modulesOutsideCore()) {
+        for (String module : modules()) {
             Path root = Path.of("..", module, "src", "main", "java");
             if (!Files.isDirectory(root)) {
                 continue;
@@ -1193,7 +1196,7 @@ class SpawnSiteTrustLedgerTest {
                 }
             }
         }
-        assertThat(checked).contains("org.nmox.studio.rack.docker.DockerClient", "org.nmox.studio.rack.engine.PortScanner", "org.nmox.studio.infra.ops.remote.ProcessRemoteRunner",
+        assertThat(checked).contains("org.nmox.studio.core.docker.DockerClient", "org.nmox.studio.rack.engine.PortScanner", "org.nmox.studio.infra.ops.remote.ProcessRemoteRunner",
                 "org.nmox.studio.rack.projectstudio.EnvironmentDoctor", "org.nmox.studio.tools.npm.NpmService", "org.nmox.studio.rack.projectstudio.ImagePress", "org.nmox.studio.ui.actions.GitSetupAction",
                 "org.nmox.studio.infra.ops.OpsHub", "org.nmox.studio.infra.ops.ui.ReducedMotion", "org.nmox.studio.ui.browser.fx.ComplexTextShaping");
     }
@@ -1201,7 +1204,7 @@ class SpawnSiteTrustLedgerTest {
     /** How many builder()/runBounded() calls each classified file holds: see {@link #RUN_SITES}. */
     private static final Map<String, Integer> BUILDER_SITES = Map.ofEntries(
             Map.entry("org.nmox.studio.editor.debug.dap.JsDebugServer", 2), Map.entry("org.nmox.studio.editor.format.PrettierFormatter", 1),
-            Map.entry("org.nmox.studio.editor.sass.SassCompiler", 1), Map.entry("org.nmox.studio.rack.docker.DockerClient", 1),
+            Map.entry("org.nmox.studio.editor.sass.SassCompiler", 1), Map.entry("org.nmox.studio.core.docker.DockerClient", 1),
             Map.entry("org.nmox.studio.rack.engine.CommandExecutor", 1), Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", 1),
             Map.entry("org.nmox.studio.web3.ui.Web3StudioTopComponent", 1), Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction", 1),
             Map.entry("org.nmox.studio.ui.browser.fx.ComplexTextShaping", 1), Map.entry("org.nmox.studio.rack.devices.CommandProbe", 1),
@@ -1214,13 +1217,13 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.rack.projectstudio.ProjectTemplates", 2), Map.entry("org.nmox.studio.editor.lsp.LanguageServers", 2));
 
     @Test
-    @DisplayName("every caller outside core of a core method that can make a process is classified too")
+    @DisplayName("every caller of a core method that can make a process is classified too")
     void everyBuilderSiteIsClassified() throws IOException {
         // The population is whatever core's closure holds, not two names: a
         // third primitive added to core has its callers counted here at once.
         Set<String> core = coreClosure();
         ClassCensus census = classes();
-        Map<String, Integer> found = census.count(site -> outsideCore(site) && census.reaches(site.ref(), core));
+        Map<String, Integer> found = census.count(site -> outsideThePrimitives(site) && census.reaches(site.ref(), core));
         assertThat(found.keySet())
                 .as("a ProcessSupport.builder site missing from BUILDER_LEDGER is "
                         + "UNCLASSIFIED — gate it or bless it in writing first")

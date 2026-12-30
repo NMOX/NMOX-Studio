@@ -10,22 +10,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The Explain button's standing properties.
  *
- * <p><b>NOT a soft-dependency boundary</b> — the correction is worth
- * recording. Unlike API Studio (which dropped its rack dependency in
- * v1.46.0), DB Studio still DECLARES one: {@code DockerClient} is a
- * rack surface with no core equivalent (its workspace file is watched by
- * core's {@code FilePulse} since after 3.2.0), and
- * its KEPT catches are documented against ledger 30. So the KVASIR
- * provider IS on this module's classpath and the lookup finds it. An
- * earlier version of this test asserted the lookup was null; it passed
- * under {@code -pl dbstudio} and failed the full reactor, because the
- * PREMISE was wrong, not the assertion.
- *
- * <p>The null branch is therefore DEFENSIVE — it covers a platform
- * where the provider was never registered — not a module boundary. It
- * still has to exist, which is what the source gate below pins.
+ * <p>A soft-dependency boundary since 3.24.6: the Docker client moved to
+ * {@code core}, DB Studio dropped its dependency on the rack, and the
+ * KVASIR provider is the rack's. On this test path the lookup finds none,
+ * so the null branch is the one that runs here, and the one that runs in
+ * an app without the rack.
  */
 class KvasirSoftDependencyTest {
+
+    @Test
+    @DisplayName("no rack is on this module's path: the lookup finds no KVASIR, and no aim")
+    void withoutTheRack() {
+        assertThat(org.nmox.studio.core.spi.KvasirAsk.find()).isNull();
+        assertThat(org.nmox.studio.core.spi.ProjectAim.find()).isNull();
+    }
 
     @Test
     @DisplayName("the error strip is built only when the lookup succeeds")

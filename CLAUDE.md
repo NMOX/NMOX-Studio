@@ -251,10 +251,11 @@ public class JavaScriptDataObject extends MultiDataObject {
 ### Module Dependencies
 
 - **core** depends only on base NetBeans APIs (plus its own org.json copy) and exports the `core.spi` seams
-- **rack** depends on core; its exports are friend-locked to editor, tools, project, ui and dbstudio
-- **editor**, **tools**, **project**, **ui** and **dbstudio** depend on core + rack (ui also on JavaFX, provided scope)
-- **apiclient**, **web3** and **infra** depend on core only and reach the rack through `core.spi` lookups (null when absent)
+- **rack** depends on core; its exports are friend-locked to editor, tools, project and ui
+- **editor**, **tools**, **project** and **ui** depend on core + rack (ui also on JavaFX, provided scope)
+- **apiclient**, **dbstudio**, **web3** and **infra** depend on core only and reach the rack through `core.spi` lookups (null when absent)
 - **application** depends on all active modules
+- `ModuleTableGateTest` holds this list: a new edge between two modules is a line there, with its reason
 
 ## Development Workflow
 
