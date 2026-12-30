@@ -187,9 +187,9 @@ final class AuthTab {
         window.authField.setText(token); // as if typed: the same road to the keychain
         if (fresh) {
             c.requests.add(0, signIn);
-            window.rebuildTree();
+            window.collections.rebuildTree();
             window.current = signIn;
-            window.restoreSelection();
+            window.collections.restoreSelection();
             if (window.formPanel.getParent() instanceof JTabbedPane tabs) {
                 tabs.setSelectedComponent(window.formPanel); // its fields are what is needed next
             }

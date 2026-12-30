@@ -25,9 +25,7 @@ import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
-import javax.swing.tree.TreeSelectionModel;
 import org.nmox.studio.apiclient.api.ApiClient;
 import org.nmox.studio.apiclient.api.KeptValues;
 import org.nmox.studio.apiclient.api.ApiResponse;
@@ -43,8 +41,6 @@ import org.nmox.studio.apiclient.ui.SendPath.Answer;
 import org.nmox.studio.apiclient.ui.SendPath.Landing;
 import org.nmox.studio.apiclient.ui.ExplainResponse.ExplainChoice;
 import org.nmox.studio.apiclient.ui.AuthTab.TokenNote;
-import org.openide.DialogDisplayer;
-import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
 import org.openide.util.NbBundle.Messages;
@@ -89,14 +85,11 @@ import org.openide.windows.TopComponent;
     "HINT_ApiClientTopComponent=Postman-style API management and testing",
     // chrome (shift-2970): every user-visible English string of this window
     "ApiClientTopComponent_send=Send",
-    "ApiClientTopComponent_runCollection=Run Collection",
     "# {0} - the collection's name",
     "# {1} - how many were sent",
     "# {2} - how many the collection has",
     "# {3} - how many passed",
     "ApiClientTopComponent_runStopped={0}: stopped after {1,number,0} of {2,number,0}, {3,number,0} passed",
-    "# {0} - the request's name",
-    "ApiClientTopComponent_runRequestGone=The request \"{0}\" is no longer in the workspace.",
     "# {0} - the request's name",
     "# {1} - its place in the run",
     "# {2} - how many the collection has",
@@ -130,16 +123,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_copyTypes=Copy TS types",
     "ApiClientTopComponent_copyTypesTooltip=Copy TypeScript interfaces for the JSON response on screen",
     "ApiClientTopComponent_selectRequestFirst=Select a request first.",
-    "ApiClientTopComponent_duplicate=Duplicate",
-    "ApiClientTopComponent_rename=Rename…",
-    "ApiClientTopComponent_delete=Delete",
-    "ApiClientTopComponent_addCollection=+ Collection",
-    "ApiClientTopComponent_addRequest=+ Request",
-    "ApiClientTopComponent_importButton=Import…",
-    "ApiClientTopComponent_importButtonTooltip=Import curl / .http / OpenAPI / Postman / HAR, or export a collection to .http",
-    "ApiClientTopComponent_collections=Collections",
-    "ApiClientTopComponent_history=History",
-    "ApiClientTopComponent_session=Session",
     "ApiClientTopComponent_keep=Keep",
     "ApiClientTopComponent_keepTip=Keep a value from the answer, such as a login token, for later requests to use as {{name}}",
     "ApiClientTopComponent_nameLabel=Name: ",
@@ -150,13 +133,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_tests=Tests",
     "ApiClientTopComponent_cancelled=Cancelled",
     "ApiClientTopComponent_sending=Sending…",
-    "ApiClientTopComponent_workspaceRoot=Workspace",
-    "ApiClientTopComponent_selectRequestToDuplicate=Select a request to duplicate.",
-    "ApiClientTopComponent_duplicatedAs=Duplicated as \"{0}\".",
-    "ApiClientTopComponent_nameInput=Name:",
-    "ApiClientTopComponent_renameTitle=Rename",
-    "ApiClientTopComponent_deleteCollectionConfirm=Delete collection \"{0}\" and its {1,choice,0#{1,number,0} requests|1#{1,number,0} request|1<{1,number,0} requests}?",
-    "ApiClientTopComponent_deleteCollectionTitle=Delete collection",
     // {0} is the variables as typed in a request: '{{'api_key'}}', '{{'token'}}'
     "ApiClientTopComponent_secretMissing=Not sent — no value on this machine for {0}. A secret variable’s value is kept in each person’s own keychain, never in the shared file: set yours in Variables…",
     // {0} is where the request goes, scheme, host and port: https://api.example.com:443
@@ -270,10 +246,12 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** The tree of collections. */
+    final CollectionsPane collections = new CollectionsPane(this);
     /** The environments and their variables. */
     final Environments envs = new Environments(this);
     /** The sends so far. */
-    private final HistoryPane historyPane = new HistoryPane(this);
+    final HistoryPane historyPane = new HistoryPane(this);
     /** Copies of a request for other tools. */
     private final RequestCopies copies = new RequestCopies(this);
     /** The Auth tab and its note. */
@@ -416,7 +394,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
         add(buildToolbar(), BorderLayout.NORTH);
         JSplitPane center = org.nmox.studio.core.util.TextDirection.sidesFollowReader(new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                buildTree(), buildEditorAndResponse()));
+                collections.buildTree(), buildEditorAndResponse()));
         center.setDividerLocation(240);
         add(center, BorderLayout.CENTER);
 
@@ -485,7 +463,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 // the tree label is "METHOD  name" — repaint it so a
                 // GET->POST switch shows immediately (same one-node
                 // repaint the rename uses; no reload, no reselect)
-                repaintTreeLabel(current);
+                collections.repaintTreeLabel(current);
                 touch();
             }
         });
@@ -641,116 +619,6 @@ public final class ApiClientTopComponent extends TopComponent {
     /** Shows the import report; a field so a headless test can stand in for the dialog. */
     java.util.function.BiConsumer<String, java.util.List<String>> reportDialog = ImportReport::show;
 
-    // ---- left: collections tree ----
-
-    private JPanel buildTree() {
-        JPanel panel = new JPanel(new BorderLayout());
-        tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
-        tree.setRootVisible(false);
-        tree.addTreeSelectionListener(e -> onTreeSelect());
-        // Delete also lives where the platform puts it: the context menu
-        // and the Delete key — reachable regardless of panel geometry
-        javax.swing.JPopupMenu treeMenu = new javax.swing.JPopupMenu();
-        javax.swing.JMenuItem runItem = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_runCollection());
-        runItem.addActionListener(e -> runSelected());
-        treeMenu.add(runItem);
-        treeMenu.addSeparator();
-        javax.swing.JMenuItem duplicateItem = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_duplicate());
-        duplicateItem.addActionListener(e -> duplicateSelected());
-        treeMenu.add(duplicateItem);
-        javax.swing.JMenuItem renameItem = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_rename());
-        renameItem.addActionListener(e -> renameSelected());
-        treeMenu.add(renameItem);
-        treeMenu.addSeparator();
-        javax.swing.JMenuItem deleteItem = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_delete());
-        deleteItem.addActionListener(e -> deleteSelected());
-        treeMenu.add(deleteItem);
-        // Duplicate/Rename/Delete read the tree SELECTION; a right-click
-        // must therefore select what it hit first — a request delete has
-        // no confirm and wipes the keychain token, so acting on a stale
-        // selection is silent data loss (v1.270.0 arc review)
-        org.nmox.studio.core.util.Popups.selectOnTrigger(tree);
-        tree.setComponentPopupMenu(treeMenu);
-        tree.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("DELETE"), "nmox-delete");
-        tree.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("BACK_SPACE"), "nmox-delete");
-        tree.getActionMap().put("nmox-delete", new javax.swing.AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                deleteSelected();
-            }
-        });
-        // ⌘D / Ctrl+D duplicates — the Postman muscle memory, scoped to
-        // the tree so it can't shadow an editor binding elsewhere
-        tree.getInputMap().put(javax.swing.KeyStroke.getKeyStroke(
-                java.awt.event.KeyEvent.VK_D,
-                menuMask()),
-                "nmox-duplicate");
-        tree.getActionMap().put("nmox-duplicate", new javax.swing.AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                duplicateSelected();
-            }
-        });
-        panel.add(new JScrollPane(tree), BorderLayout.CENTER);
-
-        // a 2x2 grid, not a JToolBar: a toolbar clips without a chevron,
-        // and four buttons cannot fit one row at minimum panel width no
-        // matter the margins — the v1.167.0/v1.182.0 "Dele" class, closed
-        // structurally. Every button is visible at every width.
-        JPanel tools = new JPanel(new java.awt.GridLayout(2, 2, 2, 2));
-        // a button too: a context menu is out of reach without a mouse, and
-        // the chord beside Send's (⇧⌘Enter) is the platform's Show Editor Only
-        JButton runBtn = new JButton(Bundle.ApiClientTopComponent_runCollection());
-        runBtn.addActionListener(e -> runSelected());
-        JButton addCol = new JButton(Bundle.ApiClientTopComponent_addCollection());
-        addCol.addActionListener(e -> addCollection());
-        JButton addReq = new JButton(Bundle.ApiClientTopComponent_addRequest());
-        addReq.addActionListener(e -> addRequest());
-        // one Import… menu button: two separate buttons overflowed the
-        // toolbar at the default panel width and silently hid Delete
-        // (2026-07-26 gauntlet find — a JToolBar clips without a chevron)
-        JButton importBtn = new JButton(Bundle.ApiClientTopComponent_importButton());
-        importBtn.setToolTipText(Bundle.ApiClientTopComponent_importButtonTooltip());
-        importBtn.addActionListener(e -> {
-            // the library scan is file IO — off the EDT (v1.33.1), menu on
-            // the callback, button disabled until it shows so two fast
-            // clicks cannot stack two popups (the v1.296.0 review find,
-            // applied here on day one instead of re-learned)
-            importBtn.setEnabled(false);
-            RP.post(() -> {
-                java.util.List<org.nmox.studio.apiclient.api.HttpLibrary.Entry> library =
-                        org.nmox.studio.apiclient.api.HttpLibrary.list();
-                java.awt.EventQueue.invokeLater(() -> {
-                    importBtn.setEnabled(true);
-                    importExport.showImportMenu(importBtn, library);
-                });
-            });
-        });
-        // (menu construction lives in showImportMenu so the library scan can
-        // feed it from off the EDT)
-        JButton del = new JButton(Bundle.ApiClientTopComponent_delete());
-        del.addActionListener(e -> deleteSelected());
-        tools.add(addCol);
-        tools.add(addReq);
-        tools.add(importBtn);
-        tools.add(del);
-        JPanel south = new JPanel(new BorderLayout(2, 2));
-        south.add(runBtn, BorderLayout.NORTH);
-        south.add(tools, BorderLayout.CENTER);
-        panel.add(south, BorderLayout.SOUTH);
-
-        // v1.197.0: the left panel is tabbed — Collections | History.
-        // History is the DB Studio parity request: every send leaves a
-        // findable row (authored model only; see SendHistory's law).
-        javax.swing.JTabbedPane leftTabs = new javax.swing.JTabbedPane();
-        leftTabs.addTab(Bundle.ApiClientTopComponent_collections(), panel);
-        leftTabs.addTab(Bundle.ApiClientTopComponent_history(), historyPane.buildHistoryPanel());
-        leftTabs.addTab(Bundle.ApiClientTopComponent_session(), session);
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.add(leftTabs, BorderLayout.CENTER);
-        return wrapper;
-    }
-
     // ---- center: request editor over response viewer ----
 
     private JSplitPane buildEditorAndResponse() {
@@ -774,7 +642,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 // itself (v1.19.0); found live against the Hacker News API.
                 // nodeChanged fires only treeNodesChanged: the renderer repaints,
                 // no selection event, no re-entry, expansion state preserved.
-                repaintTreeLabel(current);
+                collections.repaintTreeLabel(current);
                 touch();
             }
         }));
@@ -837,13 +705,28 @@ public final class ApiClientTopComponent extends TopComponent {
         }
     }
 
+    /** EDT. Goes to a request, if the workspace still has it. */
+    void showInTree(Request request) {
+        collections.showInTree(request);
+    }
+
+    /** EDT. Copies the selected request, with its token. */
+    void duplicateSelected() {
+        collections.duplicate();
+    }
+
+    /** EDT. Deletes what is selected, after a yes. */
+    void deleteSelected() {
+        collections.delete();
+    }
+
     /** EDT. Puts what was SENT in this person's history. */
     void recordHistory(Request sent, int status, long durationMs) {
         historyPane.recordHistory(sent, status, durationMs);
     }
 
     /** EDT. Runs the collection the selection is in. */
-    private void runSelected() {
+    void runSelected() {
         runner.runSelected();
     }
 
@@ -953,20 +836,6 @@ public final class ApiClientTopComponent extends TopComponent {
         }
     }
 
-    /** EDT. Goes to a request, if the workspace still has it. */
-    void showInTree(Request request) {
-        DefaultMutableTreeNode node = findNode(request);
-        if (node == null) {
-            org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(
-                    Bundle.ApiClientTopComponent_runRequestGone(request.name)));
-        }
-        if (node != null) {
-            TreePath path = new TreePath(node.getPath());
-            tree.setSelectionPath(path);
-            tree.scrollPathToVisible(path);
-        }
-    }
-
     /** EDT: puts the host question; a field so a headless test can answer it. */
     volatile java.util.function.Function<SecretHosts.Ask, SecretHosts.Answer> hostQuestion =
             this::showHostQuestion;
@@ -1047,31 +916,6 @@ public final class ApiClientTopComponent extends TopComponent {
                 : QuestionPane.showQuestion(Bundle.ApiClientTopComponent_secretHostTitle(ask.host()), questionText(ask));
     }
 
-    // ---- tree model + selection ----
-
-    void rebuildTree() {
-        DefaultMutableTreeNode root = new DefaultMutableTreeNode(Bundle.ApiClientTopComponent_workspaceRoot());
-        for (Collection c : workspace.collections) {
-            DefaultMutableTreeNode cn = new DefaultMutableTreeNode(c);
-            for (Request r : c.requests) {
-                cn.add(new DefaultMutableTreeNode(r));
-            }
-            root.add(cn);
-        }
-        tree.setModel(new DefaultTreeModel(root));
-        for (int i = 0; i < tree.getRowCount(); i++) {
-            tree.expandRow(i);
-        }
-        tree.setCellRenderer(new RequestTreeRenderer());
-    }
-
-    private void onTreeSelect() {
-        DefaultMutableTreeNode node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
-        if (node != null && node.getUserObject() instanceof Request r) {
-            bindRequest(r);
-        }
-    }
-
     private void bindRequest(Request r) {
         current = r;
         withLoading(() -> {
@@ -1095,6 +939,11 @@ public final class ApiClientTopComponent extends TopComponent {
             }
         });
         authTab.refreshTokenNote();
+    }
+
+    /** EDT. {@link #bindRequest}, for the tree. */
+    void showRequest(Request r) {
+        bindRequest(r);
     }
 
     /**
@@ -1357,43 +1206,6 @@ public final class ApiClientTopComponent extends TopComponent {
         authTab.useSignIn();
     }
 
-    void restoreSelection() {
-        if (current == null) {
-            return;
-        }
-        DefaultMutableTreeNode n = findNode(current);
-        if (n != null) {
-            tree.setSelectionPath(new TreePath(n.getPath()));
-        }
-    }
-
-    /** The tree node whose user object IS {@code userObject}, else null. */
-    private DefaultMutableTreeNode findNode(Object userObject) {
-        DefaultMutableTreeNode root = (DefaultMutableTreeNode) tree.getModel().getRoot();
-        java.util.Enumeration<javax.swing.tree.TreeNode> en = root.depthFirstEnumeration();
-        while (en.hasMoreElements()) {
-            DefaultMutableTreeNode n = (DefaultMutableTreeNode) en.nextElement();
-            if (n.getUserObject() == userObject) {
-                return n;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Repaints one node's label after its model object changed — the
-     * SAFE alternative to reload()+restoreSelection() when the caller
-     * may be inside a Swing notification. {@code nodeChanged} fires only
-     * treeNodesChanged, so no TreeSelectionListener runs and nothing
-     * re-enters the editor bindings; selection and expansion survive.
-     */
-    private void repaintTreeLabel(Object userObject) {
-        DefaultMutableTreeNode n = findNode(userObject);
-        if (n != null) {
-            ((DefaultTreeModel) tree.getModel()).nodeChanged(n);
-        }
-    }
-
     /**
      * Opens API Studio with a DRAFT request for {@code verb} + {@code
      * path} (v2.34.0, "Test in API Studio" on a route line): the
@@ -1441,7 +1253,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 home.requests.add(draft);
                 api.touch();
             }
-            api.rebuildTree();
+            api.collections.rebuildTree();
             api.selectRequest("From the editor", name);
         });
     }
@@ -1479,181 +1291,6 @@ public final class ApiClientTopComponent extends TopComponent {
             tree.scrollPathToVisible(path);
             return;
         }
-    }
-
-    // ---- CRUD ----
-
-    Collection selectedCollection() {
-        DefaultMutableTreeNode node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
-        if (node == null) {
-            return workspace.collections.isEmpty() ? null : workspace.collections.get(0);
-        }
-        if (node.getUserObject() instanceof Collection c) {
-            return c;
-        }
-        if (node.getUserObject() instanceof Request r) {
-            for (Collection c : workspace.collections) {
-                if (c.requests.contains(r)) {
-                    return c;
-                }
-            }
-        }
-        return workspace.collections.isEmpty() ? null : workspace.collections.get(0);
-    }
-
-    void addCollection() {
-        Collection c = new Collection();
-        c.name = "New collection";
-        workspace.collections.add(c);
-        rebuildTree();
-        touch();
-    }
-
-    private void addRequest() {
-        Collection c = selectedCollection();
-        if (c == null) {
-            addCollection();
-            c = workspace.collections.get(workspace.collections.size() - 1);
-        }
-        Request r = new Request();
-        c.requests.add(r);
-        rebuildTree();
-        current = r;
-        restoreSelection();
-        touch();
-    }
-
-    private void duplicateSelected() {
-        DefaultMutableTreeNode node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
-        if (node == null || !(node.getUserObject() instanceof Request r)) {
-            status(Bundle.ApiClientTopComponent_selectRequestToDuplicate());
-            return;
-        }
-        Request copy = Request.duplicate(r);
-        for (Collection c : workspace.collections) {
-            int at = c.requests.indexOf(r);
-            if (at >= 0) {
-                c.requests.add(at + 1, copy);
-                break;
-            }
-        }
-        // the copy's auth secret goes to the keychain under ITS fresh id
-        // — deliberately: duplicate-and-tweak expects working auth, and
-        // the secrets law is about the FILE, not the keychain. Off the
-        // EDT, keyring calls may block on OS prompts. v1.201.0: the
-        // SOURCE may not be hydrated yet — load it here, in the same
-        // task, so the copy carries the real token.
-        final Request source = r;
-        File dir = boundDir();
-        // one typed a moment ago is stored first: the copy takes over what is known of THAT one
-        TokenPush push = workspaceReadOnly ? null : tokenPush(source);
-        if (push != null) {
-            SAVES.save(() -> push(dir, push));
-        }
-        RP.post(() -> {
-            hydrateAuthNow(source, dir);
-            SwingUtilities.invokeLater(() -> {
-                String token = source.authToken == null ? "" : source.authToken;
-                if (!token.isEmpty() && SendPath.blank(copy.authToken)) {
-                    copy.authToken = token;
-                }
-                if (token.isEmpty() || !token.equals(copy.authToken)) {
-                    return; // none to copy, or another one was typed into the copy meanwhile
-                }
-                hydratedAuth.add(copy);
-                keptTokens.put(copy, token);
-                SAVES.save(() -> org.nmox.studio.apiclient.api.SavedTokens.copy(dir, source.id, copy.id, token));
-                if (current == copy) {
-                    withLoading(() -> authField.setText(token));
-                    authTab.refreshTokenNote();
-                }
-            });
-        });
-        rebuildTree();
-        current = copy;
-        restoreSelection();
-        touch();
-        status(Bundle.ApiClientTopComponent_duplicatedAs(copy.name));
-    }
-
-    private void renameSelected() {
-        DefaultMutableTreeNode node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
-        if (node == null) {
-            return;
-        }
-        Object obj = node.getUserObject();
-        String existing = obj instanceof Collection c ? c.name
-                : obj instanceof Request r ? r.name : null;
-        if (existing == null) {
-            return;
-        }
-        NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(Bundle.ApiClientTopComponent_nameInput(), Bundle.ApiClientTopComponent_renameTitle());
-        in.setInputText(existing);
-        if (DialogDisplayer.getDefault().notify(in) != NotifyDescriptor.OK_OPTION
-                || in.getInputText().isBlank()) {
-            return;
-        }
-        String name = in.getInputText().trim();
-        if (obj instanceof Collection c) {
-            c.name = name;
-        } else {
-            ((Request) obj).name = name;
-        }
-        rebuildTree();
-        restoreSelection();
-        touch();
-    }
-
-    private void deleteSelected() {
-        DefaultMutableTreeNode node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
-        if (node == null) {
-            return;
-        }
-        Object obj = node.getUserObject();
-        // a deleted request's auth token must leave the OS keychain with
-        // it (v1.200.0, the DB Studio remove-connection parity) — the id
-        // is gone from the file forever, so a kept entry is an orphaned
-        // secret nothing can ever read again. Off the EDT: keyring calls
-        // may block on OS prompts.
-        //
-        // The slot emptied is THIS workspace folder's own for the request.
-        // Since tokens moved there this still deleted the bare-id slot an
-        // older release used: it left this folder's token behind as the
-        // orphan the line above forbids, and it removed a slot that is
-        // nobody's provably (the id is the file's; another project that
-        // shares it would have lost its token to a Delete made here).
-        java.util.List<String> forget = new java.util.ArrayList<>();
-        File forgetIn = boundDir();
-        if (obj instanceof Request r) {
-            workspace.collections.forEach(c -> c.requests.remove(r));
-            forget.add(r.id);
-        } else if (obj instanceof Collection c) {
-            // there is no undo here, and Delete now rides a KEY too — a
-            // non-empty collection gets the v1.98.0 safe-default confirm
-            // (Enter lands on No); an empty one deletes without ceremony
-            if (!c.requests.isEmpty()) {
-                Object answer = org.openide.DialogDisplayer.getDefault().notify(
-                        new org.openide.NotifyDescriptor(
-                                Bundle.ApiClientTopComponent_deleteCollectionConfirm(c.name, c.requests.size()),
-                                Bundle.ApiClientTopComponent_deleteCollectionTitle(),
-                                org.openide.NotifyDescriptor.YES_NO_OPTION,
-                                org.openide.NotifyDescriptor.QUESTION_MESSAGE,
-                                null, org.openide.NotifyDescriptor.NO_OPTION));
-                if (answer != org.openide.NotifyDescriptor.YES_OPTION) {
-                    return;
-                }
-            }
-            c.requests.forEach(r -> forget.add(r.id));
-            workspace.collections.remove(c);
-        } else {
-            return;
-        }
-        if (!forget.isEmpty()) {
-            // on the save lane, behind any store of the same token still on its way
-            SAVES.save(() -> org.nmox.studio.apiclient.api.SavedTokens.clear(forgetIn, forget));
-        }
-        rebuildTree();
-        touch();
     }
 
     // ---- persistence ----
@@ -1749,7 +1386,7 @@ public final class ApiClientTopComponent extends TopComponent {
             if (!workspace.activeEnvironment.isEmpty()) {
                 envCombo.setSelectedItem(workspace.activeEnvironment);
             }
-            rebuildTree();
+            collections.rebuildTree();
         } finally {
             loading = false;
         }
@@ -1761,7 +1398,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // select the first request so the editor isn't blank
         if (!workspace.collections.isEmpty() && !workspace.collections.get(0).requests.isEmpty()) {
             current = workspace.collections.get(0).requests.get(0);
-            restoreSelection();
+            collections.restoreSelection();
         }
         reconcileSecrets(workspace, carried);
         if (outcome.workspace() != null) {

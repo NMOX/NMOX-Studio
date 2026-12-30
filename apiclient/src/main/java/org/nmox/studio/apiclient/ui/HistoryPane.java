@@ -112,11 +112,11 @@ final class HistoryPane {
         if (window.workspace.collections.isEmpty()) {
             window.workspace.collections.add(new Collection());
         }
-        Collection target = window.selectedCollection() != null
-                ? window.selectedCollection() : window.workspace.collections.get(0);
+        Collection target = window.collections.selectedCollection() != null
+                ? window.collections.selectedCollection() : window.workspace.collections.get(0);
         Request restored = org.nmox.studio.apiclient.model.SendHistory.restore(entry);
         target.requests.add(restored);
-        window.rebuildTree();
+        window.collections.rebuildTree();
         window.selectRequest(target.name, restored.name);
         window.touch();
         org.openide.awt.StatusDisplayer.getDefault().setStatusText(

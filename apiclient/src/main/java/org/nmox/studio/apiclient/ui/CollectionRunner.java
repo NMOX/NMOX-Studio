@@ -56,7 +56,7 @@ final class CollectionRunner {
      * collection the person was not in.
      */
     void runSelected() {
-        Collection c = window.tree.isSelectionEmpty() ? null : window.selectedCollection();
+        Collection c = window.tree.isSelectionEmpty() ? null : window.collections.selectedCollection();
         if (c == null) {
             org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.ApiClientTopComponent_runSelectFirst());
         } else {

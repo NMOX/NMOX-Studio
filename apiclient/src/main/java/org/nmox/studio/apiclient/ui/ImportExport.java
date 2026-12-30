@@ -235,9 +235,9 @@ final class ImportExport {
         if (merged.environmentsChanged()) {
             rebuildEnvironments();
         }
-        window.rebuildTree();
+        window.collections.rebuildTree();
         window.current = c.requests.get(0);
-        window.restoreSelection();
+        window.collections.restoreSelection();
         window.noteHomes(c.requests);
         // a variable that arrived as a secret: its value goes to the keychain,
         // then the file is written, now (commitSecrets); with none, the
@@ -305,7 +305,7 @@ final class ImportExport {
      * says so per request.
      */
     private void exportHttp() {
-        Collection c = window.selectedCollection();
+        Collection c = window.collections.selectedCollection();
         if (c == null || c.requests.isEmpty()) {
             window.status(Bundle.ApiClientTopComponent_nothingToExport());
             return;
@@ -459,9 +459,9 @@ final class ImportExport {
         c.name = file.getName();
         c.requests.addAll(got.requests());
         window.workspace.collections.add(c);
-        window.rebuildTree();
+        window.collections.rebuildTree();
         window.current = c.requests.get(0);
-        window.restoreSelection();
+        window.collections.restoreSelection();
         window.noteHomes(c.requests);
         window.touch();
         reportImport(Bundle.ApiClientTopComponent_importedFromCapture(c.requests.size()) + ".", got.notes());
@@ -489,17 +489,17 @@ final class ImportExport {
                             org.nmox.studio.core.util.PlainDialogs.plain(ex.getMessage(), Bundle.ApiClientTopComponent_messageA11y()), org.openide.NotifyDescriptor.ERROR_MESSAGE));
             return;
         }
-        Collection c = window.selectedCollection();
+        Collection c = window.collections.selectedCollection();
         if (c == null) {
             if (window.workspace.collections.isEmpty()) {
-                window.addCollection();
+                window.collections.addCollection();
             }
             c = window.workspace.collections.get(window.workspace.collections.size() - 1);
         }
         c.requests.add(got.request());
-        window.rebuildTree();
+        window.collections.rebuildTree();
         window.current = got.request();
-        window.restoreSelection();
+        window.collections.restoreSelection();
         window.noteHomes(List.of(got.request()));
         window.touch();
         reportImport(Bundle.ApiClientTopComponent_importedRequest(got.request().name), got.notes());

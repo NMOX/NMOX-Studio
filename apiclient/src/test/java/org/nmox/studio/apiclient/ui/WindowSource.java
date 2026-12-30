@@ -36,7 +36,8 @@ public final class WindowSource {
             "AuthTab",
             "RequestCopies",
             "HistoryPane",
-            "Environments");
+            "Environments",
+            "CollectionsPane");
 
     private WindowSource() {
     }
