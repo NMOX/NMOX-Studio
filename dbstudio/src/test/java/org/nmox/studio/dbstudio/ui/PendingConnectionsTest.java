@@ -73,7 +73,7 @@ class PendingConnectionsTest {
             f.onEdt(() -> f.window.pending.removalsPending.add(
                     new PendingConnections.HeldConnection(project.toFile(), shop)));
             f.press("settleRemovals", other(), false);
-            DbStudioTopComponent.RP.post(() -> { }).waitFinished();
+            DbWindowFixture.laneIdle();
             assertThat(f.window.pending.removalsPending).hasSize(1);
             assertThat(Passwords.read(project.toFile(), shop) != null).as("the password is still there").isTrue();
         } finally {

@@ -79,9 +79,7 @@ class LateImportAndOfferTest {
             window.importExport.importHttpFrom(http); // the chooser has closed: it is being read
             theirsIsShown();                          // and the project changes before the read is done
         });
-        for (int i = 0; i < 2; i++) {
-            ApiClientTopComponent.RP.post(() -> { }).waitFinished();
-        }
+        SecretWindowFixture.awaitReaders();
         fx.settle(window);
         Workspace shown = SecretWindowFixture.workspace(window);
         assertThat(shown.collections).extracting(c -> c.name).containsExactly("Pets");

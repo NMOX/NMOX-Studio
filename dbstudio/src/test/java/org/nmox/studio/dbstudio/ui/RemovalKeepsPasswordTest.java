@@ -138,11 +138,9 @@ class RemovalKeepsPasswordTest {
             }
             Thread.sleep(20);
         }
-        // whatever the RP lanes were given to delete has had its chance
-        for (int i = 0; i < 3; i++) {
-            DbStudioTopComponent.RP.post(() -> { }).waitFinished();
-        }
-        Thread.sleep(50);
+        // whatever the window's lane was given to delete has been deleted: it
+        // has three places, and an empty task finds a free one at once
+        DbWindowFixture.laneIdle();
     }
 
     @Test
