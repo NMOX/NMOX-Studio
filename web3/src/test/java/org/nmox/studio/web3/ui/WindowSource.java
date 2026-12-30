@@ -28,7 +28,8 @@ public final class WindowSource {
             "ForgeRuns",
             "ImportedAbis",
             "ChainLookups",
-            "TokenStrip");
+            "TokenStrip",
+            "WatchPane");
 
     private WindowSource() {
     }

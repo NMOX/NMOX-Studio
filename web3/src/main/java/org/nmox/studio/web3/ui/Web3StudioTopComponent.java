@@ -16,7 +16,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -59,11 +58,6 @@ import org.nmox.studio.web3.engine.InteractSession;
 import org.nmox.studio.web3.engine.JsonRpcClient;
 import org.nmox.studio.web3.engine.ErcStandards;
 import org.nmox.studio.web3.engine.ReceiptWaiter;
-import org.nmox.studio.web3.engine.WatchEndpoint;
-import org.nmox.studio.web3.engine.WatchFeed;
-import org.nmox.studio.web3.engine.WatchReconciler;
-import org.nmox.studio.web3.engine.WatchRows;
-import org.nmox.studio.web3.engine.WatchRunner;
 import org.nmox.studio.web3.io.RpcSecrets;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
 import org.nmox.studio.web3.model.AbiEntry;
@@ -133,8 +127,6 @@ import org.openide.windows.TopComponent;
     "Web3StudioTopComponent_compile=Compile",
     "Web3StudioTopComponent_rescan=Rescan",
     "Web3StudioTopComponent_treeA11y=Contract artifacts and networks",
-    "Web3StudioTopComponent_watchStart=START",
-    "Web3StudioTopComponent_watchStop=STOP",
     "Web3StudioTopComponent_runGasReport=Run gas report",
     "Web3StudioTopComponent_networkA11y=Network",
     "Web3StudioTopComponent_fromAccountA11y=From account",
@@ -210,34 +202,11 @@ import org.openide.windows.TopComponent;
         + "Rescan first, then select the deployment again.",
     "Web3StudioTopComponent_deploymentOnOtherNetwork=Note: this deployment was recorded on {0}"
         + " \u2014 calls go to {1}",
-    "Web3StudioTopComponent_watchTip=Watch the chain: new blocks plus decoded events of your "
-        + "deployed contracts, over a live subscription where the network offers one and "
-        + "otherwise by polling every 2 s",
-    "Web3StudioTopComponent_watchContractLabel= Contract: ",
-    "Web3StudioTopComponent_watchFilterTip=Whose events to fetch \u2014 blocks always show",
-    "Web3StudioTopComponent_inspectTx=Inspect tx\u2026",
-    "Web3StudioTopComponent_inspectTxTip=Decode a transaction by hash against your "
-        + "artifacts' ABIs \u2014 read-only",
-    "Web3StudioTopComponent_inspectTxA11y=Inspect a transaction by hash",
-    "Web3StudioTopComponent_history=History\u2026",
-    "Web3StudioTopComponent_historyTip=Fetch and decode past events for an address "
-        + "over a bounded block range \u2014 exportable as CSV",
-    "Web3StudioTopComponent_historyA11y=Query event history",
-    "Web3StudioTopComponent_watchTableA11y=Watched blocks and events",
-    "Web3StudioTopComponent_watchStopped=Watch stopped",
-    "Web3StudioTopComponent_watchingStatus=Watching {0} \u2014 polling every 2 s",
-    "Web3StudioTopComponent_watchStreamingStatus=Watching {0} \u2014 live subscription (WebSocket)",
-    "Web3StudioTopComponent_watchFallbackStatus=Watching {0} \u2014 live subscription unavailable, "
-        + "polling every 2 s",
-    "Web3StudioTopComponent_watchDroppedStatus=Live subscription dropped \u2014 polling every 2 s "
-        + "after block {0}",
-    "Web3StudioTopComponent_theChain=the chain",
     "Web3StudioTopComponent_chipChainBlock=chain {0} \u00b7 block {1}",
     "Web3StudioTopComponent_chipChainExpectedBlock=chain {0} (expected {1}) \u00b7 block {2}",
     "Web3StudioTopComponent_chipGas={0} \u00b7 gas {1}",
     "Web3StudioTopComponent_chipConnecting=connecting\u2026",
     "Web3StudioTopComponent_chipNoRpcUrl=no RPC URL stored for {0} \u2014 remove and re-add the network",
-    "Web3StudioTopComponent_allDeployedContracts=All deployed contracts",
     "Web3StudioTopComponent_sizeTableA11y=Contract sizes",
     "Web3StudioTopComponent_sizeTableTitle=Contract sizes \u2014 EIP-170 caps deployed bytecode at 24,576 bytes",
     "Web3StudioTopComponent_gasButtonTip=forge test --gas-report, parsed into the table",
@@ -335,7 +304,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** User-added networks (persisted); LOCAL_ANVIL rides in front of them. */
     private final List<Network> networks = new ArrayList<>();
     /** The address book, newest first — mirrors .nmoxweb3.json. */
-    private final List<DeploymentRecord> deployments = new ArrayList<>();
+    final List<DeploymentRecord> deployments = new ArrayList<>();
 
     /**
      * EDT-confined (3.4): deployments that have happened on a chain but are
@@ -363,24 +332,24 @@ public final class Web3StudioTopComponent extends TopComponent {
     }
     private List<ContractArtifact> artifacts = List.of();
     /** Read by the Watch poller thread. */
-    private volatile EventMatcher eventMatcher = EventMatcher.empty();
+    volatile EventMatcher eventMatcher = EventMatcher.empty();
     /** Read by the Watch poller thread. */
     volatile JsonRpcClient client;
-    /** Read by the Watch poller thread; recomputed on the EDT. */
-    private volatile List<String> watchAddresses = List.of();
     private List<String> accounts = List.of();
     boolean connected;
     /** Read by the Watch poller thread for the live chip text. */
-    private volatile long liveChainId;
+    volatile long liveChainId;
     /** Bumps on every network switch so stale connect results get dropped. */
     private int connectSeq;
     /** True while a send/deploy waits for its receipt; serializes writes. */
     private boolean running;
     InteractSession session;
+    /** The Watch tab. */
+    private final WatchPane watch = new WatchPane(this);
     /** The line over an attached token. */
     private final TokenStrip tokenStrip = new TokenStrip(this);
     /** Past events, and one transaction by its hash. */
-    private final ChainLookups lookups = new ChainLookups(this);
+    final ChainLookups lookups = new ChainLookups(this);
     /** Contracts imported by their ABI. */
     private final ImportedAbis imports = new ImportedAbis(this);
     /** Compile and the gas report. */
@@ -416,32 +385,6 @@ public final class Web3StudioTopComponent extends TopComponent {
     private final JPanel interactPanel = new JPanel(new BorderLayout());
     private final JComboBox<String> fromCombo = new JComboBox<>();
 
-    private final WatchFeed feed = new WatchFeed();
-    private final WatchModel watchModel = new WatchModel();
-    private final JButton watchButton = new JButton(Bundle.Web3StudioTopComponent_watchStart());
-    private final JComboBox<Object> watchFilterCombo = new JComboBox<>();
-    private boolean watchFilterRefreshing;
-
-    /**
-     * The Watch orchestration (ledger 113): subscribe-or-poll, the gap
-     * backfill, both lanes' dedup and the generation guard live in
-     * {@link WatchRunner}, off this paint thread. This pane keeps only
-     * what a pane owns — the button, the filter, the table and the
-     * status line.
-     */
-    private final WatchRunner watchRunner =
-            new WatchRunner(new WatchSource(), feed, new WatchUi());
-
-    /**
-     * The network the running Watch session was started for. Volatile:
-     * the pane writes it on the EDT at START, the watch lane reads it
-     * once to resolve the WebSocket endpoint.
-     */
-    private volatile Network watchNetwork;
-
-    /** That network's display name, for the session's own status lines. */
-    private volatile String watchNetworkName = "";
-
     private final SizeModel sizeModel = new SizeModel();
     final GasModel gasModel = new GasModel();
     private final DeploymentsModel deploymentsModel = new DeploymentsModel();
@@ -471,7 +414,6 @@ public final class Web3StudioTopComponent extends TopComponent {
         // default renderer html-disables it (accounts are hex today, but the
         // guard costs nothing and holds if the model ever carries a name)
         fromCombo.setRenderer(PlainTables.plain(new javax.swing.DefaultListCellRenderer()));
-        watchFilterCombo.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_watchFilterA11y());
         logArea.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_eventLogA11y());
         setName(Bundle.CTL_Web3StudioTopComponent());
         setToolTipText(Bundle.HINT_Web3StudioTopComponent());
@@ -480,7 +422,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         add(buildToolbar(), BorderLayout.NORTH);
 
         tabs.addTab(Bundle.Web3StudioTopComponent_tabInteract(), buildInteractTab());
-        tabs.addTab(Bundle.Web3StudioTopComponent_tabWatch(), buildWatchTab());
+        tabs.addTab(Bundle.Web3StudioTopComponent_tabWatch(), watch.buildWatchTab());
         tabs.addTab(Bundle.Web3StudioTopComponent_tabOversight(), buildOversightTab());
 
         logArea.setEditable(false);
@@ -1208,222 +1150,6 @@ public final class Web3StudioTopComponent extends TopComponent {
         return all;
     }
 
-    // ---- Watch ------------------------------------------------------------------
-
-    private JComponent buildWatchTab() {
-        JPanel panel = new JPanel(new BorderLayout());
-        JToolBar bar = new JToolBar();
-        bar.setFloatable(false);
-        watchButton.setForeground(ACCENT);
-        watchButton.setToolTipText(Bundle.Web3StudioTopComponent_watchTip());
-        watchButton.addActionListener(e -> toggleWatch());
-        bar.add(watchButton);
-        bar.addSeparator();
-        bar.add(new JLabel(Bundle.Web3StudioTopComponent_watchContractLabel()));
-        watchFilterCombo.setRenderer(new WatchFilterRenderer());
-        watchFilterCombo.setToolTipText(Bundle.Web3StudioTopComponent_watchFilterTip());
-        watchFilterCombo.addActionListener(e -> {
-            if (!watchFilterRefreshing) {
-                updateWatchAddresses();
-            }
-        });
-        bar.add(watchFilterCombo);
-        bar.addSeparator();
-        JButton inspectButton = new JButton(Bundle.Web3StudioTopComponent_inspectTx());
-        inspectButton.setToolTipText(Bundle.Web3StudioTopComponent_inspectTxTip());
-        inspectButton.getAccessibleContext().setAccessibleName(
-                Bundle.Web3StudioTopComponent_inspectTxA11y());
-        inspectButton.addActionListener(e -> lookups.inspectTransaction());
-        bar.add(inspectButton);
-        JButton historyButton = new JButton(Bundle.Web3StudioTopComponent_history());
-        historyButton.setToolTipText(Bundle.Web3StudioTopComponent_historyTip());
-        historyButton.getAccessibleContext().setAccessibleName(
-                Bundle.Web3StudioTopComponent_historyA11y());
-        historyButton.addActionListener(e -> lookups.eventHistory());
-        bar.add(historyButton);
-        panel.add(bar, BorderLayout.NORTH);
-
-        JTable table = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable(watchModel));
-        table.setFont(MONO);
-        table.getAccessibleContext().setAccessibleName(Bundle.Web3StudioTopComponent_watchTableA11y());
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
-        table.getColumnModel().getColumn(0).setPreferredWidth(70);
-        table.getColumnModel().getColumn(1).setPreferredWidth(120);
-        table.getColumnModel().getColumn(2).setPreferredWidth(520);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
-        refreshWatchFilter();
-        return panel;
-    }
-
-    private void toggleWatch() {
-        if (watchRunner.running()) {
-            watchRunner.stop();
-            watchButton.setText(Bundle.Web3StudioTopComponent_watchStart());
-            status(Bundle.Web3StudioTopComponent_watchStopped(), Color.GRAY);
-            return;
-        }
-        if (client == null || !connected) {
-            status(NOT_CONNECTED, FAIL_RED);
-            return;
-        }
-        Network network = selectedNetwork();
-        watchNetwork = network;
-        watchNetworkName = network == null
-                ? Bundle.Web3StudioTopComponent_theChain() : network.name();
-        updateWatchAddresses();
-        watchRunner.start(); // clears the feed under its own monitor
-        watchModel.refresh();
-        watchButton.setText(Bundle.Web3StudioTopComponent_watchStop());
-    }
-
-    private void stopWatch() {
-        watchRunner.stop();
-        watchButton.setText(Bundle.Web3StudioTopComponent_watchStart());
-    }
-
-    /**
-     * The live state one Watch session reads off the EDT: the connected
-     * client, its WebSocket endpoint (resolving it reads the keyring, so
-     * it happens on the watch lane), and the filter the pane recomputes
-     * on the EDT into volatile fields.
-     */
-    private final class WatchSource implements WatchRunner.Source {
-
-        @Override
-        public JsonRpcClient client() {
-            return client;
-        }
-
-        @Override
-        public String wsUrl() {
-            Network network = watchNetwork;
-            return network == null ? null
-                    : WatchEndpoint.wsUrl(network.wsUrl(), urlFor(network));
-        }
-
-        @Override
-        public List<String> addresses() {
-            return watchAddresses;
-        }
-
-        @Override
-        public EventMatcher matcher() {
-            return eventMatcher;
-        }
-    }
-
-    /**
-     * The pane's side of a Watch session. Every callback arrives off the
-     * EDT and hops here; the session it carries is re-asked AFTER the hop,
-     * because that is exactly where a STOP or a network switch can make
-     * the result belong to nobody.
-     *
-     * <p>{@link #rowsChanged} coalesces: a burst of streamed logs queues
-     * one repaint, not one per log. The flag is cleared on the EDT before
-     * the refresh, so a log landing during the repaint queues the next one.
-     */
-    private final class WatchUi implements WatchRunner.Ui {
-
-        private final java.util.concurrent.atomic.AtomicBoolean refreshQueued =
-                new java.util.concurrent.atomic.AtomicBoolean();
-
-        @Override
-        public void status(WatchReconciler session, WatchRunner.Phase phase, long lastBlock) {
-            String name = watchNetworkName;
-            SwingUtilities.invokeLater(() -> {
-                if (session.current()) {
-                    Web3StudioTopComponent.this.status(text(phase, name, lastBlock), Color.GRAY);
-                }
-            });
-        }
-
-        @Override
-        public void rowsChanged(WatchReconciler session) {
-            if (refreshQueued.compareAndSet(false, true)) {
-                SwingUtilities.invokeLater(() -> {
-                    refreshQueued.set(false);
-                    if (session.current()) {
-                        watchModel.refresh();
-                    }
-                });
-            }
-        }
-
-        @Override
-        public void advanced(WatchReconciler session, long block) {
-            SwingUtilities.invokeLater(() -> {
-                if (!session.current()) {
-                    return; // a result belongs to the session that produced it
-                }
-                watchModel.refresh();
-                chip(Bundle.Web3StudioTopComponent_chipChainBlock(String.valueOf(liveChainId),
-                        String.valueOf(block)), OK_GREEN);
-            });
-        }
-
-        @Override
-        public void failed(WatchReconciler session) {
-            SwingUtilities.invokeLater(() -> {
-                if (session.current()) {
-                    chip(NOT_CONNECTED, Color.GRAY);
-                }
-            });
-        }
-
-        private String text(WatchRunner.Phase phase, String name, long lastBlock) {
-            return switch (phase) {
-                case POLLING -> Bundle.Web3StudioTopComponent_watchingStatus(name);
-                case STREAMING -> Bundle.Web3StudioTopComponent_watchStreamingStatus(name);
-                case FALLBACK -> Bundle.Web3StudioTopComponent_watchFallbackStatus(name);
-                case DROPPED -> Bundle.Web3StudioTopComponent_watchDroppedStatus(
-                        String.valueOf(lastBlock));
-            };
-        }
-    }
-
-    /** Recomputes (on the EDT) which addresses the poller fetches logs for. */
-    private void updateWatchAddresses() {
-        Network network = selectedNetwork();
-        String networkName = network == null ? "" : network.name();
-        Object filter = watchFilterCombo.getSelectedItem();
-        Set<String> addresses = new LinkedHashSet<>();
-        for (DeploymentRecord record : deployments) {
-            if (!record.networkName().equals(networkName)) {
-                continue;
-            }
-            if (filter instanceof DeploymentRecord wanted
-                    && !wanted.address().equals(record.address())) {
-                continue;
-            }
-            addresses.add(record.address());
-        }
-        List<String> fresh = List.copyOf(addresses);
-        boolean changed = !fresh.equals(watchAddresses);
-        watchAddresses = fresh;
-        if (changed) {
-            watchRunner.addressesChanged(fresh); // a live logs subscription follows the filter
-        }
-    }
-
-    private void refreshWatchFilter() {
-        watchFilterRefreshing = true;
-        try {
-            Object selected = watchFilterCombo.getSelectedItem();
-            watchFilterCombo.removeAllItems();
-            watchFilterCombo.addItem(Bundle.Web3StudioTopComponent_allDeployedContracts());
-            for (DeploymentRecord record : deployments) {
-                watchFilterCombo.addItem(record);
-            }
-            watchFilterCombo.setSelectedItem(
-                    selected instanceof DeploymentRecord ? selected
-                            : Bundle.Web3StudioTopComponent_allDeployedContracts());
-            watchFilterCombo.setMaximumSize(watchFilterCombo.getPreferredSize());
-        } finally {
-            watchFilterRefreshing = false;
-        }
-        updateWatchAddresses();
-    }
-
     // ---- Oversight ---------------------------------------------------------------
 
     private JComponent buildOversightTab() {
@@ -1630,7 +1356,7 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     // ---- networks + connection chip ------------------------------------------
 
-    private Network selectedNetwork() {
+    Network selectedNetwork() {
         return (Network) networkCombo.getSelectedItem();
     }
 
@@ -1723,12 +1449,12 @@ public final class Web3StudioTopComponent extends TopComponent {
         if (network == null) {
             return;
         }
-        stopWatch();
+        watch.stopWatch();
         int seq = ++connectSeq;
         client = null;
         connected = false;
         accounts = List.of();
-        updateWatchAddresses();
+        watch.updateWatchAddresses();
         chip(Bundle.Web3StudioTopComponent_chipConnecting(), Color.GRAY);
         RP.post(() -> {
             String url = urlFor(network);
@@ -1785,7 +1511,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         }
         refreshFromCombo();
         refreshSessionAccounts();
-        updateWatchAddresses();
+        watch.updateWatchAddresses();
         // the fee strip (v2.47.0): one extra read, appended when it
         // lands — a node without eth_gasPrice just keeps the plain chip
         RP.post(() -> {
@@ -1829,7 +1555,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         }
     }
 
-    private void chip(String text, Color color) {
+    void chip(String text, Color color) {
         chipLabel.setForeground(color);
         chipLabel.setText(PlainText.plain(text));
     }
@@ -1839,7 +1565,7 @@ public final class Web3StudioTopComponent extends TopComponent {
      * plain from the record, or from the OS keyring for secret ones.
      * Null when a secret network has nothing stored.
      */
-    private static String urlFor(Network network) {
+    static String urlFor(Network network) {
         if (!network.secretUrl()) {
             return network.plainUrl();
         }
@@ -1985,7 +1711,7 @@ public final class Web3StudioTopComponent extends TopComponent {
             org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
         boundDir = dir;
         Network previous = selectedNetwork();
-        stopWatch();
+        watch.stopWatch();
         session = null;
         networks.clear();
         deployments.clear();
@@ -2039,7 +1765,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         rebuildNetworksBranch();
         rebuildDeploymentsBranch();
         deploymentsModel.refresh();
-        refreshWatchFilter();
+        watch.refreshWatchFilter();
         rebuildInteract();
         publishSearch();
         // keep the user's network if the reloaded list still has it —
@@ -2085,8 +1811,8 @@ public final class Web3StudioTopComponent extends TopComponent {
         saveWorkspace();
         rebuildDeploymentsBranch();
         deploymentsModel.refresh();
-        refreshWatchFilter();
-        updateWatchAddresses();
+        watch.refreshWatchFilter();
+        watch.updateWatchAddresses();
         publishSearch();
         if (workspaceReadOnly) {
             sayDeploymentUnsaved(record);
@@ -2346,7 +2072,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         // moment it is made) — drain it before the studio is torn down
         // (bounded; see SaveLane.flush)
         SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
-        stopWatch();
+        watch.stopWatch();
         stopPulse();
         if (chainAutoConnect != null) {
             chainAutoConnect.detach();
@@ -2415,7 +2141,7 @@ public final class Web3StudioTopComponent extends TopComponent {
             chip(NOT_CONNECTED, Color.GRAY);
             refreshFromCombo();
             refreshSessionAccounts();
-            updateWatchAddresses();
+            watch.updateWatchAddresses();
         }
     }
 
@@ -2623,65 +2349,6 @@ public final class Web3StudioTopComponent extends TopComponent {
                         + ")</font>‬</html>");
             }
             return this;
-        }
-    }
-
-    /** Watch filter entries: "All deployed contracts" or one deployment. */
-    private static final class WatchFilterRenderer extends DefaultListCellRenderer {
-
-        @Override
-        public Component getListCellRendererComponent(JList<?> list, Object value,
-                int index, boolean isSelected, boolean cellHasFocus) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            if (value instanceof DeploymentRecord record) {
-                // the contract name is external (a cloned workspace's ABI); a
-                // list renderer paints <html>-led text as markup, so guard it
-                setText(PlainText.plain(record.contractName() + " @ "
-                        + DisplayValues.shortAddress(record.address())));
-            }
-            return this;
-        }
-    }
-
-    // ---- table models (dumb holders; the wording lives in tested pure classes) ----
-
-    /** The Watch table: a snapshot of the feed, refreshed on the EDT. */
-    private final class WatchModel extends AbstractTableModel {
-
-        private List<WatchRows.Cells> cells = List.of();
-
-        void refresh() {
-            List<WatchRows.Cells> fresh = new ArrayList<>();
-            for (WatchFeed.Row row : feed.rows()) {
-                fresh.add(WatchRows.cells(row));
-            }
-            cells = fresh;
-            fireTableDataChanged();
-        }
-
-        @Override
-        public int getRowCount() {
-            return cells.size();
-        }
-
-        @Override
-        public int getColumnCount() {
-            return WatchRows.columns().size();
-        }
-
-        @Override
-        public String getColumnName(int column) {
-            return WatchRows.columns().get(column);
-        }
-
-        @Override
-        public Object getValueAt(int rowIndex, int columnIndex) {
-            WatchRows.Cells row = cells.get(rowIndex);
-            return switch (columnIndex) {
-                case 0 -> row.block();
-                case 1 -> row.what();
-                default -> row.details();
-            };
         }
     }
 
