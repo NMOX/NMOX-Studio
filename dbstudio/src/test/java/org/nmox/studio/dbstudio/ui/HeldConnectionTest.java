@@ -211,9 +211,7 @@ class HeldConnectionTest {
     @Test
     @DisplayName("every dialog that confirms a connection holds it until its save lands")
     void everyConfirmHolds() throws Exception {
-        String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String src = WindowSource.read();
         int dialogs = src.split("showConnectionDialog\\(\\(\\) ->", -1).length - 1;
         int holds = src.split("\n        holdUntilSaved\\(", -1).length - 1;
         assertThat(dialogs).as("add, edit, from .env, from Docker").isEqualTo(4);

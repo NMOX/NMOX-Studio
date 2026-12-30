@@ -1,8 +1,5 @@
 package org.nmox.studio.dbstudio.ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,9 +22,7 @@ class ConsoleBarLayoutGateTest {
     @Test
     @DisplayName("the console toolbar wraps instead of clipping")
     void consoleBarUsesWrapLayout() throws Exception {
-        String src = Files.readString(Path.of("src", "main", "java", "org",
-                "nmox", "studio", "dbstudio", "ui", "DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String src = WindowSource.read();
         int m = src.indexOf("private JPanel buildConsolePanel()");
         assertThat(m).as("the console panel builder exists").isPositive();
         String body = src.substring(m, src.indexOf("panel.add(bar", m));

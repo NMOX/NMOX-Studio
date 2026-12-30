@@ -147,8 +147,7 @@ class TeamDbWindowTest {
     @Test
     @DisplayName("every SQLite open resolves against the project and the dialog stores relative")
     void sqlitePathsAreWired() throws Exception {
-        String window = Files.readString(Path.of("src/main/java/org/nmox/studio/dbstudio/ui/"
-                + "DbStudioTopComponent.java"), StandardCharsets.UTF_8).replaceAll("\\s+", " ");
+        String window = WindowSource.read().replaceAll("\\s+", " ");
         String dialog = Files.readString(Path.of("src/main/java/org/nmox/studio/dbstudio/ui/"
                 + "ConnectionDialog.java"), StandardCharsets.UTF_8).replaceAll("\\s+", " ");
         int created = window.split("DbBackend\\.create\\(", -1).length - 1;

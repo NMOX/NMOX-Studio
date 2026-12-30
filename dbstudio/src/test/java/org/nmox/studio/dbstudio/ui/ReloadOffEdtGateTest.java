@@ -1,7 +1,6 @@
 package org.nmox.studio.dbstudio.ui;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,8 +27,7 @@ class ReloadOffEdtGateTest {
     @Test
     @DisplayName("reloadWorkspace: flush + read + stamp all sit inside RP.post, apply is seq-guarded")
     void reloadReadsOffEdt() throws Exception {
-        String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"));
+        String src = WindowSource.read();
         String body = method(src, "private void reloadWorkspace()");
         int post = body.indexOf("RP.post(");
         int flush = body.indexOf("SAVES.flush(");
@@ -46,8 +44,7 @@ class ReloadOffEdtGateTest {
     @Test
     @DisplayName("offerEnvConnection: the .env stat + read ride RP; the guard stays on the EDT")
     void envOfferReadsOffEdt() throws Exception {
-        String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"));
+        String src = WindowSource.read();
         String body = method(src, "private void offerEnvConnection()");
         int guard = body.indexOf("envOfferedProjects.add(");
         int post = body.indexOf("RP.post(");

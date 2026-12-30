@@ -70,8 +70,7 @@ class NotificationDetailIsPlainTest {
             assertThat(shown.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey)).isNull();
             assertThat(shown.getText()).isEqualTo("<html><b>FATAL</b>");
         });
-        String source = Files.readString(Path.of("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String source = WindowSource.read();
         assertThat(source).as("what balloonText makes").contains("new BalloonText(detail == null ? \"\" : detail)");
     }
 

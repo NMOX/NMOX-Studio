@@ -1,8 +1,5 @@
 package org.nmox.studio.dbstudio.ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,9 +26,7 @@ class DbStudioLifecycleGateTest {
     @Test
     @DisplayName("the constructor never loads the workspace; componentOpened loads exactly once")
     void constructorDefersInitialLoadToOpen() throws Exception {
-        String source = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String source = WindowSource.read();
 
         assertThat(method(source, "public DbStudioTopComponent()"))
                 .as("winsys deserialization constructs the tab — no workspace read there")
