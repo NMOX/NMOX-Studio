@@ -29,7 +29,8 @@ public final class WindowSource {
             "SecretEdits",
             "ImportExport",
             "QuestionPane",
-            "SendPath");
+            "SendPath",
+            "CollectionRunner");
 
     private WindowSource() {
     }

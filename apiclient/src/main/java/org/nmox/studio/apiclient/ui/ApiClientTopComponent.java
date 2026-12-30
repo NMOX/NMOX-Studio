@@ -89,24 +89,11 @@ import org.openide.windows.TopComponent;
     // chrome (shift-2970): every user-visible English string of this window
     "ApiClientTopComponent_send=Send",
     "ApiClientTopComponent_runCollection=Run Collection",
-    "ApiClientTopComponent_runTab=Run",
-    "# {0} - which request, counted from 1",
-    "# {1} - how many the collection has",
-    "# {2} - the request's name",
-    "ApiClientTopComponent_runAt=Sending {0,number,0} of {1,number,0}: {2}",
-    "# {0} - the collection's name",
-    "ApiClientTopComponent_runEmpty=The collection \"{0}\" has no requests to run.",
-    "ApiClientTopComponent_runBusy=A request is still being sent. Wait for it, or press Cancel, and run the collection then.",
-    "# {0} - the collection's name",
-    "# {1} - how many passed",
-    "# {2} - how many the collection has",
-    "ApiClientTopComponent_runDone={0}: {1,number,0} of {2,number,0} passed",
     "# {0} - the collection's name",
     "# {1} - how many were sent",
     "# {2} - how many the collection has",
     "# {3} - how many passed",
     "ApiClientTopComponent_runStopped={0}: stopped after {1,number,0} of {2,number,0}, {3,number,0} passed",
-    "ApiClientTopComponent_runSelectFirst=Select a collection first, or one of its requests.",
     "# {0} - the request's name",
     "ApiClientTopComponent_runRequestGone=The request \"{0}\" is no longer in the workspace.",
     "# {0} - the request's name",
@@ -115,8 +102,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_runAsks=The run is at \"{0}\", request {1,number,0} of {2,number,0}.",
     "# {0} - the request's name",
     "ApiClientTopComponent_sendLeft=The answer to \"{0}\" came after you left its project, and is not shown.",
-    "# {0} - the collection's name",
-    "ApiClientTopComponent_runDropped=The run of \"{0}\" was stopped, because the workspace was loaded again.",
     "ApiClientTopComponent_cancel=Cancel",
     "ApiClientTopComponent_explain=Explain…",
     "ApiClientTopComponent_treeA11y=Collections and requests",
@@ -346,15 +331,13 @@ public final class ApiClientTopComponent extends TopComponent {
     /** EDT-confined: the in-flight send, so Cancel can reach it. */
     RequestProcessor.Task inFlight;
     /** EDT-confined: the collection being run, or null. */
-    private org.nmox.studio.apiclient.api.CollectionRun run;
-    /** EDT. The name of the request a run is sending, for a question it asks. */
-    private String asking = "";
+    org.nmox.studio.apiclient.api.CollectionRun run;
     /** EDT. A single send is out, or its answer is still on its way to the window. */
-    private boolean sending;
+    boolean sending;
     /** EDT. What is on its way, or was last, is a sign-in in the browser. */
     boolean signsInNow;
-    private final RunPanel runPanel = new RunPanel(OK_GREEN, FAIL_RED, this::showInTree);
-    private final JTabbedPane responseTabs = new JTabbedPane();
+    final RunPanel runPanel = new RunPanel(OK_GREEN, FAIL_RED, this::showInTree);
+    final JTabbedPane responseTabs = new JTabbedPane();
     /**
      * Workspace writes ride their own single-throughput lane, NOT
      * {@link #RP} — RP's throughput 2 could interleave two writes
@@ -363,7 +346,7 @@ public final class ApiClientTopComponent extends TopComponent {
     static final org.nmox.studio.core.util.SaveLane SAVES =
             new org.nmox.studio.core.util.SaveLane("API Studio workspace saves");
 
-    private static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
+    static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
     static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
     private static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
 
@@ -373,6 +356,8 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** Runs a collection, one request after the other. */
+    private final CollectionRunner runner = new CollectionRunner(this);
     /** Secret variables on their way to the keychain and the file. */
     final SecretEdits secretEdits = new SecretEdits(this);
     /** Files and commands from other tools, in and out. */
@@ -436,7 +421,7 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The storm-law core deciding which re-aims load and which loads bind. */
     private final org.nmox.studio.apiclient.api.ProjectRebind rebind;
 
-    private final JTree tree = new JTree();
+    final JTree tree = new JTree();
     private final JComboBox<String> envCombo = new JComboBox<>();
     private final JComboBox<String> methodCombo =
             new JComboBox<>(new String[]{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"});
@@ -444,7 +429,7 @@ public final class ApiClientTopComponent extends TopComponent {
     // runs left to right in every language (v2.151.0, the first Hebrew walk)
     private final JTextField urlField = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextField());
     private final JTextField nameField = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField());
-    private final JButton sendButton = new JButton(Bundle.ApiClientTopComponent_send());
+    final JButton sendButton = new JButton(Bundle.ApiClientTopComponent_send());
     // send history (v1.197.0)
     private final javax.swing.DefaultListModel<org.nmox.studio.apiclient.model.SendHistory.Entry>
             historyModel = new javax.swing.DefaultListModel<>();
@@ -794,7 +779,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * live tab (v1.172.0).
      */
     void clearResponse() {
-        dropRun();
+        runner.dropRun();
         lastResponse = null;
         lastDisclosable = null;
         lastMethod = null;
@@ -1190,7 +1175,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** EDT. Records the SENT request (not whatever is selected now). */
-    private void recordHistory(Request sent, int status, long durationMs) {
+    void recordHistory(Request sent, int status, long durationMs) {
         org.nmox.studio.apiclient.model.SendHistory.record(workspace.history,
                 org.nmox.studio.apiclient.model.SendHistory.of(
                         System.currentTimeMillis(), sent, status, durationMs));
@@ -1513,29 +1498,23 @@ public final class ApiClientTopComponent extends TopComponent {
         send();
     }
 
-    /**
-     * EDT. Runs the collection the selection is in, and with no selection
-     * none: "the first one" is a fine place to add a request to and no
-     * answer to "send everything". A right-click on empty space and every
-     * Delete leave nothing selected, and a review saw a DELETE sent from a
-     * collection the person was not in.
-     */
-    private void runSelected() {
-        Collection c = tree.isSelectionEmpty() ? null : selectedCollection();
-        if (c == null) {
-            org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.ApiClientTopComponent_runSelectFirst());
-        } else {
-            runCollection(c);
-        }
-    }
-
     /** EDT. What is on the screen is what goes: a cell still being typed in counts as typed. */
-    private void commitEdits() {
+    void commitEdits() {
         for (JTable t : List.of(paramsTable, headersTable, testsTable, keepTable, formPanel.table)) {
             if (t.isEditing()) {
                 t.getCellEditor().stopCellEditing();
             }
         }
+    }
+
+    /** EDT. Runs the collection the selection is in. */
+    private void runSelected() {
+        runner.runSelected();
+    }
+
+    /** EDT. Runs this collection. */
+    void runCollection(Collection collection) {
+        runner.runCollection(collection);
     }
 
     private void send() {
@@ -1551,7 +1530,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 sending = false;
                 sendButton.setText(Bundle.ApiClientTopComponent_send());
                 verdict(Bundle.ApiClientTopComponent_cancelled(), Color.GRAY);
-                endRun();
+                runner.endRun();
             }
             return;
         }
@@ -1625,136 +1604,6 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /**
-     * EDT. Sends every request of a collection, one after the other, each
-     * through {@link SendPath#dispatch}: whatever would stop or ask about a single
-     * send does so here too.
-     */
-    void runCollection(Collection collection) {
-        if (collection == null) {
-            return;
-        }
-        // `sending` and not the task: a finished task's answer may still be on its way here
-        if (run != null || sending) {
-            org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.ApiClientTopComponent_runBusy());
-            return;
-        }
-        if (collection.requests.isEmpty()) {
-            verdict(Bundle.ApiClientTopComponent_runEmpty(collection.name), Color.GRAY);
-            return;
-        }
-        commitEdits();
-        run = new org.nmox.studio.apiclient.api.CollectionRun(workspace, collection);
-        runPanel.show(List.of());
-        if (responseTabs.indexOfComponent(runPanel) < 0) {
-            responseTabs.addTab(Bundle.ApiClientTopComponent_runTab(), runPanel);
-        }
-        responseTabs.setSelectedComponent(runPanel);
-        sendButton.setText(Bundle.ApiClientTopComponent_cancel());
-        runNext();
-    }
-
-    private void runNext() {
-        org.nmox.studio.apiclient.api.CollectionRun mine = run;
-        Request live = mine.next();
-        runPanel.show(mine.rows());
-        if (live == null) {
-            endRun();
-            return;
-        }
-        verdict(Bundle.ApiClientTopComponent_runAt(mine.rows().size() + 1, mine.total(), live.name), Color.GRAY);
-        asking = live.name;
-        File from = boundDir();
-        sendPath.send(live, mine.environment(), new Landing() {
-            @Override
-            public void refused(String why, boolean byThePerson) {
-                goOn(() -> {
-                    mine.refused(live, why);
-                    if (byThePerson) {
-                        // the next request would very likely ask the same: no means no more
-                        mine.stop();
-                    }
-                });
-            }
-
-            @Override
-            public void waiting(String what) {
-                if (run == mine) {
-                    verdict(what, Color.GRAY);
-                }
-            }
-
-            @Override
-            public void answered(Answer a) {
-                remember(a.sent(), a.response().reached() ? a.response().status() : 0, a.response().millis());
-                goOn(() -> mine.answered(live, a.response(), a.results(), a.notFollowed()));
-            }
-
-            @Override
-            public void broke(Request sent, String message) {
-                remember(sent, 0, 0);
-                goOn(() -> mine.answered(live, ApiResponse.failure(0, message), List.of(), null));
-            }
-
-            /** What went out is in this project's history, whether or not the run is still there to hear of it. */
-            private void remember(Request sent, int status, long millis) {
-                if (java.util.Objects.equals(from, boundDir())) {
-                    recordHistory(sent, status, millis);
-                }
-            }
-
-            private void goOn(Runnable told) {
-                if (run == mine) { // else the window has moved on to another workspace
-                    told.run();
-                    runNext();
-                }
-            }
-        });
-    }
-
-    /** EDT. The run is over: says how it went. Its rows stay until the next one. */
-    private void endRun() {
-        org.nmox.studio.apiclient.api.CollectionRun over = run;
-        if (over == null) {
-            return;
-        }
-        run = null;
-        runPanel.show(over.rows());
-        sendButton.setText(Bundle.ApiClientTopComponent_send());
-        verdict(over.cutShort()
-                ? Bundle.ApiClientTopComponent_runStopped(over.name(), over.sent(), over.total(), over.passed())
-                : Bundle.ApiClientTopComponent_runDone(over.name(), over.passed(), over.total()),
-                over.passed() == over.total() ? OK_GREEN : FAIL_RED);
-    }
-
-    /** EDT. Results belong to the workspace they were made in; a run under way ends with it. */
-    private void dropRun() {
-        responseTabs.remove(runPanel);
-        runPanel.show(List.of());
-        if (run == null) {
-            return;
-        }
-        String name = run.name();
-        abandonRun();
-        sendButton.setText(Bundle.ApiClientTopComponent_send());
-        org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                org.nmox.studio.core.util.PlainStatus.text(Bundle.ApiClientTopComponent_runDropped(name)));
-    }
-
-    /**
-     * EDT. Nothing more of the run is sent, and what is out lands nowhere.
-     * The task is let go of as well: a worker that a keychain prompt holds
-     * does not hear the cancel, and the next Send must be a send.
-     */
-    private void abandonRun() {
-        run.stop();
-        run = null;
-        if (inFlight != null) {
-            inFlight.cancel();
-            inFlight = null;
-        }
-    }
-
-    /**
      * EDT. The window that asked is closed, or shows another project: nobody
      * is waiting for this sign-in here, so its answer is not listened for
      * any more and no code is sent.
@@ -1797,7 +1646,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     private String ofTheRun(String text) {
-        return run == null ? text : Bundle.ApiClientTopComponent_runAsks(asking, run.rows().size() + 1, run.total())
+        return run == null ? text : Bundle.ApiClientTopComponent_runAsks(runner.asking, run.rows().size() + 1, run.total())
                 + "\n\n" + text;
     }
 
@@ -1847,7 +1696,7 @@ public final class ApiClientTopComponent extends TopComponent {
     };
 
     /** The one way a request leaves. */
-    private final SendPath sendPath = new SendPath(this, questions);
+    final SendPath sendPath = new SendPath(this, questions);
 
     private String environmentName(String id) {
         return workspace.environments.stream().filter(e -> e.id.equals(id)).map(e -> e.name).findFirst().orElse(null);
@@ -3477,7 +3326,7 @@ public final class ApiClientTopComponent extends TopComponent {
         if (run != null) {
             // Cancel goes with the tab, so nothing may go on being sent
             org.nmox.studio.apiclient.api.CollectionRun over = run;
-            abandonRun();
+            runner.abandonRun();
             runPanel.show(over.rows());
             sendButton.setText(Bundle.ApiClientTopComponent_send());
             String stopped = Bundle.ApiClientTopComponent_runStopped(over.name(), over.sent(), over.total(), over.passed());
