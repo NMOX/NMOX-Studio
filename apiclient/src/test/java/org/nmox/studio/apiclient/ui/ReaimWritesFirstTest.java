@@ -145,6 +145,7 @@ class ReaimWritesFirstTest {
             }
             window.applyVariableEdits(env, VariableEdits.plan(env, rows));
         });
+        fx.await("the edit's write is on the lane and the bind may go on", () -> window.secretHold == 0);
         slowestTurn(); // whoever only waits for a while has given up by now, and bound
         goOn[0].countDown();
         fx.settle(window);
