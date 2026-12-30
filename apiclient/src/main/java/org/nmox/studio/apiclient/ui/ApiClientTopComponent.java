@@ -1857,6 +1857,9 @@ public final class ApiClientTopComponent extends TopComponent {
                 if (!rebind.shouldApply(aimed, projectDir())) {
                     return; // re-aimed again while reading — the newer aim wins
                 }
+                // a write for the project being left is checked against ITS
+                // file's stamp, which the next line replaces: it goes first
+                SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
                 applyWorkspace(loaded, aimed);
                 restartFilePulse();
                 offers.pokeServingBridge();
