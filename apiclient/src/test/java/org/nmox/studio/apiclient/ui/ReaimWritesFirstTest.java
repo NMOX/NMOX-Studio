@@ -4,6 +4,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
@@ -59,6 +61,30 @@ class ReaimWritesFirstTest {
         fx.close();
     }
 
+    /** Keeps the save lane busy, as a token's write behind a keychain prompt does, until the test lets it go. */
+    private static CountDownLatch laneHeld() throws Exception {
+        CountDownLatch goOn = new CountDownLatch(1);
+        ((SaveLane) field(null, "SAVES")).save(() -> {
+            try {
+                goOn.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        return goOn;
+    }
+
+    /** The longest the event thread took to answer, in milliseconds, over several turns. */
+    private static long slowestTurn() throws Exception {
+        long worst = 0;
+        for (int i = 0; i < 20; i++) {
+            long t = System.nanoTime();
+            SwingUtilities.invokeAndWait(() -> { });
+            worst = Math.max(worst, (System.nanoTime() - t) / 1_000_000);
+        }
+        return worst;
+    }
+
     private void waitUntilTheirs() throws Exception {
         fx.await("the other project is shown", () -> workspace(window).environments.stream().anyMatch(e -> e.name.equals("Theirs")));
         fx.settle(window);
@@ -85,10 +111,9 @@ class ReaimWritesFirstTest {
     }
 
     @Test
-    @DisplayName("the save lane held for 2 s (a keychain prompt behind a token) does not hold the event thread at a re-aim with nothing to save")
+    @DisplayName("a held save lane (a keychain prompt behind a token) does not hold the event thread at a re-aim with nothing to save")
     void cleanReaimDoesNotFreeze() throws Exception {
-        ((SaveLane) field(null, "SAVES")).save(() -> sleep(2000));
-        long[] worst = new long[1];
+        CountDownLatch goOn = laneHeld();
         SwingUtilities.invokeAndWait(() -> {
             try {
                 call(window, "onProjectReaimed");
@@ -97,13 +122,10 @@ class ReaimWritesFirstTest {
             }
         });
         SecretWindowFixture.awaitReaders();
-        for (int i = 0; i < 20; i++) {
-            long t = System.nanoTime();
-            SwingUtilities.invokeAndWait(() -> { });
-            worst[0] = Math.max(worst[0], (System.nanoTime() - t) / 1_000_000);
-        }
+        long worst = slowestTurn();
+        goOn.countDown();
         waitUntilTheirs();
-        assertThat(worst[0]).isLessThan(1000);
+        assertThat(worst).isLessThan(1000);
     }
 
     @Test
@@ -112,27 +134,22 @@ class ReaimWritesFirstTest {
         Environment env = workspace(window).active();
         List<VariableEdits.Row> rows = VariableEdits.rows(env);
         rows.stream().filter(r -> "api_key".equals(r.name)).findFirst().orElseThrow().name = "service_key";
+        CountDownLatch[] goOn = new CountDownLatch[1];
         SwingUtilities.invokeAndWait(() -> {
             try {
                 call(window, "onProjectReaimed");
                 SecretWindowFixture.awaitReaders();
-                ((SaveLane) field(null, "SAVES")).save(() -> sleep(6000));
+                goOn[0] = laneHeld();
             } catch (Exception ex) {
                 throw new IllegalStateException(ex);
             }
             window.applyVariableEdits(env, VariableEdits.plan(env, rows));
         });
+        slowestTurn(); // whoever only waits for a while has given up by now, and bound
+        goOn[0].countDown();
         fx.settle(window);
         waitUntilTheirs();
         assertThat(Files.readString(file(dir))).contains("\"service_key\"");
         assertThat(fx.noticed).isEmpty();
-    }
-
-    private static void sleep(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 }
