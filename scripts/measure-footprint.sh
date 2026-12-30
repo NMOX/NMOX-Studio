@@ -91,7 +91,7 @@ for n in $(seq 1 "$STARTS"); do
     clock=$(sed -n 's/^@\([0-9]*\) - Window system shown.*/\1/p' "$LOG" | head -1)
     [ -n "$clock" ] || { echo "measure-footprint: the platform's clock is not in its log" >&2; exit 1; }
     sleep "$REST"
-    pid=$(java_pid)
+    pid=$(java_pid || true)
     [ -n "$pid" ] || { echo "measure-footprint: the app was gone $REST s after its window, start $n" >&2; exit 1; }
     rest=$(memory_mb "$pid")
     [ "${rest:-0}" -gt 50 ] || { echo "measure-footprint: '$rest' MB is not the app's memory" >&2; exit 1; }

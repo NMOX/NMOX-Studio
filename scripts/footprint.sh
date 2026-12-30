@@ -21,7 +21,9 @@ keep)
     [ $# -gt 0 ] || { echo "footprint: no line to keep" >&2; exit 2; }
     [ -e "$FILE" ] || : > "$FILE"
     for f in "$FILE" "$@"; do
-        jq -es "all($WHOLE)" "$f" >/dev/null 2>&1 || [ ! -s "$f" -a "$f" = "$FILE" ] \
+        [ "$f" = "$FILE" ] && [ ! -s "$f" ] && continue
+        # an empty file is a machine that measured nothing, not a line
+        jq -es "length > 0 and all($WHOLE)" "$f" >/dev/null 2>&1 \
             || { echo "footprint: $f is not a file of footprint lines; nothing was changed" >&2; exit 1; }
     done
     NEW=$(mktemp "$FILE.XXXXXX")

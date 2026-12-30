@@ -722,7 +722,15 @@ systems after each release and append the row to a file on the existing
 `metrics` branch. The docs quote that file's latest row and say which
 system. No gate yet: a trend first, a ceiling when there are ten rows.
 
-**Proof.** The two documents agree and cite the same row.
+**As built.** `scripts/measure-footprint.sh` measures,
+`scripts/footprint.sh` keeps and prints. The window's time is given twice:
+from the start of the launcher, which is what a person waits, and by the
+platform's own clock, which starts later. The old 1.4 to 2.7 seconds were
+the second kind, the old 6 the first. A run on an `installed/**` branch
+measures and keeps nothing.
+
+**Proof.** The two documents agree and cite the same row
+(`FootprintGateTest`).
 
 ### C4. Dependency age is a table, and three refreshes are scheduled
 
@@ -905,8 +913,15 @@ orphans and removes one only when a person asks. `KvasirKeys` keeps its
 environment fallback as its own concern. Tests never touch the real
 keychain.
 
-**Proof.** The key-name test fails when one prefix changes. Each
-wrapper's existing tests pass unchanged. SpotBugs clean.
+**As built.** `core.secrets.SecretStore`. The leftover rule stands in its
+class comment. Two things the design did not know. The platform's
+`Keyring.save` only queues: a keychain that refuses is logged by the
+platform and never reported, so a plain save means "handed over". And two
+wrappers gave up an older copy on the strength of such a save; they now
+read the value back first (`saveAndCheck`).
+
+**Proof.** The key-name test (`KeychainNamesTest`) fails when one prefix
+changes. Each wrapper's existing tests pass unchanged. SpotBugs clean.
 
 ### D3. Workspace files: a contract kit and a corpus
 
@@ -995,9 +1010,51 @@ is the class's package. Moving the class moves the node and forgets every
 grant with no error. The node path must first become a literal pinned by
 a test. Build this only when B5 and B6 are done.
 
-**Proof.** `dbstudio` compiles and its 959 tests pass with no `rack` on
-its classpath. This package adds the table of which module may name which
-sibling, as a test, and in it `dbstudio` names only `core`.
+**What moving it takes (written 2026-12-29, not built).** Read from the
+source: `WorkspaceTrust` (1,508 lines) holds four things in one class: the
+store, the rule, the wording and the dialogs.
+
+1. **Pin the node first, in a commit of its own.** Four classes of
+   `rack.service` call `Preferences.userNodeForPackage`: `WorkspaceTrust`
+   and `FoldersAbove` for the grants (children `trusted` and the folders
+   above), `KvasirConsent` and `AskKvasirModel` for the assistant. All four
+   land on `/org/nmox/studio/rack/service`. Replace each call with
+   `Preferences.userRoot().node("org/nmox/studio/rack/service")` through one
+   constant, and pin the literal in a test that writes with the old call and
+   reads with the new one. The path keeps the word `rack` for good: it is a
+   name on people's machines, like a keychain name.
+2. **Split before moving.** The rule and the store (`isTrusted`, `trust`,
+   `withdraw`, `start`, `startHere`, `mayStart`, `trustedRoot`,
+   `neverOffered`, the caches) become `core.trust.TrustRule`. They need
+   `OwnFolders`, `FoldersAbove` and `GitWhere` (1,001 lines), which name
+   nothing of the rack but `GitProgram`, so these go along. The words, the
+   three dialogs, `folderFor`'s question and the notices stay in `rack` as
+   `WorkspaceTrust`, which keeps its public methods and hands them on:
+   46 classes in four modules call it and none of them has to change.
+3. **One seam back.** The rule asks for the open folder (`ProjectAim`,
+   already in `core.spi`) and tells grant listeners. The question itself
+   goes through a `TrustQuestion` interface in `core.spi` that `rack`
+   implements. With no `rack` there is nobody to ask, and the answer is no:
+   a null today means "nobody asked" to some callers of `TrustGate.find()`,
+   and each of them must be read when this is built.
+4. **Then `TrustGate` goes.** `core` and `web3` call the rule itself, so
+   there is no lookup left that can be null.
+
+**Traps.** The ledgers name classes by package (`SpawnSiteTrustLedgerTest`,
+`Starts`, `SpawnSiteTrustLedgerTest.NOT_ENDED_WITH_TRUST`). The translated
+texts are the bundles of `rack.service` in fourteen languages and must not
+move. `GitWhere` starts git, so its row moves into `core` as
+`DockerClient`'s did. The tests' own scratch node (`trusted-test`) must
+move with the store, or the tests write the person's real one.
+
+**Proof, when it is built.** A grant made by the release before it is
+still a grant; a build without `rack` starts nothing in an untrusted
+folder; the two trust ledgers are green with only package names changed.
+
+**Proof of part one.** `dbstudio` compiles and its tests pass with no
+`rack` on its classpath. This package adds the table of which module may name which
+sibling, as a test (`ModuleTableGateTest`), and in it `dbstudio` names only
+`core`.
 
 ### D6. Contract Studio's and DB Studio's windows
 

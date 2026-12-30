@@ -396,7 +396,9 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           shopt -s nullglob
-          lines=(lanes/*/footprint.json)
+          # a lane that could not measure is red itself; the others' lines are kept
+          lines=()
+          for f in lanes/*/footprint.json; do [ ! -s "$f" ] || lines+=("$f"); done
           [ "${#lines[@]}" -gt 0 ] || { echo "no lane measured anything"; exit 1; }
           # the Funnel writes to this branch too: on a collision, start again from what is there
           for try in 1 2 3; do
