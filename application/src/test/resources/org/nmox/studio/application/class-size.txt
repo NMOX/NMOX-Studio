@@ -37,7 +37,7 @@ project/src/main/java/org/nmox/studio/project/ProjectExplorerTopComponent.java 1
 
 rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175
 
-rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227
+rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +7 the sentence that an edit was not written is not replaced by a plain reload
 
 rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023
 

@@ -26,3 +26,6 @@ packaging/windows/nmox text eol=lf
 # for git's setup lines: a windows autocrlf checkout gave it CRLF and
 # GitSetupTest.helpAgrees failed on the first line it matched (3.2.0 CI)
 packaging/linux/nmox text eol=lf
+
+# The Soak workflow runs this one on Windows as well, in Git's bash
+scripts/soak-report.sh text eol=lf

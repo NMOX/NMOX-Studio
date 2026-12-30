@@ -4,6 +4,31 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.10] - 2026-12-30
+
+**Block Studio keeps telling you that an edit was not saved.** The rest of
+this release is in the tests: one that leaves a file or a program behind now
+fails by name, and one commit can be built ten times over.
+
+### Fixed
+
+- **Block Studio no longer hides that your edit was not written.** When a
+  pull changed `.nmoxblocks.json` while you had an unsaved edit, the studio
+  read the file again and said that your edit was not written over it. A
+  plain "Reloaded" could replace that sentence at once, and then nothing told
+  you the edit was gone.
+
+### For contributors
+
+- A test that leaves something open in its temporary folder fails with the
+  name of the file and of whoever holds it, in every module. Before, only
+  Windows noticed, now and then, and one module had been told to ignore it.
+- `scripts/soak.sh` runs the test classes you changed twenty times. The Soak
+  workflow builds one commit ten times on Linux and ten times on Windows,
+  each week and on a push to a `soak/**` branch.
+- Tests that waited for nothing now wait for the work they meant, and the
+  rack's tests no longer ask npm's registry.
+
 ## [3.24.9] - 2026-12-30
 
 **Deploy and Write Files act on the project you were shown.** Two windows
@@ -28497,6 +28522,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.10]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.9...v3.24.10
 [3.24.9]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.8...v3.24.9
 [3.24.8]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.7...v3.24.8
 [3.24.7]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.6...v3.24.7

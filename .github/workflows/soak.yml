@@ -1,0 +1,115 @@
+name: Soak
+
+# One commit built ten times on Linux and ten times on Windows, every second
+# time with the test classes in reverse order (work order 3.25, P1). A test
+# that fails now and then passes in one build and is a surprise in the next,
+# usually the one a release waits for. 4 of 27 builds of main were red and then
+# green on the same commit. Ten builds make such a test show itself on a
+# Saturday, with its name.
+#
+# Weekly on main, on demand, and on a push to a soak/** branch, which is how a
+# change is soaked before its branch merges. Informational: it has no
+# pull_request trigger, so it cannot be made a required check, and no release
+# waits for it. Never on macOS: those machines are short, and a release needs
+# them (39 % of its macOS jobs got none in three weeks). Ten jobs at a time, so
+# that a release beside it finds machines.
+#
+# It is the whole build of main but for SpotBugs, which answers the same every
+# time. JaCoCo stays: its floor has been missed on one system only.
+# Failed tests do not stop the build, so one run says everything it found; the
+# verdict is read from the reports (scripts/soak-report.sh), not from Maven.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * 6'
+  push:
+    branches: ['soak/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: soak (${{ matrix.os }}, ${{ matrix.run }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      SYSTEM: ${{ matrix.os }}
+      RUN: ${{ matrix.run }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # as Build and Test has it
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: 25
+          cache: maven
+      - name: Build and test, and go on after a red test
+        run: |
+          mkdir -p soak-out
+          ORDER=filesystem
+          [ $((RUN % 2)) -eq 0 ] && ORDER=reversealphabetical
+          EXIT=0
+          mvn -B -ntp verify -Dsurefire.runOrder="$ORDER" -Dmaven.test.failure.ignore=true -Dspotbugs.skip=true > soak-out/build.log 2>&1 || EXIT=$?
+          echo "$ORDER $EXIT" > soak-out/ended
+          grep -aE '^\[(ERROR|WARNING)\].*(Tests run|Rule violated)|^\[ERROR\]   |BUILD|^\[left open\]' soak-out/build.log | tail -200 || true
+      # its exit code is this job's: green is said by the reports or not at all
+      - name: The verdict
+        if: always()
+        run: |
+          mkdir -p soak-out/said
+          read -r ORDER EXIT < soak-out/ended || { ORDER=unknown; EXIT=none; }
+          CODE=0
+          scripts/soak-report.sh verdict "$SYSTEM" "$RUN" "$ORDER" "$EXIT" soak-out/build.log > "soak-out/said/$SYSTEM-$RUN.txt" || CODE=$?
+          cat "soak-out/said/$SYSTEM-$RUN.txt"
+          exit "$CODE"
+      - name: Keep the verdict
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: said-${{ matrix.os }}-${{ matrix.run }}
+          path: soak-out/said/
+          if-no-files-found: warn
+      - name: Keep what a red run printed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: red-${{ matrix.os }}-${{ matrix.run }}
+          path: |
+            soak-out/build.log
+            */target/surefire-reports/
+          if-no-files-found: warn
+
+  summary:
+    name: soak summary
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # with no verdict at all there is nothing to fetch, and the summary says so
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: said-*
+          path: said
+      - name: Every test that failed in any of the runs
+        run: |
+          set -o pipefail
+          scripts/soak-report.sh summary said 10 ubuntu-latest windows-latest | tee -a "$GITHUB_STEP_SUMMARY"

@@ -108,7 +108,12 @@ class FootprintGateTest {
         assertThat(dir.resolve("kept.jsonl")).hasContent("somebody's notes");
     }
 
-    /** An app that is not one: a launcher that writes what {@code body} says and stays for a while. */
+    /**
+     * An app that is not one: a launcher that writes what {@code body} says and
+     * stays for a while. It stays by {@code stay}, not by {@code sleep}: a shell
+     * that is ended leaves its sleep behind, standing in the test's folder for
+     * the rest of its time (the first Soak run found it, on every Linux build).
+     */
     private static Ran measure(Path dir, String limit, String body) throws Exception {
         return measure(dir, limit, "1", body);
     }
@@ -117,7 +122,7 @@ class FootprintGateTest {
         Path bin = Files.createDirectories(dir.resolve("app/bin"));
         Files.createFile(Files.createDirectories(dir.resolve("app/platform")).resolve("one.jar"));
         Path launcher = bin.resolve("nmoxstudio");
-        Files.writeString(launcher, "#!/bin/bash\nlog=$2/var/log/messages.log; mkdir -p \"${log%/*}\"\n" + body + "\n");
+        Files.writeString(launcher, "#!/bin/bash\nstay() { sleep \"$1\" & trap \"kill $!\" TERM; wait; }\nlog=$2/var/log/messages.log; mkdir -p \"${log%/*}\"\n" + body + "\n");
         assertThat(launcher.toFile().setExecutable(true)).isTrue();
         return run(dir, java.util.Map.of("FOOTPRINT_LIMIT", limit, "FOOTPRINT_REST", "0.2", "FOOTPRINT_STARTS", starts),
                 "bash", REPO.resolve("scripts/measure-footprint.sh").toString(), "app", "9.9.0");
@@ -127,7 +132,7 @@ class FootprintGateTest {
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the stand-in launcher is a shell script; the script runs on Windows after every release")
     @DisplayName("a start it could not measure gives no line: no window, an app that was gone, a process that is not the app")
     void noLineForNothing(@TempDir Path dir) throws Exception {
-        Ran none = measure(Files.createDirectory(dir.resolve("a")), "1", "echo booting; sleep 5");
+        Ran none = measure(Files.createDirectory(dir.resolve("a")), "1", "echo booting; stay 5");
         assertThat(none.exit()).isNotZero();
         assertThat(none.out()).contains("no window after 1 s").doesNotContain("\"version\"");
 
@@ -136,9 +141,9 @@ class FootprintGateTest {
         assertThat(gone.exit()).isNotZero();
         assertThat(gone.out()).contains("the app was gone").doesNotContain("\"version\"");
 
-        Ran small = measure(Files.createDirectory(dir.resolve("c")), "30", window + "; sleep 5; true");
+        Ran small = measure(Files.createDirectory(dir.resolve("c")), "30", window + "; stay 5; true");
         Ran late = measure(Files.createDirectory(dir.resolve("d")), "2",
-                "echo '@2587 - Window system shown dT=195' > \"$log\"; sleep 5; true");
+                "echo '@2587 - Window system shown dT=195' > \"$log\"; stay 5; true");
         assertThat(small.exit()).isNotZero();
         assertThat(small.out()).contains("is not the app's memory").doesNotContain("\"version\"");
 
@@ -151,7 +156,7 @@ class FootprintGateTest {
     @DisplayName("each start is timed by its own window, not by the one before it")
     void eachStartByItself(@TempDir Path dir) throws Exception {
         // it holds 80 MB, as the script wants of an app, and needs a second to its window
-        Ran ran = measure(dir, "30", "3", "x=$(head -c 80000000 /dev/zero | tr '\\0' x); sleep 1; echo '@2587 - Window system shown dT=195'; sleep 20; true");
+        Ran ran = measure(dir, "30", "3", "x=$(head -c 80000000 /dev/zero | tr '\\0' x); sleep 1; echo '@2587 - Window system shown dT=195'; stay 20; true");
         assertThat(ran.exit()).as(ran.out()).isZero();
         Matcher seconds = Pattern.compile("window after ([\\d.]+) s \\(2587 ms").matcher(ran.out());
         assertThat(seconds.results().map(m -> Double.valueOf(m.group(1))).toList()).hasSize(3).allSatisfy(s -> assertThat(s).isGreaterThanOrEqualTo(1.0));

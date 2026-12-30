@@ -660,6 +660,13 @@ public final class BlockStudioTopComponent extends TopComponent {
 
     private void onForeignEdit() {
         SwingUtilities.invokeLater(() -> {
+            if (loading) {
+                // a save met the same change first, and the read it asked
+                // for is behind this question on the lane, so it sees what
+                // changed. Reading once more said "Reloaded" over the
+                // sentence that an edit was not written
+                return;
+            }
             // two guards on purpose: this branch cancels the pending save
             // outright, and persist()'s beforeWrite refuses one that got
             // here anyway (loadForAim force-saves). Either alone keeps the

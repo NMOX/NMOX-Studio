@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-41 items.
+42 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -69,6 +69,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
 | 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
 | 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
@@ -134,6 +135,21 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.10 (2026-12-30)
+
+### 175. What the tests do when the event thread is slow is not known
+Status: open [proof] The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part.
+
+From package P1. A random wait on every worker's lane, up to 400 ms, left
+the windows of DB Studio, Contract Studio, `ui`, `infra` and `tools` green
+(API Studio up to 60 ms). The run that delayed the event thread is void: the
+agent that made the delay switched headless mode off. The rack's patch lane
+is too slow under a delay to finish; `project` and `editor` were not tried.
+It is closed by a run that keeps headless mode and says so in its log.
+
+`OwnFolderStartsLedgerTest.onlyListedDevicesStartInTheDefaultWorkspace`
+leaves `docker` in its folder for about 0.1 s. It is waited for, not mended.
 
 ## Added by 3.24.9 (2026-12-30)
 

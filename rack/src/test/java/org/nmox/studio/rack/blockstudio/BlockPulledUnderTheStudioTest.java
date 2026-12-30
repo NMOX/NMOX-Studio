@@ -106,6 +106,51 @@ class BlockPulledUnderTheStudioTest {
     }
 
     @Test
+    @DisplayName("the save and the file watch meet the same pull: what is said last is that the edit was not written, not that all is well")
+    void theLossIsStillSaidWhenTheWatchSawThePullToo(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve(BlockIO.WORKSPACE_FILE);
+        Files.writeString(f, workspace("my-thing"), StandardCharsets.UTF_8);
+        BlockStudioTopComponent tc = open(dir);
+        try {
+            String theirs = workspace("my-thing", "from-bob");
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    tc.addComponent();
+                    Files.writeString(f, theirs, StandardCharsets.UTF_8);
+                    // both are on the lane before either's answer can reach this thread
+                    tc.persist();
+                    tc.onWorkspaceFileChanged(f.toFile().lastModified(), Files.size(f));
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+            drain();
+            assertThat(f).hasContent(theirs);
+            SwingUtilities.invokeAndWait(() -> {
+                assertThat(tc.currentWorkspace().tags()).containsExactly("my-thing", "from-bob");
+                assertThat(tc.statusText()).contains("not written over");
+            });
+
+            // and a change that lands while the studio is reading is read as well
+            String later = workspace("my-thing", "from-bob", "from-eve");
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    tc.readAgainOverPendingEdits(dir.toFile());
+                    Files.writeString(f, later, StandardCharsets.UTF_8);
+                    tc.onWorkspaceFileChanged(f.toFile().lastModified(), Files.size(f));
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+            drain();
+            SwingUtilities.invokeAndWait(() -> assertThat(tc.currentWorkspace().tags())
+                    .containsExactly("my-thing", "from-bob", "from-eve"));
+        } finally {
+            close(tc);
+        }
+    }
+
+    @Test
     @DisplayName("a save asks the disk: bytes that changed since the load are never written over, even before the pulse has looked")
     void persistAsksTheDisk(@TempDir Path dir) throws Exception {
         Path f = dir.resolve(BlockIO.WORKSPACE_FILE);

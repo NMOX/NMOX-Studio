@@ -208,6 +208,7 @@ final class SecretWindowFixture implements AutoCloseable {
         for (ApiClientTopComponent window : windows) {
             try {
                 onEdt(window, () -> { });
+                awaitReaders(); // an export writes a file, a load reads one
                 settle(window);
             } catch (Exception e) {
                 throw new IllegalStateException("what the window started did not end", e);
@@ -446,6 +447,11 @@ final class SecretWindowFixture implements AutoCloseable {
      * pool does (a duplicate's token copy, the line under the Auth field):
      * that pool has no lane to drain. The condition is the task's RESULT,
      * and the caller asserts it again afterwards.
+     *
+     * <p>It is read from this thread, so it can hold half way through the
+     * event that brings it about. That event is over when this returns: a
+     * test went on when the other project was there and the run not yet
+     * dropped, and the cancel then met the send the test had let go.
      */
     void await(String what, java.util.concurrent.Callable<Boolean> done) throws Exception {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -454,6 +460,7 @@ final class SecretWindowFixture implements AutoCloseable {
             Thread.sleep(10);
             SwingUtilities.invokeAndWait(() -> { });
         }
+        SwingUtilities.invokeAndWait(() -> { });
     }
 
     /** The first request of the first collection: the fixture's one. */
