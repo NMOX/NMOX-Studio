@@ -41,10 +41,23 @@ file.
   a link, the question says which file it leads to. A file that appears while
   the question is open is left alone, and the message says which files were
   written before it stopped.
-
 - **Enter means No when the Docker window asks before it deletes or
   replaces something**: volumes, images, containers, and the files of the
   Dockerize tab. Yes was the default button.
+- **⇧⌘N (Ctrl+Shift+N) opens New Project… again.** It had done nothing since
+  1.4.0.
+
+### Changed
+
+- **The first pages say what the app really does.** README, SECURITY.md and
+  the questions page now say where your secrets are kept on each system, name
+  the one gap in Workspace Trust that is known, and list every request that
+  can leave your machine without a click.
+- **The quickstart is right on Windows and Linux**, in all fifteen languages:
+  Alt+F6 runs the project's tests there. It no longer offers a Phoenix
+  template, which never existed, and it says which processors are served and
+  what SmartScreen asks.
+- **Homebrew refuses an Intel Mac before the download**, not after it.
 
 ### Behind the scenes
 

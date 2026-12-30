@@ -123,6 +123,7 @@ class IrcClientTest {
         assertThat(userLine).startsWith("USER nmox-user 0 * :");
         server.send(":fake.server 001 nmox-user :Welcome");
         assertThat(client.awaitState(IrcClient.State.READY, T)).isTrue();
+        listener.awaitCommand("001", T); // READY is set before the listeners hear of it, and the line comes last
         assertThat(listener.events).contains("connected", "registered:nmox-user");
         assertThat(client.currentNick()).isEqualTo("nmox-user");
     }

@@ -48,6 +48,13 @@ the first run of their tests.
    plainer: what if the design cannot be saved at all? DEPLOY on a read-only
    design had always made servers whose ids went nowhere. A thing that is
    billed is made only where its id can be written down.
+5. **A promise nobody has to look up drifts.** Four sentences of the README
+   and SECURITY.md had an open item in the ledger against them. Now each
+   sentence of the promises names the test that holds it or the item that
+   limits it, and the build fails where one names neither.
+6. **A mask in the layer takes every file of its name, ours included.** The
+   line that freed ⇧⌘N from the platform's wizard hid our own action, for
+   every release since 1.4.0. The gate looks chords up in the assembled app.
 
 ## 2026-12-30: v3.24.8
 

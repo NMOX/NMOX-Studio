@@ -135,6 +135,29 @@ code again is a decision; one you only remember making is a guess.
 
 ## Added by 3.24.9 (2026-12-30)
 
+### 171. The guide promises more about quitting and secrets than the code keeps
+Status: open [words] The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows.
+
+From package H1, which corrected the README, SECURITY.md, the questions page
+and the website. What is left, in fifteen languages where a page has them:
+
+- The guide's part on switching projects says "Even force-quitting the IDE
+  can't orphan a process". The reaper is a shutdown hook, and a killed
+  process runs none (item 125).
+- The guide on IRC and on KVASIR, and `features.md`, `tour.md` and
+  `kitchen-sink.md`, say "only the OS keychain". On Windows, and on a Linux
+  without a keyring service, secrets are encrypted in the app's settings
+  (item 167).
+
+### 172. Contract Studio calls the address in a project's file before the folder is trusted
+Status: open [security] Showing a project in Contract Studio asks the network that its `.nmoxweb3.json` names for its state, and Workspace Trust is not asked.
+
+Found while H1 listed every request the product makes. A cloned repository
+can so learn that it was opened, and from which address; nothing of the
+project is sent, and no code runs. The questions page says it. The package
+that measures what a file can make a language server fetch (H2) is the place
+to decide both alike.
+
 ### 175. Run Container in the Dockerize tab reads the project on the event thread
 Status: open [structure] Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still.
 
@@ -181,6 +204,8 @@ lane, and the platform writes a line to the log.
   (`keyring-fallback`) keeps the secrets in its settings, encrypted with a
   master password it asks for. "In the system's keychain only" is not exact
   there. Nobody has looked at that window in the assembled app.
+- **On Windows** the platform always keeps every secret encrypted in its
+  settings, for the Windows account; it uses no keychain there.
 
 ### 168. Pins nobody can date, and two poms no bot reads
 Status: open [proof] Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins.
