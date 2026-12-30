@@ -321,6 +321,7 @@ House laws whose class names do not end in one of the four suffixes. This sectio
 - [`InjectedJsPurityTest`](../../ui/src/test/java/org/nmox/studio/ui/browser/devtools/InjectedJsPurityTest.java): JavaScript injected into a page carries no Java-ism (v2.38.3).
 - [`GeneratedJsPurityTest`](../../rack/src/test/java/org/nmox/studio/rack/projectstudio/GeneratedJsPurityTest.java): JavaScript the kits generate carries no Java-ism (v2.38.4).
 - [`IdeWorkspaceFilesTest`](../../core/src/test/java/org/nmox/studio/core/util/IdeWorkspaceFilesTest.java): Every studio workspace file follows the naming convention REFLEX ignores (v1.281.0).
+- [`ClosingIsNoGateTest`](../../apiclient/src/test/java/org/nmox/studio/apiclient/ui/ClosingIsNoGateTest.java): a dialog of API Studio's that is closed is a no: its answer is compared with the yes, never with the no (v3.24.7).
 - [`LoadingGuardShapeTest`](../../apiclient/src/test/java/org/nmox/studio/apiclient/LoadingGuardShapeTest.java): API Studio's loading flag is raised only above a `try` and dropped only in a `finally` (v1.265.0).
 - [`DialogSafetyTest`](../../infra/src/test/java/org/nmox/studio/infra/DialogSafetyTest.java): The Infra Designer's destroy and deploy dialogs default to the safe button (v1.98.0).
 - [`LayerFolderDuplicateTest`](../../editor/src/test/java/org/nmox/studio/editor/LayerFolderDuplicateTest.java): No folder is declared twice in the editor layer (v2.18.0).
