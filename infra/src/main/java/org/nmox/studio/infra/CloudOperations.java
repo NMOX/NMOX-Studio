@@ -34,6 +34,12 @@ final class CloudOperations {
     }
 
     void deploy() {
+        String readOnly = window.whyReadOnly();
+        if (readOnly != null) {
+            error(readOnly); // what it made would be billed, and its id written nowhere
+            return;
+        }
+        int asked = window.designRead();
         List<DoRequest> plan = DeployPlanner.plan(window.graph);
         if (plan.isEmpty()) {
             info(Bundle.InfraDesigner_nothingToDeploy());
@@ -88,7 +94,7 @@ final class CloudOperations {
                     DialogDescriptor.DEFAULT_ALIGN, null, null);
             // v2.97.0 (the l10n arc): the option is a Bundle value, not an
             // interned literal, so identity is no longer a safe comparison
-            if (!deploy.equals(DialogDisplayer.getDefault().notify(dd))) {
+            if (!deploy.equals(DialogDisplayer.getDefault().notify(dd)) || window.reloadedSince(asked)) {
                 return;
             }
         } else {
@@ -97,17 +103,25 @@ final class CloudOperations {
             DialogDisplayer.getDefault().notify(dd);
             return;
         }
+        java.io.File project = window.designDir();
         window.runExclusive(window.deployButton, () -> {
-            StringBuilder log = new StringBuilder("NMOX deploy " + java.time.LocalDateTime.now() + "\n");
+            // the design's own save can still be refused or fail, so each id is
+            // written down as it comes; where that cannot be, nothing is made
+            if (!writeDeployLog(project, "NMOX deploy " + java.time.LocalDateTime.now())) {
+                SwingUtilities.invokeLater(() -> error(Bundle.InfraDesigner_deployNoRecord()));
+                return;
+            }
             boolean ok = client.execute(plan, window.graph, (node, message) -> {
                 if (node != null) {
                     // status updates land on the EDT, same as drift/destroy
                     SwingUtilities.invokeLater(() -> window.graph.setStatus(node, message));
-                    log.append("  ").append(node.kind.getDisplayName())
-                            .append(" ").append(node.label).append(": ").append(message).append('\n');
+                    writeDeployLog(project, "  " + node.kind.getDisplayName() + " " + node.label + ": " + message
+                            + (node.doId == null ? "" : " [" + node.doId + "]"));
+                } else {
+                    writeDeployLog(project, "  " + message);
                 }
             });
-            writeDeployLog(log.toString());
+            writeDeployLog(project, "");
             SwingUtilities.invokeLater(() -> {
                 window.save();
                 if (ok) {
@@ -191,6 +205,7 @@ final class CloudOperations {
 
     /** The drift check: designed vs actual, node by node. */
     void refreshDrift() {
+        int asked = window.designRead();
         window.runExclusive(window.refreshButton, () -> {
             try {
                 java.util.List<InfraNode> notFound = client.refreshDrift(window.graph, (node, status) ->
@@ -198,8 +213,15 @@ final class CloudOperations {
                 SwingUtilities.invokeLater(() -> {
                     // 3.4: a 404 is "not in the account these tokens reach";
                     // the links are forgotten only when the user says so
-                    if (!notFound.isEmpty() && confirm(notFoundQuestion(notFound),
-                            Bundle.InfraDesigner_notFoundTitle())) {
+                    boolean forget = !notFound.isEmpty() && confirm(notFoundQuestion(notFound),
+                            Bundle.InfraDesigner_notFoundTitle());
+                    // the check is over when this is asked, so a project
+                    // opened meanwhile is shown under the question; a no is
+                    // about the design that was left as well
+                    if (!notFound.isEmpty() && window.reloadedSince(asked)) {
+                        return;
+                    }
+                    if (forget) {
                         forgetCloudLinks(notFound);
                     } else if (!notFound.isEmpty()) {
                         org.openide.awt.StatusDisplayer.getDefault().setStatusText(
@@ -241,6 +263,7 @@ final class CloudOperations {
      * order. The design stays on the canvas, ready to deploy again.
      */
     void destroyStack() {
+        int asked = window.designRead();
         java.util.List<InfraNode> order = DeployPlanner.teardownOrder(window.graph);
         if (order.isEmpty()) {
             info(Bundle.InfraDesigner_nothingToDestroy());
@@ -261,7 +284,7 @@ final class CloudOperations {
         boolean go = confirm(question + "\n\n" + names + "\n"
                 + Bundle.InfraDesigner_destroyStackNote(),
                 Bundle.InfraDesigner_destroyStackTitle());
-        if (!go) {
+        if (!go || window.reloadedSince(asked)) {
             return;
         }
         window.runExclusive(window.destroyStackButton, () -> {
@@ -308,34 +331,30 @@ final class CloudOperations {
         return DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.YES_OPTION;
     }
 
-    /** Appends a deploy run to .nmox/deploy-log beside the aimed project. */
-    private void writeDeployLog(String entry) {
-        writeDeployLog(InfraDesignerTopComponent.aimedDir(), entry);
-    }
-
-    /** Appends to {@code root}/.nmox/deploy-log; off the EDT, a courtesy that never throws. */
-    static void writeDeployLog(java.io.File root, String entry) {
+    /** Appends a line to {@code root}/.nmox/deploy-log; off the EDT. Whether it is there now. */
+    static boolean writeDeployLog(java.io.File root, String line) {
         try {
-            if (root == null) {
-                return;
-            }
             java.io.File dir = new java.io.File(root, ".nmox");
             java.nio.file.Files.createDirectories(dir.toPath());
             java.nio.file.Files.writeString(new java.io.File(dir, "deploy-log").toPath(),
-                    entry + "\n", java.nio.charset.StandardCharsets.UTF_8,
+                    line + "\n", java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE,
                     java.nio.file.StandardOpenOption.APPEND);
-        } catch (Exception ex) {
-            // a log is a courtesy, never a blocker
+            return true;
+        } catch (java.io.IOException ex) {
+            return false;
         }
     }
 
-    /** The node menu's own destroy: one resource, asked about by name. */
-    void destroyNode(InfraNode node) {
+    /** The node menu's own destroy: one resource, asked about by name; {@code shown} is the design the menu was for. */
+    void destroyNode(InfraNode node, int shown) {
+        if (window.reloadedSince(shown)) {
+            return;
+        }
         if (confirm(Bundle.InfraDesigner_destroyNodeQuestion(
                 node.kind.getDisplayName(), node.label,
                 node.kind.provider().displayName()),
-                Bundle.InfraDesigner_destroyNodeTitle())) {
+                Bundle.InfraDesigner_destroyNodeTitle()) && !window.reloadedSince(shown)) {
             // the menu item dies with the menu, so there is no button to
             // grey — the lane's throughput 1 still serializes repeated clicks
             window.runExclusive(null, () -> {

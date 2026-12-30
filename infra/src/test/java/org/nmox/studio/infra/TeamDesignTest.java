@@ -151,8 +151,8 @@ class TeamDesignTest {
                 StandardCharsets.UTF_8).replaceAll("\\s+", " ");
         int start = src.indexOf("void refreshDrift()");
         String body = src.substring(start, src.indexOf("static String notFoundQuestion(", start));
-        assertThat(body).contains("if (!notFound.isEmpty() && confirm(notFoundQuestion(notFound), "
-                + "Bundle.InfraDesigner_notFoundTitle())) { forgetCloudLinks(notFound); }");
+        assertThat(body).contains("boolean forget = !notFound.isEmpty() && confirm(notFoundQuestion(notFound), "
+                + "Bundle.InfraDesigner_notFoundTitle());").contains("if (forget) { forgetCloudLinks(notFound); }");
         assertThat(body.split("forgetCloudLinks\\(", -1).length - 1)
                 .as("no second, unguarded forget").isEqualTo(1);
         assertThat(body).doesNotContain("doId = null");

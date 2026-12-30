@@ -67,7 +67,7 @@ class Ledger53RemainderTest {
         String tc = source("src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java");
         // ...and the window wires them there: a guarded seam nobody calls guards nothing
         assertThat(tc).contains("new InfraPalette(graph, canvas::refusedWhileLocked)");
-        assertThat(tc).contains("remove.addActionListener(e -> canvas.removeNode(node))");
+        assertThat(tc).contains("canvas.removeNode(node); // refused while a cloud op runs (53b)");
         int run = tc.indexOf("void runExclusive(");
         String runBody = tc.substring(run, tc.indexOf("\n    }\n", run));
         // a DEPTH, not a flag: the popup destroy path can queue a second op

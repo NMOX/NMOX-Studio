@@ -157,13 +157,19 @@ import org.openide.windows.TopComponent;
     "InfraDesigner_notWrittenReloaded={0} changed on disk, so your last canvas change was not written over it — the design was reloaded as it is now; make the change again",
     "InfraDesigner_cloudLinkUnsaved={0} {1} ({2} id {3}) is not in the saved {4} and still exists in the cloud — find it there to keep or destroy it",
     "InfraDesigner_cloudLinksUnsavedTitle={0,choice,1#A cloud resource is|1<{0,number,0} cloud resources are} not saved in {1}",
+    "InfraDesigner_deployNoRecord=Nothing was created: this project's folder cannot be written, so the ids of what a deploy creates could not be kept",
+    "# {0} - file name",
+    "# {1} - project folder name",
+    "InfraDesigner_notWrittenElsewhere={0} of {1} changed on disk, so your last canvas change there was not written over it",
+    "InfraDesigner_askedElsewhere=Nothing was changed — the design was reloaded, or another project was opened, in the meantime",
     "InfraDesigner_saveFailedTitle=Couldn''t save {0}",
     "InfraDesigner_saveFailedDetail=Changes are not being persisted: {0}"
 })
 public final class InfraDesignerTopComponent extends TopComponent {
 
     final InfraGraph graph = new InfraGraph();
-    private final CloudOperations cloud;
+    final CloudOperations cloud;
+    private final java.util.function.Predicate<org.nmox.studio.infra.api.CloudProvider> hasToken;
     final FlowCanvas canvas;
     private final PropertyPanel properties;
     private final JLabel tokenLabel = new JLabel();
@@ -240,6 +246,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
     /** A test's window has a client that records, and a word on which clouds have a token. */
     InfraDesignerTopComponent(DigitalOceanClient client,
             java.util.function.Predicate<org.nmox.studio.infra.api.CloudProvider> hasToken) {
+        this.hasToken = hasToken;
         cloud = new CloudOperations(this, client, hasToken);
         setName(org.openide.util.NbBundle.getMessage(InfraDesignerTopComponent.class, "CTL_InfraTopComponent"));
         setToolTipText(org.openide.util.NbBundle.getMessage(InfraDesignerTopComponent.class, "HINT_InfraTopComponent"));
@@ -487,6 +494,31 @@ public final class InfraDesignerTopComponent extends TopComponent {
         });
     }
 
+    /** EDT: which reading of a design the canvas shows; taken when something is asked or offered. */
+    int designRead() {
+        return loadSeq;
+    }
+
+    /**
+     * EDT, when an answer comes: true, and said, when the canvas shows
+     * another reading of a design than {@code asked}. A question, a menu and
+     * a balloon all stay up while the event thread runs, so another
+     * project's design can arrive under them, or this one's as a pull left
+     * it; what was agreed to was the design that was shown.
+     */
+    boolean reloadedSince(int asked) {
+        if (asked == loadSeq) {
+            return false;
+        }
+        org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere());
+        return true;
+    }
+
+    /** The project the design on the canvas is saved in; not the aim, which can already be another's. */
+    File designDir() {
+        return (boundDesignFile != null ? boundDesignFile : designFile()).getAbsoluteFile().getParentFile();
+    }
+
     /** The live design shown in this window - read by Quick Search. */
     public InfraGraph getGraph() {
         return graph;
@@ -508,9 +540,10 @@ public final class InfraDesignerTopComponent extends TopComponent {
 
     private void showNodeMenu(InfraNode node, Point screenPoint) {
         JPopupMenu menu = new JPopupMenu();
+        int shown = designRead();
         if (node.doId != null) {
             JMenuItem destroy = new JMenuItem(Bundle.InfraDesigner_destroyInCloud(node.doId));
-            destroy.addActionListener(e -> cloud.destroyNode(node));
+            destroy.addActionListener(e -> cloud.destroyNode(node, shown));
             menu.add(destroy);
             menu.addSeparator();
         }
@@ -529,10 +562,18 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // the drag's wire, as a choice from the legal targets (3.4) — the
         // keyboard's W reaches the same, and so does this row
         JMenuItem wire = new JMenuItem(org.nmox.studio.core.util.PlainText.plain(FlowCanvas.wireToLabel()));
-        wire.addActionListener(e -> canvas.wireFrom(node));
+        wire.addActionListener(e -> {
+            if (!reloadedSince(shown)) {
+                canvas.wireFrom(node);
+            }
+        });
         menu.add(wire);
         JMenuItem remove = new JMenuItem(Bundle.InfraDesigner_removeFromDesign());
-        remove.addActionListener(e -> canvas.removeNode(node)); // refused while a cloud op runs (53b)
+        remove.addActionListener(e -> {
+            if (!reloadedSince(shown)) {
+                canvas.removeNode(node); // refused while a cloud op runs (53b)
+            }
+        });
         menu.add(remove);
         Point local = new Point(screenPoint);
         SwingUtilities.convertPointFromScreen(local, canvas);
@@ -592,6 +633,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // bounce could otherwise read A's file before A's last save lands
         // (bounded ms drain; see SaveLane.flush)
         SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
+        hearWrites(); // or a link that was just saved is said to be lost
         // 3.4: the canvas about to be replaced may hold links to live cloud
         // resources its file does not — a deploy's or a sync's doIds whose
         // save was refused. They are held, never dropped with the canvas.
@@ -742,6 +784,12 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 Bundle.InfraDesigner_designReadOnly(GraphIO.DEFAULT_FILENAME), null);
     }
 
+    /** EDT: why the design on the canvas cannot be saved, or null when it can. */
+    String whyReadOnly() {
+        return !designReadOnly ? null : readOnlyText != null ? readOnlyText
+                : Bundle.InfraDesigner_designReadOnly(GraphIO.DEFAULT_FILENAME);
+    }
+
     /**
      * EDT: the graph is EDT-confined, so the JSON snapshot is taken here
      * and only the disk write rides the save lane (debt #16). The design
@@ -772,10 +820,20 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 org.nmox.studio.infra.model.PendingCloudLinks.linksOf(graph);
         int seq = loadSeq;
         SAVES.save(() -> {
-            if (writeSnapshot(file, json)) {
-                SwingUtilities.invokeLater(() -> linksLanded(file, links, seq));
+            if (writeSnapshot(file, json, seq)) {
+                landedWrites.add(() -> linksLanded(file, links, seq));
+                SwingUtilities.invokeLater(this::hearWrites);
             }
         });
+    }
+
+    /** What the save lane wrote and the event thread has not heard of yet. */
+    private final java.util.Queue<Runnable> landedWrites = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    private void hearWrites() {
+        for (Runnable news = landedWrites.poll(); news != null; news = landedWrites.poll()) {
+            news.run();
+        }
     }
 
     /**
@@ -795,7 +853,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
      * same atomic-rename write GraphIO.save performs), so a lane-ordered
      * external-edit stat can never see the write without the stamp.
      */
-    private boolean writeSnapshot(File file, String json) {
+    private boolean writeSnapshot(File file, String json, int seq) {
         // 3.4: asked here, on the lane, immediately before the write. The
         // load was the only check before, so a conflict landing after it —
         // or a teammate's version the 2-second check had not seen yet — was
@@ -803,7 +861,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
         org.nmox.studio.core.util.SelfWriteTracker.OnDisk onDisk = designSync.beforeWrite(
                 file, org.nmox.studio.core.util.BoundedReads.DEFAULT_MAX_BYTES);
         if (onDisk != org.nmox.studio.core.util.SelfWriteTracker.OnDisk.OURS) {
-            SwingUtilities.invokeLater(() -> writeRefused(onDisk));
+            SwingUtilities.invokeLater(() -> writeRefused(file, onDisk, seq));
             return false;
         }
         try {
@@ -838,12 +896,17 @@ public final class InfraDesignerTopComponent extends TopComponent {
      * one binds read-only and says so — and a merely changed one names the
      * canvas change that could not be written, so it does not look saved.
      */
-    private void writeRefused(org.nmox.studio.core.util.SelfWriteTracker.OnDisk onDisk) {
+    private void writeRefused(File file, org.nmox.studio.core.util.SelfWriteTracker.OnDisk onDisk, int seq) {
         // said BEFORE the reload: the reload may have something heavier to
         // say — a live resource's link it could not keep on the canvas — and
         // that sentence must be the one left on the status line
         if (onDisk == org.nmox.studio.core.util.SelfWriteTracker.OnDisk.CHANGED) {
-            balloon(Bundle.InfraDesigner_notWrittenReloaded(GraphIO.DEFAULT_FILENAME), null, null);
+            balloon(file.equals(boundDesignFile) ? Bundle.InfraDesigner_notWrittenReloaded(GraphIO.DEFAULT_FILENAME)
+                    : Bundle.InfraDesigner_notWrittenElsewhere(GraphIO.DEFAULT_FILENAME,
+                            file.getAbsoluteFile().getParentFile().getName()), null, null);
+        }
+        if (seq != loadSeq) {
+            return; // the canvas was read again since; what is on it now was not refused
         }
         if (opsInFlight > 0) {
             // a cloud op is mutating this graph; the reload waits for it,
@@ -871,13 +934,16 @@ public final class InfraDesignerTopComponent extends TopComponent {
             return;
         }
         externalStatInFlight = true;
-        File file = designFile();
+        File file = boundDesignFile != null ? boundDesignFile : designFile();
+        int seq = loadSeq;
         SAVES.classify(() -> {
             org.nmox.studio.infra.model.DesignSync.Stamp stamp =
                     org.nmox.studio.infra.model.DesignSync.Stamp.of(file);
             SwingUtilities.invokeLater(() -> {
                 externalStatInFlight = false;
-                handleExternalStamp(stamp);
+                if (seq == loadSeq) { // else it is news of a design no longer shown
+                    handleExternalStamp(stamp);
+                }
             });
         });
     }
@@ -939,11 +1005,21 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 saveDebounce.stop();
                 balloon(Bundle.InfraDesigner_conflictTitle(GraphIO.DEFAULT_FILENAME),
                         Bundle.InfraDesigner_conflictDetail(),
-                        e -> reloadWhenIdle());
+                        reloadOffer());
             }
             case NONE -> {
             }
         }
+    }
+
+    /** The conflict balloon's click. */
+    java.awt.event.ActionListener reloadOffer() {
+        int offered = designRead();
+        return e -> {
+            if (!reloadedSince(offered)) {
+                reloadWhenIdle();
+            }
+        };
     }
 
     /** EDT: reads the design again now, or — while a cloud op runs — the moment it ends. */
@@ -981,7 +1057,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             StringBuilder sb = new StringBuilder();
             int connected = 0;
             for (var provider : org.nmox.studio.infra.api.CloudProvider.values()) {
-                boolean has = provider.hasToken();
+                boolean has = hasToken.test(provider);
                 connected += has ? 1 : 0;
                 sb.append(has ? "●" : "○");
             }
@@ -989,8 +1065,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             String label = sb + " " + (any
                     ? Bundle.InfraDesigner_cloudsConnected(String.valueOf(connected))
                     : Bundle.InfraDesigner_noTokens());
-            String tokened = org.nmox.studio.infra.api.DigitalOceanClient.providersToSync(
-                            org.nmox.studio.infra.api.CloudProvider::hasToken).stream()
+            String tokened = org.nmox.studio.infra.api.DigitalOceanClient.providersToSync(hasToken).stream()
                     .map(org.nmox.studio.infra.api.CloudProvider::displayName)
                     .collect(java.util.stream.Collectors.joining(", "));
             SwingUtilities.invokeLater(() -> {
@@ -1066,7 +1141,11 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // re-reads the currently-aimed project's design, so an aim that moved
         // while the tab was closed is picked up here.
         listenerLifecycle.open();
-        load();
+        // closed and opened while a cloud operation runs on this very design:
+        // the canvas still holds it, and the ids that come belong on it
+        if (opsInFlight == 0 || !designFile().equals(boundDesignFile)) {
+            reloadWhenIdle();
+        }
         refreshToken();
         externalCheck.start(); // foreign-change checks run only while open
     }
