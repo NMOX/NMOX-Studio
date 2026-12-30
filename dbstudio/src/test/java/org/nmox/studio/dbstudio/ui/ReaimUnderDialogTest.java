@@ -135,6 +135,7 @@ class ReaimUnderDialogTest {
         f.onEdt(() -> {
             bind(theirs);
             f.window.pending.holdForTheOneThatWasLeft(theirs.toFile(), SHOP);
+            assertThat(f.window.pending.heldConnections).as("one id, two projects: both are held").hasSize(2);
             f.window.pending.holdForTheOneThatWasLeft(project.toFile(), SHOP);
             return null;
         });
