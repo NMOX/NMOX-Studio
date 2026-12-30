@@ -19,7 +19,7 @@ Karta **Studio projektu**, zadokowana obok Stanowiska pracy, albo
 ## Kroki
 
 1. **Postaw projekt.** `Plik ▸ Nowy projekt…` → wybierz szablon
-   (Angular, Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP i inne).
+   (Angular, Vue, Vanilla Web, Elixir, PHP LEMP i inne).
    Wybierz lokalizację (domyślnie `~/NMOX`) i zakończ. Projekt się
    otwiera, a stojak w niego celuje.
 

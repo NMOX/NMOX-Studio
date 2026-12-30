@@ -14,7 +14,7 @@
 
 ## 步骤
 
-1. **搭一个项目的脚手架。**`文件 ▸ 新建项目…` → 挑一个模板（Angular、Vue、Vanilla Web、Elixir/Phoenix、PHP LEMP，等等）。选一个位置（默认是 `~/NMOX`），然后完成。项目会打开，机架也会瞄准它。
+1. **搭一个项目的脚手架。**`文件 ▸ 新建项目…` → 挑一个模板（Angular、Vue、Vanilla Web、Elixir、PHP LEMP，等等）。选一个位置（默认是 `~/NMOX`），然后完成。项目会打开，机架也会瞄准它。
 
 2. **浏览文件树。**这棵文件树是真正的平台树 — 正确的文件类型图标、根节点上的 `[branch]` git 标注，以及完整的 Open/Cut/Copy/Delete/Rename/Tools/Properties 菜单。沉重的文件夹（`node_modules`、`.git`、`dist`）显示为没有子项，所以巨大的仓库也照样快。
 

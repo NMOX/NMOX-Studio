@@ -259,7 +259,7 @@ with script tags and **no** manifest opens too, as a STATIC project — the
 classic web is first-class, not an error.
 
 **Creating:** *New Project…* offers real scaffolds — Angular, Vue, Svelte
-(Vite + Svelte 5, runes syntax), Vanilla JS, Elixir/Phoenix,
+(Vite + Svelte 5, runes syntax), Vanilla JS, Elixir,
 PHP Web (LEMP, with compose file and front controller), and Classic Web
 (jQuery). Each template arrives with lint/format/test configs wired and
 a git repo initialized — one scaffold commit that, when the wizard runs
