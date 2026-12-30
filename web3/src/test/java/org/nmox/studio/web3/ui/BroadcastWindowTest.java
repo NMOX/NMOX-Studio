@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.web3.engine.InteractSession;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
+import org.nmox.studio.web3.model.AbiEntry;
+import org.nmox.studio.web3.model.AbiParam;
+import org.nmox.studio.web3.model.ContractArtifact;
 import org.nmox.studio.web3.model.DeploymentRecord;
 import org.openide.NotifyDescriptor;
 
@@ -310,6 +313,44 @@ class BroadcastWindowTest {
         studio.edt(() -> button(row("fund"), "SEND").doClick());
         assertThat(StudioFixture.said(row("fund"))).contains(InteractSession.READ_ONLY_REASON);
         assertThat(studio.chain.sent("eth_sendTransaction")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a call whose value cannot be encoded says so, and a refusal of the contract is told in the contract's words")
+    void aRefusalIsRead() throws Exception {
+        ContractArtifact asks = new ContractArtifact("Asks", "src/Asks.sol", List.of(AbiEntry.function("of",
+                List.of(AbiParam.of("id", "uint256")), List.of(AbiParam.of("", "uint256")), "view")), "0x", "0x");
+        studio.connect(LOCAL);
+        studio.edt(() -> studio.window.interact.openInteractFor(InteractSession.attached(asks, CONTRACT, false)));
+        type(row("of"), "id (uint256):", "x");
+        studio.edt(() -> button(row("of"), "CALL").doClick());
+        assertThat(studio.chain.sent("eth_call")).isEmpty();
+        assertThat(studio.status()).isNotEmpty();
+
+        studio.chain.on("eth_call", new StudioFixture.Refusal(3, "execution reverted",
+                "0x08c379a0" + StudioFixture.text("no such vault").substring(2)));
+        type(row("of"), "id (uint256):", "1");
+        studio.edt(() -> button(row("of"), "CALL").doClick());
+        studio.settle();
+        assertThat(StudioFixture.said(row("of"))).contains("no such vault");
+    }
+
+    @Test
+    @DisplayName("a contract that cannot be deployed here says why in place of the button's silence")
+    void whyNotDeploy() throws Exception {
+        studio.connect(REMOTE);
+        undeployed();
+        assertThat(button(studio.window, "Deploy").isEnabled()).isFalse();
+        assertThat(StudioFixture.said(studio.window)).contains("no unlocked accounts");
+
+        studio.connect(LOCAL, ACCOUNT);
+        ContractArtifact face = new ContractArtifact("IVault", "src/IVault.sol", List.of(), "0x", "0x");
+        studio.edt(() -> studio.window.interact.openInteractFor(InteractSession.deploying(face, true)));
+        assertThat(button(studio.window, "Deploy").isEnabled()).isFalse();
+        assertThat(StudioFixture.said(studio.window)).contains("IVault has no creation bytecode")
+                .contains(InteractSession.NO_CONSTRUCTOR_PARAMS);
+        studio.edt(() -> studio.window.interact.openInteractFor(InteractSession.attached(face, CONTRACT, true)));
+        assertThat(StudioFixture.all(studio.window, JButton.class)).noneMatch(b -> "SEND".equals(b.getText()));
     }
 
     // ---- attaching ------------------------------------------------------------------------------

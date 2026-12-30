@@ -117,6 +117,31 @@ class WatchAndImportsWindowTest {
     }
 
     @Test
+    @DisplayName("a chain that stops answering while it is watched is no longer said to be connected")
+    void theChainGoesAway() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        studio.connect(LOCAL);
+        String up = ((JLabel) studio.field("chipLabel")).getText();
+        CountDownLatch changed = new CountDownLatch(1);
+        studio.edt(() -> {
+            try {
+                ((JLabel) studio.field("chipLabel")).addPropertyChangeListener("text", e -> changed.countDown());
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        studio.chain.on("eth_blockNumber", params -> {
+            asked.countDown();
+            return new java.io.IOException("the node went away");
+        });
+        studio.press(studio.window, "START");
+        assertThat(asked.await(20, TimeUnit.SECONDS)).isTrue();
+        assertThat(changed.await(20, TimeUnit.SECONDS)).as("the chip changed").isTrue();
+        assertThat(up).contains("31337");
+        assertThat(((JLabel) studio.field("chipLabel")).getText()).isEqualTo(Web3StudioTopComponent.NOT_CONNECTED);
+    }
+
+    @Test
     @DisplayName("the filter names each contract with the start of its address, as text and never as markup, and keeps the choice")
     @SuppressWarnings("unchecked")
     void filter() throws Exception {

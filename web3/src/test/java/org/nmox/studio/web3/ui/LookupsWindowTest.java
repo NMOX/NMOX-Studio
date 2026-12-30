@@ -124,6 +124,45 @@ class LookupsWindowTest {
     }
 
     @Test
+    @DisplayName("a decimal amount goes in the token's smallest units, whole digits go as typed, and one that is too fine is refused unsent")
+    void amounts() throws Exception {
+        studio.connect(LOCAL, ACCOUNT);
+        studio.chain.mines("0x1", null);
+        answers(COIN, Map.of("name", text("Coin"), "decimals", word(6)));
+        attach(COIN);
+        transfer("1.5");
+        transfer("7");
+        List<JSONObject> sent = studio.chain.sent("eth_sendTransaction");
+        assertThat(sent).hasSize(2);
+        assertThat(sentAmount(sent.get(0))).isEqualTo(1_500_000);
+        assertThat(sentAmount(sent.get(1))).isEqualTo(7);
+
+        transfer("0.0000001");
+        assertThat(studio.status()).contains("6 decimals");
+        answers(COIN, Map.of("name", text("Coin")));
+        attach(COIN);
+        transfer("1.5");
+        assertThat(studio.status()).contains("decimals()");
+        assertThat(studio.chain.sent("eth_sendTransaction")).as("neither was sent").hasSize(2);
+    }
+
+    private void transfer(String amount) throws Exception {
+        java.awt.Container row = StudioFixture.all(studio.window, JLabel.class).stream()
+                .filter(l -> l.getText().endsWith(" transfer")).findFirst().orElseThrow().getParent();
+        studio.edt(() -> {
+            StudioFixture.input(row, "who (address):").setText(OTHER);
+            StudioFixture.input(row, "n (uint256):").setText(amount);
+            button(row, "SEND").doClick();
+        });
+        studio.settle();
+    }
+
+    private static long sentAmount(JSONObject request) {
+        String data = request.getJSONArray("params").getJSONObject(0).getString("data");
+        return Long.parseLong(data.substring(data.length() - 15), 16);
+    }
+
+    @Test
     @DisplayName("what a token answered belongs to the session that asked: the next token's line and decimals are its own")
     void aLateTokenAnswer() throws Exception {
         studio.connect(LOCAL, ACCOUNT);
