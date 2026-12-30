@@ -17,7 +17,7 @@ dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcCore.java 2402
 
-dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java 1631 +11 what a dialog confirmed belongs to the project it was asked for
+dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java 1631 +25 what a dialog confirmed belongs to the project it was asked for; a password is asked about before it is used
 
 editor/src/main/java/org/nmox/studio/editor/i18n/I18nCatalogs.java 1289
 
@@ -73,4 +73,4 @@ ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
 ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +1 the file is noted before it is read, so a pull during the load is not written over
 
-web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +104 what a question, a scan, a gas report or a receipt answers belongs to the project that asked, and Deploy sends what was built last
+web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +108 what a question, a scan, a gas report or a receipt answers belongs to the project that asked, and Deploy sends what was built last; a secret address is one project's

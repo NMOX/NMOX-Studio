@@ -39,14 +39,14 @@ class NetworksWindowTest {
         Field usable = RpcSecrets.class.getDeclaredField("keyringUsable");
         usable.setAccessible(true);
         usable.set(null, false);
-        RpcSecrets.delete("Gateway");
+        RpcSecrets.delete(dir, "Gateway");
         studio = new StudioFixture(dir);
     }
 
     @AfterEach
     void close() throws Exception {
         studio.close();
-        RpcSecrets.delete("Gateway");
+        RpcSecrets.delete(dir, "Gateway");
     }
 
     private void add(String name, String chain, boolean secret) throws Exception {
@@ -79,8 +79,8 @@ class NetworksWindowTest {
         return Files.readString(dir.toPath().resolve(Web3WorkspaceIO.FILENAME));
     }
 
-    private static boolean kept() {
-        char[] read = RpcSecrets.read("Gateway");
+    private boolean kept() {
+        char[] read = RpcSecrets.read(dir, "Gateway");
         return read != null && Arrays.equals(read, ADDRESS.toCharArray());
     }
 
@@ -100,14 +100,14 @@ class NetworksWindowTest {
 
         remove(NotifyDescriptor.YES_OPTION);
         assertThat(file()).doesNotContain("Gateway");
-        assertThat(RpcSecrets.read("Gateway") == null).as("the key went with it").isTrue();
+        assertThat(RpcSecrets.read(dir, "Gateway") == null).as("the key went with it").isTrue();
         assertThat(studio.window.selectedNetwork()).isEqualTo(Web3StudioTopComponent.LOCAL_ANVIL);
     }
 
     @Test
     @DisplayName("a network whose address is a secret is connected to only once that address is kept, never at an older one of its name")
     void probedAtWhatWasTyped() throws Exception {
-        RpcSecrets.save("Gateway", "http://127.0.0.1:1/OLDER".toCharArray());
+        RpcSecrets.save(dir, "Gateway", "http://127.0.0.1:1/OLDER".toCharArray());
         studio.person.then(form(c -> {
             StudioFixture.input(c, "Network name").setText("Gateway");
             StudioFixture.input(c, "RPC URL").setText(ADDRESS);
@@ -132,7 +132,7 @@ class NetworksWindowTest {
     void aPlainNetwork() throws Exception {
         add("Gateway", "1", false);
         assertThat(Web3WorkspaceIO.load(dir).networks()).containsExactly(new Network("Gateway", 1, false, ADDRESS));
-        assertThat(RpcSecrets.read("Gateway") == null).isTrue();
+        assertThat(RpcSecrets.read(dir, "Gateway") == null).isTrue();
         remove(NotifyDescriptor.YES_OPTION);
         assertThat(studio.person.question(1)).doesNotContainIgnoringCase("keychain");
         assertThat(Web3WorkspaceIO.load(dir).networks()).isEqualTo(List.of());

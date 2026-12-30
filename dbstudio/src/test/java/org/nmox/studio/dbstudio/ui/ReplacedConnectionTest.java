@@ -151,7 +151,7 @@ class ReplacedConnectionTest {
     }
 
     private DbBackend backendFor(ConnectionSpec spec) throws Exception {
-        DbBackend backend = call("backendFor", new Class<?>[]{ConnectionSpec.class}, spec);
+        DbBackend backend = call("backendFor", new Class<?>[]{java.io.File.class, ConnectionSpec.class}, window.boundDir(), spec);
         if (backend != null) {
             opened.add(backend);
         }

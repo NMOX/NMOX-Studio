@@ -28,7 +28,7 @@ class OtherProjectsSaveTest {
     @BeforeEach
     void setUp() throws Exception {
         f = new DbWindowFixture(project, personal);
-        Passwords.save(OURS.id(), "made-up".toCharArray());
+        Passwords.save(project.toFile(), OURS, "made-up".toCharArray());
         Files.writeString(theirs.resolve(DbWorkspaceIO.FILENAME), DbWorkspaceIO.toJson(
                 new DbWorkspaceIO.Workspace(List.of(), List.of(), List.of())));
         f.onEdt(() -> {
@@ -39,7 +39,7 @@ class OtherProjectsSaveTest {
 
     @AfterEach
     void restore() throws Exception {
-        Passwords.delete(OURS.id());
+        Passwords.delete(project.toFile(), OURS.id());
         f.close();
     }
 
@@ -60,6 +60,6 @@ class OtherProjectsSaveTest {
         f.saved();
         DbWindowFixture.laneIdle();
         assertThat(f.window.pending.removalsPending).containsExactly(removal);
-        assertThat(Passwords.read(OURS.id()) != null).as("the password is still there").isTrue();
+        assertThat(Passwords.read(project.toFile(), OURS) != null).as("the password is still there").isTrue();
     }
 }

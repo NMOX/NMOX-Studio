@@ -106,6 +106,8 @@ final class WatchPane {
      * once to resolve the WebSocket endpoint.
      */
     private volatile Network watchNetwork;
+    /** Whose network that is: its secret address is kept for this project. */
+    private volatile java.io.File watchProject;
 
     /** That network's display name, for the session's own status lines. */
     private volatile String watchNetworkName = "";
@@ -170,6 +172,7 @@ final class WatchPane {
         }
         Network network = window.selectedNetwork();
         watchNetwork = network;
+        watchProject = window.boundDir();
         watchNetworkName = network == null
                 ? Bundle.Web3StudioTopComponent_theChain() : network.name();
         updateWatchAddresses();
@@ -200,7 +203,7 @@ final class WatchPane {
         public String wsUrl() {
             Network network = watchNetwork;
             return network == null ? null
-                    : WatchEndpoint.wsUrl(network.wsUrl(), urlFor(network));
+                    : WatchEndpoint.wsUrl(network.wsUrl(), urlFor(watchProject, network));
         }
 
         @Override

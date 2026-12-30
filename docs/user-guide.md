@@ -2006,7 +2006,12 @@ traffic.
 
 Connect to SQLite, PostgreSQL, MySQL, MariaDB, MongoDB, or CouchDB —
 drivers are bundled, nothing to install. Passwords go **only** to your OS
-keychain. **Use TLS** in the connection dialog encrypts the link to a
+keychain, each for this one project folder and one server. A copy of the
+project somewhere else, or the folder after you move it, asks for them
+again. If the project's file names another server than the one you typed the
+password for, after a `git pull` for example, you are asked before it is
+sent there. A password saved before 3.24.8 is used after you say yes, once
+for each project, and that question names the server too. **Use TLS** in the connection dialog encrypts the link to a
 MySQL, MariaDB or CouchDB server and verifies its certificate — a cloud
 database that requires TLS connects, a local one without it connects in
 the clear as before, and a server that offers no TLS says so in plain
@@ -2275,8 +2280,8 @@ blocks and decodes event logs live: on a local chain such as ANVIL it
 subscribes over WebSocket, and anywhere else, or if the socket drops, it
 polls every 2 seconds and says so, without missing or repeating a block. **Oversight** shows the gas report,
 EIP-170 size verdicts per contract, and your deployment address book
-(persisted to `.nmoxweb3.json`; secret RPC URLs live in the keychain and
-never reach the file).
+(persisted to `.nmoxweb3.json`; secret RPC URLs live in the keychain, each
+for this one project folder, and never reach the file).
 
 **Import ABI…** (toolbar) makes any deployed contract interactable
 with no build at all — paste its ABI from a block explorer or a

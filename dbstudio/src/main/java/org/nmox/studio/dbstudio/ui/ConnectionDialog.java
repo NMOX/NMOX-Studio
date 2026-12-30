@@ -307,12 +307,10 @@ final class ConnectionDialog extends JPanel {
         ConnectionSpec probe = org.nmox.studio.dbstudio.model.SqlitePaths.forOpening(project,
                 specFromFields(existing != null ? existing.id() : "test"));
         char[] typed = passwordField.getPassword();
-        String storedId = existing != null ? existing.id() : null;
         testLabel.setForeground(Color.GRAY);
         testLabel.setText(Bundle.ConnectionDialog_testing());
         DbStudioTopComponent.RP.post(() -> {
-            char[] password = typed.length > 0 ? typed
-                    : (storedId != null ? Passwords.read(storedId) : null);
+            char[] password = typed.length > 0 ? typed : existing != null ? stored(probe) : null;
             DbBackend backend = DbBackend.create(probe, password);
             String error = backend.test();
             backend.close();
@@ -331,6 +329,22 @@ final class ConnectionDialog extends JPanel {
         });
     }
 
+    /**
+     * Worker. The password for the file's server goes to the one typed into these fields: that is
+     * this person's word. Any other is asked about, with the server the Test goes to.
+     */
+    private char[] stored(ConnectionSpec probe) {
+        char[] password = Passwords.read(project, probe);
+        if (password == null) {
+            password = Passwords.read(project, existing);
+        }
+        if (password == null) {
+            PasswordQuestion.settle(project, probe);
+            password = Passwords.read(project, probe);
+        }
+        return password;
+    }
+
     /** Builds the final spec and stores a typed password; call only after OK. */
     private ConnectionSpec commit() {
         String id = existing != null ? existing.id() : UUID.randomUUID().toString();
@@ -340,11 +354,14 @@ final class ConnectionDialog extends JPanel {
             char[] copy = typed.clone();
             // the keyring may block on OS calls — never on the EDT
             DbStudioTopComponent.RP.post(() -> {
-                Passwords.save(id, copy);
+                Passwords.save(project, spec, copy);
                 Arrays.fill(copy, '\0');
             });
         }
         Arrays.fill(typed, '\0');
+        if (typed.length == 0 && existing != null) {
+            DbStudioTopComponent.RP.post(() -> Passwords.edited(project, existing, spec));
+        }
         // the chooser writes an absolute path; inside the project it is
         // stored relative, so a teammate's clone opens the same file (3.4)
         return org.nmox.studio.dbstudio.model.SqlitePaths.forStoring(project, spec);

@@ -196,7 +196,9 @@ class WaypointDeviceTest {
             // as the platform does it: a project is opened, and its rack restored, on a thread of its own
             waypoint.applyState(Map.of("workspace", "@mono/web"));
             await(() -> rack.getWorkspaceOverride() != null && rack.getWorkspaceOverride().endsWith("web"));
-            assertThat(steeredOn).isNotEmpty().containsOnly("the event thread");
+            // the rack notes where it is steered first and tells its devices after that
+            await(() -> !steeredOn.isEmpty());
+            assertThat(steeredOn).containsOnly("the event thread");
         } finally {
             rack.shutdown();
         }

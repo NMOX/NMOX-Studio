@@ -1,7 +1,10 @@
 package org.nmox.studio.core.util;
 
+import java.awt.Dimension;
+import java.awt.Insets;
 import javax.swing.JTextArea;
 import javax.swing.UIManager;
+import javax.swing.text.View;
 
 /**
  * Dialog messages that show external text as TEXT (v2.86.0, the
@@ -25,9 +28,45 @@ public final class PlainDialogs {
     private PlainDialogs() {
     }
 
+    /** As wide as a message has to be before its own width counts. */
+    private static final int LEAST_COLUMNS = 24;
+
+    /**
+     * Says how high it is at the width it will have. A wrapping text area
+     * answers for the width it has at the moment: with none, as if it did
+     * not wrap; and the platform's dialog lays its parts out once while
+     * they are a few pixels wide, one letter to a line. The box around the
+     * message kept that height, thousands of pixels, and put the text in the
+     * middle of it: a message of three lines or more was an icon and two
+     * buttons, with the words far below the dialog's edge (3.24.8).
+     */
+    private static final class Message extends JTextArea {
+
+        private static final long serialVersionUID = 1L;
+
+        Message(String text) {
+            super(text);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension size = super.getPreferredSize();
+            if (!getLineWrap() || getColumns() == 0) {
+                return size;
+            }
+            Insets in = getInsets();
+            int least = LEAST_COLUMNS * getColumnWidth();
+            int width = getWidth() - in.left - in.right;
+            View text = getUI().getRootView(this);
+            text.setSize(width >= least ? width : getColumns() * getColumnWidth(), Short.MAX_VALUE);
+            size.height = (int) Math.ceil(text.getPreferredSpan(View.Y_AXIS)) + in.top + in.bottom;
+            return size;
+        }
+    }
+
     /** A read-only, wrapping, named text area sized like a message label. */
     public static JTextArea plain(String text, String accessibleName) {
-        JTextArea area = org.nmox.studio.core.util.TextDirection.followsReader(new JTextArea(text == null ? "" : text));
+        JTextArea area = org.nmox.studio.core.util.TextDirection.followsReader(new Message(text == null ? "" : text));
         area.setEditable(false);
         // never a focus stop: a confirmation's keyboard flow belongs to its
         // safe-default button (the v1.98.0 law — Enter answers No), and a
@@ -37,7 +76,7 @@ public final class PlainDialogs {
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setOpaque(false);
-        area.setColumns(Math.min(72, Math.max(24, longestLine(area.getText()))));
+        area.setColumns(Math.min(72, Math.max(LEAST_COLUMNS, longestLine(area.getText()))));
         area.setFont(UIManager.getFont("Label.font"));
         area.setBorder(null);
         area.getAccessibleContext().setAccessibleName(accessibleName);

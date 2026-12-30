@@ -1,14 +1,19 @@
 package org.nmox.studio.web3.io;
 
+import java.io.File;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.nmox.studio.core.secrets.ProjectSecrets;
 import org.nmox.studio.core.secrets.SecretStore;
 
 /**
  * Where secret RPC URLs actually live: the OS keychain, through
- * {@link SecretStore}, under {@code "nmox.web3." + networkId}. The
- * {@code .nmoxweb3.json} workspace file never carries one — this class
- * is the only door (the DB Studio Passwords idiom, verbatim).
+ * {@link SecretStore}, under {@code "nmox.project.web3."}, the project
+ * folder's key and the network's name ({@link ProjectSecrets} says why the
+ * folder is in it). The {@code .nmoxweb3.json} workspace file never carries
+ * one — this class is the only door. Releases through 3.24.7 used {@code
+ * "nmox.web3." + name}; what they kept is used after a yes ({@link #settleOlder}).
  *
  * <p>When the keychain cannot be used, {@link SecretStore} holds the value
  * in memory until the application ends, never in a file, and the balloon
@@ -25,7 +30,6 @@ import org.nmox.studio.core.secrets.SecretStore;
 public final class RpcSecrets {
 
     private static final Logger LOG = Logger.getLogger(RpcSecrets.class.getName());
-    private static final String PREFIX = "nmox.web3.";
 
     /**
      * Flipped to false the first time the keyring throws, so a broken
@@ -38,39 +42,31 @@ public final class RpcSecrets {
     }
 
     /**
-     * Stores the secret RPC URL for a network. A null value is a
-     * {@link #delete(String)}. The caller keeps ownership of the array
+     * Stores the secret RPC URL for a network of a project. A null value is a
+     * {@link #delete}. The caller keeps ownership of the array
      * (a copy is stored) and may wipe it afterwards.
      */
-    public static void save(String networkId, char[] url) {
-        if (networkId == null) {
-            return;
-        }
-        if (url == null) {
-            delete(networkId);
-            return;
-        }
-        STORE.save(PREFIX + networkId, url, "NMOX Studio Web3 RPC endpoint " + networkId);
+    public static void save(File project, String networkId, char[] url) {
+        KEPT.save(project, networkId, null, url);
     }
 
     /**
-     * Reads the secret RPC URL for a network, or null when none is
-     * stored. The returned array is the caller's copy — wipe it after
+     * Reads the secret RPC URL for a network of a project, or null when none
+     * is stored. The returned array is the caller's copy — wipe it after
      * building the client.
      */
-    public static char[] read(String networkId) {
-        if (networkId == null) {
-            return null;
-        }
-        return STORE.read(PREFIX + networkId);
+    public static char[] read(File project, String networkId) {
+        return KEPT.read(project, networkId, null);
     }
 
-    /** Removes the stored URL for a network, if any. */
-    public static void delete(String networkId) {
-        if (networkId == null) {
-            return;
-        }
-        STORE.delete(PREFIX + networkId);
+    /** Removes the stored URL for a network of a project, if any. */
+    public static String delete(File project, String networkId) {
+        return KEPT.delete(project, networkId);
+    }
+
+    /** Before an address is used: asks about one that a release through 3.24.7 kept. See {@link ProjectSecrets#settle}. */
+    public static void settleOlder(File project, String networkId, BooleanSupplier ask) {
+        KEPT.settle(project, networkId, null, ask, typedFor -> false);
     }
 
     private static void degrade(Throwable t) {
@@ -83,4 +79,7 @@ public final class RpcSecrets {
 
     private static final SecretStore STORE = new SecretStore(() -> keyringUsable, RpcSecrets::degrade,
             new SecretStore.Warning(Bundle::RpcSecrets_keychainUnavailableTitle, Bundle::RpcSecrets_keychainUnavailableDetail));
+
+    private static final ProjectSecrets KEPT = new ProjectSecrets(STORE, "nmox.project.web3.", "nmox.web3.",
+            "NMOX Studio Web3 RPC endpoint", (typedFor, now) -> false);
 }
