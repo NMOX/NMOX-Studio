@@ -143,23 +143,25 @@ public final class NothingLeftOpen implements TempDirDeletionStrategy {
     }
 
     private static String within(Path folder, Path path) {
-        if (path.equals(folder)) {
-            return "the folder itself";
-        }
         // JUnit names the path as the test was given it, which may not be the real one (macOS, Windows 8.3)
-        for (Path p = path.getParent(); p != null; p = p.getParent()) {
+        for (Path p = path; p != null; p = p.getParent()) {
             if (p.getFileName() != null && p.getFileName().equals(folder.getFileName())) {
-                return p.relativize(path).toString();
+                return p.equals(path) ? "the folder itself" : p.relativize(path).toString();
             }
         }
         return path.toString();
     }
 
-    /** The programs this JVM started that have not ended: on Windows, the likely holder. */
+    /**
+     * The programs this JVM started that have not ended: on Windows, the
+     * likely holder. Not {@code conhost.exe}: Windows gives one to every
+     * program with a console, this JVM included, and it holds nothing.
+     */
     private static String stillRunning() {
         String names = ProcessHandle.current().descendants()
                 .map(p -> p.info().command().map(c -> Path.of(c).getFileName().toString()).orElse("?")
                         + " (pid " + p.pid() + ")")
+                .filter(name -> !name.startsWith("conhost.exe "))
                 .collect(Collectors.joining(", "));
         return names.isEmpty() ? " No process of this test JVM is running, so a thread of its own holds it."
                 : " Processes of this test JVM that still run: " + names + ".";

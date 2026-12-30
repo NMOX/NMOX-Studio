@@ -404,8 +404,13 @@ class KvasirDeviceLocalTest {
                 .contains("Stopped. The connection to localhost:11434 was closed.");
         assertThat(transport.posts.get()).as("and did not start a second one").isEqualTo(1);
 
-        // the lane is free: the next press is a new ask
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        // the lane is free: the next press is a new ask. The LCD says
+        // "Stopped." a moment before the ask is over, and a press in that
+        // moment is one more stop
+        for (int i = 0; i < 200 && device.askRunningForTest(); i++) {
+            Thread.sleep(50);
+        }
+        assertThat(device.askRunningForTest()).as("the ask is over").isFalse();
         javax.swing.SwingUtilities.invokeAndWait(device::pressExplain);
         for (int i = 0; i < 200 && transport.posts.get() < 2; i++) {
             Thread.sleep(50);

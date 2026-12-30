@@ -41,6 +41,14 @@ them had no cure. Both had one since 3.16.0 and 3.17.0; nobody had proven it.
    standing in the test's folder. And the summary of the Soak workflow listed
    a test's runs in the order the folder gave its files, so its own test
    passed on every Mac and in four of ten Linux builds.
+6. **What a test leaves running answers in the next test.** On Windows one
+   build in ten was red because a tool was still being asked when its test
+   ended, and its answer called the next test's hook. Another pressed a
+   button as soon as the window said "Stopped.", one event before the ask was
+   over. Both were forced with a delay before they were mended, and stayed
+   green under it afterwards.
+7. **A path has two spellings on Windows and on a Mac.** `RUNNER~1` and
+   `/var` are not the folder's real name. Compare names, or real paths.
 
 ## 2026-12-30: v3.24.9
 

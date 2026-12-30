@@ -48,7 +48,15 @@ class ServerHelloTest {
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws InterruptedException {
+        // a tool that is still being asked calls "again" when it answers, and
+        // by then that is the next test's (the first Soak run, on Windows)
+        for (Thread asking : Thread.getAllStackTraces().keySet()) {
+            if (asking.getName().startsWith("nmox-lsp-ask-")) {
+                asking.join(15_000);
+                assertThat(asking.isAlive()).as(asking.getName() + " has ended").isFalse();
+            }
+        }
         ServerHello.forgetForTest();
     }
 
