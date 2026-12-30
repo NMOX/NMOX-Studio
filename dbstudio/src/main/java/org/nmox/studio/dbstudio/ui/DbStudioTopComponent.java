@@ -876,7 +876,8 @@ public final class DbStudioTopComponent extends TopComponent {
         status(Bundle.DbStudioTopComponent_testing(spec.name()), Color.GRAY);
         File project = boundDir();
         RP.post(() -> {
-            char[] password = Passwords.read(spec.id());
+            OlderPassword.settle(project, spec);
+            char[] password = Passwords.read(project, spec.id());
             DbBackend backend = DbBackend.create(
                     org.nmox.studio.dbstudio.model.SqlitePaths.forOpening(project, spec), password);
             if (password != null) {
@@ -918,6 +919,13 @@ public final class DbStudioTopComponent extends TopComponent {
      * two orders one is caught here and the other there.
      */
     DbBackend backendFor(ConnectionSpec spec) {
+        if (!isServicesSpec(spec) && !backends.containsKey(spec.id())) {
+            File asked = boundDir();
+            OlderPassword.settle(asked, spec); // before the map's lock: the event thread waits for that one
+            if (!asked.equals(boundDir())) {
+                return null; // it was asked for in a project that is no longer open here
+            }
+        }
         DbBackend held = backends.computeIfAbsent(spec.id(), id -> {
             if (id.startsWith(ServicesBackend.ID_PREFIX)) {
                 DatabaseConnection connection = serviceConnections.get(id);
@@ -926,11 +934,12 @@ public final class DbStudioTopComponent extends TopComponent {
             if (!specs.contains(spec)) {
                 return null;
             }
-            char[] password = Passwords.read(id);
+            File project = boundDir();
+            char[] password = Passwords.read(project, id);
             try {
                 // a stored SQLite path may be project-relative (3.4)
                 return DbBackend.create(org.nmox.studio.dbstudio.model.SqlitePaths.forOpening(
-                        boundDir(), spec), password); // the backend copies the array
+                        project, spec), password); // the backend copies the array
             } finally {
                 if (password != null) {
                     Arrays.fill(password, '\0');

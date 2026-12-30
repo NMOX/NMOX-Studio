@@ -46,12 +46,14 @@ class ReaimUnderDialogTest {
     @BeforeEach
     void setUp() throws Exception {
         f = new DbWindowFixture(project, personal);
-        Passwords.save(SHOP.id(), KEPT.clone());
+        Passwords.save(project.toFile(), SHOP.id(), KEPT.clone());
+        Passwords.save(theirs.toFile(), SHOP.id(), KEPT.clone());
     }
 
     @AfterEach
     void restore() throws Exception {
-        Passwords.delete(SHOP.id());
+        Passwords.delete(project.toFile(), SHOP.id());
+        Passwords.delete(theirs.toFile(), SHOP.id());
         f.close();
     }
 
@@ -94,7 +96,9 @@ class ReaimUnderDialogTest {
         assertThat(theirsNow()).isEqualTo(held);
         assertThat(f.window.specs).containsExactly(SHOP);
         DbWindowFixture.laneIdle();
-        assertThat(Arrays.equals(Passwords.read(SHOP.id()), KEPT)).as("the password stays").isTrue();
+        for (Path dir : List.of(project, theirs)) {
+            assertThat(Arrays.equals(Passwords.read(dir.toFile(), SHOP.id()), KEPT)).as("the password stays").isTrue();
+        }
     }
 
     @Test

@@ -49,16 +49,16 @@ class ReaimUnderQuestionTest {
         Field usable = RpcSecrets.class.getDeclaredField("keyringUsable");
         usable.setAccessible(true);
         usable.set(null, false);
-        RpcSecrets.save("Gateway", THEIR_ADDRESS.toCharArray());
         ours = Files.createDirectories(root.resolve("ours")).toFile();
         theirs = Files.createDirectories(root.resolve("theirs")).toFile();
+        RpcSecrets.save(theirs, "Gateway", THEIR_ADDRESS.toCharArray());
         studio = new StudioFixture(ours);
     }
 
     @AfterEach
     void close() throws Exception {
         studio.close();
-        RpcSecrets.delete("Gateway");
+        RpcSecrets.delete(theirs, "Gateway");
     }
 
     /** The person fills the dialog, the window is bound to the other project, and then the answer comes. */
@@ -78,7 +78,7 @@ class ReaimUnderQuestionTest {
         assertThat(studio.person.asked).hasSize(1);
         Path file = theirs.toPath().resolve(Web3WorkspaceIO.FILENAME);
         assertThat(Files.exists(file) ? Files.readString(file) : "").as("the next project's file").isEqualTo(theirFile);
-        assertThat(Arrays.equals(RpcSecrets.read("Gateway"), THEIR_ADDRESS.toCharArray())).as("its key").isTrue();
+        assertThat(Arrays.equals(RpcSecrets.read(theirs, "Gateway"), THEIR_ADDRESS.toCharArray())).as("its key").isTrue();
     }
 
     private String theirsHolds(List<Network> networks, List<DeploymentRecord> book, List<ImportedContract> imports)

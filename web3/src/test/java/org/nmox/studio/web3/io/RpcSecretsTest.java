@@ -15,6 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class RpcSecretsTest {
 
+    private static final java.io.File HERE = new java.io.File("a-project");
+
     @BeforeEach
     void forceInMemoryFallback() {
         RpcSecrets.keyringUsable = false;
@@ -23,10 +25,10 @@ class RpcSecretsTest {
     @Test
     @DisplayName("save/read round-trips a secret URL through the in-memory fallback")
     void saveReadRoundTrip() {
-        RpcSecrets.save("net-rt", "https://x.io/v3/KEY".toCharArray());
+        RpcSecrets.save(HERE, "net-rt", "https://x.io/v3/KEY".toCharArray());
 
-        assertThat(reads(RpcSecrets.read("net-rt"), "https://x.io/v3/KEY")).isTrue();
-        RpcSecrets.delete("net-rt");
+        assertThat(reads(RpcSecrets.read(HERE, "net-rt"), "https://x.io/v3/KEY")).isTrue();
+        RpcSecrets.delete(HERE, "net-rt");
     }
 
     /**
@@ -42,61 +44,61 @@ class RpcSecretsTest {
     @Test
     @DisplayName("read returns null for a network that never saved a URL")
     void readUnknownIsNull() {
-        assertThat(RpcSecrets.read("net-never-saved") == null).isTrue();
+        assertThat(RpcSecrets.read(HERE, "net-never-saved") == null).isTrue();
     }
 
     @Test
     @DisplayName("delete removes the stored URL; a second delete is harmless")
     void deleteRemoves() {
-        RpcSecrets.save("net-del", "gone".toCharArray());
-        RpcSecrets.delete("net-del");
+        RpcSecrets.save(HERE, "net-del", "gone".toCharArray());
+        RpcSecrets.delete(HERE, "net-del");
 
-        assertThat(RpcSecrets.read("net-del") == null).isTrue();
-        RpcSecrets.delete("net-del"); // no-op, no throw
+        assertThat(RpcSecrets.read(HERE, "net-del") == null).isTrue();
+        RpcSecrets.delete(HERE, "net-del"); // no-op, no throw
     }
 
     @Test
     @DisplayName("saving again overwrites the previous URL")
     void saveOverwrites() {
-        RpcSecrets.save("net-ow", "old".toCharArray());
-        RpcSecrets.save("net-ow", "new".toCharArray());
+        RpcSecrets.save(HERE, "net-ow", "old".toCharArray());
+        RpcSecrets.save(HERE, "net-ow", "new".toCharArray());
 
-        assertThat(reads(RpcSecrets.read("net-ow"), "new")).isTrue();
-        RpcSecrets.delete("net-ow");
+        assertThat(reads(RpcSecrets.read(HERE, "net-ow"), "new")).isTrue();
+        RpcSecrets.delete(HERE, "net-ow");
     }
 
     @Test
     @DisplayName("saving null is a delete")
     void saveNullDeletes() {
-        RpcSecrets.save("net-null", "was-here".toCharArray());
-        RpcSecrets.save("net-null", null);
+        RpcSecrets.save(HERE, "net-null", "was-here".toCharArray());
+        RpcSecrets.save(HERE, "net-null", null);
 
-        assertThat(RpcSecrets.read("net-null") == null).isTrue();
+        assertThat(RpcSecrets.read(HERE, "net-null") == null).isTrue();
     }
 
     @Test
     @DisplayName("the store keeps its own copy: mutating caller arrays changes nothing")
     void defensiveCopies() {
         char[] mine = "keepsafe".toCharArray();
-        RpcSecrets.save("net-copy", mine);
+        RpcSecrets.save(HERE, "net-copy", mine);
         java.util.Arrays.fill(mine, 'x'); // caller wipes its array, as it should
 
-        char[] out = RpcSecrets.read("net-copy");
+        char[] out = RpcSecrets.read(HERE, "net-copy");
         assertThat(reads(out, "keepsafe")).isTrue();
 
         java.util.Arrays.fill(out, 'y'); // and mutating the returned copy...
-        assertThat(reads(RpcSecrets.read("net-copy"), "keepsafe"))
+        assertThat(reads(RpcSecrets.read(HERE, "net-copy"), "keepsafe"))
                 .as("...does not corrupt the stored value")
                 .isTrue();
-        RpcSecrets.delete("net-copy");
+        RpcSecrets.delete(HERE, "net-copy");
     }
 
     @Test
     @DisplayName("null network ids are ignored, never a crash")
     void nullIdSafe() {
-        RpcSecrets.save(null, "x".toCharArray());
-        RpcSecrets.delete(null);
-        assertThat(RpcSecrets.read(null) == null).isTrue();
+        RpcSecrets.save(HERE, null, "x".toCharArray());
+        RpcSecrets.delete(HERE, null);
+        assertThat(RpcSecrets.read(HERE, null) == null).isTrue();
     }
 
     @Test

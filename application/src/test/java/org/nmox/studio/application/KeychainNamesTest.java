@@ -116,19 +116,32 @@ class KeychainNamesTest {
     }
 
     @Test
-    @DisplayName("a database password is filed under nmox.db.<connection>")
+    @DisplayName("a database password is filed under nmox.project.db.<folder>.<connection>; the one from before 3.24.8, under nmox.db.<connection>, is copied after a yes")
     void databasePasswords() throws Exception {
-        filedUnder("nmox.db.orders", () -> Passwords.save("orders", VALUE.toCharArray()),
-                () -> assertThat(Passwords.read("orders")).containsExactly(VALUE.toCharArray()),
-                () -> Passwords.delete("orders"));
+        String name = "nmox.project.db." + PersonalState.key(workspace) + ".orders";
+        filedUnder(name, () -> Passwords.save(workspace, "orders", VALUE.toCharArray()),
+                () -> assertThat(Passwords.read(workspace, "orders")).containsExactly(VALUE.toCharArray()),
+                () -> Passwords.delete(workspace, "orders"));
+        olderIsCopied("nmox.db.orders", name, () -> Passwords.settleOlder(workspace, "orders", () -> true));
     }
 
     @Test
-    @DisplayName("a secret RPC address is filed under nmox.web3.<network>")
+    @DisplayName("a secret RPC address is filed under nmox.project.web3.<folder>.<network>; the one from before 3.24.8, under nmox.web3.<network>, is copied after a yes")
     void rpcAddresses() throws Exception {
-        filedUnder("nmox.web3.sepolia", () -> RpcSecrets.save("sepolia", VALUE.toCharArray()),
-                () -> assertThat(RpcSecrets.read("sepolia")).containsExactly(VALUE.toCharArray()),
-                () -> RpcSecrets.delete("sepolia"));
+        String name = "nmox.project.web3." + PersonalState.key(workspace) + ".sepolia";
+        filedUnder(name, () -> RpcSecrets.save(workspace, "sepolia", VALUE.toCharArray()),
+                () -> assertThat(RpcSecrets.read(workspace, "sepolia")).containsExactly(VALUE.toCharArray()),
+                () -> RpcSecrets.delete(workspace, "sepolia"));
+        olderIsCopied("nmox.web3.sepolia", name, () -> RpcSecrets.settleOlder(workspace, "sepolia", () -> true));
+    }
+
+    private static void olderIsCopied(String older, String name, Doing settle) throws Exception {
+        forget();
+        PinnedKeychain.HELD.put(older, VALUE.toCharArray());
+        settle.run();
+        settle();
+        assertThat(PinnedKeychain.HELD).containsOnlyKeys(older, name);
+        assertThat(new String(PinnedKeychain.HELD.get(name))).isEqualTo(VALUE);
     }
 
     @Test

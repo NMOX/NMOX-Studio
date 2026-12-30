@@ -15,6 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class PasswordsTest {
 
+    private static final java.io.File HERE = new java.io.File("a-project");
+
     @BeforeEach
     void forceInMemoryFallback() {
         Passwords.keyringUsable = false;
@@ -23,10 +25,10 @@ class PasswordsTest {
     @Test
     @DisplayName("save/read round-trips a password through the in-memory fallback")
     void saveReadRoundTrip() {
-        Passwords.save("spec-rt", "s3cret!".toCharArray());
+        Passwords.save(HERE, "spec-rt", "s3cret!".toCharArray());
 
-        assertThat(reads(Passwords.read("spec-rt"), "s3cret!")).isTrue();
-        Passwords.delete("spec-rt");
+        assertThat(reads(Passwords.read(HERE, "spec-rt"), "s3cret!")).isTrue();
+        Passwords.delete(HERE, "spec-rt");
     }
 
     /**
@@ -42,61 +44,61 @@ class PasswordsTest {
     @Test
     @DisplayName("read returns null for a spec that never saved a password")
     void readUnknownIsNull() {
-        assertThat(Passwords.read("spec-never-saved") == null).isTrue();
+        assertThat(Passwords.read(HERE, "spec-never-saved") == null).isTrue();
     }
 
     @Test
     @DisplayName("delete removes the stored password; a second delete is harmless")
     void deleteRemoves() {
-        Passwords.save("spec-del", "gone".toCharArray());
-        Passwords.delete("spec-del");
+        Passwords.save(HERE, "spec-del", "gone".toCharArray());
+        Passwords.delete(HERE, "spec-del");
 
-        assertThat(Passwords.read("spec-del") == null).isTrue();
-        Passwords.delete("spec-del"); // no-op, no throw
+        assertThat(Passwords.read(HERE, "spec-del") == null).isTrue();
+        Passwords.delete(HERE, "spec-del"); // no-op, no throw
     }
 
     @Test
     @DisplayName("saving again overwrites the previous password")
     void saveOverwrites() {
-        Passwords.save("spec-ow", "old".toCharArray());
-        Passwords.save("spec-ow", "new".toCharArray());
+        Passwords.save(HERE, "spec-ow", "old".toCharArray());
+        Passwords.save(HERE, "spec-ow", "new".toCharArray());
 
-        assertThat(reads(Passwords.read("spec-ow"), "new")).isTrue();
-        Passwords.delete("spec-ow");
+        assertThat(reads(Passwords.read(HERE, "spec-ow"), "new")).isTrue();
+        Passwords.delete(HERE, "spec-ow");
     }
 
     @Test
     @DisplayName("saving null is a delete")
     void saveNullDeletes() {
-        Passwords.save("spec-null", "was-here".toCharArray());
-        Passwords.save("spec-null", null);
+        Passwords.save(HERE, "spec-null", "was-here".toCharArray());
+        Passwords.save(HERE, "spec-null", null);
 
-        assertThat(Passwords.read("spec-null") == null).isTrue();
+        assertThat(Passwords.read(HERE, "spec-null") == null).isTrue();
     }
 
     @Test
     @DisplayName("the store keeps its own copy: mutating caller arrays changes nothing")
     void defensiveCopies() {
         char[] mine = "keepsafe".toCharArray();
-        Passwords.save("spec-copy", mine);
+        Passwords.save(HERE, "spec-copy", mine);
         java.util.Arrays.fill(mine, 'x'); // caller wipes its array, as it should
 
-        char[] out = Passwords.read("spec-copy");
+        char[] out = Passwords.read(HERE, "spec-copy");
         assertThat(reads(out, "keepsafe")).isTrue();
 
         java.util.Arrays.fill(out, 'y'); // and mutating the returned copy...
-        assertThat(reads(Passwords.read("spec-copy"), "keepsafe"))
+        assertThat(reads(Passwords.read(HERE, "spec-copy"), "keepsafe"))
                 .as("...does not corrupt the stored value")
                 .isTrue();
-        Passwords.delete("spec-copy");
+        Passwords.delete(HERE, "spec-copy");
     }
 
     @Test
     @DisplayName("null spec ids are ignored, never a crash")
     void nullSpecIdSafe() {
-        Passwords.save(null, "x".toCharArray());
-        Passwords.delete(null);
-        assertThat(Passwords.read(null) == null).isTrue();
+        Passwords.save(HERE, null, "x".toCharArray());
+        Passwords.delete(HERE, null);
+        assertThat(Passwords.read(HERE, null) == null).isTrue();
     }
 
     @Test

@@ -39,7 +39,7 @@ class CrossProjectAnswersTest {
 
     @AfterEach
     void restore() throws Exception {
-        Passwords.delete(SHOP.id());
+        Passwords.delete(project.toFile(), SHOP.id());
         f.close();
     }
 

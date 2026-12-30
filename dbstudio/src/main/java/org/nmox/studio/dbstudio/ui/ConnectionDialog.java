@@ -311,8 +311,11 @@ final class ConnectionDialog extends JPanel {
         testLabel.setForeground(Color.GRAY);
         testLabel.setText(Bundle.ConnectionDialog_testing());
         DbStudioTopComponent.RP.post(() -> {
+            if (typed.length == 0 && storedId != null) {
+                OlderPassword.settle(project, probe);
+            }
             char[] password = typed.length > 0 ? typed
-                    : (storedId != null ? Passwords.read(storedId) : null);
+                    : (storedId != null ? Passwords.read(project, storedId) : null);
             DbBackend backend = DbBackend.create(probe, password);
             String error = backend.test();
             backend.close();
@@ -340,7 +343,7 @@ final class ConnectionDialog extends JPanel {
             char[] copy = typed.clone();
             // the keyring may block on OS calls — never on the EDT
             DbStudioTopComponent.RP.post(() -> {
-                Passwords.save(id, copy);
+                Passwords.save(project, id, copy);
                 Arrays.fill(copy, '\0');
             });
         }

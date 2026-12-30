@@ -869,8 +869,12 @@ public final class Web3StudioTopComponent extends TopComponent {
         accounts = List.of();
         watch.updateWatchAddresses();
         chip(Bundle.Web3StudioTopComponent_chipConnecting(), Color.GRAY);
+        File project = boundDir();
         RP.post(() -> {
-            String url = urlFor(network);
+            if (network.secretUrl()) {
+                OlderAddress.settle(project, network.name());
+            }
+            String url = urlFor(project, network);
             if (url == null) {
                 SwingUtilities.invokeLater(() -> {
                     if (seq == connectSeq) {
@@ -974,15 +978,15 @@ public final class Web3StudioTopComponent extends TopComponent {
     }
 
     /**
-     * Off-EDT (the keyring may block): the endpoint URL for a network —
+     * Off-EDT (the keyring may block): the endpoint URL for a project's network —
      * plain from the record, or from the OS keyring for secret ones.
      * Null when a secret network has nothing stored.
      */
-    static String urlFor(Network network) {
+    static String urlFor(File project, Network network) {
         if (!network.secretUrl()) {
             return network.plainUrl();
         }
-        char[] stored = RpcSecrets.read(network.name());
+        char[] stored = RpcSecrets.read(project, network.name());
         if (stored == null) {
             return null;
         }
@@ -1019,7 +1023,7 @@ public final class Web3StudioTopComponent extends TopComponent {
             String name = result.network().name();
             RP.post(() -> {
                 try {
-                    RpcSecrets.save(name, url);
+                    RpcSecrets.save(asked, name, url);
                 } finally {
                     Arrays.fill(url, '\0');
                 }
@@ -1072,7 +1076,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         networks.remove(network);
         if (network.secretUrl()) {
             String name = network.name();
-            RP.post(() -> RpcSecrets.delete(name));
+            RP.post(() -> RpcSecrets.delete(asked, name));
         }
         saveWorkspace();
         rebuildNetworksBranch();

@@ -117,8 +117,8 @@ class CompatibilityPageGateTest {
     @Test
     @DisplayName("the keychain names are the ones the code uses")
     void keychain() throws IOException {
-        Set<String> used = inSource("\"(nmox\\.(?:api|db|web3|cloud|irc)\\.|nmox\\.[a-z0-9.]*(?:apikey|token))\"");
-        assertThat(used).hasSizeGreaterThanOrEqualTo(11);
+        Set<String> used = inSource("\"(nmox\\.(?:api|db|web3|cloud|irc|project\\.db|project\\.web3)\\.|nmox\\.[a-z0-9.]*(?:apikey|token))\"");
+        assertThat(used).hasSizeGreaterThanOrEqualTo(13);
         Set<String> named = on(section("Names in the keychain"), "`(nmox\\.[^`]+)`");
         named.remove("nmox.api.var."); // the second half of nmox.api.
         assertThat(named).isEqualTo(used);

@@ -177,7 +177,7 @@ final class PendingConnections {
             removalsPending.remove(removal);
             String id = removal.spec().id();
             if (window.specs.stream().noneMatch(s -> s.id().equals(id))) {
-                RP.post(() -> Passwords.delete(id)); // keyring may block — off the EDT
+                RP.post(() -> Passwords.delete(dir, id)); // keyring may block — off the EDT
             }
         }
     }
@@ -187,7 +187,7 @@ final class PendingConnections {
         removalsPending.removeAll(removed);
         for (HeldConnection removal : removed) {
             String id = removal.spec().id();
-            RP.post(() -> Passwords.delete(id)); // keyring may block — off the EDT
+            RP.post(() -> Passwords.delete(removal.dir(), id)); // keyring may block — off the EDT
         }
     }
 
