@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.nmox.studio.core.process.ProcessSupport;
+import org.nmox.studio.core.process.StartedIn;
 import org.nmox.studio.core.process.ToolLocator;
 import org.nmox.studio.web3.engine.GasReportParser;
 import org.openide.util.NbBundle.Messages;
@@ -99,12 +100,11 @@ final class ForgeRuns {
                                 exit == 0 ? OK_GREEN : AMBER);
                     }
                 });
-            } catch (IOException notFound) {
+            } catch (IOException notStarted) {
                 SwingUtilities.invokeLater(() -> {
                     gasRunning = false;
                     window.oversight.gasButton.setEnabled(true);
-                    window.status(FORGE_HINT, FAIL_RED);
-                    balloon(Bundle.Web3StudioTopComponent_forgeNotFound(), FORGE_HINT, false);
+                    sayNotStarted(notStarted);
                 });
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
@@ -148,13 +148,14 @@ final class ForgeRuns {
                                 FAIL_RED);
                     }
                 });
-            } catch (IOException notFound) {
+            } catch (IOException notStarted) {
                 SwingUtilities.invokeLater(() -> {
                     compiling = false;
                     window.compileButton.setEnabled(true);
-                    window.appendLog(FORGE_HINT + "\n");
-                    window.status(FORGE_HINT, FAIL_RED);
-                    balloon(Bundle.Web3StudioTopComponent_forgeNotFound(), FORGE_HINT, false);
+                    if (!(notStarted instanceof StartedIn.TakenBack)) {
+                        window.appendLog(FORGE_HINT + "\n");
+                    }
+                    sayNotStarted(notStarted);
                 });
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
@@ -165,6 +166,16 @@ final class ForgeRuns {
                 });
             }
         });
+    }
+
+    /** EDT. Trust taken back is said in its own sentence; anything else is a forge that is not there. */
+    private void sayNotStarted(IOException why) {
+        if (why instanceof StartedIn.TakenBack) {
+            window.status(why.getMessage(), FAIL_RED);
+            return;
+        }
+        window.status(FORGE_HINT, FAIL_RED);
+        balloon(Bundle.Web3StudioTopComponent_forgeNotFound(), FORGE_HINT, false);
     }
 
     /**
@@ -199,7 +210,7 @@ final class ForgeRuns {
             throws IOException, InterruptedException {
         ProcessBuilder builder = ProcessSupport.startIn(ProcessSupport.builder(command), dir)
                 .redirectErrorStream(true);
-        Process process = org.nmox.studio.core.process.StartedIn.start(dir, builder);
+        Process process = StartedIn.start(dir, builder);
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;

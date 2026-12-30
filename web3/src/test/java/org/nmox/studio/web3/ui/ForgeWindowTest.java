@@ -151,7 +151,11 @@ class ForgeWindowTest {
             return "Trust in this folder was taken back.";
         });
         compile();
+        assertThat(studio.status()).as("not that forge is missing").isEqualTo("Trust in this folder was taken back.");
+        studio.edt(() -> studio.window.status("", java.awt.Color.GRAY));
         gasReport();
+        assertThat(studio.status()).isEqualTo("Trust in this folder was taken back.");
+        assertThat(log()).doesNotContain(Web3StudioTopComponent.FORGE_HINT);
         assertThat(fenced).containsOnly(dir).hasSize(2);
         assertThat(ran("build")).isFalse();
         assertThat(ran("test")).isFalse();
