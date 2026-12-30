@@ -202,7 +202,7 @@ class DockerizeProofFixturesTest {
     void imageNameIsThePanels() throws IOException {
         // the panel's rule is private UI code; this test repeats it, so it reads the panel to know it still agrees
         String panel = Files.readString(Path.of("src", "main", "java", "org", "nmox", "studio", "rack", "docker",
-                "DockerPanelTopComponent.java"), StandardCharsets.UTF_8);
+                "DockerizeTab.java"), StandardCharsets.UTF_8);
         assertThat(panel).contains("dir.getName().toLowerCase(java.util.Locale.ROOT).replaceAll(\"[^a-z0-9_-]\", \"-\")");
         assertThat(imageName(new File("/x/Proof Go"))).isEqualTo("proof-go");
     }

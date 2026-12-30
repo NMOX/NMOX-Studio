@@ -20,7 +20,7 @@ La pestaña **Estudio de proyecto**, acoplada junto al Banco de trabajo, o
 ## Pasos
 
 1. **Genera un proyecto.** `Archivo ▸ Nuevo proyecto…` → elige una
-   plantilla (Angular, Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP y más).
+   plantilla (Angular, Vue, Vanilla Web, Elixir, PHP LEMP y más).
    Elige una ubicación (por omisión `~/NMOX`) y termina. El proyecto se
    abre y el rack apunta a él.
 

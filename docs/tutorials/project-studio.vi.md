@@ -18,7 +18,7 @@ Thẻ **Studio dự án**, neo cạnh Bàn làm việc, hoặc `Tệp ▸ Dự �
 ## Các bước
 
 1. **Dựng khung một dự án.** `Tệp ▸ Dự án mới…` → chọn một mẫu (Angular,
-   Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP, và nhiều nữa). Chọn nơi lưu (mặc
+   Vue, Vanilla Web, Elixir, PHP LEMP, và nhiều nữa). Chọn nơi lưu (mặc
    định là `~/NMOX`) rồi hoàn tất. Dự án mở ra và giá nhắm vào nó.
 
 2. **Duyệt cây tệp.** Cây tệp là một cây thật của nền tảng — biểu tượng đúng

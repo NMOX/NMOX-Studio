@@ -42,7 +42,13 @@ Every document here is current; the v0.x-era papers were removed in
 - **[architecture-plan-3.24.md](./architecture-plan-3.24.md)** — the work
   order after 3.23.1: what the architecture needs next (the record,
   evidence, the pipeline, concentration), as packages with their proofs,
-  their order and a status table. **Take the next package from here.**
+  their order and a status table. Done, except the journeys' promotion,
+  which the next paper carries.
+- **[work-order-3.25.md](./work-order-3.25.md)** — the work order after
+  3.24.8, product and architecture in one: a question belongs to the
+  project it was asked in, the front page says what the code does, the
+  first hour, the release's waits, the platform's age. Packages with their
+  proofs, their order and a status table. **Take the next package from here.**
 - **[compatibility.md](./compatibility.md)** — everything a user keeps
   from one version to the next: project files, drop-ins, keychain names,
   settings, module names, flags, the Agent Port's tools and the Device

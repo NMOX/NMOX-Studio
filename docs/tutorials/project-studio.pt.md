@@ -19,7 +19,7 @@ A aba **Estúdio de projeto**, encaixada ao lado da Bancada, ou
 ## Passos
 
 1. **Gere um projeto.** `Arquivo ▸ Novo projeto…` → escolha um modelo
-   (Angular, Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP e outros). Escolha
+   (Angular, Vue, Vanilla Web, Elixir, PHP LEMP e outros). Escolha
    um local (o padrão é `~/NMOX`) e conclua. O projeto abre e o rack aponta
    para ele.
 

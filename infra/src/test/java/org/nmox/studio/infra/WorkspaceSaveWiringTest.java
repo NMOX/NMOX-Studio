@@ -33,7 +33,7 @@ class WorkspaceSaveWiringTest {
         String src = source();
         // 3.4: the lane task writes, and a write that landed settles the
         // cloud links it carried — still one task, still the only writer
-        assertThat(src).contains("SAVES.save(() -> {\n            if (writeSnapshot(file, json)) {");
+        assertThat(src).contains("SAVES.save(() -> {\n            if (writeSnapshot(file, json, seq)) {");
         assertThat(src)
                 .as("no synchronous EDT write may remain — the lane is the only writer")
                 .doesNotContain("GraphIO.save(");

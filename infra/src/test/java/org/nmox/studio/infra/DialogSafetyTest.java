@@ -25,7 +25,7 @@ class DialogSafetyTest {
 
     private static String source() throws Exception {
         return Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java"),
+                "src/main/java/org/nmox/studio/infra/CloudOperations.java"),
                 StandardCharsets.UTF_8);
     }
 
@@ -53,7 +53,7 @@ class DialogSafetyTest {
         // the branch itself, which is what the safe default hangs off
         int m = src.indexOf("String title = live ? Bundle.InfraDesigner_deployTitle()");
         assertThat(m).as("deploy dialog block exists").isPositive();
-        String block = src.substring(m, src.indexOf("runExclusive(deployButton", m));
+        String block = src.substring(m, src.indexOf("runExclusive(window.deployButton", m));
         assertThat(block)
                 .as("Cancel is the initialValue (default button), not a no-op setValue")
                 .contains("new Object[]{deploy, cancel}, cancel,");

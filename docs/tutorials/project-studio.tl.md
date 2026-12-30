@@ -20,7 +20,7 @@ o `Talaksan ▸ Bagong Proyekto…`.
 ## Mga hakbang
 
 1. **Lumikha ng proyekto.** `Talaksan ▸ Bagong Proyekto…` → pumili ng
-   template (Angular, Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP, at iba
+   template (Angular, Vue, Vanilla Web, Elixir, PHP LEMP, at iba
    pa). Pumili ng lokasyon (default ay `~/NMOX`) at tapusin. Bumubukas ang
    proyekto at nakatutok dito ang rack.
 

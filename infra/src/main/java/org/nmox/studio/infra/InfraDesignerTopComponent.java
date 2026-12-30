@@ -6,25 +6,19 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Point;
 import java.io.File;
-import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
-import org.openide.NotifyDescriptor;
 import javax.swing.JPasswordField;
 import javax.swing.JPopupMenu;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.JToolBar;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import org.netbeans.api.settings.ConvertAsProperties;
-import org.nmox.studio.infra.api.DeployPlanner;
 import org.nmox.studio.infra.api.DigitalOceanClient;
-import org.nmox.studio.infra.api.DoRequest;
 import org.nmox.studio.infra.model.GraphIO;
 import org.nmox.studio.infra.model.InfraGraph;
 import org.nmox.studio.infra.model.InfraGraph.InfraNode;
@@ -163,21 +157,27 @@ import org.openide.windows.TopComponent;
     "InfraDesigner_notWrittenReloaded={0} changed on disk, so your last canvas change was not written over it — the design was reloaded as it is now; make the change again",
     "InfraDesigner_cloudLinkUnsaved={0} {1} ({2} id {3}) is not in the saved {4} and still exists in the cloud — find it there to keep or destroy it",
     "InfraDesigner_cloudLinksUnsavedTitle={0,choice,1#A cloud resource is|1<{0,number,0} cloud resources are} not saved in {1}",
+    "InfraDesigner_deployNoRecord=Nothing was created: this project's folder cannot be written, so the ids of what a deploy creates could not be kept",
+    "# {0} - file name",
+    "# {1} - project folder name",
+    "InfraDesigner_notWrittenElsewhere={0} of {1} changed on disk, so your last canvas change there was not written over it",
+    "InfraDesigner_askedElsewhere=Nothing was changed — the design was reloaded, or another project was opened, in the meantime",
     "InfraDesigner_saveFailedTitle=Couldn''t save {0}",
     "InfraDesigner_saveFailedDetail=Changes are not being persisted: {0}"
 })
 public final class InfraDesignerTopComponent extends TopComponent {
 
-    private final InfraGraph graph = new InfraGraph();
-    private final DigitalOceanClient client = new DigitalOceanClient();
-    private final FlowCanvas canvas;
+    final InfraGraph graph = new InfraGraph();
+    final CloudOperations cloud;
+    private final java.util.function.Predicate<org.nmox.studio.infra.api.CloudProvider> hasToken;
+    final FlowCanvas canvas;
     private final PropertyPanel properties;
     private final JLabel tokenLabel = new JLabel();
     private final JLabel costLabel = new JLabel();
-    private final JButton syncButton = new JButton(Bundle.InfraDesigner_syncButton());
-    private final JButton refreshButton = new JButton(Bundle.InfraDesigner_refreshButton());
-    private final JButton destroyStackButton = new JButton(Bundle.InfraDesigner_destroyStackButton());
-    private final JButton deployButton = new JButton(Bundle.InfraDesigner_deployButton());
+    final JButton syncButton = new JButton(Bundle.InfraDesigner_syncButton());
+    final JButton refreshButton = new JButton(Bundle.InfraDesigner_refreshButton());
+    final JButton destroyStackButton = new JButton(Bundle.InfraDesigner_destroyStackButton());
+    final JButton deployButton = new JButton(Bundle.InfraDesigner_deployButton());
     private final Timer saveDebounce;
     private final InfraGraph.Listener graphListener;
     private final org.nmox.studio.core.spi.ProjectAim.Listener rackListener;
@@ -240,6 +240,14 @@ public final class InfraDesignerTopComponent extends TopComponent {
     private boolean externalStatInFlight;
 
     public InfraDesignerTopComponent() {
+        this(new DigitalOceanClient(), org.nmox.studio.infra.api.CloudProvider::hasToken);
+    }
+
+    /** A test's window has a client that records, and a word on which clouds have a token. */
+    InfraDesignerTopComponent(DigitalOceanClient client,
+            java.util.function.Predicate<org.nmox.studio.infra.api.CloudProvider> hasToken) {
+        this.hasToken = hasToken;
+        cloud = new CloudOperations(this, client, hasToken);
         setName(org.openide.util.NbBundle.getMessage(InfraDesignerTopComponent.class, "CTL_InfraTopComponent"));
         setToolTipText(org.openide.util.NbBundle.getMessage(InfraDesignerTopComponent.class, "HINT_InfraTopComponent"));
         setLayout(new BorderLayout());
@@ -382,16 +390,16 @@ public final class InfraDesignerTopComponent extends TopComponent {
         bar.add(tokenLabel);
 
         // tooltip is kept current by refreshToken(): it names the providers with tokens
-        syncButton.addActionListener(e -> syncFromCloud());
+        syncButton.addActionListener(e -> cloud.syncFromCloud());
         bar.add(syncButton);
 
         refreshButton.setToolTipText(Bundle.InfraDesigner_refreshTooltip());
-        refreshButton.addActionListener(e -> refreshDrift());
+        refreshButton.addActionListener(e -> cloud.refreshDrift());
         bar.add(refreshButton);
 
         destroyStackButton.setForeground(new Color(0xC6, 0x2B, 0x2B));
         destroyStackButton.setToolTipText(Bundle.InfraDesigner_destroyStackTooltip());
-        destroyStackButton.addActionListener(e -> destroyStack());
+        destroyStackButton.addActionListener(e -> cloud.destroyStack());
         bar.add(destroyStackButton);
 
         JButton zoomOut = new JButton("−");
@@ -423,7 +431,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
         deployButton.setBorderPainted(false);
         deployButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
         deployButton.setToolTipText(Bundle.InfraDesigner_deployTooltip());
-        deployButton.addActionListener(e -> deploy());
+        deployButton.addActionListener(e -> cloud.deploy());
         bar.add(deployButton);
         return bar;
     }
@@ -449,7 +457,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
     private int opsInFlight;
     private boolean pendingReaim;
 
-    private void runExclusive(JButton trigger, Runnable work) {
+    void runExclusive(JButton trigger, Runnable work) {
         if (trigger != null) {
             trigger.setEnabled(false);
         }
@@ -486,6 +494,31 @@ public final class InfraDesignerTopComponent extends TopComponent {
         });
     }
 
+    /** EDT: which reading of a design the canvas shows; taken when something is asked or offered. */
+    int designRead() {
+        return loadSeq;
+    }
+
+    /**
+     * EDT, when an answer comes: true, and said, when the canvas shows
+     * another reading of a design than {@code asked}. A question, a menu and
+     * a balloon all stay up while the event thread runs, so another
+     * project's design can arrive under them, or this one's as a pull left
+     * it; what was agreed to was the design that was shown.
+     */
+    boolean reloadedSince(int asked) {
+        if (asked == loadSeq) {
+            return false;
+        }
+        org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere());
+        return true;
+    }
+
+    /** The project the design on the canvas is saved in; not the aim, which can already be another's. */
+    File designDir() {
+        return (boundDesignFile != null ? boundDesignFile : designFile()).getAbsoluteFile().getParentFile();
+    }
+
     /** The live design shown in this window - read by Quick Search. */
     public InfraGraph getGraph() {
         return graph;
@@ -503,331 +536,14 @@ public final class InfraDesignerTopComponent extends TopComponent {
         properties.show(node);
     }
 
-    // ---- deploy ----
-
-    private void deploy() {
-        List<DoRequest> plan = DeployPlanner.plan(graph);
-        if (plan.isEmpty()) {
-            info(Bundle.InfraDesigner_nothingToDeploy());
-            return;
-        }
-        StringBuilder text = new StringBuilder();
-        int step = 1;
-        for (DoRequest request : plan) {
-            text.append(String.format("%2d. %s %s%n      %s%n", step++,
-                    request.skipped() ? Bundle.InfraDesigner_planSkip() : request.method(),
-                    request.skipped() ? "" : request.path(),
-                    request.description()));
-        }
-        text.append(String.format("%n")).append(Bundle.InfraDesigner_estimatedMonthlyCost(
-                org.nmox.studio.core.util.Numbers.display(graph.totalMonthlyUsd(), 2)));
-
-        // every provider this plan touches must have a token BEFORE the
-        // worker starts - failing on node 7 of 12 leaves half a deployment
-        java.util.Set<org.nmox.studio.infra.api.CloudProvider> used =
-                DeployPlanner.providersUsed(plan, graph);
-        StringBuilder names = new StringBuilder();
-        for (var provider : used) {
-            if (!provider.hasToken()) {
-                names.append(names.length() > 0 ? ", " : "").append(provider.displayName());
-            }
-        }
-        if (names.length() > 0) {
-            text.insert(0, Bundle.InfraDesigner_missingTokens(names) + "\n\n");
-        }
-
-        JTextArea area = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea(text.toString(), 18, 64));
-        area.getAccessibleContext().setAccessibleName(Bundle.InfraDesigner_deployLogName());
-        area.setEditable(false);
-        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-
-        // live when every cloud the plan actually calls has its token - a
-        // pure-Hetzner or pure-Cloudflare stack needs no DigitalOcean key
-        boolean live = DeployPlanner.liveEligible(used,
-                org.nmox.studio.infra.api.CloudProvider::hasToken);
-        String title = live ? Bundle.InfraDesigner_deployTitle()
-                : Bundle.InfraDesigner_dryRunTitle(names);
-        if (live) {
-            Object deploy = Bundle.InfraDesigner_deployOption();
-            Object cancel = Bundle.InfraDesigner_cancelOption();
-            // Cancel is the DEFAULT button (Enter/Space), so a reflexive
-            // keypress on the plan-review dialog never fires a live
-            // multi-resource deploy. setValue() writes only `value`, not
-            // the default button — the constructor's initialValue is the
-            // only seam that moves it (v1.98.0, ledger 53).
-            DialogDescriptor dd = new DialogDescriptor(new JScrollPane(area), title, true,
-                    new Object[]{deploy, cancel}, cancel,
-                    DialogDescriptor.DEFAULT_ALIGN, null, null);
-            // v2.97.0 (the l10n arc): the option is a Bundle value, not an
-            // interned literal, so identity is no longer a safe comparison
-            if (!deploy.equals(DialogDisplayer.getDefault().notify(dd))) {
-                return;
-            }
-        } else {
-            DialogDescriptor dd = new DialogDescriptor(new JScrollPane(area), title);
-            dd.setOptions(new Object[]{Bundle.InfraDesigner_closeOption()});
-            DialogDisplayer.getDefault().notify(dd);
-            return;
-        }
-        runExclusive(deployButton, () -> {
-            StringBuilder log = new StringBuilder("NMOX deploy " + java.time.LocalDateTime.now() + "\n");
-            boolean ok = client.execute(plan, graph, (node, message) -> {
-                if (node != null) {
-                    // status updates land on the EDT, same as drift/destroy
-                    SwingUtilities.invokeLater(() -> graph.setStatus(node, message));
-                    log.append("  ").append(node.kind.getDisplayName())
-                            .append(" ").append(node.label).append(": ").append(message).append('\n');
-                }
-            });
-            writeDeployLog(log.toString());
-            SwingUtilities.invokeLater(() -> {
-                save();
-                if (ok) {
-                    info(Bundle.InfraDesigner_deployComplete());
-                } else {
-                    error(Bundle.InfraDesigner_deployStopped());
-                }
-            });
-        });
-    }
-
-    /**
-     * Provider-aware sync: every cloud with a token, sequentially, off
-     * the EDT. One provider's failure never aborts the others; the
-     * completion dialog reports per-provider counts honestly.
-     */
-    private void syncFromCloud() {
-        java.util.Set<org.nmox.studio.infra.api.CloudProvider> syncing =
-                org.nmox.studio.infra.api.DigitalOceanClient.providersToSync(
-                        org.nmox.studio.infra.api.CloudProvider::hasToken);
-        if (syncing.isEmpty()) {
-            info(Bundle.InfraDesigner_noTokenYet());
-            return;
-        }
-        runExclusive(syncButton, () -> {
-            // a three-provider sync can run many seconds: a real
-            // ProgressHandle in the status line, ticking per provider
-            // (debt #34). No Cancellable — syncAll has no interrupt seam.
-            org.netbeans.api.progress.ProgressHandle progress =
-                    org.netbeans.api.progress.ProgressHandle.createHandle(
-                            Bundle.InfraDesigner_syncProgress(syncing.stream()
-                                    .map(org.nmox.studio.infra.api.CloudProvider::displayName)
-                                    .collect(java.util.stream.Collectors.joining("/"))));
-            progress.start();
-            java.util.Map<org.nmox.studio.infra.api.CloudProvider,
-                    org.nmox.studio.infra.api.DigitalOceanClient.SyncOutcome> outcomes;
-            try {
-                outcomes = client.syncAll(syncing, graph, provider -> {
-                    progress.progress(Bundle.InfraDesigner_syncFromProvider(provider.displayName()));
-                    SwingUtilities.invokeLater(() -> org.openide.awt.StatusDisplayer.getDefault()
-                            .setStatusText(Bundle.InfraDesigner_syncFromProvider(provider.displayName())));
-                });
-            } finally {
-                progress.finish();
-            }
-            SwingUtilities.invokeLater(() -> {
-                canvas.fit();
-                save();
-                StringBuilder summary = new StringBuilder();
-                boolean anyFailed = false;
-                boolean firstCount = true;
-                for (var entry : outcomes.entrySet()) {
-                    if (summary.length() > 0) {
-                        summary.append("  ·  ");
-                    }
-                    summary.append(entry.getKey().displayName()).append(": ");
-                    var outcome = entry.getValue();
-                    if (outcome.failed()) {
-                        anyFailed = true;
-                        summary.append(Bundle.InfraDesigner_syncFailed(outcome.error()));
-                    } else {
-                        summary.append(outcome.imported());
-                        if (firstCount) {
-                            summary.append(' ').append(outcome.imported() == 1
-                                    ? Bundle.InfraDesigner_syncNodeSingular()
-                                    : Bundle.InfraDesigner_syncNodePlural());
-                            firstCount = false;
-                        }
-                    }
-                }
-                org.openide.awt.StatusDisplayer.getDefault()
-                        .setStatusText(Bundle.InfraDesigner_syncFinished());
-                if (anyFailed) {
-                    error(Bundle.InfraDesigner_syncWithFailures(summary));
-                } else {
-                    info(Bundle.InfraDesigner_syncImported(summary));
-                }
-            });
-        });
-    }
-
-    /** The drift check: designed vs actual, node by node. */
-    private void refreshDrift() {
-        runExclusive(refreshButton, () -> {
-            try {
-                java.util.List<InfraNode> notFound = client.refreshDrift(graph, (node, status) ->
-                        SwingUtilities.invokeLater(() -> graph.setStatus(node, status)));
-                SwingUtilities.invokeLater(() -> {
-                    // 3.4: a 404 is "not in the account these tokens reach";
-                    // the links are forgotten only when the user says so
-                    if (!notFound.isEmpty() && confirm(notFoundQuestion(notFound),
-                            Bundle.InfraDesigner_notFoundTitle())) {
-                        forgetCloudLinks(notFound);
-                    } else if (!notFound.isEmpty()) {
-                        org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                                org.nmox.studio.core.util.PlainStatus.text(
-                                        Bundle.InfraDesigner_notFoundKept()));
-                    }
-                    save();
-                });
-            } catch (Exception ex) {
-                SwingUtilities.invokeLater(() -> error(Bundle.InfraDesigner_refreshFailed(ex.getMessage())));
-            }
-        });
-    }
-
-    /** The Refresh question (3.4): how many, which, and what forgetting means. Pure. */
-    static String notFoundQuestion(java.util.List<InfraNode> notFound) {
-        java.util.List<String> labels = new java.util.ArrayList<>();
-        for (InfraNode node : notFound) {
-            labels.add(node.label);
-        }
-        return Bundle.InfraDesigner_notFoundConfirm(notFound.size(), String.join(", ", labels))
-                + "\n\n" + Bundle.InfraDesigner_notFoundAdvice();
-    }
-
-    /**
-     * EDT, after the user said yes: the only place a Refresh severs a link
-     * to a live resource. Before 3.4 the drift check nulled every 404'd
-     * {@code doId} itself, and the designer saved it.
-     */
-    static void forgetCloudLinks(java.util.List<InfraNode> notFound) {
-        for (InfraNode node : notFound) {
-            node.doId = null;
-        }
-    }
-
-    /**
-     * One decision, whole stack: name every deployed resource and the
-     * monthly bill it carries, then tear down in reverse dependency
-     * order. The design stays on the canvas, ready to deploy again.
-     */
-    private void destroyStack() {
-        java.util.List<InfraNode> order = DeployPlanner.teardownOrder(graph);
-        if (order.isEmpty()) {
-            info(Bundle.InfraDesigner_nothingToDestroy());
-            return;
-        }
-        double monthly = 0;
-        StringBuilder names = new StringBuilder();
-        for (InfraNode node : order) {
-            monthly += node.monthlyUsd();
-            names.append("  ").append(Bundle.InfraDesigner_destroyRow(
-                    node.kind.getDisplayName(), node.label)).append('\n');
-        }
-        String money = org.nmox.studio.core.util.Numbers.display(monthly, 2);
-        String question = order.size() == 1
-                ? Bundle.InfraDesigner_destroyStackQuestionOne(money)
-                : Bundle.InfraDesigner_destroyStackQuestion(
-                        String.valueOf(order.size()), money);
-        boolean go = confirm(question + "\n\n" + names + "\n"
-                + Bundle.InfraDesigner_destroyStackNote(),
-                Bundle.InfraDesigner_destroyStackTitle());
-        if (!go) {
-            return;
-        }
-        runExclusive(destroyStackButton, () -> {
-            int failures = client.destroyAll(order, (node, status) ->
-                    SwingUtilities.invokeLater(() -> graph.setStatus(node, status)));
-            SwingUtilities.invokeLater(() -> {
-                save();
-                if (failures > 0) {
-                    error(Bundle.InfraDesigner_destroyFailures(String.valueOf(failures)));
-                }
-            });
-        });
-    }
-
-    // ---- platform dialogs (parented, keyboard-correct, consistent chrome) ----
-
-    private void info(String message) {
-        DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                org.nmox.studio.core.util.PlainDialogs.plain(message,
-                        Bundle.InfraDesigner_messageName()), NotifyDescriptor.INFORMATION_MESSAGE));
-    }
-
-    private void error(String message) {
-        DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                org.nmox.studio.core.util.PlainDialogs.plain(message,
-                        Bundle.InfraDesigner_messageName()), NotifyDescriptor.ERROR_MESSAGE));
-    }
-
-    /**
-     * A destructive confirmation whose DEFAULT button is the safe one
-     * (No), so a reflexive Enter or Space never destroys a paid cloud
-     * resource. {@code NotifyDescriptor.Confirmation} hard-codes
-     * {@code initialValue = OK_OPTION}, and {@code setValue} writes only
-     * {@code value}, not {@code defaultValue} — the only seam that moves
-     * the default button is the full {@code NotifyDescriptor}
-     * constructor's {@code initialValue} argument (v1.98.0, ledger 53).
-     */
-    private boolean confirm(String message, String title) {
-        NotifyDescriptor d = new NotifyDescriptor(org.nmox.studio.core.util.PlainDialogs.plain(
-                message, Bundle.InfraDesigner_messageName()), title,
-                NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.WARNING_MESSAGE,
-                new Object[]{NotifyDescriptor.YES_OPTION, NotifyDescriptor.NO_OPTION},
-                NotifyDescriptor.NO_OPTION);
-        return DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.YES_OPTION;
-    }
-
-    /** Appends a deploy run to .nmox/deploy-log beside the aimed project. */
-    private void writeDeployLog(String entry) {
-        writeDeployLog(aimedDir(), entry);
-    }
-
-    /** Appends to {@code root}/.nmox/deploy-log; off the EDT, a courtesy that never throws. */
-    private static void writeDeployLog(java.io.File root, String entry) {
-        try {
-            if (root == null) {
-                return;
-            }
-            java.io.File dir = new java.io.File(root, ".nmox");
-            java.nio.file.Files.createDirectories(dir.toPath());
-            java.nio.file.Files.writeString(new java.io.File(dir, "deploy-log").toPath(),
-                    entry + "\n", java.nio.charset.StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.CREATE,
-                    java.nio.file.StandardOpenOption.APPEND);
-        } catch (Exception ex) {
-            // a log is a courtesy, never a blocker
-        }
-    }
+    // ---- the node menu; the cloud operations are in CloudOperations ----
 
     private void showNodeMenu(InfraNode node, Point screenPoint) {
         JPopupMenu menu = new JPopupMenu();
+        int shown = designRead();
         if (node.doId != null) {
             JMenuItem destroy = new JMenuItem(Bundle.InfraDesigner_destroyInCloud(node.doId));
-            destroy.addActionListener(e -> {
-                if (confirm(Bundle.InfraDesigner_destroyNodeQuestion(
-                        node.kind.getDisplayName(), node.label,
-                        node.kind.provider().displayName()),
-                        Bundle.InfraDesigner_destroyNodeTitle())) {
-                    // the menu item dies with the menu, so there is no button to
-                    // grey — RP's throughput 1 still serializes repeated clicks
-                    runExclusive(null, () -> {
-                        try {
-                            client.destroy(node);
-                            SwingUtilities.invokeLater(() -> {
-                                graph.setStatus(node, Bundle.InfraDesigner_statusDestroyed());
-                                save();
-                            });
-                        } catch (Exception ex) {
-                            SwingUtilities.invokeLater(() ->
-                                    graph.setStatus(node, Bundle.InfraDesigner_statusDestroyFailed(
-                                            ex.getMessage())));
-                        }
-                    });
-                }
-            });
+            destroy.addActionListener(e -> cloud.destroyNode(node, shown));
             menu.add(destroy);
             menu.addSeparator();
         }
@@ -846,10 +562,18 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // the drag's wire, as a choice from the legal targets (3.4) — the
         // keyboard's W reaches the same, and so does this row
         JMenuItem wire = new JMenuItem(org.nmox.studio.core.util.PlainText.plain(FlowCanvas.wireToLabel()));
-        wire.addActionListener(e -> canvas.wireFrom(node));
+        wire.addActionListener(e -> {
+            if (!reloadedSince(shown)) {
+                canvas.wireFrom(node);
+            }
+        });
         menu.add(wire);
         JMenuItem remove = new JMenuItem(Bundle.InfraDesigner_removeFromDesign());
-        remove.addActionListener(e -> canvas.removeNode(node)); // refused while a cloud op runs (53b)
+        remove.addActionListener(e -> {
+            if (!reloadedSince(shown)) {
+                canvas.removeNode(node); // refused while a cloud op runs (53b)
+            }
+        });
         menu.add(remove);
         Point local = new Point(screenPoint);
         SwingUtilities.convertPointFromScreen(local, canvas);
@@ -869,7 +593,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
      * lookup (ledger 30); null when the rack is absent (plain tests,
      * stripped platform).
      */
-    private static File aimedDir() {
+    static File aimedDir() {
         org.nmox.studio.core.spi.ProjectAim aim =
                 org.nmox.studio.core.spi.ProjectAim.find();
         return aim != null ? aim.projectDir() : null;
@@ -909,6 +633,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // bounce could otherwise read A's file before A's last save lands
         // (bounded ms drain; see SaveLane.flush)
         SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
+        hearWrites(); // or a link that was just saved is said to be lost
         // 3.4: the canvas about to be replaced may hold links to live cloud
         // resources its file does not — a deploy's or a sync's doIds whose
         // save was refused. They are held, never dropped with the canvas.
@@ -1024,7 +749,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             File root = link.file().getAbsoluteFile().getParentFile();
             String entry = "NMOX design " + java.time.LocalDateTime.now() + "\n  "
                     + unsavedLinkSentence(link) + "\n";
-            LOG_RP.post(() -> writeDeployLog(root, entry));
+            LOG_RP.post(() -> CloudOperations.writeDeployLog(root, entry));
         }
     }
 
@@ -1059,13 +784,19 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 Bundle.InfraDesigner_designReadOnly(GraphIO.DEFAULT_FILENAME), null);
     }
 
+    /** EDT: why the design on the canvas cannot be saved, or null when it can. */
+    String whyReadOnly() {
+        return !designReadOnly ? null : readOnlyText != null ? readOnlyText
+                : Bundle.InfraDesigner_designReadOnly(GraphIO.DEFAULT_FILENAME);
+    }
+
     /**
      * EDT: the graph is EDT-confined, so the JSON snapshot is taken here
      * and only the disk write rides the save lane (debt #16). The design
      * file binds NOW — a project re-aim between the debounce fire and
      * the write must not retarget the edits.
      */
-    private void save() {
+    void save() {
         if (designReadOnly) {
             // the bound .nmoxinfra.json exists and could not be read, so the
             // canvas is a stand-in: writing it would replace every node,
@@ -1089,10 +820,20 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 org.nmox.studio.infra.model.PendingCloudLinks.linksOf(graph);
         int seq = loadSeq;
         SAVES.save(() -> {
-            if (writeSnapshot(file, json)) {
-                SwingUtilities.invokeLater(() -> linksLanded(file, links, seq));
+            if (writeSnapshot(file, json, seq)) {
+                landedWrites.add(() -> linksLanded(file, links, seq));
+                SwingUtilities.invokeLater(this::hearWrites);
             }
         });
+    }
+
+    /** What the save lane wrote and the event thread has not heard of yet. */
+    private final java.util.Queue<Runnable> landedWrites = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    private void hearWrites() {
+        for (Runnable news = landedWrites.poll(); news != null; news = landedWrites.poll()) {
+            news.run();
+        }
     }
 
     /**
@@ -1112,7 +853,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
      * same atomic-rename write GraphIO.save performs), so a lane-ordered
      * external-edit stat can never see the write without the stamp.
      */
-    private boolean writeSnapshot(File file, String json) {
+    private boolean writeSnapshot(File file, String json, int seq) {
         // 3.4: asked here, on the lane, immediately before the write. The
         // load was the only check before, so a conflict landing after it —
         // or a teammate's version the 2-second check had not seen yet — was
@@ -1120,7 +861,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
         org.nmox.studio.core.util.SelfWriteTracker.OnDisk onDisk = designSync.beforeWrite(
                 file, org.nmox.studio.core.util.BoundedReads.DEFAULT_MAX_BYTES);
         if (onDisk != org.nmox.studio.core.util.SelfWriteTracker.OnDisk.OURS) {
-            SwingUtilities.invokeLater(() -> writeRefused(onDisk));
+            SwingUtilities.invokeLater(() -> writeRefused(file, onDisk, seq));
             return false;
         }
         try {
@@ -1155,12 +896,17 @@ public final class InfraDesignerTopComponent extends TopComponent {
      * one binds read-only and says so — and a merely changed one names the
      * canvas change that could not be written, so it does not look saved.
      */
-    private void writeRefused(org.nmox.studio.core.util.SelfWriteTracker.OnDisk onDisk) {
+    private void writeRefused(File file, org.nmox.studio.core.util.SelfWriteTracker.OnDisk onDisk, int seq) {
         // said BEFORE the reload: the reload may have something heavier to
         // say — a live resource's link it could not keep on the canvas — and
         // that sentence must be the one left on the status line
         if (onDisk == org.nmox.studio.core.util.SelfWriteTracker.OnDisk.CHANGED) {
-            balloon(Bundle.InfraDesigner_notWrittenReloaded(GraphIO.DEFAULT_FILENAME), null, null);
+            balloon(file.equals(boundDesignFile) ? Bundle.InfraDesigner_notWrittenReloaded(GraphIO.DEFAULT_FILENAME)
+                    : Bundle.InfraDesigner_notWrittenElsewhere(GraphIO.DEFAULT_FILENAME,
+                            file.getAbsoluteFile().getParentFile().getName()), null, null);
+        }
+        if (seq != loadSeq) {
+            return; // the canvas was read again since; what is on it now was not refused
         }
         if (opsInFlight > 0) {
             // a cloud op is mutating this graph; the reload waits for it,
@@ -1188,13 +934,16 @@ public final class InfraDesignerTopComponent extends TopComponent {
             return;
         }
         externalStatInFlight = true;
-        File file = designFile();
+        File file = boundDesignFile != null ? boundDesignFile : designFile();
+        int seq = loadSeq;
         SAVES.classify(() -> {
             org.nmox.studio.infra.model.DesignSync.Stamp stamp =
                     org.nmox.studio.infra.model.DesignSync.Stamp.of(file);
             SwingUtilities.invokeLater(() -> {
                 externalStatInFlight = false;
-                handleExternalStamp(stamp);
+                if (seq == loadSeq) { // else it is news of a design no longer shown
+                    handleExternalStamp(stamp);
+                }
             });
         });
     }
@@ -1256,11 +1005,21 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 saveDebounce.stop();
                 balloon(Bundle.InfraDesigner_conflictTitle(GraphIO.DEFAULT_FILENAME),
                         Bundle.InfraDesigner_conflictDetail(),
-                        e -> reloadWhenIdle());
+                        reloadOffer());
             }
             case NONE -> {
             }
         }
+    }
+
+    /** The conflict balloon's click. */
+    java.awt.event.ActionListener reloadOffer() {
+        int offered = designRead();
+        return e -> {
+            if (!reloadedSince(offered)) {
+                reloadWhenIdle();
+            }
+        };
     }
 
     /** EDT: reads the design again now, or — while a cloud op runs — the moment it ends. */
@@ -1298,7 +1057,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             StringBuilder sb = new StringBuilder();
             int connected = 0;
             for (var provider : org.nmox.studio.infra.api.CloudProvider.values()) {
-                boolean has = provider.hasToken();
+                boolean has = hasToken.test(provider);
                 connected += has ? 1 : 0;
                 sb.append(has ? "●" : "○");
             }
@@ -1306,8 +1065,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             String label = sb + " " + (any
                     ? Bundle.InfraDesigner_cloudsConnected(String.valueOf(connected))
                     : Bundle.InfraDesigner_noTokens());
-            String tokened = org.nmox.studio.infra.api.DigitalOceanClient.providersToSync(
-                            org.nmox.studio.infra.api.CloudProvider::hasToken).stream()
+            String tokened = org.nmox.studio.infra.api.DigitalOceanClient.providersToSync(hasToken).stream()
                     .map(org.nmox.studio.infra.api.CloudProvider::displayName)
                     .collect(java.util.stream.Collectors.joining(", "));
             SwingUtilities.invokeLater(() -> {
@@ -1383,7 +1141,11 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // re-reads the currently-aimed project's design, so an aim that moved
         // while the tab was closed is picked up here.
         listenerLifecycle.open();
-        load();
+        // closed and opened while a cloud operation runs on this very design:
+        // the canvas still holds it, and the ids that come belong on it
+        if (opsInFlight == 0 || !designFile().equals(boundDesignFile)) {
+            reloadWhenIdle();
+        }
         refreshToken();
         externalCheck.start(); // foreign-change checks run only while open
     }

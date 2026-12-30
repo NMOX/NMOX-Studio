@@ -1,9 +1,7 @@
 package org.nmox.studio.rack.docker;
 
 import org.nmox.studio.core.util.PlainText;
-import org.nmox.studio.core.util.PlainTables;
 import java.awt.BorderLayout;
-import java.io.IOException;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -11,7 +9,6 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.io.File;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,7 +27,6 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
-import org.nmox.studio.rack.devices.ProjectInspector;
 import org.nmox.studio.core.docker.DockerClient.ContainerInfo;
 import org.nmox.studio.core.docker.DockerClient.DfRow;
 import org.nmox.studio.core.docker.DockerClient.ImageInfo;
@@ -38,7 +34,6 @@ import org.nmox.studio.core.docker.DockerClient.NetworkInfo;
 import org.nmox.studio.core.docker.DockerClient.Result;
 import org.nmox.studio.core.docker.DockerClient.StatRow;
 import org.nmox.studio.core.docker.DockerClient.VolumeInfo;
-import org.nmox.studio.rack.service.RackService;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -189,14 +184,17 @@ import org.openide.windows.TopComponent;
     "DockerPanelTopComponent_detectedItem=Detected ({0})",
     "DockerPanelTopComponent_confirmOverwrite=Overwrite existing {0}?",
     "DockerPanelTopComponent_wroteFiles=wrote {0} into {1}",
+    "DockerPanelTopComponent_otherProject=Nothing was written — another project was opened; look at its preview first",
     "DockerPanelTopComponent_writeFailed=Could not write the Docker files: {0}",
+    "DockerPanelTopComponent_madeMeanwhile={0} was made in the meantime and was left alone",
+    "DockerPanelTopComponent_noRights={0} (no permission to write there)",
     "DockerPanelTopComponent_dockerOk=docker {0} OK",
     "DockerPanelTopComponent_dockerFailed=docker {0} failed [{1}]"
 })
 public final class DockerPanelTopComponent extends TopComponent {
 
-    private static final Color BG = new Color(25, 26, 29);
-    private static final Color TEXT = new Color(206, 208, 212);
+    static final Color BG = new Color(25, 26, 29);
+    static final Color TEXT = new Color(206, 208, 212);
     private static final Color DIM = new Color(140, 142, 148);
     private static final Color UP = new Color(80, 235, 100);
     private static final Color DOWN = new Color(255, 90, 80);
@@ -228,18 +226,6 @@ public final class DockerPanelTopComponent extends TopComponent {
     private List<VolumeInfo> volumes = List.of();
     private List<NetworkInfo> networks = List.of();
 
-    private final JTextArea dockerfilePreview = preview(Bundle.DockerPanelTopComponent_dockerfilePreview());
-    private final JTextArea ignorePreview = preview(Bundle.DockerPanelTopComponent_ignorePreview());
-    private final JTextArea composePreview = preview(Bundle.DockerPanelTopComponent_composePreview());
-    private final JLabel dockerizeInfo = new JLabel(" ");
-    private Map<String, String> dockerizeFiles = Map.of();
-    /**
-     * Detected-toolchain generator plus any ~/.nmox/dockerize.d recipes
-     * (v1.301.0). Item 0 is always the built-in; DockerRecipes.Recipe
-     * entries follow. Selecting re-previews; Write writes what previews.
-     */
-    private final javax.swing.JComboBox<Object> recipeCombo = new javax.swing.JComboBox<>();
-
     public DockerPanelTopComponent() {
         setName(Bundle.DockerPanelTopComponent_windowName());
         setToolTipText(Bundle.DockerPanelTopComponent_windowTooltip());
@@ -254,7 +240,7 @@ public final class DockerPanelTopComponent extends TopComponent {
         tabs.addTab(Bundle.DockerPanelTopComponent_tabImages(), buildImagesTab());
         tabs.addTab(Bundle.DockerPanelTopComponent_tabVolumes(), buildVolumesTab());
         tabs.addTab(Bundle.DockerPanelTopComponent_tabNetworks(), buildNetworksTab());
-        tabs.addTab(Bundle.DockerPanelTopComponent_tabDockerize(), buildDockerizeTab());
+        tabs.addTab(Bundle.DockerPanelTopComponent_tabDockerize(), dockerize.build());
         add(tabs, BorderLayout.CENTER);
 
         statusLabel.setForeground(DIM);
@@ -372,7 +358,7 @@ public final class DockerPanelTopComponent extends TopComponent {
         return t;
     }
 
-    private static JTextArea preview(String accessibleName) {
+    static JTextArea preview(String accessibleName) {
         JTextArea a = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
         a.getAccessibleContext().setAccessibleName(accessibleName);
         a.setEditable(false);
@@ -382,21 +368,26 @@ public final class DockerPanelTopComponent extends TopComponent {
         return a;
     }
 
-    private static JScrollPane wrap(Component c) {
+    static JScrollPane wrap(Component c) {
         JScrollPane sp = new JScrollPane(c);
         sp.setBorder(BorderFactory.createEmptyBorder());
         sp.getViewport().setBackground(BG);
         return sp;
     }
 
-    private JButton btn(String label, Runnable action) {
+    JButton btn(String label, Runnable action) {
         JButton b = new JButton(PlainText.plain(label));
         b.addActionListener(e -> action.run());
         return b;
     }
 
-    private void status(String s) {
+    void status(String s) {
         SwingUtilities.invokeLater(() -> statusLabel.setText(PlainText.plain(s)));
+    }
+
+    /** Test seam: what the status line says. */
+    String statusText() {
+        return statusLabel.getText();
     }
 
     /** Runs a verb, surfaces failure, refreshes the panel after. */
@@ -517,13 +508,15 @@ public final class DockerPanelTopComponent extends TopComponent {
         return l;
     }
 
-    private boolean confirm(String message) {
-        NotifyDescriptor d = new NotifyDescriptor.Confirmation(org.nmox.studio.core.util.PlainDialogs.plain(message, "Message"), Bundle.DockerPanelTopComponent_confirmTitle(),
-                NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.WARNING_MESSAGE);
+    /** Asked before something is deleted or replaced, so No is the default button; a {@code Confirmation}'s is Yes. */
+    boolean confirm(String message) {
+        NotifyDescriptor d = new NotifyDescriptor(org.nmox.studio.core.util.PlainDialogs.plain(message, "Message"), Bundle.DockerPanelTopComponent_confirmTitle(),
+                NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.WARNING_MESSAGE,
+                new Object[]{NotifyDescriptor.YES_OPTION, NotifyDescriptor.NO_OPTION}, NotifyDescriptor.NO_OPTION);
         return DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.YES_OPTION;
     }
 
-    private void error(String message) {
+    void error(String message) {
         DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
                 org.nmox.studio.core.util.PlainDialogs.plain(message, "Message"), NotifyDescriptor.ERROR_MESSAGE));
     }
@@ -799,52 +792,7 @@ public final class DockerPanelTopComponent extends TopComponent {
 
     // ---- dockerize ----
 
-    private Component buildDockerizeTab() {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setBackground(BG);
-        dockerizeInfo.setForeground(TEXT);
-        dockerizeInfo.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
-        JPanel north = new JPanel(new BorderLayout());
-        north.setBackground(BG);
-        north.add(dockerizeInfo, BorderLayout.CENTER);
-        recipeCombo.setToolTipText(Bundle.DockerPanelTopComponent_recipeTooltip());
-        // a drop-in recipe's name is external; a list renderer would paint an
-        // <html>-led one as markup, so the combo html-disables its renderer
-        recipeCombo.setRenderer(PlainTables.plain(new javax.swing.DefaultListCellRenderer()));
-        recipeCombo.addActionListener(e -> regenerateDockerize());
-        JPanel comboHolder = new JPanel(new FlowLayout(FlowLayout.TRAILING, 6, 4));
-        comboHolder.setBackground(BG);
-        comboHolder.add(recipeCombo);
-        north.add(comboHolder, BorderLayout.LINE_END);
-        p.add(north, BorderLayout.NORTH);
-
-        JTabbedPane previews = new JTabbedPane();
-        previews.addTab("Dockerfile", wrap(dockerfilePreview));
-        previews.addTab(".dockerignore", wrap(ignorePreview));
-        previews.addTab("compose.yaml", wrap(composePreview));
-        p.add(previews, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 4));
-        actions.setBackground(BG);
-        actions.add(btn(Bundle.DockerPanelTopComponent_regenerate(), this::regenerateDockerize));
-        actions.add(btn(Bundle.DockerPanelTopComponent_writeFiles(), this::writeDockerizeFiles));
-        actions.add(btn(Bundle.DockerPanelTopComponent_buildImage(), () -> dockerizeCommand("build", "-t", imageName(), ".")));
-        actions.add(btn(Bundle.DockerPanelTopComponent_runContainer(), () -> {
-            int port = currentPort();
-            dockerizeCommand("run", "-d", "--name", imageName() + "-dev",
-                    "-p", port + ":" + port, imageName());
-        }));
-        p.add(actions, BorderLayout.SOUTH);
-        // No regenerate here: this panel opens at startup, so construction
-        // happens behind the selected tab and the detect walk would run for
-        // previews nobody can see. First show generates them (the DB Studio
-        // Docker-offer idiom); Regenerate stays for re-runs.
-        dockerizePending = true;
-        return p;
-    }
-
-    /** A dockerize preview is owed but the panel is hidden; served on show. */
-    private boolean dockerizePending;
+    final DockerizeTab dockerize = new DockerizeTab(this);
 
     /** v1.235.0: the aim is this window's ambient selection (ledger 29). */
     private final org.nmox.studio.core.util.AimFollower aimFollower =
@@ -854,10 +802,7 @@ public final class DockerPanelTopComponent extends TopComponent {
     @Override
     protected void componentShowing() {
         aimFollower.showing();
-        if (dockerizePending) {
-            dockerizePending = false;
-            regenerateDockerize();
-        }
+        dockerize.showing();
         // the first SHOW serves the deferred work (the v1.38.0 law, its
         // missing half): a panel reached by its tab or the Welcome's door
         // read "ENGINE: checking…" over an empty pane until Refresh All —
@@ -875,129 +820,7 @@ public final class DockerPanelTopComponent extends TopComponent {
     @Override
     protected void componentHidden() {
         aimFollower.hidden();
-    }
-
-    private File projectDir() {
-        return RackService.getDefault().getRack().getProjectDir();
-    }
-
-    private String imageName() {
-        return projectDir().getName().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_-]", "-");
-    }
-
-    private ProjectInspector.ProjectKind currentKind() {
-        return ProjectInspector.detectKind(projectDir());
-    }
-
-    private int currentPort() {
-        return DockerizeGenerator.defaultPort(currentKind(),
-                DockerizeGenerator.buildsStatic(projectDir()));
-    }
-
-    /** Detection walks the project directory; keep it off the EDT. */
-    private static final org.openide.util.RequestProcessor DOCKERIZE_RP =
-            new org.openide.util.RequestProcessor("nmox-dockerize", 1, true);
-
-    private void regenerateDockerize() {
-        // detectKind + buildsStatic walk the project directory; on a $HOME aim
-        // that would touch the TCC-protected folders on the EDT during startup
-        // (this panel opens at startup). Detect on the background thread and
-        // apply the previews on the EDT. The drop-in recipe scan rides the
-        // same lane (the v1.33.1 law).
-        File dir = projectDir();
-        Object selected = recipeCombo.getSelectedItem();
-        DOCKERIZE_RP.post(() -> {
-            ProjectInspector.ProjectKind kind = ProjectInspector.detectKind(dir);
-            boolean statics = DockerizeGenerator.buildsStatic(dir);
-            String image = dir.getName().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_-]", "-");
-            int port = DockerizeGenerator.defaultPort(kind, statics);
-            DockerRecipes.Loaded loaded = DockerRecipes.load();
-            Map<String, String> files;
-            String source;
-            java.util.Optional<DockerRecipes.Recipe> fresh =
-                    selected instanceof DockerRecipes.Recipe recipe
-                            ? DockerRecipes.findByName(loaded.recipes(), recipe.name())
-                            : java.util.Optional.empty();
-            if (fresh.isPresent()) {
-                // ALWAYS the fresh on-disk parse: Regenerate must show edits,
-                // and a deleted recipe falls through to the detected branch
-                files = DockerRecipes.materialize(fresh.get(), image);
-                source = Bundle.DockerPanelTopComponent_sourceRecipe(fresh.get().name());
-            } else {
-                // the recipe follows what the project HOLDS (its package manager,
-                // its lockfile, its entry), read here on the background lane
-                files = DockerizeGenerator.generate(kind, image, DockerizeGenerator.inspect(dir, kind));
-                source = Bundle.DockerPanelTopComponent_sourceDetected(kind)
-                        + (statics ? Bundle.DockerPanelTopComponent_sourceStaticSuffix() : "");
-            }
-            SwingUtilities.invokeLater(() -> {
-                dockerizeFiles = files;
-                refillRecipeCombo(kind, loaded, selected);
-                dockerizeInfo.setText(Bundle.DockerPanelTopComponent_dockerizeInfo(dir.getName(), source, image, String.valueOf(port)));
-                dockerfilePreview.setText(files.getOrDefault("Dockerfile", ""));
-                ignorePreview.setText(files.getOrDefault(".dockerignore", ""));
-                // a project with a stack of its own gets Dockerize's under another
-                // name, and that file's first lines say why
-                composePreview.setText(files.getOrDefault(DockerizeGenerator.COMPOSE,
-                        files.getOrDefault(DockerizeGenerator.SIDE_COMPOSE, "")));
-                for (DockerRecipes.Skipped skip : loaded.skipped()) {
-                    org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                            Bundle.DockerPanelTopComponent_recipeSkipped(skip.file(), skip.reason()));
-                }
-            });
-        });
-    }
-
-    /**
-     * Rebuilds the combo (built-in first, recipes after) without firing
-     * the selection listener back into {@link #regenerateDockerize} — a
-     * refill is a repaint, not a choice.
-     */
-    private void refillRecipeCombo(ProjectInspector.ProjectKind kind,
-            DockerRecipes.Loaded loaded, Object keepSelected) {
-        java.awt.event.ActionListener[] listeners = recipeCombo.getActionListeners();
-        for (java.awt.event.ActionListener l : listeners) {
-            recipeCombo.removeActionListener(l);
-        }
-        recipeCombo.removeAllItems();
-        recipeCombo.addItem(Bundle.DockerPanelTopComponent_detectedItem(kind));
-        for (DockerRecipes.Recipe r : loaded.recipes()) {
-            recipeCombo.addItem(r);
-        }
-        if (keepSelected instanceof DockerRecipes.Recipe recipe) {
-            for (DockerRecipes.Recipe r : loaded.recipes()) {
-                if (r.name().equals(recipe.name())) {
-                    recipeCombo.setSelectedItem(r);
-                    break;
-                }
-            }
-        }
-        for (java.awt.event.ActionListener l : listeners) {
-            recipeCombo.addActionListener(l);
-        }
-    }
-
-    private void writeDockerizeFiles() {
-        File dir = projectDir();
-        List<String> existing = new ArrayList<>();
-        for (String name : dockerizeFiles.keySet()) {
-            if (new File(dir, name).exists()) {
-                existing.add(name);
-            }
-        }
-        if (!existing.isEmpty() && !confirm(Bundle.DockerPanelTopComponent_confirmOverwrite(String.join(", ", existing)))) {
-            return;
-        }
-        try {
-            for (Map.Entry<String, String> e : dockerizeFiles.entrySet()) {
-                java.nio.file.Path target = DockerRecipes.resolveInside(dir, e.getKey());
-                Files.createDirectories(target.getParent()); // PHP ships docker/nginx.conf
-                Files.writeString(target, e.getValue(), java.nio.charset.StandardCharsets.UTF_8);
-            }
-            status(Bundle.DockerPanelTopComponent_wroteFiles(String.join(", ", dockerizeFiles.keySet()), dir.getName()));
-        } catch (Exception ex) {
-            error(Bundle.DockerPanelTopComponent_writeFailed(ex.getMessage()));
-        }
+        dockerize.hidden();
     }
 
     /**
@@ -1017,8 +840,8 @@ public final class DockerPanelTopComponent extends TopComponent {
      * thing to start unasked. Keep Safe says so on the status line, in the
      * rack's own words for it ({@link DockerizeGate}).
      */
-    private void dockerizeCommand(String... args) {
-        final File dir = projectDir();
+    void dockerizeCommand(String... args) {
+        final File dir = DockerizeTab.projectDir();
         DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStartHere, this::status, () -> {
             List<String> cmd = new ArrayList<>();
             cmd.add("docker");

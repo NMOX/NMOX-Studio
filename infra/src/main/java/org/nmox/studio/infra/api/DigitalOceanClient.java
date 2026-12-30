@@ -20,6 +20,7 @@ import org.nmox.studio.infra.model.NodeKind;
  * everything stays in dry-run; with one, DEPLOY is real.
  */
 @org.openide.util.NbBundle.Messages({
+    "DigitalOceanClient_planOfAnotherDesign=Nothing was created: a step of the plan is not for this design ({0})",
     "DigitalOceanClient_statusCheckFailed=check failed: {0}",
     "DigitalOceanClient_statusCreated=created",
     "DigitalOceanClient_statusCreatedNoId=created (id not parsed — destroy/sync unavailable)",
@@ -40,6 +41,17 @@ public final class DigitalOceanClient {
 
     public static final String API = "https://api.digitalocean.com";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{(id|ip)-of:([^}]+)}");
+
+    private final java.util.function.Function<CloudProvider, CloudHttp.Transport> wire;
+
+    public DigitalOceanClient() {
+        this(CloudHttp::over);
+    }
+
+    /** With a wire of one's own: a test records what would have been sent, and sends nothing. */
+    public DigitalOceanClient(java.util.function.Function<CloudProvider, CloudHttp.Transport> wire) {
+        this.wire = wire;
+    }
 
     // ---- plan execution ----
 
@@ -85,8 +97,22 @@ public final class DigitalOceanClient {
         return message != null && message.startsWith("HTTP 404:");
     }
 
+    /**
+     * Runs the plan. A resource is billed from the moment it exists, and its
+     * id can be kept only on its node. So the plan must be the one this
+     * graph needs now, and any other is refused whole, before the first
+     * request. Node ids do not settle it: the counted ones of designs from
+     * before 3.4 are the same in every project.
+     */
     public boolean execute(List<DoRequest> plan, InfraGraph graph,
             BiConsumer<InfraNode, String> onStep) {
+        List<String> needed = DeployPlanner.plan(graph).stream().map(DigitalOceanClient::said).toList();
+        for (DoRequest step : plan) {
+            if (!needed.contains(said(step))) {
+                onStep.accept(null, Bundle.DigitalOceanClient_planOfAnotherDesign(step.description()));
+                return false;
+            }
+        }
         Map<String, String> ids = new ConcurrentHashMap<>();
         Map<String, String> ips = new ConcurrentHashMap<>();
         for (InfraNode node : graph.getNodes()) {
@@ -105,20 +131,20 @@ public final class DigitalOceanClient {
                 String bodyText = step.body() == null ? "" : step.body().toString();
                 bodyText = resolvePlaceholders(bodyText, graph, ids, ips, onStep, node);
                 String path = resolvePlaceholders(step.path(), graph, ids, ips, onStep, node);
-                CloudProvider provider = node != null ? node.kind.provider() : CloudProvider.DIGITALOCEAN;
+                CloudProvider provider = node.kind.provider();
                 JSONObject response = send(provider, step.method(), path, bodyText);
-                String doId = extractId(node == null ? null : node.kind, response);
-                if (node != null && doId != null && node.doId == null) {
+                String doId = extractId(node.kind, response);
+                if (doId != null && node.doId == null) {
                     onModel(() -> node.doId = doId);
                     ids.put(node.id, doId);
                 }
-                if (node != null && ips.containsKey(node.id) && ips.get(node.id) != null) {
+                if (ips.get(node.id) != null) {
                     // remember it: the SSH command needs it later
                     onModel(() -> node.ip = ips.get(node.id));
                 }
                 // honesty over green lights: a created resource whose id we
                 // could not parse cannot be synced or destroyed later
-                onStep.accept(node, node != null && node.doId == null
+                onStep.accept(node, node.doId == null
                         ? Bundle.DigitalOceanClient_statusCreatedNoId()
                         : Bundle.DigitalOceanClient_statusCreated());
             } catch (Exception ex) {
@@ -127,6 +153,10 @@ public final class DigitalOceanClient {
             }
         }
         return true;
+    }
+
+    private static String said(DoRequest step) {
+        return step.method() + ' ' + step.path() + ' ' + step.nodeId() + ' ' + step.body();
     }
 
     private String resolvePlaceholders(String text, InfraGraph graph, Map<String, String> ids,
@@ -204,7 +234,7 @@ public final class DigitalOceanClient {
             throws IOException, InterruptedException {
         // one home for the bearer round trip since 3.11.0: CloudHttp (the Ops
         // Hub's providers send through the same leash and the same bounded read)
-        return CloudHttp.over(provider).send(method, path, body);
+        return wire.apply(provider).send(method, path, body);
     }
 
     /** Pulls the new resource's id out of a creation response, per kind. */

@@ -29,7 +29,11 @@ Homebrew bittet Sie für jeden Tap von Dritten einmal, `brew trust` auszuführen
 
 Jede dieser Dateien bringt ihre eigene Java-Laufzeit mit, Sie müssen also nichts weiter installieren. Nur die portable ZIP-Datei braucht Java 21 oder neuer, das schon auf dem Rechner ist.
 
+Die macOS-Datei ist für Apple Silicon gebaut, die Windows-Datei für x64 und die Linux-Dateien für x86-64. Auf jedem anderen Prozessor nehmen Sie die portable ZIP-Datei und ein eigenes Java 21 oder neuer. Größe, Speicherbedarf und alles, was die App über das Netz sendet, stehen unter [Was zuerst gefragt wird](faq.md), auf Englisch.
+
 Unter macOS ist die App von Apple notarisiert. Beim ersten Öffnen fragt macOS, ob eine aus dem Internet geladene App geöffnet werden soll: Klicken Sie auf **Öffnen**.
+
+Unter Windows ist das Installationsprogramm noch nicht signiert, deshalb meldet SmartScreen beim ersten Mal *Der Computer wurde durch Windows geschützt* (*Windows protected your PC*). Klicken Sie auf **Weitere Informationen** (More info) und dann auf **Trotzdem ausführen** (Run anyway).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Ihr Projekt öffnen (eine Minute)
@@ -51,7 +55,8 @@ Beim Öffnen eines Projekts geschehen drei Dinge:
 
 - Das **Projekt-Studio** links zeigt Ihre Dateien.
 - Die Statuszeile unten zeigt Ihren Git-Zweig. Die Zahl der geänderten Dateien kommt hinzu, sobald dem Ordner vertraut wird, denn sie zu zählen führt git aus.
-- Das **Task-Rack** wird für die Art des Projekts eingerichtet. Ein Vite-Projekt bekommt eine Vite-Konsole, ein Cargo-Projekt Spuren zum Ausführen, Debuggen und Testen, und so weiter.
+- Das **Task-Rack** wird für die Art des Projekts eingerichtet. Ein Vite-Projekt bekommt eine Vite-Konsole, ein Cargo-Projekt Spuren zum Ausführen, Debuggen und Testen, und so weiter. Ein Ordner, der noch kein Projekt ist, aber ein einzelnes Skript enthält — ein `hello.py`, ein `app.js`, ein `main.go` —, bekommt ein Gerät **SOLDER**, das darauf eingestellt ist,
+  diese Datei auszuführen: Öffnen Sie den Tab **Task-Rack** und drücken Sie **GO**.
 
 Ist der Ordner ein Git-Repository, dem Sie noch nicht vertraut haben, sagt eine Benachrichtigung, was so lange wartet: die Zahl der geänderten Dateien sowie Hover, Vervollständigung und Gehe-zu-Definition für die Sprachen, deren Server den Code des Projekts ausführen. Klicken Sie auf die Benachrichtigung, um zu entscheiden.
 
@@ -82,12 +87,12 @@ Drücken Sie **⌘P**, um eine Datei nach Namen zu öffnen.
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Testen (dreißig Sekunden)
 
-Drücken Sie **⌃F6** (Strg+F6), um die Tests Ihres Projekts auszuführen. Um jeden Test des Projekts zu sehen, bevor Sie einen ausführen, öffnen Sie das Fenster **Tests** mit ⌥⌘2.
+Drücken Sie **⌃F6** (Alt+F6 unter Windows und Linux), um die Tests Ihres Projekts auszuführen. Um jeden Test des Projekts zu sehen, bevor Sie einen ausführen, öffnen Sie das Fenster **Tests** mit ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Wenn Sie gerade kein Projekt zur Hand haben
 
-- **Datei ▸ Neues Projekt…** legt aus einer Vorlage ein echtes Projekt an (Angular, Vue, Svelte, React mit Vite, reines JavaScript, PHP, Phoenix und mehr). Es erzeugt die Dateien, richtet Git ein und installiert die Abhängigkeiten.
+- **Datei ▸ Neues Projekt…** legt aus einer Vorlage ein echtes Projekt an (Angular, Vue, Svelte, React mit Vite, reines JavaScript, PHP, Elixir mit Mix und mehr). Es erzeugt die Dateien, richtet Git ein und installiert die Abhängigkeiten.
 - **Datei ▸ Neuer Lernraum…** öffnet eine geführte Anleitung. *Ihre erste Webseite* steht in der Liste ganz oben.
 
 <a id="where-to-go-next"></a>

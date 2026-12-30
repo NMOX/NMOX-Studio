@@ -20,6 +20,42 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-30: v3.24.9
+
+The first release of the 3.25 work order. Its first package had been read by
+an agent and reproduced by nobody; both halves of it failed as described on
+the first run of their tests.
+
+1. **A block is not there until something is seen to fail against it.** The
+   walk of Deploy was to have no network, through the recipe in the header of
+   `scripts/journey.sh`. The recipe allowed `local ip "localhost:*"`, which
+   every outgoing connection matches too, so it denied nothing. One "create a
+   droplet" with a made-up token reached DigitalOcean and was refused with a
+   401. Nothing was made. The rule was already written here as "a check is
+   proven by what it turns away", for checks; it holds for a fence as well.
+   The walk's script now asks an outside address first and does not start if
+   it answers.
+2. **A test that passes before the fix is a finding.** Nine of ten failed as
+   they should. The tenth asked for a line in the deploy log, and the line it
+   found was a warning that a server's id had not been saved. It had been. The
+   window read the next design before it had heard of its own write.
+3. **What the user looks at is part of the question.** The Docker window's
+   preview named its project on screen and was right about it, and the button
+   beneath it wrote somewhere else. A result that stays on screen keeps the
+   project it was made for, and every button under it asks that.
+4. **Ask where the id goes before asking whether to create.** The package was
+   about answers given for the wrong project. Its review asked something
+   plainer: what if the design cannot be saved at all? DEPLOY on a read-only
+   design had always made servers whose ids went nowhere. A thing that is
+   billed is made only where its id can be written down.
+5. **A promise nobody has to look up drifts.** Four sentences of the README
+   and SECURITY.md had an open item in the ledger against them. Now each
+   sentence of the promises names the test that holds it or the item that
+   limits it, and the build fails where one names neither.
+6. **A mask in the layer takes every file of its name, ours included.** The
+   line that freed ⇧⌘N from the platform's wizard hid our own action, for
+   every release since 1.4.0. The gate looks chords up in the assembled app.
+
 ## 2026-12-30: v3.24.8
 
 The ledger said that two projects share one secret network address. Reading

@@ -29,7 +29,11 @@ Homebrew vous demande de lancer `brew trust` une seule fois pour tout tap tiers.
 
 Chacun de ces fichiers contient son propre environnement Java : vous n’avez rien d’autre à installer. Seul le zip portable exige que Java 21 ou plus récent soit déjà présent sur la machine.
 
+Le fichier macOS est compilé pour Apple silicon, le fichier Windows pour x64 et les fichiers Linux pour x86-64. Sur tout autre processeur, prenez le zip portable avec votre propre Java 21 ou plus récent. La taille, la mémoire et ce que l’application envoie sur le réseau sont dans [les questions que l’on pose en premier](faq.md), en anglais.
+
 Sous macOS, l’application est notariée par Apple. La première fois que vous l’ouvrez, macOS demande s’il faut ouvrir une application téléchargée depuis Internet : cliquez sur **Ouvrir**.
+
+Sous Windows, l’installateur n’est pas encore signé : la première fois, SmartScreen affiche *Windows a protégé votre ordinateur* (*Windows protected your PC*). Cliquez sur **Informations complémentaires** (More info), puis sur **Exécuter quand même** (Run anyway).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Ouvrir votre projet (une minute)
@@ -51,7 +55,7 @@ Trois choses se produisent quand vous ouvrez un projet :
 
 - Le **Studio de projet**, à gauche, montre vos fichiers.
 - La barre d’état, en bas, montre votre branche git. Le nombre de fichiers modifiés s’y ajoute une fois le dossier approuvé, car les compter exécute git.
-- Le **Rack de tâches** est préparé pour le genre de projet que c’est. Un projet Vite reçoit une console Vite, un projet Cargo reçoit des voies pour exécuter, déboguer et tester, et ainsi de suite.
+- Le **Rack de tâches** est préparé pour le genre de projet que c’est. Un projet Vite reçoit une console Vite, un projet Cargo reçoit des voies pour exécuter, déboguer et tester, et ainsi de suite. Un dossier qui n’est pas encore un projet mais qui contient un seul script — un `hello.py`, un `app.js`, un `main.go` — reçoit un appareil **SOLDER** réglé pour lancer ce fichier : ouvrez l’onglet **Rack de tâches** et appuyez sur **GO**.
 
 Si le dossier est un dépôt git que vous n’avez pas encore approuvé, une notification dit ce qui attend que vous le fassiez : le nombre de fichiers modifiés, ainsi que le survol, la complétion et l’accès à la définition pour les langages dont les serveurs exécutent le code du projet. Cliquez sur la notification pour décider.
 
@@ -82,12 +86,12 @@ Appuyez sur **⌘P** pour ouvrir un fichier par son nom (**Aller au fichier…**
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Le tester (trente secondes)
 
-Appuyez sur **⌃F6** (Ctrl+F6) pour lancer les tests de votre projet. Pour voir tous les tests du projet avant d’en lancer un seul, ouvrez la fenêtre **Tests** avec ⌥⌘2.
+Appuyez sur **⌃F6** (Alt+F6 sous Windows et Linux) pour lancer les tests de votre projet. Pour voir tous les tests du projet avant d’en lancer un seul, ouvrez la fenêtre **Tests** avec ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Si vous n’avez pas de projet sous la main
 
-- **Fichier ▸ Nouveau projet…** crée un vrai projet à partir d’un gabarit (Angular, Vue, Svelte, React avec Vite, JavaScript sans cadriciel, PHP, Phoenix et d’autres). Il crée les fichiers, prépare git et installe les dépendances.
+- **Fichier ▸ Nouveau projet…** crée un vrai projet à partir d’un gabarit (Angular, Vue, Svelte, React avec Vite, JavaScript sans cadriciel, PHP, Elixir avec Mix et d’autres). Il crée les fichiers, prépare git et installe les dépendances.
 - **Fichier ▸ Nouvel espace d’apprentissage…** ouvre un tutoriel guidé. *Votre première page web* vient en tête de liste.
 
 <a id="where-to-go-next"></a>

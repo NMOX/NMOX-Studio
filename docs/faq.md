@@ -1,8 +1,8 @@
 # Questions people ask first
 
-Short answers, each one measured or read from the source. Where a number
-appears, it was taken from release 3.13.4 on an Apple silicon Mac unless it
-says otherwise. Where something was not measured, it says so.
+Short answers, each one measured or read from the source. A number says
+which release it was taken from. Where something was not measured, it says
+so.
 
 ## What is it?
 
@@ -23,9 +23,10 @@ you are.
 - **Your tasks are a rack you can see.** Install, build, test, serve and
   deploy are devices with switches and lights, wired by cables, saved as
   one file beside the project.
-- **A cloned folder runs nothing until you say so.** Language servers,
-  git hooks, task devices and version checks all wait for Workspace Trust.
-  Each of those rules is a test that fails the build.
+- **A cloned folder runs nothing until you say so.** Task devices, version
+  checks, debuggers and every language server that can run a project's code
+  wait for Workspace Trust. Each of those rules is a test that fails the
+  build.
 
 If you come from VS Code, [Coming from VS Code](coming-from-vscode.md)
 maps your habits one by one, including the ones that do not carry over.
@@ -36,19 +37,18 @@ Heavier than a text editor, lighter than a browser with forty tabs.
 
 | | |
 |---|---|
-| Download, macOS disk image | 311 MB |
+| Download, macOS disk image | 308 MB |
 | Download, Windows installer | 216 MB |
 | Download, Linux `.deb` | 235 MB |
-| Download, Linux `.tar.gz` | 289 MB |
+| Download, Linux `.tar.gz` | 290 MB |
 | Download, portable zip (no Java inside) | 161 MB |
 | Installed size, macOS | 631 MB |
 | Memory, idle on the Welcome tab | 514 to 539 MB resident |
 | Time to the first window | 5.3 to 5.4 seconds |
 
-The last three are release 3.24.6's, measured on 2026-12-30 on one of
+The last three rows are release 3.24.6's, measured on 2026-12-30 on one of
 GitHub's small Macs (three cores), on three launches, each in a fresh
-profile. The downloads are release 3.18.0's, the first to carry TypeScript's
-compiler. The time depends on the machine more than on the release: 3.24.5
+profile. The downloads are release 3.24.8's. The time depends on the machine more than on the release: 3.24.5
 took 9.4 to 10.9 seconds on another of those Macs the same day, and nothing
 between the two makes the start faster. The same release on GitHub's Linux
 machine took 6 to 7 seconds and 560 to 603 MB, and on its Windows machine 11
@@ -65,27 +65,35 @@ NetBeans usage-statistics module is not loaded: a fresh start's module
 list does not contain it, and the build fails if it ever does.
 
 These are all the network requests the product makes without being asked
-each time. Read from the source; no traffic capture was taken.
+each time. The first two need nothing from you; each of the others follows
+from something you opened, trusted or connected. Read from the source; no
+traffic capture was taken.
 
 | Request | When | What is sent | Off switch |
 |---|---|---|---|
 | The newest release's tag, from `api.github.com` | 15 seconds after start, at most once a day, release builds only | An ordinary HTTPS request. No version, no identifier | **Options ▸ General ▸ Check for updates on startup** (on macOS, NMOX Studio ▸ Settings…) |
 | The plugin catalog, `updates.xml` from this repository's latest release on `github.com` | First start, then weekly | An ordinary HTTPS request | **Tools ▸ Plugins ▸ Settings ▸ Check Interval ▸ Never** |
-| The newest version of a framework, from its own registry (`npm view`, `cargo search`, `composer show`, `mix hex.info`) | When a rack device that shows "installed → latest" mounts, **in a folder you have trusted** | The package's public name, by the tool itself | Remove the device, or do not trust the folder |
-| Whatever a language server you installed chooses to fetch (YAML and TOML servers read schemas from schemastore.org, and TypeScript fetches type packages for JavaScript projects) | When a file of its language opens, in a trusted folder | Decided by that server | Uninstall the server |
+| The newest version of a framework, from its own registry (`npm view`, `cargo search`, `composer show`, `mix hex.info`) | When a rack device that shows "installed → latest" mounts, **in a folder you have trusted**. The rack of an Angular project has one from the start, so opening such a project once it is trusted is enough | The package's public name, by the tool itself | Remove the device, or do not trust the folder |
+| Whatever a language server you installed chooses to fetch (YAML and TOML servers read schemas from schemastore.org, and TypeScript fetches type packages for JavaScript projects) | When a file of its language opens. A server that can run a project's code waits for trust. The JSON, YAML and TOML servers start without it, and whether they then fetch a schema that a file in an untrusted folder names is being measured | Decided by that server | Uninstall the server |
+| The state of your servers, from DigitalOcean or Hetzner with the token you gave, and from each server over SSH | While the Ops Hub's window is showing: the provider once a minute, each server every 15 seconds | The token to its provider; a fixed set of status commands to your own servers | Close the window |
+| The chain's number, newest block and accounts, from the network Contract Studio has selected: `127.0.0.1:8545` unless you or the project's `.nmoxweb3.json` name another | When Contract Studio shows a project or the network changes. A watch you start stays connected over a WebSocket, or asks again and again, until you stop it | Ordinary JSON-RPC requests, to that address | Close the window |
+| The IRC network you connected to | When the connection drops: it is dialled again, after longer and longer waits | Your nickname, and the password you saved for that network | **Disconnect** |
+| The address set on a BEACON or HTTP device | When a cable or a clock on the rack sets the device off, in a folder you have trusted | A request to that address; BEACON also reads its certificate | Switch the clock off, or unplug the cable |
 
 The TypeScript that comes with the app fetches nothing: its own habit of
 downloading type packages is switched off, and it is started with no way
 to find `npm`.
 
-Everything else happens because you opened the thing that does it. The Ops
-Hub talks to DigitalOcean or Hetzner with the token you gave it while it
-is open. Contract Studio asks the network you selected, `127.0.0.1:8545`
-by default. API Studio sends the request you press Send on. IRC connects
-when you press Connect. KVASIR, the AI helper, sends what its consent
-dialog lists to one of four recipients, the one you picked: Anthropic,
-OpenAI, Google, or a model server at an address you typed. The fourth
-may be this machine, in which case the request does not leave it.
+Everything else happens because you pressed the thing that does it. API
+Studio sends the request you press Send on. DB Studio connects to a
+database when you open its connection. The Infra Designer talks to
+DigitalOcean, Hetzner or Cloudflare when you press Sync or Deploy. IRC
+connects when you press Connect. The built-in Browser loads the page you
+open. Debugging with an attach configuration connects to the address your
+`launch.json` gives. KVASIR, the AI helper, sends what its consent dialog
+lists to one of four recipients, the one you picked: Anthropic, OpenAI,
+Google, or a model server at an address you typed. The fourth may be this
+machine, in which case the request does not leave it.
 
 A saved rack can hold a clock wired to an HTTP request. From 3.14.0 a
 folder you have not trusted mounts its rack with every such switch off and
@@ -97,8 +105,9 @@ nothing either, so no press on one device can set off another.
 Not unless you set it up and say yes. KVASIR does nothing until you add
 your own key for Claude, ChatGPT or Gemini, or give it the address of a
 model server of your own. A key is stored in the operating system's
-keychain. Each kind of request asks for consent once and names exactly
-what will be sent and who receives it. After that consent, a KVASIR
+keychain ([on Windows, encrypted in the settings](#how-do-i-update-and-how-do-i-remove-it)).
+Each kind of request asks for consent once and names exactly what will be
+sent and who receives it. After that consent, a KVASIR
 device you cabled to a failing task explains the failure without another
 click, because the cable is the instruction. With nothing set up, every
 AI surface says so and nothing is sent.
@@ -173,6 +182,12 @@ Intel Mac or an arm64 Linux machine, use the portable zip with a Java 21
 or newer of your own. That path is not tested on every release, and the
 built-in Browser needs JavaFX, which a plain JDK does not carry.
 
+The macOS app is notarized by Apple. The Windows installer is not signed
+yet, so SmartScreen shows *Windows protected your PC* the first time: click
+**More info**, then **Run anyway**.
+[INSTALL.md](../INSTALL.md#verifying-what-you-downloaded) shows how to check
+the download first.
+
 Releases 3.13.4 and earlier had a defect here: on macOS and Linux the
 installed app looked for a Java 21 on the machine before it reached its
 own, and refused to start without one. 3.14.0 fixes it, and every release
@@ -195,7 +210,9 @@ are left behind on purpose, because they are yours:
 - The settings folder: `~/Library/Application Support/nmoxstudio`
   (macOS), `%APPDATA%\nmoxstudio` (Windows), `~/.nmoxstudio` (Linux).
   The Homebrew `--zap` removes the macOS one.
-- Secrets you saved, in the operating system's keychain.
+- Secrets you saved, in the operating system's keychain. On Windows, and on
+  a Linux without a keyring service, they are in the settings folder
+  instead, encrypted.
 - The folders you trusted, and the files above them you allowed, in Java's per-user preferences under
   `org/nmox/studio`. Options ▸ NMOX Studio ▸ Trusted Folders takes them back while the app is still there.
 - The files the studios write beside your projects, such as

@@ -37,8 +37,19 @@ Każdy z tych plików zawiera własne środowisko uruchomieniowe Javy, więc
 niczego więcej nie trzeba instalować. Tylko przenośne archiwum zip wymaga
 Javy 21 lub nowszej już zainstalowanej na komputerze.
 
+Plik dla macOS jest zbudowany dla Apple silicon, plik dla Windows dla x64,
+a pliki dla Linuksa dla x86-64. Na każdym innym procesorze użyj przenośnego
+archiwum zip i własnej Javy 21 lub nowszej. Rozmiary, pamięć i to, co
+aplikacja wysyła przez sieć, opisują [pytania, które padają
+najpierw](faq.md), po angielsku.
+
 W macOS aplikacja jest notaryzowana przez Apple. Przy pierwszym otwarciu
 macOS pyta, czy otworzyć aplikację pobraną z internetu: kliknij **Otwórz**.
+
+W Windows instalator nie jest jeszcze podpisany, więc za pierwszym razem
+SmartScreen pisze, że system Windows ochronił komputer (*Windows protected
+your PC*). Kliknij **Więcej informacji** (More info), a potem **Uruchom
+mimo to** (Run anyway).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Otwórz swój projekt (minuta)
@@ -71,7 +82,10 @@ Po otwarciu projektu dzieją się trzy rzeczy:
   do niej, gdy katalog jest zaufany, bo policzenie ich uruchamia git.
 - **Stojak zadań** jest przygotowany pod rodzaj projektu. Projekt Vite
   dostaje konsolę Vite, projekt Cargo dostaje tory uruchamiania,
-  debugowania i testów, i tak dalej.
+  debugowania i testów, i tak dalej. Katalog, który nie jest jeszcze
+  projektem, ale zawiera jeden skrypt — `hello.py`, `app.js`, `main.go` —
+  dostaje urządzenie **SOLDER** ustawione na uruchomienie tego pliku:
+  otwórz kartę **Stojak zadań** i naciśnij **GO**.
 
 Jeśli katalog jest repozytorium git, któremu jeszcze nie ufasz,
 powiadomienie mówi, co na to czeka: liczba zmienionych plików oraz
@@ -135,15 +149,15 @@ Naciśnij **⌘P**, aby otworzyć plik po nazwie.
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Przetestuj go (pół minuty)
 
-Naciśnij **⌃F6** (Ctrl+F6), aby uruchomić testy projektu. Aby zobaczyć
-wszystkie testy projektu, zanim jakikolwiek uruchomisz, otwórz okno
-**Testy** skrótem ⌥⌘2.
+Naciśnij **⌃F6** (Alt+F6 w Windows i Linuksie), aby uruchomić testy
+projektu. Aby zobaczyć wszystkie testy projektu, zanim jakikolwiek
+uruchomisz, otwórz okno **Testy** skrótem ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Jeśli nie masz projektu pod ręką
 
 - **Plik ▸ Nowy projekt…** tworzy prawdziwy projekt z szablonu (Angular,
-  Vue, Svelte, React z Vite, czysty JavaScript, PHP, Phoenix i inne).
+  Vue, Svelte, React z Vite, czysty JavaScript, PHP, Elixir z Mix i inne).
   Tworzy pliki, zakłada repozytorium git i instaluje zależności.
 - **Plik ▸ Nowa przestrzeń nauki…** otwiera kurs z przewodnikiem. *Twoja
   pierwsza strona internetowa* jest pierwsza na liście.

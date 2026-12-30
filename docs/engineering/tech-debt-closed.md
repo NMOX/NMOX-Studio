@@ -30,6 +30,24 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed from the record
+
+### 131. A test of the real preferences store failed once (3.5.3)
+Status: closed v3.17.0
+
+`GeneralOptionsPanelControllerTest.updateLoadsStoredValue` failed once in a
+full verify of the 3.5.3 branch: after `remove("updateCheck")` the toggle
+read the stored `false` instead of the default. It passed alone three times
+and on the rerun. The test writes `NbPreferences.root().node("nmox/ui")`,
+whose flush is asynchronous. Not reproduced, not fixed; if it fails again
+the controller needs a preferences seam and the test its own node.
+
+**Closed on 2026-12-30, with its reason.** Since 3.17.0 every test JVM
+keeps its preferences in memory (`pom.xml:170`, `MemoryPreferencesFactory`),
+so there is no store on disk that a late flush could answer from. That the
+flush was the cause was never shown. If the test fails again it is a new
+item.
+
 ## Numbers used before they had an entry
 
 Four numbers are named in the changelog and in the tests that hold them,

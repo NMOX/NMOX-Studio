@@ -50,28 +50,33 @@ class DigitalOceanClientSeamsTest {
     // ---- execute: skips, placeholder resolution, honest failure ----
 
     @Test
-    @DisplayName("execute reports skipped steps, resolves known ids, and fails honestly on unknown ones")
+    @DisplayName("execute reports skipped steps, puts a new id into the steps that need it, and fails honestly without one")
     void executeSkipsResolvesAndFails() {
         InfraGraph graph = new InfraGraph();
-        InfraNode a = graph.addNode(NodeKind.DROPLET, 0, 0);
-        a.doId = "77";                       // pre-known id seeds the resolver
-        InfraNode b = graph.addNode(NodeKind.SPACES, 0, 100);
+        InfraNode vpc = graph.addNode(NodeKind.VPC, 0, 0);
+        InfraNode droplet = graph.addNode(NodeKind.DROPLET, 200, 0);
+        assertThat(graph.connect(vpc, droplet)).isTrue();
+        graph.addNode(NodeKind.SPACES, 0, 100);
+        List<DoRequest> plan = DeployPlanner.plan(graph);
 
-        DoRequest skip = DoRequest.skip(b.id, "Spaces are S3-protocol");
-        // body's placeholder resolves (a has an id); the path's cannot
-        DoRequest doomed = new DoRequest("POST",
-                "/v2/things/${id-of:ghost}",
-                new JSONObject().put("vpc", "${id-of:" + a.id + "}"),
-                a.id, "create thing", false);
-
+        // the network is made, and the answer does not say its id
         List<String> log = new ArrayList<>();
-        boolean ok = new DigitalOceanClient().execute(List.of(skip, doomed), graph,
-                (node, msg) -> log.add(msg));
-
-        assertThat(ok).isFalse();
-        assertThat(log).contains("skipped: Spaces are S3-protocol", "creating…");
+        assertThat(new DigitalOceanClient(provider -> (method, path, body) -> new JSONObject())
+                .execute(plan, graph, (node, msg) -> log.add(msg))).isFalse();
+        assertThat(log).anyMatch(m -> m.startsWith("skipped: ")).contains("creating…");
         assertThat(log.get(log.size() - 1))
-                .startsWith("FAILED:").contains("dependency ghost has no id yet");
+                .startsWith("FAILED:").contains("dependency " + vpc.id + " has no id yet");
+
+        // it says it: the server's request carries it, and both ids are kept
+        List<String> sent = new ArrayList<>();
+        assertThat(new DigitalOceanClient(provider -> (method, path, body) -> {
+            sent.add(path + " " + body);
+            return path.equals("/v2/vpcs") ? new JSONObject("{\"vpc\":{\"id\":\"net-77\"}}")
+                    : new JSONObject("{\"droplet\":{\"id\":5}}");
+        }).execute(plan, graph, (node, msg) -> { })).isTrue();
+        assertThat(sent).last().asString().startsWith("/v2/droplets").contains("net-77");
+        assertThat(vpc.doId).isEqualTo("net-77");
+        assertThat(droplet.doId).isEqualTo("5");
     }
 
     // ---- sweep: isolation, interruption, compact messages ----

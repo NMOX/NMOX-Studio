@@ -37,8 +37,18 @@ Mỗi tệp trên đều mang sẵn môi trường chạy Java của riêng nó,
 phải cài thêm gì. Chỉ bản zip di động mới cần Java 21 trở lên có sẵn trên
 máy.
 
+Tệp cho macOS được dựng cho Apple silicon, tệp cho Windows cho x64, còn các
+tệp cho Linux cho x86-64. Trên bộ xử lý khác, hãy dùng bản zip di động cùng
+Java 21 trở lên của riêng bạn. Dung lượng, bộ nhớ và những gì ứng dụng gửi
+qua mạng có trong [những câu hỏi mọi người hỏi trước tiên](faq.md), bằng
+tiếng Anh.
+
 Trên macOS, ứng dụng đã được Apple công chứng. Lần đầu bạn mở nó, macOS hỏi
 có mở một ứng dụng tải về từ internet không: bấm **Mở** (Open).
+
+Trên Windows, trình cài đặt chưa được ký, nên lần đầu SmartScreen báo
+*Windows protected your PC* (Windows đã bảo vệ PC của bạn). Bấm **More
+info** (thông tin thêm), rồi **Run anyway** (vẫn chạy).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Mở dự án của bạn (một phút)
@@ -72,7 +82,9 @@ Khi bạn mở một dự án, ba việc xảy ra:
   git.
 - **Giá tác vụ** được dựng sẵn theo loại dự án. Một dự án Vite nhận một
   bảng điều khiển Vite, một dự án Cargo nhận các làn chạy, gỡ lỗi và kiểm
-  thử, và cứ thế.
+  thử, và cứ thế. Một thư mục chưa phải là dự án nhưng có đúng một script —
+  `hello.py`, `app.js`, `main.go` — nhận một thiết bị **SOLDER** đã chỉnh
+  sẵn để chạy tệp đó: mở thẻ **Giá tác vụ** rồi nhấn **GO**.
 
 Nếu thư mục là một kho git mà bạn chưa tin cậy, một thông báo cho biết những
 gì đang chờ điều đó: số tệp đã thay đổi, cùng chú giải khi rê chuột, gợi ý
@@ -133,16 +145,16 @@ Nhấn **⌘P** để mở một tệp theo tên.
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Kiểm thử nó (ba mươi giây)
 
-Nhấn **⌃F6** (Ctrl+F6) để chạy các bài kiểm thử của dự án. Để thấy mọi bài
-kiểm thử trong dự án trước khi chạy bài nào, hãy mở cửa sổ **Kiểm thử** bằng
-⌥⌘2.
+Nhấn **⌃F6** (Alt+F6 trên Windows và Linux) để chạy các bài kiểm thử của dự
+án. Để thấy mọi bài kiểm thử trong dự án trước khi chạy bài nào, hãy mở cửa
+sổ **Kiểm thử** bằng ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Nếu bạn chưa có sẵn dự án nào
 
 - **Tệp ▸ Dự án mới…** tạo một dự án thật từ một mẫu (Angular, Vue, Svelte,
-  React với Vite, JavaScript thuần, PHP, Phoenix và nhiều nữa). Nó tạo các
-  tệp, thiết lập git và cài các phụ thuộc.
+  React với Vite, JavaScript thuần, PHP, Elixir với Mix và nhiều nữa). Nó
+  tạo các tệp, thiết lập git và cài các phụ thuộc.
 - **Tệp ▸ Không gian học tập mới…** mở một bài hướng dẫn có dắt tay. *Trang
   web đầu tiên của bạn* đứng đầu danh sách.
 

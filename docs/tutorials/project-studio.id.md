@@ -18,7 +18,7 @@ Tab **Studio Proyek**, tertambat di samping Meja Kerja, atau `Berkas ▸ Proyek 
 ## Langkah-langkah
 
 1. **Buat kerangka proyek.** `Berkas ▸ Proyek Baru…` → pilih templat
-   (Angular, Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP, dan lainnya).
+   (Angular, Vue, Vanilla Web, Elixir, PHP LEMP, dan lainnya).
    Pilih lokasi (bawaannya `~/NMOX`) lalu selesaikan. Proyeknya terbuka
    dan rak membidiknya.
 

@@ -37,9 +37,20 @@ Cada uno de estos archivos trae su propio entorno de ejecución de Java, así
 que no tienes nada más que instalar. Solo el zip portátil necesita Java 21
 o posterior ya instalado en la máquina.
 
+El archivo de macOS está hecho para Apple silicon, el de Windows para x64 y
+los de Linux para x86-64. En cualquier otro procesador, usa el zip portátil
+con un Java 21 o posterior que pongas tú. El tamaño, la memoria y lo que la
+app envía por la red están en [las preguntas que todos hacen
+primero](faq.md), en inglés.
+
 En macOS la app está notarizada por Apple. La primera vez que la abres,
 macOS pregunta si quieres abrir una aplicación descargada de internet:
 pulsa **Abrir**.
+
+En Windows el instalador aún no está firmado, así que SmartScreen dice la
+primera vez *Windows protegió su PC* (*Windows protected your PC*). Pulsa
+**Más información** (More info) y después **Ejecutar de todas formas** (Run
+anyway).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Abrir tu proyecto (un minuto)
@@ -73,7 +84,11 @@ Al abrir un proyecto pasan tres cosas:
   ejecuta git.
 - El **Rack de tareas** se prepara para el tipo de proyecto que es. Un
   proyecto Vite recibe una consola de Vite, un proyecto Cargo recibe
-  carriles de ejecución, depuración y pruebas, y así con cada tipo.
+  carriles de ejecución, depuración y pruebas, y así con cada tipo. Una
+  carpeta que todavía no es un proyecto pero tiene un solo script —un
+  `hello.py`, un `app.js`, un `main.go`— recibe un dispositivo **SOLDER**
+  ajustado para ejecutar ese archivo: abre la pestaña **Rack de tareas** y
+  pulsa **GO**.
 
 Si la carpeta es un repositorio git en el que todavía no confías, un aviso
 dice qué está esperando hasta que lo hagas: el número de archivos cambiados,
@@ -137,17 +152,17 @@ Pulsa **⌘P** para abrir un archivo por su nombre (Ir al archivo).
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Probarlo (treinta segundos)
 
-Pulsa **⌃F6** (Ctrl+F6) para ejecutar las pruebas de tu proyecto. Para ver
-todas las pruebas del proyecto antes de ejecutar ninguna, abre la ventana
-**Pruebas** con ⌥⌘2.
+Pulsa **⌃F6** (Alt+F6 en Windows y Linux) para ejecutar las pruebas de tu
+proyecto. Para ver todas las pruebas del proyecto antes de ejecutar
+ninguna, abre la ventana **Pruebas** con ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Si no tienes un proyecto a mano
 
 - **Archivo ▸ Nuevo proyecto…** crea un proyecto real a partir de una
   plantilla (Angular, Vue, Svelte, React con Vite, JavaScript sin
-  framework, PHP, Phoenix y más). Crea los archivos, inicia git e instala
-  las dependencias.
+  framework, PHP, Elixir con Mix y más). Crea los archivos, inicia git e
+  instala las dependencias.
 - **Archivo ▸ Nuevo espacio de aprendizaje…** abre un tutorial guiado.
   *Tu primera página web* es el primero de la lista.
 

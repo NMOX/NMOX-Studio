@@ -38,9 +38,20 @@ Setiap berkas ini membawa lingkungan Java-nya sendiri, jadi tidak ada lagi
 yang perlu Anda pasang. Hanya zip portabel yang memerlukan Java 21 atau lebih
 baru yang sudah ada di mesin.
 
+Berkas macOS dibuat untuk Apple silicon, berkas Windows untuk x64, dan
+berkas Linux untuk x86-64. Di prosesor lain, pakai zip portabel dengan Java
+21 atau lebih baru milik Anda sendiri. Ukuran, memori, dan apa yang dikirim
+aplikasi lewat jaringan ada di [pertanyaan yang paling dulu
+diajukan](faq.md), dalam bahasa Inggris.
+
 Di macOS, aplikasi ini dinotarisasi oleh Apple. Saat pertama kali Anda
 membukanya, macOS bertanya apakah akan membuka aplikasi yang diunduh dari
 internet: klik **Buka** (*Open*).
+
+Di Windows, pemasangnya belum ditandatangani, jadi pada kali pertama
+SmartScreen menampilkan *Windows protected your PC* (Windows melindungi PC
+Anda). Klik **More info** (info selengkapnya), lalu **Run anyway** (tetap
+jalankan).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Buka proyek Anda (satu menit)
@@ -75,7 +86,10 @@ Tiga hal terjadi ketika Anda membuka sebuah proyek:
   menghitungnya menjalankan git.
 - **Rak Tugas** disiapkan sesuai jenis proyeknya. Proyek Vite mendapat
   konsol Vite, proyek Cargo mendapat jalur jalankan, debug, dan uji, dan
-  seterusnya.
+  seterusnya. Folder yang belum menjadi proyek tetapi berisi satu skrip —
+  `hello.py`, `app.js`, `main.go` — mendapat perangkat **SOLDER** yang
+  sudah disetel untuk menjalankan berkas itu: buka tab **Rak Tugas** dan
+  tekan **GO**.
 
 Jika folder itu adalah repositori git yang belum Anda percayai, sebuah
 pemberitahuan mengatakan apa saja yang menunggu sampai Anda memercayainya:
@@ -139,17 +153,17 @@ Tekan **⌘P** untuk membuka berkas menurut namanya.
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Uji (tiga puluh detik)
 
-Tekan **⌃F6** (Ctrl+F6) untuk menjalankan uji proyek Anda. Untuk melihat
-setiap uji di proyek sebelum Anda menjalankan satu pun, buka jendela
-**Pengujian** dengan ⌥⌘2.
+Tekan **⌃F6** (Alt+F6 di Windows dan Linux) untuk menjalankan uji proyek
+Anda. Untuk melihat setiap uji di proyek sebelum Anda menjalankan satu pun,
+buka jendela **Pengujian** dengan ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Jika Anda tidak punya proyek di tangan
 
 - **Berkas ▸ Proyek Baru…** membuat proyek sungguhan dari sebuah templat
-  (Angular, Vue, Svelte, React dengan Vite, JavaScript polos, PHP, Phoenix,
-  dan lainnya). Ia membuat berkasnya, menyiapkan git, dan memasang
-  dependensinya.
+  (Angular, Vue, Svelte, React dengan Vite, JavaScript polos, PHP, Elixir
+  dengan Mix, dan lainnya). Ia membuat berkasnya, menyiapkan git, dan
+  memasang dependensinya.
 - **Berkas ▸ Ruang Belajar Baru…** membuka tutorial yang dituntun. *Halaman
   web pertama Anda* ada paling atas di daftar.
 

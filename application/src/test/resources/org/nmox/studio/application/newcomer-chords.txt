@@ -1,0 +1,133 @@
+# The chords the newcomer's pages name, and what each one fires (NewcomerChordsGateTest).
+#
+#   keymap profiles | on macOS | on Windows and Linux | only on | action
+#
+# Several chords in a cell are set apart by " ~ ". The fourth cell names one
+# system (WINDOWS, LINUX) where the third holds there alone. The action is the
+# editor's name for it or the file name of the product's. "outside an editor: "
+# is written before a product's action whose chord means something else while the
+# caret is in an editor; both meanings have a line. "first-stroke" waits for a
+# second key. "nothing" is a chord a page says does nothing here, or one the
+# keymap does not hold: Command+comma is the macOS application menu's, and
+# Ctrl+Tab the window system's own.
+#
+# To add a line, look the chord up: the gate's message says what it fires. If
+# that is not what the page says, the page is wrong, or the keymap is.
+NetBeans | ⌥⌘↓ |  |  | add-caret-down
+NetBeans | ⌥⌘↑ | Alt+Shift+[ |  | add-caret-up
+NetBeans | ⌃⇧⌘J | Ctrl+Alt+Shift+J |  | addCaretSelectAll
+NetBeans | ⌘D ~ ⌘J | Ctrl+D ~ Ctrl+J |  | addCaretSelectNext
+NetBeans | ⇧⌘M |  |  | bookmark-toggle
+NetBeans | ⇧⌘L |  |  | clipboard-lines
+NetBeans | ⌃Space | Ctrl+Space |  | completion-show
+NetBeans | ⌥⇧↓ | Ctrl+Shift+↓ |  | copy-selection-else-line-down
+NetBeans | ⌘; | Ctrl+; |  | first-stroke
+NetBeans | ⌃⇧F | Alt+Shift+F |  | format
+NetBeans |  | Ctrl+G |  | goto
+NetBeans | F12 ~ ⌘B | F12 ~ Ctrl+B |  | goto-declaration
+NetBeans | F2 ~ ⌃R | F2 ~ Ctrl+R |  | in-place-refactoring
+NetBeans | ⌃⇧- ~ ⌃→ | Alt+→ |  | jump-list-next
+NetBeans | ⌃- ~ ⌃← | Alt+← |  | jump-list-prev
+NetBeans | ⌃⇧↓ |  |  | move-selection-else-line-down
+NetBeans | ⌃⇧↑ | Alt+Shift+↑ |  | move-selection-else-line-up
+NetBeans | ⌥⇧F |  |  | nmox-format-on-option-chord
+NetBeans | ⌘; C | Ctrl+; C |  | nmox-run-focused-test
+NetBeans | ⌥⇧A | Alt+Shift+A |  | nmox-toggle-block-comment
+NetBeans |  | Ctrl+Shift+A | LINUX | nmox-toggle-block-comment
+NetBeans | ⌥Z | Alt+Z |  | nmox-toggle-word-wrap
+NetBeans | ⌘, ~ ⌥⇧⌘C | Ctrl+Tab |  | nothing
+NetBeans |  | Ctrl+, |  | org-netbeans-core-actions-JumpPrevAction
+NetBeans | ⌘4 |  |  | org-netbeans-core-io-ui-IOWindowAction
+NetBeans |  | Ctrl+Alt+Shift+C |  | org-netbeans-core-multiview-ClearSplitAction
+NetBeans | ⌃⇧⌘V |  |  | org-netbeans-core-multiview-SplitDocumentVerticallyAction
+NetBeans | ⌘W | Ctrl+W |  | org-netbeans-core-windows-actions-CloseWindowAction
+NetBeans | ⇧Esc |  |  | org-netbeans-core-windows-actions-MaximizeWindowAction
+NetBeans | ⇧⌘↩ |  |  | org-netbeans-core-windows-actions-ShowEditorOnlyAction
+NetBeans | ⇧⌘X | Ctrl+Shift+X |  | org-netbeans-modules-autoupdate-ui-actions-PluginManagerAction
+NetBeans | ⇧⌘F5 | Ctrl+Shift+F5 |  | org-netbeans-modules-debugger-ui-actions-DebugFileAction
+NetBeans | ⌘F8 | Ctrl+F8 |  | org-netbeans-modules-debugger-ui-actions-ToggleBreakpointAction
+NetBeans | ⌘. ~ ⌃↩ | Alt+Enter |  | org-netbeans-modules-editor-hints-FixAction
+NetBeans | ⌘P | Ctrl+P |  | org-netbeans-modules-jumpto-file-FileSearchAction
+NetBeans | ⌥⇧⌘O | Ctrl+Alt+Shift+O |  | org-netbeans-modules-jumpto-symbol-GoToSymbol
+NetBeans | ⌘7 |  |  | org-netbeans-modules-navigator-ShowNavigatorAction
+NetBeans | F11 | F11 |  | org-netbeans-modules-project-ui-BuildMainProject
+NetBeans | F6 | F6 |  | org-netbeans-modules-project-ui-RunMainProject
+NetBeans | ⌃F6 | Alt+F6 |  | org-netbeans-modules-project-ui-TestProject
+NetBeans | ⌘I ~ ⇧⌘P | Ctrl+I ~ Ctrl+Shift+P |  | org-netbeans-modules-quicksearch-QuickSearchAction
+NetBeans | ⇧F12 ~ ⌃F7 | Shift+F12 |  | org-netbeans-modules-refactoring-api-ui-WhereUsedAction
+NetBeans | ⇧⌘F |  |  | org-netbeans-modules-search-FindInFilesAction
+NetBeans | ⌘6 | Ctrl+6 |  | org-netbeans-modules-tasklist-ui-TaskListAction
+NetBeans | ⌥⌘8 |  |  | org-nmox-studio-apiclient-ui-ApiClientTopComponent
+NetBeans | ⌥⌘7 | Ctrl+Alt+7 |  | org-nmox-studio-dbstudio-ui-DbStudioTopComponent
+NetBeans | ⌥⌘C | Ctrl+Alt+C |  | org-nmox-studio-editor-share-CopyFilePathAction-Absolute
+NetBeans | ⌥⌘2 |  |  | org-nmox-studio-editor-testing-explorer-TestsExplorerTopComponent
+NetBeans | ⌥⌘9 |  |  | org-nmox-studio-infra-InfraDesignerTopComponent
+NetBeans | ⌥⌘U |  |  | org-nmox-studio-infra-ops-ui-OpsHubTopComponent
+NetBeans | ⌥⌘0 |  |  | org-nmox-studio-project-ProjectExplorerTopComponent
+NetBeans | ⌘9 |  |  | org-nmox-studio-rack-RackTopComponent
+NetBeans | ⌥⌘5 |  |  | org-nmox-studio-rack-blockstudio-BlockStudioTopComponent
+NetBeans | ⌘8 |  |  | org-nmox-studio-rack-docker-DockerPanelTopComponent
+NetBeans | ⇧⌘E | Ctrl+Shift+E |  | org-nmox-studio-rack-projectstudio-ProjectStudioTopComponent
+NetBeans | ⌃` | Ctrl+` |  | org-nmox-studio-rack-projectstudio-ProjectTerminalAction
+NetBeans | ⌥⌘. |  |  | org-nmox-studio-tools-npm-StopRunAction
+NetBeans | ⌥⇧⌘K |  |  | org-nmox-studio-ui-actions-ManageExperimentsAction
+NetBeans | ⌥⌘K | Ctrl+Alt+K |  | org-nmox-studio-ui-actions-NewExperimentAction
+NetBeans | ⇧⌘N | Ctrl+Shift+N |  | org-nmox-studio-ui-actions-NewProjectAction
+NetBeans | ⌥⌘O | Ctrl+Alt+O |  | org-nmox-studio-ui-actions-OpenFolderAction
+NetBeans | ⌥⌘P | Ctrl+Alt+P |  | org-nmox-studio-ui-actions-SwitchProjectAction
+NetBeans | ⌥⌘4 |  |  | org-nmox-studio-ui-browser-WebBrowserTopComponent
+NetBeans | ⌥⌘3 |  |  | org-nmox-studio-ui-irc-IrcTopComponent
+NetBeans | F5 | F5 |  | org-nmox-studio-ui-keymap-StartOrContinueDebuggingAction
+NetBeans | ⌥⌘1 |  |  | org-nmox-studio-ui-tasks-TasksTopComponent
+NetBeans | ⌥⌘6 |  |  | org-nmox-studio-web3-ui-Web3StudioTopComponent
+NetBeans | ⌃G |  |  | org-openide-actions-GotoAction
+NetBeans | ⇧⌘L |  |  | outside an editor: org-nmox-studio-ui-actions-NewLearningSpaceAction
+NetBeans | ⌘E | Ctrl+E |  | remove-line
+NetBeans | ⇧Tab |  |  | remove-tab
+NetBeans | ⌥⌘F ~ ⌘R | Ctrl+H |  | replace
+NetBeans | ⌘L | Ctrl+L |  | select-identifier
+NetBeans | ⌃⇧← |  |  | shift-line-left
+NetBeans | ⌘] | Alt+Shift+→ |  | shift-line-right
+NetBeans | ⌘/ | Ctrl+/ |  | toggle-comment
+NetBeans | ⌘Z |  |  | undo
+NetBeans | ⌘K |  |  | word-match-prev
+Eclipse Idea | ⌃J | Alt+J |  | addCaretSelectNext
+VSCode | ⇧⌘L |  |  | addCaretSelectAll
+VSCode | ⌘K ⌘0 |  |  | collapse-all-folds
+VSCode | ⌥⌘[ |  |  | collapse-fold
+VSCode | ⌘K ⌘J |  |  | expand-all-folds
+VSCode | ⌥⌘] |  |  | expand-fold
+VSCode | ⌘K |  |  | first-stroke
+VSCode | F12 | F12 |  | goto-declaration
+VSCode | ⇧⌘\ |  |  | match-brace
+VSCode | ⌥↓ |  |  | move-selection-else-line-down
+VSCode | ⌥↑ |  |  | move-selection-else-line-up
+VSCode | ⌥⌘E |  |  | nmox-expand-abbreviation
+VSCode | ⌘L |  |  | nmox-expand-line-selection
+VSCode | ⌘B ~ ⇧⌘W ~ ⇧⌘F5 ~ F8 ~ ⇧F8 ~ ⌥F12 ~ ⇧⌘↩ ~ ⌘U | F8 ~ Ctrl+K S |  | nothing
+VSCode | ⌘J |  |  | org-netbeans-core-io-ui-IOWindowAction
+VSCode | ⌘\ |  |  | org-netbeans-core-multiview-SplitDocumentVerticallyAction
+VSCode | ⌘K ⌘W |  |  | org-netbeans-core-windows-actions-CloseAllDocumentsAction
+VSCode | ⇧⌘D |  |  | org-netbeans-modules-debugger-ui-actions-DebuggingViewAction
+VSCode | ⇧F5 |  |  | org-netbeans-modules-debugger-ui-actions-KillAction
+VSCode | F11 | F11 |  | org-netbeans-modules-debugger-ui-actions-StepIntoAction
+VSCode | ⇧F11 |  |  | org-netbeans-modules-debugger-ui-actions-StepOutAction
+VSCode | F10 | F10 |  | org-netbeans-modules-debugger-ui-actions-StepOverAction
+VSCode | F9 | F9 |  | org-netbeans-modules-debugger-ui-actions-ToggleBreakpointAction
+VSCode | ⌘T |  |  | org-netbeans-modules-jumpto-symbol-GoToSymbol
+VSCode | ⇧⌘B |  |  | org-netbeans-modules-project-ui-BuildMainProject
+VSCode | ⌃F5 |  |  | org-netbeans-modules-project-ui-RunMainProject
+VSCode | ⇧⌘P ~ ⌘I ~ F1 | F1 |  | org-netbeans-modules-quicksearch-QuickSearchAction
+VSCode | ⇧⌘M |  |  | org-netbeans-modules-tasklist-ui-TaskListAction
+VSCode | ⌥⌘G |  |  | org-nmox-studio-editor-ghost-CompleteWithKvasirAction
+VSCode | ⇧⌘O |  |  | org-nmox-studio-editor-symbols-search-GoToSymbolInFileAction
+VSCode | ⌘K ⌘O |  |  | org-nmox-studio-ui-actions-OpenFolderAction
+VSCode | ⌃R |  |  | org-nmox-studio-ui-actions-SwitchProjectAction
+VSCode | F5 | F5 |  | org-nmox-studio-ui-keymap-StartOrContinueDebuggingAction
+VSCode | ⌘K ⌘S |  |  | org-nmox-studio-ui-shortcuts-KeyboardShortcutsAction
+VSCode | ⌥⌘S |  |  | org-openide-actions-SaveAllAction
+VSCode | ⇧⌘K |  |  | remove-line
+VSCode | ⌘K ⌘X |  |  | remove-trailing-spaces
+VSCode | ⌘[ |  |  | shift-line-left
+VSCode | ⌘] |  |  | shift-line-right
+VSCode | ⌘↩ |  |  | start-new-line

@@ -29,8 +29,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * (the {@code DocsIndexGateTest} lesson, one directory over), so the
  * population here is DERIVED: every test class in the tree whose simple name
  * ends in {@code GateTest}, {@code LedgerTest}, {@code ParityTest} or
- * {@code CensusTest}. A new one fails this test by name until its line is
- * written.
+ * {@code CensusTest}, and every test that writes a document when
+ * {@code -Dnmox.docs.write=true} asks for it, whatever it is called: such a
+ * test fails the build when the document drifts, and two of the five were
+ * named for the document. A new one fails this test by name until its line
+ * is written.
  *
  * <p>The other direction matters as much: every test the page links must
  * exist at the path it links, or the page sends a reader to a class that was
@@ -47,12 +50,13 @@ class GatesIndexGateTest {
     private static final Pattern LINK = Pattern.compile("\\[`([A-Za-z0-9_]+)`\\]\\(([^)\\s]+)\\)");
 
     @Test
-    @DisplayName("every gate, ledger, parity and census test in the tree has its line in gates.md")
+    @DisplayName("every gate, ledger, parity and census test in the tree, and every test that writes a document, has its line in gates.md")
     void everyGateIsIndexed() throws IOException {
         Map<String, Path> gates = derivedGates();
         assertThat(gates).as("the derived gate population (a walk that finds nothing proves nothing)")
                 .hasSizeGreaterThan(100)
                 .containsKey("SpawnSiteTrustLedgerTest")
+                .containsKey("RackGalleryDocsTest")
                 .containsKey(getClass().getSimpleName());
 
         Map<String, String> linked = linkedTests();
@@ -123,8 +127,8 @@ class GatesIndexGateTest {
             }
 
             @Override
-            public FileVisitResult visitFile(Path p, BasicFileAttributes attrs) {
-                if (GATE_NAME.matcher(p.getFileName().toString()).find() && isTestSource(p)) {
+            public FileVisitResult visitFile(Path p, BasicFileAttributes attrs) throws IOException {
+                if (isTestSource(p) && (GATE_NAME.matcher(p.getFileName().toString()).find() || writesDocuments(p))) {
                     String name = p.getFileName().toString().replaceFirst("\\.java$", "");
                     Path previous = found.put(name, p);
                     assertThat(previous).as("two gates share the simple name " + name
@@ -134,6 +138,12 @@ class GatesIndexGateTest {
             }
         });
         return found;
+    }
+
+    /** A test that asks for the switch, not one that only names it in a comment or a message. */
+    private static boolean writesDocuments(Path p) throws IOException {
+        return p.toString().endsWith("Test.java") && Files.readString(p, StandardCharsets.UTF_8)
+                .contains("Boolean.getBoolean(\"nmox.docs." + "write\")");
     }
 
     /** A file under some module's {@code src/test/java}, judged on the path relative to the repository. */

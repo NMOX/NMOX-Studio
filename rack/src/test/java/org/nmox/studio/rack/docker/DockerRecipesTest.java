@@ -156,7 +156,7 @@ class DockerRecipesTest {
         java.util.List<String> written = new java.util.ArrayList<>();
         String refusal = null;
         try {
-            // exactly what DockerPanelTopComponent.writeDockerizeFiles does
+            // exactly what DockerizeTab.writeDockerizeFiles does
             for (var e : files.entrySet()) {
                 Path target = DockerRecipes.resolveInside(dir, e.getKey());
                 Files.createDirectories(target.getParent());
@@ -210,7 +210,7 @@ class DockerRecipesTest {
     void panelWiring() throws Exception {
         // CRLF checkouts (the windows lane) — normalize before asserting
         String src = Files.readString(Path.of("src", "main", "java", "org",
-                "nmox", "studio", "rack", "docker", "DockerPanelTopComponent.java"),
+                "nmox", "studio", "rack", "docker", "DockerizeTab.java"),
                 StandardCharsets.UTF_8).replace("\r\n", "\n");
         assertThat(src)
                 .as("recipes must reach the tab, or the drop-in dir is dead")
@@ -225,7 +225,7 @@ class DockerRecipesTest {
         assertThat(src)
                 .as("the writer must route every file through the ONE"
                         + " behaviorally-tested resolver below")
-                .contains("DockerRecipes.resolveInside(dir, e.getKey())");
+                .contains("java.nio.file.Path target = DockerRecipes.resolveInside(dir, name);\n                Files.createDirectories");
 
         String recipes = Files.readString(Path.of("src", "main", "java", "org",
                 "nmox", "studio", "rack", "docker", "DockerRecipes.java"),

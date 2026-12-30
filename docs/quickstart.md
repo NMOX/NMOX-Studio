@@ -44,6 +44,10 @@ over the network are in [Questions people ask first](faq.md).
 On macOS the app is notarized by Apple. The first time you open it, macOS
 asks whether to open an app downloaded from the internet: click **Open**.
 
+On Windows the installer is not signed yet, so SmartScreen says *Windows
+protected your PC* the first time. Click **More info**, then **Run
+anyway**.
+
 ## 2. Open your project (one minute)
 
 Launch **NMOX Studio**. It opens three tabs: **Welcome**, **Task Rack** and
@@ -136,14 +140,15 @@ Press **⌘P** to open a file by name.
 
 ## 5. Test it (thirty seconds)
 
-Press **⌃F6** (Ctrl+F6) to run your project's tests. To see every test in
-the project before you run any, open the **Tests** window with ⌥⌘2.
+Press **⌃F6** (Alt+F6 on Windows and Linux) to run your project's tests. To
+see every test in the project before you run any, open the **Tests** window
+with ⌥⌘2.
 
 ## If you have no project handy
 
 - **File ▸ New Project…** creates a real project from a template (Angular,
-  Vue, Svelte, React with Vite, plain JavaScript, PHP, Phoenix and more).
-  It creates the files, sets up git and installs dependencies.
+  Vue, Svelte, React with Vite, plain JavaScript, PHP, Elixir with Mix and
+  more). It creates the files, sets up git and installs dependencies.
 - **File ▸ New Learning Space…** opens a guided tutorial. *Your First Web
   Page* comes first in the list.
 

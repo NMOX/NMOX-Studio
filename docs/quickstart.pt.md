@@ -37,9 +37,19 @@ Cada um desses arquivos traz o próprio ambiente de execução do Java, então
 não há mais nada para instalar. Só o zip portátil precisa de Java 21 ou
 mais novo já instalado na máquina.
 
+O arquivo do macOS é feito para Apple silicon, o do Windows para x64 e os
+do Linux para x86-64. Em qualquer outro processador, use o zip portátil com o seu próprio Java 21 ou mais novo. Tamanho, memória e o que o aplicativo envia
+pela rede estão nas [perguntas que todo mundo faz primeiro](faq.md), em
+inglês.
+
 No macOS, o aplicativo é notarizado pela Apple. Na primeira vez que você o
 abre, o macOS pergunta se deve abrir um aplicativo baixado da internet:
 clique em **Abrir**.
+
+No Windows, o instalador ainda não é assinado, então na primeira vez o
+SmartScreen diz que o Windows protegeu o computador (*Windows protected
+your PC*). Clique em **Mais informações** (More info) e depois em
+**Executar assim mesmo** (Run anyway).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Abrir o seu projeto (um minuto)
@@ -73,7 +83,10 @@ Três coisas acontecem quando você abre um projeto:
   executa o git.
 - O **Rack de tarefas** é montado para o tipo de projeto que ele é. Um
   projeto Vite ganha um console Vite, um projeto Cargo ganha trilhas de
-  executar, depurar e testar, e assim por diante.
+  executar, depurar e testar, e assim por diante. Uma pasta que ainda não é
+  um projeto, mas tem um único script — um `hello.py`, um `app.js`, um
+  `main.go` —, ganha um dispositivo **SOLDER** ajustado para rodar esse
+  arquivo: abra a aba **Rack de tarefas** e aperte **GO**.
 
 Se a pasta é um repositório git em que você ainda não confiou, um aviso diz
 o que está esperando por isso: o número de arquivos alterados, e as dicas ao
@@ -136,17 +149,17 @@ Aperte **⌘P** para abrir um arquivo pelo nome.
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Testar (trinta segundos)
 
-Aperte **⌃F6** (Ctrl+F6) para rodar os testes do seu projeto. Para ver
-todos os testes do projeto antes de rodar qualquer um, abra a janela
-**Testes** com ⌥⌘2.
+Aperte **⌃F6** (Alt+F6 no Windows e no Linux) para rodar os testes do seu
+projeto. Para ver todos os testes do projeto antes de rodar qualquer um,
+abra a janela **Testes** com ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Se você não tem um projeto à mão
 
 - **Arquivo ▸ Novo projeto…** cria um projeto de verdade a partir de um
   modelo (Angular, Vue, Svelte, React com Vite, JavaScript puro, PHP,
-  Phoenix e outros). Ele cria os arquivos, prepara o git e instala as
-  dependências.
+  Elixir com Mix e outros). Ele cria os arquivos, prepara o git e instala
+  as dependências.
 - **Arquivo ▸ Novo espaço de aprendizado…** abre um tutorial guiado. *Sua
   primeira página web* é o primeiro da lista.
 

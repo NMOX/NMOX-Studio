@@ -29,7 +29,11 @@ Minsang ipinapatakbo sa iyo ng Homebrew ang `brew trust` para sa anumang third-p
 
 May sariling Java runtime ang bawat isa sa mga file na ito, kaya wala ka nang ibang kailangang i-install. Ang portable zip lang ang nangangailangan ng Java 21 o mas bago na nasa makina na.
 
+Para sa Apple silicon ang file ng macOS, para sa x64 ang file ng Windows, at para sa x86-64 ang mga file ng Linux. Sa ibang processor, gamitin ang portable zip at ang sarili mong Java 21 o mas bago. Nasa [mga tanong na unang itinatanong](faq.md), sa Ingles, ang laki, ang memory at kung ano ang ipinapadala ng app sa network.
+
 Sa macOS, notarized ng Apple ang app. Sa unang beses na buksan mo ito, itatanong ng macOS kung bubuksan ang isang app na na-download mula sa internet: i-click ang **Open**.
+
+Sa Windows, hindi pa napipirmahan ang installer, kaya sa unang beses ay sasabihin ng SmartScreen na *Windows protected your PC*. I-click ang **More info**, saka ang **Run anyway**.
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. Buksan ang iyong proyekto (isang minuto)
@@ -51,7 +55,7 @@ Tatlong bagay ang nangyayari kapag nagbukas ka ng proyekto:
 
 - Ipinapakita ng **Studio ng Proyekto**, sa kaliwa, ang iyong mga file.
 - Ipinapakita ng status line, sa ibaba, ang iyong git branch. Sumasama rito ang bilang ng mga binagong file kapag pinagkakatiwalaan na ang folder, dahil pinapatakbo ng pagbibilang ang git.
-- Inihahanda ang **Rack ng Gawain** ayon sa uri ng proyekto. Vite console ang nakukuha ng proyektong Vite, mga lane para sa pagpapatakbo, pag-debug at pagsubok ang nakukuha ng proyektong Cargo, at iba pa.
+- Inihahanda ang **Rack ng Gawain** ayon sa uri ng proyekto. Vite console ang nakukuha ng proyektong Vite, mga lane para sa pagpapatakbo, pag-debug at pagsubok ang nakukuha ng proyektong Cargo, at iba pa. Ang folder na hindi pa proyekto pero may iisang script — isang `hello.py`, `app.js` o `main.go` — ay binibigyan ng device na **SOLDER** na nakatakda nang patakbuhin ang file na iyon: buksan ang tab na **Rack ng Gawain** at pindutin ang **GO**.
 
 Kung ang folder ay isang git repository na hindi mo pa pinagkakatiwalaan, sinasabi ng isang abiso kung ano ang naghihintay hanggang gawin mo iyon: ang bilang ng mga binagong file, at ang hover, completion at go-to-definition para sa mga wikang ang mga server ay nagpapatakbo ng code ng proyekto. I-click ang abiso para magpasya.
 
@@ -82,12 +86,12 @@ Pindutin ang **⌘P** para magbukas ng file ayon sa pangalan.
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. Subukin ito (tatlumpung segundo)
 
-Pindutin ang **⌃F6** (Ctrl+F6) para patakbuhin ang mga test ng iyong proyekto. Para makita ang bawat test sa proyekto bago mo patakbuhin ang alinman, buksan ang bintanang **Mga Test** gamit ang ⌥⌘2.
+Pindutin ang **⌃F6** (Alt+F6 sa Windows at Linux) para patakbuhin ang mga test ng iyong proyekto. Para makita ang bawat test sa proyekto bago mo patakbuhin ang alinman, buksan ang bintanang **Mga Test** gamit ang ⌥⌘2.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Kung wala kang proyektong handa
 
-- Gumagawa ang **Talaksan ▸ Bagong Proyekto…** ng tunay na proyekto mula sa isang template (Angular, Vue, Svelte, React na may Vite, payak na JavaScript, PHP, Phoenix at iba pa). Nililikha nito ang mga file, inihahanda ang git at ini-install ang mga dependency.
+- Gumagawa ang **Talaksan ▸ Bagong Proyekto…** ng tunay na proyekto mula sa isang template (Angular, Vue, Svelte, React na may Vite, payak na JavaScript, PHP, Elixir na may Mix at iba pa). Nililikha nito ang mga file, inihahanda ang git at ini-install ang mga dependency.
 - Nagbubukas ang **Talaksan ▸ Bagong Lugar ng Pag-aaral…** ng isang may-gabay na tutorial. Nauuna sa listahan ang *Ang Iyong Unang Web Page*.
 
 <a id="where-to-go-next"></a>

@@ -19,7 +19,7 @@ L’onglet **Studio de projet**, ancré à côté du Plan de travail, ou `Fichie
 ## Étapes
 
 1. **Échafaudez un projet.** `Fichier ▸ Nouveau projet…` → choisissez un
-   modèle (Angular, Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP, et d’autres).
+   modèle (Angular, Vue, Vanilla Web, Elixir, PHP LEMP, et d’autres).
    Choisissez un emplacement (par défaut `~/NMOX`) et terminez. Le projet
    s’ouvre et le rack le vise.
 

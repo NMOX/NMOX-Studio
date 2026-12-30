@@ -29,7 +29,11 @@ brew install nmox/nmox-studio/nmox-studio
 
 这些文件都自带 Java 运行时，所以你不需要再装别的东西。只有便携版 zip 需要机器上已经装好 Java 21 或更新的版本。
 
+macOS 的文件为 Apple silicon 构建，Windows 的文件为 x64 构建，Linux 的文件为 x86-64 构建。在其他处理器上，请用便携版 zip，并自备 Java 21 或更新的版本。大小、内存占用，以及应用会通过网络发送什么，见[大家最先问的问题](faq.md)（英文）。
+
 在 macOS 上，应用经过了 Apple 公证。第一次打开时，macOS 会问是否打开这个从互联网下载的应用：点击**打开**。
+
+在 Windows 上，安装程序还没有签名，所以第一次运行时 SmartScreen 会提示“Windows 已保护你的电脑”（Windows protected your PC）。点击**更多信息**（More info），再点击**仍要运行**（Run anyway）。
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. 打开你的项目（一分钟）
@@ -51,7 +55,7 @@ nmox .
 
 - 左边的**项目工作室**显示你的文件。
 - 底部的状态栏显示你的 git 分支。文件夹受信任之后，改动了的文件数才会出现在旁边，因为数它们要运行 git。
-- **任务机架**会按项目的类型配置好。Vite 项目会得到一个 Vite 控制台，Cargo 项目会得到运行、调试和测试通道，以此类推。
+- **任务机架**会按项目的类型配置好。Vite 项目会得到一个 Vite 控制台，Cargo 项目会得到运行、调试和测试通道，以此类推。还不是项目、但里面只有一个脚本（`hello.py`、`app.js` 或 `main.go`）的文件夹，会得到一台已经调好、用来运行这个文件的 **SOLDER** 设备：打开**任务机架**标签页，按 **GO**。
 
 如果文件夹是一个你还没信任的 git 仓库，会有一条通知说明哪些东西在等你信任：改动了的文件数，以及那些语言服务器会运行项目代码的语言的悬停提示、补全和转到定义。点击这条通知来做决定。
 
@@ -82,12 +86,12 @@ nmox .
 <a id="5-test-it-thirty-seconds"></a>
 ## 5. 测试它（三十秒）
 
-按 **⌃F6**（Ctrl+F6）运行项目的测试。想在运行任何测试之前看到项目里的每一个测试，用 ⌥⌘2 打开**测试**窗口。
+按 **⌃F6**（Windows 和 Linux 上是 Alt+F6）运行项目的测试。想在运行任何测试之前看到项目里的每一个测试，用 ⌥⌘2 打开**测试**窗口。
 
 <a id="if-you-have-no-project-handy"></a>
 ## 如果手边没有项目
 
-- **文件 ▸ 新建项目…** 用模板创建一个真正的项目（Angular、Vue、Svelte、React 配 Vite、纯 JavaScript、PHP、Phoenix 等等）。它会创建文件、配置好 git，并安装依赖。
+- **文件 ▸ 新建项目…** 用模板创建一个真正的项目（Angular、Vue、Svelte、React 配 Vite、纯 JavaScript、PHP、Elixir 配 Mix 等等）。它会创建文件、配置好 git，并安装依赖。
 - **文件 ▸ 新建学习空间…** 打开一个带引导的教程。列表里排第一的是*你的第一个网页*。
 
 <a id="where-to-go-next"></a>

@@ -1,0 +1,195 @@
+# Every sentence with which the product promises something on its front pages,
+# as the page says it without its markup, and below it, after "=", the tests
+# that hold it, the open item of docs/engineering/tech-debt.md that limits it,
+# or "not held:" and why. PromisesLedgerTest reads both sides: a changed
+# sentence is a changed line here, and that is the moment to ask whether the
+# code still does what the new sentence says.
+
+# --- the README's facts and its paragraph on the laws
+
+Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that
+  = NoTelemetryGateTest
+
+Download | 216 to 308 MB by platform; 631 MB installed on macOS
+  = FootprintGateTest
+
+Memory, idle | 420 to 620 MB by platform
+  = not held: each release is measured on the three systems, and scripts/footprint.sh report prints the record
+
+Network without being asked | Two GitHub requests for updates, each with an off switch. What else can go out, and when, is one table
+  = UpdateCheckTest, UpdateCenterTest, PromisesLedgerTest
+
+AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a model server of your own
+  = KvasirConsentTest, KvasirKeysTest
+
+A folder you cloned | None of its code runs until you trust it
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 166
+
+Licence | Apache-2.0, no paid tier
+  = LicenseConsistencyGateTest
+
+Downloads are release 3.24.8's; size and memory were measured on 3.24.5 to 3.24.8.
+  = FootprintGateTest
+
+How, and everything else people ask first, is in the questions page.
+  = not held: it says where to read on
+
+Private keys never touch the IDE.
+  = NoPrivateKeyGateTest
+
+A cloned repo's code never runs without your yes; the one known gap, commit hooks in an unpacked archive, is in SECURITY.md.
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 166
+
+Every read is bounded.
+  = BoundedReadLedgerTest
+
+Secrets go to the system's keychain, or encrypted into the app's settings on Windows and on a Linux without one, and never into a project file.
+  = KeychainNamesTest, SecretNeverLeaksCensusTest, ProjectSecretsTest, ledger 167
+
+Quitting ends every process the app started, except a background child that had already left its script.
+  = CommandExecutorReaperTest, RackReaperTest, TerminalReaperTest, ledger 125
+
+Each law was paid for by a shipped bug and is held by a gate that fails the build, and every refusal says why.
+  = GatesIndexGateTest, RefusalsAreSaidInFullTest, ledger 167
+
+# --- SECURITY.md's promises
+
+A folder you have not trusted runs none of its code.
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 166
+
+No rack device, version probe, debugger or task starts in an untrusted folder, and no language server that can run a project's code.
+  = DevicePressesAskTrustTest, CommandProbeTrustTest, DebugTrustGateTest, SpawnTrustGateTest, ServerTrustLedgerTest
+
+Servers that only read, such as those for JSON, YAML and TOML, do start.
+  = ServerTrustLedgerTest
+
+One gap is known and open: if you press Commit in an untrusted repository, its own commit hooks run.
+  = ledger 166
+
+A clone brings no hooks; an archive unpacked with its .git folder can.
+  = ledger 166
+
+Anything else that makes a tool run in, or read its configuration from, an untrusted folder is in scope.
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitDeviceTrustTest
+
+So is a file in a folder above a trusted project that a tool the IDE starts would run, or take a program's name from, without a question that lists it.
+  = FoldersAboveTest, TakesNothingFromAboveLedgerTest
+
+Your home folder, ~/NMOX and the folders above home are yours and not asked about.
+  = OwnFolderStartsLedgerTest, WorkspaceTrustTest
+
+A folder whose trust you took back in Options is one you have not trusted: a program that starts there afterwards, or that the app started and left running without saying so, is in scope.
+  = TrustWithdrawalTest
+
+Secrets live in the operating system's keychain.
+  = SecretStoreTest, KeychainNamesTest, ledger 167
+
+On Windows, and on a Linux without a keyring service, they are kept encrypted in the app's own settings instead: on Windows for your Windows account, on Linux with a master password you are asked for.
+  = ledger 167
+
+A key, token or password written to a project file, a log, a problem report, a screenshot or a URL is in scope.
+  = SecretNeverLeaksCensusTest, SecretNeverLoggedTest, ProblemReportTest
+
+Text from outside is shown as text.
+  = PlainLabelGateTest, PlainMessageGateTest, PlainTableGateTest
+
+A file name, a server's answer, a database row or an imported collection that is rendered as markup, or that reaches a shell as anything but one argument, is in scope.
+  = PlainLabelGateTest, PlainMessageGateTest, PlainTableGateTest, OpsHubTest
+
+What is sent without being asked is written down.
+  = PromisesLedgerTest
+
+The table in Questions people ask first is the whole list of requests the product makes unprompted.
+  = PromisesLedgerTest
+
+A request that is not in it is in scope.
+  = PromisesLedgerTest
+
+An update is what the release published.
+  = ReleaseUpdatesTest
+
+Anything that lets the in-app update install a module that is not the release's own is in scope.
+  = ReleaseUpdatesTest
+
+# --- the questions page: What leaves my machine?
+
+There is no account, no sign-in, no telemetry, no analytics and no crash reporting.
+  = NoTelemetryGateTest
+
+Nothing in the source sends usage data anywhere, and the NetBeans usage-statistics module is not loaded: a fresh start's module list does not contain it, and the build fails if it ever does.
+  = NoTelemetryGateTest
+
+These are all the network requests the product makes without being asked each time.
+  = PromisesLedgerTest
+
+The first two need nothing from you; each of the others follows from something you opened, trusted or connected.
+  = UpdateCheckTest, UpdateCenterTest
+
+Read from the source; no traffic capture was taken.
+  = not held: it says how the table was made
+
+Request | When | What is sent | Off switch
+  = not held: the heading of the table
+
+The newest release's tag, from api.github.com | 15 seconds after start, at most once a day, release builds only | An ordinary HTTPS request. No version, no identifier | Options ▸ General ▸ Check for updates on startup (on macOS, NMOX Studio ▸ Settings…)
+  = UpdateCheckTest
+
+The plugin catalog, updates.xml from this repository's latest release on github.com | First start, then weekly | An ordinary HTTPS request | Tools ▸ Plugins ▸ Settings ▸ Check Interval ▸ Never
+  = UpdateCenterTest
+
+The newest version of a framework, from its own registry (npm view, cargo search, composer show, mix hex.info) | When a rack device that shows "installed → latest" mounts, in a folder you have trusted. The rack of an Angular project has one from the start, so opening such a project once it is trusted is enough | The package's public name, by the tool itself | Remove the device, or do not trust the folder
+  = CommandProbeTrustTest, StarterRacksTest
+
+Whatever a language server you installed chooses to fetch (YAML and TOML servers read schemas from schemastore.org, and TypeScript fetches type packages for JavaScript projects) | When a file of its language opens. A server that can run a project's code waits for trust. The JSON, YAML and TOML servers start without it, and whether they then fetch a schema that a file in an untrusted folder names is being measured | Decided by that server | Uninstall the server
+  = ServerTrustLedgerTest, TsNativeTest
+
+The state of your servers, from DigitalOcean or Hetzner with the token you gave, and from each server over SSH | While the Ops Hub's window is showing: the provider once a minute, each server every 15 seconds | The token to its provider; a fixed set of status commands to your own servers | Close the window
+  = OpsHubTest
+
+The chain's number, newest block and accounts, from the network Contract Studio has selected: 127.0.0.1:8545 unless you or the project's .nmoxweb3.json name another | When Contract Studio shows a project or the network changes. A watch you start stays connected over a WebSocket, or asks again and again, until you stop it | Ordinary JSON-RPC requests, to that address | Close the window
+  = WatchRunnerTest, WatchSocketTest
+
+The IRC network you connected to | When the connection drops: it is dialled again, after longer and longer waits | Your nickname, and the password you saved for that network | Disconnect
+  = IrcClientTest
+
+The address set on a BEACON or HTTP device | When a cable or a clock on the rack sets the device off, in a folder you have trusted | A request to that address; BEACON also reads its certificate | Switch the clock off, or unplug the cable
+  = PingBeaconLiveTest, UntrustedRackArrivesAtRestTest
+
+The TypeScript that comes with the app fetches nothing: its own habit of downloading type packages is switched off, and it is started with no way to find npm.
+  = TsNativeTest
+
+Everything else happens because you pressed the thing that does it.
+  = PromisesLedgerTest
+
+API Studio sends the request you press Send on.
+  = SecretSendTest
+
+DB Studio connects to a database when you open its connection.
+  = ConnectionsTreeTest
+
+The Infra Designer talks to DigitalOcean, Hetzner or Cloudflare when you press Sync or Deploy.
+  = MultiCloudSyncTest
+
+IRC connects when you press Connect.
+  = IrcClientTest
+
+The built-in Browser loads the page you open.
+  = PromisesLedgerTest
+
+Debugging with an attach configuration connects to the address your launch.json gives.
+  = PromisesLedgerTest
+
+KVASIR, the AI helper, sends what its consent dialog lists to one of four recipients, the one you picked: Anthropic, OpenAI, Google, or a model server at an address you typed.
+  = KvasirProviderConsentTest, KvasirKindConsentTest, KvasirEndpointTest
+
+The fourth may be this machine, in which case the request does not leave it.
+  = KvasirLocalDirectTest
+
+A saved rack can hold a clock wired to an HTTP request.
+  = SelfStartingLedgerTest
+
+From 3.14.0 a folder you have not trusted mounts its rack with every such switch off and says how many it left off.
+  = UntrustedRackArrivesAtRestTest
+
+From 3.17.0 the cables in that rack carry nothing either, so no press on one device can set off another.
+  = OwnRackOpensAsSavedTest

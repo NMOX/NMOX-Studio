@@ -19,7 +19,7 @@ Der Tab **Projekt-Studio**, angedockt neben dem Arbeitsplatz, oder `Datei ▸ Ne
 ## Schritte
 
 1. **Legen Sie ein Projekt an.** `Datei ▸ Neues Projekt…` → wählen Sie eine
-   Vorlage (Angular, Vue, Vanilla Web, Elixir/Phoenix, PHP LEMP und weitere).
+   Vorlage (Angular, Vue, Vanilla Web, Elixir, PHP LEMP und weitere).
    Wählen Sie einen Ort (Vorgabe ist `~/NMOX`) und schließen Sie ab. Das
    Projekt öffnet sich, und das Rack richtet sich darauf aus.
 

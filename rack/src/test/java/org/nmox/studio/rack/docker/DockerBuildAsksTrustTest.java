@@ -25,9 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class DockerBuildAsksTrustTest {
 
-    private static String source() throws Exception {
+    private static String source(String file) throws Exception {
         return GateSources.stripComments(Files.readString(
-                Path.of("src/main/java/org/nmox/studio/rack/docker/DockerPanelTopComponent.java"),
+                Path.of("src/main/java/org/nmox/studio/rack/docker/" + file),
                 StandardCharsets.UTF_8).replace("\r\n", "\n"));
     }
 
@@ -83,9 +83,10 @@ class DockerBuildAsksTrustTest {
     @Test
     @DisplayName("WIRING PIN (source text): the window's one docker spawn in the project folder is inside that gate, asked through Workspace Trust, and both buttons go through it")
     void oneDoor() throws Exception {
-        String src = source();
+        String src = source("DockerPanelTopComponent.java");
+        String tab = source("DockerizeTab.java");
         assertThat(src.split("CommandExecutor\\.run\\(", -1)).as("one spawn in the project folder").hasSize(2);
-        int m = src.indexOf("private void dockerizeCommand(String... args) {");
+        int m = src.indexOf("void dockerizeCommand(String... args) {");
         assertThat(m).isPositive();
         String body = src.substring(m, src.indexOf("\n    }\n", m));
         int gate = body.indexOf("DockerizeGate.start(dir, org.nmox.studio.rack.service.WorkspaceTrust::askToStartHere, this::status, () -> {");
@@ -93,7 +94,7 @@ class DockerBuildAsksTrustTest {
         assertThat(body.indexOf("CommandExecutor.run(\"HARBOR\", dir,")).as("the spawn is what the gate runs, in the folder asked about")
                 .isGreaterThan(gate);
         assertThat(body.substring(0, gate)).as("nothing is started before the gate").doesNotContain("CommandExecutor");
-        assertThat(src).contains("dockerizeCommand(\"build\", \"-t\", imageName(), \".\")")
+        assertThat(tab).doesNotContain("CommandExecutor").contains("dockerizeCommand(\"build\", \"-t\", imageName(), \".\")")
                 .contains("dockerizeCommand(\"run\", \"-d\", \"--name\"");
     }
 }

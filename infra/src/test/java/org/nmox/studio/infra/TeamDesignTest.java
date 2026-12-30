@@ -147,12 +147,12 @@ class TeamDesignTest {
     @DisplayName("Refresh forgets a link only behind the safe-default question")
     void refreshForgetsOnlyOnYes() throws Exception {
         String src = Files.readString(java.nio.file.Path.of(
-                "src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java"),
+                "src/main/java/org/nmox/studio/infra/CloudOperations.java"),
                 StandardCharsets.UTF_8).replaceAll("\\s+", " ");
-        int start = src.indexOf("private void refreshDrift()");
+        int start = src.indexOf("void refreshDrift()");
         String body = src.substring(start, src.indexOf("static String notFoundQuestion(", start));
-        assertThat(body).contains("if (!notFound.isEmpty() && confirm(notFoundQuestion(notFound), "
-                + "Bundle.InfraDesigner_notFoundTitle())) { forgetCloudLinks(notFound); }");
+        assertThat(body).contains("boolean forget = !notFound.isEmpty() && confirm(notFoundQuestion(notFound), "
+                + "Bundle.InfraDesigner_notFoundTitle());").contains("if (forget) { forgetCloudLinks(notFound); }");
         assertThat(body.split("forgetCloudLinks\\(", -1).length - 1)
                 .as("no second, unguarded forget").isEqualTo(1);
         assertThat(body).doesNotContain("doId = null");
@@ -187,15 +187,15 @@ class TeamDesignTest {
         InfraNode db = graph.addNode(NodeKind.DB_POSTGRES, 0, 0);
         db.label = "orders-db";
 
-        assertThat(InfraDesignerTopComponent.notFoundQuestion(List.of(web)))
+        assertThat(CloudOperations.notFoundQuestion(List.of(web)))
                 .startsWith("One deployed resource was not found").contains("web")
                 .contains("teammate");
-        assertThat(InfraDesignerTopComponent.notFoundQuestion(List.of(web, db)))
+        assertThat(CloudOperations.notFoundQuestion(List.of(web, db)))
                 .startsWith("2 deployed resources were not found").contains("web, orders-db");
 
         web.doId = "1";
         db.doId = "2";
-        InfraDesignerTopComponent.forgetCloudLinks(List.of(web));
+        CloudOperations.forgetCloudLinks(List.of(web));
         assertThat(web.doId).isNull();
         assertThat(db.doId).as("only the nodes the user agreed to forget").isEqualTo("2");
     }
