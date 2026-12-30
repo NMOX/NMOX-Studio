@@ -72,4 +72,11 @@ class LoadingGuardShapeTest {
         }
         assertThat(drops).isGreaterThanOrEqualTo(2);
     }
+
+    @Test
+    @DisplayName("no class beside the window raises or drops its loading guard: they go through withLoading")
+    void onlyTheWindowTouchesTheGuard() throws Exception {
+        assertThat(studioLines()).as("the two tests above know the guard by its bare name")
+                .noneMatch(line -> line.matches(".*\\w\\.loading\\s*=[^=].*"));
+    }
 }

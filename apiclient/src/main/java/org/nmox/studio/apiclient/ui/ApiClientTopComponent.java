@@ -56,6 +56,12 @@ import org.openide.windows.TopComponent;
  * rack patch and the infra design — and it follows the rack's aim
  * mid-session: re-aiming saves pending edits to the old project, then
  * rebinds workspace, file pulse, and offers to the new one.
+ *
+ * <p>The window owns what is bound: the workspace, the request on the
+ * screen, the saves, the tokens and the aim. What is done with them is in
+ * the classes beside it ({@link SendPath}, {@link SecretEdits}, the panes),
+ * which work on this window's state. A re-aim clears that state here and
+ * has the panes show the new workspace ({@link #applyWorkspace}).
  */
 @TopComponent.Description(preferredID = "ApiClientTopComponent",
         persistenceType = TopComponent.PERSISTENCE_ALWAYS)

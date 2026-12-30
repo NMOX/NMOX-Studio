@@ -202,8 +202,13 @@ it is almost always this law.
 
 ### 3.4 Sending a request in API Studio
 
-1. Send buttons must never wedge the UI: `send()` posts the work to a
-   dedicated, interruptible send lane (the button becomes **Cancel**).
+1. Send buttons must never wedge the UI: the window's `send()` hands the
+   request to [SendPath](../../apiclient/src/main/java/org/nmox/studio/apiclient/ui/SendPath.java),
+   the one way out, which posts the work to a dedicated, interruptible
+   send lane (the button becomes **Cancel**). What a person has to be
+   asked first goes through
+   [Questions](../../apiclient/src/main/java/org/nmox/studio/apiclient/ui/Questions.java),
+   which the window answers with a dialog.
 2. On that lane, the request's auth token is **lazily hydrated** from
    the OS keychain — first use only, once per session (v1.201.0; bulk
    reads at startup caused macOS password prompts after every upgrade).

@@ -977,6 +977,14 @@ most. The module has 987 tests, which is what makes this safe to do now.
 3. Targets: the window at or under 2,000 lines; nothing extracted over
    800; the D1 ceilings lowered in the same commits.
 
+Recon found two limits. The write half of the workspace file and the token
+slots stay in the window: five gates read those methods by their
+declaration, `private` included, and both have several callers there. And
+those four concerns are too few to reach the target, so the panes (answer,
+tree, history, Auth, the bar), the runner, the environments and the copies
+go out as well. The gates that read the window's source read it with its
+parts (`WindowSource`).
+
 **The risk is consent.** The record's pattern: a question is for what was
 shown. The review brief for this package is exactly that: after the
 split, is any question asked with different text, from a different
