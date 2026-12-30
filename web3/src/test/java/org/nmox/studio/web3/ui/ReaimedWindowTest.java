@@ -5,6 +5,8 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import javax.swing.event.ChangeListener;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +16,8 @@ import org.nmox.studio.web3.engine.InteractSession;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
 import org.nmox.studio.web3.model.ContractArtifact;
 import org.nmox.studio.web3.model.DeploymentRecord;
+
+import org.openide.awt.StatusDisplayer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -60,7 +64,6 @@ class ReaimedWindowTest {
         for (String asked : List.of("rescan", "autoRescan")) {
             studio.aim.at = ours;
             studio.bind(ours);
-            studio.edt(() -> studio.window.artifacts = List.of());
             studio.showing(true);
             Runnable go = studio.holdLane();
             Method scan = Web3StudioTopComponent.class.getDeclaredMethod(asked);
@@ -100,6 +103,72 @@ class ReaimedWindowTest {
         studio.chain.awaitHeld();
         studio.aim.at = theirs;
         studio.bindNow(theirs);
+    }
+
+    @Test
+    @DisplayName("the contracts of the project that was left are gone at once, though the window is hidden and scans nothing")
+    void theLeftContracts() throws Exception {
+        studio.edt(() -> studio.built(StudioFixture.VAULT));
+        studio.aim.at = theirs;
+        studio.bind(theirs);
+        assertThat(contracts()).isEmpty();
+        studio.edt(() -> studio.built(StudioFixture.VAULT));
+        studio.bind(theirs);
+        assertThat(contracts()).as("the same project read again keeps its own").containsExactly("Vault");
+    }
+
+    @Test
+    @DisplayName("a scan of the next project, asked for before its file is read, is not shown in the one still bound")
+    void anEarlyScan() throws Exception {
+        studio.showing(true);
+        studio.aim.at = theirs;
+        studio.edt(() -> studio.call("rescan", new Class<?>[0]));
+        studio.settle();
+        assertThat(contracts()).isEmpty();
+        studio.bind(theirs);
+        assertThat(contracts()).containsExactly("Theirs");
+    }
+
+    @Test
+    @DisplayName("a receipt that comes while the project that deployed is read again is in its file and in the window")
+    void aReceiptWhileItIsReadAgain() throws Exception {
+        deployThenLeave();
+        studio.edt(() -> {
+            studio.chain.release();
+            StudioFixture.laneIdle(); // what the receipt does is queued behind this
+            studio.aim.at = ours;
+            studio.call("reloadWorkspace", new Class<?>[0]);
+            StudioFixture.laneIdle(); // the file is read; its answer is queued behind the receipt's
+        });
+        for (int i = 0; i < 2; i++) {
+            studio.settle();
+            StudioFixture.flushSaves();
+        }
+        studio.settle();
+        assertThat(book(ours)).containsExactly(StudioFixture.OTHER);
+        assertThat(studio.window.deployments).extracting(DeploymentRecord::address).containsExactly(StudioFixture.OTHER);
+    }
+
+    @Test
+    @DisplayName("a corrupt address book is left as it is by a receipt that comes late, and the address is said")
+    void aLateReceiptAndACorruptBook() throws Exception {
+        deployThenLeave();
+        String corrupt = "{\"version\":2,\"networks\":[{\"name\":\"Main\"}],\"deployments\":[{\"address\":\"0x1\"";
+        Path file = ours.toPath().resolve(Web3WorkspaceIO.FILENAME);
+        Files.writeString(file, corrupt);
+        List<String> said = new CopyOnWriteArrayList<>();
+        ChangeListener heard = e -> said.add(StatusDisplayer.getDefault().getStatusText());
+        StatusDisplayer.getDefault().addChangeListener(heard);
+        try {
+            studio.chain.release();
+            studio.settle();
+            StudioFixture.flushSaves();
+            studio.settle();
+        } finally {
+            StatusDisplayer.getDefault().removeChangeListener(heard);
+        }
+        assertThat(Files.readString(file)).isEqualTo(corrupt);
+        assertThat(said).anyMatch(s -> s.contains("can't save") && s.contains(StudioFixture.OTHER));
     }
 
     private static List<String> book(File project) {

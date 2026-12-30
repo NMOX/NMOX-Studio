@@ -105,6 +105,28 @@ class NetworksWindowTest {
     }
 
     @Test
+    @DisplayName("a network whose address is a secret is connected to only once that address is kept, never at an older one of its name")
+    void probedAtWhatWasTyped() throws Exception {
+        RpcSecrets.save("Gateway", "http://127.0.0.1:1/OLDER".toCharArray());
+        studio.person.then(form(c -> {
+            StudioFixture.input(c, "Network name").setText("Gateway");
+            StudioFixture.input(c, "RPC URL").setText(ADDRESS);
+            StudioFixture.input(c, "Chain id").setText("1");
+            StudioFixture.all(c, JCheckBox.class).get(0).setSelected(true);
+        }));
+        Runnable go = studio.holdLane();
+        studio.press(studio.window, "Add Network\u2026");
+        assertThat(studio.window.selectedNetwork()).as("its address is not kept yet")
+                .isEqualTo(Web3StudioTopComponent.LOCAL_ANVIL);
+        go.run();
+        studio.settle();
+        assertThat(studio.window.selectedNetwork().name()).isEqualTo("Gateway");
+        assertThat(kept()).isTrue();
+        assertThat(studio.window.client).usingRecursiveComparison()
+                .isEqualTo(new org.nmox.studio.web3.engine.JsonRpcClient(ADDRESS));
+    }
+
+    @Test
     @DisplayName("an address with nothing secret stays in the file, and its removal says nothing of a keychain")
     void aPlainNetwork() throws Exception {
         add("Gateway", "1", false);

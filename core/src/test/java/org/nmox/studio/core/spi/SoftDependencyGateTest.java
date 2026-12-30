@@ -51,6 +51,10 @@ class SoftDependencyGateTest {
         // or rack UI/util classes behind a hard dependency — each carries a
         // KEPT/why comment at the site
         allowed.put("../web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java", 1);
+        for (String part : new String[]{"ForgeRuns", "ImportedAbis", "ChainLookups", "TokenStrip", "WatchPane",
+            "OversightPane", "InteractPane"}) { // taken out of the window in 3.24.7
+            allowed.put("../web3/src/main/java/org/nmox/studio/web3/ui/" + part + ".java", 0);
+        }
         allowed.put("../infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java", 2);
         // 5 since 3.24.6: the watch (3.2.0) and the Docker client are core's,
         // and need no guard

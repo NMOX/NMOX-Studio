@@ -196,6 +196,18 @@ class LookupsWindowTest {
     }
 
     @Test
+    @DisplayName("behind the same address another network may have another token: its amounts wait for its own decimals")
+    void decimalsOfTheNetworkThatWasLeft() throws Exception {
+        studio.connect(LOCAL, ACCOUNT);
+        answers(COIN, Map.of("name", text("Coin"), "decimals", word(6)));
+        attach(COIN);
+        assertThat(studio.window.tokenStrip.tokenDecimals).isEqualTo(6);
+        answers(COIN, Map.of("name", text("Coin")));
+        studio.connect("http://127.0.0.1:8546", ACCOUNT);
+        assertThat(studio.window.tokenStrip.tokenDecimals).isNull();
+    }
+
+    @Test
     @DisplayName("a balance is asked for by address and shown in the token's decimals, or raw when it tells none")
     void balance() throws Exception {
         studio.connect(LOCAL);

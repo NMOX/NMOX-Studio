@@ -200,6 +200,14 @@ class WatchAndImportsWindowTest {
     @Test
     @DisplayName("an imported contract is saved and opened at its address, and removing it takes it out of both")
     void importAndRemove() throws Exception {
+        studio.person.then(asked -> {
+            StudioFixture.input((java.awt.Component) asked.getMessage(), "Contract name").setText("Paper");
+            StudioFixture.input((java.awt.Component) asked.getMessage(), "ABI JSON array").setText(ABI);
+            return NotifyDescriptor.CLOSED_OPTION;
+        });
+        studio.edt(studio.window.imports::importAbi);
+        assertThat(saved()).as("a closed dialog is a no").isEmpty();
+
         importing("Paper", OTHER, ABI);
         assertThat(saved()).containsExactly(new ImportedContract("Paper", ABI, OTHER));
         assertThat(studio.window.session.address()).isEqualTo(OTHER);
@@ -207,14 +215,16 @@ class WatchAndImportsWindowTest {
         assertThat(studio.window.imports.importedAddressFor("Vault")).isNull();
         assertThat(studio.status()).contains("1 function,").contains("1 event");
 
-        studio.person.then(NotifyDescriptor.CANCEL_OPTION);
-        studio.edt(studio.window.imports::removeImported);
-        assertThat(saved()).hasSize(1);
+        for (Object no : List.of(NotifyDescriptor.CANCEL_OPTION, NotifyDescriptor.CLOSED_OPTION)) {
+            studio.person.then(no);
+            studio.edt(studio.window.imports::removeImported);
+            assertThat(saved()).hasSize(1);
+        }
         studio.person.then(NotifyDescriptor.OK_OPTION);
         studio.edt(studio.window.imports::removeImported);
         assertThat(saved()).isEmpty();
         assertThat(studio.window.session).isNull();
-        assertThat(studio.person.asked.get(2).getDefaultValue()).as("Enter removes nothing").isEqualTo(NotifyDescriptor.CANCEL_OPTION);
+        assertThat(studio.person.asked.get(4).getDefaultValue()).as("Enter removes nothing").isEqualTo(NotifyDescriptor.CANCEL_OPTION);
 
         studio.edt(studio.window.imports::removeImported);
         assertThat(studio.status()).isEqualTo("No imported ABIs to remove");

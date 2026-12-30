@@ -109,19 +109,52 @@ final class StudioFixture implements AutoCloseable {
 
     /** The window reads {@code dir}'s workspace; what it posts to its lane is not waited for. */
     void bindNow(File dir) throws Exception {
+        edt(() -> applyOnEdt(dir));
+    }
+
+    /** EDT, also inside a dialog: the window is bound to {@code dir}, as the end of a re-aim does it. */
+    void applyOnEdt(File dir) {
         File file = new File(dir, Web3WorkspaceIO.FILENAME);
         SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(file);
-        Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
-        Method apply = Web3StudioTopComponent.class.getDeclaredMethod("applyReloadedWorkspace",
-                File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class);
-        apply.setAccessible(true);
-        edt(() -> {
-            try {
-                apply.invoke(window, dir, outcome, seen);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException(e);
-            }
-        });
+        call("applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class,
+            SelfWriteTracker.Stamp.class}, dir, Web3WorkspaceIO.loadGuarded(dir), seen);
+    }
+
+    /** One of the window's own methods, on this thread. */
+    void call(String method, Class<?>[] types, Object... args) {
+        try {
+            Method m = Web3StudioTopComponent.class.getDeclaredMethod(method, types);
+            m.setAccessible(true);
+            m.invoke(window, args);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** EDT. What a scan of the build folder ends in. */
+    void built(ContractArtifact... found) {
+        List<ContractArtifact> list = List.of(found);
+        call("applyArtifacts", new Class<?>[]{List.class, org.nmox.studio.web3.engine.EventMatcher.class},
+                list, org.nmox.studio.web3.engine.EventMatcher.build(list));
+    }
+
+    /** EDT. */
+    @SuppressWarnings("unchecked")
+    void addToCombo(org.nmox.studio.web3.model.Network network) {
+        try {
+            ((javax.swing.JComboBox<org.nmox.studio.web3.model.Network>) field("networkCombo")).addItem(network);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** EDT. */
+    void selectNetwork(org.nmox.studio.web3.model.Network network) {
+        try {
+            ((javax.swing.JComboBox<?>) field("networkCombo")).setSelectedItem(network);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
@@ -216,18 +249,27 @@ final class StudioFixture implements AutoCloseable {
      */
     void settle() throws Exception {
         for (int round = 0; round < 3; round++) {
-            CyclicBarrier full = new CyclicBarrier(4);
-            for (int i = 0; i < 3; i++) {
-                Web3StudioTopComponent.RP.post(() -> {
-                    try {
-                        full.await(20, TimeUnit.SECONDS);
-                    } catch (Exception e) {
-                        throw new IllegalStateException(e);
-                    }
-                });
-            }
-            full.await(20, TimeUnit.SECONDS);
+            laneIdle();
             SwingUtilities.invokeAndWait(() -> { });
+        }
+    }
+
+    /** Until everything posted to the window's lane is done; what that handed to the event thread may still wait. */
+    static void laneIdle() {
+        CyclicBarrier full = new CyclicBarrier(4);
+        for (int i = 0; i < 3; i++) {
+            Web3StudioTopComponent.RP.post(() -> {
+                try {
+                    full.await(20, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        }
+        try {
+            full.await(20, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
     }
 

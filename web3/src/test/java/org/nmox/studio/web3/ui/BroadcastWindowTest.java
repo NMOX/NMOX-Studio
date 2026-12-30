@@ -274,6 +274,73 @@ class BroadcastWindowTest {
         assertThat(studio.window.deployments).as("a deploy that reverted is in no address book").hasSize(1);
     }
 
+    private static ContractArtifact code(String source, String bytecode) {
+        return new ContractArtifact("Vault", source, VAULT.abi(), bytecode, bytecode);
+    }
+
+    @Test
+    @DisplayName("a form that was open during a build deploys what was built last, and never another file's contract of the same name")
+    void whatWasBuiltLast() throws Exception {
+        studio.connect(LOCAL, ACCOUNT);
+        studio.chain.mines("0x1", OTHER);
+        ContractArtifact twin = code("src/Twin.sol", "0x7777");
+        ContractArtifact before = code("src/Vault.sol", "0x6001");
+        studio.edt(() -> {
+            studio.built(twin, before);
+            studio.window.interact.openInteractFor(InteractSession.deploying(before, true));
+            studio.built(twin, code("src/Vault.sol", "0x6002"));
+        });
+        type(studio.window, "cap (uint256):", "9");
+        studio.press(studio.window, "Deploy");
+        studio.settle();
+        assertThat(studio.chain.sent("eth_sendTransaction")).hasSize(1);
+        assertThat(studio.chain.sent("eth_sendTransaction").get(0).getJSONArray("params").getJSONObject(0)
+                .getString("data")).startsWith("0x6002");
+
+        studio.edt(() -> {
+            studio.window.interact.openInteractFor(InteractSession.deploying(before, true));
+            studio.built(twin);
+        });
+        assertThat(studio.window.session).as("its source is gone, and the other file's is not opened for it").isNull();
+    }
+
+    @Test
+    @DisplayName("a build that made the same code again leaves the form, and what is typed in it, alone")
+    void theSameCodeAgain() throws Exception {
+        studio.edt(() -> {
+            studio.built(code("src/Vault.sol", "0x6001"));
+            studio.window.interact.openInteractFor(InteractSession.deploying(code("src/Vault.sol", "0x6001"), true));
+        });
+        type(studio.window, "cap (uint256):", "9");
+        studio.edt(() -> studio.built(code("src/Other.sol", "0x1"), code("src/Vault.sol", "0x6001")));
+        assertThat(input(studio.window, "cap (uint256):").getText()).isEqualTo("9");
+    }
+
+    @Test
+    @DisplayName("a deploy that was asked about goes to the chain it was asked about, and a contract opened under another network says so")
+    void whatWasAskedIsDeployed() throws Exception {
+        StudioFixture.Chain other = new StudioFixture.Chain().mines("0x1", null);
+        studio.connect(REMOTE, ACCOUNT);
+        studio.chain.mines("0x1", OTHER);
+        undeployed();
+        type(studio.window, "cap (uint256):", "9");
+        studio.person.then(asked -> {
+            studio.window.client = new org.nmox.studio.web3.engine.JsonRpcClient("https://elsewhere.example.test", other);
+            org.nmox.studio.web3.model.Network sepolia =
+                    new org.nmox.studio.web3.model.Network("sepolia", 1, false, "http://127.0.0.1:1");
+            studio.window.networks.add(sepolia);
+            studio.addToCombo(sepolia);
+            studio.selectNetwork(sepolia);
+            return NotifyDescriptor.YES_OPTION;
+        });
+        studio.press(studio.window, "Deploy");
+        studio.settle();
+        assertThat(other.requests).isEmpty();
+        assertThat(studio.chain.sent("eth_sendTransaction")).hasSize(1);
+        assertThat(studio.window.deployments).extracting(DeploymentRecord::networkName).containsExactly("Local (anvil)");
+        assertThat(studio.status()).contains("Local (anvil)").contains("sepolia");
+    }
+
     // ---- reading -----------------------------------------------------------------------------
 
     @Test
@@ -382,13 +449,18 @@ class BroadcastWindowTest {
     void attachToAnAddress() throws Exception {
         studio.connect(LOCAL, ACCOUNT);
         undeployed();
-        studio.person.then(NotifyDescriptor.CANCEL_OPTION);
-        studio.press(studio.window, "Attach to address\u2026");
-        assertThat(studio.window.session.attached()).isFalse();
+        for (Object no : List.of(NotifyDescriptor.CANCEL_OPTION, NotifyDescriptor.CLOSED_OPTION)) {
+            studio.person.then(asked -> {
+                ((NotifyDescriptor.InputLine) asked).setInputText(OTHER);
+                return no;
+            });
+            studio.press(studio.window, "Attach to address\u2026");
+            assertThat(studio.window.session.attached()).as(String.valueOf(no)).isFalse();
+        }
 
         studio.person.types("0x12").then(NotifyDescriptor.OK_OPTION).types(OTHER);
         studio.press(studio.window, "Attach to address\u2026");
-        assertThat(studio.person.question(2)).contains("That isn't an address");
+        assertThat(studio.person.question(3)).contains("That isn't an address");
         assertThat(studio.window.session.address()).isEqualTo(OTHER);
     }
 

@@ -454,6 +454,7 @@ final class InteractPane {
             window.recordDeployment(record, project);
             if (project.equals(window.boundDir())) {
                 openInteractFor(s.attachedTo(address));
+                sayIfElsewhere(network.name());
             }
         } else {
             setResult(result, outcome.decision().message(), FAIL_RED);
@@ -624,8 +625,9 @@ final class InteractPane {
         NotifyDescriptor.InputLine input = new NotifyDescriptor.InputLine(
                 Bundle.Web3StudioTopComponent_attachPrompt(),
                 Bundle.Web3StudioTopComponent_attachDialogTitle(s.artifact().name()));
+        File asked = window.boundDir();
         while (true) {
-            if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION) {
+            if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION || window.leftSince(asked)) {
                 return;
             }
             String text = input.getInputText().trim();
@@ -649,9 +651,14 @@ final class InteractPane {
             return;
         }
         openInteractFor(InteractSession.attached(artifact, record.address(), window.hasAccounts()));
+        sayIfElsewhere(record.networkName());
+    }
+
+    /** The contract just opened lives on {@code networkName}; says so when the window is connected to another. */
+    private void sayIfElsewhere(String networkName) {
         Network current = window.selectedNetwork();
-        if (current != null && !current.name().equals(record.networkName())) {
-            window.status(Bundle.Web3StudioTopComponent_deploymentOnOtherNetwork(record.networkName(),
+        if (current != null && !current.name().equals(networkName)) {
+            window.status(Bundle.Web3StudioTopComponent_deploymentOnOtherNetwork(networkName,
                     current.name()), AMBER);
         }
     }

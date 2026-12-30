@@ -152,14 +152,14 @@ public final class Web3WorkspaceIO {
     /**
      * Puts a deployment into the address book of a project no window reads.
      *
-     * @return false when that project's file cannot be written now: it is unreadable, in a merge conflict,
+     * @return false when that project's file cannot be written now: it is unreadable or corrupt, in a merge conflict,
      *         of a newer version, or it was changed while it was read
      */
     public static boolean addDeployment(File dir, DeploymentRecord record) throws IOException {
         File file = new File(dir, FILENAME);
         SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(file);
         LoadOutcome found = loadGuarded(dir);
-        if (found.readOnly()) {
+        if (found.readOnly() || found.backup() != null) {
             return false;
         }
         List<DeploymentRecord> grown = new ArrayList<>(found.workspace().deployments());

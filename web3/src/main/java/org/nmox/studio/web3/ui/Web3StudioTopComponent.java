@@ -190,6 +190,7 @@ import org.openide.windows.TopComponent;
     "Web3StudioTopComponent_workspaceBackupKept=The unreadable original was kept at {0}.",
     "Web3StudioTopComponent_addressRow=Address:",
     "Web3StudioTopComponent_notAnAddress=Not an address \u2014 expected 0x + 40 hex characters",
+    "Web3StudioTopComponent_askedElsewhere=Nothing was changed \u2014 another project was opened while the question was open",
     "Web3StudioTopComponent_saveFailedTitle=Contract Studio can't save its workspace",
     "Web3StudioTopComponent_saveFailedDetail=Changes are not being persisted: {0}",
     "Web3StudioTopComponent_reloadedTitle=Reloaded {0}",
@@ -265,6 +266,16 @@ public final class Web3StudioTopComponent extends TopComponent {
     File boundDir() {
         return boundDir != null ? boundDir : workspaceDir();
     }
+
+    /** EDT. True, and said, when the window reads another project than the one a question was asked for. */
+    boolean leftSince(File asked) {
+        if (asked.equals(boundDir())) {
+            return false;
+        }
+        status(Bundle.Web3StudioTopComponent_askedElsewhere(), AMBER);
+        return true;
+    }
+
     List<ContractArtifact> artifacts = List.of();
     /** Read by the Watch poller thread. */
     volatile EventMatcher eventMatcher = EventMatcher.empty();
@@ -536,6 +547,19 @@ public final class Web3StudioTopComponent extends TopComponent {
         return null;
     }
 
+    /**
+     * What the build made last of the contract that is open for deployment. Two source files may
+     * each hold a contract of one name, so the name alone could answer with the other one.
+     */
+    private ContractArtifact builtAgain(ContractArtifact open) {
+        for (ContractArtifact artifact : allArtifacts()) {
+            if (artifact.name().equals(open.name()) && artifact.sourcePath().equals(open.sourcePath())) {
+                return artifact;
+            }
+        }
+        return null;
+    }
+
     /** Built artifacts + imported ABIs — every consumer sees both. */
     List<ContractArtifact> allArtifacts() {
         if (imports.importedArtifacts.isEmpty()) {
@@ -600,8 +624,9 @@ public final class Web3StudioTopComponent extends TopComponent {
                     NotifyDescriptor.QUESTION_MESSAGE,
                     null,
                     NotifyDescriptor.NO_OPTION);
+            File asked = boundDir();
             if (DialogDisplayer.getDefault().notify(confirm)
-                    != NotifyDescriptor.YES_OPTION) {
+                    != NotifyDescriptor.YES_OPTION || leftSince(asked)) {
                 return;
             }
             if (!deployments.remove(record)) {
@@ -648,12 +673,11 @@ public final class Web3StudioTopComponent extends TopComponent {
             return;
         }
         status(Bundle.Web3StudioTopComponent_scanningArtifacts(), Color.GRAY);
-        File reading = boundDir();
         RP.post(() -> {
             List<ContractArtifact> found = scanWithProgress(dir);
             EventMatcher matcher = EventMatcher.build(found);
             SwingUtilities.invokeLater(() -> {
-                if (!reading.equals(boundDir())) {
+                if (!dir.equals(boundDir())) {
                     return; // another project's window now, which reads its own
                 }
                 applyArtifacts(found, matcher);
@@ -687,12 +711,11 @@ public final class Web3StudioTopComponent extends TopComponent {
             rescanPending = true;
             return;
         }
-        File reading = boundDir();
         RP.post(() -> {
             List<ContractArtifact> found = scanWithProgress(dir);
             EventMatcher matcher = EventMatcher.build(found);
             SwingUtilities.invokeLater(() -> {
-                if (!reading.equals(boundDir()) || found.equals(artifacts)) {
+                if (!dir.equals(boundDir()) || found.equals(artifacts)) {
                     return; // nothing actually changed — fire no UI updates
                 }
                 applyArtifacts(found, matcher);
@@ -728,10 +751,16 @@ public final class Web3StudioTopComponent extends TopComponent {
         rebuildContractsBranch();
         oversight.sizeModel.refresh();
         publishSearch();
-        if (session != null
-                && artifactByName(session.artifact().name()) == null) {
-            session = null; // the artifact left the build output
-            interact.rebuildInteract();
+        if (session != null) {
+            ContractArtifact built = session.attached()
+                    ? artifactByName(session.artifact().name()) : builtAgain(session.artifact());
+            if (built == null) {
+                session = null; // the artifact left the build output
+                interact.rebuildInteract();
+            } else if (!session.attached() && !built.equals(session.artifact())) {
+                session = InteractSession.deploying(built, hasAccounts()); // Deploy sends what was built last
+                interact.rebuildInteract();
+            }
         }
     }
 
@@ -967,23 +996,41 @@ public final class Web3StudioTopComponent extends TopComponent {
         for (Network network : networks) {
             taken.add(network.name().toLowerCase(Locale.ROOT));
         }
+        File asked = boundDir();
         NetworkDialog.Result result = NetworkDialog.show(taken);
         if (result == null) {
             return;
         }
+        if (leftSince(asked)) {
+            if (result.secretUrl() != null) {
+                Arrays.fill(result.secretUrl(), '\0');
+            }
+            return;
+        }
         networks.add(result.network());
+        saveWorkspace();
+        rebuildNetworksBranch();
+        status(Bundle.Web3StudioTopComponent_addedNetwork(result.network().name()), OK_GREEN);
         if (result.network().secretUrl() && result.secretUrl() != null) {
             char[] url = result.secretUrl();
             String name = result.network().name();
             RP.post(() -> {
-                RpcSecrets.save(name, url);
-                Arrays.fill(url, '\0');
+                try {
+                    RpcSecrets.save(name, url);
+                } finally {
+                    Arrays.fill(url, '\0');
+                }
+                // selected, and so probed, only once its address is there to be read: the
+                // lane has three places, and the probe could read the name's old address
+                SwingUtilities.invokeLater(() -> {
+                    if (networks.contains(result.network())) {
+                        refreshNetworkCombo(result.network());
+                    }
+                });
             });
+            return;
         }
-        saveWorkspace();
-        rebuildNetworksBranch();
         refreshNetworkCombo(result.network());
-        status(Bundle.Web3StudioTopComponent_addedNetwork(result.network().name()), OK_GREEN);
     }
 
     /**
@@ -1012,7 +1059,11 @@ public final class Web3StudioTopComponent extends TopComponent {
                 NotifyDescriptor.QUESTION_MESSAGE,
                 null,
                 NotifyDescriptor.NO_OPTION);
+        File asked = boundDir();
         if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.YES_OPTION) {
+            return;
+        }
+        if (leftSince(asked)) {
             return;
         }
         networks.remove(network);
@@ -1059,6 +1110,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         // in-between; the sequence makes the newest reload win an
         // overlapping re-aim/pulse burst.
         final File dir = workspaceDir();
+        asked = dir;
         final long seq = ++reloadSeq;
         RP.post(() -> {
             // before the read: a pull that lands during it stays somebody else's
@@ -1077,6 +1129,9 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** EDT-confined: the reload seam; only {@link #reloadWorkspace} bumps it. */
     private long reloadSeq;
 
+    /** EDT-confined: the directory the newest reload reads, which is bound when its answer comes. */
+    private File asked;
+
     /**
      * EDT-confined: true while the bound {@code .nmoxweb3.json} exists and
      * could not be read, so the networks and the deployment address book
@@ -1092,6 +1147,9 @@ public final class Web3StudioTopComponent extends TopComponent {
             org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
         if (!dir.equals(boundDir)) {
             oversight.gasModel.set(List.of()); // the last project's report
+            artifacts = List.of(); // and its contracts: this one's own are listed when they are scanned
+            eventMatcher = EventMatcher.empty();
+            oversight.sizeModel.refresh();
         }
         boundDir = dir;
         Network previous = selectedNetwork();
@@ -1219,6 +1277,12 @@ public final class Web3StudioTopComponent extends TopComponent {
             String why;
             try {
                 if (Web3WorkspaceIO.addDeployment(of, record)) {
+                    // that project may be on its way back into the window, read before this write
+                    SwingUtilities.invokeLater(() -> {
+                        if (of.equals(asked)) {
+                            reloadWorkspace();
+                        }
+                    });
                     return;
                 }
                 why = new File(of, Web3WorkspaceIO.FILENAME).getPath();

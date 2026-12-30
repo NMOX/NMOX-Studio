@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JLabel;
@@ -125,7 +126,8 @@ final class ImportedAbis {
         NotifyDescriptor descriptor = new NotifyDescriptor(form, Bundle.Web3StudioTopComponent_importAbiTitle(),
                 NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.PLAIN_MESSAGE,
                 null, NotifyDescriptor.OK_OPTION);
-        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION) {
+        File asked = window.boundDir();
+        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION || window.leftSince(asked)) {
             return;
         }
         String name = nameField.getText().trim();
@@ -191,7 +193,8 @@ final class ImportedAbis {
         NotifyDescriptor descriptor = new NotifyDescriptor(which,
                 Bundle.Web3StudioTopComponent_removeImportedTitle(), NotifyDescriptor.OK_CANCEL_OPTION,
                 NotifyDescriptor.PLAIN_MESSAGE, null, NotifyDescriptor.CANCEL_OPTION);
-        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION) {
+        File asked = window.boundDir();
+        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION || window.leftSince(asked)) {
             return;
         }
         String name = (String) which.getSelectedItem();
