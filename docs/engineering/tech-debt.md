@@ -35,18 +35,17 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-40 items.
+39 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 169 | security | Two projects with a secret network of the same name share one address, so the second one replaces the first one's. |
 | 166 | security | Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
-| 170 | correctness | Two copies of one repository share a database password, and a late receipt that cannot be saved is only in its balloon. |
+| 170 | correctness | A late receipt that cannot be saved is only in its balloon, and a connection held for a file that cannot be written is lost when the app closes. |
 | 167 | correctness | A key or password typed into the app can be refused by the keychain without a word: the platform only logs it. |
 | 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
