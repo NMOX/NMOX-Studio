@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-36 items.
+38 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -45,6 +45,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 167 | correctness | A key or password typed into the app can be refused by the keychain without a word: the platform only logs it. |
 | 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
@@ -66,6 +67,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
 | 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
 | 162 | proof | `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed. |
@@ -129,6 +131,37 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.6 (2026-12-30)
+
+### 167. The keychain never says that it kept nothing
+Status: open [correctness] A key or password typed into the app can be refused by the keychain without a word: the platform only logs it.
+
+From package D2, read in the platform's bytecode (RELEASE310).
+`Keyring.save` puts the value on a private lane and returns. A keychain that
+is locked, or whose question the person answered with Deny, throws on that
+lane, and the platform writes a line to the log.
+
+- **What is safe now.** Where an older copy is given up for the new one, the
+  new one is read back first (`SecretStore.saveAndCheck`).
+- **What is not.** An ordinary save says nothing when it fails. The person
+  finds an empty field after the next start. Reading back after each save
+  would say so, and would show a second keychain question to somebody who
+  has just refused the first. Which of the two is worse is not measured.
+- **On a Linux without a keyring service** the platform's own fallback
+  (`keyring-fallback`) keeps the secrets in its settings, encrypted with a
+  master password it asks for. "In the system's keychain only" is not exact
+  there. Nobody has looked at that window in the assembled app.
+
+### 168. Pins nobody can date, and two poms no bot reads
+Status: open [proof] Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins.
+
+From package C4. `docs/engineering/dependencies.md` says "not recorded" for
+eighteen grammars that came from projects of their own; to refresh one is to
+find out first which one it was. `examples/uptime-device/pom.xml` names the
+compiler and jar plugins itself and is two versions behind, and
+`.mvn/extensions.xml` is a second home of the NBM plugin's version. The page
+shows both; nothing proposes a change.
 
 ## Added by 3.24.3 (2026-12-28)
 

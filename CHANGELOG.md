@@ -4,6 +4,40 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.6] - 2026-12-30
+
+**Your keys are only moved once the new place really has them.** This release
+tidies how the app keeps secrets, and two mistakes came to light on the way.
+
+### Fixed
+
+- **An old cloud token or assistant key is no longer lost when the keychain
+  refuses it.** Tokens saved before 1.36 and the assistant's key from before
+  2.95 are moved to a new place the first time they are read. The old copy was
+  removed at once, even when the keychain was locked or you had answered its
+  question with Deny. Now the app looks first whether the new copy is there.
+- **A cloud token you replace in Settings is used at once.** The Infra
+  Designer and the Ops Hub went on with the old one until the next start.
+
+### Changed
+
+- **The figures for size, memory and start-up time are measured on every
+  release.** On macOS, Windows and Linux, on the installed app, and written
+  to one file that the FAQ quotes. The FAQ's start time was too good: on a
+  small Mac the first window takes 11 to 12 seconds, not 6.
+
+### Behind the scenes
+
+- **One class keeps every secret.** Seven parts of the app had their own copy
+  of what to do when the keychain cannot be used. The names under which your
+  keys are kept have not changed, and a check now holds each of them.
+- **DB Studio no longer needs the rack** to find your database containers.
+- **Every library, grammar, tool and server we build on is on one page**,
+  with its version, its licence notice and who watches over it. It is made
+  from the source, and the build fails when it is out of date.
+- **Notices.** Four grammars, Alpine.js and htmx shipped with the app and were
+  missing from its lists of licences.
+
 ## [3.24.5] - 2026-12-29
 
 **A project opens with the script you had chosen.** Now and then a dial in the
@@ -28305,6 +28339,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.6]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.5...v3.24.6
 [3.24.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.4...v3.24.5
 [3.24.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.3...v3.24.4
 [3.24.3]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.2...v3.24.3

@@ -93,13 +93,13 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B7 | Live lane: real counterparts on the Linux runner | M | | done |
 | C1 | The ship scripts survive a missing runner and another machine | S | | done |
 | C2 | The slow macOS gates and the named flaky tests | M | | done |
-| C3 | One home for footprint numbers | S | | todo |
-| C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
+| C3 | One home for footprint numbers | S | | done |
+| C4 | Dependency age is a table, and three refreshes are scheduled | M | | done |
 | D1 | Structure ratchets | M | | done |
-| D2 | One secret store | M | D1 | todo |
+| D2 | One secret store | M | D1 | done |
 | D3 | Workspace files: a contract kit and a corpus | M | | done |
 | D4 | API Studio's window, split | L | D1 | todo |
-| D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | todo |
+| D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | done |
 | D6 | Contract Studio's and DB Studio's windows | L each | D4 | todo |
 
 **Order.** A first, alone, as one docs release. Then B1 is the long pole;
