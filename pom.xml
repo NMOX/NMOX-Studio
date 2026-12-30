@@ -87,6 +87,23 @@
                             <arg>-proc:full</arg>
                         </compilerArgs>
                     </configuration>
+                    <executions>
+                        <!-- Every module's tests carry one more source: what
+                             happens to a @TempDir when its test is over (the
+                             surefire block below names it to JUnit). One copy,
+                             compiled where it is used, because a test may
+                             depend on core's classes and never on core's
+                             tests. Held by NothingLeftOpenGateTest. -->
+                        <execution>
+                            <id>default-testCompile</id>
+                            <configuration>
+                                <compileSourceRoots>
+                                    <compileSourceRoot>${project.build.testSourceDirectory}</compileSourceRoot>
+                                    <compileSourceRoot>${maven.multiModuleProjectDirectory}/config/test-support</compileSourceRoot>
+                                </compileSourceRoots>
+                            </configuration>
+                        </execution>
+                    </executions>
                 </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -173,6 +190,10 @@
                          onto the developer's screen mid-build. -->
                     <systemPropertyVariables>
                         <java.awt.headless>true</java.awt.headless>
+                        <!-- A temporary folder that cannot be deleted
+                             fails its test, by the file's name, after a
+                             short wait: config/test-support. -->
+                        <junit.jupiter.tempdir.deletion.strategy.default>org.nmox.studio.testsupport.NothingLeftOpen</junit.jupiter.tempdir.deletion.strategy.default>
                     </systemPropertyVariables>
                     <!-- The test JVM never sees a credential the product
                          would fall back to. KVASIR's key store reads these
