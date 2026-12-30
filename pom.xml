@@ -471,10 +471,10 @@
                         <!-- Four parts of API Studio's window (3.24): file
                              choosers, name and confirm dialogs, the tree and
                              the answer's tabs. They were left out as part of
-                             ApiClientTopComponent, and still are. The parts
-                             that decide something (SendPath, SecretEdits,
-                             WorkspaceFile, CollectionRunner, ExplainResponse
-                             and the rest) are measured since the split. -->
+                             ApiClientTopComponent, and still are, although
+                             Environments also decides what a read-only file
+                             refuses (its window tests hold that). The other
+                             parts are measured since the split. -->
                         <exclude>**/apiclient/ui/ImportExport*.class</exclude>
                         <exclude>**/apiclient/ui/Environments*.class</exclude>
                         <exclude>**/apiclient/ui/CollectionsPane*.class</exclude>

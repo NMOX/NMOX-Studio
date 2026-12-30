@@ -270,6 +270,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     final Timer saveDebounce;
+    private final WritesFirst writesFirst;
     boolean loading;
 
     /**
@@ -382,6 +383,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
         saveDebounce = new Timer(800, e -> save());
         saveDebounce.setRepeats(false);
+        writesFirst = new WritesFirst(SAVES, saveDebounce, this::save, secretEdits::whenSecretsSettle);
 
         add(requestBar.buildToolbar(), BorderLayout.NORTH);
         JSplitPane center = org.nmox.studio.core.util.TextDirection.sidesFollowReader(new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
@@ -1585,6 +1587,7 @@ public final class ApiClientTopComponent extends TopComponent {
             }
         }
         java.util.List<String> fileIds = WorkspaceFile.requestIds(workspace);
+        writesFirst.queued();
         SAVES.save(() -> {
             Written how = Written.FAILED;
             try {
@@ -1853,13 +1856,10 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         RP.post(() -> {
             Loaded loaded = WorkspaceFile.readWorkspace(aimed);
-            SwingUtilities.invokeLater(() -> secretEdits.whenSecretsSettle(() -> {
+            SwingUtilities.invokeLater(() -> writesFirst.then(() -> {
                 if (!rebind.shouldApply(aimed, projectDir())) {
                     return; // re-aimed again while reading — the newer aim wins
                 }
-                // a write for the project being left is checked against ITS
-                // file's stamp, which the next line replaces: it goes first
-                SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
                 applyWorkspace(loaded, aimed);
                 restartFilePulse();
                 offers.pokeServingBridge();
