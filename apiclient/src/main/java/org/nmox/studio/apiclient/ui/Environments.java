@@ -38,6 +38,7 @@ import static org.nmox.studio.apiclient.ui.ApiClientTopComponent.RP;
     "ApiClientTopComponent_secretHistoryTitle=A value that was in .nmoxapi.json is now a secret",
     "ApiClientTopComponent_secretHistory=From now on the file records only the name: {0}. The old value stays in the file’s history if it was ever committed; if it was, replace the credential at its provider.",
     "ApiClientTopComponent_secretsReadOnly=Nothing was changed. A secret variable cannot be stored, renamed, removed or made plain while {0} is read-only here: that file keeps its name.",
+    "ApiClientTopComponent_askedElsewhere=Nothing was changed: the workspace was reloaded while the dialog was open.",
     "ApiClientTopComponent_variablesStale=These edits were not applied: the workspace was reloaded while the dialog was open. Open Variables… again.",
     "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
     "ApiClientTopComponent_plainCredentialsDetail=Click to open Variables… and tick Secret to move a value to this machine’s keychain: {0}."
@@ -96,12 +97,26 @@ final class Environments {
         menu.show(anchor, 0, anchor.getHeight());
     }
 
+    /**
+     * EDT. True, and said, when the window holds another workspace than the one a dialog was opened
+     * over: a project change and a changed file do not wait for a dialog, and the answer was for
+     * what was shown.
+     */
+    boolean reloadedSince(Workspace opened) {
+        if (window.workspace == opened) {
+            return false;
+        }
+        window.verdict(Bundle.ApiClientTopComponent_askedElsewhere(), FAIL_RED);
+        return true;
+    }
+
     /** Asks a name; null when cancelled. A blank or taken name is refused out loud. */
     private String askEnvironmentName(String title, String initial, Environment renaming) {
         NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
                 Bundle.ApiClientTopComponent_environmentNameInput(), title);
         in.setInputText(initial);
-        if (DialogDisplayer.getDefault().notify(in) != NotifyDescriptor.OK_OPTION) {
+        Workspace opened = window.workspace;
+        if (DialogDisplayer.getDefault().notify(in) != NotifyDescriptor.OK_OPTION || reloadedSince(opened)) {
             return null;
         }
         String name = org.nmox.studio.apiclient.api.EnvironmentEdits.clean(in.getInputText());
@@ -154,6 +169,7 @@ final class Environments {
         if (env == null) {
             return;
         }
+        Workspace opened = window.workspace;
         // no undo here: the collection delete's safe-default confirm (Enter lands on No)
         Object answer = DialogDisplayer.getDefault().notify(new NotifyDescriptor(
                 // a secret is a variable of the environment too
@@ -162,7 +178,7 @@ final class Environments {
                 Bundle.ApiClientTopComponent_deleteEnvironmentTitle(),
                 NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.QUESTION_MESSAGE,
                 null, NotifyDescriptor.NO_OPTION));
-        if (answer == NotifyDescriptor.YES_OPTION) {
+        if (answer == NotifyDescriptor.YES_OPTION && !reloadedSince(opened)) {
             removeEnvironment(env);
         }
     }

@@ -129,6 +129,7 @@ final class HistoryPane {
         if (window.workspace.history.isEmpty()) {
             return;
         }
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         // the v1.98.0 safe-default idiom: Enter must not destroy
         Object answer = org.openide.DialogDisplayer.getDefault().notify(
                 new org.openide.NotifyDescriptor(
@@ -137,7 +138,7 @@ final class HistoryPane {
                         org.openide.NotifyDescriptor.YES_NO_OPTION,
                         org.openide.NotifyDescriptor.QUESTION_MESSAGE,
                         null, org.openide.NotifyDescriptor.NO_OPTION));
-        if (answer != org.openide.NotifyDescriptor.YES_OPTION) {
+        if (answer != org.openide.NotifyDescriptor.YES_OPTION || window.envs.reloadedSince(opened)) {
             return;
         }
         window.workspace.history.clear();

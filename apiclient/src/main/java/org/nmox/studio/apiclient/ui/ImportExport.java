@@ -122,13 +122,14 @@ final class ImportExport {
 
     /** Import a REST Client .http/.rest file as a whole collection. */
     private void importHttpFile() {
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         java.io.File file = new org.openide.filesystems.FileChooserBuilder(
                 ApiClientTopComponent.class)
                 .setTitle(Bundle.ApiClientTopComponent_importHttpTitle())
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.ApiClientTopComponent_httpFilesFilter(), "http", "rest"))
                 .showOpenDialog();
-        if (file == null) {
+        if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
         importHttpFrom(file);
@@ -160,13 +161,14 @@ final class ImportExport {
 
     /** Import an OpenAPI 3 JSON document as a whole collection. */
     private void importOpenApi() {
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         java.io.File file = new org.openide.filesystems.FileChooserBuilder(
                 ApiClientTopComponent.class)
                 .setTitle(Bundle.ApiClientTopComponent_importOpenApiTitle())
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.ApiClientTopComponent_openApiFilesFilter(), "json", "yaml", "yml"))
                 .showOpenDialog();
-        if (file == null) {
+        if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
         RP.post(() -> {
@@ -273,13 +275,14 @@ final class ImportExport {
 
     /** Import a Postman Collection v2.x export as a whole collection. */
     private void importPostman() {
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         java.io.File file = new org.openide.filesystems.FileChooserBuilder(
                 ApiClientTopComponent.class)
                 .setTitle(Bundle.ApiClientTopComponent_importPostmanTitle())
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.ApiClientTopComponent_postmanFilesFilter(), "json", "postman_collection"))
                 .showOpenDialog();
-        if (file == null) {
+        if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
         RP.post(() -> {
@@ -346,13 +349,14 @@ final class ImportExport {
      * Same-name merges never clobber what is already set, secret or plain.
      */
     private void importPostmanEnv() {
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         java.io.File file = new org.openide.filesystems.FileChooserBuilder(
                 ApiClientTopComponent.class)
                 .setTitle(Bundle.ApiClientTopComponent_importPostmanEnvTitle())
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.ApiClientTopComponent_postmanEnvFilesFilter(), "json", "postman_environment"))
                 .showOpenDialog();
-        if (file == null) {
+        if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
         RP.post(() -> {
@@ -373,13 +377,14 @@ final class ImportExport {
 
     /** Import an Insomnia v4 export as a whole collection. */
     private void importInsomnia() {
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         java.io.File file = new org.openide.filesystems.FileChooserBuilder(
                 ApiClientTopComponent.class)
                 .setTitle(Bundle.ApiClientTopComponent_importInsomniaTitle())
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.ApiClientTopComponent_insomniaFilesFilter(), "json"))
                 .showOpenDialog();
-        if (file == null) {
+        if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
         RP.post(() -> {
@@ -401,13 +406,14 @@ final class ImportExport {
 
     /** Import a browser HAR capture — the Network tab becomes requests. */
     private void importHar() {
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         java.io.File file = new org.openide.filesystems.FileChooserBuilder(
                 ApiClientTopComponent.class)
                 .setTitle(Bundle.ApiClientTopComponent_importHarTitle())
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.ApiClientTopComponent_harFilesFilter(), "har", "json"))
                 .showOpenDialog();
-        if (file == null) {
+        if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
         RP.post(() -> {
@@ -476,8 +482,9 @@ final class ImportExport {
         panel.add(new JScrollPane(area), BorderLayout.CENTER);
         org.openide.DialogDescriptor dd = new org.openide.DialogDescriptor(
                 panel, Bundle.ApiClientTopComponent_importCurlTitle());
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         if (org.openide.DialogDisplayer.getDefault().notify(dd)
-                != org.openide.DialogDescriptor.OK_OPTION) {
+                != org.openide.DialogDescriptor.OK_OPTION || window.envs.reloadedSince(opened)) {
             return;
         }
         org.nmox.studio.apiclient.api.CurlCodec.Imported got;

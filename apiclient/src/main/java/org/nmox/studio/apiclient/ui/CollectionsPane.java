@@ -371,8 +371,9 @@ final class CollectionsPane {
         }
         NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(Bundle.ApiClientTopComponent_nameInput(), Bundle.ApiClientTopComponent_renameTitle());
         in.setInputText(existing);
+        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
         if (DialogDisplayer.getDefault().notify(in) != NotifyDescriptor.OK_OPTION
-                || in.getInputText().isBlank()) {
+                || in.getInputText().isBlank() || window.envs.reloadedSince(opened)) {
             return;
         }
         String name = in.getInputText().trim();
@@ -414,6 +415,7 @@ final class CollectionsPane {
             // non-empty collection gets the v1.98.0 safe-default confirm
             // (Enter lands on No); an empty one deletes without ceremony
             if (!c.requests.isEmpty()) {
+                org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
                 Object answer = org.openide.DialogDisplayer.getDefault().notify(
                         new org.openide.NotifyDescriptor(
                                 Bundle.ApiClientTopComponent_deleteCollectionConfirm(c.name, c.requests.size()),
@@ -421,8 +423,9 @@ final class CollectionsPane {
                                 org.openide.NotifyDescriptor.YES_NO_OPTION,
                                 org.openide.NotifyDescriptor.QUESTION_MESSAGE,
                                 null, org.openide.NotifyDescriptor.NO_OPTION));
-                if (answer != org.openide.NotifyDescriptor.YES_OPTION) {
-                    return;
+                if (answer != org.openide.NotifyDescriptor.YES_OPTION
+                        || window.envs.reloadedSince(opened)) {
+                    return; // still in the file it was read from, so its tokens stay too
                 }
             }
             c.requests.forEach(r -> forget.add(r.id));
