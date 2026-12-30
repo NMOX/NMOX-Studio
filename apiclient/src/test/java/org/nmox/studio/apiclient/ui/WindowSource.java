@@ -33,7 +33,8 @@ public final class WindowSource {
             "CollectionRunner",
             "ResponsePane",
             "ExplainResponse",
-            "AuthTab");
+            "AuthTab",
+            "RequestCopies");
 
     private WindowSource() {
     }

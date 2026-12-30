@@ -444,20 +444,20 @@ class SecretVariablesWindowTest {
     void copyStatusTellsTheTruth() {
         Request r = new Request();
         r.url = "https://x/{{plain}}";
-        assertThat(ApiClientTopComponent.copyStatus(true, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(true, r, java.util.Set.of("api_key")))
                 .as("no secret named: the old line, alone").isEqualTo("curl command copied.");
 
         r.authType = AuthType.BEARER;
         r.authToken = "{{api_key}}";
-        assertThat(ApiClientTopComponent.copyStatus(true, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(true, r, java.util.Set.of("api_key")))
                 .isEqualTo("curl command copied. Secret variables are copied as written, not filled in: {{api_key}}.");
-        assertThat(ApiClientTopComponent.copyStatus(false, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(false, r, java.util.Set.of("api_key")))
                 .startsWith("fetch() snippet copied. Secret variables are copied as written");
 
         r.authToken = "typed-token";
-        assertThat(ApiClientTopComponent.copyStatus(true, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(true, r, java.util.Set.of("api_key")))
                 .as("a typed token IS in the text").isEqualTo("curl command copied — includes the auth secret.");
-        assertThat(ApiClientTopComponent.copyVariables(null)).isEmpty();
+        assertThat(RequestCopies.copyVariables(null)).isEmpty();
     }
 
     // ---- the Variables dialog's OK ----

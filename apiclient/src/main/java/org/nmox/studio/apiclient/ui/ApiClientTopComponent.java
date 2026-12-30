@@ -132,16 +132,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_copyFetchTooltip=Copy this request as the fetch() call your code would make",
     "ApiClientTopComponent_copyTypes=Copy TS types",
     "ApiClientTopComponent_copyTypesTooltip=Copy TypeScript interfaces for the JSON response on screen",
-    "ApiClientTopComponent_typesNeedResponse=Send a request first — types come from the response on screen.",
-    "ApiClientTopComponent_typesNotJson=The response is not a JSON object — nothing to type.",
-    "ApiClientTopComponent_typesCopied=TypeScript interfaces copied.",
     "ApiClientTopComponent_selectRequestFirst=Select a request first.",
-    "ApiClientTopComponent_curlCopied=curl command copied.",
-    "# {0} - the names of form rows",
-    "ApiClientTopComponent_curlLeftOut=Not in it, because curl cannot write them: {0}.",
-    "ApiClientTopComponent_curlCopiedWithSecret=curl command copied — includes the auth secret.",
-    "ApiClientTopComponent_fetchCopied=fetch() snippet copied.",
-    "ApiClientTopComponent_fetchCopiedWithSecret=fetch() snippet copied — includes the auth secret.",
     "ApiClientTopComponent_duplicate=Duplicate",
     "ApiClientTopComponent_rename=Rename…",
     "ApiClientTopComponent_delete=Delete",
@@ -189,7 +180,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_variablesTitle=Variables for \"{0}\"",
     // {0} is the variables as typed in a request: '{{'api_key'}}', '{{'token'}}'
     "ApiClientTopComponent_secretMissing=Not sent — no value on this machine for {0}. A secret variable’s value is kept in each person’s own keychain, never in the shared file: set yours in Variables…",
-    "ApiClientTopComponent_secretsLeftAsWritten=Secret variables are copied as written, not filled in: {0}.",
     // {0} is where the request goes, scheme, host and port: https://api.example.com:443
     "ApiClientTopComponent_secretHostTitle=Send a secret to {0}?",
     "ApiClientTopComponent_secretHostAsk=This request would send a secret to {0} in a way that has not been agreed to on this machine:",
@@ -307,6 +297,8 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** Copies of a request for other tools. */
+    private final RequestCopies copies = new RequestCopies(this);
     /** The Auth tab and its note. */
     final AuthTab authTab = new AuthTab(this);
     /** Hands an answer to the AI provider, after asking. */
@@ -397,7 +389,7 @@ public final class ApiClientTopComponent extends TopComponent {
     private final JTable headersTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTextArea bodyArea = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
     final FormPanel formPanel = new FormPanel(new JScrollPane(bodyArea), this::boundDir,
-            () -> List.copyOf(secretNames(workspace.active())), this::touch, this::bindRequest);
+            () -> List.copyOf(RequestCopies.secretNames(workspace.active())), this::touch, this::bindRequest);
     final JComboBox<AuthType> authCombo = new JComboBox<>(AuthType.values());
     // A JPasswordField, not a plaintext JTextField (v1.97.0): the token
     // is a secret, so it neither echoes on screen nor is written to the
@@ -546,94 +538,9 @@ public final class ApiClientTopComponent extends TopComponent {
         bar.add(copyFetch);
         JButton copyTypes = new JButton(Bundle.ApiClientTopComponent_copyTypes());
         copyTypes.setToolTipText(Bundle.ApiClientTopComponent_copyTypesTooltip());
-        copyTypes.addActionListener(e -> copyAsTypes());
+        copyTypes.addActionListener(e -> copies.copyAsTypes());
         bar.add(copyTypes);
         return bar;
-    }
-
-    /**
-     * The JSON response on screen as TypeScript interfaces, to the
-     * clipboard (v2.33.0) — the response pane's third export beside
-     * curl and fetch. Pure emission via {@link
-     * org.nmox.studio.apiclient.api.JsonTypes}; a non-JSON response
-     * refuses on the status line rather than guessing.
-     */
-    private void copyAsTypes() {
-        String body = responseBody.getText();
-        if (body == null || body.isBlank()) {
-            status(Bundle.ApiClientTopComponent_typesNeedResponse());
-            return;
-        }
-        String root = current != null && current.name != null && !current.name.isBlank()
-                ? current.name.replaceAll("[^A-Za-z0-9_ -]", "") : "Response";
-        String types = org.nmox.studio.apiclient.api.JsonTypes.interfacesFor(
-                body, root.isBlank() ? "Response" : root);
-        if (types == null) {
-            status(Bundle.ApiClientTopComponent_typesNotJson());
-            return;
-        }
-        clipboard.accept(types);
-        status(Bundle.ApiClientTopComponent_typesCopied());
-    }
-
-    /** The current request as a terminal-ready curl command, to the clipboard. */
-    private void copyAsCurl() {
-        commitEdits();
-        if (current == null) {
-            status(Bundle.ApiClientTopComponent_selectRequestFirst());
-            return;
-        }
-        Environment env = workspace.active();
-        // the PLAIN variables only: a secret variable stays {{name}} in the
-        // copied text, and the strip says which (copyStatus)
-        Map<String, String> vars = copied(env);
-        java.util.Set<String> secrets = secretNames(env);
-        Request target = current;
-        File dir = boundDir();
-        // the rendered command is what Send would run, auth included —
-        // a lazily-unhydrated token loads NOW, for this request only
-        // (v1.201.0), then the render and clipboard land back on the EDT
-        RP.post(() -> {
-            hydrateAuthNow(target, dir);
-            String left = org.nmox.studio.apiclient.api.CurlCodec.leftOut(target, vars);
-            String curl = org.nmox.studio.apiclient.api.CurlCodec.render(
-                    org.nmox.studio.apiclient.api.FormFiles.absolute(target, dir), vars);
-            SwingUtilities.invokeLater(() -> {
-                clipboard.accept(curl);
-                status(copyStatus(true, target, secrets)
-                        + (left.isEmpty() ? "" : " " + Bundle.ApiClientTopComponent_curlLeftOut(left)));
-                if (current == target) {
-                    withLoading(() -> authField.setText(target.authToken));
-                }
-            });
-        });
-    }
-
-    /** The current request as a fetch() snippet, to the clipboard (v2.31.0). */
-    private void copyAsFetch() {
-        commitEdits();
-        if (current == null) {
-            status(Bundle.ApiClientTopComponent_selectRequestFirst());
-            return;
-        }
-        Environment env = workspace.active();
-        Map<String, String> vars = copied(env);
-        java.util.Set<String> secrets = secretNames(env);
-        Request target = current;
-        File dir = boundDir();
-        // same shape as copyAsCurl: hydrate the token off the EDT
-        // (v1.201.0), render, clipboard + honest secret note on the EDT
-        RP.post(() -> {
-            hydrateAuthNow(target, dir);
-            String code = org.nmox.studio.apiclient.api.FetchCodec.render(target, vars);
-            SwingUtilities.invokeLater(() -> {
-                clipboard.accept(code);
-                status(copyStatus(false, target, secrets));
-                if (current == target) {
-                    withLoading(() -> authField.setText(target.authToken));
-                }
-            });
-        });
     }
 
     /**
@@ -645,52 +552,14 @@ public final class ApiClientTopComponent extends TopComponent {
             java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
                     new java.awt.datatransfer.StringSelection(text), null);
 
-    /**
-     * EDT. What Copy curl and Copy fetch resolve {@code {{vars}}} against: a
-     * copy of the environment's PLAIN variables. A secret variable is not in
-     * it, and cannot be: the model holds a secret's name and never its value
-     * ({@code Environment.secrets}). So the copied text keeps
-     * {@code {{api_key}}} as written, and a clipboard, a chat window and a
-     * shell history get the placeholder. A user who wants the value in a
-     * command line types it there.
-     */
-    static Map<String, String> copyVariables(Environment env) {
-        return org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(null, env).plain();
+    /** EDT. The request as a curl command. */
+    void copyAsCurl() {
+        copies.copyAsCurl();
     }
 
-    /** EDT. The same without the names an answer gave: Send would not use the environment's value for those. */
-    private Map<String, String> copied(Environment env) {
-        Map<String, String> vars = copyVariables(env);
-        vars = new java.util.LinkedHashMap<>(vars);
-        vars.keySet().removeAll(session.kept().of(env == null ? "" : env.id).keySet());
-        return vars;
-    }
-
-    private static java.util.Set<String> secretNames(Environment env) {
-        return env == null ? java.util.Set.of() : new java.util.LinkedHashSet<>(env.secrets);
-    }
-
-    /**
-     * The strip's line after a copy. "Includes the auth secret" is said only
-     * when the Auth field holds something that WAS written into the text; an
-     * Auth field that is nothing but a secret variable was not, and the line
-     * names every secret variable left as written.
-     */
-    static String copyStatus(boolean curl, Request target, java.util.Set<String> secrets) {
-        String token = target.authToken == null ? "" : target.authToken;
-        for (String name : org.nmox.studio.apiclient.api.Variables.referenced(token)) {
-            if (secrets.contains(name)) {
-                token = token.replaceAll("\\{\\{\\s*" + java.util.regex.Pattern.quote(name) + "\\s*}}", "");
-            }
-        }
-        boolean withSecret = target.authType != AuthType.NONE && !token.isBlank();
-        String base = curl
-                ? (withSecret ? Bundle.ApiClientTopComponent_curlCopiedWithSecret() : Bundle.ApiClientTopComponent_curlCopied())
-                : (withSecret ? Bundle.ApiClientTopComponent_fetchCopiedWithSecret() : Bundle.ApiClientTopComponent_fetchCopied());
-        java.util.List<String> left = org.nmox.studio.apiclient.api.SecretVariables.mentioned(target,
-                org.nmox.studio.apiclient.api.OAuth.leftAsWritten(target, secrets));
-        return left.isEmpty() ? base : base + " " + Bundle.ApiClientTopComponent_secretsLeftAsWritten(
-                org.nmox.studio.apiclient.api.SecretVariables.braced(left));
+    /** EDT. The request as a fetch call. */
+    void copyAsFetch() {
+        copies.copyAsFetch();
     }
 
     // the strip's verdict/notice model (v2.85.0): a copy notice shows for a
