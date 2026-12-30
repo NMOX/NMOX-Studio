@@ -260,8 +260,8 @@ class SessionWindowTest {
     @Test
     @DisplayName("two notes on the strip stay two in a right-to-left language")
     void notesApart() {
-        assertThat(ApiClientTopComponent.besides(List.of("a: 1.", "b: 2."), false)).isEqualTo("a: 1.  ·  b: 2.");
-        assertThat(ApiClientTopComponent.besides(List.of("a: 1.", "b: 2."), true))
+        assertThat(SendPath.besides(List.of("a: 1.", "b: 2."), false)).isEqualTo("a: 1.  ·  b: 2.");
+        assertThat(SendPath.besides(List.of("a: 1.", "b: 2."), true))
                 .isEqualTo("\u2068a: 1.\u2069  ·  \u2068b: 2.\u2069");
     }
 

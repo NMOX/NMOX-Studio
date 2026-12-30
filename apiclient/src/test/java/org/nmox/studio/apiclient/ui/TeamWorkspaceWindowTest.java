@@ -229,11 +229,11 @@ class TeamWorkspaceWindowTest {
     void missingTokenSpeaks() {
         Request r = new Request();
         r.authType = AuthType.BEARER;
-        assertThat(ApiClientTopComponent.credentialRefusal(r))
+        assertThat(SendPath.credentialRefusal(r))
                 .contains("Bearer").contains("keychain").contains("Auth");
         r.authToken = "t";
-        assertThat(ApiClientTopComponent.credentialRefusal(r)).isNull();
+        assertThat(SendPath.credentialRefusal(r)).isNull();
         r.foreignAuthType = "OAUTH2";
-        assertThat(ApiClientTopComponent.credentialRefusal(r)).contains("OAUTH2");
+        assertThat(SendPath.credentialRefusal(r)).contains("OAUTH2");
     }
 }

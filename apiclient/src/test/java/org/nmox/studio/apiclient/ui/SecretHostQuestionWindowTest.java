@@ -899,7 +899,7 @@ class SecretHostQuestionWindowTest {
         org.nmox.studio.apiclient.api.SecretRedaction none = org.nmox.studio.apiclient.api.SecretVariables.Resolved
                 .plain(Map.of()).redaction(new Request());
         java.util.function.Function<org.nmox.studio.apiclient.api.ApiClient.Stop, String> words = stop ->
-                ApiClientTopComponent.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
+                SendPath.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
                         redirect, 5, stop, "http://b.example/x", "X-Key"), none);
 
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.CLEARTEXT)).isEqualTo(
@@ -914,7 +914,7 @@ class SecretHostQuestionWindowTest {
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.HEADER)).isEqualTo(
                 "301 — not followed. This request sets the header X-Key, and the server pointed to another site,"
                 + " http://b.example/x. If that is where it belongs, send it there.");
-        assertThat(ApiClientTopComponent.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
+        assertThat(SendPath.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
                 redirect, 0, org.nmox.studio.apiclient.api.ApiClient.Stop.SCHEME, "javascript:alert(1)", null), none))
                 .as("X08").isEqualTo("301 — not followed. The server pointed to javascript:alert(1), which is not an"
                         + " http or https address.");

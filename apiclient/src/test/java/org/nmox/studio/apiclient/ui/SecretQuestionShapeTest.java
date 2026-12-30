@@ -247,7 +247,7 @@ class SecretQuestionShapeTest {
         assertThat(strip(window)).startsWith("302 — not followed. The server pointed to http://[")
                 .endsWith(", which cannot be read as an address.").doesNotContain("FAKE-KEY");
 
-        String shown = ApiClientTopComponent.redirectStopped(new ApiClient.Outcome(
+        String shown = SendPath.redirectStopped(new ApiClient.Outcome(
                 new ApiResponse(301, 1, 0, Map.of(), "", null, false), 0, ApiClient.Stop.UNREADABLE,
                 "http://a\tb" + "L".repeat(200_000), null),
                 SecretVariables.Resolved.plain(Map.of()).redaction(new Request()));

@@ -40,6 +40,8 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
 import org.nmox.studio.apiclient.ui.WorkspaceFile.Loaded;
 import org.nmox.studio.apiclient.ui.SecretEdits.Written;
+import org.nmox.studio.apiclient.ui.SendPath.Answer;
+import org.nmox.studio.apiclient.ui.SendPath.Landing;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
@@ -170,8 +172,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_session=Session",
     "ApiClientTopComponent_keep=Keep",
     "ApiClientTopComponent_keepTip=Keep a value from the answer, such as a login token, for later requests to use as {{name}}",
-    "# {0} - how many",
-    "ApiClientTopComponent_cookiesSent=Cookies sent: {0,number,0}.",
     "ApiClientTopComponent_historyFailed=failed",
     "ApiClientTopComponent_historyMillis=({0,number,0} ms)",
     "ApiClientTopComponent_historyTooltip=Double-click restores a send as a new request (auth token not carried — re-enter it)",
@@ -213,8 +213,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_couldNotSave=Could not save: {0}",
     "ApiClientTopComponent_cancelled=Cancelled",
     "ApiClientTopComponent_sending=Sending…",
-    "ApiClientTopComponent_unexpectedError=unexpected error",
-    "ApiClientTopComponent_sendFailed=Send failed — {0}",
     "ApiClientTopComponent_cancelledAfter=Cancelled  ·  {0,number,0}ms",
     "ApiClientTopComponent_noRouteVerdict=No route — {0}  ·  {1,number,0}ms",
     "ApiClientTopComponent_bodyBrokeVerdict=HTTP {0,number,0} arrived, then {1}  ·  {2,number,0}ms",
@@ -293,25 +291,12 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretLineBreak=Not sent — the value of {0} has a line break in it, and a request header cannot carry one. Set it again in Variables…, without the line break.",
     "ApiClientTopComponent_tokenLineBreak=Not sent — this request’s saved token or password has a line break in it, and a request header cannot carry one. Type it again on the Auth tab, without the line break.",
     "ApiClientTopComponent_tokenNotGivenNote=<html><small>This request has a saved token or password, and the keychain did not give it. Unlock the keychain, or allow the access, and press Send; or type it again.</small></html>",
-    "ApiClientTopComponent_tokenNotGiven=Not sent — this request has a saved token or password, and this machine’s keychain did not give it. Unlock the keychain, or allow the access, and press Send again; or type it again on the Auth tab.",
     // {0} is the workspace file's name
     "ApiClientTopComponent_fileTokenTitle=A token arrived in {0}",
     // {0} is a list of request names
     "ApiClientTopComponent_fileTokenNotUsed=The file carried a token for {0}. It was NOT used: a token is already saved for that request on this machine, and that one stays.",
     "ApiClientTopComponent_fileTokenAdopted=The file carried a token for {0}. It was moved to this machine’s keychain. It came from the file, not from you: check the Auth tab before you send.",
     "ApiClientTopComponent_fileTokenLeaving=The token is taken out of {0} by this window’s next save; if the file was ever committed with it, it stays in the file’s history.",
-    // {0} is the HTTP status, {1} the URL the server pointed to
-    "ApiClientTopComponent_redirectCredential={0} — not followed. The server pointed to another site, {1}, and this request carries a secret, a saved token or a credential in its URL. If that is where it belongs, send it there.",
-    // {2} is the header's name as this request sets it
-    "ApiClientTopComponent_redirectHeader={0} — not followed. This request sets the header {2}, and the server pointed to another site, {1}. If that is where it belongs, send it there.",
-    "ApiClientTopComponent_redirectBody={0} — not followed. The server pointed to another site, {1}, and asked for this request’s body to be sent there. If that is where it belongs, send it there.",
-    "ApiClientTopComponent_redirectCleartext={0} — not followed. The server pointed from https to plain http: {1}.",
-    // {2} is the limit, a number
-    "ApiClientTopComponent_redirectTooMany={0} — not followed. Redirects followed already: {2,number,0}, which is the limit. The server pointed on to {1}.",
-    "ApiClientTopComponent_redirectScheme={0} — not followed. The server pointed to {1}, which is not an http or https address.",
-    "ApiClientTopComponent_redirectUnreadable={0} — not followed. The server pointed to {1}, which cannot be read as an address.",
-    // {0} is how many redirects were followed before the response shown
-    "ApiClientTopComponent_redirectsFollowed=Redirects followed: {0,number,0}.",
     "ApiClientTopComponent_explainSecretTitle=Explain a response to a request that used a secret",
     // {0} is the sentence that lists what is sent
     "ApiClientTopComponent_explainSecretLead=Explain sends {0}.",
@@ -329,10 +314,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_variablesStale=These edits were not applied: the workspace was reloaded while the dialog was open. Open Variables… again.",
     "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
     "ApiClientTopComponent_plainCredentialsDetail=Click to open Variables… and tick Secret to move a value to this machine’s keychain: {0}.",
-    // {0} is the auth scheme's own name (Bearer, Basic)
-    "ApiClientTopComponent_tokenMissing=Not sent — this request uses {0} authentication and this machine’s keychain holds no token for it. Tokens stay in each person’s own keychain, never in the shared file: enter yours on the Auth tab.",
-    // {0} is the auth type's name as a newer version wrote it
-    "ApiClientTopComponent_authUnknown=Not sent — this request’s authentication ({0}) was set by a newer NMOX Studio, and this version cannot apply it.",
     "ApiClientTopComponent_cannotSave=API Studio can't save its workspace",
     "ApiClientTopComponent_notPersisted=Changes are not being persisted: {0}",
     "ApiClientTopComponent_offerCreateEnvironment=Click to create environment \"{0}\" with '{{'{1}'}}' set",
@@ -342,11 +323,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_unsavedEditsReload=You have unsaved edits; click to reload from disk and discard them",
     "ApiClientTopComponent_reloaded=Reloaded {0}",
     "ApiClientTopComponent_pickedUpChanges=Picked up changes made outside the studio",
-    "ApiClientTopComponent_notWrittenReloaded=Your last change was not written over it — the file was reloaded as it is now",
-    "# {0} is the authentication scheme, Bearer or Basic",
-    "ApiClientTopComponent_tokenEmpty=Not sent — this request’s {0} credential resolves to nothing: a variable it names is unset or empty in the active environment.",
-    "ApiClientTopComponent_basicNoColon=Not sent — this request’s Basic credential has no user:password colon once its variables resolve, so there is no header to send.",
-    "ApiClientTopComponent_authHeaderEmpty=Not sent — the Authorization header resolves to no credential: a variable it names is unset or empty in the active environment."
+    "ApiClientTopComponent_notWrittenReloaded=Your last change was not written over it — the file was reloaded as it is now"
 })
 public final class ApiClientTopComponent extends TopComponent {
 
@@ -363,11 +340,11 @@ public final class ApiClientTopComponent extends TopComponent {
      * real: {@code Task.cancel()} interrupts a running send and
      * {@code HttpClient.send} unblocks with InterruptedException.
      */
-    private static final RequestProcessor SEND_RP =
+    static final RequestProcessor SEND_RP =
             new RequestProcessor("API Studio Send", 4, true);
 
     /** EDT-confined: the in-flight send, so Cancel can reach it. */
-    private RequestProcessor.Task inFlight;
+    RequestProcessor.Task inFlight;
     /** EDT-confined: the collection being run, or null. */
     private org.nmox.studio.apiclient.api.CollectionRun run;
     /** EDT. The name of the request a run is sending, for a question it asks. */
@@ -375,7 +352,7 @@ public final class ApiClientTopComponent extends TopComponent {
     /** EDT. A single send is out, or its answer is still on its way to the window. */
     private boolean sending;
     /** EDT. What is on its way, or was last, is a sign-in in the browser. */
-    private boolean signsInNow;
+    boolean signsInNow;
     private final RunPanel runPanel = new RunPanel(OK_GREEN, FAIL_RED, this::showInTree);
     private final JTabbedPane responseTabs = new JTabbedPane();
     /**
@@ -383,7 +360,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * {@link #RP} — RP's throughput 2 could interleave two writes
      * (debt #16; the careful parts are documented on the lane class).
      */
-    private static final org.nmox.studio.core.util.SaveLane SAVES =
+    static final org.nmox.studio.core.util.SaveLane SAVES =
             new org.nmox.studio.core.util.SaveLane("API Studio workspace saves");
 
     private static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
@@ -421,7 +398,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * wedge the guard. The only lawful way to raise the flag
      * (source-gated by LoadingGuardShapeTest).
      */
-    private void withLoading(Runnable body) {
+    void withLoading(Runnable body) {
         loading = true;
         try {
             body.run();
@@ -483,7 +460,7 @@ public final class ApiClientTopComponent extends TopComponent {
     // A JPasswordField, not a plaintext JTextField (v1.97.0): the token
     // is a secret, so it neither echoes on screen nor is written to the
     // committable .nmoxapi.json — it lives in the OS keychain.
-    private final javax.swing.JPasswordField authField = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new javax.swing.JPasswordField());
+    final javax.swing.JPasswordField authField = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new javax.swing.JPasswordField());
     private final JTable testsTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     {
         tree.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_treeA11y());
@@ -1346,7 +1323,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 hydratedAuth.add(current);
                 noteHomes(List.of(current));
                 touch();
-                if (blank(current.authToken)) {
+                if (SendPath.blank(current.authToken)) {
                     refreshTokenNote(); // cleared: an older release's token would be used again, and the line says so
                 } else {
                     showTokenNote(TokenNote.NONE); // a token typed here is the one that will be used
@@ -1587,7 +1564,7 @@ public final class ApiClientTopComponent extends TopComponent {
         File from = boundDir();
         sending = true;
         Request live = current;
-        dispatch(live, workspace.active(), new Landing() {
+        sendPath.send(live, workspace.active(), new Landing() {
             /** False when the window shows another project by now: its strip and its history are not this send's. */
             private boolean stillHere(String name) {
                 sending = false;
@@ -1647,29 +1624,9 @@ public final class ApiClientTopComponent extends TopComponent {
         });
     }
 
-    /** What one send came back with, made ready for the window off the EDT. */
-    private record Answer(Request sent, ApiResponse response, List<TestRunner.Result> results, String display,
-            String followed, org.nmox.studio.apiclient.api.SecretRedaction.Disclosable disclosable, String notFollowed) {
-    }
-
-    /** Where a send's end is told: one of these, once, on the EDT, unless it was cancelled before it began. */
-    private interface Landing {
-
-        /** Nothing was sent. @param byThePerson they were asked, and said no */
-        void refused(String why, boolean byThePerson);
-
-        void answered(Answer answer);
-
-        /** Not sent yet, and why: somebody is signing in in the browser. */
-        void waiting(String what);
-
-        /** The send itself failed, in a way it does not know. */
-        void broke(Request sent, String message);
-    }
-
     /**
      * EDT. Sends every request of a collection, one after the other, each
-     * through {@link #dispatch}: whatever would stop or ask about a single
+     * through {@link SendPath#dispatch}: whatever would stop or ask about a single
      * send does so here too.
      */
     void runCollection(Collection collection) {
@@ -1707,7 +1664,7 @@ public final class ApiClientTopComponent extends TopComponent {
         verdict(Bundle.ApiClientTopComponent_runAt(mine.rows().size() + 1, mine.total(), live.name), Color.GRAY);
         asking = live.name;
         File from = boundDir();
-        dispatch(live, mine.environment(), new Landing() {
+        sendPath.send(live, mine.environment(), new Landing() {
             @Override
             public void refused(String why, boolean byThePerson) {
                 goOn(() -> {
@@ -1826,372 +1783,6 @@ public final class ApiClientTopComponent extends TopComponent {
         }
     }
 
-    /**
-     * EDT. Sends one request, filled in from this environment, and tells
-     * the landing how it ended. Every send there is goes through here.
-     */
-    private void dispatch(Request live, Environment environment, Landing landing) {
-        // The model is EDT-confined, so the worker gets a COPY of the plain
-        // variables and the secrets' names. The secrets' values are read
-        // there, from the keychain, for this one send (SecretVariables):
-        // they never enter the model, which is why the file, the history
-        // and the copies cannot hold them.
-        String environmentId = environment == null ? "" : environment.id;
-        KeptValues kept = session.kept();
-        // the values as they are now, and who would give the ones that are not there yet
-        Map<String, KeptValues.One> have = kept.of(environmentId);
-        Map<String, String> keepers = KeptValues.keepers(workspace, live);
-        org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot =
-                org.nmox.studio.apiclient.api.SecretVariables.Snapshot.of(boundDir(), environment)
-                        .keeping(have.keySet());
-        // ONE copy of the request, taken here on the EDT. The worker asks
-        // about, resolves and dials this copy and nothing else: it used to
-        // hold the model's own object, which the EDT goes on editing, so
-        // the URL asked about and the URL dialled were two reads of it.
-        // A sign-in is written out here as the form it is, so every question
-        // and rule below reads what will go out.
-        Request request = org.nmox.studio.apiclient.api.OAuth.asSent(Request.snapshot(live));
-        java.util.Set<org.nmox.studio.apiclient.api.OAuth.Ask> agreedSignIns = session.signIns();
-        signsInNow = org.nmox.studio.apiclient.api.OAuth.opensBrowser(request);
-        // the file's request ids: what says whether this folder still holds
-        // the project this machine knew here (SecretLedger.takenOver)
-        java.util.List<String> fileIds = WorkspaceFile.requestIds(workspace);
-        // A token typed a moment ago is stored BEFORE the question, not by
-        // the debounce after it: what the ledger remembers is about the
-        // value in the keychain, and the question must be about this one.
-        // One that a save already put on the lane is waited for as well.
-        TokenPush push = workspaceReadOnly ? null : tokenPush(live);
-        java.util.concurrent.CompletableFuture<Boolean> inItsSlot = new java.util.concurrent.CompletableFuture<>();
-        if (blank(request.authToken) && push == null) {
-            inItsSlot.complete(true);
-        } else {
-            SAVES.save(() -> {
-                try {
-                    if (push != null) {
-                        push(snapshot.workspaceDir(), push);
-                    }
-                } finally {
-                    // false: a workspace that is read-only here, a keychain that did not keep it, a ledger
-                    // that cannot be written. Then it is not the token the ledger knows this request by
-                    inItsSlot.complete(blank(request.authToken)
-                            || request.authToken.equals(keptTokens.get(live)));
-                }
-            });
-        }
-        String home = blank(live.authToken) ? null : homeOf(live);
-        // this project's, to the end of this send, wherever the window goes meanwhile
-        org.nmox.studio.apiclient.api.CookieJar jar = session.jar();
-        inFlight = SEND_RP.post(() -> {
-            boolean delivered = false;
-            boolean[] saidNo = new boolean[1];
-            SecretHosts.Asker door = ask -> {
-                SecretHosts.Answer answer = askHost(ask);
-                saidNo[0] = answer == SecretHosts.Answer.DONT;
-                return answer;
-            };
-            String failure = Bundle.ApiClientTopComponent_unexpectedError();
-            org.nmox.studio.apiclient.api.SecretVariables.Resolved resolved =
-                    org.nmox.studio.apiclient.api.SecretVariables.Resolved.plain(snapshot.plain());
-            org.nmox.studio.apiclient.api.SecretRedaction redaction = resolved.redaction(request);
-            try {
-                File dir = snapshot.workspaceDir();
-                // Every refusal that needs no secret's value comes first, so
-                // nothing is read from the keychain for a send that is going
-                // to be refused anyway. First of all: a URL that is not http
-                // or https, which no question should offer to send to.
-                String refused = new SecretHosts(snapshot, request,
-                        org.nmox.studio.apiclient.api.SecretVariables.named(request, snapshot.secrets()))
-                        .schemeRefusal();
-                if (refused == null && request.foreignAuthType != null) {
-                    refused = credentialRefusal(request);
-                }
-                org.nmox.studio.apiclient.api.FormFiles.Found files =
-                        org.nmox.studio.apiclient.api.FormFiles.find(request, dir);
-                if (refused == null) {
-                    refused = files.refusal();
-                }
-                boolean needsToken = request.authType == AuthType.BEARER || request.authType == AuthType.BASIC;
-                boolean slotHasIt = false;
-                if (refused == null && needsToken) {
-                    try {
-                        slotHasIt = inItsSlot.get();
-                    } catch (InterruptedException cancelled) {
-                        // Cancel, while the keychain was being asked: nothing was dialled, and nothing is now
-                        Thread.currentThread().interrupt();
-                        refused = Bundle.ApiClientTopComponent_cancelled();
-                    } catch (java.util.concurrent.ExecutionException broken) {
-                        slotHasIt = false; // asked about as a token that is in no slot
-                    }
-                }
-                boolean looked = hydratedAuth.contains(live);
-                if (refused == null && needsToken && blank(request.authToken)) {
-                    // this workspace folder's own slot for the request: the
-                    // read that showing the request makes, made here for one
-                    // that was sent before it was shown. Its text is known
-                    // BEFORE the question, so a {{variable}} it names is
-                    // asked about like any other.
-                    request.authToken = hydrateAuthNow(live, dir);
-                    if (looked && blank(request.authToken) && notGiven(live, dir)) {
-                        // the keychain was asked before and gave nothing,
-                        // though this folder has one: the person was told
-                        // to unlock it and press Send, so it is asked again,
-                        // once per press
-                        hydratedAuth.remove(live);
-                        request.authToken = hydrateAuthNow(live, dir);
-                    }
-                    SwingUtilities.invokeLater(() -> {
-                        if (current == live) {
-                            if (!String.valueOf(live.authToken).contentEquals(
-                                    java.nio.CharBuffer.wrap(authField.getPassword()))) {
-                                withLoading(() -> authField.setText(live.authToken));
-                            }
-                            refreshTokenNote();
-                        }
-                    });
-                }
-                boolean held = needsToken && !blank(request.authToken);
-                // the Auth tab's credential is a secret too (SecretHosts)
-                SecretHosts.Saved saved = !held ? SecretHosts.Saved.NONE
-                        : SecretHosts.onlyReferences(request.authToken) ? SecretHosts.Saved.NONE
-                        : slotHasIt ? SecretHosts.Saved.HERE : SecretHosts.Saved.TYPED;
-                if (refused == null && needsToken && !held) {
-                    // Nothing typed and nothing in this workspace's slot. Is
-                    // there one an older release kept under the bare id? A
-                    // yes or a no, not the token. No means nothing is saved
-                    // anywhere, and that is said before any question: a
-                    // review was asked to approve a host for a token that
-                    // did not exist.
-                    if (olderTokenWaits(dir, request.id)) {
-                        saved = SecretHosts.Saved.OLDER;
-                    } else {
-                        refused = notGiven(live, dir) ? Bundle.ApiClientTopComponent_tokenNotGiven()
-                                : credentialRefusal(request);
-                    }
-                }
-                java.util.List<String> named =
-                        org.nmox.studio.apiclient.api.SecretVariables.named(request, snapshot.secrets());
-                Map<String, KeptValues.One> used = KeptValues.used(have, request, snapshot.secrets());
-                if (refused == null) {
-                    java.util.Set<String> known = new java.util.HashSet<>(snapshot.plain().keySet());
-                    known.addAll(snapshot.secrets());
-                    known.addAll(have.keySet());
-                    refused = KeptValues.notYet(request, keepers, known);
-                }
-                org.nmox.studio.apiclient.api.OAuth.Checked signIn = refused != null ? null : signInCheck(snapshot, request);
-                if (signIn != null) {
-                    refused = signIn.refusal();
-                }
-                if (refused == null) {
-                    refused = keptMisplaced(snapshot, request, used);
-                }
-                if (refused == null && held && named.isEmpty()) {
-                    refused = credentialRefusal(request, resolved.with(used).vars());
-                }
-                boolean takenOver = refused == null && (!named.isEmpty() || saved != SecretHosts.Saved.NONE)
-                        && org.nmox.studio.apiclient.api.SecretLedger.takenOver(dir, fileIds);
-                SecretHosts hosts = new SecretHosts(snapshot, request, named, saved, home, takenOver);
-                if (refused == null && !named.isEmpty()) {
-                    // a value typed or imported a moment ago is still on its
-                    // way to the keychain on its lane: wait for it
-                    SecretEdits.awaitKeychain();
-                }
-                if (refused == null) {
-                    // where would they go, and in what? Asked before the
-                    // keychain is read and before anything is dialled
-                    refused = hosts.refusalBeforeKeychain(door);
-                }
-                boolean yes = hosts.answeredYes();
-                if (refused == null && saved == SecretHosts.Saved.OLDER) {
-                    // after a yes, and only then: what an older release kept
-                    // under the bare id, copied to this workspace's slot
-                    request.authToken = adoptOlderToken(live, dir);
-                    if (!org.nmox.studio.apiclient.api.Variables.referenced(request.authToken).isEmpty()) {
-                        // it names variables ("{{token}}" was a thing to type
-                        // then as now), and they were not in the question
-                        // above because the text was not known. They go
-                        // through the same door before one is read.
-                        named = org.nmox.studio.apiclient.api.SecretVariables.named(request, snapshot.secrets());
-                        hosts = new SecretHosts(snapshot, request, named,
-                                SecretHosts.onlyReferences(request.authToken) ? SecretHosts.Saved.NONE
-                                        : SecretHosts.Saved.HERE, null, takenOver);
-                        if (!named.isEmpty()) {
-                            SecretEdits.awaitKeychain();
-                        }
-                        refused = hosts.refusalBeforeKeychain(door);
-                        yes |= hosts.answeredYes();
-                    }
-                }
-                if (yes && takenOver) {
-                    // the person read "another project may have taken this
-                    // folder over" and sent: this file is the folder's now
-                    org.nmox.studio.apiclient.api.SecretLedger.knownIds(dir, fileIds);
-                }
-                if (refused == null && !named.isEmpty()) {
-                    resolved = org.nmox.studio.apiclient.api.SecretVariables.resolve(snapshot, request);
-                    redaction = resolved.redaction(request);
-                    refused = secretRefusal(resolved);
-                    if (refused == null) {
-                        refused = hosts.refusalAfterKeychain(resolved.with(KeptValues.used(have, request, snapshot.secrets())));
-                    }
-                }
-                if (refused == null) {
-                    // an older token can have brought a name with it (above)
-                    used = KeptValues.used(have, request, snapshot.secrets());
-                    refused = keptMisplaced(snapshot, request, used);
-                }
-                if (refused == null) {
-                    refused = keptRefusal(kept, used, snapshot, request, saidNo);
-                    resolved = resolved.with(used);
-                    redaction = resolved.redaction(request); // the token too, now that it is known
-                }
-                if (refused == null && !used.isEmpty() && !java.util.Objects.equals(
-                        SecretHosts.originNow(snapshot, request), org.nmox.studio.apiclient.api.SecretLedger.originOf(
-                                ApiClient.resolvedUrl(request, resolved.vars())))) {
-                    refused = KeptValues.movesHost(used.keySet());
-                }
-                if (refused == null) {
-                    refused = hosts.lineBreakRefusal(resolved);
-                }
-                Map<String, String> vars = resolved.vars();
-                if (refused == null) {
-                    refused = credentialRefusal(request, vars);
-                }
-                if (refused == null && !files.files().isEmpty()) {
-                    // last of all: everything else that could stop this send has been settled
-                    refused = fileRefusal(files.files(), snapshot, request, saidNo);
-                }
-                if (refused == null && signIn != null && signIn.ask() != null) {
-                    // nothing can stop this send now but the person
-                    refused = signInRefusal(signIn.ask(), agreedSignIns, saidNo);
-                    if (refused == null) {
-                        SwingUtilities.invokeLater(() -> landing.waiting(org.nmox.studio.apiclient.api.OAuth.waiting()));
-                        org.nmox.studio.apiclient.api.OAuth.Brought brought =
-                                org.nmox.studio.apiclient.api.OAuth.signIn(signIn.ask(), systemBrowser);
-                        refused = brought == null ? Bundle.ApiClientTopComponent_cancelled() : brought.refusal();
-                        if (refused == null) {
-                            Map<String, KeptValues.One> all = new java.util.LinkedHashMap<>(used);
-                            all.putAll(brought.values());
-                            resolved = resolved.with(all);
-                            redaction = resolved.redaction(request);
-                        }
-                    }
-                }
-                String refusal = refused;
-                if (refusal != null) {
-                    // 3.4: a teammate's clone has none of this person's
-                    // tokens; sending anyway went out with no Authorization
-                    // header and read as the API's fault. Refused, in words,
-                    // and nothing is recorded — nothing was sent.
-                    delivered = true;
-                    SwingUtilities.invokeLater(() -> landing.refused(refusal, saidNo[0]));
-                    return;
-                }
-                // the resolved-aware send: it refuses a missing secret itself
-                // (the floor under the words above) and takes any secret's
-                // value back out of a failure message before it is shown
-                ApiClient.Outcome outcome = sender.apply(request, resolved, jar);
-                redaction = resolved.redaction(request, outcome.cookies());
-                ApiResponse response = outcome.response();
-                List<TestRunner.Result> results = new java.util.ArrayList<>(TestRunner.run(request, response));
-                results.addAll(kept.take(request, response, outcome.origin(), environmentId, snapshot.secrets()));
-                // a login's own answer has the token in it: Explain holds it back like any other
-                // and so are the ones beside it that no Keep row names, a refresh token for one
-                Map<String, String> given = new java.util.LinkedHashMap<>(response.status() >= 400 ? Map.of()
-                        : KeptValues.credentials(kept.of(environmentId), request));
-                if (request.sendsSignIn() || !given.isEmpty()) {
-                    org.nmox.studio.apiclient.api.OAuth.credentials(response.body()).forEach(given::putIfAbsent);
-                }
-                redaction = resolved.redaction(request, outcome.cookies(), given);
-                // the pretty re-parse belongs HERE: on the EDT it froze
-                // the paint thread for megabyte bodies (ledger 52a)
-                String display = response.reached()
-                        ? WorkspaceIO.prettyForDisplay(response.body()) : null;
-                // what Explain may send on: here, where the values are known
-                org.nmox.studio.apiclient.api.SecretRedaction.Disclosable disclosable =
-                        redaction.disclosable(response);
-                // a redirect that was not followed: say why, and where it
-                // pointed. A server wrote that URL and may have put the
-                // request's own secret in it, so it is redacted first.
-                String notFollowed = redirectStopped(outcome, redaction);
-                java.util.List<String> besides = new java.util.ArrayList<>();
-                if (outcome.hops() > 0) {
-                    besides.add(Bundle.ApiClientTopComponent_redirectsFollowed(outcome.hops()));
-                }
-                if (!outcome.cookies().values().isEmpty()) {
-                    besides.add(Bundle.ApiClientTopComponent_cookiesSent(outcome.cookies().values().size()));
-                }
-                String followed = besides.isEmpty() ? null : besides(besides,
-                        !java.awt.ComponentOrientation.getOrientation(java.util.Locale.getDefault()).isLeftToRight());
-                delivered = true;
-                SwingUtilities.invokeLater(() -> {
-                    session.refresh();
-                    landing.answered(new Answer(request, response, results,
-                            display, followed, disclosable, notFollowed));
-                });
-            } catch (RuntimeException ex) {
-                // neither the strip nor the log may carry a secret's value
-                // that an exception happened to quote
-                failure = redaction.text(String.valueOf(ex.getMessage()));
-                java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName())
-                        .log(java.util.logging.Level.WARNING, "API send worker failed", redaction.throwable(ex));
-            } finally {
-                if (!delivered) {
-                    // a throwing worker must never leave Send dead and the
-                    // status stuck on "Sending…" until restart
-                    String message = Bundle.ApiClientTopComponent_sendFailed(failure);
-                    SwingUtilities.invokeLater(() -> landing.broke(request, message));
-                }
-            }
-        });
-    }
-
-    /**
-     * The strip's notes in a row. In a right-to-left language each is
-     * isolated: two Hebrew sentences with a dot between them are one run to
-     * the bidi algorithm, and the first one's number came out at its far end.
-     */
-    static String besides(java.util.List<String> notes, boolean rightToLeft) {
-        return notes.stream().map(n -> rightToLeft ? "\u2068" + n + "\u2069" : n)
-                .collect(java.util.stream.Collectors.joining("  ·  "));
-    }
-
-    private static boolean blank(String text) {
-        return text == null || text.isBlank();
-    }
-
-    /** What a server wrote, for one line: no control characters, and an end. Redacted BEFORE it is cut. */
-    private static String shortened(String text) {
-        String line = text.replaceAll("\\p{Cntrl}+", " ");
-        String cut = org.nmox.studio.apiclient.api.ResponseDisclosure.cap(line, 300);
-        return cut.length() < line.length() ? cut + "…" : cut;
-    }
-
-    /**
-     * The strip's words for a redirect that was not followed, or null. The
-     * rule is {@code ApiClient.exchange}'s, one for every request; this
-     * says which part of it stopped this one.
-     */
-    static String redirectStopped(ApiClient.Outcome outcome,
-            org.nmox.studio.apiclient.api.SecretRedaction redaction) {
-        if (outcome.stop() == ApiClient.Stop.NONE || outcome.pointedTo() == null) {
-            return null;
-        }
-        int status = outcome.response().status();
-        String to = shortened(redaction.text(outcome.pointedTo()));
-        return switch (outcome.stop()) {
-            case CREDENTIAL -> Bundle.ApiClientTopComponent_redirectCredential(status, to);
-            // the header's name is the request's own text; a variable in it was filled in, so it is searched too
-            case HEADER -> Bundle.ApiClientTopComponent_redirectHeader(status, to,
-                    redaction.text(String.valueOf(outcome.header())));
-            case BODY -> Bundle.ApiClientTopComponent_redirectBody(status, to);
-            case CLEARTEXT -> Bundle.ApiClientTopComponent_redirectCleartext(status, to);
-            case TOO_MANY -> Bundle.ApiClientTopComponent_redirectTooMany(status, to, ApiClient.MAX_HOPS);
-            case SCHEME -> Bundle.ApiClientTopComponent_redirectScheme(status, to);
-            case UNREADABLE -> Bundle.ApiClientTopComponent_redirectUnreadable(status, to);
-            case NONE -> null;
-        };
-    }
-
     /** EDT: puts the host question; a field so a headless test can answer it. */
     volatile java.util.function.Function<SecretHosts.Ask, SecretHosts.Answer> hostQuestion =
             this::showHostQuestion;
@@ -2210,59 +1801,10 @@ public final class ApiClientTopComponent extends TopComponent {
                 + "\n\n" + text;
     }
 
-    /**
-     * Send worker: the question goes to the EDT and the worker waits for
-     * the answer, with nothing dialled and no keychain lane held. A wait
-     * that is cancelled (the Send button reads Cancel meanwhile) or breaks
-     * is a no.
-     */
-    private SecretHosts.Answer askHost(SecretHosts.Ask ask) {
-        return askAndWait(() -> hostQuestion.apply(ask));
-    }
-
-    private static SecretHosts.Answer askAndWait(java.util.function.Supplier<SecretHosts.Answer> question) {
-        SecretHosts.Answer[] answer = {SecretHosts.Answer.DONT};
-        try {
-            SwingUtilities.invokeAndWait(() -> answer[0] = question.get());
-        } catch (InterruptedException cancelled) {
-            Thread.currentThread().interrupt();
-            return SecretHosts.Answer.DONT;
-        } catch (java.lang.reflect.InvocationTargetException broken) {
-            return SecretHosts.Answer.DONT;
-        }
-        return answer[0];
-    }
-
     /** EDT: puts the question about a form's files; a field so a headless test can answer it. */
     volatile java.util.function.Function<org.nmox.studio.apiclient.api.FormFiles.Ask, SecretHosts.Answer> fileQuestion =
             ask -> QuestionPane.showQuestion(org.nmox.studio.apiclient.api.FormFiles.title(ask),
                     ofTheRun(org.nmox.studio.apiclient.api.FormFiles.question(ask)));
-
-    /**
-     * Send worker. Why the form's files stay here, or null when they go: each
-     * has been agreed to for this address, now or before, and only then is
-     * a row given its file ({@code FormFiles.attach}).
-     */
-    private String fileRefusal(List<org.nmox.studio.apiclient.api.FormFiles.One> files,
-            org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot, Request request, boolean[] saidNo) {
-        File dir = snapshot.workspaceDir();
-        String origin = SecretHosts.originNow(snapshot, request);
-        if (origin == null) {
-            return org.nmox.studio.apiclient.api.FormFiles.noOrigin();
-        }
-        var ask = new org.nmox.studio.apiclient.api.FormFiles.Ask(origin,
-                org.nmox.studio.apiclient.api.FormFiles.unasked(dir, files, origin));
-        if (!ask.files().isEmpty()) {
-            SecretHosts.Answer answer = askAndWait(() -> fileQuestion.apply(ask));
-            if (answer != SecretHosts.Answer.SEND) {
-                saidNo[0] = answer == SecretHosts.Answer.DONT;
-                return saidNo[0] ? org.nmox.studio.apiclient.api.FormFiles.declined(ask)
-                        : org.nmox.studio.apiclient.api.FormFiles.nobody(ask);
-            }
-            org.nmox.studio.apiclient.api.FormFiles.allow(dir, ask.files(), origin);
-        }
-        return org.nmox.studio.apiclient.api.FormFiles.attach(request, dir, files);
-    }
 
     /** EDT: puts the question about values kept from another server's answer; a field so a headless test can answer it. */
     volatile java.util.function.Function<KeptValues.Ask, SecretHosts.Answer> keptQuestion =
@@ -2274,98 +1816,38 @@ public final class ApiClientTopComponent extends TopComponent {
                     ofTheRun(org.nmox.studio.apiclient.api.OAuth.question(ask)), org.nmox.studio.apiclient.api.OAuth.open());
 
     /** Send worker: opens an address in the person's own browser, false when there is none; a field for a test's. */
-    volatile java.util.function.Predicate<String> systemBrowser = ApiClientTopComponent::browse;
+    volatile java.util.function.Predicate<String> systemBrowser = SendPath::browse;
 
-    private static boolean browse(String url) {
-        try {
-            if (java.awt.Desktop.isDesktopSupported()
-                    && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
-                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
-                return true;
-            }
-        } catch (java.io.IOException | RuntimeException none) {
-            java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName()).log(
-                    java.util.logging.Level.INFO, "no browser opened: {0}", none.getClass().getName());
+    /** What a send asks a person, put by this window: each field is read when the question is asked. */
+    private final Questions questions = new Questions() {
+        @Override
+        public SecretHosts.Answer host(SecretHosts.Ask ask) {
+            return hostQuestion.apply(ask);
         }
-        return false;
-    }
 
-    /** Send worker. What stands in the way of a sign-in before anybody is asked, or null for a request that is not one. */
-    private static org.nmox.studio.apiclient.api.OAuth.Checked signInCheck(
-            org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot, Request request) {
-        java.util.Set<String> known = new java.util.HashSet<>(snapshot.plain().keySet());
-        known.addAll(snapshot.secrets());
-        known.addAll(snapshot.kept());
-        return org.nmox.studio.apiclient.api.OAuth.check(request, snapshot.plain(), known,
-                ApiClient.resolvedUrl(request, SecretHosts.standIns(snapshot)));
-    }
+        @Override
+        public SecretHosts.Answer files(org.nmox.studio.apiclient.api.FormFiles.Ask ask) {
+            return fileQuestion.apply(ask);
+        }
 
-    /** Send worker. Why no browser is opened, or null: this very sign-in was agreed to, now or since the project was opened. */
-    private String signInRefusal(org.nmox.studio.apiclient.api.OAuth.Ask ask,
-            java.util.Set<org.nmox.studio.apiclient.api.OAuth.Ask> agreed, boolean[] saidNo) {
-        if (agreed.contains(ask)) {
-            return null;
+        @Override
+        public SecretHosts.Answer kept(KeptValues.Ask ask) {
+            return keptQuestion.apply(ask);
         }
-        SecretHosts.Answer answer = askAndWait(() -> signInQuestion.apply(ask));
-        if (answer != SecretHosts.Answer.SEND) {
-            saidNo[0] = answer == SecretHosts.Answer.DONT;
-            return saidNo[0] ? org.nmox.studio.apiclient.api.OAuth.declined(ask) : org.nmox.studio.apiclient.api.OAuth.nobody();
-        }
-        agreed.add(ask);
-        return null;
-    }
 
-    /** Why a value kept from an answer may not stand where the request has it, or null. */
-    private static String keptMisplaced(org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot,
-            Request request, Map<String, KeptValues.One> used) {
-        List<String> inAddress = SecretHosts.inAddress(snapshot, request, used.keySet());
-        if (!inAddress.isEmpty()) {
-            return KeptValues.inAddress(inAddress);
+        @Override
+        public SecretHosts.Answer signIn(org.nmox.studio.apiclient.api.OAuth.Ask ask) {
+            return signInQuestion.apply(ask);
         }
-        List<String> inName = org.nmox.studio.apiclient.api.SecretVariables.inHeaderNames(request, used.keySet());
-        if (!inName.isEmpty()) {
-            return KeptValues.inHeaderName(inName);
-        }
-        // the values themselves, every secret still a stand-in: does the URL go where it is written to go?
-        String written = SecretHosts.originNow(snapshot, request);
-        if (written == null) {
-            return null; // said by what comes next
-        }
-        for (Map.Entry<String, KeptValues.One> e : used.entrySet()) {
-            Map<String, String> vars = SecretHosts.standIns(snapshot);
-            vars.put(e.getKey(), e.getValue().value());
-            String url = ApiClient.resolvedUrl(request, vars);
-            if (!SecretHosts.readable(url)) {
-                return KeptValues.notUrl(List.of(e.getKey()));
-            }
-            if (!written.equals(org.nmox.studio.apiclient.api.SecretLedger.originOf(url))) {
-                return KeptValues.movesHost(java.util.Set.of(e.getKey()));
-            }
-        }
-        return null;
-    }
 
-    /** Send worker. Why the values kept from answers stay here, or null when they go. */
-    private String keptRefusal(KeptValues kept, Map<String, KeptValues.One> used,
-            org.nmox.studio.apiclient.api.SecretVariables.Snapshot snapshot, Request request, boolean[] saidNo) {
-        if (used.isEmpty()) {
-            return null;
+        @Override
+        public boolean openBrowser(String url) {
+            return systemBrowser.test(url);
         }
-        String origin = SecretHosts.originNow(snapshot, request);
-        if (origin == null) {
-            return KeptValues.noOrigin();
-        }
-        KeptValues.Ask ask = kept.unasked(used, snapshot.environmentId(), origin);
-        if (!ask.from().isEmpty()) {
-            SecretHosts.Answer answer = askAndWait(() -> keptQuestion.apply(ask));
-            if (answer != SecretHosts.Answer.SEND) {
-                saidNo[0] = answer == SecretHosts.Answer.DONT;
-                return saidNo[0] ? KeptValues.declined(ask) : KeptValues.nobody(ask);
-            }
-            kept.allow(ask, snapshot.environmentId());
-        }
-        return null;
-    }
+    };
+
+    /** The one way a request leaves. */
+    private final SendPath sendPath = new SendPath(this, questions);
 
     private String environmentName(String id) {
         return workspace.environments.stream().filter(e -> e.id.equals(id)).map(e -> e.name).findFirst().orElse(null);
@@ -2379,41 +1861,6 @@ public final class ApiClientTopComponent extends TopComponent {
     private SecretHosts.Answer showHostQuestion(SecretHosts.Ask ask) {
         return java.awt.GraphicsEnvironment.isHeadless() ? SecretHosts.Answer.NOBODY
                 : QuestionPane.showQuestion(Bundle.ApiClientTopComponent_secretHostTitle(ask.host()), questionText(ask));
-    }
-
-    /**
-     * Why a send is refused for its secret variables, or null when it is
-     * not: the request names a secret that has no value on this machine (a
-     * teammate's clone, a second checkout, a value never set). It used to
-     * be impossible to say, because a variable was always in the file; now
-     * the alternative to refusing would be sending {@code {{api_key}}}
-     * itself, or nothing, to a server.
-     */
-    static String secretRefusal(org.nmox.studio.apiclient.api.SecretVariables.Resolved resolved) {
-        return resolved.missing().isEmpty() ? null : Bundle.ApiClientTopComponent_secretMissing(
-                org.nmox.studio.apiclient.api.SecretVariables.braced(resolved.missing()));
-    }
-
-    /**
-     * Why a request may not be sent as it stands, or null when it may
-     * (3.4). Pure over the request after its token was looked up, so the
-     * words are tested without a window.
-     */
-    static String credentialRefusal(Request request) {
-        return credentialRefusal(request, Map.of());
-    }
-
-    /** The same, with the active environment's variables resolved (3.4). */
-    static String credentialRefusal(Request request, Map<String, String> vars) {
-        String scheme = request.authType == AuthType.BASIC ? "Basic" : "Bearer";
-        return switch (ApiClient.credential(request, vars)) {
-            case PRESENT -> null;
-            case MISSING -> Bundle.ApiClientTopComponent_tokenMissing(scheme);
-            case EMPTY -> Bundle.ApiClientTopComponent_tokenEmpty(scheme);
-            case NO_COLON -> Bundle.ApiClientTopComponent_basicNoColon();
-            case HEADER_EMPTY -> Bundle.ApiClientTopComponent_authHeaderEmpty();
-            case UNKNOWN_TYPE -> Bundle.ApiClientTopComponent_authUnknown(request.foreignAuthType);
-        };
     }
 
     /**
@@ -2566,7 +2013,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * keychain when the workspace is reloaded must not mark the reloaded
      * request, which has the same id and has not been looked up.
      */
-    private final java.util.Set<Request> hydratedAuth
+    final java.util.Set<Request> hydratedAuth
             = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /**
      * The token this folder's own keychain slot holds for a request, or is
@@ -2581,7 +2028,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * token is pushed only over one that is in this map, which means it was
      * on this screen, and only a person can have taken it off.
      */
-    private final Map<Request, String> keptTokens = new java.util.concurrent.ConcurrentHashMap<>();
+    final Map<Request, String> keptTokens = new java.util.concurrent.ConcurrentHashMap<>();
     /** EDT-confined: for each token typed or brought in this session, where its request went at that moment. */
     private final Map<Request, Home> homes = new java.util.HashMap<>();
 
@@ -2598,7 +2045,7 @@ public final class ApiClientTopComponent extends TopComponent {
     /** EDT. The person typed these requests' tokens just now, or they arrived in an import. */
     void noteHomes(java.util.List<Request> requests) {
         for (Request r : requests) {
-            if (!blank(r.authToken)) {
+            if (!SendPath.blank(r.authToken)) {
                 homes.put(r, new Home(r.authToken, originNow(r)));
             }
         }
@@ -2610,13 +2057,13 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** EDT. The home of the token the request holds: noted as it was typed, else where the request goes now. */
-    private String homeOf(Request r) {
+    String homeOf(Request r) {
         Home noted = homes.get(r);
         return noted != null && noted.token().equals(r.authToken) ? noted.origin() : originNow(r);
     }
 
     /** One change to a request's keychain slot. @param token {@code ""}: the person emptied the field */
-    private record TokenPush(Request request, String id, String token, String home) {
+    record TokenPush(Request request, String id, String token, String home) {
 
         /** Never the token. */
         @Override
@@ -2643,8 +2090,13 @@ public final class ApiClientTopComponent extends TopComponent {
         return new TokenPush(r, r.id, now, homeOf(r));
     }
 
+    /** EDT. {@link #tokenPush}, for a send. */
+    TokenPush pushOf(Request r) {
+        return tokenPush(r);
+    }
+
     /** Save lane. */
-    private void push(File dir, TokenPush push) {
+    void push(File dir, TokenPush push) {
         if (push.token().isEmpty()) {
             org.nmox.studio.apiclient.api.SavedTokens.clear(dir, List.of(push.id()));
             return;
@@ -2671,7 +2123,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * prompt was denied. Not when the person emptied the field: that is on
      * its way to the ledger.
      */
-    private boolean notGiven(Request r, File dir) {
+    boolean notGiven(Request r, File dir) {
         return !keptTokens.containsKey(r) && !emptied.contains(r)
                 && org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, r.id).saved();
     }
@@ -2726,7 +2178,7 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         synchronized (hydrating) {
             if (!hydratedAuth.contains(r)) {
-                if (blank(r.authToken)) {
+                if (SendPath.blank(r.authToken)) {
                     String tok = org.nmox.studio.apiclient.api.ApiSecrets.readToken(dir, r.id);
                     // typed, or cleared, while the keychain was being asked: that is the truth
                     if (!tok.isEmpty() && !hydratedAuth.contains(r)) {
@@ -2740,6 +2192,11 @@ public final class ApiClientTopComponent extends TopComponent {
         return r.authToken == null ? "" : r.authToken;
     }
 
+    /** Off the EDT. {@link #hydrateAuthNow}, for a send. */
+    String tokenFor(Request r, File dir) {
+        return hydrateAuthNow(r, dir);
+    }
+
     /**
      * Send worker, after a yes to the host question and never before: the
      * token an older release kept for this request under its bare id is
@@ -2751,7 +2208,7 @@ public final class ApiClientTopComponent extends TopComponent {
      *
      * @return the token, or {@code ""} when there was none
      */
-    private String adoptOlderToken(Request live, File dir) {
+    String adoptOlderToken(Request live, File dir) {
         String old = org.nmox.studio.apiclient.api.ApiSecrets.adoptLegacyToken(dir, live.id);
         if (old.isEmpty()) {
             return "";
@@ -2790,7 +2247,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * workspace has neither adopted it nor had a token of its own for the
      * request since.
      */
-    private static boolean olderTokenWaits(File dir, String requestId) {
+    static boolean olderTokenWaits(File dir, String requestId) {
         return !org.nmox.studio.apiclient.api.SecretLedger.tokens(dir, requestId).olderSettled()
                 && org.nmox.studio.apiclient.api.ApiSecrets.holdsOlderToken(requestId);
     }
@@ -2807,9 +2264,9 @@ public final class ApiClientTopComponent extends TopComponent {
      * a token this folder has. The line under the field says which. Whether
      * one is there is asked off the EDT, as a yes or a no.
      */
-    private void refreshTokenNote() {
+    void refreshTokenNote() {
         Request r = current;
-        if (r == null || !usesToken(r) || !blank(r.authToken)) {
+        if (r == null || !usesToken(r) || !SendPath.blank(r.authToken)) {
             showTokenNote(TokenNote.NONE);
             return;
         }
@@ -2821,7 +2278,7 @@ public final class ApiClientTopComponent extends TopComponent {
                     : notGiven(r, dir) ? TokenNote.NOT_GIVEN : TokenNote.NONE;
             SwingUtilities.invokeLater(() -> {
                 if (current == r) {
-                    showTokenNote(usesToken(r) && blank(r.authToken) ? note : TokenNote.NONE);
+                    showTokenNote(usesToken(r) && SendPath.blank(r.authToken) ? note : TokenNote.NONE);
                 }
             });
         });
@@ -3026,7 +2483,7 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         String token = "{{" + org.nmox.studio.apiclient.api.OAuth.keeps(signIn) + "}}";
         boolean has = r.authType != AuthType.NONE && !(r.authType == AuthType.BEARER && token.equals(r.authToken))
-                || !blank(r.authToken) && !token.equals(r.authToken) || notGiven(r, boundDir());
+                || !SendPath.blank(r.authToken) && !token.equals(r.authToken) || notGiven(r, boundDir());
         if (has) {
             // a credential somebody typed is not written over, whatever Type says now: it may be the only copy
             status(Bundle.ApiClientTopComponent_signInHasAuth());
@@ -3103,7 +2560,7 @@ public final class ApiClientTopComponent extends TopComponent {
             hydrateAuthNow(source, dir);
             SwingUtilities.invokeLater(() -> {
                 String token = source.authToken == null ? "" : source.authToken;
-                if (!token.isEmpty() && blank(copy.authToken)) {
+                if (!token.isEmpty() && SendPath.blank(copy.authToken)) {
                     copy.authToken = token;
                 }
                 if (token.isEmpty() || !token.equals(copy.authToken)) {
@@ -3433,7 +2890,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // leaves the file, not the file's past
         java.util.List<String> wasInFile = new java.util.ArrayList<>();
         for (String name : plan.secrets()) {
-            if (!env.secrets.contains(name) && !blank(env.variables.get(name))) {
+            if (!env.secrets.contains(name) && !SendPath.blank(env.variables.get(name))) {
                 wasInFile.add(name);
             }
         }

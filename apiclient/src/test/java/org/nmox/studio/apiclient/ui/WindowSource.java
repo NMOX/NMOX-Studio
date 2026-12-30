@@ -28,7 +28,8 @@ public final class WindowSource {
             "WorkspaceFile",
             "SecretEdits",
             "ImportExport",
-            "QuestionPane");
+            "QuestionPane",
+            "SendPath");
 
     private WindowSource() {
     }

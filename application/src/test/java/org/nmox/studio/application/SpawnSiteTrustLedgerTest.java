@@ -831,7 +831,7 @@ class SpawnSiteTrustLedgerTest {
                     + "file can set, or one that arrived on its URL jack; only http and https are handed on. In a "
                     + "folder nobody trusted no cable reaches OPEN (Rack.cablesCarry), so it is the person's press "
                     + "on an address they can read"),
-            Map.entry("org.nmox.studio.apiclient.ui.ApiClientTopComponent", "1: a sign-in with OAuth 2 (3.22.0). The "
+            Map.entry("org.nmox.studio.apiclient.ui.SendPath", "1: a sign-in with OAuth 2 (3.22.0). The "
                     + "address is the request's, which a stranger may have written, so it is opened only after a "
                     + "question that shows it whole beside the address that gets the code; https only, but for this machine"),
             Map.entry("org.nmox.studio.rack.service.ServingLinks", "1: Open on GitHub and its kin: an address the IDE built for the person's "
