@@ -31,7 +31,8 @@ public final class WindowSource {
             "QuestionPane",
             "SendPath",
             "CollectionRunner",
-            "ResponsePane");
+            "ResponsePane",
+            "ExplainResponse");
 
     private WindowSource() {
     }

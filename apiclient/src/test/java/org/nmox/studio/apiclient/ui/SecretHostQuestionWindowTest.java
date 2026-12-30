@@ -1268,7 +1268,7 @@ class SecretHostQuestionWindowTest {
         assertThat(left).doesNotContainIgnoringCase("typed-token-123456").doesNotContainIgnoringCase("x-tok")
                 .contains("(and 1 other header)");
         // included: the preview the person reads has the placeholder
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
         fx.explain(window);
         assertThat(fx.previewed).hasSize(1);
         assertThat(fx.previewed.get(0)).doesNotContainIgnoringCase("typed-token-123456")

@@ -154,7 +154,7 @@ class SecretNeverLoggedTest {
         assertThat(fx.seen).as("the Auth tab's token").hasSize(2);
         nothingShows(window, "a saved token");
 
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.WITHOUT;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.WITHOUT;
         fx.explain(window);
         nothingPlantedIn("what Explain hands over", fx.explained.toString());
 

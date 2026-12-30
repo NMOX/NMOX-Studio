@@ -71,7 +71,7 @@ final class SecretWindowFixture implements AutoCloseable {
     /** Each first question Explain put: its words, and whether Include the Response… was offered. */
     final List<String> explainAsked = Collections.synchronizedList(new ArrayList<>());
     /** What the user answers to it. */
-    volatile ApiClientTopComponent.ExplainChoice explainAnswer = ApiClientTopComponent.ExplainChoice.WITHOUT;
+    volatile ExplainResponse.ExplainChoice explainAnswer = ExplainResponse.ExplainChoice.WITHOUT;
     /** Each text the preview showed. */
     final List<String> previewed = Collections.synchronizedList(new ArrayList<>());
     /** What the user answers to the preview: true is Send This. */

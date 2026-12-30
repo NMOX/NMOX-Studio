@@ -257,7 +257,7 @@ class SignInWindowTest {
             person = q -> visit(q.get("redirect_uri") + "?code=CODE-51c7e0aa%2F%2Bgiven&state=" + q.get("state"));
             assertThat(go(f, window, 0)).startsWith("400"); // the challenge was never given
             String verifier = tokenRequests.get(0).get("code_verifier");
-            f.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+            f.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
             f.explain(window);
             assertThat(f.explainAsked).as("a secret went out, so the response is not sent on unasked").hasSize(1);
             assertThat(f.explained).hasSize(1);

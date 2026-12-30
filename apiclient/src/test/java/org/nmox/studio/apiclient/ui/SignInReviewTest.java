@@ -279,7 +279,7 @@ class SignInReviewTest {
     void explainHoldsBackEveryToken() throws Exception {
         try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
             ApiClientTopComponent window = open(f, signIn(f));
-            f.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+            f.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
             assertThat(go(f, window, 0)).startsWith("200");
             f.explain(window);
             status = 400;
