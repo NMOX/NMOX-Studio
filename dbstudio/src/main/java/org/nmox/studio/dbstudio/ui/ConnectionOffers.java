@@ -110,7 +110,7 @@ final class ConnectionOffers {
         window.specs.add(spec);
         window.pending.holdUntilSaved(spec);
         window.save();
-        window.rebuildTree();
+        window.connections.rebuildTree();
         window.publishSearch();
         window.selectConnection(spec.id());
         window.status(Bundle.DbStudioTopComponent_addedFromEnv(spec.name()), OK_GREEN);
@@ -187,7 +187,7 @@ final class ConnectionOffers {
         window.specs.add(spec);
         window.pending.holdUntilSaved(spec);
         window.save();
-        window.rebuildTree();
+        window.connections.rebuildTree();
         window.publishSearch();
         window.selectConnection(spec.id());
         window.status(Bundle.DbStudioTopComponent_addedFromDocker(spec.name()), OK_GREEN);

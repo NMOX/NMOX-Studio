@@ -149,7 +149,7 @@ final class StatementRuns {
                     window.status(gone, FAIL_RED);
                 }
                 window.refreshActions(); // the run may have opened the connection
-                window.tree.repaint();
+                window.connections.tree.repaint();
                 window.recheckDeferredExternal(); // a foreign .nmoxdb.json may have waited on us
             });
         });

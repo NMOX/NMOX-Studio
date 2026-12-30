@@ -31,7 +31,8 @@ public final class WindowSource {
             "StatementRuns",
             "ConnectionOffers",
             "SavedQueries",
-            "ResultsPane");
+            "ResultsPane",
+            "ConnectionsTree");
 
     private WindowSource() {
     }

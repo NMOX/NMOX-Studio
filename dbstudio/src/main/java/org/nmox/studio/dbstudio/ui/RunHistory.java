@@ -128,7 +128,11 @@ final class RunHistory {
         });
     }
 
-    /** History entries: time, engine badge, first line of the run text. */
+    /**
+     * History entries: time, engine badge, first line of the run text. A
+     * history row is read by a person, so its clock follows their language
+     * (v2.104.0) — resolved per paint, so a live switch is picked up.
+     */
     private static final class HistoryRenderer extends DefaultListCellRenderer {
         @Override
         public Component getListCellRendererComponent(JList<?> list, Object value,
