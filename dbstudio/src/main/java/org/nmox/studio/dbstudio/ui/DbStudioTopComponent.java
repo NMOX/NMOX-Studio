@@ -674,14 +674,18 @@ public final class DbStudioTopComponent extends TopComponent {
     ConnectionSpec showConnectionDialog(
             java.util.function.Supplier<ConnectionSpec> dialog) {
         connectionDialogOpen = true;
-        // the dialog stores a SQLite path inside the project relative to it (3.4)
-        ConnectionDialog.currentProject = boundDir();
+        aimDialog();
         try {
             return dialog.get();
         } finally {
             connectionDialogOpen = false;
             recheckDeferredExternal();
         }
+    }
+
+    /** The dialog stores a SQLite path inside the project relative to it (3.4). */
+    private void aimDialog() {
+        ConnectionDialog.currentProject = boundDir();
     }
 
     // ---- the console follows the active connection's engine ----
