@@ -19,7 +19,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
-import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -140,7 +139,6 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_treeA11y=Connections and schema",
     "DbStudioTopComponent_limitA11y=Row limit",
     "DbStudioTopComponent_savedComboA11y=Saved queries",
-    "DbStudioTopComponent_historyA11y=Query history",
     "DbStudioTopComponent_statementResultA11y=Statement result",
     "DbStudioTopComponent_resultRowsA11y=Result rows",
     "DbStudioTopComponent_messageA11y=Message",
@@ -161,8 +159,6 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_cancelTooltip=Cancel what is running: a statement, an Apply, a connect or a listing",
     "DbStudioTopComponent_saveQueryTooltip=Save the console text as a named query (.nmoxdb.json)",
     "DbStudioTopComponent_savedComboTooltip=Saved queries — selecting one loads it into the console",
-    "DbStudioTopComponent_historyTooltip=Double-click an entry, or press Enter, to load it back into the console",
-    "DbStudioTopComponent_loadedFromHistory=Loaded from history",
     "DbStudioTopComponent_history=History",
     "DbStudioTopComponent_peekOtherDatabase=Console queries \"{0}\" — Edit the connection''s database to \"{1}\" to query it",
     "DbStudioTopComponent_consoleEmpty=Console is empty — type a query first",
@@ -325,13 +321,13 @@ public final class DbStudioTopComponent extends TopComponent {
      * a close flush must never queue behind a long query (debt #16; the
      * careful parts are documented on the lane class).
      */
-    private static final org.nmox.studio.core.util.SaveLane SAVES =
+    static final org.nmox.studio.core.util.SaveLane SAVES =
             new org.nmox.studio.core.util.SaveLane("DB Studio workspace saves");
 
     private static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
     private static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
     private static final Color ACCENT = new Color(0x1D, 0x9E, 0x75);
-    private static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
+    static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
     // a history row is read by a person, so its clock follows their language
     // (v2.104.0) — resolved per paint, so a live switch is picked up
 
@@ -351,10 +347,11 @@ public final class DbStudioTopComponent extends TopComponent {
     private final Map<String, List<TableInfo>> containerCache = new ConcurrentHashMap<>();
     /** The connects on their way, by spec id. EDT only. */
     private final Map<String, ApplyTicket> connecting = new HashMap<>();
+    /** What was run here, and its tab. */
+    private final RunHistory runHistory = new RunHistory(this);
     /** What was confirmed in a dialog and is not in the file yet. */
     private final PendingConnections pending = new PendingConnections(this);
     private final Set<Object> loadingNodes = ConcurrentHashMap.newKeySet();
-    private final ConsoleHistory history = new ConsoleHistory();
 
     private final JTree tree = new JTree();
     {
@@ -367,7 +364,7 @@ public final class DbStudioTopComponent extends TopComponent {
 
     // SQL, a history of SQL and a driver's own error text run left to right
     // in every language: the orientation sweep must not mirror them (v2.151.0)
-    private final JEditorPane console = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JEditorPane());
+    final JEditorPane console = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JEditorPane());
     private final JButton runButton = new JButton(Bundle.DbStudioTopComponent_run());
     private final JButton explainButton = new JButton(Bundle.DbStudioTopComponent_explainButton());
     private final JButton cancelButton = new JButton(Bundle.DbStudioTopComponent_cancel());
@@ -382,9 +379,6 @@ public final class DbStudioTopComponent extends TopComponent {
         limitSpinner.getAccessibleContext().setAccessibleName(Bundle.DbStudioTopComponent_limitA11y());
     }
     private final JLabel statusLabel = new JLabel(" ");
-
-    /** The project's persisted console history (newest first) — mirrors .nmoxdb.json. */
-    private List<DbWorkspaceIO.HistoryEntry> persistedHistory = new ArrayList<>();
     /** The project's saved queries — mirrors .nmoxdb.json. */
     private List<DbWorkspaceIO.SavedQuery> savedQueries = new ArrayList<>();
     /** Projects already offered a .env connection this session — one offer each, ever. */
@@ -426,9 +420,6 @@ public final class DbStudioTopComponent extends TopComponent {
     };
 
     private final JTabbedPane resultsTabs = new JTabbedPane();
-    private final DefaultListModel<ConsoleHistory.Entry> historyModel = new DefaultListModel<>();
-    private final JList<ConsoleHistory.Entry> historyList =
-            org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JList<>(historyModel));
 
     private final org.nmox.studio.core.spi.ProjectAim.Listener rackListener;
     private boolean rackListenerAttached;
@@ -455,7 +446,6 @@ public final class DbStudioTopComponent extends TopComponent {
 
     public DbStudioTopComponent() {
         savedCombo.getAccessibleContext().setAccessibleName(Bundle.DbStudioTopComponent_savedComboA11y());
-        historyList.getAccessibleContext().setAccessibleName(Bundle.DbStudioTopComponent_historyA11y());
         setName(Bundle.CTL_DbStudioTopComponent());
         setToolTipText(Bundle.HINT_DbStudioTopComponent());
         setLayout(new BorderLayout());
@@ -644,35 +634,12 @@ public final class DbStudioTopComponent extends TopComponent {
     // ---- right bottom: results + history ----
 
     private JComponent buildResultsPanel() {
-        historyList.setCellRenderer(new HistoryRenderer());
-        historyList.setToolTipText(Bundle.DbStudioTopComponent_historyTooltip());
-        historyList.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                int index = historyList.locationToIndex(e.getPoint());
-                if (e.getClickCount() == 2 && index >= 0) {
-                    loadHistory(index);
-                }
-            }
-        });
-        // Enter loads the selected entry, as the double-click does (3.4)
-        org.nmox.studio.core.util.KeyboardAccess.onEnter(historyList,
-                () -> loadHistory(historyList.getSelectedIndex()));
         // History stays the LAST tab; result tabs are inserted before it per run
-        resultsTabs.addTab(Bundle.DbStudioTopComponent_history(), new JScrollPane(historyList));
+        resultsTabs.addTab(Bundle.DbStudioTopComponent_history(), runHistory.buildHistory());
         return resultsTabs;
     }
 
     // ---- running the console ----
-
-    /** A history entry back into the console — the double-click's and Enter's one body. */
-    private void loadHistory(int index) {
-        if (index < 0 || index >= historyModel.size()) {
-            return;
-        }
-        console.setText(historyModel.get(index).text());
-        status(Bundle.DbStudioTopComponent_loadedFromHistory(), Color.GRAY);
-    }
 
     /** Enter on the connection tree: a table peeks (the double-click), anything else opens or closes. */
     private void enterOnTree() {
@@ -803,9 +770,7 @@ public final class DbStudioTopComponent extends TopComponent {
             SwingUtilities.invokeLater(() -> {
                 running = false;
                 clearTicket(ticket);
-                history.add(text, engineLabel(spec), System.currentTimeMillis());
-                recordRun(text, engineLabel(spec));
-                refreshHistory();
+                runHistory.ran(text, engineLabel(spec));
                 showResults(spec, tabs, totalMs);
                 if (ticket.cancelled() && !tabs.isEmpty()) {
                     // what became of a cancelled script is on its last tab; the first one
@@ -1405,43 +1370,7 @@ public final class DbStudioTopComponent extends TopComponent {
         return sb.toString();
     }
 
-    private void refreshHistory() {
-        historyModel.clear();
-        history.entries().forEach(historyModel::addElement);
-    }
-
     // ---- persistent history + saved queries (.nmoxdb.json) ----
-
-    /**
-     * Appends one run to this person's history. Until 3.4 every Run saved
-     * the whole committed {@code .nmoxdb.json} — SQL text included — so two
-     * people sharing the project conflicted on every merge; the history is
-     * theirs, so a Run writes only their own state now.
-     */
-    private void recordRun(String text, String engine) {
-        persistedHistory = WorkspaceEdits.withRun(persistedHistory,
-                new DbWorkspaceIO.HistoryEntry(text, engine, System.currentTimeMillis()));
-        savePersonal();
-    }
-
-    /**
-     * EDT: writes this person's console history (3.4) — the snapshot taken
-     * here, the write on the save lane. Written even while the shared file
-     * is read-only: it is not that file.
-     */
-    private void savePersonal() {
-        File dir = boundDir();
-        String json = DbWorkspaceIO.personalJson(persistedHistory);
-        SAVES.save(() -> {
-            try {
-                org.nmox.studio.core.util.PersonalState.write(dir, DbWorkspaceIO.PERSONAL_STUDIO, json);
-            } catch (IOException ex) {
-                java.util.logging.Logger.getLogger(DbStudioTopComponent.class.getName())
-                        .log(java.util.logging.Level.WARNING,
-                                "DB Studio could not keep its history for " + dir, ex);
-            }
-        });
-    }
 
     /** The sentence for a read-only bind: which of the three reasons holds (3.4). */
     private static String readOnlyTextFor(DbWorkspaceIO.LoadOutcome outcome) {
@@ -2823,17 +2752,8 @@ public final class DbStudioTopComponent extends TopComponent {
                 .anyMatch(h -> h.dir().equals(dir));
         // this person's own history (3.4); with none yet, a pre-3.4 file's
         // legacy rows, which the next save moves into this person's state
-        persistedHistory = new ArrayList<>(personalHistory != null
-                ? personalHistory : workspace.history());
+        runHistory.seed(personalHistory != null ? personalHistory : workspace.history());
         savedQueries = new ArrayList<>(workspace.saved());
-        // reseed the History tab from the persisted entries (stored newest
-        // first; adding oldest-first rebuilds that order)
-        history.clear();
-        for (int i = persistedHistory.size() - 1; i >= 0; i--) {
-            DbWorkspaceIO.HistoryEntry entry = persistedHistory.get(i);
-            history.add(entry.text(), entry.engine(), entry.at());
-        }
-        refreshHistory();
         refreshSavedCombo();
         rebuildTree();
         publishSearch();
@@ -2900,11 +2820,11 @@ public final class DbStudioTopComponent extends TopComponent {
         }
         File file = new File(boundDir(), DbWorkspaceIO.FILENAME);
         String json = DbWorkspaceIO.toJson(new DbWorkspaceIO.Workspace(
-                specs, persistedHistory, savedQueries));
+                specs, runHistory.persistedHistory, savedQueries));
         // the shared file no longer carries the history (3.4); writing this
         // person's copy first is what moves a pre-3.4 file's rows over
         // before the shared write drops them
-        savePersonal();
+        runHistory.savePersonal();
         File dir = boundDir();
         List<HeldConnection> carried = new ArrayList<>();
         for (HeldConnection held : pending.heldConnections) {
@@ -3239,33 +3159,6 @@ public final class DbStudioTopComponent extends TopComponent {
                                 : " <font color='#8a8a8a'>[" + esc(query.engine()) + "]</font>")
                         + "</html>");
                 setToolTipText(PlainText.plain(query.text()));
-            }
-            return this;
-        }
-    }
-
-    /** History entries: time, engine badge, first line of the run text. */
-    private static final class HistoryRenderer extends DefaultListCellRenderer {
-        @Override
-        public Component getListCellRendererComponent(JList<?> list, Object value,
-                int index, boolean isSelected, boolean cellHasFocus) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            if (value instanceof ConsoleHistory.Entry entry) {
-                String firstLine = entry.text().strip();
-                int newline = firstLine.indexOf('\n');
-                if (newline >= 0) {
-                    firstLine = firstLine.substring(0, newline) + " …";
-                }
-                if (firstLine.length() > 90) {
-                    firstLine = firstLine.substring(0, 87) + "…";
-                }
-                // LRM first: the row is SQL and reads left to right, but an
-                // Arabic clock ends in a letter (`2:14 م`), and a label takes its
-                // paragraph direction from its first strong character, so the
-                // statement's semicolon moved to the far left (the Arabic walk)
-                setText("‎" + org.nmox.studio.core.util.Clocks.display(entry.timestamp())
-                        + "  [" + entry.engine() + "]  " + firstLine);
-                setFont(MONO);
             }
             return this;
         }
