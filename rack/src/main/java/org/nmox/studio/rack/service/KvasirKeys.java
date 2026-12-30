@@ -164,7 +164,17 @@ public final class KvasirKeys {
     }
 
     private static void store(KvasirProvider provider, char[] key) {
-        STORE.save(provider.keyringName(), key, description(provider));
+        if (STORE.save(provider.keyringName(), key, description(provider)) && provider == KvasirProvider.ANTHROPIC) {
+            // an entry from before 2.95 that is still there would be written
+            // over this key at a refused read, which looks like "nothing there"
+            char[] kept = STORE.readKeychain(provider.keyringName());
+            if (java.util.Arrays.equals(kept, key)) {
+                STORE.deleteFromKeychain(LEGACY_KEY);
+            }
+            if (kept != null) {
+                java.util.Arrays.fill(kept, '\0');
+            }
+        }
     }
 
     /**

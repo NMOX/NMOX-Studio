@@ -110,12 +110,16 @@ class FootprintGateTest {
 
     /** An app that is not one: a launcher that writes what {@code body} says and stays for a while. */
     private static Ran measure(Path dir, String limit, String body) throws Exception {
+        return measure(dir, limit, "1", body);
+    }
+
+    private static Ran measure(Path dir, String limit, String starts, String body) throws Exception {
         Path bin = Files.createDirectories(dir.resolve("app/bin"));
         Files.createFile(Files.createDirectories(dir.resolve("app/platform")).resolve("one.jar"));
         Path launcher = bin.resolve("nmoxstudio");
         Files.writeString(launcher, "#!/bin/bash\nlog=$2/var/log/messages.log; mkdir -p \"${log%/*}\"\n" + body + "\n");
         assertThat(launcher.toFile().setExecutable(true)).isTrue();
-        return run(dir, java.util.Map.of("FOOTPRINT_LIMIT", limit, "FOOTPRINT_REST", "0.2", "FOOTPRINT_STARTS", "1"),
+        return run(dir, java.util.Map.of("FOOTPRINT_LIMIT", limit, "FOOTPRINT_REST", "0.2", "FOOTPRINT_STARTS", starts),
                 "bash", REPO.resolve("scripts/measure-footprint.sh").toString(), "app", "9.9.0");
     }
 
@@ -140,6 +144,18 @@ class FootprintGateTest {
 
         assertThat(late.exit()).as("the log file is written up to 5 seconds late, so it is not what is timed").isNotZero();
         assertThat(late.out()).contains("no window after 2 s", "Window system shown");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the stand-in launcher is a shell script; the script runs on Windows after every release")
+    @DisplayName("each start is timed by its own window, not by the one before it")
+    void eachStartByItself(@TempDir Path dir) throws Exception {
+        // it holds 80 MB, as the script wants of an app, and needs a second to its window
+        Ran ran = measure(dir, "30", "3", "x=$(head -c 80000000 /dev/zero | tr '\\0' x); sleep 1; echo '@2587 - Window system shown dT=195'; sleep 20; true");
+        assertThat(ran.exit()).as(ran.out()).isZero();
+        Matcher seconds = Pattern.compile("window after ([\\d.]+) s \\(2587 ms").matcher(ran.out());
+        assertThat(seconds.results().map(m -> Double.valueOf(m.group(1))).toList()).hasSize(3).allSatisfy(s -> assertThat(s).isGreaterThanOrEqualTo(1.0));
+        assertThat(ran.out()).contains("\"window_ms\":[2587,2587,2587]", "\"jars\":1}");
     }
 
     @Test

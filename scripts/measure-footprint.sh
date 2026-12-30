@@ -76,19 +76,21 @@ SECONDS_TO_WINDOW= PLATFORM= RESTING=
 for n in $(seq 1 "$STARTS"); do
     MARK="footprint-$$-$n"
     LOG="$WORK/$MARK/var/log/messages.log"
+    # a file for each start: in a shared one the last start's window is still there to be found
+    OUT="$WORK/$MARK.out"
     began=$(now)
     "$LAUNCHER" --userdir "$(native "$WORK/$MARK")" --cachedir "$(native "$WORK/$MARK-cache")" "$@" --nosplash \
-        -J-Dorg.netbeans.log.startup=print -J-Dnetbeans.logger.console=true -J-Dplugin.manager.check.updates=false > "$WORK/out.log" 2>&1 &
-    until grep -q 'Window system shown' "$WORK/out.log" 2>/dev/null; do
+        -J-Dorg.netbeans.log.startup=print -J-Dnetbeans.logger.console=true -J-Dplugin.manager.check.updates=false > "$OUT" 2>&1 &
+    until grep -q 'Window system shown' "$OUT" 2>/dev/null; do
         if [ "$(now | cut -d. -f1)" -gt $(( ${began%.*} + LIMIT )) ]; then
             echo "measure-footprint: no window after ${LIMIT} s, start $n" >&2
-            for f in "$LOG" "$WORK/out.log"; do echo "--- ${f##*/}" >&2; tail -n 20 "$f" >&2 || true; done
+            for f in "$LOG" "$OUT"; do echo "--- ${f##*/}" >&2; tail -n 20 "$f" >&2 || true; done
             exit 1
         fi
         sleep 0.05
     done
     took=$(perl -e 'printf "%.1f", $ARGV[1] - $ARGV[0]' "$began" "$(now)")
-    clock=$(sed -n 's/^@\([0-9]*\) - Window system shown.*/\1/p' "$WORK/out.log" | head -1)
+    clock=$(sed -n 's/^@\([0-9]*\) - Window system shown.*/\1/p' "$OUT" | head -1)
     [ -n "$clock" ] || { echo "measure-footprint: the platform's clock is not in its output" >&2; exit 1; }
     sleep "$REST"
     pid=$(java_pid || true)

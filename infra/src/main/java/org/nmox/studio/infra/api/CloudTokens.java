@@ -59,16 +59,25 @@ final class CloudTokens {
         // Options ▸ Rack takes the same tokens and lives in a module this one
         // cannot see. A remembered value would outlive the one typed there:
         // the next deploy would go out with the old token until a restart.
-        SecretStore.whenWrittenElsewhere(name -> {
-            String prefKey = name.startsWith(KEY_PREFIX) ? name.substring(KEY_PREFIX.length()) : null;
-            if (prefKey != null && CACHE.containsKey(prefKey)) {
-                // read on the writer's worker, not later on the event thread
-                CACHE.put(prefKey, read(prefKey, "NMOX Studio cloud API token (" + prefKey + ")"));
-            }
-        });
+        SecretStore.whenWrittenElsewhere(CloudTokens::writtenElsewhere);
     }
 
     private CloudTokens() {
+    }
+
+    private static void writtenElsewhere(String name) {
+        String prefKey = name.startsWith(KEY_PREFIX) ? name.substring(KEY_PREFIX.length()) : null;
+        if (prefKey == null) {
+            return;
+        }
+        // Read here, on the writer's worker, and under the map's own lock:
+        // it waits for a first read under way, and a store waits for it.
+        // A refused read looks like an empty keychain: keep what works.
+        CACHE.computeIfPresent(prefKey, (k, had) -> {
+            String now = read(k, "NMOX Studio cloud API token (" + k + ")");
+            return now.isBlank() ? had : now;
+        });
+        dropOlderCopy(prefKey, STORE.readKeychain(name));
     }
 
     /**
@@ -87,7 +96,10 @@ final class CloudTokens {
      * once per key per session; stores refresh the cache in place.
      */
     static String readCached(String prefKey, String description) {
-        return CACHE.computeIfAbsent(prefKey, k -> read(k, description));
+        // a known token is answered without the map's lock, which a keychain
+        // question may be holding: the event thread asks here
+        String known = CACHE.get(prefKey);
+        return known != null ? known : CACHE.computeIfAbsent(prefKey, k -> read(k, description));
     }
 
     /** The explicit prefs node v1.35-era installs kept tokens in. */
@@ -104,6 +116,7 @@ final class CloudTokens {
     static String read(String prefKey, String description) {
         String key = KEY_PREFIX + prefKey;
         char[] kept = STORE.readKeychain(key);
+        dropOlderCopy(prefKey, kept);
         // an empty entry is no token: look further
         if (kept == null || kept.length == 0) {
             kept = STORE.readMemory(key);
@@ -142,6 +155,18 @@ final class CloudTokens {
             return;
         }
         if (STORE.saveText(key, trimmed, description)) {
+            removeLegacyPref(prefKey);
+        }
+    }
+
+    /**
+     * The plain copy goes as soon as the keychain has been seen to hold a
+     * token. Left behind after a refused read-back, it would be written over
+     * a newer token at the next refused read: the platform answers null to
+     * both "refused" and "nothing there".
+     */
+    private static void dropOlderCopy(String prefKey, char[] inTheKeychain) {
+        if (inTheKeychain != null && inTheKeychain.length > 0 && !legacyPrefs().get(prefKey, "").isEmpty()) {
             removeLegacyPref(prefKey);
         }
     }

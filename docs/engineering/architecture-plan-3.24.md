@@ -1027,10 +1027,15 @@ store, the rule, the wording and the dialogs.
    `withdraw`, `start`, `startHere`, `mayStart`, `trustedRoot`,
    `neverOffered`, the caches) become `core.trust.TrustRule`. They need
    `OwnFolders`, `FoldersAbove` and `GitWhere` (1,001 lines), which name
-   nothing of the rack but `GitProgram`, so these go along. The words, the
+   nothing of the rack but `GitProgram` and `WorkspaceTrust` itself
+   (`neverOffered`, `keyFor`, `flush`, `Above`, `DEFAULT_WORKSPACE`), so
+   these go along. The words, the
    three dialogs, `folderFor`'s question and the notices stay in `rack` as
    `WorkspaceTrust`, which keeps its public methods and hands them on:
-   46 classes in four modules call it and none of them has to change.
+   46 classes in four modules call it. Ten of them also name its nested
+   types (`Start`, `Above`, `StartAnswer`, `Git`), which the rule returns:
+   `ServerTrust`, `PrettierFormatter`, `SassCompiler` and seven in `rack`.
+   Those ten change with the types; the others do not.
 3. **One seam back.** The rule asks for the open folder (`ProjectAim`,
    already in `core.spi`) and tells grant listeners. The question itself
    goes through a `TrustQuestion` interface in `core.spi` that `rack`

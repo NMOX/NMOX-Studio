@@ -182,7 +182,7 @@ class SpawnSiteTrustLedgerTest {
      * of core that starts something is a row like any other module's.
      */
     private static boolean outsideThePrimitives(ClassCensus.Site site) {
-        return !site.type().startsWith(PRIMITIVES);
+        return !(site.module().equals("core") && site.type().startsWith(PRIMITIVES));
     }
 
     private static String codeOf(String path) throws IOException {
@@ -272,6 +272,8 @@ class SpawnSiteTrustLedgerTest {
     }
 
     private static final java.util.List<CallerGated> CALLER_GATED = java.util.List.of(
+            new CallerGated("DockerClient.run: hands docker whatever verb it is given", calls("org/nmox/studio/core/docker/DockerClient", "run"),
+                    "org.nmox.studio.core.docker.DockerClient", Map.of("org.nmox.studio.rack.docker.DockerPanelTopComponent", 1)),
             new CallerGated("RackDevice.execDecided: each caller asks refusal about the same folder first",
                     // by name on any type: a device calls it on itself, and the compiled owner is the device
                     site -> site.ref().name().equals("execDecided"), "org.nmox.studio.rack.model.RackDevice",
@@ -769,11 +771,10 @@ class SpawnSiteTrustLedgerTest {
      * The census of CORE (3.17.0). Core was left out of the scans above
      * because it hosts the primitives the other modules are counted for
      * calling, and so nothing counted core: a second way to make a process
-     * added there would have been in no ledger. Every method of its process
-     * package that can reach a process, through any chain of calls inside
-     * core, is named here with its contract, and the callers of each, in
-     * core's other packages too, are the population of {@link
-     * #BUILDER_LEDGER}.
+     * added there would have been in no ledger. Every method of core that
+     * can reach a process, through any chain of calls inside core, is
+     * named here with its contract, and the callers of each, in core's
+     * other packages too, are the population of {@link #BUILDER_LEDGER}.
      */
     private static final Map<String, String> CORE_PRIMITIVES = Map.of(
             "ProcessSupport.builder",
@@ -792,8 +793,9 @@ class SpawnSiteTrustLedgerTest {
     private static final Set<String> CORE_FILES = Set.of("org.nmox.studio.core.process.ProcessSupport");
 
     private static Set<String> coreClosure() throws IOException {
+        // the Docker client is a row itself, and whoever hands it a verb is a CALLER_GATED one
         return classes().closure("core", SpawnSiteTrustLedgerTest::makesAProcess).stream()
-                .filter(method -> method.startsWith(PRIMITIVES)).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+                .filter(method -> !method.startsWith("org/nmox/studio/core/docker/DockerClient.")).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
     }
 
     @Test
@@ -812,7 +814,7 @@ class SpawnSiteTrustLedgerTest {
             }
         }
         assertThat(doors)
-                .as("a method of core's process package that reaches a process and is not private: it is a door every other "
+                .as("a method of core that reaches a process and is not private: it is a door every other "
                         + "module can use. Write its contract here, and its callers join BUILDER_LEDGER")
                 .isEqualTo(new TreeSet<>(CORE_PRIMITIVES.keySet()));
     }
