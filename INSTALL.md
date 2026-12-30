@@ -6,13 +6,13 @@ the `.dmg`, the `-setup.exe`, the `.deb` and the `.tar.gz`.
 
 | | Installer | Processor | Download |
 |---|---|---|---|
-| macOS 11 or newer | `.dmg`, or the Homebrew cask | Apple silicon | 311 MB |
+| macOS 11 or newer | `.dmg`, or the Homebrew cask | Apple silicon | 308 MB |
 | Windows 10 or newer | `-setup.exe` | x64 | 216 MB |
 | Linux | `.deb` | x86-64 | 235 MB |
-| Linux | `.tar.gz` | x86-64 | 289 MB |
+| Linux | `.tar.gz` | x86-64 | 290 MB |
 | Any of them | `-portable.zip`, with your own Java 21+ | whatever your Java runs on | 161 MB |
 
-Sizes are release 3.18.0's. The bundled runtime is built for one
+Sizes are release 3.24.8's. The bundled runtime is built for one
 processor: on an Intel Mac or an arm64 Linux machine, use the portable
 zip. That path is not tested on every release, and the built-in Browser
 needs JavaFX, which a plain JDK does not carry.
@@ -42,8 +42,9 @@ Download artifacts from the
    Applications.
 2. Double-click it. The app is signed with an Apple Developer ID and
    notarized by Apple, with the ticket stapled to both the app and the
-   DMG, so it opens normally — no right-click, no `xattr`, and no
-   network needed for the check.
+   DMG, so there is no right-click, no `xattr`, and no network needed for
+   the check. The first time, macOS asks whether to open an app downloaded
+   from the internet: click **Open**.
 
 ## Windows
 
@@ -129,7 +130,8 @@ needs Java 21+ on the machine. Every other download brings its own.
 What stays, because it is yours: `~/.nmox/` (your devices, templates and
 learning spaces), the settings folder named under
 [Troubleshooting](#troubleshooting) unless Homebrew's `--zap` removed it,
-the secrets you saved in the operating system's keychain, the list of
+the secrets you saved in the operating system's keychain (on Windows they
+are in the settings folder, encrypted), the list of
 folders you trusted (in Java's per-user preferences, under
 `org/nmox/studio`), and the files the studios wrote beside your projects
 (`.nmoxrack.json`, `.nmoxapi.json` and their kin). Delete those by hand

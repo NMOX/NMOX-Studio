@@ -31,15 +31,16 @@ includes its own Java runtime, so there's nothing else to install
 | The facts | |
 |---|---|
 | Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that |
-| Download | 216 to 311 MB by platform; 631 MB installed on macOS |
+| Download | 216 to 308 MB by platform; 631 MB installed on macOS |
 | Memory, idle | 420 to 620 MB by platform |
-| Network without being asked | Two GitHub requests for updates, each with an off switch |
+| Network without being asked | Two GitHub requests for updates, each with an off switch. What else can go out, and when, is [one table](docs/faq.md#what-leaves-my-machine) |
 | AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a model server of your own |
 | A folder you cloned | None of its code runs until you trust it |
 | Licence | Apache-2.0, no paid tier |
 
-Measured on release 3.13.4; how, and everything else people ask first, is
-in **[the questions page](docs/faq.md)**.
+Downloads are release 3.24.8's; size and memory were measured on 3.24.5 to
+3.24.8. How, and everything else people ask first, is in
+**[the questions page](docs/faq.md)**.
 
 **Then:** [the five-minute quickstart](docs/quickstart.md) ·
 [coming from VS Code](docs/coming-from-vscode.md) ·
@@ -52,7 +53,7 @@ in **[the questions page](docs/faq.md)**.
 
 | | |
 |---|---|
-| ![The editor on an Angular template: colour swatches on every oklch value, the file's outline in the Navigator, the running dev server's output below](ui/src/main/release/website/shots/editor.png) | ![A served page in the built-in Browser with DevTools open underneath: Pick element has outlined the page's heading, the DOM tree has the same h1 selected, and its computed styles are listed beside it](docs/images/story-06-devtools-pick.png) |
+| ![The editor on a small jQuery file: coloured keywords and strings, a minimap at the top right, the project's files on the left and the file's outline below them](ui/src/main/release/website/shots/editor.png) | ![A served page in the built-in Browser with DevTools open underneath: Pick element has outlined the page's heading, the DOM tree has the same h1 selected, and its computed styles are listed beside it](docs/images/story-06-devtools-pick.png) |
 | ***An editor to work in.** 90 language grammars, language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***Run it and look at it.** Press Run and the page opens in the built-in Browser. Its DevTools are part of the IDE: Pick element ties what you point at to the DOM tree and its computed styles, and Open Source takes you to the line that made it.* |
 
 ## Why this and not another IDE
@@ -66,10 +67,14 @@ JSON file in `~/.nmox/devices.d/` is a new device on the shelf, with no
 Java and no restart.
 
 **The laws are tests, not intentions.** Private keys never touch the
-IDE. A cloned repo's code never runs without your yes. Every read is
-bounded. Secrets are keychain-only. Quitting leaves zero orphan
-processes. Each law was paid for by a shipped bug and is held by a gate
-that fails the build, and every refusal says why.
+IDE. A cloned repo's code never runs without your yes; the one known gap,
+commit hooks in an unpacked archive, is in [SECURITY.md](SECURITY.md). Every
+read is bounded. Secrets go to the system's keychain, or encrypted into the
+app's settings on Windows and on a Linux without one, and never into a
+project file. Quitting ends every process the app started, except a
+background child that had already left its script. Each law was paid for by
+a shipped bug and is held by a gate that fails the build, and every refusal
+says why.
 
 **Five studios, one window.** Project Studio, Block Studio, API Studio
 (Postman-shaped, and it imports your Postman collections), DB Studio

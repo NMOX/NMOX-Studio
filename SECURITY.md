@@ -23,9 +23,13 @@ worth more than a description.
 
 These are the product's own promises. Breaking one is a vulnerability.
 
-- **A folder you have not trusted runs none of its code.** No language
-  server, git hook, rack device, version probe, debugger or task from an
-  untrusted folder starts. Anything that makes a tool run in, or read its
+- **A folder you have not trusted runs none of its code.** No rack device,
+  version probe, debugger or task starts in an untrusted folder, and no
+  language server that can run a project's code. Servers that only read, such
+  as those for JSON, YAML and TOML, do start. One gap is known and open: if
+  you press Commit in an untrusted repository, its own commit hooks run. A
+  clone brings no hooks; an archive unpacked with its `.git` folder can.
+  Anything else that makes a tool run in, or read its
   configuration from, an untrusted folder is in scope. So is a file in a
   folder above a trusted project that a tool the IDE starts would run, or
   take a program's name from, without a question that lists it. Your home
@@ -33,13 +37,15 @@ These are the product's own promises. Breaking one is a vulnerability.
   A folder whose trust you took back in Options is one you have not trusted:
   a program that starts there afterwards, or that the app started and left
   running without saying so, is in scope.
-- **Secrets live in the operating system's keychain and nowhere else.** A
-  key, token or password written to a project file, a log, a problem
+- **Secrets live in the operating system's keychain.** On Windows, and on a
+  Linux without a keyring service, they are kept encrypted in the app's own
+  settings instead: on Windows for your Windows account, on Linux with a
+  master password you are asked for. A key, token or password written to a project file, a log, a problem
   report, a screenshot or a URL is in scope.
 - **Text from outside is shown as text.** A file name, a server's answer,
   a database row or an imported collection that is rendered as markup, or
   that reaches a shell as anything but one argument, is in scope.
-- **Nothing is sent without being asked.** The table in
+- **What is sent without being asked is written down.** The table in
   [Questions people ask first](docs/faq.md#what-leaves-my-machine) is the
   whole list of requests the product makes unprompted. A request that is
   not in it is in scope.
@@ -59,8 +65,11 @@ Updates**) or install the newest one over yours.
 
 ## How the product is checked
 
-Every rule above is a test that fails the build, listed with the defect it
-came from in [the gates](docs/engineering/gates.md). Every release is
+Every rule above is held by tests that fail the build, listed with the
+defect they came from in [the gates](docs/engineering/gates.md). Each
+sentence of this page's promises is listed in
+[a ledger](application/src/test/resources/org/nmox/studio/application/promises.txt)
+with the test that holds it or the open item that limits it. Every release is
 built with two static analysers, and its installers are published with
 SHA-256 sums signed by the key in [KEYS](KEYS);
 [INSTALL.md](INSTALL.md#verifying-what-you-downloaded) shows how to check
