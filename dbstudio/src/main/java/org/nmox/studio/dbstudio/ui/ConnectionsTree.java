@@ -60,6 +60,8 @@ final class ConnectionsTree {
 
     private final Set<Object> loadingNodes = ConcurrentHashMap.newKeySet();
 
+    // PLAIN-TABLE-EXEMPT: DbTreeRenderer writes its own markup (bold while connected, a
+    // grey badge), and every name in it goes through esc(); ConnectionsTreeTest holds that
     final JTree tree = new JTree();
     /** The tree node heading the Services branch; recreated by every rebuildTree. */
     private DefaultMutableTreeNode servicesBranchNode;

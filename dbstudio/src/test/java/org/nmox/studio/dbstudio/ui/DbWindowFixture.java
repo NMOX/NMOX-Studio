@@ -184,11 +184,20 @@ final class DbWindowFixture implements AutoCloseable {
         });
     }
 
+    /** What was queued off the event thread by now has had its turn. */
+    private void throughTheLanes() throws Exception {
+        java.util.Map<String, org.openide.util.RequestProcessor> lanes = field("lanes");
+        for (org.openide.util.RequestProcessor lane : lanes.values()) {
+            lane.post(() -> { }).waitFinished();
+        }
+        DbStudioTopComponent.RP.post(() -> { }).waitFinished();
+    }
+
     void until(String what, Callable<Boolean> holds) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (!onEdt(holds)) {
             assertThat(System.nanoTime()).as(what).isLessThan(deadline);
-            Thread.sleep(10);
+            throughTheLanes();
         }
     }
 
