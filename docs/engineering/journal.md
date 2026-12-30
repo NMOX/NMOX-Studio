@@ -20,6 +20,35 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-30: v3.24.6
+
+Four packages that move things without changing them, and two old defects
+that only showed because something was moved.
+
+1. **A call that returns is not a call that worked.** Two classes saved a
+   secret under a new name and then destroyed the old copy, "only after the
+   keychain save succeeded". The platform's save puts the value on a queue
+   and returns; what the keychain says later goes to a log. The comment was
+   right about the rule and wrong about the call. Whoever destroys the other
+   copy reads the new one back.
+2. **The test was written before the move, on the old code.** Seven tests
+   that pin the keychain's names passed on seven classes, and then on one.
+   That is what "no behaviour change" costs, and it is cheap. A test written
+   after the move would have pinned whatever the move had done.
+3. **The gate over a script found the script's faults, not the numbers'.** An
+   app that died early ended the measuring without a word, because a search
+   that finds nothing is a failure under `pipefail`. And an empty file was
+   kept as a measurement, because "every line in it is whole" is true of no
+   lines. Ask a check what it says about nothing.
+4. **A ledger's border was drawn by habit.** The spawn ledger counted
+   "every module but core", since core hosts the primitives. The first class
+   that moved into core and starts something would have left the count. The
+   border is the primitives' own package.
+5. **A number needs its clock.** 6 seconds and 1.4 to 2.7 seconds were both
+   measured and both printed. One began with the launcher, the other with the
+   platform's first line of code, on two machines, a year of releases apart.
+   The new record keeps both clocks and names the machine.
+
 ## 2026-12-29: v3.24.5
 
 The Mac build waited for minutes on something nobody had asked for, and
