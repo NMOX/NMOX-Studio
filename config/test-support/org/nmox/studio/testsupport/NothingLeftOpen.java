@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDirDeletionStrategy;
 
 /**
  * What happens to a test's {@code @TempDir} when the test is over, in every
- * module (3.25, work order P1): the folder goes, and a test that left
+ * module (3.24.10, work order P1): the folder goes, and a test that left
  * something of it open fails with the name of the file.
  *
  * <p>Windows deletes no file that is open and no folder a process stands in;

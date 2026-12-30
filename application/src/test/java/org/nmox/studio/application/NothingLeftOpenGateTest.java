@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * No module has an answer of its own to a temporary folder that cannot be
- * deleted (3.25, work order P1).
+ * deleted (3.24.10, work order P1).
  *
  * <p>{@code NothingLeftOpen} waits a little for what is only just ending and
  * then fails the test by the name of the file. The root pom compiles it into
