@@ -4,6 +4,54 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.9] - 2026-12-30
+
+**Deploy and Write Files act on the project you were shown.** Two windows
+took their answer from one project and acted on another: the Infra Designer,
+where that can cost money, and the Docker window, where it could replace a
+file.
+
+### Fixed
+
+- **DEPLOY never creates what another project planned.** If another project
+  was opened while the question "Deploy?" stood open, a yes ran the first
+  project's plan over the second project's design. A server of any provider
+  could be ordered from DigitalOcean, and its id was kept nowhere. Now a yes
+  for a design that is no longer shown creates nothing, and the status line
+  says so. The same goes for a design that a pull changed under the question.
+  Destroy, Destroy stack and the question about resources the cloud did not
+  find follow the same rule.
+- **A design that cannot be saved is not deployed.** A design file from a
+  newer version, or one with a merge conflict, is shown read-only. DEPLOY
+  still created its servers and lost their ids, so the next DEPLOY created
+  them again. It now refuses. The same goes for a project folder that cannot
+  be written.
+- **The deploy log holds the id of everything that was created**, written as
+  each one is made, beside the project that was deployed.
+- **No to "Forget them?" changes nothing in another project** that was opened
+  while the question stood open.
+- **No false alarm about a server that was just saved.** Opening another
+  project during a deploy could say that the new server's id was not in the
+  saved design. It was.
+- **The Docker window's Dockerize tab follows the project.** It made its
+  Dockerfile once, at the first look, and Write Files put it into whichever
+  project was open by then. The preview is now made again when the project
+  changes.
+- **Write Files replaces only the files its question named.** Where a name is
+  a link, the question says which file it leads to. A file that appears while
+  the question is open is left alone, and the message says which files were
+  written before it stopped.
+
+- **Enter means No when the Docker window asks before it deletes or
+  replaces something**: volumes, images, containers, and the files of the
+  Dockerize tab. Yes was the default button.
+
+### Behind the scenes
+
+- The header of `scripts/journey.sh` gave a way to run without a network that
+  denied nothing. It is corrected, and it says to try it on an outside
+  address first.
+
 ## [3.24.8] - 2026-12-30
 
 **A saved password goes where you typed it for, and nowhere else.** DB Studio
@@ -28436,6 +28484,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.9]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.8...v3.24.9
 [3.24.8]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.7...v3.24.8
 [3.24.7]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.6...v3.24.7
 [3.24.6]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.5...v3.24.6

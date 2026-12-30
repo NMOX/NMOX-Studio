@@ -75,7 +75,7 @@ code again is a decision; one you only remember making is a guess.
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
-| 131 | proof | `GeneralOptionsPanelControllerTest` writes the shared preferences node and failed once. Not reproduced. |
+| 175 | structure | Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
 | 121 | words | Ukrainian has two words for "debug", one in the product and one in the documents. |
 
@@ -85,13 +85,13 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What is left | Closed by |
 |---|---|---|---|
-| 36 | correctness | The Classic and PWA kits write `index.html` on disk even when it is open in an editor. | v1.64.0 |
+| 36 | correctness | Four kits (Classic, PWA, accessibility, translation) write `index.html` on disk even when it is open in an editor. | v1.64.0 |
 | 99 | cross-platform | The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again. | v2.173.0 |
 | 85 | cross-platform | Whether the Windows launcher reads the language from the user's own conf was never verified. The rack's faceplates stay English by decision. | v2.153.0 |
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
 | 140 | proof | In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
-| 26 | proof | The js-debug adapter was not measured on Node 20 or 21, no breakpoint was walked after its bump, and the product's own licence is missing from the published SBOM. | v3.13.0 |
+| 26 | proof | The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM. | v3.13.0 |
 | 25 | proof | A debug session for a grandchild process was answered only by a stand-in for the platform. | v2.156.0 |
 | 127 | words | The window system's own docking is not mirrored in Hebrew and Arabic, and a mirrored pane is laid out once from the wrong side when it has no width yet. | v3.5.13 |
 | 106 | words | Other places that show an exception's own message to the person were never counted. | v2.180.0 |
@@ -107,7 +107,7 @@ code again is a decision; one you only remember making is a guess.
 | 12 | security | Contract Studio never signs. Left out with it: a `forge init` wizard and a field for the WebSocket address. | there is a hardware-wallet story in which the key never enters the IDE. |
 | 133 | correctness | A server's refusal for a file in no project is logged SEVERE by the platform. | an answer that is not a refusal is still logged that way. |
 | 125 | correctness | A background child that outlives its script is not stopped. | somebody reports an orphaned server, or a spawn wrapper is proven in a walk on all three systems. |
-| 98 | correctness | The platform's Breakpoints window throws on each repaint while a debug session is stopped. Filed as apache/netbeans#9621. | a platform release carries the fix. |
+| 98 | correctness | The platform's Breakpoints window throws on each repaint while a debug session is stopped. Filed as apache/netbeans#9621 and fixed in NetBeans 32. | this product moves to platform 32 or newer. |
 | 71 | correctness | The platform's CSS parser flags modern colour syntax. stylelint's server mitigates it. | the platform's css.lib grammar is refreshed. |
 | 65 | correctness | A language server whose program is broken is started up to five times before the platform gives up and says so. | the platform's client offers a way to say a server is broken. |
 | 18 | correctness | A killed process whose pipes linger can report its end late. | it is reproduced. |
@@ -132,6 +132,16 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.9 (2026-12-30)
+
+### 175. Run Container in the Dockerize tab reads the project on the event thread
+Status: open [structure] Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still.
+
+From package G1. `DockerizeTab.currentPort` asks `ProjectInspector` and
+`DockerizeGenerator.buildsStatic` when the button is pressed. The preview and
+Write Files do the same work on the tab's own lane. The port belongs with the
+preview, which already knows it.
 
 ## Added by 3.24.7 (2026-12-30)
 
@@ -346,8 +356,9 @@ Status: open [correctness] `ToggleSwitch` names itself and says its position, an
 
 `RackButton` and `LcdDisplay` offer one. The keyboard works:
 Space turns it. A journey could press all of the rack's buttons by role
-and name, and had to send its switches a mouse click. `Knob` is a slider
-and was not looked at.
+and name, and had to send its switches a mouse click. `Knob` can be worked: it
+offers its value with a setter (`Knob.java:432`, `AccessibleKnob`), and
+`ToggleSwitch.java:160` offers a name and a state only.
 
 ## Added by 3.23.1 (2026-12-25)
 
@@ -946,9 +957,10 @@ it did not run. The ranked product reading of the same list is
   portable zip, which is **not tested** on either.
 - No winget, Scoop, Flathub or AUR package. The first two wait on a
   signed Windows installer (ledger 86b).
-- The Windows installer's mode dialog (all users or just me) was not
-  walked; the install audit inferred that it defaults to all users, which
-  needs an administrator.
+- ~~The Windows installer's mode dialog defaults to all users.~~ **Closed
+  by 3.15.0**: it installs for one person and needs no administrator
+  (`packaging/windows/nmox-studio.iss:44`, `PrivilegesRequired=lowest`).
+  The dialog itself was not walked by a person.
 - A reinstall inherits the old trust grants: they live in Java's per-user
   preferences, which no uninstaller removes. Said in `INSTALL.md`; not
   changed.
@@ -1774,16 +1786,6 @@ registered and gated both. What is recorded here is what was not fixed.
   here unless a sample shows it; the samples are small, and the embed-only
   grammars are compiled, not run.
 
-### 131. A test of the real preferences store failed once (3.5.3)
-Status: open [proof] `GeneralOptionsPanelControllerTest` writes the shared preferences node and failed once. Not reproduced.
-
-`GeneralOptionsPanelControllerTest.updateLoadsStoredValue` failed once in a
-full verify of the 3.5.3 branch: after `remove("updateCheck")` the toggle
-read the stored `false` instead of the default. It passed alone three times
-and on the rerun. The test writes `NbPreferences.root().node("nmox/ui")`,
-whose flush is asynchronous. Not reproduced, not fixed; if it fails again
-the controller needs a preferences seam and the test its own node.
-
 ### 133. A language server's error for a file in no project is logged SEVERE (3.5.5)
 Status: standing [correctness] A server's refusal for a file in no project is logged SEVERE by the platform. Reopens when: an answer that is not a refusal is still logged that way.
 
@@ -1879,9 +1881,11 @@ Decided in 3.5.6 and written here so that each can be decided again.
   A lone C or C++ file has no server since: there is no folder to trust.
   *Open:* a server's next release may do more than the one measured. The
   probe is run by hand, and takes the newest of each.
-- **One mechanism of forty-four was measured** (rust-analyzer and
-  `build.rs`), and one server was measured out of the list (pyright). The rest are from each server's documentation and from how
-  its language builds. A server listed as READS that in fact runs
+- **What is measured** (counted 2026-12-30 in `ServerTrust.servers()`,
+  `ServerTrust.java:108` on): 51 servers are listed as RUNS, seven of them
+  measured; all 10 listed as READS are measured; 3 are HELD. The 44
+  others that run are from each server's documentation and from how
+  its language builds, and they stand on the side that asks. A server listed as READS that in fact runs
   something is a hole this gate does not close: gopls and clangd were the
   two whose READS rested on an argument (cgo's flag allowlist, no
   `--query-driver`) and not on a measurement.
@@ -2253,7 +2257,7 @@ refuses on principle, so the only lever is the issue — and it is filed. The
 entry stays until the fix lands upstream and the platform bump picks it up.
 
 ### 98. The platform's Breakpoints window throws on every repaint while a DAP session is stopped — UPSTREAM, filed
-Status: standing [correctness] The platform's Breakpoints window throws on each repaint while a debug session is stopped. Filed as apache/netbeans#9621. Reopens when: a platform release carries the fix.
+Status: standing [correctness] The platform's Breakpoints window throws on each repaint while a debug session is stopped. Filed as apache/netbeans#9621 and fixed in NetBeans 32. Reopens when: this product moves to platform 32 or newer.
 
 Found by the v2.156.0 walk, read from bytecode, not ours: in the RELEASE310
 lsp-client, `breakpoints/BreakpointModel.getIconBase` (line 90) calls
@@ -2276,6 +2280,10 @@ Breakpoints window opens on a stopped session is this, not the debugger.
 **Filed upstream 2026-09-15** as
 [apache/netbeans#9621](https://github.com/apache/netbeans/issues/9621), in
 their bug-report form with the two line numbers and the stack head.
+**Fixed upstream** by [apache/netbeans#9643](https://github.com/apache/netbeans/pull/9643),
+merged 2026-09-26 and part of NetBeans 32: `DAPStackTraceAnnotationHolder.contains`
+(line 100 there) no longer casts. It waits on our own move to that
+platform, package U1 of the [work order](work-order-3.25.md).
 
 ## Added by v2.19.4, the deps split
 
@@ -2898,14 +2906,18 @@ Status: closed v2.37.8, remainder open [missing feature] Angular's language serv
 The whole record is item 82 in [tech-debt-closed.md](tech-debt-closed.md).
 
 ### 36. FileTreePanel remains a raw JTree over java.io.File
-Status: closed v1.64.0, remainder open [correctness] The Classic and PWA kits write `index.html` on disk even when it is open in an editor.
+Status: closed v1.64.0, remainder open [correctness] Four kits (Classic, PWA, accessibility, translation) write `index.html` on disk even when it is open in an editor.
 
 The whole record is item 36 in [tech-debt-closed.md](tech-debt-closed.md).
+The four places: `ClassicKit.java:280` and `:293`, `PwaKit.java:348`,
+`A11yKit.java:239`, `I18nKit.java:260`.
 
 ### 26. Vendored js-debug invisible to the SBOM
-Status: closed v3.13.0, remainder open [proof] The js-debug adapter was not measured on Node 20 or 21, no breakpoint was walked after its bump, and the product's own licence is missing from the published SBOM.
+Status: closed v3.13.0, remainder open [proof] The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM.
 
 The whole record is item 26 in [tech-debt-closed.md](tech-debt-closed.md).
+A breakpoint in a Node script is reached every night since 3.23.4, by the
+`debugged` journey (`Journeys.java:374`). Debug in Chrome is still unwalked.
 
 ### 25. One debug session per run: child processes run undebugged
 Status: closed v2.156.0, remainder open [proof] A debug session for a grandchild process was answered only by a stand-in for the platform.

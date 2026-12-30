@@ -289,6 +289,7 @@ House laws whose class names do not end in one of the four suffixes. This sectio
 - [`DeviceContractTest`](../../rack/src/test/java/org/nmox/studio/rack/devices/DeviceContractTest.java): Every device in the catalogue has unique labelled ports, round-trips its state, fits its faceplate without overlap, and names every control (v1.41.0, v2.163.0).
 - [`A11yContractTest`](../../rack/src/test/java/org/nmox/studio/rack/ui/controls/A11yContractTest.java): Every rack widget reports its role, name and value and works from the keyboard (v1.41.0).
 - [`ConsoleJackContractTest`](../../rack/src/test/java/org/nmox/studio/rack/devices/ConsoleJackContractTest.java): Every device declaring a STOP or ENABLE jack handles it, and rear jacks never collide (v1.90.0).
+- [`RackGalleryDocsTest`](../../rack/src/test/java/org/nmox/studio/rack/gallery/RackGalleryDocsTest.java): `docs/racks.md` is generated from the rack gallery and fails on drift.
 - [`DeviceDocsTest`](../../rack/src/test/java/org/nmox/studio/rack/devices/DeviceDocsTest.java): `docs/devices.md` is generated from the catalogue and fails on drift.
 - [`PluginVersionSingleHomeTest`](../../application/src/test/java/org/nmox/studio/application/PluginVersionSingleHomeTest.java): A build-plugin version lives only in the root pom's `pluginManagement` (v2.131.0).
 - [`FxPinLockstepTest`](../../application/src/test/java/org/nmox/studio/application/FxPinLockstepTest.java): The OpenJFX version's four homes move together (v1.249.0).

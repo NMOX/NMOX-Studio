@@ -299,13 +299,10 @@ never "earlier"), the confirm's two lines (the same `DeployPlan`'s
 `run()` and `verify()` that `Deployer.rollback` runs), Quick Search
 (reads `peek()` and the volatile copy, escapes what it shows).
 
-Not proven, written down: (1) **a Logs/Shell tab's title carries the
-service's label unguarded.** The label is the host's word (a compose
-label), and the platform's `TerminalContainerTabbed` hands a tab title
-to `JTabbedPane.setTitleAt` (read from its bytecode) — a Swing sink
-that renders a title beginning `<html>`. `PlainText.plain` on the title
-in `OpsHubTopComponent.serviceDoor` would close it; no test here can
-reach the platform's Terminal, so it is a hypothesis until walked.
+Not proven, written down: (1) ~~a Logs/Shell tab's title carries the
+service's label unguarded~~ **closed**: the title goes through
+`TerminalDoor.tabTitle` (`TerminalDoor.java:69`) before the platform's
+Terminal sees it.
 (2) `HudCamera` keeps a non-finite target for good (a NaN factor or
 point never settles, and the frame timer then never stops); nothing
 that reaches it today produces one (AWT's coordinates, the layout's

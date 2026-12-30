@@ -31,9 +31,13 @@
 # On a developer's machine it needs no network, and says so best when it is
 # given none (macOS; loopback is how the journey speaks to the app):
 #   sandbox-exec -p '(version 1)(allow default)(deny network*)
-#     (allow network* (local ip "localhost:*") (remote ip "localhost:*"))
+#     (allow network-bind network-inbound (local ip "localhost:*"))
+#     (allow network-outbound (remote ip "localhost:*"))
 #     (allow network* (local unix-socket) (remote unix-socket))' \
 #     scripts/journey.sh all journey-out
+# Put a curl to an outside address in its place first and see it fail. Until
+# 3.24.9 this said (allow network* (local ip "localhost:*") ...), which every
+# outgoing connection matches as well, so nothing was denied.
 set -eu
 cd "$(dirname "$0")/.."
 

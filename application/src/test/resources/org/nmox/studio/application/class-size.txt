@@ -25,7 +25,7 @@ editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java 1830
 
 editor/src/main/java/org/nmox/studio/editor/outline/OutlineModel.java 1728
 
-infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java 1130
+infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java 1172
 
 infra/src/main/java/org/nmox/studio/infra/ops/OpsHub.java 1437
 

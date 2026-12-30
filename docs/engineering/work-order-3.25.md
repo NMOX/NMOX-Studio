@@ -109,8 +109,8 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 
 | Id | Package | Size | Depends on | State |
 |---|---|---|---|---|
-| A0 | Land this plan, and the record's small corrections | S | | todo |
-| G1 | Infra Deploy and Docker Write Files act on the project that was shown | M | | todo |
+| A0 | Land this plan, and the record's small corrections | S | | done, 3.24.9 |
+| G1 | Infra Deploy and Docker Write Files act on the project that was shown | M | | done, 3.24.9 |
 | H1 | The front page says what the code does | M | | todo |
 | P1 | Flaky tests as a class: open files, and ten builds of one commit | M | | todo |
 | H2 | A language server that only reads, and the address a file names | M | | todo |
