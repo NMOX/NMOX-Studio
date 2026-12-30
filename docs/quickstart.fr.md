@@ -29,7 +29,7 @@ Homebrew vous demande de lancer `brew trust` une seule fois pour tout tap tiers.
 
 Chacun de ces fichiers contient son propre environnement Java : vous n’avez rien d’autre à installer. Seul le zip portable exige que Java 21 ou plus récent soit déjà présent sur la machine.
 
-Le fichier macOS est compilé pour Apple silicon, le fichier Windows pour x64 et les fichiers Linux pour x86-64. Sur tout autre processeur, prenez le zip portable avec un Java 21 ou plus récent à vous. La taille, la mémoire et ce que l’application envoie sur le réseau sont dans [les questions que l’on pose en premier](faq.md), en anglais.
+Le fichier macOS est compilé pour Apple silicon, le fichier Windows pour x64 et les fichiers Linux pour x86-64. Sur tout autre processeur, prenez le zip portable avec votre propre Java 21 ou plus récent. La taille, la mémoire et ce que l’application envoie sur le réseau sont dans [les questions que l’on pose en premier](faq.md), en anglais.
 
 Sous macOS, l’application est notariée par Apple. La première fois que vous l’ouvrez, macOS demande s’il faut ouvrir une application téléchargée depuis Internet : cliquez sur **Ouvrir**.
 

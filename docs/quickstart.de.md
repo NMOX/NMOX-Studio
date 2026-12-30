@@ -55,7 +55,8 @@ Beim Öffnen eines Projekts geschehen drei Dinge:
 
 - Das **Projekt-Studio** links zeigt Ihre Dateien.
 - Die Statuszeile unten zeigt Ihren Git-Zweig. Die Zahl der geänderten Dateien kommt hinzu, sobald dem Ordner vertraut wird, denn sie zu zählen führt git aus.
-- Das **Task-Rack** wird für die Art des Projekts eingerichtet. Ein Vite-Projekt bekommt eine Vite-Konsole, ein Cargo-Projekt Spuren zum Ausführen, Debuggen und Testen, und so weiter. Ein Ordner, der noch kein Projekt ist, aber ein einzelnes Skript enthält — ein `hello.py`, ein `app.js`, ein `main.go` —, bekommt ein Gerät **SOLDER**, das auf diese Datei eingestellt ist: Öffnen Sie den Tab **Task-Rack** und drücken Sie **GO**.
+- Das **Task-Rack** wird für die Art des Projekts eingerichtet. Ein Vite-Projekt bekommt eine Vite-Konsole, ein Cargo-Projekt Spuren zum Ausführen, Debuggen und Testen, und so weiter. Ein Ordner, der noch kein Projekt ist, aber ein einzelnes Skript enthält — ein `hello.py`, ein `app.js`, ein `main.go` —, bekommt ein Gerät **SOLDER**, das darauf eingestellt ist,
+  diese Datei auszuführen: Öffnen Sie den Tab **Task-Rack** und drücken Sie **GO**.
 
 Ist der Ordner ein Git-Repository, dem Sie noch nicht vertraut haben, sagt eine Benachrichtigung, was so lange wartet: die Zahl der geänderten Dateien sowie Hover, Vervollständigung und Gehe-zu-Definition für die Sprachen, deren Server den Code des Projekts ausführen. Klicken Sie auf die Benachrichtigung, um zu entscheiden.
 

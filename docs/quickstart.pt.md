@@ -38,8 +38,7 @@ não há mais nada para instalar. Só o zip portátil precisa de Java 21 ou
 mais novo já instalado na máquina.
 
 O arquivo do macOS é feito para Apple silicon, o do Windows para x64 e os
-do Linux para x86-64. Em qualquer outro processador, use o zip portátil com
-um Java 21 ou mais novo seu. Tamanho, memória e o que o aplicativo envia
+do Linux para x86-64. Em qualquer outro processador, use o zip portátil com o seu próprio Java 21 ou mais novo. Tamanho, memória e o que o aplicativo envia
 pela rede estão nas [perguntas que todo mundo faz primeiro](faq.md), em
 inglês.
 

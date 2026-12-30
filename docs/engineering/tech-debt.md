@@ -35,10 +35,11 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-39 items.
+41 items.
 
 | Item | Kind | What is open |
 |---|---|---|
+| 172 | security | Showing a project in Contract Studio asks the network that its `.nmoxweb3.json` names for its state, and Workspace Trust is not asked. |
 | 166 | security | Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
@@ -75,7 +76,8 @@ code again is a decision; one you only remember making is a guess.
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
-| 175 | structure | Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still. |
+| 173 | structure | Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still. |
+| 171 | words | The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
 | 121 | words | Ukrainian has two words for "debug", one in the product and one in the documents. |
 
@@ -158,7 +160,7 @@ project is sent, and no code runs. The questions page says it. The package
 that measures what a file can make a language server fetch (H2) is the place
 to decide both alike.
 
-### 175. Run Container in the Dockerize tab reads the project on the event thread
+### 173. Run Container in the Dockerize tab reads the project on the event thread
 Status: open [structure] Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still.
 
 From package G1. `DockerizeTab.currentPort` asks `ProjectInspector` and

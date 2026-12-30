@@ -29,7 +29,7 @@ brew install nmox/nmox-studio/nmox-studio
 
 这些文件都自带 Java 运行时，所以你不需要再装别的东西。只有便携版 zip 需要机器上已经装好 Java 21 或更新的版本。
 
-macOS 的文件是为 Apple silicon 构建的，Windows 的文件是为 x64，Linux 的文件是为 x86-64。在其他处理器上，请用便携版 zip，并自备 Java 21 或更新的版本。大小、内存占用，以及应用会通过网络发送什么，见[大家最先问的问题](faq.md)（英文）。
+macOS 的文件为 Apple silicon 构建，Windows 的文件为 x64 构建，Linux 的文件为 x86-64 构建。在其他处理器上，请用便携版 zip，并自备 Java 21 或更新的版本。大小、内存占用，以及应用会通过网络发送什么，见[大家最先问的问题](faq.md)（英文）。
 
 在 macOS 上，应用经过了 Apple 公证。第一次打开时，macOS 会问是否打开这个从互联网下载的应用：点击**打开**。
 
