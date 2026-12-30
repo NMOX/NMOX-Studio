@@ -39,7 +39,7 @@ Four things about its position decide most questions:
 ## What is next
 
 1. **The work order** is
-   [architecture-plan-3.24.md](./architecture-plan-3.24.md). Take the first
+   [work-order-3.25.md](./work-order-3.25.md). Take the first
    package in its status table that is `todo` and whose dependencies are
    `done`.
 2. **What is owed** is the tables at the top of
