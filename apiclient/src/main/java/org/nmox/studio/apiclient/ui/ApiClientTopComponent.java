@@ -39,6 +39,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Environment;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
 import org.nmox.studio.apiclient.ui.WorkspaceFile.Loaded;
+import org.nmox.studio.apiclient.ui.SecretEdits.Written;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
@@ -360,20 +361,9 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_explainPreviewLead=This is exactly what would be sent. Taken out of it: this request’s secrets as written, in any letter case, and their percent-encoded, escaped, hex and base64 forms. A server can still send a secret back changed in a way that cannot be recognised (cut short, masked, reversed, encoded twice). Read it before sending.",
     "ApiClientTopComponent_explainPreviewSend=Send This",
     "ApiClientTopComponent_explainPreviewA11y=The text Explain would send",
-    // {0} is a list of variable names
-    "ApiClientTopComponent_secretsNotKept=The values set in this edit were not kept: {0}. Set them again.",
     "ApiClientTopComponent_secretHistoryTitle=A value that was in .nmoxapi.json is now a secret",
     "ApiClientTopComponent_secretHistory=From now on the file records only the name: {0}. The old value stays in the file’s history if it was ever committed; if it was, replace the credential at its provider.",
     "ApiClientTopComponent_secretsReadOnly=Nothing was changed. A secret variable cannot be stored, renamed, removed or made plain while {0} is read-only here: that file keeps its name.",
-    // {1} is a list of variable names
-    "ApiClientTopComponent_importReadOnly=Not imported. This import brings secret variables ({1}), and they cannot be stored while {0} is read-only here: that file keeps their names.",
-    "ApiClientTopComponent_secretsFileFailed={0} could not be written, so the change to the secret variables is on screen only.",
-    "ApiClientTopComponent_secretsFileRefused={0} had changed on disk, so the change to the secret variables was not written. The file was read again as it is now.",
-    "ApiClientTopComponent_secretsStillThere=Nothing was removed from this machine’s keychain. These secret variables still have their values there: {0}.",
-    "ApiClientTopComponent_secretsStoredAnyway=The values set in this edit are in this machine’s keychain: {0}.",
-    "ApiClientTopComponent_secretsKeychainFailed=The change to the secret variables could not be stored on this machine, so it was not applied and the file was not written.",
-    // {0} is the variables as typed in a request: '{{'api_key'}}'
-    "ApiClientTopComponent_secretsNotGiven=Nothing was changed: this machine’s keychain gave no value for {0}, which this rename needs. Unlock the keychain, or allow the access, and try again.",
     "ApiClientTopComponent_variablesStale=These edits were not applied: the workspace was reloaded while the dialog was open. Open Variables… again.",
     "ApiClientTopComponent_plainCredentialsTitle=Variables that look like credentials are in .nmoxapi.json as plain text",
     "ApiClientTopComponent_plainCredentialsDetail=Click to open Variables… and tick Secret to move a value to this machine’s keychain: {0}.",
@@ -435,15 +425,17 @@ public final class ApiClientTopComponent extends TopComponent {
             new org.nmox.studio.core.util.SaveLane("API Studio workspace saves");
 
     private static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
-    private static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
+    static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
     private static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
 
-    private Workspace workspace;
+    Workspace workspace;
     private Request current;
     private final ApiClient client = new ApiClient();
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** Secret variables on their way to the keychain and the file. */
+    private final SecretEdits secretEdits = new SecretEdits(this);
     private final JTable keepTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
 
     interface Sender {
@@ -451,7 +443,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 org.nmox.studio.apiclient.api.CookieJar jar);
     }
 
-    private final Timer saveDebounce;
+    final Timer saveDebounce;
     private boolean loading;
 
     /**
@@ -489,14 +481,14 @@ public final class ApiClientTopComponent extends TopComponent {
      * nobody has seen. Unlike a foreign edit there is nothing to reload TO,
      * so writes are refused out loud until the file can be read again.
      */
-    private boolean workspaceReadOnly;
+    boolean workspaceReadOnly;
     /**
      * What the strip says while {@link #workspaceReadOnly} holds — the one
      * of three reasons that applies (3.4): the file could not be read, it
      * holds git's unresolved merge conflict, or a newer NMOX Studio wrote
      * values this one would drop. Every refused save repeats it.
      */
-    private String readOnlyText = "";
+    String readOnlyText = "";
     /** Follows the rack's mid-session re-aims; see onProjectReaimed. */
     private final org.nmox.studio.core.spi.ProjectAim.Listener rackListener;
     private boolean rackListenerAttached;
@@ -846,7 +838,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** Every verdict rides here so the strip remembers what a notice must restore. */
-    private void verdict(String text, Color color) {
+    void verdict(String text, Color color) {
         show(strip.verdict(text, color));
     }
 
@@ -1200,11 +1192,11 @@ public final class ApiClientTopComponent extends TopComponent {
             java.util.List<String> importerNotes, boolean anonymous) {
         if (secretHold > 0) {
             // an earlier secret edit is between the keychain and the file
-            afterHold.add(() -> applyCollectionImport(name, requests, variables, markedSecret,
+            secretEdits.afterHold.add(() -> applyCollectionImport(name, requests, variables, markedSecret,
                     importerNotes, anonymous));
             return;
         }
-        if (refusedReadOnly(org.nmox.studio.apiclient.api.ImportMerge.secretNames(variables, markedSecret))) {
+        if (secretEdits.refusedReadOnly(org.nmox.studio.apiclient.api.ImportMerge.secretNames(variables, markedSecret))) {
             return;
         }
         Collection c = new Collection();
@@ -1223,7 +1215,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // a variable that arrived as a secret: its value goes to the keychain,
         // then the file is written, now (commitSecrets); with none, the
         // debounce is armed as for any edit
-        commitSecrets(merged.target(), merged.ops());
+        secretEdits.commitSecrets(merged.target(), merged.ops());
         StringBuilder msg = new StringBuilder(anonymous
                 ? Bundle.ApiClientTopComponent_importedCount(c.requests.size())
                 : Bundle.ApiClientTopComponent_importedNamed(c.name, c.requests.size()));
@@ -1253,206 +1245,12 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /**
-     * Every keychain call a secret variable makes runs here: one thread, so
-     * one edit's three steps finish before the next edit's first. It is NOT
-     * the save lane (the event thread drains that one before a reload, and
-     * a keychain call can sit behind an OS prompt), and the event thread
-     * never waits on it.
-     */
-    private static final RequestProcessor KEYCHAIN = new RequestProcessor("API Studio keychain", 1);
-
-    /** How long a secret edit waits for its own file write before it gives up and deletes nothing. */
-    private static final int WRITE_WAIT_SECONDS = 30;
-
-    /**
      * EDT-confined. Above zero while a secret edit's values are on their
      * way INTO the keychain: no file write is queued (it would drop a value
      * from the file before the keychain has it) and no reload or re-aim is
      * applied (it would replace the workspace the edit was made in).
      */
-    private int secretHold;
-    /** EDT-confined: a save was wanted during the hold. */
-    private boolean saveHeld;
-    /** EDT-confined: what waits for the hold to end, in order. */
-    private final java.util.List<Runnable> afterHold = new java.util.ArrayList<>();
-
-    /** EDT. Runs now, or as soon as no secret edit is between the keychain and the file. */
-    private void whenSecretsSettle(Runnable work) {
-        if (secretHold > 0) {
-            afterHold.add(work);
-        } else {
-            work.run();
-        }
-    }
-
-    /**
-     * EDT, after the model took an edit to an environment's secrets. The
-     * edit is finished in three steps, in this order, and the middle one is
-     * not the debounce's (a secret's edit is written NOW):
-     * <ol>
-     * <li>keychain lane: {@code SecretVariables.store}, the half that only
-     *     adds (new values, a renamed secret's copy);</li>
-     * <li>the file write, through {@link #save} like any other;</li>
-     * <li>keychain lane, ONLY if that write succeeded:
-     *     {@code SecretVariables.finish}, the deletes.</li>
-     * </ol>
-     * The first cut did the keychain's whole half first and let the file
-     * follow 800 ms later. A review measured what that cost: a secret made
-     * plain while the file had changed on disk was deleted, the write was
-     * refused, and the reload brought the secret back with no value. Now a
-     * write that is refused or fails deletes nothing, and the strip says
-     * where the values are.
-     *
-     * <p>The caller has already refused a read-only workspace, in words.
-     */
-    private void commitSecrets(Environment env,
-            java.util.List<org.nmox.studio.apiclient.api.SecretVariables.Op> ops) {
-        if (env == null || ops.isEmpty()) {
-            touch();
-            return;
-        }
-        Workspace edited = workspace;
-        File dir = boundDir();
-        String environmentId = env.id;
-        saveDebounce.stop();
-        secretHold++;
-        KEYCHAIN.post(() -> {
-            org.nmox.studio.apiclient.api.SecretVariables.Pending stored = null;
-            String why = Bundle.ApiClientTopComponent_secretsKeychainFailed();
-            try {
-                stored = org.nmox.studio.apiclient.api.SecretVariables.store(dir, environmentId, ops);
-            } catch (org.nmox.studio.apiclient.api.SecretVariables.NotGivenException locked) {
-                why = Bundle.ApiClientTopComponent_secretsNotGiven(locked.names());
-            } catch (RuntimeException ex) {
-                // the class only: a message could quote what it was storing
-                java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName()).log(
-                        java.util.logging.Level.WARNING,
-                        "API Studio could not store a secret variable: {0}", ex.getClass().getName());
-            }
-            org.nmox.studio.apiclient.api.SecretVariables.Pending pending = stored;
-            String notStored = why;
-            java.util.concurrent.CompletableFuture<Written> written = new java.util.concurrent.CompletableFuture<>();
-            SwingUtilities.invokeLater(() -> {
-                try {
-                    if (pending == null) {
-                        // The model says "secret" for a value the keychain
-                        // does not hold. Nothing of it may reach the file:
-                        // not the save the debounce wanted during the hold
-                        // (a keychain prompt can outlast 800 ms), and not
-                        // anything queued behind this edit. So the held
-                        // save is dropped and the reload goes FIRST.
-                        saveDebounce.stop();
-                        saveHeld = false;
-                        afterHold.add(0, () -> {
-                            if (workspace == edited) {
-                                loadWorkspace();
-                            }
-                            verdict(notStored, FAIL_RED);
-                        });
-                        written.complete(Written.NOT_STORED);
-                    } else if (workspace != edited || workspaceReadOnly) {
-                        written.complete(Written.REFUSED); // cannot happen while the hold defers reloads; the floor
-                    } else {
-                        saveNow(written);
-                    }
-                } finally {
-                    releaseSecretHold();
-                }
-            });
-            Written outcome;
-            try {
-                outcome = written.get(WRITE_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                outcome = Written.FAILED;
-            } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException lost) {
-                outcome = Written.FAILED;
-            }
-            if (pending == null) {
-                return; // said, and the workspace read again, on the EDT above
-            }
-            if (outcome == Written.WRITTEN) {
-                org.nmox.studio.apiclient.api.SecretVariables.finish(pending);
-                return;
-            }
-            Written how = outcome;
-            if (!WorkspaceIO.holdsEnvironment(dir, environmentId)) {
-                // The file has no record of this environment's id (its first
-                // secret was this edit), so the id is minted again at the
-                // next load and nothing would ever read what was stored
-                // under this one. A review measured the old notice telling a
-                // person the value was "in this machine's keychain". It is
-                // taken back out, and the notice says to set it again.
-                java.util.List<String> gone = org.nmox.studio.apiclient.api.SecretVariables.discard(pending);
-                java.util.List<String> still = new java.util.ArrayList<>(pending.stored());
-                still.removeAll(gone);
-                SwingUtilities.invokeLater(() -> secretsNotWritten(how, java.util.List.of(), still, gone));
-                return;
-            }
-            if (outcome == Written.REFUSED) {
-                org.nmox.studio.apiclient.api.SecretVariables.undo(pending);
-            }
-            java.util.List<String> kept = pending.leaving();
-            java.util.List<String> set = org.nmox.studio.apiclient.api.SecretVariables.storedAnyway(
-                    pending, outcome == Written.REFUSED);
-            SwingUtilities.invokeLater(() -> secretsNotWritten(how, kept, set, java.util.List.of()));
-        });
-    }
-
-    /** What became of the file write a secret edit was waiting for. */
-    enum Written {
-        /** The file holds the edit. */
-        WRITTEN,
-        /** The file had changed on disk, or is read-only: nothing was written and the workspace was read again. */
-        REFUSED,
-        /** The write threw, or never reported. The edit is still on screen. */
-        FAILED,
-        /** The keychain half itself failed, so no write was tried. */
-        NOT_STORED
-    }
-
-    /** EDT. The hold ends: the save a held edit wanted goes out, then whatever waited for it. */
-    private void releaseSecretHold() {
-        if (--secretHold > 0) {
-            return;
-        }
-        if (saveHeld) {
-            saveHeld = false;
-            save();
-        }
-        java.util.List<Runnable> waiting = new java.util.ArrayList<>(afterHold);
-        afterHold.clear();
-        waiting.forEach(Runnable::run);
-    }
-
-    /**
-     * EDT. A secret edit's file write did not happen, so nothing was
-     * removed from the keychain; this says so, and names the secrets whose
-     * values are therefore still there (the ones the edit removed, renamed
-     * or made plain) and the ones it gave a value, which the keychain
-     * holds whatever became of the file; or, for an environment the file
-     * has no id for, the ones whose values were NOT kept ({@code notKept}).
-     */
-    private void secretsNotWritten(Written outcome, java.util.List<String> kept, java.util.List<String> set,
-            java.util.List<String> notKept) {
-        if (outcome == Written.REFUSED && kept.isEmpty() && set.isEmpty() && notKept.isEmpty()) {
-            return; // writeRefused has said the edit was not written, and nothing else is true
-        }
-        StringBuilder text = new StringBuilder(outcome == Written.REFUSED
-                ? Bundle.ApiClientTopComponent_secretsFileRefused(WorkspaceIO.FILENAME)
-                : Bundle.ApiClientTopComponent_secretsFileFailed(WorkspaceIO.FILENAME));
-        if (!notKept.isEmpty()) {
-            text.append(' ').append(Bundle.ApiClientTopComponent_secretsNotKept(String.join(", ", notKept)));
-        }
-        if (!kept.isEmpty()) {
-            text.append(' ').append(Bundle.ApiClientTopComponent_secretsStillThere(String.join(", ", kept)));
-        }
-        if (!set.isEmpty()) {
-            text.append(' ').append(Bundle.ApiClientTopComponent_secretsStoredAnyway(String.join(", ", set)));
-        }
-        verdict(text.toString(), FAIL_RED);
-        secretNotice.accept(Bundle.ApiClientTopComponent_cannotSave(), text.toString());
-    }
+    int secretHold;
 
     /** A notification that stays until read; a field so a headless test can see it. */
     java.util.function.BiConsumer<String, String> secretNotice = (title, detail) -> balloon(title, detail, false, null);
@@ -1465,40 +1263,7 @@ public final class ApiClientTopComponent extends TopComponent {
         if (SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("the keychain lane needs the event thread to finish");
         }
-        awaitKeychain();
-    }
-
-    /** Off the EDT: behind every keychain task queued so far. False when the wait ran out. */
-    private static boolean awaitKeychain() {
-        try {
-            return KEYCHAIN.post(() -> { }).waitFinished((WRITE_WAIT_SECONDS + 5) * 1000L);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
-    }
-
-    /**
-     * EDT. Why a read-only workspace takes no change to a secret variable,
-     * said before anything is dropped. A secret's NAME is kept in the file
-     * that cannot be written here, so a value stored now would belong to a
-     * name that exists nowhere; a review measured the old behaviour (the
-     * keychain call was skipped without a word, the import report said
-     * "stored", and Send went out with the old value).
-     */
-    private void refuseSecretsReadOnly(String text) {
-        verdict(text, FAIL_RED);
-        secretNotice.accept(readOnlyText, text);
-    }
-
-    /** EDT. True, having said why, when this import would store a secret in a workspace that cannot be written. */
-    private boolean refusedReadOnly(java.util.List<String> importedSecrets) {
-        if (!workspaceReadOnly || importedSecrets.isEmpty()) {
-            return false;
-        }
-        refuseSecretsReadOnly(Bundle.ApiClientTopComponent_importReadOnly(
-                WorkspaceIO.FILENAME, String.join(", ", importedSecrets)));
-        return true;
+        SecretEdits.awaitKeychain();
     }
 
     /** Shows the import report; a field so a headless test can stand in for the dialog. */
@@ -1679,17 +1444,17 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     void applyEnvironmentImport(org.nmox.studio.apiclient.api.PostmanCodec.ImportedEnvironment got) {
         if (secretHold > 0) {
-            afterHold.add(() -> applyEnvironmentImport(got));
+            secretEdits.afterHold.add(() -> applyEnvironmentImport(got));
             return;
         }
-        if (refusedReadOnly(org.nmox.studio.apiclient.api.ImportMerge.secretNames(got.values(), got.secrets()))) {
+        if (secretEdits.refusedReadOnly(org.nmox.studio.apiclient.api.ImportMerge.secretNames(got.values(), got.secrets()))) {
             return;
         }
         org.nmox.studio.apiclient.api.ImportMerge.Outcome merged =
                 org.nmox.studio.apiclient.api.ImportMerge.environment(workspace, got.name(), got.values(),
                         got.secrets());
         rebuildEnvironments();
-        commitSecrets(merged.target(), merged.ops());
+        secretEdits.commitSecrets(merged.target(), merged.ops());
         String summary = (merged.created()
                 ? Bundle.ApiClientTopComponent_createdEnvironment(merged.target().name, merged.added())
                 : Bundle.ApiClientTopComponent_updatedEnvironment(merged.target().name, merged.added())) + ".";
@@ -2699,7 +2464,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 if (refused == null && !named.isEmpty()) {
                     // a value typed or imported a moment ago is still on its
                     // way to the keychain on its lane: wait for it
-                    awaitKeychain();
+                    SecretEdits.awaitKeychain();
                 }
                 if (refused == null) {
                     // where would they go, and in what? Asked before the
@@ -2721,7 +2486,7 @@ public final class ApiClientTopComponent extends TopComponent {
                                 SecretHosts.onlyReferences(request.authToken) ? SecretHosts.Saved.NONE
                                         : SecretHosts.Saved.HERE, null, takenOver);
                         if (!named.isEmpty()) {
-                            awaitKeychain();
+                            SecretEdits.awaitKeychain();
                         }
                         refused = hosts.refusalBeforeKeychain(door);
                         yes |= hosts.answeredYes();
@@ -4074,11 +3839,11 @@ public final class ApiClientTopComponent extends TopComponent {
     /** EDT, after the yes: the environment leaves the model, and its secrets leave the keychain. */
     void removeEnvironment(Environment env) {
         if (secretHold > 0) {
-            afterHold.add(() -> removeEnvironment(env));
+            secretEdits.afterHold.add(() -> removeEnvironment(env));
             return;
         }
         if (workspaceReadOnly && !env.secrets.isEmpty()) {
-            refuseSecretsReadOnly(Bundle.ApiClientTopComponent_secretsReadOnly(WorkspaceIO.FILENAME));
+            secretEdits.refuseSecretsReadOnly(Bundle.ApiClientTopComponent_secretsReadOnly(WorkspaceIO.FILENAME));
             return;
         }
         if (!org.nmox.studio.apiclient.api.EnvironmentEdits.delete(workspace, env)) {
@@ -4092,7 +3857,7 @@ public final class ApiClientTopComponent extends TopComponent {
         // and its secrets must still have their values then (commitSecrets).
         // A RENAME needs no such step: a value is filed under the
         // environment's id, not its name.
-        commitSecrets(env, org.nmox.studio.apiclient.api.SecretVariables.forgetAll(env));
+        secretEdits.commitSecrets(env, org.nmox.studio.apiclient.api.SecretVariables.forgetAll(env));
     }
 
     /**
@@ -4132,7 +3897,7 @@ public final class ApiClientTopComponent extends TopComponent {
         String environmentId = env.id;
         java.util.Set<String> names = new java.util.LinkedHashSet<>(env.secrets);
         RP.post(() -> {
-            awaitKeychain(); // a value set a moment ago may still be on its way in
+            SecretEdits.awaitKeychain(); // a value set a moment ago may still be on its way in
             names.removeAll(org.nmox.studio.apiclient.api.SecretLedger.defined(dir, environmentId, names));
             SwingUtilities.invokeLater(() -> panel.model().noValue(names));
         });
@@ -4147,7 +3912,7 @@ public final class ApiClientTopComponent extends TopComponent {
         File dir = boundDir();
         String environmentId = env.id;
         return (names, answer) -> RP.post(() -> {
-            awaitKeychain();
+            SecretEdits.awaitKeychain();
             Map<String, String> values = org.nmox.studio.apiclient.api.SecretVariables.read(
                     dir, environmentId, names);
             SwingUtilities.invokeLater(() -> answer.accept(values));
@@ -4174,7 +3939,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     /**
      * EDT. What the dialog's OK does: the model takes the new plain map and
-     * secret names, and {@link #commitSecrets} carries the keychain's half
+     * secret names, and {@link SecretEdits#commitSecrets} carries the keychain's half
      * out around a file write made now. A read-only workspace refuses an
      * edit that touches a secret, whole and before the model changes: the
      * first cut dropped the in-memory value and skipped the keychain
@@ -4183,11 +3948,11 @@ public final class ApiClientTopComponent extends TopComponent {
     void applyVariableEdits(Environment env, org.nmox.studio.apiclient.api.VariableEdits.Plan plan) {
         if (secretHold > 0) {
             Workspace edited = workspace;
-            afterHold.add(() -> closeVariables(edited, env, plan));
+            secretEdits.afterHold.add(() -> closeVariables(edited, env, plan));
             return;
         }
         if (workspaceReadOnly && plan.touchesSecrets(env)) {
-            refuseSecretsReadOnly(Bundle.ApiClientTopComponent_secretsReadOnly(WorkspaceIO.FILENAME));
+            secretEdits.refuseSecretsReadOnly(Bundle.ApiClientTopComponent_secretsReadOnly(WorkspaceIO.FILENAME));
             return;
         }
         // plain in the file until this edit, secret from now on: the value
@@ -4199,7 +3964,7 @@ public final class ApiClientTopComponent extends TopComponent {
             }
         }
         org.nmox.studio.apiclient.api.VariableEdits.apply(env, plan);
-        commitSecrets(env, plan.ops());
+        secretEdits.commitSecrets(env, plan.ops());
         if (!wasInFile.isEmpty()) {
             secretNotice.accept(Bundle.ApiClientTopComponent_secretHistoryTitle(),
                     Bundle.ApiClientTopComponent_secretHistory(String.join(", ", wasInFile)));
@@ -4228,17 +3993,17 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** The dir this workspace is bound to — saves and the pulse aim here. */
-    private File boundDir() {
+    File boundDir() {
         return rebind.boundDir();
     }
 
     /** (Re)loads the bound project's workspace in place — EDT. */
-    private void loadWorkspace() {
+    void loadWorkspace() {
         if (secretHold > 0) {
             // a secret edit is between the keychain and the file: a reload
             // now would replace the workspace it was made in before its
             // write was even queued. It runs when the edit has saved.
-            afterHold.add(this::loadWorkspace);
+            secretEdits.afterHold.add(this::loadWorkspace);
             return;
         }
         // the read must see every queued write — a reload racing a save
@@ -4340,7 +4105,7 @@ public final class ApiClientTopComponent extends TopComponent {
             return;
         }
         java.util.List<String> fileIds = WorkspaceFile.requestIds(workspace);
-        KEYCHAIN.post(() -> org.nmox.studio.apiclient.api.SecretLedger.sameProject(dir, fileIds));
+        SecretEdits.KEYCHAIN.post(() -> org.nmox.studio.apiclient.api.SecretLedger.sameProject(dir, fileIds));
     }
 
     /**
@@ -4487,7 +4252,7 @@ public final class ApiClientTopComponent extends TopComponent {
         });
     }
 
-    private void touch() {
+    void touch() {
         if (!loading) {
             saveDebounce.restart();
         }
@@ -4531,10 +4296,15 @@ public final class ApiClientTopComponent extends TopComponent {
         save(null);
     }
 
+    /** EDT. {@link #save()}, for the classes this window is made of. */
+    void saveWorkspace() {
+        save();
+    }
+
     /** EDT: the write a secret edit is waiting on. It goes out now, and reports how it went. */
-    private void saveNow(java.util.concurrent.CompletableFuture<Written> written) {
+    void saveNow(java.util.concurrent.CompletableFuture<Written> written) {
         saveDebounce.stop();
-        saveHeld = false;
+        secretEdits.saveHeld = false;
         save(written);
     }
 
@@ -4560,7 +4330,7 @@ public final class ApiClientTopComponent extends TopComponent {
         if (written == null && secretHold > 0) {
             // a secret edit's values are still on their way into the
             // keychain: a write now could drop one from the file first
-            saveHeld = true;
+            secretEdits.saveHeld = true;
             return;
         }
         File target = new File(boundDir(), WorkspaceIO.FILENAME);
@@ -4840,7 +4610,7 @@ public final class ApiClientTopComponent extends TopComponent {
         if (secretHold > 0) {
             // as in loadWorkspace: the edit in flight belongs to the project
             // still bound, and saves there before the aim moves
-            afterHold.add(this::onProjectReaimed);
+            secretEdits.afterHold.add(this::onProjectReaimed);
             return;
         }
         File aimed = projectDir();
@@ -4856,7 +4626,7 @@ public final class ApiClientTopComponent extends TopComponent {
         }
         RP.post(() -> {
             Loaded loaded = WorkspaceFile.readWorkspace(aimed);
-            SwingUtilities.invokeLater(() -> whenSecretsSettle(() -> {
+            SwingUtilities.invokeLater(() -> secretEdits.whenSecretsSettle(() -> {
                 if (!rebind.shouldApply(aimed, projectDir())) {
                     return; // re-aimed again while reading — the newer aim wins
                 }
