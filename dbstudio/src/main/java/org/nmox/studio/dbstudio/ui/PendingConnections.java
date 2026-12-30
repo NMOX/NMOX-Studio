@@ -20,6 +20,7 @@ import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.RP;
  */
 @Messages({
     "DbStudioTopComponent_askedElsewhere=Nothing was changed — the question was about another project",
+    "DbStudioTopComponent_savedInItsOwn={0} was saved in {1}, the project it was made for",
     "DbStudioTopComponent_connectionWaiting={0} is not saved in {1} yet — it is kept here and written as soon as the file can be; its password stays in the keychain"
 })
 final class PendingConnections {
@@ -54,13 +55,52 @@ final class PendingConnections {
 
     /**
      * EDT: {@code spec} was confirmed for {@code dir}, and the window reads another project by now:
-     * a dialog does not stop a project change. It is held for its own project, written when that one
-     * is read again, and said.
+     * a dialog does not stop a project change. It is held for its own project and written into that
+     * one's file, or stays held until the project is read again; either is said.
      */
     void holdForTheOneThatWasLeft(File dir, ConnectionSpec spec) {
         HeldConnection held = hold(dir, spec);
-        heldSaid.add(held);
-        sayHeldWaiting(List.of(spec.name()));
+        DbStudioTopComponent.SAVES.save(() -> {
+            boolean written = writeWhereItBelongs(held);
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (written) {
+                    heldConnectionsLanded(List.of(held));
+                    window.status(Bundle.DbStudioTopComponent_savedInItsOwn(spec.name(), dir.getName()), Color.GRAY);
+                } else if (heldConnections.contains(held) && heldSaid.add(held)) {
+                    sayHeldWaiting(List.of(spec.name()));
+                }
+            });
+        });
+    }
+
+    /**
+     * Save lane: puts one held connection into the file of a project the window does not show, so
+     * that it does not live in memory only, and answers whether it did. A file that could not be read, that is not there whole,
+     * that still carries an older release's history, or that changed since it was read, is left
+     * alone: the connection stays held for the next time its project is read.
+     */
+    private boolean writeWhereItBelongs(HeldConnection held) {
+        File file = new File(held.dir(), DbWorkspaceIO.FILENAME);
+        org.nmox.studio.dbstudio.io.ExternalEdits seen = new org.nmox.studio.dbstudio.io.ExternalEdits();
+        seen.recordOwn(org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(file)); // before the read
+        DbWorkspaceIO.LoadOutcome outcome = DbWorkspaceIO.loadWorkspaceGuarded(held.dir());
+        if (outcome.readOnly() || outcome.backup() != null || !outcome.workspace().history().isEmpty()) {
+            return false;
+        }
+        List<ConnectionSpec> all = new ArrayList<>(outcome.workspace().connections());
+        all.removeIf(s -> s.id().equals(held.spec().id()));
+        all.add(held.spec());
+        String json = DbWorkspaceIO.toJson(new DbWorkspaceIO.Workspace(all, List.of(), outcome.workspace().saved()));
+        if (seen.beforeWrite(file, org.nmox.studio.core.util.BoundedReads.DEFAULT_MAX_BYTES)
+                != org.nmox.studio.core.util.SelfWriteTracker.OnDisk.OURS) {
+            return false;
+        }
+        try {
+            org.nmox.studio.core.util.AtomicFiles.writeString(file.toPath(), json);
+        } catch (java.io.IOException stillHeld) {
+            return false;
+        }
+        return true;
     }
 
     private HeldConnection hold(File dir, ConnectionSpec spec) {

@@ -73,13 +73,21 @@ class ReloadUnderDialogTest {
     }
 
     /** EDT: what a re-aim ends in. */
-    private void theirsIsShown() {
+    private void show(File project) {
         try {
-            Object loaded = WorkspaceFile.readWorkspace(another);
+            // as a re-aim does it: without this the window goes on writing into the first folder,
+            // and "the other project's file is unchanged" could not fail (the review of D6)
+            java.lang.reflect.Field f = ApiClientTopComponent.class.getDeclaredField("rebind");
+            f.setAccessible(true);
+            var rebind = (org.nmox.studio.apiclient.api.ProjectRebind) f.get(window);
+            assertThat(rebind.shouldLoad(project)).isTrue();
+            assertThat(rebind.shouldApply(project, project)).isTrue();
+            assertThat(window.boundDir()).isEqualTo(project);
+            Object loaded = WorkspaceFile.readWorkspace(project);
             for (Method m : ApiClientTopComponent.class.getDeclaredMethods()) {
                 if (m.getName().equals("applyWorkspace")) {
                     m.setAccessible(true);
-                    m.invoke(window, loaded, another);
+                    m.invoke(window, loaded, project);
                 }
             }
         } catch (ReflectiveOperationException e) {
@@ -97,7 +105,7 @@ class ReloadUnderDialogTest {
                 if (descriptor instanceof NotifyDescriptor.InputLine line) {
                     line.setInputText("Named in the dialog");
                 }
-                theirsIsShown();
+                show(another);
                 return answer;
             }
 
@@ -107,6 +115,12 @@ class ReloadUnderDialogTest {
             }
         };
         String[] said = new String[1];
+        if (!dir.equals(window.boundDir())) { // the gesture before this one ended in the other project
+            SwingUtilities.invokeAndWait(() -> {
+                show(dir);
+                window.tree.setSelectionRow(0);
+            });
+        }
         SwingUtilities.invokeAndWait(() -> Lookups.executeWith(
                 new ProxyLookup(Lookups.singleton(person), Lookup.getDefault()), () -> {
                     on(part, gesture);
@@ -161,6 +175,7 @@ class ReloadUnderDialogTest {
                 StandardCharsets.UTF_8).replace("\r\n", "\n");
         Matcher chooser = Pattern.compile("\\.showOpenDialog\\(\\);\n([^\n]*)\n").matcher(source);
         List<String> after = chooser.results().map(r -> r.group(1).strip()).toList();
+        assertThat(source.split("stillIn\\(from, ", -1)).as("and once more when the file has been read").hasSize(7);
         assertThat(after).hasSize(6).containsOnly("if (file == null || window.envs.reloadedSince(opened)) {");
         assertThat(source.replaceAll("\\s+", " "))
                 .contains("DialogDescriptor.OK_OPTION || window.envs.reloadedSince(opened)");

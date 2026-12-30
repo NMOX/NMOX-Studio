@@ -32,6 +32,7 @@ import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.noBackend;
  * a run asks it for a backend, and an Apply takes the one it holds or none.
  */
 @Messages({
+    "DbStudioTopComponent_runEndedElsewhere=What you ran in {0} has ended; its results are not shown in this project",
     "DbStudioTopComponent_consoleEmpty=Console is empty — type a query first",
     "DbStudioTopComponent_nothingToRun=Nothing to run",
     "DbStudioTopComponent_running=Running…",
@@ -100,6 +101,7 @@ final class StatementRuns {
         window.applyTicket = ticket;
         window.refreshActions();
         window.status(Bundle.DbStudioTopComponent_running(), Color.GRAY);
+        java.io.File asked = window.boundDir();
         long started = System.currentTimeMillis();
         window.lane(spec).post(() -> {
             DbBackend backend;
@@ -132,6 +134,17 @@ final class StatementRuns {
             SwingUtilities.invokeLater(() -> {
                 window.running = false;
                 clearTicket(ticket);
+                if (!asked.equals(window.boundDir())) {
+                    // the window reads another project by now: these rows, this text and
+                    // its history are not that one's (the connection went when it changed)
+                    if (backend != null) {
+                        window.leftTheWindow(spec, backend); // closes what was dialled late
+                    }
+                    window.refreshActions();
+                    window.status(Bundle.DbStudioTopComponent_runEndedElsewhere(asked.getName()), Color.GRAY);
+                    window.recheckDeferredExternal();
+                    return;
+                }
                 window.runHistory.ran(text, engineLabel(spec));
                 window.results.showResults(spec, tabs, totalMs);
                 if (ticket.cancelled() && !tabs.isEmpty()) {

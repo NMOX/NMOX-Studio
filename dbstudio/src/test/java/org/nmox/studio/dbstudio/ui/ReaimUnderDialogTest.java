@@ -98,7 +98,7 @@ class ReaimUnderDialogTest {
     }
 
     @Test
-    @DisplayName("Add Connection: it is not the next project's; it is said, held, and written when its own project is read again")
+    @DisplayName("Add Connection: it is not the next project's; it is written into its own project's file and said")
     void add() throws Exception {
         String held = theirsHolds(SHOP);
         f.answers.add(d -> {
@@ -112,9 +112,10 @@ class ReaimUnderDialogTest {
             return NotifyDescriptor.OK_OPTION;
         });
         f.press("addConnection");
-        assertThat(f.status()).contains("ours").contains("not saved");
         assertThat(theirsNow()).isEqualTo(held);
+        assertThat(f.status()).contains("ours was saved in " + project.getFileName());
         assertThat(f.window.specs).containsExactly(SHOP);
+        assertThat(Files.readString(project.resolve(DbWorkspaceIO.FILENAME))).contains("\"ours\"");
 
         f.onEdt(() -> {
             bind(project);
@@ -123,6 +124,38 @@ class ReaimUnderDialogTest {
         assertThat(f.saved()).contains("\"ours\"");
         assertThat(f.window.specs).extracting(ConnectionSpec::name).containsExactly("ours");
         assertThat(theirsNow()).isEqualTo(held);
+    }
+
+    @Test
+    @DisplayName("a connection whose own file cannot be read is held for it alone, and said once")
+    void heldWhenItsFileCannotBeRead() throws Exception {
+        String held = theirsHolds();
+        Files.writeString(project.resolve(DbWorkspaceIO.FILENAME), "<<<<<<< ours\n{}\n=======\n{}\n>>>>>>> theirs\n");
+        f.press("holdUntilSaved", SHOP); // the same id in a second worktree
+        f.onEdt(() -> {
+            bind(theirs);
+            f.window.pending.holdForTheOneThatWasLeft(theirs.toFile(), SHOP);
+            f.window.pending.holdForTheOneThatWasLeft(project.toFile(), SHOP);
+            return null;
+        });
+        f.saved();
+        assertThat(f.window.pending.heldConnections).extracting(PendingConnections.HeldConnection::dir)
+                .as("the other project's was written, this one's waits").containsExactly(project.toFile());
+        assertThat(Files.readString(project.resolve(DbWorkspaceIO.FILENAME))).startsWith("<<<<<<<");
+        f.onEdt(() -> {
+            bind(theirs);
+            return null;
+        });
+        assertThat(f.balloons).as("said once").filteredOn(b -> b.contains("shop is not saved")).hasSize(1);
+        assertThat(theirsNow()).isNotEqualTo(held).contains("\"shop\"");
+
+        Files.writeString(project.resolve(DbWorkspaceIO.FILENAME), DbWorkspaceIO.toJson(List.of()));
+        f.onEdt(() -> {
+            bind(project);
+            return null;
+        });
+        assertThat(f.saved()).contains("\"shop\"");
+        assertThat(f.window.pending.heldConnections).isEmpty();
     }
 
     @Test

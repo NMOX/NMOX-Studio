@@ -143,6 +143,7 @@ final class ImportExport {
      */
     void importHttpFrom(java.io.File file) {
         // read + parse off the EDT (the v1.108.0 Load-Patch law), apply on it
+        java.io.File from = window.boundDir();
         RP.post(() -> {
             org.nmox.studio.apiclient.api.HttpFileCodec.Imported got;
             try {
@@ -155,8 +156,17 @@ final class ImportExport {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> applyHttpImport(file, got));
+            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyHttpImport(file, got)));
         });
+    }
+
+    /** EDT: what was read lands in the project it was asked for, or nowhere, and that is said. */
+    private void stillIn(java.io.File from, Runnable land) {
+        if (java.util.Objects.equals(from, window.boundDir())) {
+            land.run();
+        } else {
+            window.verdict(Bundle.ApiClientTopComponent_askedElsewhere(), ApiClientTopComponent.FAIL_RED);
+        }
     }
 
     /** Import an OpenAPI 3 JSON document as a whole collection. */
@@ -171,6 +181,7 @@ final class ImportExport {
         if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
+        java.io.File from = window.boundDir();
         RP.post(() -> {
             org.nmox.studio.apiclient.api.OpenApiCodec.Imported got;
             try {
@@ -183,8 +194,8 @@ final class ImportExport {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.title(), got.requests(),
-                    got.variables(), got.secrets(), got.notes(), false));
+            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyCollectionImport(got.title(), got.requests(),
+                    got.variables(), got.secrets(), got.notes(), false)));
         });
     }
 
@@ -285,6 +296,7 @@ final class ImportExport {
         if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
+        java.io.File from = window.boundDir();
         RP.post(() -> {
             org.nmox.studio.apiclient.api.PostmanCodec.Imported got;
             try {
@@ -297,8 +309,8 @@ final class ImportExport {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.name(), got.requests(),
-                    got.variables(), got.secrets(), got.notes(), false));
+            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyCollectionImport(got.name(), got.requests(),
+                    got.variables(), got.secrets(), got.notes(), false)));
         });
     }
 
@@ -359,6 +371,7 @@ final class ImportExport {
         if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
+        java.io.File from = window.boundDir();
         RP.post(() -> {
             org.nmox.studio.apiclient.api.PostmanCodec.ImportedEnvironment got;
             try {
@@ -371,7 +384,7 @@ final class ImportExport {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> applyEnvironmentImport(got));
+            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyEnvironmentImport(got)));
         });
     }
 
@@ -387,6 +400,7 @@ final class ImportExport {
         if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
+        java.io.File from = window.boundDir();
         RP.post(() -> {
             org.nmox.studio.apiclient.api.InsomniaCodec.Imported got;
             try {
@@ -399,8 +413,8 @@ final class ImportExport {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> applyCollectionImport(got.name(), got.requests(),
-                    got.variables(), got.secrets(), got.notes(), false));
+            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyCollectionImport(got.name(), got.requests(),
+                    got.variables(), got.secrets(), got.notes(), false)));
         });
     }
 
@@ -416,6 +430,7 @@ final class ImportExport {
         if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
+        java.io.File from = window.boundDir();
         RP.post(() -> {
             org.nmox.studio.apiclient.api.HarCodec.Imported got;
             try {
@@ -428,7 +443,7 @@ final class ImportExport {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> applyHarImport(file, got));
+            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyHarImport(file, got)));
         });
     }
 

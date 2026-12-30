@@ -1144,6 +1144,9 @@ public final class DbStudioTopComponent extends TopComponent {
     /** EDT: the edit the user confirmed, the dialog's other half, reachable by tests as {@link #removeConfirmed} is. */
     private void editConfirmed(ConnectionSpec spec, ConnectionSpec updated) {
         specs.replaceAll(s -> s.id().equals(spec.id()) ? updated : s); // first: see backendFor
+        if (!specs.contains(updated)) {
+            specs.add(updated); // the file was read again under the dialog and names it no more; it was confirmed
+        }
         pending.holdUntilSaved(updated);
         // settings changed: the old backend, its container cache and every
         // grid read through it are stale
@@ -1184,12 +1187,13 @@ public final class DbStudioTopComponent extends TopComponent {
         DbBackend backend = backends.remove(spec.id());
         retire(backend == null ? List.of() : List.of(backend), spec.id());
         // removed before its save landed: it must not come back with a reload
-        pending.heldConnections.removeIf(h -> h.spec().id().equals(spec.id()));
+        File dir = boundDir(); // another project's, held under the same id, is not this one
+        pending.heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
         // 3.4: the password goes when the save that drops the connection
         // LANDS, not before. A refused save reloads the file, the file still
         // names the connection, and it came back without its password.
-        pending.removalsPending.removeIf(h -> h.spec().id().equals(spec.id()));
-        pending.removalsPending.add(new HeldConnection(boundDir(), spec));
+        pending.removalsPending.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
+        pending.removalsPending.add(new HeldConnection(dir, spec));
         containerCache.remove(spec.id());
         if (spec.id().equals(activeSpecId)) {
             activeSpecId = null;

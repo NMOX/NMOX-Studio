@@ -316,6 +316,36 @@ class StatementRunsTest {
     }
 
     @Test
+    @DisplayName("a connection given up after a run, or after an Apply, leaves its grids for reading")
+    void givenUpAfterwards() throws Exception {
+        ConnectionSpec shop = f.sqlite("shop");
+        run("SELECT * FROM t; SELECT id, v FROM t;");
+        EditableResultsModel first = grid();
+        EditableResultsModel other = f.onEdt(() ->
+                (EditableResultsModel) DbWindowFixture.find(tabs.getComponentAt(1), JTable.class).getModel());
+        assertThat(other.session().stale()).isFalse();
+        f.onEdt(() -> {
+            first.setValueAt("changed", 0, 1);
+            return null;
+        });
+        DbBackend real = f.window.backends.get(shop.id());
+        after(shop, "gaveUp", new java.util.ArrayList<>(), answer -> "It was given up.");
+        f.answers.add(StatementRunsTest::pressApply);
+        f.click(apply());
+        f.untilIdle();
+        assertThat(f.stored("shop")).isEqualTo("changed");
+        assertThat(other.session().stale()).isTrue();
+        assertThat(other.session().laterStatement()).as("it is the connection that is gone").isFalse();
+
+        f.window.backends.put(shop.id(), real);
+        after(shop, "gaveUp", new java.util.ArrayList<>(), answer -> "It was given up.");
+        run("SELECT * FROM t;");
+        assertThat(f.status()).isEqualTo("It was given up.");
+        assertThat(grid().session().stale()).isTrue();
+        assertThat(grid().isCellEditable(0, 1)).isFalse();
+    }
+
+    @Test
     @DisplayName("rows whose connection was edited while they were read are shown, and take no edit")
     void editedWhileItRan() throws Exception {
         ConnectionSpec shop = f.sqlite("shop");

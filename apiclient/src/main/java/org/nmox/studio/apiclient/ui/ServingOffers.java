@@ -47,12 +47,20 @@ final class ServingOffers {
         if (offer == null) {
             return;
         }
+        java.io.File asked = window.projectDirOrNull();
         offeredBaseUrls.add(offer.guardKey()); // offered is offered, accepted or not
         String detail = offer.createEnvironment()
                 ? Bundle.ApiClientTopComponent_offerCreateEnvironment(offer.envName(), offer.key())
                 : Bundle.ApiClientTopComponent_offerSetVariable(offer.key(), offer.envName());
         balloon(Bundle.ApiClientTopComponent_serverRunning(offer.url()), detail, true,
-                e -> applyOffer(offer));
+                e -> {
+                    if (java.util.Objects.equals(asked, window.boundDir())) {
+                        applyOffer(offer);
+                    } else { // a balloon outlives a project change
+                        offeredBaseUrls.remove(offer.guardKey());
+                        window.verdict(Bundle.ApiClientTopComponent_askedElsewhere(), ApiClientTopComponent.FAIL_RED);
+                    }
+                });
     }
 
     /** EDT, on balloon click: writes through the model and the normal save path. */
