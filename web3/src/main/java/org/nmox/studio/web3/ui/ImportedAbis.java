@@ -173,7 +173,7 @@ final class ImportedAbis {
                 artifact.functions().size(),
                 artifact.events().size()), ACCENT);
         if (!address.isEmpty()) {
-            window.openInteractFor(InteractSession.attached(artifact, address, window.hasAccounts()));
+            window.interact.openInteractFor(InteractSession.attached(artifact, address, window.hasAccounts()));
         }
     }
 
@@ -203,7 +203,7 @@ final class ImportedAbis {
         window.publishSearch();
         if (window.session != null && window.session.artifact().name().equals(name)) {
             window.session = null;
-            window.rebuildInteract();
+            window.interact.rebuildInteract();
         }
         window.status(Bundle.Web3StudioTopComponent_removedImported(name), ACCENT);
     }

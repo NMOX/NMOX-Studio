@@ -30,7 +30,8 @@ public final class WindowSource {
             "ChainLookups",
             "TokenStrip",
             "WatchPane",
-            "OversightPane");
+            "OversightPane",
+            "InteractPane");
 
     private WindowSource() {
     }
