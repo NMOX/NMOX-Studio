@@ -6,8 +6,8 @@ Kit…) and the "Classic Web (jQuery)" template ship into projects.
 Each was fetched from its official home (code.jquery.com for jQuery,
 the project's GitHub release for Knockout, cdnjs or jsDelivr mirrors of
 the official npm releases for the rest), verified against
-its in-file banner/version marker, and is redistributed under its MIT
-(or MIT-style) license. Only the supported jQuery 3.x line is bundled —
+its in-file banner/version marker, and is redistributed under its own
+license: MIT or MIT-style, and Zero-Clause BSD for htmx. Only the supported jQuery 3.x line is bundled —
 1.x/2.x are end-of-life and deliberately absent.
 
 | File | Library | Version | License |
@@ -18,6 +18,8 @@ its in-file banner/version marker, and is redistributed under its MIT
 | backbone-1.6.1.min.js | Backbone.js | 1.6.1 | MIT (https://github.com/jashkenas/backbone/blob/master/LICENSE) |
 | underscore-1.13.8.min.js | Underscore.js | 1.13.8 | MIT (https://github.com/jashkenas/underscore/blob/master/LICENSE) |
 | knockout-3.5.3.js | Knockout | 3.5.3 (production/minified build) | MIT (https://github.com/knockout/knockout/blob/master/LICENSE) |
+| alpinejs-3.17.5.min.js | Alpine.js | 3.17.5 | MIT (https://github.com/alpinejs/alpine/blob/main/LICENSE.md) |
+| htmx-2.0.11.min.js | htmx | 2.0.11 | 0BSD, Zero-Clause BSD (https://github.com/bigskysoftware/htmx/blob/master/LICENSE) |
 
 ## Fetch record (2026-07-05; five rows refreshed 2026-11-13, marked)
 
