@@ -1,0 +1,97 @@
+package org.nmox.studio.apiclient.ui;
+
+import java.awt.Color;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JToolBar;
+import org.nmox.studio.apiclient.ui.ApiClientTopComponent.SimpleDoc;
+import org.openide.util.NbBundle.Messages;
+
+/**
+ * The bar over the request: the environment it is filled in from, its method
+ * and address, Send, and the copies for other tools. What is typed goes into
+ * the request on the screen, unless the window is filling the fields itself.
+ */
+@Messages({
+    "ApiClientTopComponent_environmentLabel= Environment: ",
+    "ApiClientTopComponent_variables=Variables…",
+    "ApiClientTopComponent_environments=Environments…",
+    "ApiClientTopComponent_environmentsTooltip=Add, rename or delete an environment",
+    "ApiClientTopComponent_copyCurl=Copy curl",
+    "ApiClientTopComponent_copyCurlTooltip=Copy this request as the exact curl command Send would run",
+    "ApiClientTopComponent_copyFetch=Copy fetch",
+    "ApiClientTopComponent_copyFetchTooltip=Copy this request as the fetch() call your code would make",
+    "ApiClientTopComponent_copyTypes=Copy TS types",
+    "ApiClientTopComponent_copyTypesTooltip=Copy TypeScript interfaces for the JSON response on screen"
+})
+final class RequestBar {
+
+    private final ApiClientTopComponent window;
+
+    RequestBar(ApiClientTopComponent window) {
+        this.window = window;
+    }
+
+    // ---- toolbar: environment + send ----
+
+    JToolBar buildToolbar() {
+        JToolBar bar = new JToolBar();
+        bar.setFloatable(false);
+        bar.add(new JLabel(Bundle.ApiClientTopComponent_environmentLabel()));
+        window.envCombo.addActionListener(e -> {
+            if (!window.loading && window.envCombo.getSelectedItem() != null) {
+                window.workspace.activeEnvironment = (String) window.envCombo.getSelectedItem();
+                // one person's pick, not the team's file (3.4)
+                window.savePersonal();
+            }
+        });
+        bar.add(window.envCombo);
+        JButton editEnv = new JButton(Bundle.ApiClientTopComponent_variables());
+        editEnv.addActionListener(e -> window.envs.editEnvironment());
+        bar.add(editEnv);
+        // the door to a SECOND environment (there was none: the selector
+        // could only ever show what the workspace started with). One menu
+        // button, not three: this toolbar clips without a chevron
+        JButton environments = new JButton(Bundle.ApiClientTopComponent_environments());
+        environments.setToolTipText(Bundle.ApiClientTopComponent_environmentsTooltip());
+        environments.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_environmentsTooltip());
+        environments.addActionListener(e -> window.envs.showEnvironmentsMenu(environments));
+        bar.add(environments);
+        bar.addSeparator();
+        window.methodCombo.setMaximumSize(window.methodCombo.getPreferredSize());
+        window.methodCombo.addActionListener(e -> {
+            if (!window.loading && window.current != null) {
+                window.current.method = (String) window.methodCombo.getSelectedItem();
+                // the tree label is "METHOD  name" — repaint it so a
+                // GET->POST switch shows immediately (same one-node
+                // repaint the rename uses; no reload, no reselect)
+                window.collections.repaintTreeLabel(window.current);
+                window.touch();
+            }
+        });
+        bar.add(window.methodCombo);
+        window.urlField.getDocument().addDocumentListener(new SimpleDoc(() -> {
+            if (!window.loading && window.current != null) {
+                window.current.url = window.urlField.getText();
+                window.touch();
+            }
+        }));
+        bar.add(window.urlField);
+        window.sendButton.setForeground(new Color(0x1D, 0x9E, 0x75));
+        window.sendButton.addActionListener(e -> window.pressSend());
+        bar.add(window.sendButton);
+        JButton copyCurl = new JButton(Bundle.ApiClientTopComponent_copyCurl());
+        copyCurl.setToolTipText(Bundle.ApiClientTopComponent_copyCurlTooltip());
+        copyCurl.addActionListener(e -> window.copyAsCurl());
+        bar.add(copyCurl);
+        JButton copyFetch = new JButton(Bundle.ApiClientTopComponent_copyFetch());
+        copyFetch.setToolTipText(Bundle.ApiClientTopComponent_copyFetchTooltip());
+        copyFetch.addActionListener(e -> window.copyAsFetch());
+        bar.add(copyFetch);
+        JButton copyTypes = new JButton(Bundle.ApiClientTopComponent_copyTypes());
+        copyTypes.setToolTipText(Bundle.ApiClientTopComponent_copyTypesTooltip());
+        copyTypes.addActionListener(e -> window.copies.copyAsTypes());
+        bar.add(copyTypes);
+        return bar;
+    }
+}

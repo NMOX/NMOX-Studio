@@ -20,7 +20,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -112,16 +111,6 @@ import org.openide.windows.TopComponent;
     // numeric arguments are formatted {n,number,0}: MessageFormat would otherwise
     // group digits (1,234 ms) where the old concatenation printed 1234
     "ApiClientTopComponent_sendTooltip=Send the request  ({0}Enter)",
-    "ApiClientTopComponent_environmentLabel= Environment: ",
-    "ApiClientTopComponent_variables=Variables…",
-    "ApiClientTopComponent_environments=Environments…",
-    "ApiClientTopComponent_environmentsTooltip=Add, rename or delete an environment",
-    "ApiClientTopComponent_copyCurl=Copy curl",
-    "ApiClientTopComponent_copyCurlTooltip=Copy this request as the exact curl command Send would run",
-    "ApiClientTopComponent_copyFetch=Copy fetch",
-    "ApiClientTopComponent_copyFetchTooltip=Copy this request as the fetch() call your code would make",
-    "ApiClientTopComponent_copyTypes=Copy TS types",
-    "ApiClientTopComponent_copyTypesTooltip=Copy TypeScript interfaces for the JSON response on screen",
     "ApiClientTopComponent_selectRequestFirst=Select a request first.",
     "ApiClientTopComponent_keep=Keep",
     "ApiClientTopComponent_keepTip=Keep a value from the answer, such as a login token, for later requests to use as {{name}}",
@@ -243,6 +232,8 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** The bar over the request. */
+    private final RequestBar requestBar = new RequestBar(this);
     /** Offers the address of a server that started here. */
     private final ServingOffers offers = new ServingOffers(this);
     /** The tree of collections. */
@@ -252,7 +243,7 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The sends so far. */
     final HistoryPane historyPane = new HistoryPane(this);
     /** Copies of a request for other tools. */
-    private final RequestCopies copies = new RequestCopies(this);
+    final RequestCopies copies = new RequestCopies(this);
     /** The Auth tab and its note. */
     final AuthTab authTab = new AuthTab(this);
     /** Hands an answer to the AI provider, after asking. */
@@ -321,11 +312,11 @@ public final class ApiClientTopComponent extends TopComponent {
 
     final JTree tree = new JTree();
     final JComboBox<String> envCombo = new JComboBox<>();
-    private final JComboBox<String> methodCombo =
+    final JComboBox<String> methodCombo =
             new JComboBox<>(new String[]{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"});
     // a URL, a request body, a response and its headers are machine text that
     // runs left to right in every language (v2.151.0, the first Hebrew walk)
-    private final JTextField urlField = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextField());
+    final JTextField urlField = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextField());
     private final JTextField nameField = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField());
     final JButton sendButton = new JButton(Bundle.ApiClientTopComponent_send());
 
@@ -386,7 +377,7 @@ public final class ApiClientTopComponent extends TopComponent {
         saveDebounce = new Timer(800, e -> save());
         saveDebounce.setRepeats(false);
 
-        add(buildToolbar(), BorderLayout.NORTH);
+        add(requestBar.buildToolbar(), BorderLayout.NORTH);
         JSplitPane center = org.nmox.studio.core.util.TextDirection.sidesFollowReader(new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
                 collections.buildTree(), buildEditorAndResponse()));
         center.setDividerLocation(240);
@@ -422,69 +413,6 @@ public final class ApiClientTopComponent extends TopComponent {
         };
         // no workspace read here: the constructor runs during window-system
         // deserialization; componentOpened owns the initial load
-    }
-
-    // ---- toolbar: environment + send ----
-
-    private JToolBar buildToolbar() {
-        JToolBar bar = new JToolBar();
-        bar.setFloatable(false);
-        bar.add(new JLabel(Bundle.ApiClientTopComponent_environmentLabel()));
-        envCombo.addActionListener(e -> {
-            if (!loading && envCombo.getSelectedItem() != null) {
-                workspace.activeEnvironment = (String) envCombo.getSelectedItem();
-                // one person's pick, not the team's file (3.4)
-                savePersonal();
-            }
-        });
-        bar.add(envCombo);
-        JButton editEnv = new JButton(Bundle.ApiClientTopComponent_variables());
-        editEnv.addActionListener(e -> envs.editEnvironment());
-        bar.add(editEnv);
-        // the door to a SECOND environment (there was none: the selector
-        // could only ever show what the workspace started with). One menu
-        // button, not three: this toolbar clips without a chevron
-        JButton environments = new JButton(Bundle.ApiClientTopComponent_environments());
-        environments.setToolTipText(Bundle.ApiClientTopComponent_environmentsTooltip());
-        environments.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_environmentsTooltip());
-        environments.addActionListener(e -> envs.showEnvironmentsMenu(environments));
-        bar.add(environments);
-        bar.addSeparator();
-        methodCombo.setMaximumSize(methodCombo.getPreferredSize());
-        methodCombo.addActionListener(e -> {
-            if (!loading && current != null) {
-                current.method = (String) methodCombo.getSelectedItem();
-                // the tree label is "METHOD  name" — repaint it so a
-                // GET->POST switch shows immediately (same one-node
-                // repaint the rename uses; no reload, no reselect)
-                collections.repaintTreeLabel(current);
-                touch();
-            }
-        });
-        bar.add(methodCombo);
-        urlField.getDocument().addDocumentListener(new SimpleDoc(() -> {
-            if (!loading && current != null) {
-                current.url = urlField.getText();
-                touch();
-            }
-        }));
-        bar.add(urlField);
-        sendButton.setForeground(new Color(0x1D, 0x9E, 0x75));
-        sendButton.addActionListener(e -> send());
-        bar.add(sendButton);
-        JButton copyCurl = new JButton(Bundle.ApiClientTopComponent_copyCurl());
-        copyCurl.setToolTipText(Bundle.ApiClientTopComponent_copyCurlTooltip());
-        copyCurl.addActionListener(e -> copyAsCurl());
-        bar.add(copyCurl);
-        JButton copyFetch = new JButton(Bundle.ApiClientTopComponent_copyFetch());
-        copyFetch.setToolTipText(Bundle.ApiClientTopComponent_copyFetchTooltip());
-        copyFetch.addActionListener(e -> copyAsFetch());
-        bar.add(copyFetch);
-        JButton copyTypes = new JButton(Bundle.ApiClientTopComponent_copyTypes());
-        copyTypes.setToolTipText(Bundle.ApiClientTopComponent_copyTypesTooltip());
-        copyTypes.addActionListener(e -> copies.copyAsTypes());
-        bar.add(copyTypes);
-        return bar;
     }
 
     /**
@@ -813,6 +741,11 @@ public final class ApiClientTopComponent extends TopComponent {
                 verdict(message, FAIL_RED);
             }
         });
+    }
+
+    /** EDT. {@link #send}, for the button: sends, or cancels what is out. */
+    void pressSend() {
+        send();
     }
 
     /**
