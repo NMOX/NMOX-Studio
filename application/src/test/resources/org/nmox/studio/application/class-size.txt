@@ -73,4 +73,4 @@ ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
 ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +1 the file is noted before it is read, so a pull during the load is not written over
 
-web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +10 Forget takes out the deployment the question named; a late scan and the last gas report are not shown as the next project's
+web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +37 Forget takes out the deployment the question named; a late scan, gas report and receipt belong to the project that asked

@@ -1203,6 +1203,33 @@ public final class Web3StudioTopComponent extends TopComponent {
         }
     }
 
+    /**
+     * EDT: {@link #recordDeployment} for a contract deployed from {@code of},
+     * the project this window read when Deploy was pressed. It may read
+     * another by the time the receipt comes; the address belongs in the book
+     * of the project that deployed it. The balloon that says it was deployed
+     * names the address in any case.
+     */
+    void recordDeployment(DeploymentRecord record, File of) {
+        if (of.equals(boundDir())) {
+            recordDeployment(record);
+            return;
+        }
+        SAVES.save(() -> {
+            String why;
+            try {
+                if (Web3WorkspaceIO.addDeployment(of, record)) {
+                    return;
+                }
+                why = new File(of, Web3WorkspaceIO.FILENAME).getPath();
+            } catch (IOException failed) {
+                why = failed.getMessage();
+            }
+            String detail = record.address() + " \u2014 " + why;
+            SwingUtilities.invokeLater(() -> balloon(Bundle.Web3StudioTopComponent_saveFailedTitle(), detail, false));
+        });
+    }
+
     /** The {@link #pendingDeployments} the file {@code onDisk} does not already hold. */
     private List<DeploymentRecord> unwrittenOver(List<DeploymentRecord> onDisk) {
         List<DeploymentRecord> missing = new ArrayList<>();

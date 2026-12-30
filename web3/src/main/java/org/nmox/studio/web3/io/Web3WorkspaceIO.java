@@ -9,6 +9,7 @@ import java.util.logging.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.nmox.studio.core.util.AtomicFiles;
+import org.nmox.studio.core.util.SelfWriteTracker;
 import org.nmox.studio.web3.model.DeploymentRecord;
 import org.nmox.studio.web3.model.Network;
 
@@ -146,6 +147,28 @@ public final class Web3WorkspaceIO {
         // atomic rename, never truncate-then-write: the ArtifactPulse (and
         // any foreign reader) must never observe a torn .nmoxweb3.json
         AtomicFiles.writeString(new File(dir, FILENAME).toPath(), toJson(workspace));
+    }
+
+    /**
+     * Puts a deployment into the address book of a project no window reads.
+     *
+     * @return false when that project's file cannot be written now: it is unreadable, in a merge conflict,
+     *         of a newer version, or it was changed while it was read
+     */
+    public static boolean addDeployment(File dir, DeploymentRecord record) throws IOException {
+        File file = new File(dir, FILENAME);
+        SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(file);
+        LoadOutcome found = loadGuarded(dir);
+        if (found.readOnly()) {
+            return false;
+        }
+        List<DeploymentRecord> grown = new ArrayList<>(found.workspace().deployments());
+        grown.add(0, record);
+        if (!SelfWriteTracker.Stamp.of(file).equals(seen)) {
+            return false;
+        }
+        save(dir, new Workspace(found.workspace().networks(), grown, found.workspace().imported()));
+        return true;
     }
 
     /**

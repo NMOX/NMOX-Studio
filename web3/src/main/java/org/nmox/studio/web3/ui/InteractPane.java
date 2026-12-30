@@ -8,6 +8,7 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -405,6 +406,7 @@ final class InteractPane {
             window.status(refusal.getMessage(), FAIL_RED);
             return;
         }
+        File project = window.boundDir();
         if (!confirmRemoteBroadcast(Bundle.Web3StudioTopComponent_deployingVerb(s.artifact().name()))) {
             window.status(Bundle.Web3StudioTopComponent_deployCancelled(), Color.GRAY);
             return;
@@ -417,7 +419,7 @@ final class InteractPane {
                 String txHash = c.sendTransaction(from, null, data, valueHex);
                 ReceiptOutcome outcome = awaitReceipt(c, txHash);
                 SwingUtilities.invokeLater(() ->
-                        deployFinished(s, network, txHash, outcome, result));
+                        deployFinished(s, network, project, txHash, outcome, result));
             } catch (JsonRpcClient.RpcException rpc) {
                 String reason = revertReason(rpc, s);
                 SwingUtilities.invokeLater(() -> {
@@ -434,7 +436,7 @@ final class InteractPane {
         });
     }
 
-    private void deployFinished(InteractSession s, Network network, String txHash,
+    private void deployFinished(InteractSession s, Network network, File project, String txHash,
             ReceiptOutcome outcome, JLabel result) {
         running = false;
         JsonRpcClient.Receipt receipt = outcome.receipt();
@@ -449,8 +451,10 @@ final class InteractPane {
                     String.valueOf(receipt.blockNumber()));
             window.status(headline, OK_GREEN);
             balloon(headline, address, true);
-            window.recordDeployment(record);
-            openInteractFor(s.attachedTo(address));
+            window.recordDeployment(record, project);
+            if (project.equals(window.boundDir())) {
+                openInteractFor(s.attachedTo(address));
+            }
         } else {
             setResult(result, outcome.decision().message(), FAIL_RED);
             window.status(outcome.decision().message(), FAIL_RED);
