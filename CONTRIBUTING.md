@@ -132,6 +132,23 @@ why it has none; `JourneyGateTest` asks for it. To write a journey, start
 on a push to a `journey/**` branch; **Template journeys** does the same for
 the starters, on Windows and Linux, on `templates/**`.
 
+**Run a new test many times before you push it.** A test with a race in it
+is green most of the time. This takes the test classes that differ from
+where your branch left `origin/main`, committed or not, and runs them twenty
+times, every second time in reverse order:
+
+```bash
+scripts/soak.sh          # or scripts/soak.sh 5
+```
+
+It stops at the first red run, and its last line is the verdict (`SOAK: ...`).
+On a Mac it also looks for what a test left open in its temporary folder,
+which only Windows would refuse to delete. A test that fails with "left
+something open" is mended by letting the test, or its fixture's `close`, wait
+for what it started: on the thing itself, not by posting an empty task to a
+lane that runs several at once. The **Soak** workflow builds one commit ten
+times on Linux and Windows, each week and on a push to a `soak/**` branch.
+
 **Before you open a PR**, run the whole gate:
 
 ```bash
