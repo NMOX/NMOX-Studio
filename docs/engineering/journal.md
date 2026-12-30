@@ -57,6 +57,10 @@ that only showed because something was moved.
    And a number needs a second pair of eyes: the first version of the script
    waited for a line in the log file, which the platform writes up to five
    seconds late. The review printed the same line to the console beside it.
+   And one release is one sample: 3.24.6 then opened in 5.4 seconds where
+   3.24.5 had taken 9 to 11, on another machine of the same kind. The
+   changelog had already called the older, faster figure wrong. Compare two
+   releases only when both were measured on one machine.
 
 ## 2026-12-29: v3.24.5
 
