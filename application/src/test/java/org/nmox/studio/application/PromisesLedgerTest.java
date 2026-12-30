@@ -40,7 +40,7 @@ class PromisesLedgerTest {
 
     /** What is between two texts of a page, both of which have to be there. */
     private static String between(String page, String from, String to) throws IOException {
-        String text = Files.readString(REPO.resolve(page), StandardCharsets.UTF_8);
+        String text = Files.readString(REPO.resolve(page), StandardCharsets.UTF_8).replace("\r\n", "\n");
         int start = text.indexOf(from);
         assertThat(start).as(page + " still has \"" + from + "\"").isNotNegative();
         int end = text.indexOf(to, start + from.length());
