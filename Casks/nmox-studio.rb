@@ -7,6 +7,7 @@ cask "nmox-studio" do
   desc "Web developer's IDE with a hardware-style task rack"
   homepage "https://github.com/NMOX/NMOX-Studio"
 
+  depends_on arch: :arm64
   depends_on :macos
 
   app "NMOX Studio.app"
