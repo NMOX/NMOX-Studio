@@ -145,14 +145,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_session=Session",
     "ApiClientTopComponent_keep=Keep",
     "ApiClientTopComponent_keepTip=Keep a value from the answer, such as a login token, for later requests to use as {{name}}",
-    "ApiClientTopComponent_historyFailed=failed",
-    "ApiClientTopComponent_historyMillis=({0,number,0} ms)",
-    "ApiClientTopComponent_historyTooltip=Double-click restores a send as a new request (auth token not carried — re-enter it)",
-    "ApiClientTopComponent_restoreAsRequest=Restore as request",
-    "ApiClientTopComponent_clearHistory=Clear history",
-    "ApiClientTopComponent_restored=Restored from history.",
-    "ApiClientTopComponent_restoredReenterAuth=Restored from history — re-enter the auth token (secrets never ride history).",
-    "ApiClientTopComponent_clearHistoryConfirm=Clear all {0,number,0} history entries?",
     "ApiClientTopComponent_nameLabel=Name: ",
     "ApiClientTopComponent_params=Params",
     "ApiClientTopComponent_headers=Headers",
@@ -297,6 +289,8 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** The sends so far. */
+    private final HistoryPane historyPane = new HistoryPane(this);
     /** Copies of a request for other tools. */
     private final RequestCopies copies = new RequestCopies(this);
     /** The Auth tab and its note. */
@@ -379,11 +373,6 @@ public final class ApiClientTopComponent extends TopComponent {
     private final JTextField urlField = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextField());
     private final JTextField nameField = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField());
     final JButton sendButton = new JButton(Bundle.ApiClientTopComponent_send());
-    // send history (v1.197.0)
-    private final javax.swing.DefaultListModel<org.nmox.studio.apiclient.model.SendHistory.Entry>
-            historyModel = new javax.swing.DefaultListModel<>();
-    private final javax.swing.JList<org.nmox.studio.apiclient.model.SendHistory.Entry>
-            historyList = new javax.swing.JList<>(historyModel);
 
     private final JTable paramsTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTable headersTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
@@ -784,120 +773,11 @@ public final class ApiClientTopComponent extends TopComponent {
         // findable row (authored model only; see SendHistory's law).
         javax.swing.JTabbedPane leftTabs = new javax.swing.JTabbedPane();
         leftTabs.addTab(Bundle.ApiClientTopComponent_collections(), panel);
-        leftTabs.addTab(Bundle.ApiClientTopComponent_history(), buildHistoryPanel());
+        leftTabs.addTab(Bundle.ApiClientTopComponent_history(), historyPane.buildHistoryPanel());
         leftTabs.addTab(Bundle.ApiClientTopComponent_session(), session);
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.add(leftTabs, BorderLayout.CENTER);
         return wrapper;
-    }
-
-    // ---- left panel: send history (v1.197.0) ----
-
-    private JPanel buildHistoryPanel() {
-        // the row shows the sent METHOD and URL, and a request imported from
-        // Postman/HAR/OpenAPI carries an external URL — keep markup literal
-        // so a crafted one can't make the IDE fetch it at paint time
-        // (the v1.208.0 class; v1.311.0 extends the sweep to cell renderers)
-        historyList.setCellRenderer(org.nmox.studio.core.util.PlainTables.plain(
-                new javax.swing.DefaultListCellRenderer() {
-            @Override
-            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list,
-                    Object value, int index, boolean selected, boolean focus) {
-                super.getListCellRendererComponent(list, value, index, selected, focus);
-                if (value instanceof org.nmox.studio.apiclient.model.SendHistory.Entry e) {
-                    String when = org.nmox.studio.core.util.Clocks.display(e.timestamp);
-                    String outcome = e.status == 0 ? Bundle.ApiClientTopComponent_historyFailed() : String.valueOf(e.status);
-                    // LRM first: a method and URL read left to right, and an
-                    // Arabic clock (`2:14 م`) would otherwise set the row's
-                    // paragraph direction, as it did in DB Studio's history
-                    setText("‎" + when + "  " + e.method + " " + e.url
-                            + "  → " + outcome
-                            + (e.durationMs > 0 ? " " + Bundle.ApiClientTopComponent_historyMillis(e.durationMs) : ""));
-                }
-                return this;
-            }
-        }));
-        historyList.setToolTipText(Bundle.ApiClientTopComponent_historyTooltip());
-        historyList.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.getClickCount() == 2) {
-                    restoreFromHistory(historyList.getSelectedValue());
-                }
-            }
-        });
-        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-        javax.swing.JMenuItem restore = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_restoreAsRequest());
-        restore.addActionListener(e -> restoreFromHistory(historyList.getSelectedValue()));
-        menu.add(restore);
-        javax.swing.JMenuItem clear = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_clearHistory());
-        clear.addActionListener(e -> clearHistory());
-        menu.add(clear);
-        org.nmox.studio.core.util.Popups.selectOnTrigger(historyList);
-        historyList.setComponentPopupMenu(menu);
-
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.add(new JScrollPane(historyList), BorderLayout.CENTER);
-        return panel;
-    }
-
-    /** EDT. Repopulates the list from the workspace, newest first. */
-    private void refreshHistory() {
-        historyModel.clear();
-        for (org.nmox.studio.apiclient.model.SendHistory.Entry e : workspace.history) {
-            historyModel.addElement(e);
-        }
-    }
-
-    /** EDT. Records the SENT request (not whatever is selected now). */
-    void recordHistory(Request sent, int status, long durationMs) {
-        org.nmox.studio.apiclient.model.SendHistory.record(workspace.history,
-                org.nmox.studio.apiclient.model.SendHistory.of(
-                        System.currentTimeMillis(), sent, status, durationMs));
-        refreshHistory();
-        // a Send used to rewrite the committed .nmoxapi.json (3.4): the
-        // history is this person's, so it goes to their own state only
-        savePersonal();
-    }
-
-    private void restoreFromHistory(org.nmox.studio.apiclient.model.SendHistory.Entry entry) {
-        if (entry == null) {
-            return;
-        }
-        if (workspace.collections.isEmpty()) {
-            workspace.collections.add(new Collection());
-        }
-        Collection target = selectedCollection() != null
-                ? selectedCollection() : workspace.collections.get(0);
-        Request restored = org.nmox.studio.apiclient.model.SendHistory.restore(entry);
-        target.requests.add(restored);
-        rebuildTree();
-        selectRequest(target.name, restored.name);
-        touch();
-        org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                org.nmox.studio.core.util.PlainStatus.text(entry.authType == AuthType.NONE
-                ? Bundle.ApiClientTopComponent_restored()
-                : Bundle.ApiClientTopComponent_restoredReenterAuth()));
-    }
-
-    private void clearHistory() {
-        if (workspace.history.isEmpty()) {
-            return;
-        }
-        // the v1.98.0 safe-default idiom: Enter must not destroy
-        Object answer = org.openide.DialogDisplayer.getDefault().notify(
-                new org.openide.NotifyDescriptor(
-                        Bundle.ApiClientTopComponent_clearHistoryConfirm(workspace.history.size()),
-                        Bundle.ApiClientTopComponent_clearHistory(),
-                        org.openide.NotifyDescriptor.YES_NO_OPTION,
-                        org.openide.NotifyDescriptor.QUESTION_MESSAGE,
-                        null, org.openide.NotifyDescriptor.NO_OPTION));
-        if (answer != org.openide.NotifyDescriptor.YES_OPTION) {
-            return;
-        }
-        workspace.history.clear();
-        refreshHistory();
-        savePersonal();
     }
 
     // ---- center: request editor over response viewer ----
@@ -984,6 +864,11 @@ public final class ApiClientTopComponent extends TopComponent {
                 t.getCellEditor().stopCellEditing();
             }
         }
+    }
+
+    /** EDT. Puts what was SENT in this person's history. */
+    void recordHistory(Request sent, int status, long durationMs) {
+        historyPane.recordHistory(sent, status, durationMs);
     }
 
     /** EDT. Runs the collection the selection is in. */
@@ -2126,7 +2011,7 @@ public final class ApiClientTopComponent extends TopComponent {
             if (!workspaceReadOnly) {
                 selfWrites.noteSync(loaded.seen());
             }
-            refreshHistory();
+            historyPane.refreshHistory();
             DefaultComboBoxModel<String> envs = new DefaultComboBoxModel<>();
             workspace.environments.forEach(e -> envs.addElement(e.name));
             envCombo.setModel(envs);
@@ -2337,7 +2222,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * rides the save lane. It is written even while the shared file is
      * read-only: it is not that file.
      */
-    private void savePersonal() {
+    void savePersonal() {
         File dir = boundDir();
         String json = WorkspaceIO.personalJson(workspace);
         SAVES.save(() -> {

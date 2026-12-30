@@ -34,7 +34,8 @@ public final class WindowSource {
             "ResponsePane",
             "ExplainResponse",
             "AuthTab",
-            "RequestCopies");
+            "RequestCopies",
+            "HistoryPane");
 
     private WindowSource() {
     }
