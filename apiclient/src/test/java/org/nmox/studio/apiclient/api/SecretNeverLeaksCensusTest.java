@@ -324,6 +324,7 @@ class SecretNeverLeaksCensusTest {
     private static final String WINDOW = "ui/ApiClientTopComponent.";
     private static final String IMPORTS = "ui/ImportExport.";
     private static final String SEND = "ui/SendPath.";
+    private static final String ENVIRONMENTS = "ui/Environments.";
 
     static {
         // ---- the keychain's doors ----
@@ -381,7 +382,7 @@ class SecretNeverLeaksCensusTest {
         row(SEND + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
                         + MODULE + "ui/SendPath$Landing;)V", "api/SecretVariables.resolve", 1,
                 "Send, on the send worker, after every refusal that needs no value and after the host question");
-        row(WINDOW + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
+        row(ENVIRONMENTS + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
                 "the Variables dialog's reader: off the EDT, answered into the dialog's own rows");
         // ---- what a send resolved ----
         row("api/ApiClient.follow(" + REQUEST + RESOLVED + M + "api/CookieJar;)" + M + "api/ApiClient$Outcome;",
@@ -527,11 +528,11 @@ class SecretNeverLeaksCensusTest {
         row("api/BaseUrlOffer.keyFor(" + ENVIRONMENT + ")" + STRING, VARIABLES, 1, NAMES_ONLY);
         row(WINDOW + "applyOffer(" + M + "api/BaseUrlOffer$Offer;)V", VARIABLES, 2,
                 "puts a running dev server's URL under base_url; reads no value");
-        row(WINDOW + "applyVariableEdits(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 1,
+        row(ENVIRONMENTS + "applyVariableEdits(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 1,
                 "asks of each name that becomes a secret whether it HAD a plain value (blank or not), to say"
                 + " that the file's history may hold it; the value goes into nothing");
-        row(WINDOW + "deleteEnvironment()V", VARIABLES, 1, "counts them for the delete confirmation");
-        row(WINDOW + "editPlainCredentials()V", VARIABLES, 1, NAMES_ONLY);
+        row(ENVIRONMENTS + "deleteEnvironment()V", VARIABLES, 1, "counts them for the delete confirmation");
+        row(ENVIRONMENTS + "editPlainCredentials()V", VARIABLES, 1, NAMES_ONLY);
     }
 
     private boolean was;
@@ -815,7 +816,7 @@ class SecretNeverLeaksCensusTest {
                                 + "model/ApiModel$Environment;L" + MODULE + "ui/SendPath$Landing;)V -> api/SecretVariables.resolve",
                         "api/VariableEdits.plan(L" + MODULE + "model/ApiModel$Environment;Ljava/util/List;)L"
                                 + MODULE + "api/VariableEdits$Plan; -> api/VariableEdits$Row.value",
-                        "ui/ApiClientTopComponent.secretReader(L" + MODULE
+                        "ui/Environments.secretReader(L" + MODULE
                                 + "model/ApiModel$Environment;)Ljava/util/function/BiConsumer; -> api/SecretVariables.read");
         Set<String> unlisted = new TreeSet<>(found.keySet());
         unlisted.removeAll(READERS.keySet());

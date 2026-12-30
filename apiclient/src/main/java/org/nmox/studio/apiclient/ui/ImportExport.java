@@ -67,7 +67,7 @@ final class ImportExport {
 
     /** EDT. The selector shows what an import added. */
     private void rebuildEnvironments() {
-        window.rebuildEnvironments();
+        window.envs.rebuildEnvironments();
     }
 
     /**
