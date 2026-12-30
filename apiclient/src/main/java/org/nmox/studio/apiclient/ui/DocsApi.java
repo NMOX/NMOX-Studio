@@ -40,7 +40,7 @@ public final class DocsApi implements DocsScene {
     public File stage(File home, String fixtures, String lang) throws IOException {
         File dir = DocsFixtures.projectDir(home);
         Files.createDirectories(dir.toPath());
-        WorkspaceIO.save(dir, ApiClientTopComponent.starterWorkspace());
+        WorkspaceIO.save(dir, WorkspaceFile.starterWorkspace());
         return dir;
     }
 

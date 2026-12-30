@@ -208,8 +208,7 @@ class FileCarriedTokenWindowTest {
     @Test
     @DisplayName("the file's tokens are taken off the model BEFORE the first request is selected: the selection's look-up must never see one")
     void theFilesTokensAreTakenBeforeAnythingIsSelected() throws Exception {
-        String src = Files.readString(Path.of("src", "main", "java", "org", "nmox", "studio", "apiclient", "ui",
-                "ApiClientTopComponent.java"), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String src = WindowSource.read();
         int apply = src.indexOf("private void applyWorkspace(");
         int end = src.indexOf("\n    private ", apply + 1);
         String body = src.substring(apply, end);

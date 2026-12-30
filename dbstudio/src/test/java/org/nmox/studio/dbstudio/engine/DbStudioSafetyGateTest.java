@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.dbstudio.ui.WindowSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,7 +41,7 @@ class DbStudioSafetyGateTest {
     @Test
     @DisplayName("Remove-connection defaults to Cancel via the full ctor, not the OK-defaulting shortcut")
     void removeConnectionDefaultsToCancel() throws Exception {
-        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        String src = WindowSource.read();
         // v2.97.0 (the l10n arc): the question is a bundle value; the anchor
         // is its CALL SITE, which is where the safe default has to be
         int m = src.indexOf("Bundle.DbStudioTopComponent_removeConnectionConfirm(");
@@ -62,7 +63,7 @@ class DbStudioSafetyGateTest {
         // it (JdbcApplyTest.zeroRowsIsARefusal and its siblings). What is left
         // to hold here is the window's wiring, which no test can click: the
         // Apply gesture hands its statements to the rule and to nothing else.
-        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        String src = WindowSource.read();
         int m = src.indexOf("private void applyEdits(");
         assertThat(m).as("the Apply gesture exists").isPositive();
         String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
@@ -97,7 +98,7 @@ class DbStudioSafetyGateTest {
     void applyOffersCancel() throws Exception {
         // measured on PostgreSQL 16 (3.14 review): statement 1 took its lock, statement 2 waited
         // on a row another session held, Run and Apply were disabled, and nothing could be pressed
-        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        String src = WindowSource.read();
         int m = src.indexOf("private void applyEdits(");
         String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
         int posted = gesture.indexOf("lane(spec).post(");
@@ -138,7 +139,7 @@ class DbStudioSafetyGateTest {
     @Test
     @DisplayName("A Cancel for THIS Apply is kept on its ticket from before the button is enabled, and no backend is closed under a running Apply")
     void aCancelIsNotLostAndNoBackendLeavesUnderAnApply() throws Exception {
-        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        String src = WindowSource.read();
         int m = src.indexOf("private void applyEdits(");
         String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
         assertThat(gesture.indexOf("applyTicket = ticket;"))
@@ -177,7 +178,7 @@ class DbStudioSafetyGateTest {
         assertThat(services).as("nothing here reaches the rule that runs statements")
                 .doesNotContain("JdbcApply.run(");
         assertThat(services).contains("public boolean sharesConnection() {\n        return true;");
-        String window = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        String window = WindowSource.read();
         assertThat(window).as("the gate is asked with the backend's own answers, that one among them")
                 .contains("EditGate.Source.of(backend, cancelled)");
     }
@@ -185,7 +186,7 @@ class DbStudioSafetyGateTest {
     @Test
     @DisplayName("The window reads WHICH outcome an Apply had, and a grid over a table that may have changed is marked stale")
     void theWindowReportsTheOutcomeItGot() throws Exception {
-        String src = read("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java");
+        String src = WindowSource.read();
         int m = src.indexOf("private void applyEdits(");
         String gesture = src.substring(m, src.indexOf("\n    private ", m + 10));
         String stopped = gesture.substring(gesture.indexOf("if (!outcome.applied())"),

@@ -188,7 +188,7 @@ class SecretCrashTest {
             Request r = new Request();
             r.name = "I";
             r.url = "{{base_url}}/pets?k={{client_secret}}";
-            fx.onEdt(window, () -> window.applyCollectionImport("Shop", new ArrayList<>(List.of(r)),
+            fx.onEdt(window, () -> window.importExport.applyCollectionImport("Shop", new ArrayList<>(List.of(r)),
                     Map.of("client_secret", value), List.of(), false));
             fx.settle(window);
         }

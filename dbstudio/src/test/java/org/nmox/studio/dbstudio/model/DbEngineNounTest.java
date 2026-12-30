@@ -1,11 +1,9 @@
 package org.nmox.studio.dbstudio.model;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.dbstudio.ui.WindowSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,9 +33,7 @@ class DbEngineNounTest {
     @Test
     @DisplayName("the connect status uses the engine noun, never the internal word")
     void connectStatusUsesTheNoun() throws Exception {
-        String src = Files.readString(Path.of("src", "main", "java", "org",
-                "nmox", "studio", "dbstudio", "ui", "DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String src = WindowSource.read();
         assertThat(src)
                 .as("the status line asks the engine for its noun")
                 .contains("containerNoun(");

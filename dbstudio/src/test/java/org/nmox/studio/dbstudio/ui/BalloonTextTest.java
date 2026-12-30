@@ -3,9 +3,6 @@ package org.nmox.studio.dbstudio.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.Dimension;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,8 +39,7 @@ class BalloonTextTest {
     @Test
     @DisplayName("DB Studio's balloon is given this, not a string, and the status line's whole text is on its tooltip")
     void theWindowUsesIt() throws Exception {
-        String source = Files.readString(Path.of("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String source = WindowSource.read();
         int at = source.indexOf("private static void balloon(");
         String balloon = source.substring(at, source.indexOf("\n    }\n", at));
         assertThat(balloon).contains("balloonText(detail), balloonText(detail),").doesNotContain("PlainText.plain(detail)");

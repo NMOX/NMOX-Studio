@@ -6,6 +6,7 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.apiclient.ui.WindowSource;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,9 +48,7 @@ class HttpLibraryTest {
     @DisplayName("library items ride the ONE importHttpFrom implementation")
     void menuRidesTheSharedSeam() throws Exception {
         // CRLF checkouts (the windows lane) — normalize before asserting
-        String src = Files.readString(Path.of("src", "main", "java", "org",
-                "nmox", "studio", "apiclient", "ui", "ApiClientTopComponent.java"),
-                StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String src = WindowSource.read();
         assertThat(src)
                 .as("the library must join the menu, or the drop-in dir is dead")
                 .contains("HttpLibrary.list()");

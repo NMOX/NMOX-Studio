@@ -6,6 +6,7 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.web3.ui.WindowSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,9 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class StudioSafetyGateTest {
 
     private static String source() throws Exception {
-        return Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        return WindowSource.read();
     }
 
     private static String runnerSource() throws Exception {

@@ -1,8 +1,5 @@
 package org.nmox.studio.web3.ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,9 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Web3ScanProgressTest {
 
     private static String source() throws Exception {
-        return Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        return WindowSource.read();
     }
 
     private static String method(String source, String signature) {

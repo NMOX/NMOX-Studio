@@ -62,7 +62,7 @@ final class Starts {
             "org.nmox.studio.ui.browser.fx.ComplexTextShaping",
             "org.nmox.studio.ui.tasks.TasksTopComponent",
             "org.nmox.studio.web3.ui.DocsContract",
-            "org.nmox.studio.web3.ui.Web3StudioTopComponent");
+            "org.nmox.studio.web3.ui.ForgeRuns");
 
     /**
      * What the platform and its libraries start for themselves: the class,

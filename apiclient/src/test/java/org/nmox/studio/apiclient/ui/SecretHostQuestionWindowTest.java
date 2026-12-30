@@ -199,7 +199,7 @@ class SecretHostQuestionWindowTest {
         // a shared file: no variable line of its own, a request that names OUR secret
         HttpFileCodec.Imported got = HttpFileCodec.parse(
                 "### innocent\nGET http://127.0.0.1:" + fx.otherPort + "/collect?k={{api_key}}\n");
-        fx.onEdt(window, () -> window.applyCollectionImport("shared.http", got.requests(), got.variables(),
+        fx.onEdt(window, () -> window.importExport.applyCollectionImport("shared.http", got.requests(), got.variables(),
                 got.notes(), true));
         fx.settle(window);
         fx.answer = false; // the default button
@@ -899,7 +899,7 @@ class SecretHostQuestionWindowTest {
         org.nmox.studio.apiclient.api.SecretRedaction none = org.nmox.studio.apiclient.api.SecretVariables.Resolved
                 .plain(Map.of()).redaction(new Request());
         java.util.function.Function<org.nmox.studio.apiclient.api.ApiClient.Stop, String> words = stop ->
-                ApiClientTopComponent.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
+                SendPath.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
                         redirect, 5, stop, "http://b.example/x", "X-Key"), none);
 
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.CLEARTEXT)).isEqualTo(
@@ -914,7 +914,7 @@ class SecretHostQuestionWindowTest {
         assertThat(words.apply(org.nmox.studio.apiclient.api.ApiClient.Stop.HEADER)).isEqualTo(
                 "301 — not followed. This request sets the header X-Key, and the server pointed to another site,"
                 + " http://b.example/x. If that is where it belongs, send it there.");
-        assertThat(ApiClientTopComponent.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
+        assertThat(SendPath.redirectStopped(new org.nmox.studio.apiclient.api.ApiClient.Outcome(
                 redirect, 0, org.nmox.studio.apiclient.api.ApiClient.Stop.SCHEME, "javascript:alert(1)", null), none))
                 .as("X08").isEqualTo("301 — not followed. The server pointed to javascript:alert(1), which is not an"
                         + " http or https address.");
@@ -1268,10 +1268,33 @@ class SecretHostQuestionWindowTest {
         assertThat(left).doesNotContainIgnoringCase("typed-token-123456").doesNotContainIgnoringCase("x-tok")
                 .contains("(and 1 other header)");
         // included: the preview the person reads has the placeholder
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
         fx.explain(window);
         assertThat(fx.previewed).hasSize(1);
         assertThat(fx.previewed.get(0)).doesNotContainIgnoringCase("typed-token-123456")
                 .contains("[this request's token or password]");
+    }
+
+    @Test
+    @DisplayName("Cancel while the question is open is a no, whatever is pressed in it afterwards: nothing is sent and nothing is remembered")
+    void aCancelledQuestionIsANo() throws Exception {
+        ApiClientTopComponent window = window("/pets");
+        window.hostQuestion = ask -> {
+            fx.asked.add(ask);
+            try {
+                var task = (org.openide.util.RequestProcessor.Task) field(window, "inFlight");
+                task.cancel();
+                assertThat(task.waitFinished(10_000)).as("the worker heard the cancel").isTrue();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return SecretHosts.Answer.SEND;
+        };
+
+        fx.send(window);
+
+        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.seen).isEmpty();
+        assertThat(hosts()).as("a yes nobody was waiting for").isEmpty();
     }
 }

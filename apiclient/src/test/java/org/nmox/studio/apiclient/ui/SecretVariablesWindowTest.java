@@ -185,7 +185,7 @@ class SecretVariablesWindowTest {
         StoredSecrets.written(dir, e.id, List.of(Op.save("api_key", MARKER)));
         ApiClientTopComponent window = fx.loaded(dir);
         fx.send(window);
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
 
         fx.previewAnswer = false;
         fx.explain(window);
@@ -202,7 +202,7 @@ class SecretVariablesWindowTest {
                 .doesNotContain(MARKER);
         assertThat(fx.explained.get(0).what()).contains("as shown to you before sending");
 
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.CANCEL;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.CANCEL;
         fx.explain(window);
         assertThat(fx.explained).as("Cancel at the first question").hasSize(1);
     }
@@ -241,7 +241,7 @@ class SecretVariablesWindowTest {
                 .isEqualTo("key=abc def/ghi123==");
 
         fx.explain(window);
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
         fx.explain(window);
 
         assertThat(fx.explained).hasSize(2);
@@ -310,11 +310,11 @@ class SecretVariablesWindowTest {
         assertThat(window.explainIncluded()).as("nothing the search stands behind could be shown").isNull();
 
         // even an answer of Include cannot include: the choice is not there to be taken
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
         fx.explain(window);
         assertThat(fx.explained).isEmpty();
         assertThat(fx.previewed).isEmpty();
-        fx.explainAnswer = ApiClientTopComponent.ExplainChoice.WITHOUT;
+        fx.explainAnswer = ExplainResponse.ExplainChoice.WITHOUT;
         fx.explain(window);
 
         assertThat(fx.explainAsked.get(0)).endsWith("\n\nThe response cannot be included: this request sent a secret"
@@ -444,20 +444,20 @@ class SecretVariablesWindowTest {
     void copyStatusTellsTheTruth() {
         Request r = new Request();
         r.url = "https://x/{{plain}}";
-        assertThat(ApiClientTopComponent.copyStatus(true, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(true, r, java.util.Set.of("api_key")))
                 .as("no secret named: the old line, alone").isEqualTo("curl command copied.");
 
         r.authType = AuthType.BEARER;
         r.authToken = "{{api_key}}";
-        assertThat(ApiClientTopComponent.copyStatus(true, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(true, r, java.util.Set.of("api_key")))
                 .isEqualTo("curl command copied. Secret variables are copied as written, not filled in: {{api_key}}.");
-        assertThat(ApiClientTopComponent.copyStatus(false, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(false, r, java.util.Set.of("api_key")))
                 .startsWith("fetch() snippet copied. Secret variables are copied as written");
 
         r.authToken = "typed-token";
-        assertThat(ApiClientTopComponent.copyStatus(true, r, java.util.Set.of("api_key")))
+        assertThat(RequestCopies.copyStatus(true, r, java.util.Set.of("api_key")))
                 .as("a typed token IS in the text").isEqualTo("curl command copied — includes the auth secret.");
-        assertThat(ApiClientTopComponent.copyVariables(null)).isEmpty();
+        assertThat(RequestCopies.copyVariables(null)).isEmpty();
     }
 
     // ---- the Variables dialog's OK ----

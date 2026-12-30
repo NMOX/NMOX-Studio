@@ -1,7 +1,5 @@
 package org.nmox.studio.apiclient.ui;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -25,8 +23,7 @@ class ImportReportWiringTest {
 
     private static String source() throws Exception {
         // a Windows checkout has CRLF line ends, and one assertion below spans two lines
-        return Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java")).replace("\r\n", "\n");
+        return WindowSource.read();
     }
 
     /** The body of the method declared at {@code at}, by brace depth. */

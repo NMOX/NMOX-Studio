@@ -142,7 +142,7 @@ class ImportLandsInTheWindowTest {
 
         PostmanCodec.ImportedEnvironment got = PostmanCodec.parseEnvironment("""
                 {"name":"Staging","values":[{"key":"host","value":"https://staging.example.com","enabled":true}]}""");
-        onEdt(window, () -> window.applyEnvironmentImport(got));
+        onEdt(window, () -> window.importExport.applyEnvironmentImport(got));
 
         assertThat(shown(combo)).containsExactly("Local", "Staging");
         assertThat(combo.getSelectedItem()).isEqualTo("Staging");
@@ -163,7 +163,7 @@ class ImportLandsInTheWindowTest {
                  "variable":[{"key":"base_url","value":"https://api.example.com"},{"key":"api_key","value":"k"}],
                  "item":[{"name":"List","event":[{"listen":"prerequest","script":{"exec":["x();"]}}],
                           "request":{"method":"GET","url":"{{base_url}}/pets"}}]}""");
-        onEdt(window, () -> window.applyCollectionImport(got.name(), got.requests(), got.variables(), got.notes(), false));
+        onEdt(window, () -> window.importExport.applyCollectionImport(got.name(), got.requests(), got.variables(), got.notes(), false));
 
         JComboBox<?> combo = (JComboBox<?>) field(window, "envCombo");
         assertThat(shown(combo)).as("the disputed base_url brought the collection its own environment")

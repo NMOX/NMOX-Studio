@@ -1,6 +1,5 @@
 package org.nmox.studio.dbstudio.ui;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -22,9 +21,7 @@ class CrudGesturesSpeakTest {
     @Test
     @DisplayName("Add, Edit, and Remove each post a status")
     void crudHandlersSpeak() throws Exception {
-        String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String src = WindowSource.read();
         // v2.97.0 (the l10n arc): the sentences are bundle values, so the
         // gesture is proven twice — it still posts a status built from its
         // key, and that key still SAYS what happened, in the shipped English.

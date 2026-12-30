@@ -1,8 +1,5 @@
 package org.nmox.studio.web3.ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,9 +26,7 @@ class Web3BootGateTest {
     @Test
     @DisplayName("a hidden tab never walks the artifact tree — rescan defers to componentShowing")
     void shouldDeferArtifactWalkToShowing() throws Exception {
-        String source = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String source = WindowSource.read();
 
         String rescan = method(source, "private void rescan()");
         assertThat(rescan.indexOf("isShowing()"))
@@ -55,9 +50,7 @@ class Web3BootGateTest {
     @Test
     @DisplayName("the constructor never loads the workspace; componentOpened loads exactly once")
     void constructorDefersInitialLoadToOpen() throws Exception {
-        String source = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String source = WindowSource.read();
 
         assertThat(method(source, "public Web3StudioTopComponent()"))
                 .as("winsys deserialization constructs the tab — no workspace read there")

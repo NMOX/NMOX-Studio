@@ -85,14 +85,15 @@ class HeldConnectionTest {
     private static void confirmed(DbStudioTopComponent w, ConnectionSpec spec) throws Exception {
         Field specs = DbStudioTopComponent.class.getDeclaredField("specs");
         specs.setAccessible(true);
-        Method hold = DbStudioTopComponent.class.getDeclaredMethod("holdUntilSaved", ConnectionSpec.class);
+        Object holder = WindowSource.holder(w, "holdUntilSaved");
+        Method hold = holder.getClass().getDeclaredMethod("holdUntilSaved", ConnectionSpec.class);
         hold.setAccessible(true);
         Method save = DbStudioTopComponent.class.getDeclaredMethod("saveWorkspace");
         save.setAccessible(true);
         SwingUtilities.invokeAndWait(() -> {
             try {
                 ((List<ConnectionSpec>) specs.get(w)).add(spec);
-                hold.invoke(w, spec);
+                hold.invoke(holder, spec);
                 save.invoke(w);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
@@ -101,12 +102,13 @@ class HeldConnectionTest {
     }
 
     private static List<?> held(DbStudioTopComponent w) throws Exception {
-        Field f = DbStudioTopComponent.class.getDeclaredField("heldConnections");
+        Object holder = WindowSource.holder(w, "heldConnections");
+        Field f = holder.getClass().getDeclaredField("heldConnections");
         f.setAccessible(true);
         final Object[] copy = new Object[1];
         SwingUtilities.invokeAndWait(() -> {
             try {
-                copy[0] = List.copyOf((List<?>) f.get(w));
+                copy[0] = List.copyOf((List<?>) f.get(holder));
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
@@ -211,11 +213,9 @@ class HeldConnectionTest {
     @Test
     @DisplayName("every dialog that confirms a connection holds it until its save lands")
     void everyConfirmHolds() throws Exception {
-        String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String src = WindowSource.read();
         int dialogs = src.split("showConnectionDialog\\(\\(\\) ->", -1).length - 1;
-        int holds = src.split("\n        holdUntilSaved\\(", -1).length - 1;
+        int holds = src.split("\n        (?:\\w+\\.)*holdUntilSaved\\(", -1).length - 1;
         assertThat(dialogs).as("add, edit, from .env, from Docker").isEqualTo(4);
         assertThat(holds).as("one hold per confirmed dialog").isEqualTo(dialogs);
     }

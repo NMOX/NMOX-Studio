@@ -2,9 +2,6 @@ package org.nmox.studio.dbstudio.ui;
 
 import java.awt.Component;
 import java.awt.Container;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.DefaultListModel;
@@ -85,8 +82,7 @@ class DbStudioEnterTest {
     @Test
     @DisplayName("the double-click and Enter share the peek: a table node peeks on either")
     void peekIsShared() throws Exception {
-        String src = Files.readString(Path.of("src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"),
-                StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String src = WindowSource.read();
         int at = src.indexOf("private void enterOnTree()");
         String body = src.substring(at, src.indexOf("\n    }\n", at));
         assertThat(body).contains("instanceof TableInfo info").contains("peek(info);");

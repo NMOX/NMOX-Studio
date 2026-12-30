@@ -60,8 +60,7 @@ class HttpEditorGestureTest {
     @Test
     @DisplayName("The gesture reuses the chooser path: one importHttpFrom, both callers")
     void gestureReusesTheChooserPath() throws Exception {
-        String tc = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"));
+        String tc = WindowSource.read();
         // the chooser path and the editor gesture must share ONE
         // implementation — a fix to either (off-EDT read, refusals,
         // secrets lift) reaches both by construction

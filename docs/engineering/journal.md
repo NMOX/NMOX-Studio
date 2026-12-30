@@ -20,6 +20,35 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-30: v3.24.7
+
+Three windows taken apart, 12,275 lines down to 5,449 between them, by the
+same recipe. The structure was the easy half.
+
+1. **One finding was a class of defect.** The reviewer of Contract Studio
+   showed that a network added while the project changed landed in the next
+   project's file. A modal dialog runs the event thread; whoever thinks of it
+   as "stopped" is wrong. The other two windows had the same mistake in
+   about a dozen and in six places, and in DB Studio it could delete a password. A
+   finding is asked of the neighbours before it is closed.
+   And the fix written for the neighbours was itself half of one. It looked
+   when the question was answered, not when the file it named had been read,
+   and it kept a confirmed connection in memory, where closing the app loses
+   it. That sentence stood in the ledger as a small leftover until the
+   reviewer called it what it was. A person's confirmed work in memory only
+   is data loss with a delay.
+2. **Splitting a class moves its lines under rules that skipped it by name.**
+   The coverage floor left out the window, and counts the parts that leave
+   it. The gates that read the window's source would have gone on passing over
+   code that was no longer there. Run the floor and every gate that reads
+   source after the first cut, not the last.
+3. **A fix can carry the defect it cures.** "Use the newest build of the
+   selected contract" looked the contract up by its name, and two files may
+   each hold a `Token`. It would have switched an open form to the other one.
+4. **The figure we had corrected was right.** 3.24.6 called a start of six
+   seconds too good, from one slow machine; its own row then said 5.4. One
+   sample of a rented machine is no correction.
+
 ## 2026-12-30: v3.24.6
 
 Four packages that move things without changing them, and two old defects
@@ -57,6 +86,10 @@ that only showed because something was moved.
    And a number needs a second pair of eyes: the first version of the script
    waited for a line in the log file, which the platform writes up to five
    seconds late. The review printed the same line to the console beside it.
+   And one release is one sample: 3.24.6 then opened in 5.4 seconds where
+   3.24.5 had taken 9 to 11, on another machine of the same kind. The
+   changelog had already called the older, faster figure wrong. Compare two
+   releases only when both were measured on one machine.
 
 ## 2026-12-29: v3.24.5
 

@@ -35,16 +35,18 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-38 items.
+40 items.
 
 | Item | Kind | What is open |
 |---|---|---|
+| 169 | security | Two projects with a secret network of the same name share one address, so the second one replaces the first one's. |
 | 166 | security | Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 170 | correctness | Two copies of one repository share a database password, and a late receipt that cannot be saved is only in its balloon. |
 | 167 | correctness | A key or password typed into the app can be refused by the keychain without a word: the platform only logs it. |
 | 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
@@ -131,6 +133,36 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.7 (2026-12-30)
+
+### 169. A secret network's address is kept under its name, for every project
+Status: open [security] Two projects with a secret network of the same name share one address, so the second one replaces the first one's.
+
+From the review of package D6. The keychain name of a secret RPC address is
+made from the network's name only (`RpcSecrets`). A person who adds "mainnet"
+as a secret network in a second project replaces the address the first
+project connects to, and a SEND there goes to the new one. The question
+before a broadcast names the network and the chain, not the address, since
+the address is the secret. A name that includes the project needs the old
+name read once and moved, as D2 did for the cloud tokens.
+
+### 170. What the split of the three windows left
+Status: open [correctness] Two copies of one repository share a database password, and a late receipt that cannot be saved is only in its balloon.
+
+From the reviews of packages D4 and D6.
+
+- A deployment that is confirmed after its address book became unreadable is
+  refused, and its address is said in a balloon. Nothing tries again.
+- A database password is kept under the connection's id alone, and two
+  worktrees of one repository name the same id. "Remove connection" in one
+  deletes the password the other still needs; it is asked for again there.
+  The cure is item 169's: a name that includes the project.
+- A connection confirmed under a project change is written into its own
+  project's file. If that file cannot be written, the connection is held in
+  memory, and closing the app before the project is opened again loses it.
+  The status line says that it is not saved yet.
+- What was run in the project that was left is not in that project's history.
 
 ## Added by 3.24.6 (2026-12-30)
 

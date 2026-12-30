@@ -481,7 +481,7 @@ class SecretEditsWindowTest {
         Map<String, String> vars = new LinkedHashMap<>();
         vars.put("stripe_token", MARKER);
 
-        fx.onEdt(window, () -> window.applyCollectionImport("Stripe", new ArrayList<>(List.of(r)), vars,
+        fx.onEdt(window, () -> window.importExport.applyCollectionImport("Stripe", new ArrayList<>(List.of(r)), vars,
                 List.of(), false));
         fx.settle(window);
 
@@ -670,6 +670,44 @@ class SecretEditsWindowTest {
         assertThat(StoredSecrets.hosts(dir, env.id, "final_key")).as("where it has been went with it, twice")
                 .containsExactly(fx.host());
         assertThat(Files.readString(file(dir), StandardCharsets.UTF_8)).contains("final_key").doesNotContain(MARKER);
+        assertThat(fx.noticed).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a project read before a secret edit and landing during it waits: the edit is written to the project it was made in")
+    void aReaimThatLandsDuringASecretEditWaitsForIt(@TempDir File another) throws Exception {
+        ApiClientTopComponent window = windowWithSecret();
+        Workspace theirs = new Workspace();
+        Environment other = new Environment();
+        other.name = "Theirs";
+        theirs.environments.add(other);
+        org.nmox.studio.apiclient.api.WorkspaceIO.save(another, theirs);
+        Environment env = workspace(window).active();
+        List<VariableEdits.Row> rows = VariableEdits.rows(env);
+        row(rows, "api_key").name = "service_key";
+        String home = System.getProperty("user.home");
+        System.setProperty("user.home", another.getAbsolutePath());
+        try {
+            // in ONE turn of the event thread: the aim moves, the read ends, and only then the edit begins
+            fx.onEdt(window, () -> {
+                try {
+                    call(window, "onProjectReaimed");
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+                SecretWindowFixture.awaitReaders();
+                window.applyVariableEdits(env, VariableEdits.plan(env, rows));
+            });
+            fx.settle(window);
+        } finally {
+            System.setProperty("user.home", home);
+        }
+
+        assertThat(workspace(window).environments).extracting(e -> e.name).as("then the other project is shown")
+                .containsExactly("Theirs");
+        assertThat(Files.readString(file(dir), StandardCharsets.UTF_8)).contains("\"service_key\"");
+        assertThat(StoredSecrets.slot(dir, env.id, "service_key")).isEqualTo(MARKER);
+        assertThat(StoredSecrets.slot(dir, env.id, "api_key")).isEmpty();
         assertThat(fx.noticed).isEmpty();
     }
 }

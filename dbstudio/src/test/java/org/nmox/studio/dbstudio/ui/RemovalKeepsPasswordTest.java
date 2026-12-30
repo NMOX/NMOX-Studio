@@ -208,4 +208,30 @@ class RemovalKeepsPasswordTest {
         assertThat(shownIds(w)).doesNotContain("r2");
         assertThat(Passwords.read(REPORTS.id())).as("no file names it, so nothing needs it").isNull();
     }
+
+    @Test
+    @DisplayName("a removal refused by a file in conflict settles nothing: the password stays until the file can be read")
+    void aConflictSettlesNothing(@TempDir File dir) throws Exception {
+        DbWorkspaceIO.save(dir, List.of(LOCAL, REPORTS));
+        Passwords.save(REPORTS.id(), "s3cret".toCharArray());
+        DbStudioTopComponent w = boundTo(dir);
+        String theirs = DbWorkspaceIO.toJson(List.of(LOCAL, REPORTS, ORDERS));
+        Files.writeString(new File(dir, DbWorkspaceIO.FILENAME).toPath(),
+                "<<<<<<< HEAD\n" + theirs + "\n=======\n" + theirs + "\n>>>>>>> theirs\n", StandardCharsets.UTF_8);
+
+        removeConfirmed(w, REPORTS);
+        Field readOnly = DbStudioTopComponent.class.getDeclaredField("workspaceReadOnly");
+        readOnly.setAccessible(true);
+        until(() -> {
+            try {
+                return readOnly.getBoolean(w);
+            } catch (Exception e) {
+                return false;
+            }
+        });
+
+        assertThat(readOnly.getBoolean(w)).as("the conflict was read").isTrue();
+        assertThat(java.util.Arrays.equals(Passwords.read(REPORTS.id()), "s3cret".toCharArray()))
+                .as("the password is still there").isTrue();
+    }
 }

@@ -26,7 +26,7 @@ class StarterWorkspaceSpeaksTest {
         Locale original = Locale.getDefault();
         try {
             Locale.setDefault(Locale.GERMAN);
-            Workspace w = ApiClientTopComponent.starterWorkspace();
+            Workspace w = WorkspaceFile.starterWorkspace();
             assertThat(w.collections.get(0).name).isEqualTo("Meine API").isNotEqualTo("My API");
             assertThat(w.collections.get(0).requests.get(0).name)
                     .isEqualTo("Statusprüfung").isNotEqualTo("Health check");
@@ -48,7 +48,7 @@ class StarterWorkspaceSpeaksTest {
             for (Locale l : new Locale[] {Locale.ENGLISH, Locale.GERMAN, Locale.of("ru"),
                     Locale.of("hi"), Locale.of("zh")}) {
                 Locale.setDefault(l);
-                Workspace w = ApiClientTopComponent.starterWorkspace();
+                Workspace w = WorkspaceFile.starterWorkspace();
                 assertThat(w.environments.get(0).variables).containsKey("base_url");
                 assertThat(w.collections.get(0).requests.get(0).url)
                         .as("the seeded URL references the variable by its identifier")

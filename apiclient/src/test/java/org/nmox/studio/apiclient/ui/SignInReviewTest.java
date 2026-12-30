@@ -237,7 +237,7 @@ class SignInReviewTest {
         try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
             ApiClientTopComponent window = open(f, signIn(f));
             RequestProcessor.Task task = waiting(f, window);
-            var read = ApiClientTopComponent.class.getDeclaredMethod("readWorkspace", File.class);
+            var read = WorkspaceFile.class.getDeclaredMethod("readWorkspace", File.class);
             read.setAccessible(true);
             Object loaded = read.invoke(java.lang.reflect.Modifier.isStatic(read.getModifiers()) ? null : window, elsewhere);
             var apply = ApiClientTopComponent.class.getDeclaredMethod("applyWorkspace", loaded.getClass(), File.class);
@@ -279,7 +279,7 @@ class SignInReviewTest {
     void explainHoldsBackEveryToken() throws Exception {
         try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
             ApiClientTopComponent window = open(f, signIn(f));
-            f.explainAnswer = ApiClientTopComponent.ExplainChoice.INCLUDE;
+            f.explainAnswer = ExplainResponse.ExplainChoice.INCLUDE;
             assertThat(go(f, window, 0)).startsWith("200");
             f.explain(window);
             status = 400;

@@ -144,6 +144,10 @@ class ToolbarKeyboardAccessTest {
         assertThat(((Map<?, ?>) merged).get("focusableButtons")).isEqualTo(Boolean.TRUE);
     }
 
+    /** What a class that puts up a window or a dialog names. */
+    private static final java.util.regex.Pattern OWN_WINDOW =
+            java.util.regex.Pattern.compile("\\b(?:DialogDescriptor|JDialog|JFrame|JWindow|JOptionPane)\\b");
+
     private static final String[] MODULES = {"core", "editor", "tools", "rack", "project",
         "ui", "apiclient", "dbstudio", "web3", "infra"};
 
@@ -152,7 +156,9 @@ class ToolbarKeyboardAccessTest {
      * that builds a toolbar. The seam reaches toolbars inside NMOX
      * TopComponents; a toolbar built anywhere else (a dialog, a floating
      * window) would stay unreachable by Tab under FlatLaf, so it fails
-     * here until it is covered or written down.
+     * here until it is covered or written down. A part of a window (3.24.7)
+     * is reached with it: the window of the same package builds the part
+     * for itself, and the part opens no window of its own.
      */
     @Test
     @DisplayName("census: every toolbar the product builds lives in an NMOX window the seam reaches")
@@ -172,8 +178,8 @@ class ToolbarKeyboardAccessTest {
                     }
                     String name = module + "/" + p.getFileName();
                     builders.add(name);
-                    if (!text.contains("extends TopComponent")
-                            || !text.contains("package org.nmox.")) {
+                    if (!text.contains("package org.nmox.")
+                            || !text.contains("extends TopComponent") && !partOfAWindow(p, text)) {
                         outside.add(name);
                     }
                 }
@@ -183,5 +189,22 @@ class ToolbarKeyboardAccessTest {
         // scan stopped reading, not that toolbars vanished
         assertThat(builders).as("toolbar-building files").hasSizeGreaterThanOrEqualTo(8);
         assertThat(outside).as("toolbars outside an NMOX TopComponent").isEmpty();
+    }
+
+    /** Whether the TopComponent beside this class makes one for itself, and the class puts up no window of its own. */
+    private static boolean partOfAWindow(Path file, String text) throws IOException {
+        if (OWN_WINDOW.matcher(text).find()) {
+            return false;
+        }
+        String made = "new " + file.getFileName().toString().replace(".java", "") + "(this";
+        try (Stream<Path> beside = Files.list(file.getParent())) {
+            for (Path p : beside.filter(f -> f.toString().endsWith("TopComponent.java")).toList()) {
+                String window = Files.readString(p, StandardCharsets.UTF_8);
+                if (window.contains("extends TopComponent") && window.contains(made)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

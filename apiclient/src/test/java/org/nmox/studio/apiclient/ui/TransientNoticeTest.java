@@ -38,8 +38,7 @@ class TransientNoticeTest {
     @Test
     @DisplayName("the window routes every verdict and notice through the model and arms the restore timer (wiring)")
     void wiring() throws Exception {
-        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"));
+        String src = WindowSource.read();
         assertThat(src.split("statusLabel\\.setText\\(").length - 1).as("only show() writes the label").isEqualTo(1);
         assertThat(src).contains("strip.notice(text)").contains("strip.expire(gen)").contains("new javax.swing.Timer(NOTICE_MILLIS");
         assertThat(src.split("verdict\\(").length - 1).as("every verdict site rides verdict()").isGreaterThanOrEqualTo(6);

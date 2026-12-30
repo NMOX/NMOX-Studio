@@ -468,6 +468,17 @@
                              necessity (tree + workspace live there). -->
                         <exclude>**/apiclient/ui/TestInApiStudioAction*.class</exclude>
                         <exclude>**/apiclient/ui/CopyTsTypesAction*.class</exclude>
+                        <!-- Four parts of API Studio's window (3.24): file
+                             choosers, name and confirm dialogs, the tree and
+                             the answer's tabs. They were left out as part of
+                             ApiClientTopComponent, and still are, although
+                             Environments also decides what a read-only file
+                             refuses (its window tests hold that). The other
+                             parts are measured since the split. -->
+                        <exclude>**/apiclient/ui/ImportExport*.class</exclude>
+                        <exclude>**/apiclient/ui/Environments*.class</exclude>
+                        <exclude>**/apiclient/ui/CollectionsPane*.class</exclude>
+                        <exclude>**/apiclient/ui/ResponsePane*.class</exclude>
                         <!-- RunScriptAction is caret/registry/status glue
                              (the v2.30.1 split-editor identity dance + a
                              status line per refusal); the caret-to-script

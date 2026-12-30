@@ -322,6 +322,10 @@ class SecretNeverLeaksCensusTest {
     private static final String KEYRING_READ = "org/nmox/studio/core/secrets/SecretStore.readText";
     private static final String VARIABLES = "model/ApiModel$Environment.variables";
     private static final String WINDOW = "ui/ApiClientTopComponent.";
+    private static final String IMPORTS = "ui/ImportExport.";
+    private static final String SEND = "ui/SendPath.";
+    private static final String ENVIRONMENTS = "ui/Environments.";
+    private static final String OFFERS = "ui/ServingOffers.";
 
     static {
         // ---- the keychain's doors ----
@@ -376,10 +380,10 @@ class SecretNeverLeaksCensusTest {
         row("api/SecretVariables.discard(" + PENDING + ")Ljava/util/List;", "api/ApiSecrets.readVariable", 1,
                 "reads a slot back after deleting it, to know the delete took: compared with empty, returned"
                 + " as the NAMES that are gone");
-        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
-                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables.resolve", 1,
+        row(SEND + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/SendPath$Landing;)V", "api/SecretVariables.resolve", 1,
                 "Send, on the send worker, after every refusal that needs no value and after the host question");
-        row(WINDOW + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
+        row(ENVIRONMENTS + "secretReader(" + ENVIRONMENT + ")Ljava/util/function/BiConsumer;", "api/SecretVariables.read", 1,
                 "the Variables dialog's reader: off the EDT, answered into the dialog's own rows");
         // ---- what a send resolved ----
         row("api/ApiClient.follow(" + REQUEST + RESOLVED + M + "api/CookieJar;)" + M + "api/ApiClient$Outcome;",
@@ -406,15 +410,15 @@ class SecretNeverLeaksCensusTest {
                 "api/SecretVariables$Resolved.vars", 1,
                 "the Auth tab's credential as it was sent, to know that one WAS sent and how long it is: what"
                 + " makes Explain's default names-only. Returned to SecretRedaction.of and no further");
-        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
-                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/SecretVariables$Resolved.vars", 3,
+        row(SEND + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/SendPath$Landing;)V", "api/SecretVariables$Resolved.vars", 3,
                 "twice for the credential refusal (a boolean and fixed words come back), once for the URL's origin"
                 + " in the row below: the sender takes the Resolved itself");
-        row(WINDOW + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
-                        + MODULE + "ui/ApiClientTopComponent$Landing;)V", "api/ApiClient.resolvedUrl", 1,
+        row(SEND + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
+                        + MODULE + "ui/SendPath$Landing;)V", "api/ApiClient.resolvedUrl", 1,
                 "only when the request sends a value kept from an answer: the URL as it will be dialled, read for its"
                 + " origin and dropped. A mismatch is refused in fixed words and the variables' names");
-        row(WINDOW + "keptMisplaced(L" + MODULE + "api/SecretVariables$Snapshot;L" + MODULE
+        row(SEND + "keptMisplaced(L" + MODULE + "api/SecretVariables$Snapshot;L" + MODULE
                         + "model/ApiModel$Request;Ljava/util/Map;)Ljava/lang/String;", "api/ApiClient.resolvedUrl", 1,
                 "a URL with one value kept from an answer in it and every secret a letter: read for its origin and"
                 + " dropped. The words that come back have the variable's name");
@@ -486,15 +490,15 @@ class SecretNeverLeaksCensusTest {
         row("ui/VariablesTableModel.setValueAt(Ljava/lang/Object;II)V", "api/VariableEdits$Row.loaded", 1,
                 "asks whether the value was ever shown (null or not): an empty commit over one that was not is no edit");
         // ---- an import on its way to the keychain ----
-        row(WINDOW + "applyEnvironmentImport(" + M + "api/PostmanCodec$ImportedEnvironment;)V",
+        row(IMPORTS + "applyEnvironmentImport(" + M + "api/PostmanCodec$ImportedEnvironment;)V",
                 "api/PostmanCodec$ImportedEnvironment.values", 2,
                 "hands a Postman environment's values to ImportMerge (credential-named and marked ones go to"
                 + " the keychain), and asks which names those are to refuse a read-only workspace");
-        row(WINDOW + "importPostman()V", "api/PostmanCodec$Imported.variables", 1, TO_MERGE);
-        row(WINDOW + "applyHttpImport(Ljava/io/File;" + M + "api/HttpFileCodec$Imported;)V",
+        row(IMPORTS + "importPostman()V", "api/PostmanCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "applyHttpImport(Ljava/io/File;" + M + "api/HttpFileCodec$Imported;)V",
                 "api/HttpFileCodec$Imported.variables", 1, TO_MERGE);
-        row(WINDOW + "importInsomnia()V", "api/InsomniaCodec$Imported.variables", 1, TO_MERGE);
-        row(WINDOW + "importOpenApi()V", "api/OpenApiCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "importInsomnia()V", "api/InsomniaCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "importOpenApi()V", "api/OpenApiCodec$Imported.variables", 1, TO_MERGE);
         // ---- an environment's plain variables ----
         row("api/WorkspaceIO.toJson(" + M + "model/ApiModel$Workspace;)" + STRING, VARIABLES, 1,
                 "writes the PLAIN variables to the committable file, which is what plain means; probed above"
@@ -516,20 +520,20 @@ class SecretNeverLeaksCensusTest {
                 + M + "api/ImportMerge$Outcome;", VARIABLES, 3,
                 "an import's PLAIN variables into the plain map; the credential-named ones were routed to"
                 + " secretValues first and never reach this put");
-        row(WINDOW + "signInCheck(" + M + "api/SecretVariables$Snapshot;" + M + "model/ApiModel$Request;)"
+        row(SEND + "signInCheck(" + M + "api/SecretVariables$Snapshot;" + M + "model/ApiModel$Request;)"
                 + M + "api/OAuth$Checked;", "api/ApiClient.resolvedUrl", 1,
                 "the address a sign-in's code goes to, for the question: every secret in it is a stand-in letter");
         row("api/ImportMerge.disputed(" + ENVIRONMENT + "Ljava/util/Map;)Ljava/util/List;", VARIABLES, 1,
                 "compares an imported plain value with the one already there; returns the NAMES that differ");
         row("api/BaseUrlOffer.hasBaseUrl(" + ENVIRONMENT + ")Z", VARIABLES, 1, NAMES_ONLY);
         row("api/BaseUrlOffer.keyFor(" + ENVIRONMENT + ")" + STRING, VARIABLES, 1, NAMES_ONLY);
-        row(WINDOW + "applyOffer(" + M + "api/BaseUrlOffer$Offer;)V", VARIABLES, 2,
+        row(OFFERS + "applyOffer(" + M + "api/BaseUrlOffer$Offer;)V", VARIABLES, 2,
                 "puts a running dev server's URL under base_url; reads no value");
-        row(WINDOW + "applyVariableEdits(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 1,
+        row(ENVIRONMENTS + "applyVariableEdits(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 1,
                 "asks of each name that becomes a secret whether it HAD a plain value (blank or not), to say"
                 + " that the file's history may hold it; the value goes into nothing");
-        row(WINDOW + "deleteEnvironment()V", VARIABLES, 1, "counts them for the delete confirmation");
-        row(WINDOW + "editPlainCredentials()V", VARIABLES, 1, NAMES_ONLY);
+        row(ENVIRONMENTS + "deleteEnvironment()V", VARIABLES, 1, "counts them for the delete confirmation");
+        row(ENVIRONMENTS + "editPlainCredentials()V", VARIABLES, 1, NAMES_ONLY);
     }
 
     private boolean was;
@@ -809,11 +813,11 @@ class SecretNeverLeaksCensusTest {
 
         assertThat(found.keySet()).as("the scan reads bytecode at all: the door, the send, a field read and a lambda's body")
                 .contains("api/ApiSecrets.fetch(Ljava/lang/String;)Ljava/lang/String; -> org/nmox/studio/core/secrets/SecretStore.readText",
-                        "ui/ApiClientTopComponent.dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE
-                                + "model/ApiModel$Environment;L" + MODULE + "ui/ApiClientTopComponent$Landing;)V -> api/SecretVariables.resolve",
+                        "ui/SendPath.dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE
+                                + "model/ApiModel$Environment;L" + MODULE + "ui/SendPath$Landing;)V -> api/SecretVariables.resolve",
                         "api/VariableEdits.plan(L" + MODULE + "model/ApiModel$Environment;Ljava/util/List;)L"
                                 + MODULE + "api/VariableEdits$Plan; -> api/VariableEdits$Row.value",
-                        "ui/ApiClientTopComponent.secretReader(L" + MODULE
+                        "ui/Environments.secretReader(L" + MODULE
                                 + "model/ApiModel$Environment;)Ljava/util/function/BiConsumer; -> api/SecretVariables.read");
         Set<String> unlisted = new TreeSet<>(found.keySet());
         unlisted.removeAll(READERS.keySet());

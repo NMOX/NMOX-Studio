@@ -1,8 +1,5 @@
 package org.nmox.studio.apiclient.ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.event.DocumentEvent;
@@ -135,9 +132,7 @@ class RenameReentrancyTest {
     @Test
     @DisplayName("Gate: the rename and method listeners repaint one node, never reload+reselect")
     void studioUsesTheSafeShape() throws Exception {
-        String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java"),
-                StandardCharsets.UTF_8);
+        String src = WindowSource.read();
         int listener = src.indexOf("nameField.getDocument().addDocumentListener");
         assertThat(listener).as("the name listener exists").isPositive();
         // CODE only: the comment above the fix names reload()/restoreSelection()

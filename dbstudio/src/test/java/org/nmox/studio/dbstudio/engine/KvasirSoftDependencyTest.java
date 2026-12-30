@@ -1,9 +1,8 @@
 package org.nmox.studio.dbstudio.engine;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.nmox.studio.dbstudio.ui.WindowSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,8 +27,7 @@ class KvasirSoftDependencyTest {
     @Test
     @DisplayName("the error strip is built only when the lookup succeeds")
     void stripIsGuardedByTheLookup() throws Exception {
-        String source = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"));
+        String source = WindowSource.read();
 
         int guard = source.indexOf("KvasirAsk.find() != null");
         int strip = source.indexOf("explainStrip(spec, result)");
@@ -40,8 +38,7 @@ class KvasirSoftDependencyTest {
     @Test
     @DisplayName("the strip is offered only for a FAILED statement")
     void stripOnlyOnError() throws Exception {
-        String source = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"));
+        String source = WindowSource.read();
         // a successful statement has rows on screen; Explain exists for
         // the error message, and the disclosure assumes there are none
         assertThat(source).contains("result.isError() && org.nmox.studio.core.spi.KvasirAsk.find()");
@@ -56,8 +53,7 @@ class KvasirSoftDependencyTest {
     @Test
     @DisplayName("a workspace re-aim drops the result tabs Explain could disclose")
     void reAimClearsResultTabs() throws Exception {
-        String source = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java"));
+        String source = WindowSource.read();
 
         String apply = source.substring(source.indexOf("private void applyReloadedWorkspace"));
         apply = apply.substring(0, apply.indexOf("\n    }"));
