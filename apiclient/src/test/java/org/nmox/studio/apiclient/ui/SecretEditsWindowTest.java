@@ -481,7 +481,7 @@ class SecretEditsWindowTest {
         Map<String, String> vars = new LinkedHashMap<>();
         vars.put("stripe_token", MARKER);
 
-        fx.onEdt(window, () -> window.applyCollectionImport("Stripe", new ArrayList<>(List.of(r)), vars,
+        fx.onEdt(window, () -> window.importExport.applyCollectionImport("Stripe", new ArrayList<>(List.of(r)), vars,
                 List.of(), false));
         fx.settle(window);
 

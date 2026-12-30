@@ -391,7 +391,7 @@ class SecretTokenQuestionsWindowTest {
         toNew.url = fx.otherHost() + "/imported";
         toNew.authType = AuthType.BEARER;
         toNew.authToken = "IMPORTED-TOKEN-TWO-2";
-        fx.onEdt(window, () -> window.applyCollectionImport("Imported", List.of(toApproved, toNew),
+        fx.onEdt(window, () -> window.importExport.applyCollectionImport("Imported", List.of(toApproved, toNew),
                 java.util.Map.of(), List.of(), false));
         fx.settle(window);
         assertThat(ids).as("an import mints its requests' ids: it cannot name a request that is already here")

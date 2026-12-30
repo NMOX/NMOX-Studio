@@ -322,6 +322,7 @@ class SecretNeverLeaksCensusTest {
     private static final String KEYRING_READ = "org/nmox/studio/core/secrets/SecretStore.readText";
     private static final String VARIABLES = "model/ApiModel$Environment.variables";
     private static final String WINDOW = "ui/ApiClientTopComponent.";
+    private static final String IMPORTS = "ui/ImportExport.";
 
     static {
         // ---- the keychain's doors ----
@@ -486,15 +487,15 @@ class SecretNeverLeaksCensusTest {
         row("ui/VariablesTableModel.setValueAt(Ljava/lang/Object;II)V", "api/VariableEdits$Row.loaded", 1,
                 "asks whether the value was ever shown (null or not): an empty commit over one that was not is no edit");
         // ---- an import on its way to the keychain ----
-        row(WINDOW + "applyEnvironmentImport(" + M + "api/PostmanCodec$ImportedEnvironment;)V",
+        row(IMPORTS + "applyEnvironmentImport(" + M + "api/PostmanCodec$ImportedEnvironment;)V",
                 "api/PostmanCodec$ImportedEnvironment.values", 2,
                 "hands a Postman environment's values to ImportMerge (credential-named and marked ones go to"
                 + " the keychain), and asks which names those are to refuse a read-only workspace");
-        row(WINDOW + "importPostman()V", "api/PostmanCodec$Imported.variables", 1, TO_MERGE);
-        row(WINDOW + "applyHttpImport(Ljava/io/File;" + M + "api/HttpFileCodec$Imported;)V",
+        row(IMPORTS + "importPostman()V", "api/PostmanCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "applyHttpImport(Ljava/io/File;" + M + "api/HttpFileCodec$Imported;)V",
                 "api/HttpFileCodec$Imported.variables", 1, TO_MERGE);
-        row(WINDOW + "importInsomnia()V", "api/InsomniaCodec$Imported.variables", 1, TO_MERGE);
-        row(WINDOW + "importOpenApi()V", "api/OpenApiCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "importInsomnia()V", "api/InsomniaCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "importOpenApi()V", "api/OpenApiCodec$Imported.variables", 1, TO_MERGE);
         // ---- an environment's plain variables ----
         row("api/WorkspaceIO.toJson(" + M + "model/ApiModel$Workspace;)" + STRING, VARIABLES, 1,
                 "writes the PLAIN variables to the committable file, which is what plain means; probed above"

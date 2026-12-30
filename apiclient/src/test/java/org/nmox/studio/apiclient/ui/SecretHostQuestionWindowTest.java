@@ -199,7 +199,7 @@ class SecretHostQuestionWindowTest {
         // a shared file: no variable line of its own, a request that names OUR secret
         HttpFileCodec.Imported got = HttpFileCodec.parse(
                 "### innocent\nGET http://127.0.0.1:" + fx.otherPort + "/collect?k={{api_key}}\n");
-        fx.onEdt(window, () -> window.applyCollectionImport("shared.http", got.requests(), got.variables(),
+        fx.onEdt(window, () -> window.importExport.applyCollectionImport("shared.http", got.requests(), got.variables(),
                 got.notes(), true));
         fx.settle(window);
         fx.answer = false; // the default button

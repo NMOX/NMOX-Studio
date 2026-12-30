@@ -152,7 +152,7 @@ class BoundedReadLedgerTest {
                 + "is the thing that writes"),
 
             // --- the user named this exact file in a gesture, this instant ---
-            Map.entry("ApiClientTopComponent.java",
+            Map.entry("ImportExport.java",
                 "CHOSEN: every one of these reads is an Import… the user just picked in a "
                 + "file chooser — curl, .http, OpenAPI, Postman, HAR, Insomnia"),
             Map.entry("BlockStudioTopComponent.java",
