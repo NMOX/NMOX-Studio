@@ -1,7 +1,6 @@
 package org.nmox.studio.dbstudio.ui;
 
 import org.nmox.studio.core.util.PlainText;
-import org.nmox.studio.core.util.PlainTables;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -10,9 +9,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -73,6 +69,7 @@ import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.dbstudio.model.TableInfo;
 import org.nmox.studio.dbstudio.search.DbSearchProvider;
 import org.openide.DialogDescriptor;
+import org.nmox.studio.dbstudio.ui.PendingConnections.HeldConnection;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
@@ -245,7 +242,6 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_reloadedDetail=The file changed outside DB Studio — connections, history and saved queries follow it.",
     "DbStudioTopComponent_notWrittenReloaded={0} changed on disk, so your last change was not written over it — the file was reloaded as it is now; make the change again",
     "DbStudioTopComponent_connectionKept={0} changed on disk, so it was read again rather than written over — {1} is kept and written onto the version read",
-    "DbStudioTopComponent_connectionWaiting={0} is not saved in {1} yet — it is kept here and written as soon as the file can be; its password stays in the keychain",
     "DbStudioTopComponent_loading=Loading…",
     "DbStudioTopComponent_disconnected=Disconnected {0}",
     "DbStudioTopComponent_connectingTo=Connecting to {0}…",
@@ -344,7 +340,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * copy-on-write because {@link #backendFor} asks, off the EDT,
      * whether the spec it was handed is still one of them.
      */
-    private final List<ConnectionSpec> specs = new java.util.concurrent.CopyOnWriteArrayList<>();
+    final List<ConnectionSpec> specs = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Synthesized display specs for the Services branch, ids prefixed {@code nb:} — never persisted. */
     private final List<ConnectionSpec> serviceSpecs = new ArrayList<>();
     /** The live NetBeans explorer connection behind each Services spec id. */
@@ -355,6 +351,8 @@ public final class DbStudioTopComponent extends TopComponent {
     private final Map<String, List<TableInfo>> containerCache = new ConcurrentHashMap<>();
     /** The connects on their way, by spec id. EDT only. */
     private final Map<String, ApplyTicket> connecting = new HashMap<>();
+    /** What was confirmed in a dialog and is not in the file yet. */
+    private final PendingConnections pending = new PendingConnections(this);
     private final Set<Object> loadingNodes = ConcurrentHashMap.newKeySet();
     private final ConsoleHistory history = new ConsoleHistory();
 
@@ -1684,7 +1682,7 @@ public final class DbStudioTopComponent extends TopComponent {
             return;
         }
         specs.add(spec);
-        holdUntilSaved(spec);
+        pending.holdUntilSaved(spec);
         saveWorkspace();
         rebuildTree();
         publishSearch();
@@ -1752,7 +1750,7 @@ public final class DbStudioTopComponent extends TopComponent {
             return;
         }
         specs.add(spec);
-        holdUntilSaved(spec);
+        pending.holdUntilSaved(spec);
         saveWorkspace();
         rebuildTree();
         publishSearch();
@@ -2561,6 +2559,11 @@ public final class DbStudioTopComponent extends TopComponent {
         return org.nmox.studio.core.util.TextDirection.followsReader(new BalloonText(detail == null ? "" : detail));
     }
 
+    /** {@link #balloon}, for the classes this window is made of. */
+    void notice(String title, String detail, boolean ok) {
+        balloon(title, detail, ok);
+    }
+
     // ---- CRUD ----
 
     private void addConnection() {
@@ -2569,7 +2572,7 @@ public final class DbStudioTopComponent extends TopComponent {
             return;
         }
         specs.add(spec);
-        holdUntilSaved(spec);
+        pending.holdUntilSaved(spec);
         saveWorkspace();
         rebuildTree();
         publishSearch();
@@ -2594,7 +2597,7 @@ public final class DbStudioTopComponent extends TopComponent {
     /** EDT: the edit the user confirmed, the dialog's other half, reachable by tests as {@link #removeConfirmed} is. */
     private void editConfirmed(ConnectionSpec spec, ConnectionSpec updated) {
         specs.replaceAll(s -> s.id().equals(spec.id()) ? updated : s); // first: see backendFor
-        holdUntilSaved(updated);
+        pending.holdUntilSaved(updated);
         // settings changed: the old backend, its container cache and every
         // grid read through it are stale
         DbBackend stale = backends.remove(spec.id());
@@ -2633,12 +2636,12 @@ public final class DbStudioTopComponent extends TopComponent {
         DbBackend backend = backends.remove(spec.id());
         retire(backend == null ? List.of() : List.of(backend), spec.id());
         // removed before its save landed: it must not come back with a reload
-        heldConnections.removeIf(h -> h.spec().id().equals(spec.id()));
+        pending.heldConnections.removeIf(h -> h.spec().id().equals(spec.id()));
         // 3.4: the password goes when the save that drops the connection
         // LANDS, not before. A refused save reloads the file, the file still
         // names the connection, and it came back without its password.
-        removalsPending.removeIf(h -> h.spec().id().equals(spec.id()));
-        removalsPending.add(new HeldConnection(boundDir(), spec));
+        pending.removalsPending.removeIf(h -> h.spec().id().equals(spec.id()));
+        pending.removalsPending.add(new HeldConnection(boundDir(), spec));
         containerCache.remove(spec.id());
         if (spec.id().equals(activeSpecId)) {
             activeSpecId = null;
@@ -2704,110 +2707,8 @@ public final class DbStudioTopComponent extends TopComponent {
      */
     private File boundDir;
 
-    private File boundDir() {
+    File boundDir() {
         return boundDir != null ? boundDir : projectDir();
-    }
-
-    /** A connection confirmed in a dialog, and the workspace directory it was confirmed for. */
-    private record HeldConnection(File dir, ConnectionSpec spec) {
-    }
-
-    /**
-     * Connections confirmed in a dialog whose save has not landed yet (3.4).
-     * A save that finds somebody else's bytes on disk writes nothing and the
-     * workspace is read again — and before this list, the read replaced the
-     * connection the user had just confirmed while its password stayed in
-     * the keychain under an id no file named. It is held here instead,
-     * written onto the version on disk, and leaves only when a write that
-     * carries it lands. EDT-confined.
-     */
-    private final List<HeldConnection> heldConnections = new ArrayList<>();
-    /** Held connections already said as waiting — said once, not once per reload. */
-    private final java.util.Set<HeldConnection> heldSaid = new java.util.HashSet<>();
-
-    /** EDT: {@code spec} was just confirmed; it is held until a write carries it. */
-    private void holdUntilSaved(ConnectionSpec spec) {
-        File dir = boundDir();
-        heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
-        heldConnections.add(new HeldConnection(dir, spec));
-    }
-
-    /**
-     * EDT, inside {@link #applyReloadedWorkspace}: every connection held for
-     * {@code dir} goes onto the freshly read list when the file may be
-     * written — a new one added, an edited one replacing its older self —
-     * and a write carries them. On a read-only file — or for another
-     * project's workspace — they stay held, and the names not said before
-     * are returned to be said, with the promise that the password stays too.
-     */
-    private List<String> writeHeldConnectionsOnto(File dir, boolean readOnly) {
-        List<String> waiting = new ArrayList<>();
-        for (HeldConnection held : heldConnections) {
-            if (!readOnly && held.dir().equals(dir)) {
-                ConnectionSpec spec = held.spec();
-                specs.removeIf(s -> s.id().equals(spec.id()));
-                specs.add(spec);
-            } else if (heldSaid.add(held)) {
-                waiting.add(held.spec().name());
-            }
-        }
-        return waiting;
-    }
-
-    /** EDT: the held connections a read could not take, said — last, so the status line keeps it. */
-    private void sayHeldWaiting(List<String> waiting) {
-        if (waiting.isEmpty()) {
-            return;
-        }
-        String said = Bundle.DbStudioTopComponent_connectionWaiting(
-                String.join(", ", waiting), DbWorkspaceIO.FILENAME);
-        status(said, Color.GRAY);
-        balloon(said, null, false);
-    }
-
-    /**
-     * Connections removed whose save has not landed yet: their keychain
-     * passwords are deleted only once a write without them lands, or a read
-     * shows the file no longer names them. EDT-confined.
-     */
-    private final List<HeldConnection> removalsPending = new ArrayList<>();
-
-    /**
-     * EDT, inside {@link #applyReloadedWorkspace}: a removal whose save was
-     * refused is settled by what the file says. Named again, the connection
-     * is back and keeps its password — the refusal already said the change
-     * was not written; not named, nothing needs the password and it goes.
-     * A read-only file settles nothing: it may be a stand-in.
-     */
-    private void settleRemovals(File dir, boolean readOnly) {
-        if (readOnly) {
-            return;
-        }
-        for (HeldConnection removal : new ArrayList<>(removalsPending)) {
-            if (!removal.dir().equals(dir)) {
-                continue;
-            }
-            removalsPending.remove(removal);
-            String id = removal.spec().id();
-            if (specs.stream().noneMatch(s -> s.id().equals(id))) {
-                RP.post(() -> Passwords.delete(id)); // keyring may block — off the EDT
-            }
-        }
-    }
-
-    /** Save lane → EDT: a write without these connections landed; their passwords go now. */
-    private void removalsLanded(List<HeldConnection> removed) {
-        removalsPending.removeAll(removed);
-        for (HeldConnection removal : removed) {
-            String id = removal.spec().id();
-            RP.post(() -> Passwords.delete(id)); // keyring may block — off the EDT
-        }
-    }
-
-    /** Save lane → EDT: a write of {@code dir} carrying these connections landed. */
-    private void heldConnectionsLanded(List<HeldConnection> carried) {
-        heldConnections.removeAll(carried);
-        heldSaid.removeAll(carried);
     }
 
     private File projectDir() {
@@ -2914,11 +2815,11 @@ public final class DbStudioTopComponent extends TopComponent {
             balloon(readOnlyTextFor(outcome), null, false);
         }
         specs.addAll(workspace.connections());
-        settleRemovals(dir, outcome.readOnly());
+        pending.settleRemovals(dir, outcome.readOnly());
         // 3.4: a connection confirmed in a dialog whose save was refused is
         // not lost with the list it was added to — it goes onto this one
-        List<String> heldWaiting = writeHeldConnectionsOnto(dir, outcome.readOnly());
-        boolean carryHeld = !outcome.readOnly() && heldConnections.stream()
+        List<String> heldWaiting = pending.writeHeldConnectionsOnto(dir, outcome.readOnly());
+        boolean carryHeld = !outcome.readOnly() && pending.heldConnections.stream()
                 .anyMatch(h -> h.dir().equals(dir));
         // this person's own history (3.4); with none yet, a pre-3.4 file's
         // legacy rows, which the next save moves into this person's state
@@ -2971,7 +2872,7 @@ public final class DbStudioTopComponent extends TopComponent {
                 offerDockerConnections();
             }
         }
-        sayHeldWaiting(heldWaiting);
+        pending.sayHeldWaiting(heldWaiting);
         if (carryHeld) {
             saveWorkspace(); // the held connections, written onto the version read
         }
@@ -3006,13 +2907,13 @@ public final class DbStudioTopComponent extends TopComponent {
         savePersonal();
         File dir = boundDir();
         List<HeldConnection> carried = new ArrayList<>();
-        for (HeldConnection held : heldConnections) {
+        for (HeldConnection held : pending.heldConnections) {
             if (held.dir().equals(dir)) {
                 carried.add(held);
             }
         }
         List<HeldConnection> removed = new ArrayList<>();
-        for (HeldConnection removal : removalsPending) {
+        for (HeldConnection removal : pending.removalsPending) {
             if (removal.dir().equals(dir)) {
                 removed.add(removal);
             }
@@ -3042,10 +2943,10 @@ public final class DbStudioTopComponent extends TopComponent {
                     org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(file));
             saveFailureNotified = false;
             if (!carried.isEmpty()) {
-                SwingUtilities.invokeLater(() -> heldConnectionsLanded(carried));
+                SwingUtilities.invokeLater(() -> pending.heldConnectionsLanded(carried));
             }
             if (!removed.isEmpty()) {
-                SwingUtilities.invokeLater(() -> removalsLanded(removed));
+                SwingUtilities.invokeLater(() -> pending.removalsLanded(removed));
             }
         } catch (Exception ex) {
             // a failed save never interrupts editing — but never lose work silently
@@ -3126,7 +3027,7 @@ public final class DbStudioTopComponent extends TopComponent {
         return strip;
     }
 
-    private void status(String message, Color color) {
+    void status(String message, Color color) {
         statusLabel.setForeground(color);
         statusLabel.setText(PlainText.plain(message));
         // the toolbar shows as much of a long outcome as it has room for

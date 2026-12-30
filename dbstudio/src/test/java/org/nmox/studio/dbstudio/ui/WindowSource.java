@@ -25,7 +25,8 @@ public final class WindowSource {
     private static final String WINDOW = "DbStudioTopComponent";
 
     /** The classes the window was split into, in reading order. */
-    private static final List<String> PARTS = List.of();
+    private static final List<String> PARTS = List.of(
+            "PendingConnections");
 
     private WindowSource() {
     }
