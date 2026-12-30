@@ -407,6 +407,10 @@ class KeychainGaveNothingWindowTest {
         w.collections.get(0).requests.add(open);
         WorkspaceIO.save(dir, w);
         ApiClientTopComponent window = openedWhileDenied();
+        // looked up now, once: a look-up of its own later would hide the line again
+        fx.onEdt(window, () -> window.selectRequest("Pets", "Open"));
+        SecretWindowFixture.awaitReaders();
+        fx.settle(window);
 
         fx.onEdt(window, () -> {
             window.selectRequest("Pets", "List");

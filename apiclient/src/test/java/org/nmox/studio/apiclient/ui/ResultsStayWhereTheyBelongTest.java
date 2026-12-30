@@ -61,7 +61,14 @@ class ResultsStayWhereTheyBelongTest {
         SavedTokens.store(dir, id, TOKEN, fx.host());
         window = fx.loaded(dir);
         window.clipboard = text -> { }; // never the machine's own
-        fx.onEdt(window, () -> window.selectRequest("Pets", "List"));
+        // "Open" is looked up now, once: a look-up of its own later would set
+        // its field right again and hide what was put there
+        pick("Open");
+        pick("List");
+    }
+
+    private void pick(String name) throws Exception {
+        fx.onEdt(window, () -> window.selectRequest("Pets", name));
         SecretWindowFixture.awaitReaders();
         fx.settle(window);
     }
@@ -106,7 +113,7 @@ class ResultsStayWhereTheyBelongTest {
     @DisplayName("Copy as curl, and as fetch, put no token under a request picked meanwhile")
     void aCopiedRequestsToken() throws Exception {
         for (String gesture : new String[]{"copyAsCurl", "copyAsFetch"}) {
-            fx.onEdt(window, () -> window.selectRequest("Pets", "List"));
+            pick("List");
             thenPickAnother(gesture);
             assertThat(inTheAuthField()).as(gesture).isZero();
         }
