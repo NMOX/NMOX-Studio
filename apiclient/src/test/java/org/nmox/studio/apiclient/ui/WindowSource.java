@@ -37,7 +37,8 @@ public final class WindowSource {
             "RequestCopies",
             "HistoryPane",
             "Environments",
-            "CollectionsPane");
+            "CollectionsPane",
+            "ServingOffers");
 
     private WindowSource() {
     }

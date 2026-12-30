@@ -325,6 +325,7 @@ class SecretNeverLeaksCensusTest {
     private static final String IMPORTS = "ui/ImportExport.";
     private static final String SEND = "ui/SendPath.";
     private static final String ENVIRONMENTS = "ui/Environments.";
+    private static final String OFFERS = "ui/ServingOffers.";
 
     static {
         // ---- the keychain's doors ----
@@ -526,7 +527,7 @@ class SecretNeverLeaksCensusTest {
                 "compares an imported plain value with the one already there; returns the NAMES that differ");
         row("api/BaseUrlOffer.hasBaseUrl(" + ENVIRONMENT + ")Z", VARIABLES, 1, NAMES_ONLY);
         row("api/BaseUrlOffer.keyFor(" + ENVIRONMENT + ")" + STRING, VARIABLES, 1, NAMES_ONLY);
-        row(WINDOW + "applyOffer(" + M + "api/BaseUrlOffer$Offer;)V", VARIABLES, 2,
+        row(OFFERS + "applyOffer(" + M + "api/BaseUrlOffer$Offer;)V", VARIABLES, 2,
                 "puts a running dev server's URL under base_url; reads no value");
         row(ENVIRONMENTS + "applyVariableEdits(" + ENVIRONMENT + M + "api/VariableEdits$Plan;)V", VARIABLES, 1,
                 "asks of each name that becomes a secret whether it HAD a plain value (blank or not), to say"

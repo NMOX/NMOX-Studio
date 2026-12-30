@@ -191,9 +191,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_fileTokenLeaving=The token is taken out of {0} by this window’s next save; if the file was ever committed with it, it stays in the file’s history.",
     "ApiClientTopComponent_cannotSave=API Studio can't save its workspace",
     "ApiClientTopComponent_notPersisted=Changes are not being persisted: {0}",
-    "ApiClientTopComponent_offerCreateEnvironment=Click to create environment \"{0}\" with '{{'{1}'}}' set",
-    "ApiClientTopComponent_offerSetVariable=Click to set '{{'{0}'}}' in \"{1}\"",
-    "ApiClientTopComponent_serverRunning=A server is running at {0}",
     "ApiClientTopComponent_changedOnDisk={0} changed on disk — Reload?",
     "ApiClientTopComponent_unsavedEditsReload=You have unsaved edits; click to reload from disk and discard them",
     "ApiClientTopComponent_reloaded=Reloaded {0}",
@@ -246,6 +243,8 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** Offers the address of a server that started here. */
+    private final ServingOffers offers = new ServingOffers(this);
     /** The tree of collections. */
     final CollectionsPane collections = new CollectionsPane(this);
     /** The environments and their variables. */
@@ -295,11 +294,6 @@ public final class ApiClientTopComponent extends TopComponent {
             loading = false;
         }
     }
-
-    /** Rack servings → the {{baseUrl}} offer; null when the rack is absent. */
-    private org.nmox.studio.apiclient.api.ServingBridge servingBridge;
-    /** One offer per (url + project) per session — recorded at offer time. */
-    private final java.util.Set<String> offeredBaseUrls = new java.util.HashSet<>();
     /** Polls .nmoxapi.json for foreign edits while the tab is open. */
     private org.nmox.studio.core.util.FilePulse filePulse;
     /** Distinguishes our own saves from foreign edits. */
@@ -1295,7 +1289,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     // ---- persistence ----
 
-    private File projectDirOrNull() {
+    File projectDirOrNull() {
         // soft dependency by lookup (ledger 30): a null provider means the
         // rack is absent (plain tests, stripped platform) — no aim to read
         org.nmox.studio.core.spi.ProjectAim aim =
@@ -1816,21 +1810,21 @@ public final class ApiClientTopComponent extends TopComponent {
         if (!rackListenerAttached) {
             attachRackListener();
         }
-        if (servingBridge == null) {
+        if (offers.servingBridge == null) {
             org.nmox.studio.core.spi.LiveServings servings =
                     org.nmox.studio.core.spi.LiveServings.find();
             if (servings != null) {
-                servingBridge = new org.nmox.studio.apiclient.api.ServingBridge(
-                        servings, this::onServings);
+                offers.servingBridge = new org.nmox.studio.apiclient.api.ServingBridge(
+                        servings, offers::onServings);
             }
             // null: rack absent (plain tests, stripped platform) — no
             // offers, no loss
         }
-        if (servingBridge != null) {
-            servingBridge.attach();
+        if (offers.servingBridge != null) {
+            offers.servingBridge.attach();
         }
         // a server already running when the tab opens is seen too
-        pokeServingBridge();
+        offers.pokeServingBridge();
         restartFilePulse();
         onProjectReaimed(); // the aim may have moved while the tab was closed
     }
@@ -1851,8 +1845,8 @@ public final class ApiClientTopComponent extends TopComponent {
         // re-publishes even the same aim
         aimFollower.closed();
         leaveSignIn();
-        if (servingBridge != null) {
-            servingBridge.detach();
+        if (offers.servingBridge != null) {
+            offers.servingBridge.detach();
         }
         if (rackListenerAttached) {
             org.nmox.studio.core.spi.ProjectAim aim =
@@ -1926,7 +1920,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 }
                 applyWorkspace(loaded, aimed);
                 restartFilePulse();
-                pokeServingBridge();
+                offers.pokeServingBridge();
             }));
         });
     }
@@ -1945,60 +1939,6 @@ public final class ApiClientTopComponent extends TopComponent {
                 this::onWorkspaceFileChanged);
         filePulse.start(
                 org.nmox.studio.core.util.FilePulse.DEFAULT_INTERVAL_MS);
-    }
-
-    /** A fresh registry snapshot, taken off the EDT — offers re-evaluate. */
-    private void pokeServingBridge() {
-        org.nmox.studio.apiclient.api.ServingBridge bridge = servingBridge;
-        if (bridge == null) {
-            return;
-        }
-        RP.post(bridge::refresh);
-    }
-
-    // ---- the {{baseUrl}} offer ----
-
-    /** EDT, with a fresh registry snapshot: at most one balloon per (url+project). */
-    private void onServings(java.util.List<org.nmox.studio.core.spi.LiveServings.Serving> servings) {
-        org.nmox.studio.apiclient.api.BaseUrlOffer.Offer offer =
-                org.nmox.studio.apiclient.api.BaseUrlOffer.shouldOffer(
-                        servings, projectDirOrNull(), workspace, offeredBaseUrls);
-        if (offer == null) {
-            return;
-        }
-        offeredBaseUrls.add(offer.guardKey()); // offered is offered, accepted or not
-        String detail = offer.createEnvironment()
-                ? Bundle.ApiClientTopComponent_offerCreateEnvironment(offer.envName(), offer.key())
-                : Bundle.ApiClientTopComponent_offerSetVariable(offer.key(), offer.envName());
-        balloon(Bundle.ApiClientTopComponent_serverRunning(offer.url()), detail, true,
-                e -> applyOffer(offer));
-    }
-
-    /** EDT, on balloon click: writes through the model and the normal save path. */
-    private void applyOffer(org.nmox.studio.apiclient.api.BaseUrlOffer.Offer offer) {
-        if (offer.createEnvironment()) {
-            if (!workspace.environments.isEmpty()) {
-                return; // environments appeared since the offer — don't second-guess them
-            }
-            Environment fresh = new Environment();
-            fresh.name = offer.envName();
-            fresh.variables.put(offer.key(), offer.url());
-            workspace.environments.add(fresh);
-            workspace.activeEnvironment = fresh.name;
-            envs.rebuildEnvironments();
-        } else {
-            Environment env = null;
-            for (Environment candidate : workspace.environments) {
-                if (candidate.name.equals(offer.envName())) {
-                    env = candidate;
-                }
-            }
-            if (env == null || org.nmox.studio.apiclient.api.BaseUrlOffer.hasBaseUrl(env)) {
-                return; // renamed or set by hand since the offer — never clobber
-            }
-            env.variables.put(offer.key(), offer.url());
-        }
-        touch();
     }
 
     // ---- foreign .nmoxapi.json edits ----
