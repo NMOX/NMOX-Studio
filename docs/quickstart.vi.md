@@ -40,7 +40,7 @@ máy.
 Tệp cho macOS được dựng cho Apple silicon, tệp cho Windows cho x64, còn các
 tệp cho Linux cho x86-64. Trên bộ xử lý khác, hãy dùng bản zip di động cùng
 Java 21 trở lên của riêng bạn. Dung lượng, bộ nhớ và những gì ứng dụng gửi
-qua mạng có trong [những câu hỏi thường được hỏi đầu tiên](faq.md), bằng
+qua mạng có trong [những câu hỏi mọi người hỏi trước tiên](faq.md), bằng
 tiếng Anh.
 
 Trên macOS, ứng dụng đã được Apple công chứng. Lần đầu bạn mở nó, macOS hỏi

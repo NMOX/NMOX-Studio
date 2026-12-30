@@ -391,6 +391,21 @@ entry, and its ledger item closes.
   they look: the editor picture with a home folder in it, and the first
   launch picture that reads "NMOX Studio 1.0". H3 does the rest.
 
+**What the build found that the list above did not have.**
+- ⇧⌘N, which the Welcome tab, the guide and the shortcuts sheet name for
+  New Project…, was dead since 1.4.0: the mask that frees the chord from
+  the platform's wizard hid our own file of the same name.
+- The Phoenix template is also offered in the user guide and in the Project
+  Studio tutorial, in fifteen languages. The Elixir template does not tell
+  the reader to run `mix phx.new`; its README says when one would.
+- On Windows no secret is in a keychain: the platform keeps them encrypted
+  in its settings, for the Windows account. The Linux without a keyring
+  service is the second case, not the only one.
+- The Ops Hub asks the provider once a minute and each server every fifteen
+  seconds, and a debugger's attach configuration can name another machine.
+- No existing picture stands in for the first launch, so that one waits for
+  H3. The editor picture was replaced by the guide's own.
+
 **Gates.** `DocsMenuDoorsTest` checks menu names. Give the keys the same:
 a chord a newcomer document names is looked up in the keymap for each
 system. A template a newcomer document names is in `ProjectTemplates`.

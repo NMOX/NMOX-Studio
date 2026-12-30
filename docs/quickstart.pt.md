@@ -40,7 +40,8 @@ mais novo já instalado na máquina.
 O arquivo do macOS é feito para Apple silicon, o do Windows para x64 e os
 do Linux para x86-64. Em qualquer outro processador, use o zip portátil com
 um Java 21 ou mais novo seu. Tamanho, memória e o que o aplicativo envia
-pela rede estão nas [perguntas que se fazem primeiro](faq.md), em inglês.
+pela rede estão nas [perguntas que todo mundo faz primeiro](faq.md), em
+inglês.
 
 No macOS, o aplicativo é notarizado pela Apple. Na primeira vez que você o
 abre, o macOS pergunta se deve abrir um aplicativo baixado da internet:

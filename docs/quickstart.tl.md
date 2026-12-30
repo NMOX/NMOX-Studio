@@ -29,7 +29,7 @@ Minsang ipinapatakbo sa iyo ng Homebrew ang `brew trust` para sa anumang third-p
 
 May sariling Java runtime ang bawat isa sa mga file na ito, kaya wala ka nang ibang kailangang i-install. Ang portable zip lang ang nangangailangan ng Java 21 o mas bago na nasa makina na.
 
-Para sa Apple silicon ang file ng macOS, para sa x64 ang file ng Windows, at para sa x86-64 ang mga file ng Linux. Sa ibang processor, gamitin ang portable zip at ang sarili mong Java 21 o mas bago. Nasa [mga unang itinatanong](faq.md), sa Ingles, ang laki, ang memory at kung ano ang ipinapadala ng app sa network.
+Para sa Apple silicon ang file ng macOS, para sa x64 ang file ng Windows, at para sa x86-64 ang mga file ng Linux. Sa ibang processor, gamitin ang portable zip at ang sarili mong Java 21 o mas bago. Nasa [mga tanong na unang itinatanong](faq.md), sa Ingles, ang laki, ang memory at kung ano ang ipinapadala ng app sa network.
 
 Sa macOS, notarized ng Apple ang app. Sa unang beses na buksan mo ito, itatanong ng macOS kung bubuksan ang isang app na na-download mula sa internet: i-click ang **Open**.
 

@@ -33,7 +33,7 @@ Homebrew بيطلب منكم تشغّلوا `brew trust` مرة واحدة بس 
 
 على macOS التطبيق متوثّق (notarization) من Apple. أول مرة تفتحوه، macOS بيسأل إذا كنتوا عايزين تفتحوا تطبيق متنزّل من الإنترنت: دوسوا **فتح** (Open).
 
-على Windows الـ installer لسه مش متوقّع، فأول مرة SmartScreen بيقول إن Windows حمى الجهاز (*Windows protected your PC*). دوسوا **More info** (معلومات أكتر)، وبعدين **Run anyway** (شغّله برضه).
+على Windows الـ installer لسه مالوش توقيع رقمي، فأول مرة SmartScreen بيقول إن Windows حمى الجهاز (*Windows protected your PC*). دوسوا **More info** (معلومات أكتر)، وبعدين **Run anyway** (شغّله برضه).
 
 <a id="2-open-your-project-one-minute"></a>
 ## 2. فتح مشروعكم (دقيقة واحدة)

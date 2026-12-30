@@ -29,7 +29,7 @@ Homebrew bittet Sie für jeden Tap von Dritten einmal, `brew trust` auszuführen
 
 Jede dieser Dateien bringt ihre eigene Java-Laufzeit mit, Sie müssen also nichts weiter installieren. Nur die portable ZIP-Datei braucht Java 21 oder neuer, das schon auf dem Rechner ist.
 
-Die macOS-Datei ist für Apple Silicon gebaut, die Windows-Datei für x64 und die Linux-Dateien für x86-64. Auf jedem anderen Prozessor nehmen Sie die portable ZIP-Datei und ein eigenes Java 21 oder neuer. Größe, Speicherbedarf und was die App über das Netz sendet, steht in den [zuerst gestellten Fragen](faq.md), auf Englisch.
+Die macOS-Datei ist für Apple Silicon gebaut, die Windows-Datei für x64 und die Linux-Dateien für x86-64. Auf jedem anderen Prozessor nehmen Sie die portable ZIP-Datei und ein eigenes Java 21 oder neuer. Größe, Speicherbedarf und alles, was die App über das Netz sendet, stehen unter [Was zuerst gefragt wird](faq.md), auf Englisch.
 
 Unter macOS ist die App von Apple notarisiert. Beim ersten Öffnen fragt macOS, ob eine aus dem Internet geladene App geöffnet werden soll: Klicken Sie auf **Öffnen**.
 

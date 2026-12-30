@@ -41,7 +41,7 @@ baru yang sudah ada di mesin.
 Berkas macOS dibuat untuk Apple silicon, berkas Windows untuk x64, dan
 berkas Linux untuk x86-64. Di prosesor lain, pakai zip portabel dengan Java
 21 atau lebih baru milik Anda sendiri. Ukuran, memori, dan apa yang dikirim
-aplikasi lewat jaringan ada di [pertanyaan yang pertama kali
+aplikasi lewat jaringan ada di [pertanyaan yang paling dulu
 diajukan](faq.md), dalam bahasa Inggris.
 
 Di macOS, aplikasi ini dinotarisasi oleh Apple. Saat pertama kali Anda

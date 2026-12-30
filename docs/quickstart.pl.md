@@ -40,8 +40,8 @@ Javy 21 lub nowszej już zainstalowanej na komputerze.
 Plik dla macOS jest zbudowany dla Apple silicon, plik dla Windows dla x64,
 a pliki dla Linuksa dla x86-64. Na każdym innym procesorze użyj przenośnego
 archiwum zip i własnej Javy 21 lub nowszej. Rozmiary, pamięć i to, co
-aplikacja wysyła przez sieć, opisują [pytania zadawane na
-początku](faq.md), po angielsku.
+aplikacja wysyła przez sieć, opisują [pytania, które padają
+najpierw](faq.md), po angielsku.
 
 W macOS aplikacja jest notaryzowana przez Apple. Przy pierwszym otwarciu
 macOS pyta, czy otworzyć aplikację pobraną z internetu: kliknij **Otwórz**.

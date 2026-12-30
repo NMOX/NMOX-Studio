@@ -11,7 +11,7 @@
   "site.hero.note.web": "سطرين: واحد بيوثّق الـ tap، وواحد بيثبّت. بيئة التشغيل جاية معاه. افتحوا نفس الصفحة دي من جوه التطبيق — مساعدة ◂ موقع NMOX Studio (محلي) — وهيقدّمهالكم المنتج نفسه، ومعاها شارة ⇄ كدليل.",
   "site.other": "مش على Mac، أو معندكوش Homebrew؟",
   "site.download": "تنزيل لـ macOS أو Windows أو Linux",
-  "site.download.note": "تطبيق macOS معمول لـ Apple silicon، والـ installer بتاع Windows لـ x64، وحزم Linux لـ x86-64. الـ installer بتاع Windows لسه مش متوقّع: لما SmartScreen يوقفه، اختاروا More info (معلومات أكتر)، وبعدين Run anyway (شغّله برضه).",
+  "site.download.note": "تطبيق macOS معمول لـ Apple silicon، والـ installer بتاع Windows لـ x64، وحزم Linux لـ x86-64. الـ installer بتاع Windows لسه مالوش توقيع رقمي: لما SmartScreen يوقفه، اختاروا More info (معلومات أكتر)، وبعدين Run anyway (شغّله برضه).",
   "site.quickstart": "البداية السريعة في خمس دقايق",
   "site.loop.h": "الحلقة اللي بتعلّم هي الحلقة اللي بتتقفل",
   "site.loop.p": "بتعدّلوا، بتحفظوا، بتبصّوا — ولما الصفحة تقع، الخطأ بيوصل للمحرر بتاعكم عند السطر اللي فشل، وKVASIR بيشرحه والكود بتاعكم قدامه، والشرح التعليمي بيراجع شغلكم. الشغل والتعلم والتجريب هنا حركة واحدة.",
