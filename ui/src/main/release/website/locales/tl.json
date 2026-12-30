@@ -11,7 +11,7 @@
   "site.hero.note.web": "Dalawang linya: isa ang nagtitiwala sa tap, isa ang nag-i-install. Kasama na ang Java runtime. Buksan ang pahinang ito mula sa loob ng app — Tulong ▸ Website ng NMOX Studio (lokal) — at ang mismong produkto ang maghahain nito sa iyo, kasama ang ⇄ bilang patunay.",
   "site.other": "Wala sa Mac, o walang Homebrew?",
   "site.download": "I-download para sa macOS, Windows o Linux",
-  "site.download.note": "Para sa Apple silicon ang app ng macOS, para sa x64 ang installer ng Windows, at para sa x86-64 ang mga package ng Linux. Hindi pa napipirmahan ang installer ng Windows: kapag sinabi ng SmartScreen na “Windows protected your PC”, piliin ang More info, saka ang Run anyway.",
+  "site.download.note": "Para sa Apple silicon ang app ng macOS, para sa x64 ang installer ng Windows, at para sa x86-64 ang mga package ng Linux. Hindi pa napipirmahan ang installer ng Windows: kapag pinigilan ito ng SmartScreen, piliin ang More info, saka ang Run anyway.",
   "site.quickstart": "Subukan ang limang-minutong quickstart",
   "site.loop.h": "Ang umiikot na nagtuturo ay ang umiikot na nagsasara",
   "site.loop.p": "Baguhin, i-save, tingnan — at kapag nasira ang pahina, ang mali ay dumadapo sa iyong editor sa mismong linyang pumalya, ipinapaliwanag ito ng KVASIR nang kaharap ang sarili mong kodigo, at sinusuri ng gabay ang iyong gawa. Ang paggawa, pagkatuto at pag-eeksperimento ay iisang galaw dito.",

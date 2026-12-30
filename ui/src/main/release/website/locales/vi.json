@@ -11,7 +11,7 @@
   "site.hero.note.web": "Hai dòng: một dòng tin cậy tap, một dòng cài đặt. Môi trường chạy Java đã đi kèm. Mở đúng trang này từ bên trong ứng dụng — Trợ giúp ▸ Trang web NMOX Studio (cục bộ) — và chính sản phẩm sẽ phục vụ trang ấy cho bạn, kèm dấu ⇄ làm bằng chứng.",
   "site.other": "Không dùng Mac, hoặc không có Homebrew?",
   "site.download": "Tải về cho macOS, Windows hoặc Linux",
-  "site.download.note": "Ứng dụng macOS dành cho Apple silicon, trình cài đặt Windows cho x64 và các gói Linux cho x86-64. Trình cài đặt Windows chưa được ký: khi SmartScreen báo “Windows protected your PC” (Windows đã bảo vệ PC của bạn), chọn More info (thông tin thêm), rồi Run anyway (vẫn chạy).",
+  "site.download.note": "Ứng dụng macOS dành cho Apple silicon, trình cài đặt Windows cho x64 và các gói Linux cho x86-64. Trình cài đặt Windows chưa được ký: khi SmartScreen chặn nó, chọn More info (thông tin thêm), rồi Run anyway (vẫn chạy).",
   "site.quickstart": "Làm theo hướng dẫn nhanh năm phút",
   "site.loop.h": "Vòng lặp dạy được là vòng lặp khép kín",
   "site.loop.p": "Sửa, lưu, nhìn — và khi trang hỏng, lỗi rơi thẳng vào trình soạn thảo của bạn, đúng dòng bị lỗi, KVASIR giải thích nó khi chính mã nguồn của bạn ở ngay trước mắt, và bài hướng dẫn kiểm tra bài làm của bạn. Làm, học và thử nghiệm ở đây là cùng một động tác.",

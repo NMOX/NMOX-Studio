@@ -11,7 +11,7 @@
   "site.hero.note.web": "Two lines: one trusts the tap, one installs. The runtime is bundled. Open this same page from inside the app — Help ▸ NMOX Studio Website (local) — and it is served to you by the product itself, with the ⇄ chip to prove it.",
   "site.other": "Not on a Mac, or no Homebrew?",
   "site.download": "Download for macOS, Windows or Linux",
-  "site.download.note": "The macOS app is for Apple silicon, the Windows installer for x64 and the Linux packages for x86-64. The Windows installer is not signed yet: when SmartScreen says “Windows protected your PC”, choose More info, then Run anyway.",
+  "site.download.note": "The macOS app is for Apple silicon, the Windows installer for x64 and the Linux packages for x86-64. The Windows installer is not signed yet: when SmartScreen stops it, choose More info, then Run anyway.",
   "site.quickstart": "Take the five-minute quickstart",
   "site.loop.h": "The loop that teaches is the loop that closes",
   "site.loop.p": "Edit, save, look — and when the page breaks, the error lands in your editor at the failing line, KVASIR explains it with your own source in front of it, and the tutorial checks your work. Doing, learning, and experimenting are the same motion here.",

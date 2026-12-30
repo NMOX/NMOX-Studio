@@ -11,7 +11,7 @@
   "site.hero.note.web": "Dua baris: satu memercayai tap, satu memasang. Lingkungan Java sudah menyatu. Buka halaman yang sama dari dalam aplikasi — Bantuan ▸ Situs Web NMOX Studio (lokal) — dan produk itu sendiri yang menyajikannya kepada Anda, dengan tanda ⇄ sebagai buktinya.",
   "site.other": "Tidak memakai Mac, atau tidak punya Homebrew?",
   "site.download": "Unduh untuk macOS, Windows, atau Linux",
-  "site.download.note": "Aplikasi macOS dibuat untuk Apple silicon, pemasang Windows untuk x64, dan paket Linux untuk x86-64. Pemasang Windows belum ditandatangani: saat SmartScreen menampilkan “Windows protected your PC” (Windows melindungi PC Anda), pilih More info (info selengkapnya), lalu Run anyway (tetap jalankan).",
+  "site.download.note": "Aplikasi macOS dibuat untuk Apple silicon, pemasang Windows untuk x64, dan paket Linux untuk x86-64. Pemasang Windows belum ditandatangani: saat SmartScreen menghentikannya, pilih More info (info selengkapnya), lalu Run anyway (tetap jalankan).",
   "site.quickstart": "Ikuti panduan cepat lima menit",
   "site.loop.h": "Putaran yang mengajar adalah putaran yang menutup",
   "site.loop.p": "Sunting, simpan, lihat — dan ketika halamannya rusak, galatnya mendarat di penyunting Anda pada baris yang gagal, KVASIR menjelaskannya dengan kode sumber Anda sendiri di depannya, dan tutorialnya memeriksa pekerjaan Anda. Mengerjakan, belajar, dan bereksperimen adalah satu gerakan yang sama di sini.",

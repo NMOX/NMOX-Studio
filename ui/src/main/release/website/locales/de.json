@@ -11,7 +11,7 @@
   "site.hero.note.web": "Zwei Zeilen: eine vertraut dem Tap, eine installiert. Die Java-Laufzeit ist enthalten. Öffnen Sie dieselbe Seite aus der Anwendung heraus — Hilfe ▸ NMOX-Studio-Website (lokal) — und das Produkt selbst liefert sie Ihnen aus, mit dem ⇄-Zeichen als Beweis.",
   "site.other": "Kein Mac oder kein Homebrew?",
   "site.download": "Für macOS, Windows oder Linux herunterladen",
-  "site.download.note": "Die macOS-App ist für Apple Silicon, das Windows-Installationsprogramm für x64 und die Linux-Pakete für x86-64. Das Windows-Installationsprogramm ist noch nicht signiert: Wenn SmartScreen „Der Computer wurde durch Windows geschützt“ meldet, wählen Sie Weitere Informationen (More info) und dann Trotzdem ausführen (Run anyway).",
+  "site.download.note": "Die macOS-App ist für Apple Silicon, das Windows-Installationsprogramm für x64 und die Linux-Pakete für x86-64. Das Windows-Installationsprogramm ist noch nicht signiert: Wenn SmartScreen es anhält, wählen Sie Weitere Informationen (More info) und dann Trotzdem ausführen (Run anyway).",
   "site.quickstart": "Zum Schnellstart in fünf Minuten",
   "site.loop.h": "Die Schleife, die lehrt, ist die Schleife, die sich schließt",
   "site.loop.p": "Ändern, speichern, hinsehen — und wenn die Seite bricht, landet der Fehler in Ihrem Editor, in der Zeile, die versagt hat, KVASIR erklärt ihn mit Ihrem eigenen Quelltext vor Augen, und die Anleitung prüft Ihre Arbeit. Machen, Lernen und Ausprobieren sind hier dieselbe Bewegung.",
