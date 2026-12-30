@@ -98,9 +98,9 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | D1 | Structure ratchets | M | | done |
 | D2 | One secret store | M | D1 | done |
 | D3 | Workspace files: a contract kit and a corpus | M | | done |
-| D4 | API Studio's window, split | L | D1 | todo |
+| D4 | API Studio's window, split | L | D1 | done |
 | D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | done |
-| D6 | Contract Studio's and DB Studio's windows | L each | D4 | todo |
+| D6 | Contract Studio's and DB Studio's windows | L each | D4 | done |
 
 **Order.** A first, alone, as one docs release. Then B1 is the long pole;
 start it at once and run B4, B6 and C1 beside it in their own worktrees
@@ -995,6 +995,14 @@ the application gates green after every commit. The docs forge's API
 Studio pictures identical before and after. A walk: send, run a
 collection, import a file, the OAuth dialog.
 
+**As built (3.24.7, 2026-12-30).** 1,987 lines in the window and no part over
+800. The gates that read the window's source follow the code into the parts
+through one helper, `WindowSource`, which names every part; a part it
+does not know fails the test. Splitting it brought out two defects that were
+older than the split, each fixed in a commit of its own: an edit typed while
+another project was being read was lost, and the event thread waited for the
+keychain.
+
 ### D5. DB Studio leaves `rack`; the trust rule's move, designed
 
 **Why.** `dbstudio` depends on all of `rack` for one class,
@@ -1087,6 +1095,7 @@ tests read those by their declaration, and the target was met without them.
 The module's coverage floor counts every class but the window, so a part
 that leaves it needs tests of its own: `StudioFixture` drives the window
 with a chain made of a map and a person made of a queue of answers.
+
 **DB Studio.** Recon found a limit like D4's. The connections and what ends
 them stay in the window: the backends and their lanes, Connect, Test,
 Cancel, every way a connection leaves, the gestures that add, edit and
@@ -1100,6 +1109,14 @@ file yet).
 The risk here is a person's rows. The review brief: after the split, does
 the question before an Apply still name the very statements that are run, on
 the connection the grid was read on, and is anything but Apply still a no?
+
+**As built (3.24.7, 2026-12-30).** Contract Studio's window has 1,820 lines
+and DB Studio's 1,638. The review of Contract Studio found that a dialog runs
+the event thread, so a project change goes through while a question is open
+and the answer then met the next project. The same was true of the other two
+windows, and all three now take the project when they ask and compare it when
+they are answered (`leftSince`, `reloadedSince`). It is a rule for every new
+question in a window that follows the project.
 
 ## Held, with the condition that reopens each
 

@@ -4,6 +4,49 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.7] - 2026-12-30
+
+**What you answer belongs to the project you were asked about.** API Studio,
+Contract Studio and DB Studio were each taken apart into smaller pieces. The
+reviews on the way found one mistake that all three shared: a question left
+open while another project was opened was answered for the wrong one.
+
+### Fixed
+
+- **A question left open while the project changes no longer touches the next
+  project.** Before, "Remove connection" in DB Studio could go on to delete a
+  saved password of the project you had just opened, and a new connection was
+  written into its file. The same held for networks, imports and addresses in
+  Contract Studio and for collections, environments, history and imports in
+  API Studio. Now nothing is changed and the window says so. A connection you
+  had just filled in is kept and saved with its own project.
+- **Contract Studio deploys what you built last.** A contract that was
+  selected while you built again kept its old code, and Deploy sent that.
+- **A network whose address is a secret connects to what you typed.** The
+  first connection could still read the old address.
+- **Contract Studio keeps results with their project.** A receipt, a scan or a
+  gas report that arrives after you changed the project is no longer shown or
+  saved in the next one, and "Forget" takes out the deployment it named.
+- **An address book that cannot be read is not written over** by a deployment
+  that comes in late.
+- **API Studio keeps an edit you make while it opens another project.** The
+  edit is saved with the project it was made in. The window also no longer
+  stops while the keychain is asked.
+- **A start refused because you took trust back says so** in Contract Studio.
+
+### Changed
+
+- **The start time in the FAQ.** The notes of 3.24.6 said 9 to 11 seconds and
+  called the older figure of 6 wrong. The next measurement took 5.4 seconds.
+  It depends on the machine more than on the release, and the FAQ says so now.
+
+### Behind the scenes
+
+- **The three largest windows are less than half as long as they were.** API
+  Studio's went from 5,181 lines to 1,987, Contract Studio's from 3,689 to
+  1,820 and DB Studio's from 3,405 to 1,638. Each part has one job and tests
+  of its own, and the windows look and work as before.
+
 ## [3.24.6] - 2026-12-30
 
 **Your keys are only moved once the new place really has them.** This release
@@ -28339,6 +28382,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.7]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.6...v3.24.7
 [3.24.6]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.5...v3.24.6
 [3.24.5]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.4...v3.24.5
 [3.24.4]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.3...v3.24.4
