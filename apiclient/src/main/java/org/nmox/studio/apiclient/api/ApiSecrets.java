@@ -5,8 +5,8 @@ import java.util.logging.Logger;
 import org.nmox.studio.core.secrets.SecretStore;
 
 /**
- * Where API Studio auth tokens actually live: the OS keychain, via the
- * platform {@link Keyring}, under {@code "nmox.api." + requestId} — and,
+ * Where API Studio auth tokens actually live: the OS keychain, through
+ * {@link SecretStore}, under {@code "nmox.api." + requestId} — and,
  * since secret variables, where a secret variable's value lives, under
  * {@code "nmox.api.var." + } its {@link SecretVariables#slot slot}. The
  * {@code .nmoxapi.json} workspace file — which the module's own Auth
@@ -15,14 +15,10 @@ import org.nmox.studio.core.secrets.SecretStore;
  * exactly as {@code dbstudio.Passwords} and {@code web3.RpcSecrets}
  * are for their modules.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken
- * keychain), every {@code Keyring} call is caught — any
- * {@code Throwable}, since a missing backend can surface as an error
- * as well as an exception — and the token is held in an in-memory,
- * process-lifetime map instead. Degraded tokens survive only until the
- * app exits; they are never silently written to disk. Tests force the
- * fallback with {@link #keyringUsable}.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>Thread-safe and callable from any thread except the EDT (the
  * keyring may block on OS calls; UI code calls through the module's

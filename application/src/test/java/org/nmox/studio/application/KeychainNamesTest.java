@@ -208,6 +208,64 @@ class KeychainNamesTest {
     }
 
     @Test
+    @DisplayName("a KVASIR key from before 2.95.0 stays where it was when the keychain does not keep the new entry")
+    void anOlderKeyIsNotLostWhenTheKeychainKeepsNothing() {
+        PinnedKeychain.HELD.put("nmox.oracle.apikey", VALUE.toCharArray());
+        PinnedKeychain.keepsNothing = true;
+        assertThat(KvasirKeys.read(KvasirProvider.ANTHROPIC)).as("still usable now").containsExactly(VALUE.toCharArray());
+        settle();
+        assertThat(PinnedKeychain.HELD).as("the only copy there is").containsOnlyKeys("nmox.oracle.apikey");
+
+        PinnedKeychain.keepsNothing = false;
+        assertThat(KvasirKeys.read(KvasirProvider.ANTHROPIC)).containsExactly(VALUE.toCharArray());
+        settle();
+        assertThat(PinnedKeychain.HELD).as("moved the next time").containsOnlyKeys("nmox.kvasir.apikey");
+    }
+
+    @Test
+    @DisplayName("a cloud token from before 1.36 leaves the settings file only once the keychain really holds it")
+    void anOlderCloudTokenIsNotLost() throws Exception {
+        Method read = method(Class.forName("org.nmox.studio.infra.api.CloudTokens"), "read", String.class, String.class);
+        java.util.prefs.Preferences old = org.openide.util.NbPreferences.root().node("nmox/cloud");
+        String made = "probeToken" + System.nanoTime();
+        old.put(made, VALUE);
+        undo.add(() -> old.remove(made));
+
+        PinnedKeychain.keepsNothing = true;
+        assertThat(read.invoke(null, made, "a test")).isEqualTo(VALUE);
+        assertThat(old.get(made, null)).as("the only copy there is").isEqualTo(VALUE);
+
+        PinnedKeychain.keepsNothing = false;
+        assertThat(read.invoke(null, made, "a test")).isEqualTo(VALUE);
+        assertThat(old.get(made, null)).as("no plain copy beside the keychain's").isNull();
+        assertThat(PinnedKeychain.HELD).containsOnlyKeys("nmox.cloud." + made);
+    }
+
+    @Test
+    @DisplayName("a cloud token replaced in Options is the one the next deploy uses: the designer does not keep the old one until a restart")
+    void aTokenReplacedInOptionsIsUsed() throws Exception {
+        Method forget = method(Class.forName("org.nmox.studio.infra.api.CloudTokens"), "forgetForTest", String.class);
+        forget.invoke(null, "hetznerToken");
+        undo.add(() -> {
+            try {
+                forget.invoke(null, "hetznerToken");
+            } catch (ReflectiveOperationException ex) {
+                throw new AssertionError(ex);
+            }
+        });
+        PinnedKeychain.HELD.put("nmox.cloud.hetznerToken", "the-old-one".toCharArray());
+        Object hetzner = Class.forName("org.nmox.studio.infra.api.CloudProvider").getEnumConstants()[1];
+        Method token = method(hetzner.getClass(), "token");
+        assertThat(token.invoke(hetzner)).isEqualTo("the-old-one");
+
+        Class<?> panel = Class.forName("org.nmox.studio.rack.options.RackOptionsPanelController");
+        method(panel, "storeIfSet", char[].class, String.class)
+                .invoke(panel.getDeclaredConstructor().newInstance(), "the-new-one".toCharArray(), "hetznerToken");
+
+        assertThat(token.invoke(hetzner)).isEqualTo("the-new-one");
+    }
+
+    @Test
     @DisplayName("the Agent Port's token is filed under nmox.agentport.token")
     void agentPort() throws Exception {
         Class<?> keep = Class.forName("org.nmox.studio.rack.mcp.AgentPortKeep");

@@ -6,7 +6,7 @@ import org.nmox.studio.core.secrets.SecretStore;
 
 /**
  * Where the IRC client's NickServ passwords actually live: the OS
- * keychain, via the platform {@link Keyring}, under
+ * keychain, through {@link SecretStore}, under
  * {@code "nmox.irc." + networkName}. The Keyring-only law every studio
  * honors (dbstudio {@code Passwords}, web3 {@code RpcSecrets}, apiclient
  * {@code ApiSecrets}) applies here too: a NickServ password never lands
@@ -14,14 +14,10 @@ import org.nmox.studio.core.secrets.SecretStore;
  * reads it through this class right before the one
  * {@code PRIVMSG NickServ :IDENTIFY …} it sends after registration.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken
- * keychain), every {@code Keyring} call is caught — any
- * {@code Throwable}, since a missing backend can surface as an error as
- * well as an exception — and the password is held in an in-memory,
- * process-lifetime map instead. Degraded passwords survive only until
- * the app exits; they are never silently written to disk. Tests force
- * the fallback with {@link #keyringUsable}.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>Thread-safe and callable from any thread except the EDT (the
  * keyring may block on OS calls; the engine calls it on its own

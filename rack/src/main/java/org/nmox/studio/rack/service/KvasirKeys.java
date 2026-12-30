@@ -7,8 +7,8 @@ import org.nmox.studio.rack.engine.KvasirLocal;
 import org.nmox.studio.rack.engine.KvasirProvider;
 
 /**
- * Where the KVASIR API keys actually live: the OS keychain, via the
- * platform {@link Keyring}, one entry per provider ({@code
+ * Where the KVASIR API keys actually live: the OS keychain, through
+ * {@link SecretStore}, one entry per provider ({@code
  * "nmox.kvasir.apikey"} for Anthropic — the original name —
  * {@code "nmox.kvasir.openai.apikey"}, {@code "nmox.kvasir.google.apikey"}).
  * No preference and no workspace file ever carries a key — this class
@@ -29,13 +29,10 @@ import org.nmox.studio.rack.engine.KvasirProvider;
  * seam wants: the key for whoever is answering right now. Keys never
  * cross providers — an OpenAI key is never offered to Google's API.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken keychain),
- * every {@code Keyring} call is caught — any {@code Throwable}, because a
- * missing backend can surface as errors as well as exceptions — and the
- * key is held in an in-memory, process-lifetime slot instead. It is never
- * silently written to disk. Tests force the fallback directly so they
- * never need the OS keychain.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>All methods are thread-safe and callable from any thread except the
  * EDT (the keyring may block on OS calls).
@@ -221,10 +218,13 @@ public final class KvasirKeys {
         }
         if (legacyEligible) {
             char[] legacy = STORE.readKeychain(LEGACY_KEY);
-            // migrate once: the new name owns it from now on
-            if (legacy != null && legacy.length > 0
-                    && STORE.saveToKeychain(KEY, legacy, description(provider))
-                    && STORE.deleteFromKeychain(LEGACY_KEY)) {
+            if (legacy != null && legacy.length > 0) {
+                // migrate once: the new name owns it from now on, if the
+                // keychain really has it there. Until then the old entry is
+                // the only copy
+                if (STORE.saveAndCheck(KEY, legacy, description(provider))) {
+                    STORE.deleteFromKeychain(LEGACY_KEY);
+                }
                 return legacy;
             }
         }

@@ -5,20 +5,15 @@ import java.util.logging.Logger;
 import org.nmox.studio.core.secrets.SecretStore;
 
 /**
- * Where secret RPC URLs actually live: the OS keychain, via the
- * platform {@link Keyring}, under {@code "nmox.web3." + networkId}. The
+ * Where secret RPC URLs actually live: the OS keychain, through
+ * {@link SecretStore}, under {@code "nmox.web3." + networkId}. The
  * {@code .nmoxweb3.json} workspace file never carries one — this class
  * is the only door (the DB Studio Passwords idiom, verbatim).
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken
- * keychain), every {@code Keyring} call is caught — any
- * {@code Throwable}, because a missing backend can surface as errors as
- * well as exceptions — and the secret is kept in an in-memory,
- * process-lifetime map instead. "Saved" URLs then survive only until
- * the app exits in that degraded mode; they are never silently written
- * to disk. Tests force the fallback directly so they never need the OS
- * keychain.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>All methods are thread-safe and callable from any thread except
  * the EDT (the keyring may block on OS calls).

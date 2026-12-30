@@ -6,20 +6,15 @@ import org.nmox.studio.core.secrets.SecretStore;
 import org.openide.util.NbBundle.Messages;
 
 /**
- * Where connection passwords actually live: the OS keychain, via the
- * platform {@link Keyring}, under {@code "nmox.db." + specId}. The
+ * Where connection passwords actually live: the OS keychain, through
+ * {@link SecretStore}, under {@code "nmox.db." + specId}. The
  * {@code .nmoxdb.json} workspace file never carries a secret — this
  * class is the only door.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken
- * keychain), every {@code Keyring} call is caught — any
- * {@code Throwable}, because a missing backend can surface as errors
- * as well as exceptions — and the password is kept in an in-memory,
- * process-lifetime map instead. That means "saved" passwords survive
- * only until the app exits in that degraded mode; they are never
- * silently written to disk. Tests exercise the fallback directly so
- * they never need the OS keychain.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>All methods are thread-safe and callable from any thread except
  * the EDT (the keyring may block on OS calls; UI code should call

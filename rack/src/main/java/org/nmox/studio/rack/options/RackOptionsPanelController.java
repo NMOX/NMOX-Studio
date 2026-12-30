@@ -193,6 +193,8 @@ public class RackOptionsPanelController extends OptionsPanelController {
             if (!value.isEmpty()) {
                 TOKENS.saveToKeychain("nmox.cloud." + key, value.toCharArray(),
                         "NMOX Studio cloud API token (" + key + ")");
+                // the Infra Designer and the Ops Hub remember what they read
+                org.nmox.studio.core.secrets.SecretStore.writtenElsewhere("nmox.cloud." + key);
             }
         } finally {
             java.util.Arrays.fill(password, '\0');

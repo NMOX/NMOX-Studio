@@ -2,7 +2,9 @@ package org.nmox.studio.core.secrets;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -27,8 +29,9 @@ import org.netbeans.api.keyring.Keyring;
  * delete} only queue their work and return, and a keychain that refuses is
  * logged by the platform and not reported (read from its bytecode,
  * RELEASE310). So a plain {@link #save} means "handed over", not "kept".
- * Before anything that destroys another copy of the value, read it back: a
- * read waits for what is queued ahead of it.
+ * Before anything that destroys another copy of the value, use {@link
+ * #saveAndCheck}, which reads it back: a read waits for what is queued ahead
+ * of it.
  *
  * <p><b>What is left behind.</b> Deleting an item deletes its secret, by the
  * class that owns the name. Nothing sweeps the keychain on its own: an entry
@@ -149,6 +152,22 @@ public final class SecretStore {
         return false;
     }
 
+    /**
+     * Hands a value to the keychain and reads it back. True only when the
+     * keychain really holds it: this is the save that earns the removal of
+     * another copy. {@link #saveToKeychain} alone is true for a keychain that
+     * is locked, or whose prompt the person refused.
+     */
+    public boolean saveAndCheck(String name, char[] value, String description) {
+        if (!saveToKeychain(name, value, description)) {
+            return false;
+        }
+        char[] kept = readKeychain(name);
+        boolean same = Arrays.equals(kept, value);
+        wipe(kept);
+        return same;
+    }
+
     /** Asks the keychain to remove a name. False when it cannot be used. */
     public boolean deleteFromKeychain(String name) {
         if (usable.getAsBoolean()) {
@@ -190,6 +209,24 @@ public final class SecretStore {
         if (value != null) {
             Arrays.fill(value, '\0');
         }
+    }
+
+    // ---- a name two windows write
+
+    private static final List<Consumer<String>> LISTENERS = new CopyOnWriteArrayList<>();
+
+    /** For a class that remembers what it read: told the name when another class has written it. */
+    public static void whenWrittenElsewhere(Consumer<String> name) {
+        LISTENERS.add(name);
+    }
+
+    /**
+     * Said by a class that writes a name another class owns, after the
+     * write, on the same worker: whoever remembers the old value reads again
+     * before this returns.
+     */
+    public static void writtenElsewhere(String name) {
+        LISTENERS.forEach(l -> l.accept(name));
     }
 
     // ---- saying so, once

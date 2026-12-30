@@ -8,8 +8,8 @@ import org.nmox.studio.core.secrets.SecretStore;
 import org.openide.util.NbPreferences;
 
 /**
- * Where cloud API tokens actually live: the OS keychain, via the
- * platform {@link Keyring}, under {@code "nmox.cloud." + prefKey} — the
+ * Where cloud API tokens actually live: the OS keychain, through
+ * {@link SecretStore}, under {@code "nmox.cloud." + prefKey} — the
  * DB Studio {@code Passwords} / Contract Studio {@code RpcSecrets}
  * idiom, applied to the one suite that still kept secrets in plaintext
  * preferences.
@@ -21,14 +21,10 @@ import org.openide.util.NbPreferences;
  * preference ONLY after the keychain save succeeded, so a degraded
  * session can never destroy the only durable copy.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken
- * keychain), every {@code Keyring} call is caught — any
- * {@code Throwable}, because a missing backend can surface as errors as
- * well as exceptions — and the token is kept in an in-memory,
- * process-lifetime map instead (legacy preferences are still readable,
- * and are left in place). A warn-once balloon tells the user that
- * tokens will not be saved this session.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>All methods are thread-safe. Like the sibling stores, reads may
  * block on OS calls — {@link CloudProvider} caches the resolved value,
@@ -58,6 +54,19 @@ final class CloudTokens {
      * keychain call after the designer's off-EDT priming pass.
      */
     private static final ConcurrentMap<String, String> CACHE = new ConcurrentHashMap<>();
+
+    static {
+        // Options ▸ Rack takes the same tokens and lives in a module this one
+        // cannot see. A remembered value would outlive the one typed there:
+        // the next deploy would go out with the old token until a restart.
+        SecretStore.whenWrittenElsewhere(name -> {
+            String prefKey = name.startsWith(KEY_PREFIX) ? name.substring(KEY_PREFIX.length()) : null;
+            if (prefKey != null && CACHE.containsKey(prefKey)) {
+                // read on the writer's worker, not later on the event thread
+                CACHE.put(prefKey, read(prefKey, "NMOX Studio cloud API token (" + prefKey + ")"));
+            }
+        });
+    }
 
     private CloudTokens() {
     }
@@ -109,8 +118,8 @@ final class CloudTokens {
         if (legacy.isBlank()) {
             return "";
         }
-        // only a SUCCESSFUL keychain save earns the pref removal
-        if (STORE.saveToKeychain(key, legacy.toCharArray(), description)) {
+        // only a token the keychain really holds earns the pref removal
+        if (STORE.saveAndCheck(key, legacy.toCharArray(), description)) {
             removeLegacyPref(prefKey);
         }
         return legacy;
