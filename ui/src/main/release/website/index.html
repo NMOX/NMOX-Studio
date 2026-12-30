@@ -34,6 +34,7 @@ brew install nmox/nmox-studio/nmox-studio</code>
        the app — Help ▸ NMOX Studio Website (local) — and it is served to you
        by the product itself, with the ⇄ chip to prove it.</span></p>
     <p class="hero-links"><span data-i18n="site.other">Not on a Mac, or no Homebrew?</span> <a href="https://github.com/NMOX/NMOX-Studio/releases/latest" data-i18n="site.download">Download for macOS, Windows or Linux</a> · <a href="https://github.com/NMOX/NMOX-Studio/blob/main/docs/quickstart.md" data-i18n="site.quickstart">Take the five-minute quickstart</a></p>
+    <p class="hero-links" data-i18n="site.download.note">The macOS app is for Apple silicon, the Windows installer for x64 and the Linux packages for x86-64. The Windows installer is not signed yet: when SmartScreen says “Windows protected your PC”, choose More info, then Run anyway.</p>
   </header>
 
   <main id="main">
@@ -42,7 +43,7 @@ brew install nmox/nmox-studio/nmox-studio</code>
       <p data-i18n="site.see.p">Every picture is the shipped product. No mockups.</p>
       <div class="gallery">
         <figure><img src="shots/rack.png" alt="The Task Rack: a shelf of devices on the left and five of them mounted beside it, each a hardware-style panel with buttons, knobs, LEDs and LCD readouts" data-i18n-alt="site.see.rack.alt" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.rack">The Task Rack — every tool a device, every signal a cable</figcaption></figure>
-        <figure><img src="shots/editor.png" alt="The editor: an Angular template whose color values each sit on a swatch of their own color, a minimap beside the scrollbar, the project tree and the file’s outline on the left, and the dev server’s output below" data-i18n-alt="site.see.editor.alt" loading="lazy" width="1200" height="752"><figcaption data-i18n="site.see.editor">The editor — minimap, sticky scroll, color swatches, ghost-text completion on demand</figcaption></figure>
+        <figure><img src="shots/editor.png" alt="The editor: a small jQuery file with colored keywords and strings and a minimap at its top right corner, the project’s files on the left and the file’s outline below them" data-i18n-alt="site.see.editor.alt" loading="lazy" width="1200" height="670"><figcaption data-i18n="site.see.editor">The editor — the project’s files, the file’s outline and a minimap</figcaption></figure>
         <figure><img src="shots/browser.png" alt="The in-app Browser with DevTools open: a picked element ringed in the page, its node selected in the DOM tree, Open Source and Edit Style beside it" data-i18n-alt="site.see.browser.alt" loading="lazy" width="1200" height="670"><figcaption data-i18n="site.see.browser">The source-aware Browser — pick an element, open its source line, restyle it in place</figcaption></figure>
         <figure><img src="shots/board.png" alt="The Task Board: three columns with one card in each, a clock running on the card in the middle column, and the Standup button above them" data-i18n-alt="site.see.board.alt" loading="lazy" width="1200" height="787"><figcaption data-i18n="site.see.board">The Task Board — sprints, a clock, and a one-click standup</figcaption></figure>
         <figure><img src="shots/learn.png" alt="The learning-space picker: a search field above a list of spaces, Python, JavaScript, TypeScript, Ruby, Go and Rust among them, each with its kind and one line about it, and a note that the tool the selected space needs was found" data-i18n-alt="site.see.learn.alt" loading="lazy" width="1200" height="1078"><figcaption data-i18n="site.see.learn">A learning space — sample code, a walked tutorial, a live REPL, checkpoints that grade your work</figcaption></figure>
@@ -107,11 +108,11 @@ brew install nmox/nmox-studio/nmox-studio</code>
     <section aria-labelledby="laws-h" class="laws">
       <h2 id="laws-h" data-i18n="site.laws.h">House laws</h2>
       <ul>
-        <li data-i18n="site.laws.l1">Refusals speak. Nothing fails silently, ever.</li>
-        <li data-i18n="site.laws.l2">Secrets live in your keychain, never in a project file.</li>
-        <li data-i18n="site.laws.l3">Nothing runs a stranger’s code without asking you first.</li>
+        <li data-i18n="site.laws.l1">Refusals speak.</li>
+        <li data-i18n="site.laws.l2">Secrets live in your keychain, or encrypted in the app’s settings on Windows, never in a project file.</li>
+        <li data-i18n="site.laws.l3">Opening a stranger’s project runs none of its code without asking you first.</li>
         <li data-i18n="site.laws.l4">Kits never clobber; wiring never doubles.</li>
-        <li data-i18n="site.laws.l5">Force-quit orphans nothing.</li>
+        <li data-i18n="site.laws.l5">Force-quit ends what the app started.</li>
       </ul>
     </section>
     <section aria-labelledby="readon-h" class="readon">
