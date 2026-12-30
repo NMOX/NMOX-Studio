@@ -274,10 +274,8 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_secretHostYesWorkspaceOlder=It also covers the tokens an earlier version saved for this folder’s requests, the first time each is sent.",
     // {0} is a list of places like https://api.example.com:443, {1} is where this request goes
     "ApiClientTopComponent_secretHostYesPairs=The saved tokens of this folder that were typed for {0}, or have been sent there, may then also go to {1} without another question.",
-    "ApiClientTopComponent_secretHostSend=Send",
     // {0} is a list of places, {1} how many are not in it
     "ApiClientTopComponent_secretHostMore={0} and {1,number,0} more",
-    "ApiClientTopComponent_secretHostDont=Don’t Send",
     "ApiClientTopComponent_secretHostRefused=Not sent — you chose not to send {0} to {1}.",
     // {0} is where the request goes: https://api.example.com:443
     "ApiClientTopComponent_secretHostNobody=Not sent — this request would send a secret to {0} in a way not yet agreed to on this machine, and there is nobody to ask. Send it once from the API Studio window.",
@@ -2237,7 +2235,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     /** EDT: puts the question about a form's files; a field so a headless test can answer it. */
     volatile java.util.function.Function<org.nmox.studio.apiclient.api.FormFiles.Ask, SecretHosts.Answer> fileQuestion =
-            ask -> showQuestion(org.nmox.studio.apiclient.api.FormFiles.title(ask),
+            ask -> QuestionPane.showQuestion(org.nmox.studio.apiclient.api.FormFiles.title(ask),
                     ofTheRun(org.nmox.studio.apiclient.api.FormFiles.question(ask)));
 
     /**
@@ -2268,11 +2266,11 @@ public final class ApiClientTopComponent extends TopComponent {
 
     /** EDT: puts the question about values kept from another server's answer; a field so a headless test can answer it. */
     volatile java.util.function.Function<KeptValues.Ask, SecretHosts.Answer> keptQuestion =
-            ask -> showQuestion(KeptValues.title(ask), ofTheRun(KeptValues.question(ask)));
+            ask -> QuestionPane.showQuestion(KeptValues.title(ask), ofTheRun(KeptValues.question(ask)));
 
     /** EDT: puts the question about a sign-in; a field so a headless test can answer it. */
     volatile java.util.function.Function<org.nmox.studio.apiclient.api.OAuth.Ask, SecretHosts.Answer> signInQuestion =
-            ask -> showQuestion(org.nmox.studio.apiclient.api.OAuth.title(ask),
+            ask -> QuestionPane.showQuestion(org.nmox.studio.apiclient.api.OAuth.title(ask),
                     ofTheRun(org.nmox.studio.apiclient.api.OAuth.question(ask)), org.nmox.studio.apiclient.api.OAuth.open());
 
     /** Send worker: opens an address in the person's own browser, false when there is none; a field for a test's. */
@@ -2373,43 +2371,6 @@ public final class ApiClientTopComponent extends TopComponent {
         return workspace.environments.stream().filter(e -> e.id.equals(id)).map(e -> e.name).findFirst().orElse(null);
     }
 
-    /** How tall a question's text may get before it scrolls: it fits a laptop's screen with its buttons. */
-    static final int QUESTION_HEIGHT = 380;
-
-    /**
-     * A question's text, which scrolls when it is long, so the buttons are
-     * always on the screen (a review measured one 765 pixels tall). Neither
-     * the text nor the scroll pane is a focus stop: the keyboard stays on
-     * the buttons, with Don't Send first, and the arrow and page keys scroll
-     * from there.
-     */
-    static javax.swing.JScrollPane questionPane(String text, String title) {
-        javax.swing.JTextArea area = org.nmox.studio.core.util.PlainDialogs.plain(text, title);
-        area.setCaretPosition(0); // the top is what is shown first
-        int width = area.getPreferredSize().width;
-        area.setSize(width, Short.MAX_VALUE);
-        int height = area.getPreferredSize().height;
-        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(area,
-                javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(null);
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.setFocusable(false);
-        scroll.getVerticalScrollBar().setFocusable(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(area.getFontMetrics(area.getFont()).getHeight());
-        scroll.getAccessibleContext().setAccessibleName(title);
-        scroll.setPreferredSize(new java.awt.Dimension(
-                width + scroll.getVerticalScrollBar().getPreferredSize().width + 4, Math.min(height, QUESTION_HEIGHT)));
-        javax.swing.InputMap keys = scroll.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
-        String[][] bound = {{"UP", "unitScrollUp"}, {"DOWN", "unitScrollDown"}, {"PAGE_UP", "scrollUp"},
-            {"PAGE_DOWN", "scrollDown"}, {"HOME", "scrollHome"}, {"END", "scrollEnd"}};
-        for (String[] key : bound) {
-            keys.put(javax.swing.KeyStroke.getKeyStroke(key[0]), key[1]);
-        }
-        return scroll;
-    }
-
     /**
      * EDT. "Don't Send" is the default button, so Enter and Escape both
      * keep the secret here. With no display there is nobody to ask, and a
@@ -2417,25 +2378,7 @@ public final class ApiClientTopComponent extends TopComponent {
      */
     private SecretHosts.Answer showHostQuestion(SecretHosts.Ask ask) {
         return java.awt.GraphicsEnvironment.isHeadless() ? SecretHosts.Answer.NOBODY
-                : showQuestion(Bundle.ApiClientTopComponent_secretHostTitle(ask.host()), questionText(ask));
-    }
-
-    private static SecretHosts.Answer showQuestion(String title, String text) {
-        return showQuestion(title, text, Bundle.ApiClientTopComponent_secretHostSend());
-    }
-
-    private static SecretHosts.Answer showQuestion(String title, String text, String send) {
-        if (java.awt.GraphicsEnvironment.isHeadless()) {
-            return SecretHosts.Answer.NOBODY;
-        }
-        String dont = Bundle.ApiClientTopComponent_secretHostDont();
-        javax.swing.JScrollPane question = questionPane(text, title); // PlainDialogs text in it
-        NotifyDescriptor d = new NotifyDescriptor(
-                question, title,
-                NotifyDescriptor.DEFAULT_OPTION, NotifyDescriptor.WARNING_MESSAGE,
-                new Object[]{send, dont}, dont);
-        return send.equals(DialogDisplayer.getDefault().notify(d))
-                ? SecretHosts.Answer.SEND : SecretHosts.Answer.DONT;
+                : QuestionPane.showQuestion(Bundle.ApiClientTopComponent_secretHostTitle(ask.host()), questionText(ask));
     }
 
     /**

@@ -27,7 +27,8 @@ public final class WindowSource {
     private static final List<String> PARTS = List.of(
             "WorkspaceFile",
             "SecretEdits",
-            "ImportExport");
+            "ImportExport",
+            "QuestionPane");
 
     private WindowSource() {
     }

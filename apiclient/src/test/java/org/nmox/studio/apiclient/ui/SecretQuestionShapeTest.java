@@ -102,11 +102,11 @@ class SecretQuestionShapeTest {
     @DisplayName("s2: a long question scrolls and starts at its top; nothing in it takes the keyboard from the buttons, and the arrow and page keys scroll it from there")
     void aLongQuestionScrolls() {
         String longest = question(hosts(32), hosts(32)) + "\n" + "one more line\n".repeat(60);
-        JScrollPane pane = ApiClientTopComponent.questionPane(longest, "Send it?");
+        JScrollPane pane = QuestionPane.questionPane(longest, "Send it?");
         JTextArea area = (JTextArea) pane.getViewport().getView();
 
-        assertThat(pane.getPreferredSize().height).isEqualTo(ApiClientTopComponent.QUESTION_HEIGHT);
-        assertThat(area.getPreferredSize().height).isGreaterThan(ApiClientTopComponent.QUESTION_HEIGHT);
+        assertThat(pane.getPreferredSize().height).isEqualTo(QuestionPane.QUESTION_HEIGHT);
+        assertThat(area.getPreferredSize().height).isGreaterThan(QuestionPane.QUESTION_HEIGHT);
         assertThat(area.getText()).isEqualTo(longest);
         assertThat(area.getCaretPosition()).isZero();
         assertThat(area.isFocusable()).isFalse();
@@ -119,7 +119,7 @@ class SecretQuestionShapeTest {
             assertThat(pane.getActionMap().get(action)).as(key).isNotNull();
         }
 
-        JScrollPane small = ApiClientTopComponent.questionPane("One line.", "Send it?");
+        JScrollPane small = QuestionPane.questionPane("One line.", "Send it?");
         assertThat(small.getPreferredSize().height).isLessThan(60);
     }
 
