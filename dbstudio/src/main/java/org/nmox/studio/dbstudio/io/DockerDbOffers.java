@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.nmox.studio.dbstudio.model.DbEngine;
-import org.nmox.studio.rack.docker.DockerClient.ContainerInfo;
+import org.nmox.studio.core.docker.DockerClient.ContainerInfo;
 import org.openide.util.NbBundle.Messages;
 
 /**

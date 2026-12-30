@@ -48,6 +48,10 @@ Every document here is current; the v0.x-era papers were removed in
   settings, module names, flags, the Agent Port's tools and the Device
   SPI, with the rule for changing each. **Read this before you change a
   file format or rename anything on it.**
+- **[dependencies.md](./dependencies.md)** — every pinned thing the
+  product and its build rest on: the version, where the pin is, the gate
+  that holds it, whether a bot reads it, and when it last moved. A test
+  makes it from the tree, so it cannot fall behind.
 - **[tech-debt.md](./tech-debt.md)** — the debt ledger: what is owed,
   what was left over, and what stands by decision, each with one status
   line. **The tables at its top are the short answer.**

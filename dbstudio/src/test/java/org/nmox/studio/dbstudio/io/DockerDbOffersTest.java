@@ -8,7 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.nmox.studio.dbstudio.model.DbEngine;
-import org.nmox.studio.rack.docker.DockerClient.ContainerInfo;
+import org.nmox.studio.core.docker.DockerClient.ContainerInfo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

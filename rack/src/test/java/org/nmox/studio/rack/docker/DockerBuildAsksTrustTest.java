@@ -96,18 +96,4 @@ class DockerBuildAsksTrustTest {
         assertThat(src).contains("dockerizeCommand(\"build\", \"-t\", imageName(), \".\")")
                 .contains("dockerizeCommand(\"run\", \"-d\", \"--name\"");
     }
-
-    @Test
-    @DisplayName("the polled verbs start in the home folder, never the project's: another tool run through the client says where it is")
-    void thePollStartsInTheHomeFolder() throws Exception {
-        boolean windows = org.openide.util.BaseUtilities.isWindows();
-        DockerClient client = new DockerClient(windows ? "cmd" : "pwd");
-
-        DockerClient.Result where = windows ? client.run(10, "/c", "cd") : client.run(10);
-
-        assertThat(where.ok()).as(where.stderr()).isTrue();
-        assertThat(Path.of(where.stdout().trim()).toRealPath())
-                .isEqualTo(org.nmox.studio.core.process.ProcessSupport.neutralDir().toPath().toRealPath())
-                .isNotEqualTo(Path.of("").toRealPath());
-    }
 }

@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.docker;
 
+import org.nmox.studio.core.docker.DockerClient;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

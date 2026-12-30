@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.docker;
+package org.nmox.studio.core.docker;
 
 import org.nmox.studio.core.util.Threads;
 import java.io.BufferedReader;

@@ -67,6 +67,17 @@
             <artifactId>org-netbeans-modules-settings</artifactId>
             <version>${netbeans.version}</version>
         </dependency>
+        <!-- SecretStore: the keychain, and the one balloon when it cannot be used -->
+        <dependency>
+            <groupId>org.netbeans.api</groupId>
+            <artifactId>org-netbeans-modules-keyring</artifactId>
+            <version>${netbeans.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.netbeans.api</groupId>
+            <artifactId>org-openide-awt</artifactId>
+            <version>${netbeans.version}</version>
+        </dependency>
 
         <!-- Testing dependencies -->
         <dependency>
@@ -116,6 +127,10 @@
                         <publicPackage>org.nmox.studio.core.process</publicPackage>
                         <publicPackage>org.nmox.studio.core.util</publicPackage>
                         <publicPackage>org.nmox.studio.core.http</publicPackage>
+                        <!-- DB Studio, HARBOR, SONAR and the Docker Panel all ask through it -->
+                        <publicPackage>org.nmox.studio.core.docker</publicPackage>
+                        <!-- how every studio keeps a secret -->
+                        <publicPackage>org.nmox.studio.core.secrets</publicPackage>
                         <!-- the shared search matcher (v1.215.0): every
                              Quick Search provider and the rack palette
                              decide "does this match what you typed" here,

@@ -163,14 +163,6 @@
             <artifactId>org-netbeans-modules-diff</artifactId>
             <version>${netbeans.version}</version>
         </dependency>
-        <!-- The IRC client's NickServ passwords live in the OS keychain
-             (irc.engine.IrcSecrets — the Keyring-only law, the ApiSecrets
-             idiom; v1.204.0) -->
-        <dependency>
-            <groupId>org.netbeans.api</groupId>
-            <artifactId>org-netbeans-modules-keyring</artifactId>
-            <version>${netbeans.version}</version>
-        </dependency>
         <!-- v2.165.0: the Browser's complex-script shaping rewrites one JavaFX
              method in memory; the platform already ships ASM as a public module -->
         <dependency>

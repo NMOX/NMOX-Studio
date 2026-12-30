@@ -25,16 +25,6 @@
             <artifactId>NMOX-Studio-core</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- KEPT (ledger 30): the aim/manifest seam moved to core's
-             ProjectAim lookup, but FileWatcher (.nmoxdb.json watcher) and
-             DockerClient (connection offers) have no core facade — DB Studio
-             is a rack friend (ledger 31). -->
-        <dependency>
-            <groupId>${project.groupId}</groupId>
-            <artifactId>NMOX-Studio-rack</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-
         <dependency>
             <groupId>org.netbeans.api</groupId>
             <artifactId>org-netbeans-api-annotations-common</artifactId>
@@ -86,12 +76,6 @@
         <dependency>
             <groupId>org.netbeans.api</groupId>
             <artifactId>org-netbeans-modules-settings</artifactId>
-            <version>${netbeans.version}</version>
-        </dependency>
-        <!-- OS-keychain password storage: connection secrets never touch .nmoxdb.json -->
-        <dependency>
-            <groupId>org.netbeans.api</groupId>
-            <artifactId>org-netbeans-modules-keyring</artifactId>
             <version>${netbeans.version}</version>
         </dependency>
         <!-- NetBeans Database Explorer (the Services window): DB Studio lists

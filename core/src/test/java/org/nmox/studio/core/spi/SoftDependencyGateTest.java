@@ -52,9 +52,9 @@ class SoftDependencyGateTest {
         // KEPT/why comment at the site
         allowed.put("../web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java", 1);
         allowed.put("../infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java", 2);
-        // 6 after 3.2.0: the workspace watch moved from the rack's FileWatcher
-        // (guarded) to core's FilePulse (no guard needed)
-        allowed.put("../dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java", 6);
+        // 5 since 3.24.6: the watch (3.2.0) and the Docker client are core's,
+        // and need no guard
+        allowed.put("../dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java", 5);
         allowed.put("../project/src/main/java/org/nmox/studio/project/ProjectExplorerTopComponent.java", 4);
         return allowed;
     }
@@ -89,9 +89,9 @@ class SoftDependencyGateTest {
     }
 
     @Test
-    @DisplayName("apiclient/web3/infra are rack-free: no main source names a rack package")
+    @DisplayName("apiclient, web3, infra and dbstudio are rack-free: no main source names a rack package")
     void softModulesNeverNameRack() throws IOException {
-        for (String module : new String[]{"apiclient", "web3", "infra"}) {
+        for (String module : new String[]{"apiclient", "web3", "infra", "dbstudio"}) {
             Path sourceRoot = Path.of("..", module, "src", "main", "java");
             assertThat(sourceRoot).exists();
             try (Stream<Path> walk = Files.walk(sourceRoot)) {
@@ -99,7 +99,7 @@ class SoftDependencyGateTest {
                         .filter(p -> p.toString().endsWith(".java"))::iterator) {
                     assertThat(Files.readString(file, StandardCharsets.UTF_8))
                             .as(file + ": " + module + " dropped its rack dependency "
-                                    + "in v1.46.0 — rack types must come back only "
+                                    + "(v1.46.0; dbstudio in 3.24.6) — rack types must come back only "
                                     + "through a core.spi facade")
                             .doesNotContain("org.nmox.studio.rack");
                 }

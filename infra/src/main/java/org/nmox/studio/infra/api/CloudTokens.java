@@ -2,15 +2,14 @@ package org.nmox.studio.infra.api;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 import org.openide.util.NbPreferences;
 
 /**
- * Where cloud API tokens actually live: the OS keychain, via the
- * platform {@link Keyring}, under {@code "nmox.cloud." + prefKey} — the
+ * Where cloud API tokens actually live: the OS keychain, through
+ * {@link SecretStore}, under {@code "nmox.cloud." + prefKey} — the
  * DB Studio {@code Passwords} / Contract Studio {@code RpcSecrets}
  * idiom, applied to the one suite that still kept secrets in plaintext
  * preferences.
@@ -22,14 +21,10 @@ import org.openide.util.NbPreferences;
  * preference ONLY after the keychain save succeeded, so a degraded
  * session can never destroy the only durable copy.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken
- * keychain), every {@code Keyring} call is caught — any
- * {@code Throwable}, because a missing backend can surface as errors as
- * well as exceptions — and the token is kept in an in-memory,
- * process-lifetime map instead (legacy preferences are still readable,
- * and are left in place). A warn-once balloon tells the user that
- * tokens will not be saved this session.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>All methods are thread-safe. Like the sibling stores, reads may
  * block on OS calls — {@link CloudProvider} caches the resolved value,
@@ -44,9 +39,6 @@ final class CloudTokens {
     private static final Logger LOG = Logger.getLogger(CloudTokens.class.getName());
     private static final String KEY_PREFIX = "nmox.cloud.";
 
-    /** Process-lifetime fallback store, used only when the keyring fails. */
-    private static final ConcurrentMap<String, String> MEMORY = new ConcurrentHashMap<>();
-
     /**
      * Flipped to false the first time the keyring throws, so a broken
      * backend is probed once, not on every call. Package-private as a
@@ -56,9 +48,6 @@ final class CloudTokens {
      */
     static volatile boolean keyringUsable = true;
 
-    /** One "keychain unavailable" balloon per session, however often it degrades. */
-    private static final AtomicBoolean WARNED = new AtomicBoolean();
-
     /**
      * Session cache of resolved values ("" = none), so EDT callers
      * ({@code hasToken()} gating buttons/plans) never block on an OS
@@ -66,7 +55,29 @@ final class CloudTokens {
      */
     private static final ConcurrentMap<String, String> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        // Options ▸ Rack takes the same tokens and lives in a module this one
+        // cannot see. A remembered value would outlive the one typed there:
+        // the next deploy would go out with the old token until a restart.
+        SecretStore.whenWrittenElsewhere(CloudTokens::writtenElsewhere);
+    }
+
     private CloudTokens() {
+    }
+
+    private static void writtenElsewhere(String name) {
+        String prefKey = name.startsWith(KEY_PREFIX) ? name.substring(KEY_PREFIX.length()) : null;
+        if (prefKey == null) {
+            return;
+        }
+        // Read here, on the writer's worker, and under the map's own lock:
+        // it waits for a first read under way, and a store waits for it.
+        // A refused read looks like an empty keychain: keep what works.
+        CACHE.computeIfPresent(prefKey, (k, had) -> {
+            String now = read(k, "NMOX Studio cloud API token (" + k + ")");
+            return now.isBlank() ? had : now;
+        });
+        dropOlderCopy(prefKey, STORE.readKeychain(name));
     }
 
     /**
@@ -77,7 +88,7 @@ final class CloudTokens {
      */
     static void forgetForTest(String prefKey) {
         CACHE.remove(prefKey);
-        MEMORY.remove(KEY_PREFIX + prefKey);
+        STORE.forgetMemory(KEY_PREFIX + prefKey);
     }
 
     /**
@@ -85,7 +96,10 @@ final class CloudTokens {
      * once per key per session; stores refresh the cache in place.
      */
     static String readCached(String prefKey, String description) {
-        return CACHE.computeIfAbsent(prefKey, k -> read(k, description));
+        // a known token is answered without the map's lock, which a keychain
+        // question may be holding: the event thread asks here
+        String known = CACHE.get(prefKey);
+        return known != null ? known : CACHE.computeIfAbsent(prefKey, k -> read(k, description));
     }
 
     /** The explicit prefs node v1.35-era installs kept tokens in. */
@@ -101,34 +115,25 @@ final class CloudTokens {
      */
     static String read(String prefKey, String description) {
         String key = KEY_PREFIX + prefKey;
-        if (keyringUsable) {
-            try {
-                char[] fromKeyring = Keyring.read(key);
-                if (fromKeyring != null && fromKeyring.length > 0) {
-                    String value = new String(fromKeyring);
-                    java.util.Arrays.fill(fromKeyring, '\0');
-                    return value;
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
+        char[] kept = STORE.readKeychain(key);
+        dropOlderCopy(prefKey, kept);
+        // an empty entry is no token: look further
+        if (kept == null || kept.length == 0) {
+            kept = STORE.readMemory(key);
         }
-        String fromMemory = MEMORY.get(key);
-        if (fromMemory != null) {
-            return fromMemory;
+        if (kept != null) {
+            String value = new String(kept);
+            java.util.Arrays.fill(kept, '\0');
+            return value;
         }
+
         String legacy = legacyPrefs().get(prefKey, "");
         if (legacy.isBlank()) {
             return "";
         }
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, legacy.toCharArray(), description);
-                // only a SUCCESSFUL keychain save earns the pref removal
-                removeLegacyPref(prefKey);
-            } catch (Throwable t) {
-                degrade(t);
-            }
+        // only a token the keychain really holds earns the pref removal
+        if (STORE.saveAndCheck(key, legacy.toCharArray(), description)) {
+            removeLegacyPref(prefKey);
         }
         return legacy;
     }
@@ -144,29 +149,26 @@ final class CloudTokens {
         String trimmed = token == null ? "" : token.trim();
         CACHE.put(prefKey, trimmed);
         if (trimmed.isEmpty()) {
-            if (keyringUsable) {
-                try {
-                    Keyring.delete(key);
-                } catch (Throwable t) {
-                    degrade(t);
-                }
-            }
-            MEMORY.remove(key);
+            STORE.delete(key);
             // a deleted token must not resurrect from the old plaintext pref
             removeLegacyPref(prefKey);
             return;
         }
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, trimmed.toCharArray(), description);
-                MEMORY.remove(key);
-                removeLegacyPref(prefKey);
-                return;
-            } catch (Throwable t) {
-                degrade(t);
-            }
+        if (STORE.saveText(key, trimmed, description)) {
+            removeLegacyPref(prefKey);
         }
-        MEMORY.put(key, trimmed);
+    }
+
+    /**
+     * The plain copy goes as soon as the keychain has been seen to hold a
+     * token. Left behind after a refused read-back, it would be written over
+     * a newer token at the next refused read: the platform answers null to
+     * both "refused" and "nothing there".
+     */
+    private static void dropOlderCopy(String prefKey, char[] inTheKeychain) {
+        if (inTheKeychain != null && inTheKeychain.length > 0 && !legacyPrefs().get(prefKey, "").isEmpty()) {
+            removeLegacyPref(prefKey);
+        }
     }
 
     private static void removeLegacyPref(String prefKey) {
@@ -185,21 +187,8 @@ final class CloudTokens {
             LOG.log(Level.WARNING,
                     "Keyring backend unavailable; cloud API tokens held in memory for this session only", t);
         }
-        warnOnce();
     }
 
-    /** The task-4 balloon, mirrored here: quiet, once per session, never a blocker. */
-    private static void warnOnce() {
-        if (!WARNED.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.CloudTokens_keychainUnavailableTitle(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    Bundle.CloudTokens_keychainUnavailableDetail(), null);
-        } catch (RuntimeException | LinkageError ignored) {
-            // notifications unavailable (tests, stripped platform)
-        }
-    }
+    private static final SecretStore STORE = new SecretStore(() -> keyringUsable, CloudTokens::degrade,
+            new SecretStore.Warning(Bundle::CloudTokens_keychainUnavailableTitle, Bundle::CloudTokens_keychainUnavailableDetail));
 }

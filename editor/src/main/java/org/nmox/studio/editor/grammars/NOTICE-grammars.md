@@ -15,6 +15,10 @@ redistributes them under MIT-compatible licenses. Upstream origins:
 | php.tmLanguage.json | extensions/php | KapitanOczywisty/language-php (MIT) |
 | shell.tmLanguage.json | extensions/shellscript | atom/language-shellscript (MIT) |
 | json.tmLanguage.json | extensions/json | microsoft/vscode-JSON.tmLanguage (MIT) |
+| css.tmLanguage.json | extensions/css | microsoft/vscode-css (MIT) |
+| html.tmLanguage.json | extensions/html | textmate/html.tmbundle (TextMate bundle license) |
+| less.tmLanguage.json | extensions/less | radium-v/Better-Less (MIT) |
+| scss.tmLanguage.json | extensions/scss | atom/language-sass (MIT) |
 
 | elixir.tmLanguage.json | — | elixir-lsp/vscode-elixir-ls (MIT) |
 | erlang.tmLanguage.json | — | erlang-ls/grammar (Apache-2.0), converted plist→JSON |
@@ -68,6 +72,11 @@ candidates are unlicensed) — the honest skip, like Odin's manifest.
 To refresh: bump the tag in this table and re-download; the holder
 classes in this package register each grammar with the platform's
 textmate-lexer module.
+
+The rows for `css`, `html`, `less` and `scss` were added on 2026-12-29.
+The files had come in with v1.4.0 and stood here unnamed. Each names its upstream commit in its own
+`version` field, and the four commits are the ones the `cgmanifest.json` of
+that extension records at VS Code's tag 1.95.0.
 
 ## Config-layer tranche (added 2026-06-12)
 

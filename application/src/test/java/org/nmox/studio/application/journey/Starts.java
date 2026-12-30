@@ -39,7 +39,7 @@ final class Starts {
             "org.nmox.studio.infra.ops.ui.ReducedMotion",
             "org.nmox.studio.infra.ops.ui.TerminalDoor",
             "org.nmox.studio.rack.devices.CommandProbe",
-            "org.nmox.studio.rack.docker.DockerClient",
+            "org.nmox.studio.core.docker.DockerClient",
             "org.nmox.studio.rack.docker.DockerPanelTopComponent",
             "org.nmox.studio.rack.engine.CommandExecutor",
             "org.nmox.studio.rack.engine.InteractiveProcess",

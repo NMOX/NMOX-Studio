@@ -3,12 +3,10 @@ package org.nmox.studio.rack.mcp;
 import java.io.IOException;
 import java.net.BindException;
 import java.util.Arrays;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 
 /**
  * The Agent Port's opt-in memory (3.2): "Keep this address and token" and
@@ -186,54 +184,28 @@ final class AgentPortKeep {
 
         static final KeyringSecrets INSTANCE = new KeyringSecrets();
 
-        private final ConcurrentMap<String, char[]> memory = new ConcurrentHashMap<>();
         private volatile boolean keyringUsable = true;
+        /** No balloon of its own: the window says that the token is kept for this session only ({@link #durable}). */
+        private final SecretStore store = new SecretStore(() -> keyringUsable, this::degrade, null);
 
         @Override
         public char[] read(String key) {
-            if (keyringUsable) {
-                try {
-                    char[] v = Keyring.read(key);
-                    if (v != null) {
-                        return v;
-                    }
-                } catch (Throwable t) {
-                    degrade(t);
-                }
-            }
-            char[] v = memory.get(key);
-            return v == null ? null : v.clone();
+            return store.read(key);
         }
 
         @Override
         public void save(String key, char[] value, String description) {
-            if (keyringUsable) {
-                try {
-                    Keyring.save(key, value.clone(), description);
-                    wipe(memory.remove(key));
-                    return;
-                } catch (Throwable t) {
-                    degrade(t);
-                }
-            }
-            wipe(memory.put(key, value.clone()));
+            store.save(key, value, description);
         }
 
         @Override
         public void delete(String key) {
-            if (keyringUsable) {
-                try {
-                    Keyring.delete(key);
-                } catch (Throwable t) {
-                    degrade(t);
-                }
-            }
-            wipe(memory.remove(key));
+            store.delete(key);
         }
 
         @Override
         public boolean durable() {
-            return keyringUsable;
+            return store.durable();
         }
 
         private void degrade(Throwable t) {
@@ -242,12 +214,6 @@ final class AgentPortKeep {
                 // the exception names the backend, never the token
                 LOG.log(Level.WARNING,
                         "Keyring backend unavailable; the Agent Port token is kept in memory for this session only", t);
-            }
-        }
-
-        private static void wipe(char[] stale) {
-            if (stale != null) {
-                Arrays.fill(stale, '\0');
             }
         }
     }

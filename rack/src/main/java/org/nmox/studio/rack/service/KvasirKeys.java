@@ -1,17 +1,14 @@
 package org.nmox.studio.rack.service;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 import org.nmox.studio.rack.engine.KvasirLocal;
 import org.nmox.studio.rack.engine.KvasirProvider;
 
 /**
- * Where the KVASIR API keys actually live: the OS keychain, via the
- * platform {@link Keyring}, one entry per provider ({@code
+ * Where the KVASIR API keys actually live: the OS keychain, through
+ * {@link SecretStore}, one entry per provider ({@code
  * "nmox.kvasir.apikey"} for Anthropic — the original name —
  * {@code "nmox.kvasir.openai.apikey"}, {@code "nmox.kvasir.google.apikey"}).
  * No preference and no workspace file ever carries a key — this class
@@ -32,13 +29,10 @@ import org.nmox.studio.rack.engine.KvasirProvider;
  * seam wants: the key for whoever is answering right now. Keys never
  * cross providers — an OpenAI key is never offered to Google's API.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken keychain),
- * every {@code Keyring} call is caught — any {@code Throwable}, because a
- * missing backend can surface as errors as well as exceptions — and the
- * key is held in an in-memory, process-lifetime slot instead. It is never
- * silently written to disk. Tests force the fallback directly so they
- * never need the OS keychain.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>All methods are thread-safe and callable from any thread except the
  * EDT (the keyring may block on OS calls).
@@ -67,9 +61,6 @@ public final class KvasirKeys {
      * idiom, applied to {@code getenv}.
      */
     static java.util.function.Function<String, String> env = System::getenv;
-
-    /** Process-lifetime fallback, used only when the keyring fails. */
-    private static final ConcurrentMap<String, char[]> MEMORY = new ConcurrentHashMap<>();
 
     /**
      * Flipped to false the first time the keyring throws, so a broken
@@ -173,17 +164,17 @@ public final class KvasirKeys {
     }
 
     private static void store(KvasirProvider provider, char[] key) {
-        String name = provider.keyringName();
-        if (keyringUsable) {
-            try {
-                Keyring.save(name, key.clone(), description(provider));
-                MEMORY.remove(name);
-                return;
-            } catch (Throwable t) {
-                degrade(t);
+        if (STORE.save(provider.keyringName(), key, description(provider)) && provider == KvasirProvider.ANTHROPIC) {
+            // an entry from before 2.95 that is still there would be written
+            // over this key at a refused read, which looks like "nothing there"
+            char[] kept = STORE.readKeychain(provider.keyringName());
+            if (java.util.Arrays.equals(kept, key)) {
+                STORE.deleteFromKeychain(LEGACY_KEY);
+            }
+            if (kept != null) {
+                java.util.Arrays.fill(kept, '\0');
             }
         }
-        MEMORY.put(name, key.clone());
     }
 
     /**
@@ -231,34 +222,32 @@ public final class KvasirKeys {
     private static char[] readStored(KvasirProvider provider) {
         String name = provider.keyringName();
         boolean legacyEligible = provider == KvasirProvider.ANTHROPIC;
-        if (keyringUsable) {
-            try {
-                char[] fromKeyring = Keyring.read(name);
-                if (fromKeyring != null && fromKeyring.length > 0) {
-                    return fromKeyring;
-                }
-                if (legacyEligible) {
-                    char[] legacy = Keyring.read(LEGACY_KEY);
-                    if (legacy != null && legacy.length > 0) {
-                        // migrate once: the new name owns it from now on
-                        Keyring.save(KEY, legacy.clone(), description(provider));
-                        Keyring.delete(LEGACY_KEY);
-                        return legacy;
-                    }
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] fromMemory = MEMORY.get(name);
-        if (fromMemory != null && fromMemory.length > 0) {
-            return fromMemory.clone();
+        char[] kept = STORE.readKeychain(name);
+        if (kept != null && kept.length > 0) {
+            return kept;
         }
         if (legacyEligible) {
-            char[] legacyMemory = MEMORY.remove(LEGACY_KEY);
-            if (legacyMemory != null && legacyMemory.length > 0) {
-                MEMORY.put(KEY, legacyMemory);
-                return legacyMemory.clone();
+            char[] legacy = STORE.readKeychain(LEGACY_KEY);
+            if (legacy != null && legacy.length > 0) {
+                // migrate once: the new name owns it from now on, if the
+                // keychain really has it there. Until then the old entry is
+                // the only copy
+                if (STORE.saveAndCheck(KEY, legacy, description(provider))) {
+                    STORE.deleteFromKeychain(LEGACY_KEY);
+                }
+                return legacy;
+            }
+        }
+        char[] held = STORE.readMemory(name);
+        if (held != null && held.length > 0) {
+            return held;
+        }
+        if (legacyEligible) {
+            char[] legacyHeld = STORE.readMemory(LEGACY_KEY);
+            STORE.forgetMemory(LEGACY_KEY);
+            if (legacyHeld != null && legacyHeld.length > 0) {
+                STORE.holdInMemory(KEY, legacyHeld);
+                return legacyHeld;
             }
         }
         // Env fallbacks, first non-blank wins. The value is never logged or
@@ -295,25 +284,9 @@ public final class KvasirKeys {
         }
         String name = provider.keyringName();
         boolean legacyEligible = provider == KvasirProvider.ANTHROPIC;
-        if (keyringUsable) {
-            try {
-                Keyring.delete(name);
-                if (legacyEligible) {
-                    Keyring.delete(LEGACY_KEY);
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] stale = MEMORY.remove(name);
-        if (stale != null) {
-            java.util.Arrays.fill(stale, '\0');
-        }
+        STORE.delete(name);
         if (legacyEligible) {
-            char[] staleLegacy = MEMORY.remove(LEGACY_KEY);
-            if (staleLegacy != null) {
-                java.util.Arrays.fill(staleLegacy, '\0');
-            }
+            STORE.delete(LEGACY_KEY);
         }
     }
 
@@ -326,12 +299,12 @@ public final class KvasirKeys {
 
     /** Test seam: a key stored under the pre-rename name, in the in-memory fallback. */
     static void seedLegacyForTest(char[] apiKey) {
-        MEMORY.put(LEGACY_KEY, apiKey.clone());
+        STORE.holdInMemory(LEGACY_KEY, apiKey);
     }
 
     /** Test seam: whether the in-memory fallback still holds the pre-rename entry. */
     static boolean legacyPresentForTest() {
-        return MEMORY.containsKey(LEGACY_KEY);
+        return STORE.readMemory(LEGACY_KEY) != null;
     }
 
     /** Test seam: every provider's stored key forgotten. */
@@ -347,23 +320,8 @@ public final class KvasirKeys {
             LOG.log(Level.WARNING,
                     "Keyring backend unavailable; KVASIR API key held in memory for this session only", t);
         }
-        warnOnce();
     }
 
-    /** One session-scoped balloon: silent degradation loses the key silently. */
-    private static final AtomicBoolean WARNED = new AtomicBoolean();
-
-    private static void warnOnce() {
-        if (!WARNED.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.KvasirKeys_keychainUnavailable(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    Bundle.KvasirKeys_keyNotSaved(), null);
-        } catch (RuntimeException | LinkageError ignored) {
-            // notifications unavailable (tests, stripped platform)
-        }
-    }
+    private static final SecretStore STORE = new SecretStore(() -> keyringUsable, KvasirKeys::degrade,
+            new SecretStore.Warning(Bundle::KvasirKeys_keychainUnavailable, Bundle::KvasirKeys_keyNotSaved));
 }

@@ -1,15 +1,12 @@
 package org.nmox.studio.apiclient.api;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 
 /**
- * Where API Studio auth tokens actually live: the OS keychain, via the
- * platform {@link Keyring}, under {@code "nmox.api." + requestId} — and,
+ * Where API Studio auth tokens actually live: the OS keychain, through
+ * {@link SecretStore}, under {@code "nmox.api." + requestId} — and,
  * since secret variables, where a secret variable's value lives, under
  * {@code "nmox.api.var." + } its {@link SecretVariables#slot slot}. The
  * {@code .nmoxapi.json} workspace file — which the module's own Auth
@@ -18,14 +15,10 @@ import org.netbeans.api.keyring.Keyring;
  * exactly as {@code dbstudio.Passwords} and {@code web3.RpcSecrets}
  * are for their modules.
  *
- * <p><b>Honest fallback:</b> when no keyring backend is reachable
- * (headless test runs, a platform without a provider, a broken
- * keychain), every {@code Keyring} call is caught — any
- * {@code Throwable}, since a missing backend can surface as an error
- * as well as an exception — and the token is held in an in-memory,
- * process-lifetime map instead. Degraded tokens survive only until the
- * app exits; they are never silently written to disk. Tests force the
- * fallback with {@link #keyringUsable}.
+ * <p>When the keychain cannot be used, {@link SecretStore} holds the value
+ * in memory until the application ends, never in a file, and the balloon
+ * below says so once. Tests switch {@link #keyringUsable} off and so never
+ * reach the keychain of the machine they run on.
  *
  * <p>Thread-safe and callable from any thread except the EDT (the
  * keyring may block on OS calls; UI code calls through the module's
@@ -39,9 +32,6 @@ public final class ApiSecrets {
 
     private static final Logger LOG = Logger.getLogger(ApiSecrets.class.getName());
     private static final String PREFIX = "nmox.api.";
-
-    /** Process-lifetime fallback store, used only when the keyring fails. */
-    private static final ConcurrentMap<String, char[]> MEMORY = new ConcurrentHashMap<>();
 
     /** Flipped false the first time the keyring throws, so a broken
      *  backend is probed once. Package-private test seam. */
@@ -212,17 +202,7 @@ public final class ApiSecrets {
             remove(requestId);
             return;
         }
-        String key = PREFIX + requestId;
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, token.toCharArray(), description);
-                MEMORY.remove(key);
-                return;
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        MEMORY.put(key, token.toCharArray());
+        STORE.saveText(PREFIX + requestId, token, description);
     }
 
     /**
@@ -236,21 +216,7 @@ public final class ApiSecrets {
     }
 
     private static String fetch(String requestId) {
-        String key = PREFIX + requestId;
-        if (keyringUsable) {
-            try {
-                char[] fromKeyring = Keyring.read(key);
-                if (fromKeyring != null) {
-                    String s = new String(fromKeyring);
-                    java.util.Arrays.fill(fromKeyring, '\0');
-                    return s;
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] fromMemory = MEMORY.get(key);
-        return fromMemory == null ? "" : new String(fromMemory);
+        return STORE.readText(PREFIX + requestId);
     }
 
     /**
@@ -268,18 +234,7 @@ public final class ApiSecrets {
     }
 
     private static void remove(String requestId) {
-        String key = PREFIX + requestId;
-        if (keyringUsable) {
-            try {
-                Keyring.delete(key);
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] stale = MEMORY.remove(key);
-        if (stale != null) {
-            java.util.Arrays.fill(stale, '\0');
-        }
+        STORE.delete(PREFIX + requestId);
     }
 
     private static void degrade(Throwable t) {
@@ -288,22 +243,8 @@ public final class ApiSecrets {
             LOG.log(Level.WARNING,
                     "Keyring backend unavailable; API auth tokens held in memory for this session only", t);
         }
-        warnOnce();
     }
 
-    private static final AtomicBoolean WARNED = new AtomicBoolean();
-
-    private static void warnOnce() {
-        if (!WARNED.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.ApiSecrets_keychainUnavailable(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    Bundle.ApiSecrets_tokensNotSaved(), null);
-        } catch (RuntimeException | LinkageError ignored) {
-            // notifications unavailable (tests, stripped platform)
-        }
-    }
+    private static final SecretStore STORE = new SecretStore(() -> keyringUsable, ApiSecrets::degrade,
+            new SecretStore.Warning(Bundle::ApiSecrets_keychainUnavailable, Bundle::ApiSecrets_tokensNotSaved));
 }

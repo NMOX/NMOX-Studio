@@ -31,8 +31,8 @@ includes its own Java runtime, so there's nothing else to install
 | The facts | |
 |---|---|
 | Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that |
-| Download | 216 to 311 MB by platform; 655 MB installed on macOS |
-| Memory, idle | 480 to 590 MB |
+| Download | 216 to 311 MB by platform; 631 MB installed on macOS |
+| Memory, idle | 420 to 620 MB by platform |
 | Network without being asked | Two GitHub requests for updates, each with an off switch |
 | AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a model server of your own |
 | A folder you cloned | None of its code runs until you trust it |

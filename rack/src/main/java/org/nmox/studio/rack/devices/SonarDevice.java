@@ -13,7 +13,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
-import org.nmox.studio.rack.docker.DockerClient;
+import org.nmox.studio.core.docker.DockerClient;
 import org.nmox.studio.rack.model.RackDevice;
 import org.nmox.studio.rack.model.SignalType;
 import org.nmox.studio.rack.engine.PortScanner;

@@ -69,7 +69,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add funnel.jsonl
           git commit -q -m "funnel: $(date -u +%Y-%m-%d)"
-          git push origin HEAD:refs/heads/metrics
+          # Installed boot keeps its footprint line on this branch too: when
+          # it came first, this commit goes on top of its own and tries again
+          git push origin HEAD:refs/heads/metrics || {
+            git fetch --depth=1 origin metrics
+            git rebase --onto FETCH_HEAD HEAD~1
+            git push origin HEAD:refs/heads/metrics
+          }
 
       - name: What the lines say
         if: always()

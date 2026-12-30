@@ -450,10 +450,10 @@ class DeviceBehaviorTest {
     @Test
     @DisplayName("HARBOR totals reclaimable disk across df rows into a human figure")
     void dockerReclaimable() {
-        List<org.nmox.studio.rack.docker.DockerClient.DfRow> rows = List.of(
-                new org.nmox.studio.rack.docker.DockerClient.DfRow(
+        List<org.nmox.studio.core.docker.DockerClient.DfRow> rows = List.of(
+                new org.nmox.studio.core.docker.DockerClient.DfRow(
                         "Images", "12", "4", "6.5GB", "2.5GB (40%)"),
-                new org.nmox.studio.rack.docker.DockerClient.DfRow(
+                new org.nmox.studio.core.docker.DockerClient.DfRow(
                         "Build Cache", "88", "0", "2.1GB", "512MB"));
         String total = DockerDevice.totalReclaimable(rows);
         assertThat(total).isNotBlank();

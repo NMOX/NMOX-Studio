@@ -12,8 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * plaintext preferences. The v1.56 review found this Options panel — the
  * primary token-entry UI — writing them to {@code NbPreferences} node
  * {@code nmox/cloud}, the one keyring bypass the v1.36 sweep missed. This
- * source-gate pins the fix: the panel writes tokens through the platform
- * {@link org.netbeans.api.keyring.Keyring} under the same
+ * source-gate pins the fix: the panel writes tokens through the keychain's one door
+ * ({@link org.nmox.studio.core.secrets.SecretStore}) under the same
  * {@code "nmox.cloud." + key} scheme the infra designer reads, and never
  * puts a token value into preferences. (Behavioral assertion would race
  * the off-EDT keychain write and degrade to the in-memory fallback in a
@@ -30,8 +30,8 @@ class CloudTokenStorageTest {
 
         // the keyring write, under the scheme CloudTokens reads back
         assertThat(src)
-                .as("tokens must be saved through the platform Keyring")
-                .contains("Keyring.save(\"nmox.cloud.\" + key");
+                .as("tokens must be saved in the keychain")
+                .contains("saveToKeychain(\"nmox.cloud.\" + key");
 
         // and NO token value may be written to the plaintext prefs node —
         // the exact leak the review found

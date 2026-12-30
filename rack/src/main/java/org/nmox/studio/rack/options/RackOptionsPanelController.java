@@ -168,6 +168,13 @@ public class RackOptionsPanelController extends OptionsPanelController {
         }
     }
 
+    /** Nothing is held in memory here: a token the keychain does not take is not kept, and the log says so. */
+    private static final org.nmox.studio.core.secrets.SecretStore TOKENS = new org.nmox.studio.core.secrets.SecretStore(
+            () -> true,
+            t -> java.util.logging.Logger.getLogger(RackOptionsPanelController.class.getName()).log(
+                    java.util.logging.Level.WARNING, "cloud token not saved: keychain unavailable", t),
+            null);
+
     /** Off-EDT lane for the blocking keychain writes. */
     private static final org.openide.util.RequestProcessor TOKEN_RP =
             new org.openide.util.RequestProcessor("nmox-cloud-token-save", 1);
@@ -184,16 +191,11 @@ public class RackOptionsPanelController extends OptionsPanelController {
         try {
             String value = new String(password).trim();
             if (!value.isEmpty()) {
-                org.netbeans.api.keyring.Keyring.save("nmox.cloud." + key,
-                        value.toCharArray(),
+                TOKENS.saveToKeychain("nmox.cloud." + key, value.toCharArray(),
                         "NMOX Studio cloud API token (" + key + ")");
+                // the Infra Designer and the Ops Hub remember what they read
+                org.nmox.studio.core.secrets.SecretStore.writtenElsewhere("nmox.cloud." + key);
             }
-        } catch (Throwable keyringUnavailable) {
-            // a missing/broken keyring backend must not lose the setting
-            // silently to plaintext — surface it, like CloudTokens does
-            java.util.logging.Logger.getLogger(getClass().getName()).log(
-                    java.util.logging.Level.WARNING,
-                    "cloud token not saved: keychain unavailable", keyringUnavailable);
         } finally {
             java.util.Arrays.fill(password, '\0');
         }

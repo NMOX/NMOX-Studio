@@ -63,7 +63,7 @@ class OrgJsonVersionGateTest {
         Matcher m = Pattern.compile("<orgjson\\.version>([^<]+)</orgjson\\.version>").matcher(root);
         assertThat(m.find()).as("root pom must declare <orgjson.version>").isTrue();
         assertThat(m.group(1).trim())
-                .as("orgjson.version is the single concrete version all eight copies resolve to")
+                .as("orgjson.version is the single concrete version all nine copies resolve to")
                 .matches("\\d{8}(\\.\\d+)?");
     }
 }

@@ -93,13 +93,13 @@ must be sliced. "Shift" is the house's eight-hour unit of one release.
 | B7 | Live lane: real counterparts on the Linux runner | M | | done |
 | C1 | The ship scripts survive a missing runner and another machine | S | | done |
 | C2 | The slow macOS gates and the named flaky tests | M | | done |
-| C3 | One home for footprint numbers | S | | todo |
-| C4 | Dependency age is a table, and three refreshes are scheduled | M | | todo |
+| C3 | One home for footprint numbers | S | | done |
+| C4 | Dependency age is a table, and three refreshes are scheduled | M | | done |
 | D1 | Structure ratchets | M | | done |
-| D2 | One secret store | M | D1 | todo |
+| D2 | One secret store | M | D1 | done |
 | D3 | Workspace files: a contract kit and a corpus | M | | done |
 | D4 | API Studio's window, split | L | D1 | todo |
-| D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | todo |
+| D5 | DB Studio leaves `rack`; the trust rule's move, designed | M | B5, B6 | done |
 | D6 | Contract Studio's and DB Studio's windows | L each | D4 | todo |
 
 **Order.** A first, alone, as one docs release. Then B1 is the long pole;
@@ -722,35 +722,134 @@ systems after each release and append the row to a file on the existing
 `metrics` branch. The docs quote that file's latest row and say which
 system. No gate yet: a trend first, a ceiling when there are ten rows.
 
-**Proof.** The two documents agree and cite the same row.
+**As built.** `scripts/measure-footprint.sh` measures,
+`scripts/footprint.sh` keeps and prints. The window's time is given twice:
+from the start of the launcher, which is what a person waits, and by the
+platform's own clock, which starts later. The old 1.4 to 2.7 seconds were
+the second kind, the old 6 the first. A run on an `installed/**` branch
+measures and keeps nothing.
+
+**Proof.** The two documents agree and cite the same row
+(`FootprintGateTest`).
 
 ### C4. Dependency age is a table, and three refreshes are scheduled
 
-**Why.** Dependabot covers Maven and actions. It is told to ignore the
-NetBeans platform (RELEASE310, pinned 2026-08-23), JavaFX (26.0.2) and
-slf4j, each for a stated reason. Outside its sight: js-debug 1.140.1, the
-bundled TypeScript 7.1.2, the JavaFX jmods, the core TextMate grammars
-(from VS Code 1.95.0), eight classic JavaScript libraries, the Azure
-signing client, and since 3.24.2 `rcedit` (by sha256) and Inno Setup (by
-version). The record's lesson from 3.13: the age is in what no bot
-reads.
+**Why.** Dependabot covers the poms the root pom leads to, and the
+actions. It is told to ignore the NetBeans platform (RELEASE310, pinned
+2026-08-23), JavaFX (26.0.2) and slf4j, each for a stated reason. Outside
+its sight: js-debug 1.140.1, the bundled TypeScript 7.1.2, the JavaFX
+jmods, `rcedit` (by sha256), Inno Setup (by version), the Azure signing
+client, the CycloneDX plugin the release names on a command line, the live
+lane's images, the example device's own pom, eight classic JavaScript
+libraries, and the grammars: 35 from VS Code 1.95.0 and 55 from other
+projects. The record's lesson from 3.13: the age is in what no bot reads.
 
-**Design.** A generated `docs/engineering/dependencies.md`: every pinned
-thing, its version, where the pin lives, the gate that holds it, when it
-last moved. A test builds it from the poms and the NOTICE files and fails
-on drift. Then three refresh units, each its own package when scheduled,
-each with a dossier in the style of `release310-dossier.md`:
-1. The platform: is there a release after RELEASE310, and what does it
-   change under the ten classes that reach into platform or JDK internals
-   by reflection (listed in `structure.md` section 3)?
-2. The grammars from a current VS Code tag, through the three grammar
-   gates and the engine differences in the memory file
-   `grammar-engine-3.5.4.md`.
-3. js-debug, with Node 20 and 21 measured this time (ledger 26's
-   remainder).
+**Design.** [dependencies.md](./dependencies.md), generated: every pinned
+thing, its version, where the pin lives, the gate that holds it, whether a
+bot reads it, when it last moved. `DependencyTableGateTest` builds it from
+the poms, the workflows, the scripts, the live lane's images and the NOTICE
+files, and fails on drift. Then three refresh units, C4a to C4c, each its
+own package when scheduled, each with a dossier in the style of
+`release310-dossier.md`.
 
-Also small: the JUnit version is repeated as a literal in three poms; the
-root pom's comment says eight copies of org.json and there are nine.
+**What is behind, read on 2026-12-29.** From public pages; nothing was
+downloaded. A row that is not here was not looked up.
+
+| Pinned | Newest | Read at |
+|---|---|---|
+| NetBeans platform RELEASE310 | RELEASE320, 2026-11-16 | [Maven Central](https://repo1.maven.org/maven2/org/netbeans/cluster/platform/maven-metadata.xml), [download page](https://netbeans.apache.org/front/main/download/index.html) |
+| Grammars of VS Code 1.95.0 | 1.151.1 | [releases](https://github.com/microsoft/vscode/releases/latest) |
+| js-debug 1.140.1 | 1.151.0 | [releases](https://github.com/microsoft/vscode-js-debug/releases) |
+| JavaFX 26.0.2 (the newest 26) | 27.0.1.1, November 2026 | [Gluon](https://gluonhq.com/products/javafx/) |
+| Inno Setup 6.7.1 | 6.7.4 in its line, 7.1.1 newest | [releases](https://github.com/jrsoftware/issrc/releases) |
+| CycloneDX plugin 2.9.1 | 2.9.3 | [Maven Central](https://repo1.maven.org/maven2/org/cyclonedx/cyclonedx-maven-plugin/maven-metadata.xml) |
+| Azure signing client 1.0.60 | 1.0.95 shown, and marked as unlisted by its owner: find out what replaces it | [NuGet](https://www.nuget.org/packages/Microsoft.Trusted.Signing.Client) |
+| jQuery 3.7.1 | 4.1.0, a new major | [npm](https://registry.npmjs.org/jquery/latest) |
+| Alpine.js 3.17.5 | 3.17.6 | [npm](https://registry.npmjs.org/alpinejs/latest) |
+| Underscore 1.13.8 | 1.13.9 | [npm](https://registry.npmjs.org/underscore/latest) |
+
+At their newest that day: TypeScript 7.1.2, rcedit 2.0.0, htmx 2.0.11,
+Knockout 3.5.3, Backbone 1.6.1.
+
+#### C4a. The platform after RELEASE310
+
+**Why.** RELEASE320 is out and the product is one release behind. Nothing
+is known to be broken by staying.
+
+**Check first.**
+1. The fifteen classes that reach into platform or JDK internals by
+   reflection. Each asks for a name that no compiler checks, and most go
+   quiet when it is gone. Into the platform: `TerminalPhosphor` (core);
+   `OutputFont`, `ServerHello`, `ServerRestart`, `SilentServerErrors`,
+   `ProductHomes` (editor); `TerminalDoor` (infra); `GitStatusLine` (rack);
+   `PopupCensus`, `CloneRepository`, `KeymapProfiles` (ui). Into the JDK and
+   JavaFX: `WindowTabsAccessibility`, `ComplexTextShaping`,
+   `WebKitTextPath`, `ShapingAttach` (ui). Look each name up in the new jars
+   before the version is changed.
+2. The [release notes](https://github.com/apache/netbeans/releases/tag/32).
+   They name changes in the language client's edits and completion filter
+   (#9633, #9643), which `ServerHello` and the rename path stand on; a
+   renamed key for the output window's background (#9520); and JGit 7.7.1
+   with NetBinox removed and JNA made an OSGi bundle (#9483, #9576). The
+   last is where the slf4j pin lives: read its comment in
+   `.github/dependabot.yml`, then boot.
+3. The four assumptions that the same file lists for the platform, with
+   ledger items 81, 83 and 84.
+4. The Java floor. NetBeans 32
+   [runs on 21, 25 and 27](https://netbeans.apache.org/front/main/download/nb32/index.html),
+   so the bytecode target can stay.
+
+**Proof.** A dossier with one line per class and assumption, each looked up
+in the new jars. The assembled app boots, every journey passes, and
+`scripts/update-gauntlet.sh` takes an older release to it. The example
+device's pom moves in the same change.
+
+#### C4b. The grammars from a current VS Code tag
+
+**Why.** 35 grammars are from tag 1.95.0 and the editor is at 1.151.1. New
+syntax in those languages is coloured wrong or not at all.
+
+**Check first.**
+1. `NOTICE-grammars.md`, whole. It says what was changed in the vendored
+   files because TM4E is not VS Code's engine: rules hoisted, dangling
+   includes stubbed, dependencies named, look-behinds rewritten. A fresh
+   copy undoes all of it. Run the four scripts again on the new files, each
+   as the NOTICE describes: `hoist-grammar-repositories.py`,
+   `stub-dangling-grammar-includes.py`, `name-grammar-dependencies.py`,
+   `rewrite-grammar-lookbehinds.py`.
+2. The `cgmanifest.json` beside each grammar at the new tag: origin and
+   licence can have changed. Grammars have moved between repositories.
+3. A commit for each of the 18 grammars from other projects whose NOTICE row
+   records no version. Their age cannot be told until there is one.
+
+**Proof.** `GrammarRegexesCompileGateTest`, `DanglingIncludesGateTest`,
+`RuleLocalRepositoriesGateTest`, `GrammarDependenciesLoadGateTest` and
+`ShippedSamplesTokenizeGateTest`. Then one real file per language, before
+and after, looked at: a gate shows that a grammar loads and not that its
+colours are right.
+
+#### C4c. js-debug, with Node 20 and 21 measured
+
+**Why.** The pin is 1.140.1 and 1.151.0 is out. The last bump left
+work (ledger 26): Node 20 and 21 were never measured, and no breakpoint was
+walked. `JsDebugServer.MIN_NODE_MAJOR` is 20 because the bundle needs a
+regular expression flag that came with Node 20, not because it was run there.
+
+**Check first.**
+1. The adapter as it is, under Node 20 and Node 21, before anything is
+   bumped. If one fails, the floor is wrong today and that is a fix of its
+   own.
+2. The new version under the same two and under 22. Its
+   [package.json](https://raw.githubusercontent.com/microsoft/vscode-js-debug/v1.151.0/package.json)
+   says `node >=10`. The one we ship did not load under 18, so the field
+   proves nothing.
+3. The release notes from 1.140.1 on, for changes to child sessions:
+   `DapProxy` flattens them for the platform's client.
+
+**Proof.** The five steps in `jsdebug/NOTICE`, with
+`RealJsDebugIntegrationTest` and `RealChromeIntegrationTest` run and not
+skipped. A breakpoint hit in the assembled app, in Node and in Chrome. The
+`MIN_NODE_MAJOR` comment names the versions that were measured.
 
 ## D. Structure
 
@@ -814,8 +913,15 @@ orphans and removes one only when a person asks. `KvasirKeys` keeps its
 environment fallback as its own concern. Tests never touch the real
 keychain.
 
-**Proof.** The key-name test fails when one prefix changes. Each
-wrapper's existing tests pass unchanged. SpotBugs clean.
+**As built.** `core.secrets.SecretStore`. The leftover rule stands in its
+class comment. Two things the design did not know. The platform's
+`Keyring.save` only queues: a keychain that refuses is logged by the
+platform and never reported, so a plain save means "handed over". And two
+wrappers gave up an older copy on the strength of such a save; they now
+read the value back first (`saveAndCheck`).
+
+**Proof.** The key-name test (`KeychainNamesTest`) fails when one prefix
+changes. Each wrapper's existing tests pass unchanged. SpotBugs clean.
 
 ### D3. Workspace files: a contract kit and a corpus
 
@@ -904,9 +1010,56 @@ is the class's package. Moving the class moves the node and forgets every
 grant with no error. The node path must first become a literal pinned by
 a test. Build this only when B5 and B6 are done.
 
-**Proof.** `dbstudio` compiles and its 959 tests pass with no `rack` on
-its classpath. This package adds the table of which module may name which
-sibling, as a test, and in it `dbstudio` names only `core`.
+**What moving it takes (written 2026-12-29, not built).** Read from the
+source: `WorkspaceTrust` (1,508 lines) holds four things in one class: the
+store, the rule, the wording and the dialogs.
+
+1. **Pin the node first, in a commit of its own.** Four classes of
+   `rack.service` call `Preferences.userNodeForPackage`: `WorkspaceTrust`
+   and `FoldersAbove` for the grants (children `trusted` and the folders
+   above), `KvasirConsent` and `AskKvasirModel` for the assistant. All four
+   land on `/org/nmox/studio/rack/service`. Replace each call with
+   `Preferences.userRoot().node("org/nmox/studio/rack/service")` through one
+   constant, and pin the literal in a test that writes with the old call and
+   reads with the new one. The path keeps the word `rack` for good: it is a
+   name on people's machines, like a keychain name.
+2. **Split before moving.** The rule and the store (`isTrusted`, `trust`,
+   `withdraw`, `start`, `startHere`, `mayStart`, `trustedRoot`,
+   `neverOffered`, the caches) become `core.trust.TrustRule`. They need
+   `OwnFolders`, `FoldersAbove` and `GitWhere` (1,001 lines), which name
+   nothing of the rack but `GitProgram` and `WorkspaceTrust` itself
+   (`neverOffered`, `keyFor`, `flush`, `Above`, `DEFAULT_WORKSPACE`), so
+   these go along. The words, the
+   three dialogs, `folderFor`'s question and the notices stay in `rack` as
+   `WorkspaceTrust`, which keeps its public methods and hands them on:
+   46 classes in four modules call it. Ten of them also name its nested
+   types (`Start`, `Above`, `StartAnswer`, `Git`), which the rule returns:
+   `ServerTrust`, `PrettierFormatter`, `SassCompiler` and seven in `rack`.
+   Those ten change with the types; the others do not.
+3. **One seam back.** The rule asks for the open folder (`ProjectAim`,
+   already in `core.spi`) and tells grant listeners. The question itself
+   goes through a `TrustQuestion` interface in `core.spi` that `rack`
+   implements. With no `rack` there is nobody to ask, and the answer is no:
+   a null today means "nobody asked" to some callers of `TrustGate.find()`,
+   and each of them must be read when this is built.
+4. **Then `TrustGate` goes.** `core` and `web3` call the rule itself, so
+   there is no lookup left that can be null.
+
+**Traps.** The ledgers name classes by package (`SpawnSiteTrustLedgerTest`,
+`Starts`, `SpawnSiteTrustLedgerTest.NOT_ENDED_WITH_TRUST`). The translated
+texts are the bundles of `rack.service` in fourteen languages and must not
+move. `GitWhere` starts git, so its row moves into `core` as
+`DockerClient`'s did. The tests' own scratch node (`trusted-test`) must
+move with the store, or the tests write the person's real one.
+
+**Proof, when it is built.** A grant made by the release before it is
+still a grant; a build without `rack` starts nothing in an untrusted
+folder; the two trust ledgers are green with only package names changed.
+
+**Proof of part one.** `dbstudio` compiles and its tests pass with no
+`rack` on its classpath. This package adds the table of which module may name which
+sibling, as a test (`ModuleTableGateTest`), and in it `dbstudio` names only
+`core`.
 
 ### D6. Contract Studio's and DB Studio's windows
 
