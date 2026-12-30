@@ -726,31 +726,122 @@ system. No gate yet: a trend first, a ceiling when there are ten rows.
 
 ### C4. Dependency age is a table, and three refreshes are scheduled
 
-**Why.** Dependabot covers Maven and actions. It is told to ignore the
-NetBeans platform (RELEASE310, pinned 2026-08-23), JavaFX (26.0.2) and
-slf4j, each for a stated reason. Outside its sight: js-debug 1.140.1, the
-bundled TypeScript 7.1.2, the JavaFX jmods, the core TextMate grammars
-(from VS Code 1.95.0), eight classic JavaScript libraries, the Azure
-signing client, and since 3.24.2 `rcedit` (by sha256) and Inno Setup (by
-version). The record's lesson from 3.13: the age is in what no bot
-reads.
+**Why.** Dependabot covers the poms the root pom leads to, and the
+actions. It is told to ignore the NetBeans platform (RELEASE310, pinned
+2026-08-23), JavaFX (26.0.2) and slf4j, each for a stated reason. Outside
+its sight: js-debug 1.140.1, the bundled TypeScript 7.1.2, the JavaFX
+jmods, `rcedit` (by sha256), Inno Setup (by version), the Azure signing
+client, the CycloneDX plugin the release names on a command line, the live
+lane's images, the example device's own pom, eight classic JavaScript
+libraries, and the grammars: 35 from VS Code 1.95.0 and 55 from other
+projects. The record's lesson from 3.13: the age is in what no bot reads.
 
-**Design.** A generated `docs/engineering/dependencies.md`: every pinned
-thing, its version, where the pin lives, the gate that holds it, when it
-last moved. A test builds it from the poms and the NOTICE files and fails
-on drift. Then three refresh units, each its own package when scheduled,
-each with a dossier in the style of `release310-dossier.md`:
-1. The platform: is there a release after RELEASE310, and what does it
-   change under the ten classes that reach into platform or JDK internals
-   by reflection (listed in `structure.md` section 3)?
-2. The grammars from a current VS Code tag, through the three grammar
-   gates and the engine differences in the memory file
-   `grammar-engine-3.5.4.md`.
-3. js-debug, with Node 20 and 21 measured this time (ledger 26's
-   remainder).
+**Design.** [dependencies.md](./dependencies.md), generated: every pinned
+thing, its version, where the pin lives, the gate that holds it, whether a
+bot reads it, when it last moved. `DependencyTableGateTest` builds it from
+the poms, the workflows, the scripts, the live lane's images and the NOTICE
+files, and fails on drift. Then three refresh units, C4a to C4c, each its
+own package when scheduled, each with a dossier in the style of
+`release310-dossier.md`.
 
-Also small: the JUnit version is repeated as a literal in three poms; the
-root pom's comment says eight copies of org.json and there are nine.
+**What is behind, read on 2026-12-29.** From public pages; nothing was
+downloaded. A row that is not here was not looked up.
+
+| Pinned | Newest | Read at |
+|---|---|---|
+| NetBeans platform RELEASE310 | RELEASE320, 2026-11-16 | [Maven Central](https://repo1.maven.org/maven2/org/netbeans/cluster/platform/maven-metadata.xml), [download page](https://netbeans.apache.org/front/main/download/index.html) |
+| Grammars of VS Code 1.95.0 | 1.151.1 | [releases](https://github.com/microsoft/vscode/releases/latest) |
+| js-debug 1.140.1 | 1.151.0 | [releases](https://github.com/microsoft/vscode-js-debug/releases) |
+| JavaFX 26.0.2 (the newest 26) | 27.0.1.1, November 2026 | [Gluon](https://gluonhq.com/products/javafx/) |
+| Inno Setup 6.7.1 | 6.7.4 in its line, 7.1.1 newest | [releases](https://github.com/jrsoftware/issrc/releases) |
+| CycloneDX plugin 2.9.1 | 2.9.3 | [Maven Central](https://repo1.maven.org/maven2/org/cyclonedx/cyclonedx-maven-plugin/maven-metadata.xml) |
+| Azure signing client 1.0.60 | 1.0.95 shown, and marked as unlisted by its owner: find out what replaces it | [NuGet](https://www.nuget.org/packages/Microsoft.Trusted.Signing.Client) |
+| jQuery 3.7.1 | 4.1.0, a new major | [npm](https://registry.npmjs.org/jquery/latest) |
+| Alpine.js 3.17.5 | 3.17.6 | [npm](https://registry.npmjs.org/alpinejs/latest) |
+| Underscore 1.13.8 | 1.13.9 | [npm](https://registry.npmjs.org/underscore/latest) |
+
+At their newest that day: TypeScript 7.1.2, rcedit 2.0.0, htmx 2.0.11,
+Knockout 3.5.3, Backbone 1.6.1.
+
+#### C4a. The platform after RELEASE310
+
+**Why.** RELEASE320 is out and the product is one release behind. Nothing
+is known to be broken by staying.
+
+**Check first.**
+1. The fifteen classes that reach into platform or JDK internals by
+   reflection. Each asks for a name that no compiler checks, and most go
+   quiet when it is gone. Into the platform: `TerminalPhosphor` (core);
+   `OutputFont`, `ServerHello`, `ServerRestart`, `SilentServerErrors`,
+   `ProductHomes` (editor); `TerminalDoor` (infra); `GitStatusLine` (rack);
+   `PopupCensus`, `CloneRepository`, `KeymapProfiles` (ui). Into the JDK and
+   JavaFX: `WindowTabsAccessibility`, `ComplexTextShaping`,
+   `WebKitTextPath`, `ShapingAttach` (ui). Look each name up in the new jars
+   before the version is changed.
+2. The [release notes](https://github.com/apache/netbeans/releases/tag/32).
+   They name changes in the language client's edits and completion filter
+   (#9633, #9643), which `ServerHello` and the rename path stand on; a
+   renamed key for the output window's background (#9520); and JGit 7.7.1
+   with NetBinox removed and JNA made an OSGi bundle (#9483, #9576). The
+   last is where the slf4j pin lives: read its comment in
+   `.github/dependabot.yml`, then boot.
+3. The four assumptions that the same file lists for the platform, with
+   ledger items 81, 83 and 84.
+4. The Java floor. NetBeans 32
+   [runs on 21, 25 and 27](https://netbeans.apache.org/front/main/download/nb32/index.html),
+   so the bytecode target can stay.
+
+**Proof.** A dossier with one line per class and assumption, each looked up
+in the new jars. The assembled app boots, every journey passes, and
+`scripts/update-gauntlet.sh` takes an older release to it. The example
+device's pom moves in the same change.
+
+#### C4b. The grammars from a current VS Code tag
+
+**Why.** 35 grammars are from tag 1.95.0 and the editor is at 1.151.1. New
+syntax in those languages is coloured wrong or not at all.
+
+**Check first.**
+1. `NOTICE-grammars.md`, whole. It says what was changed in the vendored
+   files because TM4E is not VS Code's engine: rules hoisted, dangling
+   includes stubbed, dependencies named, look-behinds rewritten. A fresh
+   copy undoes all of it. Run the four scripts again on the new files, each
+   as the NOTICE describes: `hoist-grammar-repositories.py`,
+   `stub-dangling-grammar-includes.py`, `name-grammar-dependencies.py`,
+   `rewrite-grammar-lookbehinds.py`.
+2. The `cgmanifest.json` beside each grammar at the new tag: origin and
+   licence can have changed. Grammars have moved between repositories.
+3. A commit for each of the 18 grammars from other projects whose NOTICE row
+   records no version. Their age cannot be told until there is one.
+
+**Proof.** `GrammarRegexesCompileGateTest`, `DanglingIncludesGateTest`,
+`RuleLocalRepositoriesGateTest`, `GrammarDependenciesLoadGateTest` and
+`ShippedSamplesTokenizeGateTest`. Then one real file per language, before
+and after, looked at: a gate shows that a grammar loads and not that its
+colours are right.
+
+#### C4c. js-debug, with Node 20 and 21 measured
+
+**Why.** The pin is 1.140.1 and 1.151.0 is out. The last bump left
+work (ledger 26): Node 20 and 21 were never measured, and no breakpoint was
+walked. `JsDebugServer.MIN_NODE_MAJOR` is 20 because the bundle needs a
+regular expression flag that came with Node 20, not because it was run there.
+
+**Check first.**
+1. The adapter as it is, under Node 20 and Node 21, before anything is
+   bumped. If one fails, the floor is wrong today and that is a fix of its
+   own.
+2. The new version under the same two and under 22. Its
+   [package.json](https://raw.githubusercontent.com/microsoft/vscode-js-debug/v1.151.0/package.json)
+   says `node >=10`. The one we ship did not load under 18, so the field
+   proves nothing.
+3. The release notes from 1.140.1 on, for changes to child sessions:
+   `DapProxy` flattens them for the platform's client.
+
+**Proof.** The five steps in `jsdebug/NOTICE`, with
+`RealJsDebugIntegrationTest` and `RealChromeIntegrationTest` run and not
+skipped. A breakpoint hit in the assembled app, in Node and in Chrome. The
+`MIN_NODE_MAJOR` comment names the versions that were measured.
 
 ## D. Structure
 
