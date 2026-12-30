@@ -208,6 +208,7 @@ final class SecretWindowFixture implements AutoCloseable {
         for (ApiClientTopComponent window : windows) {
             try {
                 onEdt(window, () -> { });
+                awaitReaders(); // an export writes a file, a load reads one
                 settle(window);
             } catch (Exception e) {
                 throw new IllegalStateException("what the window started did not end", e);

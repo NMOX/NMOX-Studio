@@ -61,6 +61,9 @@ final class DbWindowFixture implements AutoCloseable {
     /** Every connection the window was seen to hold, also those that have left it. */
     private final java.util.Set<DbBackend> held = java.util.Collections.synchronizedSet(
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+    /** Every connection's lane the window was seen to have, for the same reason. */
+    private final java.util.Set<org.openide.util.RequestProcessor> lanesSeen = java.util.Collections.synchronizedSet(
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
     private final List<Object> services = new ArrayList<>();
     private final String home = System.getProperty("user.home");
 
@@ -143,7 +146,7 @@ final class DbWindowFixture implements AutoCloseable {
         List<Throwable> thrown = new ArrayList<>();
         Lookup lookup = new ProxyLookup(Lookups.fixed(services.toArray()), Lookup.getDefault());
         SwingUtilities.invokeAndWait(() -> Lookups.executeWith(lookup, () -> {
-            held.addAll(window.backends.values());
+            note();
             try {
                 answer.add(gesture.call());
             } catch (Throwable t) {
@@ -185,7 +188,7 @@ final class DbWindowFixture implements AutoCloseable {
         Method apply = DbStudioTopComponent.class.getDeclaredMethod("applyReloadedWorkspace", File.class,
                 DbWorkspaceIO.LoadOutcome.class, org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.class, List.class);
         apply.setAccessible(true);
-        held.addAll(window.backends.values()); // they leave here
+        note(); // they leave here
         System.setProperty("user.home", dir.getPath()); // the aim, where there is no rack
         org.nmox.studio.dbstudio.io.ExternalEdits.Stamp seen = org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(
                 new File(dir, DbWorkspaceIO.FILENAME));
@@ -215,13 +218,26 @@ final class DbWindowFixture implements AutoCloseable {
         });
     }
 
-    /** What was queued off the event thread by now has had its turn. */
-    private void throughTheLanes() throws Exception {
-        java.util.Map<String, org.openide.util.RequestProcessor> lanes = field("lanes");
-        for (org.openide.util.RequestProcessor lane : lanes.values()) {
-            lane.post(() -> { }).waitFinished();
+    private void note() {
+        held.addAll(window.backends.values());
+        try {
+            java.util.Map<String, org.openide.util.RequestProcessor> lanes = field("lanes");
+            lanesSeen.addAll(lanes.values());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
-        DbStudioTopComponent.RP.post(() -> { }).waitFinished();
+    }
+
+    /**
+     * What was queued off the event thread by now has had its turn. A
+     * connection's lane does one thing at a time, so an empty task behind it
+     * is enough; the window's own does three and has to be filled.
+     */
+    private void throughTheLanes() throws Exception {
+        for (org.openide.util.RequestProcessor lane : List.copyOf(lanesSeen)) {
+            assertThat(lane.post(() -> { }).waitFinished(20_000)).as("a connection's lane is free").isTrue();
+        }
+        laneIdle();
     }
 
     void until(String what, Callable<Boolean> holds) throws Exception {
@@ -310,6 +326,12 @@ final class DbWindowFixture implements AutoCloseable {
 
     @Override
     public void close() throws Exception {
+        // a connection still being opened is open and handed over, and what
+        // any of this gave the event thread to do is done
+        for (int round = 0; round < 2; round++) {
+            onEdt(() -> null);
+            throughTheLanes();
+        }
         onEdt(() -> null); // the last report has had its turn, and what is held now is noted
         // One that left the window is closed on a thread of the window's own.
         // A second close waits for that one, and Windows deletes no open file.
