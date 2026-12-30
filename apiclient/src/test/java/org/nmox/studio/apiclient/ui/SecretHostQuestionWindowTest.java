@@ -1274,4 +1274,27 @@ class SecretHostQuestionWindowTest {
         assertThat(fx.previewed.get(0)).doesNotContainIgnoringCase("typed-token-123456")
                 .contains("[this request's token or password]");
     }
+
+    @Test
+    @DisplayName("Cancel while the question is open is a no, whatever is pressed in it afterwards: nothing is sent and nothing is remembered")
+    void aCancelledQuestionIsANo() throws Exception {
+        ApiClientTopComponent window = window("/pets");
+        window.hostQuestion = ask -> {
+            fx.asked.add(ask);
+            try {
+                var task = (org.openide.util.RequestProcessor.Task) field(window, "inFlight");
+                task.cancel();
+                assertThat(task.waitFinished(10_000)).as("the worker heard the cancel").isTrue();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return SecretHosts.Answer.SEND;
+        };
+
+        fx.send(window);
+
+        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.seen).isEmpty();
+        assertThat(hosts()).as("a yes nobody was waiting for").isEmpty();
+    }
 }

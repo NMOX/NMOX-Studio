@@ -521,4 +521,63 @@ class CollectionRunWindowTest {
             assertThat(SecretWindowFixture.field(window, "run")).isNull();
         }
     }
+
+    @Test
+    @DisplayName("the late answer of a run that was dropped does not move the run started after it")
+    void aDroppedRunsAnswerIsNotTheNextRuns() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port,
+                    request("one", "{{base}}/one"), request("two", "{{base}}/two")));
+            var real = window.sender;
+            Held first = new Held(window);
+            start(window);
+            first.awaitOut();
+            var dropped = (org.openide.util.RequestProcessor.Task) SecretWindowFixture.field(window, "inFlight");
+            SwingUtilities.invokeAndWait(window::clearResponse);
+            window.sender = real;
+            Held second = new Held(window);
+            start(window);
+            second.awaitOut();
+            Object running = SecretWindowFixture.field(window, "run");
+
+            first.goOn.countDown();
+            assertThat(dropped.waitFinished(20_000)).isTrue();
+            f.settle(window);
+
+            assertThat(f.seen).as("the second run is still at its first request").hasSize(1);
+            assertThat(SecretWindowFixture.field(window, "run")).isSameAs(running);
+            assertThat(SecretWindowFixture.strip(window)).as("and says so").isEqualTo("Sending 1 of 2: one");
+            second.goOn.countDown();
+            f.await("the run ends", () -> SecretWindowFixture.field(window, "run") == null);
+            f.settle(window);
+            assertThat(f.seen).extracting(s -> s.split(" ")[0]).containsExactly("/one", "/one", "/two");
+        }
+    }
+
+    @Test
+    @DisplayName("a run's answer that comes after the window has gone to another project is not in that project's history")
+    void aRunsAnswerForAProjectThatWasLeft(@TempDir File another) throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            WorkspaceIO.save(another, workspace(f.port, request("theirs", "{{base}}/theirs")));
+            ApiClientTopComponent window = open(f, workspace(f.port, request("one", "{{base}}/one")));
+            Held held = new Held(window);
+            start(window);
+            held.awaitOut();
+            var task = (org.openide.util.RequestProcessor.Task) SecretWindowFixture.field(window, "inFlight");
+            String home = System.getProperty("user.home");
+            System.setProperty("user.home", another.getAbsolutePath());
+            try {
+                press(window, "onProjectReaimed");
+                f.await("the other project is loaded", () -> SecretWindowFixture.workspace(window)
+                        .collections.get(0).requests.get(0).name.equals("theirs"));
+                held.goOn.countDown();
+                assertThat(task.waitFinished(20_000)).isTrue();
+                f.settle(window);
+            } finally {
+                System.setProperty("user.home", home);
+            }
+            assertThat(f.seen).as("it did go out").hasSize(1);
+            assertThat(SecretWindowFixture.workspace(window).history).isEmpty();
+        }
+    }
 }

@@ -417,6 +417,31 @@ final class SecretWindowFixture implements AutoCloseable {
     }
 
     /**
+     * Returns when every read the window has begun has ended: its two
+     * readers are met at once. May be called on the event thread, where what
+     * a read hands back then still waits its turn.
+     */
+    static void awaitReaders() {
+        int readers = 2;
+        java.util.concurrent.CountDownLatch met = new java.util.concurrent.CountDownLatch(readers);
+        try {
+            for (int i = 0; i < readers; i++) {
+                ((RequestProcessor) field(null, "RP")).post(() -> {
+                    met.countDown();
+                    try {
+                        met.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
+            assertThat(met.await(10, TimeUnit.SECONDS)).as("every reader is free").isTrue();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
      * Waits, briefly, for something a background task of the window's own
      * pool does (a duplicate's token copy, the line under the Auth field):
      * that pool has no lane to drain. The condition is the task's RESULT,

@@ -328,4 +328,95 @@ class KeychainGaveNothingWindowTest {
         model.setValueAt("", at, VariablesTableModel.VALUE);
         assertThat(VariableEdits.plan(env, model.rows()).ops()).isEmpty();
     }
+
+    /**
+     * In ONE turn of the event thread: a rename the keychain will not allow,
+     * then something else that changes the workspace. The rename ends in a
+     * reload, so what came second must wait to see which workspace it is for.
+     */
+    private Workspace afterARefusedRename(ApiClientTopComponent window, java.util.function.Consumer<Environment> then)
+            throws Exception {
+        RecordingKeyring.denies = key -> true;
+        Environment env = workspace(window).environments.get(0);
+        List<VariableEdits.Row> rows = VariableEdits.rows(env);
+        rows.stream().filter(r -> r.name.equals("api_key")).forEach(r -> r.name = "renamed_key");
+        fx.onEdt(window, () -> {
+            window.applyVariableEdits(env, VariableEdits.plan(env, rows));
+            then.accept(env);
+        });
+        fx.settle(window);
+        RecordingKeyring.denies = null;
+        Workspace written = WorkspaceIO.load(dir);
+        assertThat(written.environments).extracting(e -> e.id).as("the environment is in the file").contains(onDisk.id);
+        assertThat(written.environments.get(0).secrets).as("under the name its value is stored under")
+                .containsExactly("api_key");
+        assertThat(StoredSecrets.slot(dir, onDisk.id, "api_key").equals("ONLY-COPY-8842")).as("the only copy").isTrue();
+        return written;
+    }
+
+    @Test
+    @DisplayName("an edit made right after one the keychain refused is not written over the workspace that is read again")
+    void anEditBehindARefusedOne() throws Exception {
+        ApiClientTopComponent window = withAKey();
+
+        afterARefusedRename(window, env -> {
+            List<VariableEdits.Row> second = VariableEdits.rows(env);
+            VariableEdits.Row other = new VariableEdits.Row(null, false, "OTHER-VALUE-5519");
+            other.name = "other_key";
+            other.secret = true;
+            second.add(other);
+            window.applyVariableEdits(env, VariableEdits.plan(env, second));
+        });
+
+        assertThat(StoredSecrets.slot(dir, onDisk.id, "other_key")).as("nor is its value kept").isEmpty();
+        assertThat(fx.noticed).as("and it says so").anyMatch(n -> n.contains("Open Variables… again."));
+    }
+
+    @Test
+    @DisplayName("an environment deleted right after an edit the keychain refused keeps its secrets: the workspace is read again first")
+    void aDeleteBehindARefusedEdit() throws Exception {
+        ApiClientTopComponent window = withAKey();
+
+        afterARefusedRename(window, window.envs::removeEnvironment);
+
+        assertThat(StoredSecrets.defined(dir, onDisk.id)).containsExactly("api_key");
+    }
+
+    @Test
+    @DisplayName("an import right after an edit the keychain refused lands in the workspace that is read again, and stays there")
+    void anImportBehindARefusedEdit() throws Exception {
+        ApiClientTopComponent window = withAKey();
+        Request r = new Request();
+        r.name = "imported";
+        r.url = "http://127.0.0.1:1/imported";
+
+        afterARefusedRename(window, env -> window.importExport.applyCollectionImport(
+                "Imported", List.of(r), java.util.Map.of(), List.of(), false));
+
+        assertThat(workspace(window).collections).extracting(c -> c.name).containsExactly("Pets", "Imported");
+    }
+
+    @Test
+    @DisplayName("the line about one request's token does not appear under another picked while it was looked up")
+    void theLineBelongsToItsRequest() throws Exception {
+        bearerWithASavedToken();
+        Workspace w = WorkspaceIO.load(dir);
+        Request open = new Request();
+        open.name = "Open";
+        open.url = "{{base_url}}/open";
+        w.collections.get(0).requests.add(open);
+        WorkspaceIO.save(dir, w);
+        ApiClientTopComponent window = openedWhileDenied();
+
+        fx.onEdt(window, () -> {
+            window.selectRequest("Pets", "List");
+            SecretWindowFixture.awaitReaders();
+            window.selectRequest("Pets", "Open");
+        });
+        SecretWindowFixture.awaitReaders();
+        fx.settle(window);
+
+        assertThat(((Request) field(window, "current")).name).isEqualTo("Open");
+        assertThat(note(window).isVisible()).isFalse();
+    }
 }

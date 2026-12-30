@@ -241,7 +241,7 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The bar over the request. */
     private final RequestBar requestBar = new RequestBar(this);
     /** Offers the address of a server that started here. */
-    private final ServingOffers offers = new ServingOffers(this);
+    final ServingOffers offers = new ServingOffers(this);
     /** The tree of collections. */
     final CollectionsPane collections = new CollectionsPane(this);
     /** The environments and their variables. */

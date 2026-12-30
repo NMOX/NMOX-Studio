@@ -33,7 +33,7 @@ final class HistoryPane {
     // send history (v1.197.0)
     private final javax.swing.DefaultListModel<org.nmox.studio.apiclient.model.SendHistory.Entry>
             historyModel = new javax.swing.DefaultListModel<>();
-    private final javax.swing.JList<org.nmox.studio.apiclient.model.SendHistory.Entry>
+    final javax.swing.JList<org.nmox.studio.apiclient.model.SendHistory.Entry>
             historyList = new javax.swing.JList<>(historyModel);
 
     // ---- left panel: send history (v1.197.0) ----

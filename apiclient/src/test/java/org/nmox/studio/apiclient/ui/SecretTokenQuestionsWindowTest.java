@@ -460,4 +460,37 @@ class SecretTokenQuestionsWindowTest {
         assertThat(fx.asked.get(0).token()).isEqualTo(new SecretHosts.Token(List.of(fx.host()), fx.host(), false));
         assertThat(fx.otherSeen).isEmpty();
     }
+
+    @Test
+    @DisplayName("a token that came in an import belongs to where the import sent it, though {{base_url}} moves before the first Send")
+    void anImportedTokensHomeIsWhereItWasWrittenFor() throws Exception {
+        bearerRequests(fx.host() + "/a");
+        ApiClientTopComponent window = fx.loaded(dir);
+        Request imported = new Request();
+        imported.name = "I1";
+        imported.url = "{{base_url}}/imported";
+        imported.authType = AuthType.BEARER;
+        imported.authToken = "IMPORTED-TOKEN-ONE-1";
+        fx.onEdt(window, () -> {
+            window.importExport.applyCollectionImport("Imported", List.of(imported),
+                    java.util.Map.of("base_url", fx.host()), List.of(), false);
+            workspace0(window).active().variables.put("base_url", fx.otherHost());
+        });
+        fx.answer = false;
+
+        fx.send(window);
+
+        assertThat(fx.asked).hasSize(1);
+        assertThat(fx.asked.get(0).host()).isEqualTo(fx.otherHost());
+        assertThat(fx.asked.get(0).token().home()).isEqualTo(fx.host());
+        assertThat(fx.otherSeen).isEmpty();
+    }
+
+    private static org.nmox.studio.apiclient.model.ApiModel.Workspace workspace0(ApiClientTopComponent window) {
+        try {
+            return SecretWindowFixture.workspace(window);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }
