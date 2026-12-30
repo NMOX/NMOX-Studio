@@ -271,7 +271,7 @@ class BoundedReadLedgerTest {
                     ".nmoxapi.json, beside the project"),
             Map.entry("dbstudio/src/main/java/org/nmox/studio/dbstudio/io/DbWorkspaceIO.java",
                     ".nmoxdb.json, beside the project"),
-            Map.entry("dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java",
+            Map.entry("dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/ConnectionOffers.java",
                     "the .env connection offer, on aim"),
             Map.entry("web3/src/main/java/org/nmox/studio/web3/io/Web3WorkspaceIO.java",
                     ".nmoxweb3.json, beside the project"),

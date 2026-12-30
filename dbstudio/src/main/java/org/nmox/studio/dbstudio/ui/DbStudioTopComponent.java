@@ -12,7 +12,6 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,7 +58,6 @@ import org.nmox.studio.dbstudio.engine.QueryResult;
 import org.nmox.studio.dbstudio.engine.ResultExports;
 import org.nmox.studio.dbstudio.engine.ServicesBackend;
 import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
-import org.nmox.studio.dbstudio.io.EnvConnections;
 import org.nmox.studio.dbstudio.io.WorkspaceEdits;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
@@ -222,12 +220,6 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_manageSavedQueriesTitle=Manage Saved Queries",
     "DbStudioTopComponent_noSavedQueries=No saved queries",
     "DbStudioTopComponent_savedQueriesPrompt=Saved queries…",
-    "DbStudioTopComponent_envConfigFound=Found database config in .env",
-    "DbStudioTopComponent_envOffer=Create a \"{0}\" ({1}) connection? Click to review — nothing is saved until you confirm.",
-    "DbStudioTopComponent_addedFromEnv=Added {0} from .env",
-    "DbStudioTopComponent_dockerContainerRunning=Database container running in Docker",
-    "DbStudioTopComponent_clickToReview= Click to review — nothing is saved until you confirm.",
-    "DbStudioTopComponent_addedFromDocker=Added {0} from Docker",
     "DbStudioTopComponent_reloaded=Reloaded {0}",
     "DbStudioTopComponent_reloadedDetail=The file changed outside DB Studio — connections, history and saved queries follow it.",
     "DbStudioTopComponent_notWrittenReloaded={0} changed on disk, so your last change was not written over it — the file was reloaded as it is now; make the change again",
@@ -332,7 +324,7 @@ public final class DbStudioTopComponent extends TopComponent {
      */
     final List<ConnectionSpec> specs = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Synthesized display specs for the Services branch, ids prefixed {@code nb:} — never persisted. */
-    private final List<ConnectionSpec> serviceSpecs = new ArrayList<>();
+    final List<ConnectionSpec> serviceSpecs = new ArrayList<>();
     /** The live NetBeans explorer connection behind each Services spec id. */
     private final Map<String, DatabaseConnection> serviceConnections = new ConcurrentHashMap<>();
     /** At most one live backend per spec id; entries leave on disconnect/remove/close. */
@@ -341,12 +333,14 @@ public final class DbStudioTopComponent extends TopComponent {
     final Map<String, List<TableInfo>> containerCache = new ConcurrentHashMap<>();
     /** The connects on their way, by spec id. EDT only. */
     private final Map<String, ApplyTicket> connecting = new HashMap<>();
+    /** Connections found in .env and in Docker, offered once. */
+    private final ConnectionOffers offers = new ConnectionOffers(this);
     /** The console's runs and the grids' Applies. */
     private final StatementRuns runs = new StatementRuns(this, backends);
     /** What was run here, and its tab. */
     final RunHistory runHistory = new RunHistory(this);
     /** What was confirmed in a dialog and is not in the file yet. */
-    private final PendingConnections pending = new PendingConnections(this);
+    final PendingConnections pending = new PendingConnections(this);
     private final Set<Object> loadingNodes = ConcurrentHashMap.newKeySet();
 
     final JTree tree = new JTree();
@@ -377,15 +371,6 @@ public final class DbStudioTopComponent extends TopComponent {
     private final JLabel statusLabel = new JLabel(" ");
     /** The project's saved queries — mirrors .nmoxdb.json. */
     private List<DbWorkspaceIO.SavedQuery> savedQueries = new ArrayList<>();
-    /** Projects already offered a .env connection this session — one offer each, ever. */
-    private final Set<String> envOfferedProjects = new HashSet<>();
-    /** Containers already offered a Docker connection this session — one balloon each, ever. */
-    private final Set<String> dockerOfferedContainers = new HashSet<>();
-    /** True while a docker container probe is in flight — probes never overlap. */
-    private boolean dockerProbeInFlight;
-    /** A probe result finished while the tab was hidden; released on next showing. */
-    private final org.nmox.studio.dbstudio.io.DockerDbOffers.Hold dockerHold =
-            new org.nmox.studio.dbstudio.io.DockerDbOffers.Hold();
     /** Discriminates our own .nmoxdb.json writes from foreign edits (git pull, hand edit). */
     private final org.nmox.studio.dbstudio.io.ExternalEdits externalEdits =
             new org.nmox.studio.dbstudio.io.ExternalEdits();
@@ -395,8 +380,6 @@ public final class DbStudioTopComponent extends TopComponent {
     private boolean connectionDialogOpen;
     /** A foreign .nmoxdb.json version seen while busy; re-checked when free. */
     private org.nmox.studio.dbstudio.io.ExternalEdits.Stamp deferredExternalStamp;
-    /** The rack's coalesced manifest batches (.env included); attached while open. */
-    private java.util.function.Consumer<java.util.List<java.nio.file.Path>> manifestListener;
     /** Re-checks EXPLAIN's enablement as the console text changes. */
     private final DocumentListener consoleTextListener = new DocumentListener() {
         @Override
@@ -1263,190 +1246,6 @@ public final class DbStudioTopComponent extends TopComponent {
         }
     }
 
-    // ---- the .env connection offer ----
-
-    /**
-     * When the aimed project carries a {@code .env} with database
-     * config that isn't already a workspace connection, offer — once
-     * per project per session, as a quiet balloon, never a modal — to
-     * prefill the Add Connection dialog from it. The password rides
-     * the dialog's password field only; saving stores it in the OS
-     * keychain, exactly like a typed one.
-     */
-    private void offerEnvConnection() {
-        File dir = projectDir();
-        // once-per-project guard on the EDT (the set is EDT-confined); the
-        // stat + read + parse ride RP — the other half of ledger 54 M5, so
-        // a slow/networked .env never touches the paint thread. Claiming
-        // the guard before the read keeps the offer idempotent even if two
-        // reloads race; a missing .env "wastes" the claim, which is fine —
-        // there is nothing to offer for that project anyway.
-        if (!envOfferedProjects.add(dir.getAbsolutePath())) {
-            return;
-        }
-        RP.post(() -> {
-            File envFile = new File(dir, ".env");
-            if (!envFile.isFile()) {
-                return;
-            }
-            String content;
-            try {
-                // the .env arrived with the clone and nobody asked for this read
-                content = org.nmox.studio.core.util.BoundedReads.read(envFile.toPath());
-            } catch (IOException unreadable) {
-                return; // no signal, no offer
-            }
-            EnvConnections.fromEnv(content).ifPresent(suggestion ->
-                    SwingUtilities.invokeLater(() -> maybeOfferEnv(suggestion)));
-        });
-    }
-
-    /** EDT: shows the .env offer if it isn't already a workspace connection. */
-    private void maybeOfferEnv(EnvConnections.Suggestion suggestion) {
-        if (WorkspaceEdits.alreadyConfigured(suggestion, specs)) {
-            return;
-        }
-        org.openide.awt.NotificationDisplayer.getDefault().notify(
-                Bundle.DbStudioTopComponent_envConfigFound(),
-                javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
-                Bundle.DbStudioTopComponent_envOffer(suggestion.database(), suggestion.engine().displayName()),
-                e -> createFromSuggestion(suggestion),
-                org.openide.awt.NotificationDisplayer.Priority.LOW);
-    }
-
-    private void createFromSuggestion(EnvConnections.Suggestion suggestion) {
-        ConnectionSpec spec = showConnectionDialog(() -> ConnectionDialog.showSuggested(suggestion));
-        if (spec == null) {
-            return;
-        }
-        specs.add(spec);
-        pending.holdUntilSaved(spec);
-        saveWorkspace();
-        rebuildTree();
-        publishSearch();
-        selectConnection(spec.id());
-        status(Bundle.DbStudioTopComponent_addedFromEnv(spec.name()), OK_GREEN);
-    }
-
-    // ---- the Docker connection offer ----
-
-    /**
-     * When Docker runs a database container the workspace isn't wired
-     * to, offer — quiet balloon, at most
-     * {@link org.nmox.studio.dbstudio.io.DockerDbOffers#MAX_OFFERS_PER_REFRESH}
-     * per probe, once per container per session — to prefill the Add
-     * Connection dialog. Every rule (engine inference, port mapping,
-     * already-configured suppression, the cap) lives in the tested
-     * {@code DockerDbOffers} core; this method only probes and shows.
-     * No Docker daemon or CLI → an empty container list → total
-     * silence. Runs when the tab becomes visible (componentShowing —
-     * NOT componentOpened: this default-open tab opens hidden at
-     * startup) and on every workspace reload (project switch), never
-     * overlapping itself. A probe that finishes while the tab is hidden
-     * is held by {@code dockerHold} — never ballooned unseen, guard
-     * unconsumed — and released on the next showing.
-     */
-    private void offerDockerConnections() {
-        if (dockerProbeInFlight) {
-            return;
-        }
-        dockerProbeInFlight = true;
-        org.nmox.studio.core.docker.DockerClient.getDefault().containers().whenComplete((containers, error) -> SwingUtilities.invokeLater(() -> {
-            dockerProbeInFlight = false;
-            if (error != null || containers == null || !isOpened()) {
-                return; // daemon trouble or a since-closed tab — silence
-            }
-            // a hidden tab holds instead of showing: a balloon nobody can
-            // see would expire unseen and burn the once-per-session guard
-            showDockerOffers(dockerHold.onProbe(containers, isShowing()));
-        }));
-    }
-
-    private void showDockerOffers(
-            java.util.List<org.nmox.studio.core.docker.DockerClient.ContainerInfo> containers) {
-        List<ConnectionSpec> existing = new ArrayList<>(specs);
-        existing.addAll(serviceSpecs);
-        for (org.nmox.studio.dbstudio.io.DockerDbOffers.Offer offer
-                : org.nmox.studio.dbstudio.io.DockerDbOffers.plan(
-                        containers, existing, dockerOfferedContainers)) {
-            dockerOfferedContainers.add(offer.containerId());
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.DbStudioTopComponent_dockerContainerRunning(),
-                    javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
-                    org.nmox.studio.dbstudio.io.DockerDbOffers.offerText(offer)
-                    + Bundle.DbStudioTopComponent_clickToReview(),
-                    e -> createFromDockerOffer(offer),
-                    org.openide.awt.NotificationDisplayer.Priority.LOW);
-        }
-    }
-
-    private void createFromDockerOffer(org.nmox.studio.dbstudio.io.DockerDbOffers.Offer offer) {
-        ConnectionSpec spec = showConnectionDialog(() -> ConnectionDialog.showPrefilled(
-                org.nmox.studio.dbstudio.io.DockerDbOffers.suggestion(offer),
-                offer.containerName() + " (docker)"));
-        if (spec == null) {
-            return;
-        }
-        specs.add(spec);
-        pending.holdUntilSaved(spec);
-        saveWorkspace();
-        rebuildTree();
-        publishSearch();
-        selectConnection(spec.id());
-        status(Bundle.DbStudioTopComponent_addedFromDocker(spec.name()), OK_GREEN);
-    }
-
-    // ---- .env changes re-arm the offer ----
-
-    /**
-     * A {@code .env} in the aimed project changed on disk (the rack's
-     * manifest pulse, coalesced): the once-per-session offer guard
-     * resets so the next natural moment re-offers, and — when the tab
-     * is actually in front of the user — the same quiet offer flow
-     * re-runs once right away. Bounded: one coalesced batch is one
-     * listener call is one reset and at most one balloon, and
-     * {@code offerEnvConnection}'s alreadyConfigured check still
-     * suppresses noise.
-     */
-    private void envChangedOnDisk() {
-        envOfferedProjects.remove(projectDir().getAbsolutePath());
-        if (isOpened() && isShowing()) {
-            offerEnvConnection();
-        }
-    }
-
-    private void attachManifestListener() {
-        if (manifestListener != null) {
-            return;
-        }
-        java.util.function.Consumer<java.util.List<java.nio.file.Path>> listener = batch -> {
-            // rack watcher thread: filter here, marshal only real .env hits
-            if (EnvConnections.touchesEnv(batch)) {
-                SwingUtilities.invokeLater(this::envChangedOnDisk);
-            }
-        };
-        // soft dependency by lookup (ledger 30): a null provider means the
-        // rack is absent (plain tests) — no manifest events
-        org.nmox.studio.core.spi.ProjectAim aim =
-                org.nmox.studio.core.spi.ProjectAim.find();
-        if (aim != null) {
-            aim.addManifestListener(listener);
-            manifestListener = listener;
-        }
-    }
-
-    private void detachManifestListener() {
-        if (manifestListener == null) {
-            return;
-        }
-        org.nmox.studio.core.spi.ProjectAim aim =
-                org.nmox.studio.core.spi.ProjectAim.find();
-        if (aim != null) {
-            aim.removeManifestListener(manifestListener);
-        }
-        manifestListener = null;
-    }
-
     // ---- .nmoxdb.json edited outside the studio ----
 
     /**
@@ -1547,7 +1346,7 @@ public final class DbStudioTopComponent extends TopComponent {
      * written over ("last writer wins" replaced both people's work with
      * this window's); the save is refused, said, and the file reloaded.
      */
-    private ConnectionSpec showConnectionDialog(
+    ConnectionSpec showConnectionDialog(
             java.util.function.Supplier<ConnectionSpec> dialog) {
         connectionDialogOpen = true;
         // the dialog stores a SQLite path inside the project relative to it (3.4)
@@ -1833,7 +1632,7 @@ public final class DbStudioTopComponent extends TopComponent {
 
     // ---- tree building and lazy loading ----
 
-    private void rebuildTree() {
+    void rebuildTree() {
         DefaultMutableTreeNode root = new DefaultMutableTreeNode(Bundle.DbStudioTopComponent_connectionsRoot());
         for (ConnectionSpec spec : specs) {
             DefaultMutableTreeNode node = new DefaultMutableTreeNode(spec);
@@ -2331,7 +2130,7 @@ public final class DbStudioTopComponent extends TopComponent {
         selectConnection(specId);
     }
 
-    private void publishSearch() {
+    void publishSearch() {
         DbSearchProvider.publish(new ArrayList<>(specs), new HashMap<>(containerCache));
     }
 
@@ -2349,7 +2148,7 @@ public final class DbStudioTopComponent extends TopComponent {
         return boundDir != null ? boundDir : projectDir();
     }
 
-    private File projectDir() {
+    File projectDir() {
         // soft dependency by lookup (ledger 30): a null provider means the
         // rack is absent (plain tests) and home is the honest fallback
         org.nmox.studio.core.spi.ProjectAim aim =
@@ -2491,14 +2290,14 @@ public final class DbStudioTopComponent extends TopComponent {
             // computed off-EDT right after the read (same file, same moment).
             externalEdits.recordOwn(ownStamp);
         }
-        offerEnvConnection();
+        offers.offerFromEnv();
         if (isOpened()) {
             restartWorkspaceWatcher(); // the project dir may have changed
             // hidden tabs never probe (boot spawns zero processes — the
             // v1.38.0 law); componentShowing probes fresh when the hold
             // is empty, so a reload behind a hidden tab still offers on show
             if (isShowing()) {
-                offerDockerConnections();
+                offers.offerDockerConnections();
             }
         }
         pending.sayHeldWaiting(heldWaiting);
@@ -2548,6 +2347,11 @@ public final class DbStudioTopComponent extends TopComponent {
             }
         }
         SAVES.save(() -> writeSnapshot(file, json, carried, removed));
+    }
+
+    /** EDT. {@link #saveWorkspace}, for the classes this window is made of. */
+    void save() {
+        saveWorkspace();
     }
 
     /**
@@ -2697,7 +2501,7 @@ public final class DbStudioTopComponent extends TopComponent {
             attachRackListener();
         }
         attachServicesListener();
-        attachManifestListener();
+        offers.attachManifestListener();
         if (!loadedOnce) {
             // first open after construction: exactly one initial load. The
             // rack listener only reloads on re-aims, so nothing else does it.
@@ -2722,13 +2526,7 @@ public final class DbStudioTopComponent extends TopComponent {
     @Override
     public void componentShowing() {
         aimFollower.showing(); // v1.235.0: ambient aim selection (ledger 29)
-        java.util.List<org.nmox.studio.core.docker.DockerClient.ContainerInfo> held =
-                dockerHold.onShowing();
-        if (held.isEmpty()) {
-            offerDockerConnections();
-        } else {
-            showDockerOffers(held); // the probe already ran — don't re-probe
-        }
+        offers.dockerShown();
     }
 
     /** v1.235.0: the aim is this window's ambient selection (ledger 29). */
@@ -2750,9 +2548,9 @@ public final class DbStudioTopComponent extends TopComponent {
         SAVES.flush(5, java.util.concurrent.TimeUnit.SECONDS);
         // a closed tab reacts to nothing: watcher and manifest listener go
         stopWorkspaceWatcher();
-        detachManifestListener();
+        offers.detachManifestListener();
         deferredExternalStamp = null;
-        dockerHold.clear(); // a held Docker plan is stale by reopen time
+        offers.dockerHold.clear(); // a held Docker plan is stale by reopen time
         // drops our Services backends too — their close() is a reference-drop
         // no-op; the NetBeans explorer keeps its connections
         closeAllBackends(List.copyOf(specs));

@@ -28,7 +28,8 @@ public final class WindowSource {
     private static final List<String> PARTS = List.of(
             "PendingConnections",
             "RunHistory",
-            "StatementRuns");
+            "StatementRuns",
+            "ConnectionOffers");
 
     private WindowSource() {
     }
