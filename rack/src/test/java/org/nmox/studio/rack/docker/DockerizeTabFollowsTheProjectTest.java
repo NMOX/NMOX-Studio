@@ -151,6 +151,15 @@ class DockerizeTabFollowsTheProjectTest {
         }
     }
 
+    /** A link; the build's Windows machine makes them, and a person's without the right to is told so. */
+    private static void link(Path link, Path target) {
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | java.io.IOException noLinks) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links here: " + noLinks);
+        }
+    }
+
     private String said() throws Exception {
         String[] text = new String[1];
         SwingUtilities.invokeAndWait(() -> text[0] = window.statusText());
@@ -248,9 +257,10 @@ class DockerizeTabFollowsTheProjectTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: no file there has POSIX permissions")
     @DisplayName("a file made for the project has the rights any new file has, for docker copies them into the image")
     void aNewFileCanBeRead() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(Files.getFileStore(node).supportsFileAttributeView("posix"));
         write();
         Path plain = Files.writeString(node.resolve("plain.txt"), "x");
         assertThat(Files.getPosixFilePermissions(node.resolve("Dockerfile")))
@@ -314,7 +324,7 @@ class DockerizeTabFollowsTheProjectTest {
 
     @Test
     @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): a folder that takes no new file is made with a permission of macOS and Linux")
+            disabledReason = "COVERED_BY(DockerizeTabFollowsTheProjectTest#theReason): the folder is closed with a permission of macOS and Linux")
     @DisplayName("a folder that cannot be written: nothing changes, and the message says why, not the name of a temp file")
     void readOnlyFolder() throws Exception {
         Files.writeString(node.resolve("Dockerfile"), "FROM mine\n");
@@ -330,28 +340,24 @@ class DockerizeTabFollowsTheProjectTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): makes a symbolic link, which an ordinary Windows account may not")
     @DisplayName("links: one that leads out is refused, one that leads nowhere outside makes nothing there")
     void links() throws Exception {
         Path outside = Files.createDirectories(root.resolve("outside"));
         Path theirs = Files.writeString(outside.resolve("Dockerfile"), "FROM outside\n");
-        Files.createSymbolicLink(node.resolve("Dockerfile"), theirs);
+        link(node.resolve("Dockerfile"), theirs);
         write();
         assertThat(theirs).content().isEqualTo("FROM outside\n");
         Files.delete(node.resolve("Dockerfile"));
-        Files.createSymbolicLink(node.resolve("Dockerfile"), outside.resolve("absent"));
+        link(node.resolve("Dockerfile"), outside.resolve("absent"));
         write();
         assertThat(outside.resolve("absent")).doesNotExist();
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): makes a symbolic link, which an ordinary Windows account may not")
     @DisplayName(".dockerignore is a link to .gitignore: the question names .gitignore")
     void aLinkInside() throws Exception {
         Files.writeString(node.resolve(".gitignore"), "mine\n");
-        Files.createSymbolicLink(node.resolve(".dockerignore"), Path.of(".gitignore"));
+        link(node.resolve(".dockerignore"), Path.of(".gitignore"));
         write();
         assertThat(texts.get(0).contains(".gitignore") || Files.readString(node.resolve(".gitignore")).equals("mine\n"))
                 .as(".gitignore was named in the question, or was left alone").isTrue();
@@ -399,5 +405,19 @@ class DockerizeTabFollowsTheProjectTest {
         write();
         assertThat(asked).hasSize(2);
         assertThat(node.resolve("Dockerfile")).content().isEqualTo(tab.dockerfilePreview.getText()).contains("FROM golang");
+    }
+
+    @Test
+    @DisplayName("the reason names the file of the project, and never the temporary one a system's message is about")
+    void theReason() {
+        String temporary = "/shop/.nmox-save-Dockerfile.7.tmp";
+        assertThat(DockerizeTab.reason("Dockerfile", new java.nio.file.AccessDeniedException(temporary)))
+                .isEqualTo(Bundle.DockerPanelTopComponent_noRights("Dockerfile"));
+        assertThat(DockerizeTab.reason("Dockerfile", new java.nio.file.FileAlreadyExistsException("/shop/Dockerfile")))
+                .isEqualTo(Bundle.DockerPanelTopComponent_madeMeanwhile("Dockerfile"));
+        assertThat(DockerizeTab.reason("Dockerfile", new java.nio.file.FileSystemException(temporary, null, "No space left on device")))
+                .isEqualTo("Dockerfile: No space left on device");
+        assertThat(DockerizeTab.reason("Dockerfile", new java.io.IOException("Refusing")))
+                .isEqualTo("Dockerfile: Refusing");
     }
 }

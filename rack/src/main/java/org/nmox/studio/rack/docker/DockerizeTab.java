@@ -339,12 +339,8 @@ final class DockerizeTab {
                             java.nio.file.StandardOpenOption.CREATE_NEW);
                 }
                 done.add(name);
-            } catch (java.nio.file.FileAlreadyExistsException ex) {
-                failed = Bundle.DockerPanelTopComponent_madeMeanwhile(name);
-            } catch (java.nio.file.AccessDeniedException ex) {
-                failed = Bundle.DockerPanelTopComponent_noRights(name); // the exception may name a temporary file
             } catch (java.io.IOException | RuntimeException ex) {
-                failed = name + ": " + ex.getMessage();
+                failed = reason(name, ex);
             }
             if (failed != null) {
                 break;
@@ -361,5 +357,17 @@ final class DockerizeTab {
                 window.error(trouble);
             }
         });
+    }
+
+    /** Why {@code name} was not written; a system's own message may be about a temporary file beside it. */
+    static String reason(String name, Exception ex) {
+        if (ex instanceof java.nio.file.FileAlreadyExistsException) {
+            return Bundle.DockerPanelTopComponent_madeMeanwhile(name);
+        }
+        if (ex instanceof java.nio.file.AccessDeniedException) {
+            return Bundle.DockerPanelTopComponent_noRights(name);
+        }
+        String why = ex instanceof java.nio.file.FileSystemException file ? file.getReason() : ex.getMessage();
+        return why == null ? name : name + ": " + why;
     }
 }

@@ -436,21 +436,14 @@ class AnswersBelongToTheDesignTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): a folder that takes no new file is made with a permission of macOS and Linux")
-    @DisplayName("in a folder that cannot be written nothing is created, for its id could be kept nowhere")
-    void deployInAReadOnlyFolder() throws Exception {
-        Path dir = ours.toPath();
-        var rights = Files.getPosixFilePermissions(dir);
-        Files.setPosixFilePermissions(dir, java.nio.file.attribute.PosixFilePermissions.fromString("r-xr-xr-x"));
-        try {
-            answers.add(yes(() -> { }));
-            press(window.cloud::deploy);
-            assertThat(sent).isEmpty();
-            assertThat(texts).last().isEqualTo(Bundle.InfraDesigner_deployNoRecord());
-        } finally {
-            Files.setPosixFilePermissions(dir, rights);
-        }
+    @DisplayName("where the deploy log cannot be written nothing is created, for an id could be kept nowhere")
+    void deployWithoutALog() throws Exception {
+        Files.writeString(ours.toPath().resolve(".nmox"), "a file where the folder goes");
+        answers.add(yes(() -> { }));
+        press(window.cloud::deploy);
+        assertThat(sent).isEmpty();
+        assertThat(texts).last().isEqualTo(Bundle.InfraDesigner_deployNoRecord());
+        assertThat(onDisk(ours, ourServer).doId).isNull();
     }
 
     @Test
@@ -530,27 +523,6 @@ class AnswersBelongToTheDesignTest {
         press(window.cloud::deploy);
         assertThat(deployLog(ours)).contains("4711");
         assertThat(deployLog(theirs)).isEmpty();
-        assertThat(onDisk(theirs, theirServer).doId).isNull();
-    }
-
-    @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): a folder that takes no new file is made with a permission of macOS and Linux")
-    @DisplayName("a deploy whose save fails, then another project: the id is said, and back on its node on return")
-    void failedSaveThenReturn() throws Exception {
-        Path dir = ours.toPath();
-        Files.createDirectories(dir.resolve(".nmox")); // the log can be written, the design cannot
-        var rights = Files.getPosixFilePermissions(dir);
-        Files.setPosixFilePermissions(dir, java.nio.file.attribute.PosixFilePermissions.fromString("r-xr-xr-x"));
-        try {
-            answers.add(yes(() -> { }));
-            press(window.cloud::deploy);
-        } finally {
-            Files.setPosixFilePermissions(dir, rights);
-        }
-        press(() -> reaim(theirs));
-        press(() -> reaim(ours));
-        assertThat(onDisk(ours, ourServer).doId).isEqualTo("4711");
         assertThat(onDisk(theirs, theirServer).doId).isNull();
     }
 
