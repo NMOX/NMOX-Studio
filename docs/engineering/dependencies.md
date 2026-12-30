@@ -1,6 +1,6 @@
 # What the product and its build are pinned to
 
-Every version the product or its build rests on: what it is, where the pin
+The versions the product and its build rest on: what each is, where the pin
 is written, the gate that holds it, whether a bot reads it, and the day it
 last moved. A row that no bot reads grows old unless somebody looks at it.
 
@@ -14,6 +14,10 @@ mvn -pl application -am test -Dtest=DependencyTableGateTest \
     -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true
 ```
 
+**A bot's pull request that moves a pin is red until this is done.** Nobody
+does it for the bot: whoever takes the pull request writes the page again on
+its branch and reads what the new version changed, which is the point.
+
 **Last moved** is kept on this page and nowhere else. Writing the page
 carries a date over while the version stays, and puts that day's date where
 the version is new. The first dates were read from the git history on
@@ -25,9 +29,13 @@ The check asks neither git nor the clock.
 **Gate** names a test that reads this pin. "none" means that no such test is
 named here; the build and the other tests still run with the version.
 
-**Not listed:** the versions inside the project templates. They have gates
-of their own (`ProjectTemplatesTest`, `CiExportPinCurrencyTest` and the
-`*SpacePinParityTest` classes). This page also does not say what is behind:
+**Not listed:** the versions written in the product's own code, which no bot
+reads either. Those in the project templates have gates of their own
+(`ProjectTemplatesTest`, `CiExportPinCurrencyTest` and the
+`*SpacePinParityTest` classes). To be looked at by hand: the base images
+Dockerize writes (`DockerizeGenerator`), the language servers a click
+installs by version (`LanguageServerCatalog`) and the assistant's model names
+(`KvasirProvider`). This page also does not say what is behind:
 that changes without the tree changing. Package C4 of
 [the architecture plan](./architecture-plan-3.24.md) has it as of a day.
 

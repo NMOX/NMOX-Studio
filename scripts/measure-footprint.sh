@@ -10,13 +10,13 @@
 # This is the one home of these numbers. The Installed boot workflow runs it
 # on the installed release on three systems and keeps the line on the metrics
 # branch (footprint.jsonl); docs/faq.md and CLAUDE.md quote that file, and
-# scripts/footprint-report.sh prints it.
+# scripts/footprint.sh report prints it.
 #
 # What each number is:
 #   window_s   from the moment the launcher is started to the platform's own
-#              "Window system shown" in the log. Three starts, each in a fresh
-#              profile; all three are kept, because the first reads the jars
-#              from the disk and the others from the system's cache.
+#              "Window system shown" on the console. Three starts, each in a
+#              fresh profile; all three are kept. Not from messages.log: the
+#              platform writes that file in batches, up to 5 seconds late.
 #   window_ms  the same moment by the platform's clock, which begins when its
 #              Java code does: the difference is the launcher and the JVM.
 #   rest_mb    resident memory 20 seconds after the window, on the Welcome
@@ -78,18 +78,18 @@ for n in $(seq 1 "$STARTS"); do
     LOG="$WORK/$MARK/var/log/messages.log"
     began=$(now)
     "$LAUNCHER" --userdir "$(native "$WORK/$MARK")" --cachedir "$(native "$WORK/$MARK-cache")" "$@" --nosplash \
-        -J-Dorg.netbeans.log.startup=print -J-Dplugin.manager.check.updates=false > "$WORK/out.log" 2>&1 &
-    until grep -q 'Window system shown' "$LOG" 2>/dev/null; do
+        -J-Dorg.netbeans.log.startup=print -J-Dnetbeans.logger.console=true -J-Dplugin.manager.check.updates=false > "$WORK/out.log" 2>&1 &
+    until grep -q 'Window system shown' "$WORK/out.log" 2>/dev/null; do
         if [ "$(now | cut -d. -f1)" -gt $(( ${began%.*} + LIMIT )) ]; then
             echo "measure-footprint: no window after ${LIMIT} s, start $n" >&2
-            tail -20 "$LOG" "$WORK/out.log" >&2 || true
+            for f in "$LOG" "$WORK/out.log"; do echo "--- ${f##*/}" >&2; tail -n 20 "$f" >&2 || true; done
             exit 1
         fi
         sleep 0.05
     done
     took=$(perl -e 'printf "%.1f", $ARGV[1] - $ARGV[0]' "$began" "$(now)")
-    clock=$(sed -n 's/^@\([0-9]*\) - Window system shown.*/\1/p' "$LOG" | head -1)
-    [ -n "$clock" ] || { echo "measure-footprint: the platform's clock is not in its log" >&2; exit 1; }
+    clock=$(sed -n 's/^@\([0-9]*\) - Window system shown.*/\1/p' "$WORK/out.log" | head -1)
+    [ -n "$clock" ] || { echo "measure-footprint: the platform's clock is not in its output" >&2; exit 1; }
     sleep "$REST"
     pid=$(java_pid || true)
     [ -n "$pid" ] || { echo "measure-footprint: the app was gone $REST s after its window, start $n" >&2; exit 1; }

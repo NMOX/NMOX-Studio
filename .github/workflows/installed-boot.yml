@@ -376,9 +376,13 @@ jobs:
   footprint:
     name: keep the footprint
     needs: boot
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.boot.result != 'skipped' }}
+    if: ${{ !cancelled() && github.event_name != 'push' && !startsWith(github.ref, 'refs/heads/installed/') && needs.boot.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # the Funnel writes to the same branch and does not try twice
+    concurrency:
+      group: funnel
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: read
@@ -398,7 +402,9 @@ jobs:
           shopt -s nullglob
           # a lane that could not measure is red itself; the others' lines are kept
           lines=()
-          for f in lanes/*/footprint.json; do [ ! -s "$f" ] || lines+=("$f"); done
+          for f in lanes/*/footprint.json; do
+            if scripts/footprint.sh keep "$(mktemp)" "$f"; then lines+=("$f"); fi
+          done
           [ "${#lines[@]}" -gt 0 ] || { echo "no lane measured anything"; exit 1; }
           # the Funnel writes to this branch too: on a collision, start again from what is there
           for try in 1 2 3; do

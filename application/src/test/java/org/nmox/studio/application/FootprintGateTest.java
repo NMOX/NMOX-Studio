@@ -109,13 +109,13 @@ class FootprintGateTest {
     }
 
     /** An app that is not one: a launcher that writes what {@code body} says and stays for a while. */
-    private static Ran measure(Path dir, String body) throws Exception {
+    private static Ran measure(Path dir, String limit, String body) throws Exception {
         Path bin = Files.createDirectories(dir.resolve("app/bin"));
         Files.createFile(Files.createDirectories(dir.resolve("app/platform")).resolve("one.jar"));
         Path launcher = bin.resolve("nmoxstudio");
         Files.writeString(launcher, "#!/bin/bash\nlog=$2/var/log/messages.log; mkdir -p \"${log%/*}\"\n" + body + "\n");
         assertThat(launcher.toFile().setExecutable(true)).isTrue();
-        return run(dir, java.util.Map.of("FOOTPRINT_LIMIT", "1", "FOOTPRINT_REST", "0.2", "FOOTPRINT_STARTS", "1"),
+        return run(dir, java.util.Map.of("FOOTPRINT_LIMIT", limit, "FOOTPRINT_REST", "0.2", "FOOTPRINT_STARTS", "1"),
                 "bash", REPO.resolve("scripts/measure-footprint.sh").toString(), "app", "9.9.0");
     }
 
@@ -123,18 +123,23 @@ class FootprintGateTest {
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the stand-in launcher is a shell script; the script runs on Windows after every release")
     @DisplayName("a start it could not measure gives no line: no window, an app that was gone, a process that is not the app")
     void noLineForNothing(@TempDir Path dir) throws Exception {
-        Ran none = measure(Files.createDirectory(dir.resolve("a")), "echo booting > \"$log\"; sleep 5");
+        Ran none = measure(Files.createDirectory(dir.resolve("a")), "1", "echo booting; sleep 5");
         assertThat(none.exit()).isNotZero();
         assertThat(none.out()).contains("no window after 1 s").doesNotContain("\"version\"");
 
-        String window = "echo '@2587 - Window system shown dT=195' > \"$log\"";
-        Ran gone = measure(Files.createDirectory(dir.resolve("b")), window);
+        String window = "echo '@2587 - Window system shown dT=195'";
+        Ran gone = measure(Files.createDirectory(dir.resolve("b")), "30", window);
         assertThat(gone.exit()).isNotZero();
         assertThat(gone.out()).contains("the app was gone").doesNotContain("\"version\"");
 
-        Ran small = measure(Files.createDirectory(dir.resolve("c")), window + "; sleep 5; true");
+        Ran small = measure(Files.createDirectory(dir.resolve("c")), "30", window + "; sleep 5; true");
+        Ran late = measure(Files.createDirectory(dir.resolve("d")), "2",
+                "echo '@2587 - Window system shown dT=195' > \"$log\"; sleep 5; true");
         assertThat(small.exit()).isNotZero();
         assertThat(small.out()).contains("is not the app's memory").doesNotContain("\"version\"");
+
+        assertThat(late.exit()).as("the log file is written up to 5 seconds late, so it is not what is timed").isNotZero();
+        assertThat(late.out()).contains("no window after 2 s", "Window system shown");
     }
 
     @Test
@@ -143,7 +148,7 @@ class FootprintGateTest {
         String wf = Files.readString(REPO.resolve(".github/workflows/installed-boot.yml"), StandardCharsets.UTF_8).replace("\r", "");
         assertThat(wf).contains("os: [windows-latest, ubuntu-latest, macos-latest]", "scripts/measure-footprint.sh \"$APP\" \"${TAG#v}\" \"$WHOLE\"");
         String keep = wf.substring(wf.indexOf("\n  footprint:\n"));
-        assertThat(keep).contains("github.event_name != 'push'", "needs: boot", "contents: write", "HEAD:refs/heads/metrics");
+        assertThat(keep).contains("github.event_name != 'push' && !startsWith(github.ref, 'refs/heads/installed/')", "group: funnel", "needs: boot", "contents: write", "HEAD:refs/heads/metrics");
         assertThat(wf.substring(0, wf.indexOf("\n  footprint:\n"))).as("nothing else in this workflow may write").doesNotContain("contents: write");
         assertThat(Pattern.compile("git (?:-C \\S+ )?push .*").matcher(keep).results().map(m -> m.group()).toList())
                 .as("one push, to one branch").hasSize(1);
