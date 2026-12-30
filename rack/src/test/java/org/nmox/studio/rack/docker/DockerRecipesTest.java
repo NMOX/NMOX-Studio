@@ -225,7 +225,7 @@ class DockerRecipesTest {
         assertThat(src)
                 .as("the writer must route every file through the ONE"
                         + " behaviorally-tested resolver below")
-                .contains("DockerRecipes.resolveInside(dir, e.getKey())");
+                .contains("java.nio.file.Path target = DockerRecipes.resolveInside(dir, name);\n                Files.createDirectories");
 
         String recipes = Files.readString(Path.of("src", "main", "java", "org",
                 "nmox", "studio", "rack", "docker", "DockerRecipes.java"),

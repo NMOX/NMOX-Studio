@@ -184,7 +184,10 @@ import org.openide.windows.TopComponent;
     "DockerPanelTopComponent_detectedItem=Detected ({0})",
     "DockerPanelTopComponent_confirmOverwrite=Overwrite existing {0}?",
     "DockerPanelTopComponent_wroteFiles=wrote {0} into {1}",
+    "DockerPanelTopComponent_otherProject=Nothing was written — another project was opened; look at its preview first",
     "DockerPanelTopComponent_writeFailed=Could not write the Docker files: {0}",
+    "DockerPanelTopComponent_madeMeanwhile={0} was made in the meantime and was left alone",
+    "DockerPanelTopComponent_noRights={0} (no permission to write there)",
     "DockerPanelTopComponent_dockerOk=docker {0} OK",
     "DockerPanelTopComponent_dockerFailed=docker {0} failed [{1}]"
 })
@@ -382,6 +385,11 @@ public final class DockerPanelTopComponent extends TopComponent {
         SwingUtilities.invokeLater(() -> statusLabel.setText(PlainText.plain(s)));
     }
 
+    /** Test seam: what the status line says. */
+    String statusText() {
+        return statusLabel.getText();
+    }
+
     /** Runs a verb, surfaces failure, refreshes the panel after. */
     private void verbThenRefresh(java.util.concurrent.CompletableFuture<Result> f, String what) {
         status(Bundle.DockerPanelTopComponent_verbRunning(what));
@@ -500,9 +508,11 @@ public final class DockerPanelTopComponent extends TopComponent {
         return l;
     }
 
+    /** Asked before something is deleted or replaced, so No is the default button; a {@code Confirmation}'s is Yes. */
     boolean confirm(String message) {
-        NotifyDescriptor d = new NotifyDescriptor.Confirmation(org.nmox.studio.core.util.PlainDialogs.plain(message, "Message"), Bundle.DockerPanelTopComponent_confirmTitle(),
-                NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.WARNING_MESSAGE);
+        NotifyDescriptor d = new NotifyDescriptor(org.nmox.studio.core.util.PlainDialogs.plain(message, "Message"), Bundle.DockerPanelTopComponent_confirmTitle(),
+                NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.WARNING_MESSAGE,
+                new Object[]{NotifyDescriptor.YES_OPTION, NotifyDescriptor.NO_OPTION}, NotifyDescriptor.NO_OPTION);
         return DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.YES_OPTION;
     }
 
@@ -782,7 +792,7 @@ public final class DockerPanelTopComponent extends TopComponent {
 
     // ---- dockerize ----
 
-    private final DockerizeTab dockerize = new DockerizeTab(this);
+    final DockerizeTab dockerize = new DockerizeTab(this);
 
     /** v1.235.0: the aim is this window's ambient selection (ledger 29). */
     private final org.nmox.studio.core.util.AimFollower aimFollower =
@@ -810,6 +820,7 @@ public final class DockerPanelTopComponent extends TopComponent {
     @Override
     protected void componentHidden() {
         aimFollower.hidden();
+        dockerize.hidden();
     }
 
     /**

@@ -14,8 +14,10 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import org.nmox.studio.core.util.AtomicFiles;
 import org.nmox.studio.core.util.PlainTables;
 import org.nmox.studio.rack.devices.ProjectInspector;
+import org.nmox.studio.rack.model.Rack;
 import org.nmox.studio.rack.service.RackService;
 
 /**
@@ -27,11 +29,15 @@ final class DockerizeTab {
 
     private final DockerPanelTopComponent window;
 
-    private final JTextArea dockerfilePreview = DockerPanelTopComponent.preview(Bundle.DockerPanelTopComponent_dockerfilePreview());
+    final JTextArea dockerfilePreview = DockerPanelTopComponent.preview(Bundle.DockerPanelTopComponent_dockerfilePreview());
     private final JTextArea ignorePreview = DockerPanelTopComponent.preview(Bundle.DockerPanelTopComponent_ignorePreview());
     private final JTextArea composePreview = DockerPanelTopComponent.preview(Bundle.DockerPanelTopComponent_composePreview());
-    private final JLabel dockerizeInfo = new JLabel(" ");
+    final JLabel dockerizeInfo = new JLabel(" ");
     private Map<String, String> dockerizeFiles = Map.of();
+    /** The project {@link #dockerizeFiles} was made for; null until there is a preview. EDT. */
+    private File previewed;
+    /** The project the newest preview was asked for; its result may still be on its way. EDT. */
+    private File wanted;
     /**
      * Detected-toolchain generator plus any ~/.nmox/dockerize.d recipes
      * (v1.301.0). Item 0 is always the built-in; DockerRecipes.Recipe
@@ -39,8 +45,18 @@ final class DockerizeTab {
      */
     private final javax.swing.JComboBox<Object> recipeCombo = new javax.swing.JComboBox<>();
 
-    /** A preview is owed but the window is hidden; served on show. */
-    private boolean dockerizePending;
+    /** While the window shows, the preview is the open project's; a hidden window reads no project. */
+    private final Rack.Listener follower = new Rack.Listener() {
+        @Override
+        public void projectChanged() {
+            SwingUtilities.invokeLater(() -> {
+                if (showing) {
+                    follow();
+                }
+            });
+        }
+    };
+    private boolean showing;
 
     DockerizeTab(DockerPanelTopComponent window) {
         this.window = window;
@@ -86,15 +102,26 @@ final class DockerizeTab {
         // happens behind the selected tab and the detect walk would run for
         // previews nobody can see. First show generates them (the DB Studio
         // Docker-offer idiom); Regenerate stays for re-runs.
-        dockerizePending = true;
         return p;
     }
 
     void showing() {
-        if (dockerizePending) {
-            dockerizePending = false;
+        if (!showing) {
+            showing = true;
+            RackService.getDefault().getRack().addListener(follower);
+        }
+        follow();
+    }
+
+    private void follow() {
+        if (!projectDir().equals(wanted)) {
             regenerateDockerize();
         }
+    }
+
+    void hidden() {
+        showing = false;
+        RackService.getDefault().getRack().removeListener(follower);
     }
 
     static File projectDir() {
@@ -115,7 +142,7 @@ final class DockerizeTab {
     }
 
     /** Detection walks the project directory; keep it off the EDT. */
-    private static final org.openide.util.RequestProcessor DOCKERIZE_RP =
+    static final org.openide.util.RequestProcessor DOCKERIZE_RP =
             new org.openide.util.RequestProcessor("nmox-dockerize", 1, true);
 
     private void regenerateDockerize() {
@@ -125,6 +152,7 @@ final class DockerizeTab {
         // apply the previews on the EDT. The drop-in recipe scan rides the
         // same lane (the v1.33.1 law).
         File dir = projectDir();
+        wanted = dir;
         Object selected = recipeCombo.getSelectedItem();
         DOCKERIZE_RP.post(() -> {
             ProjectInspector.ProjectKind kind = ProjectInspector.detectKind(dir);
@@ -151,6 +179,7 @@ final class DockerizeTab {
                         + (statics ? Bundle.DockerPanelTopComponent_sourceStaticSuffix() : "");
             }
             SwingUtilities.invokeLater(() -> {
+                previewed = dir;
                 dockerizeFiles = files;
                 refillRecipeCombo(kind, loaded, selected);
                 dockerizeInfo.setText(Bundle.DockerPanelTopComponent_dockerizeInfo(dir.getName(), source, image, String.valueOf(port)));
@@ -197,26 +226,140 @@ final class DockerizeTab {
         }
     }
 
-    private void writeDockerizeFiles() {
-        File dir = projectDir();
-        List<String> existing = new ArrayList<>();
-        for (String name : dockerizeFiles.keySet()) {
-            if (new File(dir, name).exists()) {
-                existing.add(name);
+    /** Write Files was pressed, and it is still looking, asking or writing. EDT. */
+    private boolean writing;
+
+    /**
+     * EDT: writes the previewed files into the project they were previewed
+     * for. A file that is there is replaced only after a yes that named it;
+     * the disk is read and written on the tab's own lane, and the project and
+     * the preview are compared again each time the event thread has been
+     * elsewhere.
+     */
+    void writeDockerizeFiles() {
+        if (!writing) {
+            writing = true;
+            lookThenAsk();
+        }
+    }
+
+    private void lookThenAsk() {
+        File dir = previewed;
+        Map<String, String> files = dockerizeFiles;
+        DOCKERIZE_RP.post(() -> {
+            Map<String, java.nio.file.Path> there = new java.util.LinkedHashMap<>();
+            String refusal = null;
+            try {
+                for (String name : files.keySet()) {
+                    java.nio.file.Path target = DockerRecipes.resolveInside(dir, name);
+                    if (Files.exists(target)) {
+                        there.put(name, target);
+                    }
+                }
+            } catch (java.io.IOException ex) {
+                refusal = Bundle.DockerPanelTopComponent_writeFailed(ex.getMessage());
             }
-        }
-        if (!existing.isEmpty() && !window.confirm(Bundle.DockerPanelTopComponent_confirmOverwrite(String.join(", ", existing)))) {
-            return;
-        }
+            String refused = refusal;
+            String question = there.isEmpty() ? null : Bundle.DockerPanelTopComponent_confirmOverwrite(named(dir, there));
+            SwingUtilities.invokeLater(() -> {
+                writing = false;
+                if (previewed == null) {
+                    regenerateDockerize(); // there is nothing to write yet
+                } else if (files != dockerizeFiles && projectDir().equals(previewed)) {
+                    writeDockerizeFiles(); // a newer preview came: that is the one on show
+                } else if (!left(dir)) {
+                    if (refused != null) {
+                        window.error(refused);
+                    } else if (agreed(question) && !left(dir)) {
+                        writing = true;
+                        if (files.equals(dockerizeFiles)) {
+                            DOCKERIZE_RP.post(() -> write(dir, files, there));
+                        } else {
+                            lookThenAsk(); // the preview under the question is another one now
+                        }
+                    }
+                }
+            });
+        });
+    }
+
+    /** EDT: the question, if there is one; it runs events, a second press of the button among them. */
+    private boolean agreed(String question) {
+        writing = true;
         try {
-            for (Map.Entry<String, String> e : dockerizeFiles.entrySet()) {
-                java.nio.file.Path target = DockerRecipes.resolveInside(dir, e.getKey());
-                Files.createDirectories(target.getParent()); // PHP ships docker/nginx.conf
-                Files.writeString(target, e.getValue(), java.nio.charset.StandardCharsets.UTF_8);
-            }
-            window.status(Bundle.DockerPanelTopComponent_wroteFiles(String.join(", ", dockerizeFiles.keySet()), dir.getName()));
-        } catch (Exception ex) {
-            window.error(Bundle.DockerPanelTopComponent_writeFailed(ex.getMessage()));
+            return question == null || window.confirm(question);
+        } finally {
+            writing = false;
         }
+    }
+
+    /** The files a yes replaces; where a name is a link, what it leads to is what is replaced, so that is said too. */
+    private static String named(File dir, Map<String, java.nio.file.Path> there) {
+        List<String> names = new ArrayList<>();
+        there.forEach((name, target) -> {
+            String real = inside(dir, target);
+            names.add(real.equals(name) ? name : name + " \u2192 " + real);
+        });
+        return String.join(", ", names);
+    }
+
+    private static String inside(File dir, java.nio.file.Path target) {
+        try {
+            return dir.toPath().toRealPath().relativize(target.toRealPath()).toString().replace(File.separatorChar, '/');
+        } catch (java.io.IOException ex) {
+            return target.toString();
+        }
+    }
+
+    /** EDT: true, said, and the preview made again, when {@code dir} is no longer the open project. */
+    private boolean left(File dir) {
+        if (projectDir().equals(dir)) {
+            return false;
+        }
+        window.status(Bundle.DockerPanelTopComponent_otherProject());
+        regenerateDockerize();
+        return true;
+    }
+
+    /** On the lane. Only {@code replaceable} was asked about; whatever else is there by now is somebody's, and stops this. */
+    private void write(File dir, Map<String, String> files, Map<String, java.nio.file.Path> replaceable) {
+        List<String> done = new ArrayList<>();
+        String failed = null;
+        for (Map.Entry<String, String> e : files.entrySet()) {
+            String name = e.getKey();
+            try {
+                java.nio.file.Path target = DockerRecipes.resolveInside(dir, name);
+                Files.createDirectories(target.getParent()); // PHP ships docker/nginx.conf
+                if (target.equals(replaceable.get(name)) && Files.exists(target)) {
+                    AtomicFiles.writeString(target, e.getValue());
+                } else {
+                    // not AtomicFiles: a file it makes is the owner's alone to
+                    // read, and docker copies these, rights included, into an image
+                    Files.writeString(target, e.getValue(), java.nio.charset.StandardCharsets.UTF_8,
+                            java.nio.file.StandardOpenOption.CREATE_NEW);
+                }
+                done.add(name);
+            } catch (java.nio.file.FileAlreadyExistsException ex) {
+                failed = Bundle.DockerPanelTopComponent_madeMeanwhile(name);
+            } catch (java.nio.file.AccessDeniedException ex) {
+                failed = Bundle.DockerPanelTopComponent_noRights(name); // the exception may name a temporary file
+            } catch (java.io.IOException | RuntimeException ex) {
+                failed = name + ": " + ex.getMessage();
+            }
+            if (failed != null) {
+                break;
+            }
+        }
+        String wrote = done.isEmpty() ? "" : Bundle.DockerPanelTopComponent_wroteFiles(String.join(", ", done), dir.getName());
+        String trouble = failed == null ? null : Bundle.DockerPanelTopComponent_writeFailed(failed)
+                + (done.isEmpty() ? "" : "\n" + wrote);
+        SwingUtilities.invokeLater(() -> {
+            writing = false;
+            if (trouble == null) {
+                window.status(wrote);
+            } else {
+                window.error(trouble);
+            }
+        });
     }
 }

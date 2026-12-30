@@ -51,12 +51,11 @@ class BootGateTest {
 
         assertThat(method(source, "Component build()"))
                 .as("construction happens at boot behind the selected tab — no detect walk there")
-                .doesNotContain("regenerateDockerize();")
-                .contains("dockerizePending = true");
+                .doesNotContain("regenerateDockerize();").doesNotContain("follow()");
         assertThat(method(window, "protected void componentShowing()")).contains("dockerize.showing()");
         assertThat(method(source, "void showing()"))
                 .as("first show serves the deferred preview generation")
-                .contains("dockerizePending")
-                .contains("regenerateDockerize()");
+                .contains("follow();");
+        assertThat(method(source, "private void follow()")).contains("regenerateDockerize()");
     }
 }
