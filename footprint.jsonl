@@ -1,0 +1,3 @@
+{"version":"3.24.5","day":"2026-12-30","system":"macOS","processor":"arm64","window_s":[10.7,11.1,9.2],"window_ms":[8413,7270,4643],"rest_mb":[505,490,512],"size_mb":631,"jars":519}
+{"version":"3.24.5","day":"2026-12-30","system":"Linux","processor":"x86_64","window_s":[7.0,6.9,6.8],"window_ms":[3573,3455,3299],"rest_mb":[522,593,534],"size_mb":655,"jars":519}
+{"version":"3.24.5","day":"2026-12-30","system":"Windows","processor":"x86_64","window_s":[14.2,8.9,8.4],"window_ms":[8071,7516,6967],"rest_mb":[462,445,439],"size_mb":621,"jars":519}
