@@ -1087,6 +1087,19 @@ tests read those by their declaration, and the target was met without them.
 The module's coverage floor counts every class but the window, so a part
 that leaves it needs tests of its own: `StudioFixture` drives the window
 with a chain made of a map and a person made of a queue of answers.
+**DB Studio.** Recon found a limit like D4's. The connections and what ends
+them stay in the window: the backends and their lanes, Connect, Test,
+Cancel, every way a connection leaves, the gestures that add, edit and
+remove one, and both halves of the workspace file. Gates read those methods
+by their declaration, `private` included, and all of them meet in `retire`.
+What goes out is `StatementRuns` (Run, EXPLAIN and Apply), `ResultsPane`,
+`ConnectionsTree`, `SavedQueries`, `RunHistory`, `ConnectionOffers` (what
+`.env` and Docker name) and `PendingConnections` (confirmed, and not in the
+file yet).
+
+The risk here is a person's rows. The review brief: after the split, does
+the question before an Apply still name the very statements that are run, on
+the connection the grid was read on, and is anything but Apply still a no?
 
 ## Held, with the condition that reopens each
 
