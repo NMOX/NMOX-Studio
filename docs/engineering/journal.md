@@ -20,6 +20,23 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-30: v3.24.10
+
+Flaky tests as a class (P1 of the 3.25 work order). The plan said that two of
+them had no cure. Both had one since 3.16.0 and 3.17.0; nobody had proven it.
+
+1. **An empty task on a lane with several places waits for nothing.** Four
+   tests posted one and then asserted that nothing had happened. They stayed
+   green with the product broken. A lane of three has to be filled.
+2. **A wait that reads a window from outside its thread can go on half way
+   through an event.** The condition holds, and the rest of the event has not
+   run. Let one more event pass before going on.
+3. **A setting that ignores a failure hides more than the failure.** The rack
+   module ignored folders that could not be deleted. Behind it, its unit
+   tests asked npm's registry each time a device was mounted.
+4. **A probe can change what it measures.** The delay of the event thread
+   also switched headless mode off, so its green run says nothing.
+
 ## 2026-12-30: v3.24.9
 
 The first release of the 3.25 work order. Its first package had been read by

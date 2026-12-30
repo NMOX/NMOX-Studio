@@ -32,6 +32,15 @@ guess. These are decisions.
 
 ## Closed from the record
 
+### 174. Block Studio's "not written" was replaced by "Reloaded"
+Status: closed v3.24.10
+
+A save and the file watch can meet the same pulled file. The save read it
+again and said that the edit was not written; the watch then read it once
+more and said "Reloaded". Found by P1's delays, not by a user. A foreign
+change that arrives while the studio is reading is now covered by that read,
+which is behind it on the same lane.
+
 ### 131. A test of the real preferences store failed once (3.5.3)
 Status: closed v3.17.0
 

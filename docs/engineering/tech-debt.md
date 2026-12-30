@@ -135,6 +135,21 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.10 (2026-12-30)
+
+### 175. What the tests do when the event thread is slow is not known
+Status: open [tests] The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part.
+
+From package P1. A random wait on every worker's lane, up to 400 ms, left
+the windows of DB Studio, Contract Studio, `ui`, `infra` and `tools` green
+(API Studio up to 60 ms). The run that delayed the event thread is void: the
+agent that made the delay switched headless mode off. The rack's patch lane
+is too slow under a delay to finish; `project` and `editor` were not tried.
+It is closed by a run that keeps headless mode and says so in its log.
+
+`OwnFolderStartsLedgerTest.onlyListedDevicesStartInTheDefaultWorkspace`
+leaves `docker` in its folder for about 0.1 s. It is waited for, not mended.
+
 ## Added by 3.24.9 (2026-12-30)
 
 ### 171. The guide promises more about quitting and secrets than the code keeps
