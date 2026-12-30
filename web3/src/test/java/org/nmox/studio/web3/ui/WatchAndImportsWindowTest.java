@@ -243,6 +243,49 @@ class WatchAndImportsWindowTest {
         assertThat(saved()).extracting(ImportedContract::name).containsExactly("Broken", "Paper");
     }
 
+    // ---- the address book ----------------------------------------------------------------------
+
+    private void forget(int row) throws Exception {
+        JTable table = studio.table("Deployment address book");
+        studio.edt(() -> {
+            table.setRowSelectionInterval(row, row);
+            StudioFixture.all(table.getComponentPopupMenu(), javax.swing.JMenuItem.class).stream()
+                    .filter(i -> i.getText().equals("Forget deployment")).findFirst().orElseThrow().doClick();
+        });
+    }
+
+    @Test
+    @DisplayName("Forget takes out the deployment the question named, though the book changed under the question; a no takes out none")
+    void forgetTheOneThatWasNamed() throws Exception {
+        String local = studio.window.selectedNetwork().name();
+        DeploymentRecord named = record("Vault", CONTRACT, local);
+        DeploymentRecord arrived = record("Newer", OTHER, local);
+        deployed(named);
+        studio.person.then(NotifyDescriptor.NO_OPTION);
+        forget(0);
+        assertThat(studio.window.deployments).containsExactly(named);
+
+        studio.person.then(asked -> {
+            studio.window.deployments.add(0, arrived); // a teammate's record, read while the question is open
+            return NotifyDescriptor.YES_OPTION;
+        });
+        forget(0);
+        assertThat(studio.person.question(1)).contains("Vault").contains(CONTRACT);
+        assertThat(studio.window.deployments).containsExactly(arrived);
+        StudioFixture.flushSaves();
+        assertThat(Web3WorkspaceIO.load(dir).deployments()).containsExactly(arrived);
+
+        studio.person.then(asked -> {
+            studio.window.deployments.clear(); // another project's book, which has none
+            return NotifyDescriptor.YES_OPTION;
+        });
+        studio.edt(() -> studio.window.status("", Color.GRAY));
+        forget(0);
+        assertThat(studio.status()).as("nothing was forgotten, so nothing says so").isEmpty();
+        StudioFixture.flushSaves();
+        assertThat(Web3WorkspaceIO.load(dir).deployments()).containsExactly(arrived);
+    }
+
     // ---- sizes -------------------------------------------------------------------------------------
 
     @Test

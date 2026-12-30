@@ -604,7 +604,9 @@ public final class Web3StudioTopComponent extends TopComponent {
                     != NotifyDescriptor.YES_OPTION) {
                 return;
             }
-            deployments.remove(row);
+            if (!deployments.remove(record)) {
+                return; // the book was read again under the question, and this one is not in it
+            }
             saveWorkspace();
             deploymentsModel.fireTableDataChanged();
             rebuildDeploymentsBranch();
