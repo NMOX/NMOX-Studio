@@ -11,7 +11,7 @@
   "site.hero.note.web": "Dwie linie: jedna ufa tapowi, druga instaluje. Środowisko uruchomieniowe jest w zestawie. Otwórz tę samą stronę z wnętrza aplikacji — Pomoc ▸ Witryna NMOX Studio (lokalnie) — a poda ci ją sam produkt, ze wskaźnikiem ⇄ na dowód.",
   "site.other": "Nie masz Maca albo Homebrew?",
   "site.download": "Pobierz dla macOS, Windows lub Linux",
-  "site.download.note": "Aplikacja dla macOS jest dla Apple silicon, instalator dla Windows dla x64, a pakiety dla Linuksa dla x86-64. Instalator dla Windows nie jest jeszcze podpisany: gdy SmartScreen go zatrzyma, wybierz Więcej informacji (More info), a potem Uruchom mimo to (Run anyway).",
+  "site.download.note": "Aplikacja dla macOS jest dla Apple silicon, instalator dla Windows dla x64, a pakiety dla systemu Linux dla x86-64. Instalator dla Windows nie jest jeszcze podpisany: gdy SmartScreen go zatrzyma, wybierz Więcej informacji (More info), a potem Uruchom mimo to (Run anyway).",
   "site.quickstart": "Przejdź pięciominutowy szybki start",
   "site.loop.h": "Pętla, która uczy, to pętla, która się domyka",
   "site.loop.p": "Zmieniaj, zapisuj, patrz — a gdy strona się psuje, błąd ląduje w twoim edytorze, w linii, która zawiodła, KVASIR objaśnia go, mając przed sobą twój własny kod, a samouczek sprawdza twoją pracę. Robienie, nauka i eksperymentowanie to tutaj jeden i ten sam ruch.",
