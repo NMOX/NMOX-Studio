@@ -30,7 +30,8 @@ public final class WindowSource {
             "ImportExport",
             "QuestionPane",
             "SendPath",
-            "CollectionRunner");
+            "CollectionRunner",
+            "ResponsePane");
 
     private WindowSource() {
     }

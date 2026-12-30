@@ -11,7 +11,7 @@
 
 apiclient/src/main/java/org/nmox/studio/apiclient/api/SecretLedger.java 1005
 
-apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 3596
+apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 3307
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 

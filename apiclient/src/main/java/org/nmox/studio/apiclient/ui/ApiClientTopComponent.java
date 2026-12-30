@@ -31,7 +31,6 @@ import javax.swing.tree.TreeSelectionModel;
 import org.nmox.studio.apiclient.api.ApiClient;
 import org.nmox.studio.apiclient.api.KeptValues;
 import org.nmox.studio.apiclient.api.ApiResponse;
-import org.nmox.studio.apiclient.api.TestRunner;
 import org.nmox.studio.apiclient.api.WorkspaceIO;
 import org.nmox.studio.apiclient.model.ApiModel.AuthType;
 import org.nmox.studio.apiclient.model.ApiModel.Collection;
@@ -103,7 +102,6 @@ import org.openide.windows.TopComponent;
     "# {0} - the request's name",
     "ApiClientTopComponent_sendLeft=The answer to \"{0}\" came after you left its project, and is not shown.",
     "ApiClientTopComponent_cancel=Cancel",
-    "ApiClientTopComponent_explain=Explain…",
     "ApiClientTopComponent_treeA11y=Collections and requests",
     "ApiClientTopComponent_paramsA11y=Query parameters",
     "ApiClientTopComponent_environmentA11y=Environment",
@@ -171,7 +169,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_body=Body",
     "ApiClientTopComponent_auth=Auth",
     "ApiClientTopComponent_tests=Tests",
-    "ApiClientTopComponent_standards=Standards",
     "ApiClientTopComponent_typeLabel=Type: ",
     "ApiClientTopComponent_tokenLabel=Token (Bearer), or user:password (Basic) — {{vars}} allowed:",
     "ApiClientTopComponent_signIn=Use an OAuth 2 Sign-In",
@@ -184,29 +181,8 @@ import org.openide.windows.TopComponent;
     "# {1} - the name of the request that signs in",
     "ApiClientTopComponent_signInUsed=\"{0}\" now sends the token that \"{1}\" gets",
     "ApiClientTopComponent_keychainNote=<html><small>Stored in the OS keychain, never in .nmoxapi.json. {{vars}} still resolve at send time.</small></html>",
-    "ApiClientTopComponent_explainTooltip=Ask KVASIR what this response means (sends a redacted summary — you confirm first)",
-    "ApiClientTopComponent_findLabel=Find:",
-    "ApiClientTopComponent_saveBody=Save…",
-    "ApiClientTopComponent_saveBodyTooltip=Save the RAW response body to a file (not the pretty-printed view)",
-    // numeric-only arguments on a PlainText.plain-guarded label: no <html> can lead
-    "ApiClientTopComponent_matchCount={0,choice,0#{0,number,0} matches|1#{0,number,0} match|1<{0,number,0} matches}",
-    "ApiClientTopComponent_matchesCapped={0,number,0}+ matches",
-    "ApiClientTopComponent_noResponseToSave=No response to save — send a request first.",
-    "ApiClientTopComponent_saveBodyTitle=Save response body (raw)",
-    "ApiClientTopComponent_savedTruncated=Saved (response was truncated at the capture cap).",
-    "ApiClientTopComponent_savedFile=Saved {0}.",
-    "ApiClientTopComponent_couldNotSave=Could not save: {0}",
     "ApiClientTopComponent_cancelled=Cancelled",
     "ApiClientTopComponent_sending=Sending…",
-    "ApiClientTopComponent_cancelledAfter=Cancelled  ·  {0,number,0}ms",
-    "ApiClientTopComponent_noRouteVerdict=No route — {0}  ·  {1,number,0}ms",
-    "ApiClientTopComponent_bodyBrokeVerdict=HTTP {0,number,0} arrived, then {1}  ·  {2,number,0}ms",
-    // the verdict strip is PlainText.plain-guarded; {0} is the numeric HTTP status
-    "ApiClientTopComponent_verdict={0,number,0}  ·  {1,number,0}ms  ·  {2}",
-    "ApiClientTopComponent_truncatedAt=  ·  body truncated at {0}",
-    "ApiClientTopComponent_noTests=  No tests on this request.",
-    "ApiClientTopComponent_gradeLine=  Security headers grade: {0}",
-    "ApiClientTopComponent_nothingToGrade=  No response — nothing to grade.",
     "ApiClientTopComponent_workspaceRoot=Workspace",
     "ApiClientTopComponent_selectRequestToDuplicate=Select a request to duplicate.",
     "ApiClientTopComponent_duplicatedAs=Duplicated as \"{0}\".",
@@ -348,7 +324,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
     static final Color FAIL_RED = new Color(0xE2, 0x4B, 0x4A);
-    private static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
+    static final Font MONO = new Font(Font.MONOSPACED, Font.PLAIN, 12);
 
     Workspace workspace;
     Request current;
@@ -356,8 +332,10 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** The answer on the screen. */
+    private final ResponsePane responsePane = new ResponsePane(this);
     /** Runs a collection, one request after the other. */
-    private final CollectionRunner runner = new CollectionRunner(this);
+    final CollectionRunner runner = new CollectionRunner(this);
     /** Secret variables on their way to the keychain and the file. */
     final SecretEdits secretEdits = new SecretEdits(this);
     /** Files and commands from other tools, in and out. */
@@ -455,21 +433,9 @@ public final class ApiClientTopComponent extends TopComponent {
         keepTable.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_keep());
     }
 
-    private final JLabel statusLabel = new JLabel(" ");
-    private final javax.swing.JButton explainButton = new javax.swing.JButton(Bundle.ApiClientTopComponent_explain());
-    /** The last delivered response — what Explain would disclose. */
-    private ApiResponse lastResponse;
-    /** {@link #lastResponse} as it may leave the machine; what Explain is given. Null: no secret was sent. */
-    private org.nmox.studio.apiclient.api.SecretRedaction.Disclosable lastDisclosable;
-    private String lastMethod;
-    private String lastUrl;
-    private final JTextArea responseBody = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
-    // response pack (v1.198.0)
-    private final JTextField responseFind = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextField());
-    private final JLabel findCount = new JLabel(" ");
-    private final JTextArea responseHeaders = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
-    private final JPanel testResults = new JPanel();
-    private final JPanel standardsPanel = new JPanel();
+    final JLabel statusLabel = new JLabel(" ");
+    final JTextArea responseBody = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
+    final JTextArea responseHeaders = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
 
     /**
      * The platform's menu-shortcut modifier (⌘ on macOS, Ctrl elsewhere).
@@ -479,7 +445,7 @@ public final class ApiClientTopComponent extends TopComponent {
      * could not reach this window while the ctor threw HeadlessException;
      * the RackTopComponent idiom).
      */
-    private static int menuMask() {
+    static int menuMask() {
         try {
             return java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         } catch (java.awt.HeadlessException ex) {
@@ -500,7 +466,6 @@ public final class ApiClientTopComponent extends TopComponent {
         bodyArea.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_bodyA11y());
         authCombo.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_authTypeA11y());
         responseBody.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_responseBodyA11y());
-        responseFind.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_findA11y());
         responseHeaders.getAccessibleContext().setAccessibleName(Bundle.ApiClientTopComponent_responseHeadersA11y());
 
         saveDebounce = new Timer(800, e -> save());
@@ -752,7 +717,7 @@ public final class ApiClientTopComponent extends TopComponent {
     // the strip's verdict/notice model (v2.85.0): a copy notice shows for a
     // moment and the send's verdict comes back — the walk found "curl
     // command copied" erasing "200 · 15ms · 60 B" until the next send
-    private final TransientNotice strip = new TransientNotice();
+    final TransientNotice strip = new TransientNotice();
     static final int NOTICE_MILLIS = 2_500;
 
     void status(String text) {
@@ -768,38 +733,19 @@ public final class ApiClientTopComponent extends TopComponent {
         show(strip.verdict(text, color));
     }
 
-    private void show(TransientNotice.Shown s) {
+    void show(TransientNotice.Shown s) {
         statusLabel.setForeground(s.color());
         statusLabel.setText(PlainText.plain(s.text()));
     }
 
-    /**
-     * Forgets the shown response and everything Explain could disclose
-     * from it. Package-visible so the re-aim law is testable without a
-     * live tab (v1.172.0).
-     */
-    void clearResponse() {
-        runner.dropRun();
-        lastResponse = null;
-        lastDisclosable = null;
-        lastMethod = null;
-        lastUrl = null;
-        explainButton.setEnabled(false);
-        responseBody.setText("");
-        responseHeaders.setText("");
-        show(strip.clear());
-        testResults.removeAll();
-        standardsPanel.removeAll();
-        // the find bar counts matches in the body just wiped — leaving
-        // the old count up would claim matches in a response that no
-        // longer exists (v1.200.0; the v1.198.0 refind sites covered the
-        // send paths, this is the clearing path)
-        refindInBody();
-    }
-
     /** Test seam: what Explain would send right now, or null when disarmed. */
     ApiResponse armedResponse() {
-        return explainButton.isEnabled() ? lastResponse : null;
+        return responsePane.armedResponse();
+    }
+
+    /** EDT. Takes the answer off the screen, and all that Explain could say of it. */
+    void clearResponse() {
+        responsePane.clearResponse();
     }
 
     /**
@@ -811,11 +757,11 @@ public final class ApiClientTopComponent extends TopComponent {
      * when no response is shown.
      */
     org.nmox.studio.apiclient.api.SecretRedaction.Disclosable disclosable() {
-        if (lastDisclosable != null) {
-            return lastDisclosable;
+        if (responsePane.lastDisclosable != null) {
+            return responsePane.lastDisclosable;
         }
-        return lastResponse == null ? null : new org.nmox.studio.apiclient.api.SecretRedaction.Disclosable(
-                lastResponse, org.nmox.studio.apiclient.api.SecretRedaction.Withheld.NOTHING);
+        return responsePane.lastResponse == null ? null : new org.nmox.studio.apiclient.api.SecretRedaction.Disclosable(
+                responsePane.lastResponse, org.nmox.studio.apiclient.api.SecretRedaction.Withheld.NOTHING);
     }
 
     /**
@@ -828,7 +774,7 @@ public final class ApiClientTopComponent extends TopComponent {
         org.nmox.studio.apiclient.api.SecretRedaction.Disclosable d = disclosable();
         return d == null ? null : new String[]{
             org.nmox.studio.apiclient.api.ResponseDisclosure.what(d.withheld()),
-            org.nmox.studio.apiclient.api.ResponseDisclosure.body(lastMethod, lastUrl, d)};
+            org.nmox.studio.apiclient.api.ResponseDisclosure.body(responsePane.lastMethod, responsePane.lastUrl, d)};
     }
 
     /**
@@ -840,7 +786,7 @@ public final class ApiClientTopComponent extends TopComponent {
     String[] explainIncluded() {
         org.nmox.studio.apiclient.api.SecretRedaction.Disclosable d = disclosable();
         String text = d == null ? null
-                : org.nmox.studio.apiclient.api.ResponseDisclosure.included(lastMethod, lastUrl, d);
+                : org.nmox.studio.apiclient.api.ResponseDisclosure.included(responsePane.lastMethod, responsePane.lastUrl, d);
         return text == null ? null : new String[]{
             org.nmox.studio.apiclient.api.ResponseDisclosure.whatIncluded(), text};
     }
@@ -874,14 +820,14 @@ public final class ApiClientTopComponent extends TopComponent {
      * strength of a search. It leaves only from the preview, where the
      * person has been shown the exact text.
      */
-    private void explainResponse() {
+    void explainResponse() {
         org.nmox.studio.core.spi.KvasirAsk kvasir = explainer.get();
-        if (kvasir == null || lastResponse == null) {
+        if (kvasir == null || responsePane.lastResponse == null) {
             status(Bundle.ApiClientTopComponent_nothingToExplain());
             return;
         }
-        String title = (lastMethod == null ? "GET" : lastMethod) + " · "
-                + (lastResponse.reached() ? String.valueOf(lastResponse.status()) : Bundle.ApiClientTopComponent_noRoute());
+        String title = (responsePane.lastMethod == null ? "GET" : responsePane.lastMethod) + " · "
+                + (responsePane.lastResponse.reached() ? String.valueOf(responsePane.lastResponse.status()) : Bundle.ApiClientTopComponent_noRoute());
         // not lastResponse: a server that echoed a secret variable back has
         // it in the body, and this text leaves the machine
         String[] disclosure = explainDisclosure();
@@ -1272,7 +1218,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 Bundle.ApiClientTopComponent_keepTip());
         editor.add(tabs, BorderLayout.CENTER);
 
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editor, buildResponsePanel());
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editor, responsePane.buildResponsePanel());
         split.setDividerLocation(300);
         return split;
     }
@@ -1328,149 +1274,6 @@ public final class ApiClientTopComponent extends TopComponent {
             ((javax.swing.JComponent) c).setAlignmentX(0f); // one edge, the side reading starts from
         }
         return panel;
-    }
-
-    private JPanel buildResponsePanel() {
-        JPanel panel = new JPanel(new BorderLayout());
-        statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD));
-        statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        JPanel north = new JPanel(new BorderLayout());
-        north.add(statusLabel, BorderLayout.CENTER);
-        // KVASIR is a SOFT dependency (ledger 30): with no rack in the
-        // platform the lookup misses and the button simply never appears
-        if (org.nmox.studio.core.spi.KvasirAsk.find() != null) {
-            explainButton.setToolTipText(Bundle.ApiClientTopComponent_explainTooltip());
-            explainButton.setEnabled(false);
-            explainButton.addActionListener(e -> explainResponse());
-            north.add(explainButton, BorderLayout.LINE_END);
-        }
-        panel.add(north, BorderLayout.NORTH);
-        JTabbedPane tabs = responseTabs;
-        responseBody.setEditable(false);
-        responseBody.setFont(MONO);
-        tabs.addTab(Bundle.ApiClientTopComponent_body(), buildBodyTab());
-        responseHeaders.setEditable(false);
-        responseHeaders.setFont(MONO);
-        tabs.addTab(Bundle.ApiClientTopComponent_headers(), new JScrollPane(responseHeaders));
-        testResults.setLayout(new BoxLayout(testResults, BoxLayout.PAGE_AXIS));
-        tabs.addTab(Bundle.ApiClientTopComponent_tests(), new JScrollPane(testResults));
-        standardsPanel.setLayout(new BoxLayout(standardsPanel, BoxLayout.PAGE_AXIS));
-        tabs.addTab(Bundle.ApiClientTopComponent_standards(), new JScrollPane(standardsPanel));
-        panel.add(tabs, BorderLayout.CENTER);
-        return panel;
-    }
-
-    // ---- response pack: find-in-body + save (v1.198.0) ----
-
-    /** Body tab: the response text over a find bar with an honest count. */
-    private JPanel buildBodyTab() {
-        JPanel body = new JPanel(new BorderLayout());
-        body.add(new JScrollPane(responseBody), BorderLayout.CENTER);
-
-        JPanel bar = new JPanel(new BorderLayout(6, 0));
-        bar.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-        bar.add(new JLabel(Bundle.ApiClientTopComponent_findLabel()), BorderLayout.LINE_START);
-        bar.add(responseFind, BorderLayout.CENTER);
-        JPanel east = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING, 6, 0));
-        east.add(findCount);
-        JButton saveBody = new JButton(Bundle.ApiClientTopComponent_saveBody());
-        saveBody.setToolTipText(Bundle.ApiClientTopComponent_saveBodyTooltip());
-        saveBody.addActionListener(e -> saveResponseBody());
-        east.add(saveBody);
-        bar.add(east, BorderLayout.LINE_END);
-        body.add(bar, BorderLayout.SOUTH);
-
-        responseFind.getDocument().addDocumentListener(new SimpleDoc(this::refindInBody));
-        // Enter jumps to the next match (wrapping); Escape hands focus back
-        responseFind.addActionListener(e -> jumpToNextMatch());
-        responseFind.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("ESCAPE"), "nmox-find-done");
-        responseFind.getActionMap().put("nmox-find-done", new javax.swing.AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                responseBody.requestFocusInWindow();
-            }
-        });
-        // ⌘F / Ctrl+F in the body focuses the find field — the muscle memory
-        responseBody.getInputMap().put(javax.swing.KeyStroke.getKeyStroke(
-                java.awt.event.KeyEvent.VK_F,
-                menuMask()),
-                "nmox-find-in-body");
-        responseBody.getActionMap().put("nmox-find-in-body", new javax.swing.AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                responseFind.requestFocusInWindow();
-                responseFind.selectAll();
-            }
-        });
-        return body;
-    }
-
-    /** EDT. Re-highlights all matches and updates the count label. */
-    private void refindInBody() {
-        responseBody.getHighlighter().removeAllHighlights();
-        String query = responseFind.getText();
-        java.util.List<Integer> matches =
-                ResponseSearch.matches(responseBody.getText(), query);
-        for (int at : matches) {
-            try {
-                responseBody.getHighlighter().addHighlight(at, at + query.length(),
-                        new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(
-                                new Color(255, 200, 0, 120)));
-            } catch (javax.swing.text.BadLocationException ex) {
-                break; // text changed under us; the next refind heals it
-            }
-        }
-        findCount.setText(PlainText.plain(query.isEmpty() ? " "
-                : matches.size() >= ResponseSearch.MAX_MATCHES
-                        ? Bundle.ApiClientTopComponent_matchesCapped(matches.size())
-                        : Bundle.ApiClientTopComponent_matchCount(matches.size())));
-    }
-
-    private void jumpToNextMatch() {
-        java.util.List<Integer> matches =
-                ResponseSearch.matches(responseBody.getText(), responseFind.getText());
-        int at = ResponseSearch.next(matches, responseBody.getCaretPosition());
-        if (at >= 0) {
-            responseBody.setCaretPosition(at);
-            responseBody.moveCaretPosition(at + responseFind.getText().length());
-            responseBody.requestFocusInWindow();
-        }
-    }
-
-    /**
-     * Saves the RAW body of the response on screen — lastResponse.body(),
-     * never the pretty-printed display text — off the EDT. A truncated
-     * capture (the 8 MB response cap) is said out loud, not hidden.
-     */
-    private void saveResponseBody() {
-        ApiResponse toSave = lastResponse;
-        if (toSave == null || !toSave.reached()) {
-            org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                    Bundle.ApiClientTopComponent_noResponseToSave());
-            return;
-        }
-        java.io.File file = new org.openide.filesystems.FileChooserBuilder("api-response-save")
-                .setTitle(Bundle.ApiClientTopComponent_saveBodyTitle())
-                .setFilesOnly(true)
-                .showSaveDialog();
-        if (file == null) {
-            return;
-        }
-        RP.post(() -> {
-            try {
-                java.nio.file.Files.write(file.toPath(),
-                        toSave.body().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                String note = toSave.truncated()
-                        ? Bundle.ApiClientTopComponent_savedTruncated()
-                        : Bundle.ApiClientTopComponent_savedFile(file.getName());
-                java.awt.EventQueue.invokeLater(() ->
-                        org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(note)));
-            } catch (java.io.IOException ex) {
-                java.awt.EventQueue.invokeLater(() ->
-                        org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                                Bundle.ApiClientTopComponent_couldNotSave(ex.getMessage())));
-            }
-        });
     }
 
     // ---- sending ----
@@ -1581,11 +1384,11 @@ public final class ApiClientTopComponent extends TopComponent {
                 // the SENT request, not whatever is selected by now
                 recordHistory(a.sent(), a.response().reached() ? a.response().status() : 0,
                         a.response().millis());
-                showResponse(a.response(), a.results(), a.display(), a.sent(), a.followed());
+                responsePane.showAnswer(a.response(), a.results(), a.display(), a.sent(), a.followed());
                 if (responseTabs.getSelectedComponent() == runPanel) {
                     responseTabs.setSelectedIndex(0); // fix a row's request, Send: the answer is what was asked for
                 }
-                lastDisclosable = a.disclosable();
+                responsePane.lastDisclosable = a.disclosable();
                 if (a.notFollowed() != null) {
                     verdict(a.notFollowed(), Color.GRAY);
                 }
@@ -1710,93 +1513,6 @@ public final class ApiClientTopComponent extends TopComponent {
     private SecretHosts.Answer showHostQuestion(SecretHosts.Ask ask) {
         return java.awt.GraphicsEnvironment.isHeadless() ? SecretHosts.Answer.NOBODY
                 : QuestionPane.showQuestion(Bundle.ApiClientTopComponent_secretHostTitle(ask.host()), questionText(ask));
-    }
-
-    /**
-     * @param sent the request this response answers, as it was when Send
-     *        was pressed
-     * @param followed the strip's words for redirects that were followed, or null
-     */
-    private void showResponse(ApiResponse r, List<TestRunner.Result> results, String display,
-            Request sent, String followed) {
-        sendButton.setText(Bundle.ApiClientTopComponent_send());
-        sendButton.setEnabled(true);
-        // remember what Explain would send: the response actually shown
-        lastResponse = r;
-        lastDisclosable = null; // the send sets it, right after this, when a secret went out
-        // ...and the request it ANSWERS. These read the selection until
-        // 3.14: pick another request while a send was out, and Explain put
-        // that one's method and URL over this response.
-        lastMethod = sent.method;
-        lastUrl = sent.url;
-        explainButton.setEnabled(true);
-        if (r.bodyBroke()) {
-            // the server answered and the body broke off: say both halves
-            verdict(Bundle.ApiClientTopComponent_bodyBrokeVerdict(r.headStatus(), r.error(), r.millis()),
-                    FAIL_RED);
-            responseBody.setText(r.error());
-            refindInBody();
-        } else if (!r.reached()) {
-            boolean cancelled = ApiClient.CANCELLED.equals(r.error());
-            verdict(cancelled ? Bundle.ApiClientTopComponent_cancelledAfter(r.millis())
-                    : Bundle.ApiClientTopComponent_noRouteVerdict(r.error(), r.millis()), cancelled ? Color.GRAY : FAIL_RED);
-            responseBody.setText(cancelled ? "" : r.error());
-            refindInBody();
-        } else {
-            verdict(Bundle.ApiClientTopComponent_verdict(r.status(), r.millis(), humanBytes(r.bytes()))
-                    + (r.truncated() ? Bundle.ApiClientTopComponent_truncatedAt(humanBytes(r.bytes())) : "")
-                    + (followed == null ? "" : "  ·  " + followed), r.ok() ? OK_GREEN : FAIL_RED);
-            responseBody.setText(display == null ? r.body() : display);
-            refindInBody();
-            responseBody.setCaretPosition(0);
-        }
-        StringBuilder h = new StringBuilder();
-        r.headers().forEach((k, v) -> h.append(k).append(": ").append(String.join(", ", v)).append('\n'));
-        responseHeaders.setText(h.toString());
-        responseHeaders.setCaretPosition(0);
-
-        testResults.removeAll();
-        if (results.isEmpty()) {
-            testResults.add(new JLabel(Bundle.ApiClientTopComponent_noTests()));
-        }
-        for (TestRunner.Result res : results) {
-            JLabel line = new JLabel(PlainText.plain((res.passed() ? "  ✓  " : "  ✗  ")
-                    + res.description() + "   (" + res.detail() + ")"));
-            line.setForeground(res.passed() ? OK_GREEN : FAIL_RED);
-            testResults.add(line);
-        }
-        testResults.revalidate();
-        testResults.repaint();
-
-        // the security-header standards, graded on every send
-        standardsPanel.removeAll();
-        if (r.reached()) {
-            org.nmox.studio.apiclient.api.HeaderGrader.Report report =
-                    org.nmox.studio.apiclient.api.HeaderGrader.grade(r.headers());
-            JLabel gradeLine = new JLabel(Bundle.ApiClientTopComponent_gradeLine(report.grade()));
-            gradeLine.setFont(gradeLine.getFont().deriveFont(Font.BOLD));
-            gradeLine.setForeground("A".equals(report.grade()) || "B".equals(report.grade())
-                    ? OK_GREEN : FAIL_RED);
-            standardsPanel.add(gradeLine);
-            for (var check : report.checks()) {
-                String mark = switch (check.verdict()) {
-                    case PASS -> "  ✓  ";
-                    case WARN -> "  !  ";
-                    case MISS -> "  ✗  ";
-                };
-                JLabel line = new JLabel(PlainText.plain(mark + check.standard() + "   — " + check.detail()));
-                line.setForeground(switch (check.verdict()) {
-                    case PASS -> OK_GREEN;
-                    case WARN -> new Color(0xE8, 0xC4, 0x4A);
-                    case MISS -> FAIL_RED;
-                });
-                standardsPanel.add(line);
-            }
-        } else {
-            standardsPanel.add(new JLabel(Bundle.ApiClientTopComponent_nothingToGrade()));
-        }
-        standardsPanel.revalidate();
-        standardsPanel.repaint();
     }
 
     // ---- tree model + selection ----
@@ -3563,11 +3279,6 @@ public final class ApiClientTopComponent extends TopComponent {
                 title, icon, detail == null ? "" : detail, action,
                 ok ? org.openide.awt.NotificationDisplayer.Priority.LOW
                         : org.openide.awt.NotificationDisplayer.Priority.NORMAL);
-    }
-
-    private static String humanBytes(long b) {
-        return b >= 1_000_000 ? org.nmox.studio.core.util.Numbers.display(b / 1_000_000.0, 1) + " MB"
-                : b >= 1_000 ? (b / 1_000) + " KB" : b + " B";
     }
 
     /** A one-liner document listener that runs a callback on any edit. */
