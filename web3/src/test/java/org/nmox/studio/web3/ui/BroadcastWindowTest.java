@@ -168,6 +168,16 @@ class BroadcastWindowTest {
         assertThat(studio.chain.requests).noneMatch(r -> r.getString("method").equals("eth_sendTransaction"));
     }
 
+    @Test
+    @DisplayName("an answer of the network that was left connects nothing")
+    void aLateConnection() throws Exception {
+        studio.connect(LOCAL, ACCOUNT);
+        var now = studio.window.client;
+        studio.connectLate(REMOTE, OTHER);
+        assertThat(studio.window.client).isSameAs(now);
+        assertThat(studio.window.fromCombo.getSelectedItem()).isEqualTo(ACCOUNT);
+    }
+
     // ---- one at a time -------------------------------------------------------------------
 
     @Test
@@ -250,6 +260,18 @@ class BroadcastWindowTest {
         assertThat(tx.getString("value")).isEqualTo("0xde0b6b3a7640000");
         assertThat(Web3WorkspaceIO.load(dir).deployments()).extracting(DeploymentRecord::address).containsExactly(OTHER);
         assertThat(studio.window.session.address()).isEqualTo(OTHER);
+
+        studio.chain.mines("0x0", null);
+        for (int deploys = 2; deploys < 4; deploys++) {
+            undeployed();
+            type(studio.window, "cap (uint256):", "9");
+            studio.person.then(NotifyDescriptor.YES_OPTION);
+            studio.press(studio.window, "Deploy");
+            studio.settle();
+            assertThat(studio.status()).contains("Reverted in block 7");
+            assertThat(studio.chain.sent("eth_sendTransaction")).as("the one before it has ended").hasSize(deploys);
+        }
+        assertThat(studio.window.deployments).as("a deploy that reverted is in no address book").hasSize(1);
     }
 
     // ---- reading -----------------------------------------------------------------------------

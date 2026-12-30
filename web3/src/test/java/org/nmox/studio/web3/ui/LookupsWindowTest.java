@@ -147,6 +147,11 @@ class LookupsWindowTest {
     }
 
     private void transfer(String amount) throws Exception {
+        typeTransfer(amount);
+        studio.settle();
+    }
+
+    private void typeTransfer(String amount) throws Exception {
         java.awt.Container row = StudioFixture.all(studio.window, JLabel.class).stream()
                 .filter(l -> l.getText().endsWith(" transfer")).findFirst().orElseThrow().getParent();
         studio.edt(() -> {
@@ -154,7 +159,6 @@ class LookupsWindowTest {
             StudioFixture.input(row, "n (uint256):").setText(amount);
             button(row, "SEND").doClick();
         });
-        studio.settle();
     }
 
     private static long sentAmount(JSONObject request) {
@@ -174,6 +178,21 @@ class LookupsWindowTest {
         studio.chain.release();
         studio.settle();
         assertThat(studio.window.tokenStrip.tokenDecimals).isNull();
+    }
+
+    @Test
+    @DisplayName("until the open token has told its decimals an amount with a point is refused, though the token before it told its own")
+    void anAmountBeforeTheDecimals() throws Exception {
+        studio.connect(LOCAL, ACCOUNT);
+        studio.chain.mines("0x1", null);
+        answers(COIN, Map.of("name", text("Coin"), "decimals", word(6)));
+        attach(COIN);
+        studio.chain.hold("eth_call");
+        studio.edt(() -> studio.window.interact.openInteractFor(InteractSession.attached(COIN, OTHER, true)));
+        studio.chain.awaitHeld();
+        typeTransfer("1.5");
+        assertThat(studio.status()).contains("decimals()");
+        assertThat(studio.chain.sent("eth_sendTransaction")).isEmpty();
     }
 
     @Test

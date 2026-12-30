@@ -29,8 +29,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ForgeWindowTest {
 
+    /** The home folder of the test; the project is a folder in it, so that a start in the home folder is seen. */
     @TempDir
-    File dir;
+    File home;
+    private File dir;
     private StudioFixture studio;
     private final Trust trust = new Trust();
     private String before;
@@ -49,6 +51,8 @@ class ForgeWindowTest {
 
     @BeforeEach
     void open() throws Exception {
+        dir = new File(home, "project");
+        assertThat(dir.mkdir()).isTrue();
         Files.writeString(dir.toPath().resolve("foundry.toml"), "[profile.default]\n");
         standIn("build", "System.out.println(\"Compiling 1 files\"); System.err.println(\"a warning\");");
         standIn("test", "System.out.println(\"| src/Vault.sol:Vault contract | | | | | |\\n"
@@ -56,7 +60,9 @@ class ForgeWindowTest {
                 + "| close | 100 | 2000 | 2000 | 3000 | 4 |\");");
         before = tools().put("forge", new File(System.getProperty("java.home"),
                 File.separatorChar == '\\' ? "bin\\java.exe" : "bin/java").getPath());
-        studio = new StudioFixture(dir);
+        studio = new StudioFixture(home);
+        studio.aim.at = dir;
+        studio.bind(dir);
         studio.provide(trust);
     }
 

@@ -88,7 +88,7 @@ class WatchAndImportsWindowTest {
         assertThat(studio.status()).contains("not connected");
 
         String local = studio.window.selectedNetwork().name();
-        deployed(record("Vault", CONTRACT, local), record("Elsewhere", OTHER, "another network"));
+        deployed(record("Elsewhere", OTHER, "another network"), record("Vault", CONTRACT, local));
         CountDownLatch asked = oneBlock();
         studio.connect(LOCAL);
         studio.press(studio.window, "START");
@@ -113,6 +113,24 @@ class WatchAndImportsWindowTest {
 
         studio.press(studio.window, "STOP");
         assertThat(studio.status()).isEqualTo("Watch stopped");
+        StudioFixture.button(studio.window, "START");
+        assertThat(studio.chain.sent("eth_getLogs")).noneMatch(r -> r.toString().contains(OTHER));
+    }
+
+    @Test
+    @DisplayName("choosing a network, and reading another project, end the watch of the chain before")
+    void theWatchEndsWithItsNetwork() throws Exception {
+        oneBlock();
+        studio.connect(LOCAL);
+        studio.press(studio.window, "START");
+        JComboBox<?> networks = StudioFixture.all(studio.window, JComboBox.class).stream()
+                .filter(c -> c.getSelectedItem() == Web3StudioTopComponent.LOCAL_ANVIL).findFirst().orElseThrow();
+        studio.edt(() -> networks.setSelectedIndex(0));
+        StudioFixture.button(studio.window, "START");
+
+        studio.connect(LOCAL);
+        studio.press(studio.window, "START");
+        studio.bind(dir);
         StudioFixture.button(studio.window, "START");
     }
 

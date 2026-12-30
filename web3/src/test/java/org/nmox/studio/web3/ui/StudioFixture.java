@@ -162,13 +162,22 @@ final class StudioFixture implements AutoCloseable {
     }
 
     void connect(String url, JsonRpcClient.Transport over, String... accounts) throws Exception {
+        answered(0, url, over, accounts);
+    }
+
+    /** The answer of the probe before the last one. */
+    void connectLate(String url, String... accounts) throws Exception {
+        answered(1, url, chain, accounts);
+    }
+
+    private void answered(int behind, String url, JsonRpcClient.Transport over, String... accounts) throws Exception {
         settle(); // the probe the window made by itself has ended
         Method up = Web3StudioTopComponent.class.getDeclaredMethod("connectionUp", int.class,
                 org.nmox.studio.web3.model.Network.class, JsonRpcClient.class, long.class, long.class, List.class);
         up.setAccessible(true);
         edt(() -> {
             try {
-                up.invoke(window, field("connectSeq"), window.selectedNetwork(),
+                up.invoke(window, (int) field("connectSeq") - behind, window.selectedNetwork(),
                         new JsonRpcClient(url, over), 31337L, 7L, List.of(accounts));
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
