@@ -17,14 +17,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.BorderFactory;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
@@ -58,13 +55,11 @@ import org.nmox.studio.dbstudio.engine.QueryResult;
 import org.nmox.studio.dbstudio.engine.ResultExports;
 import org.nmox.studio.dbstudio.engine.ServicesBackend;
 import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
-import org.nmox.studio.dbstudio.io.WorkspaceEdits;
 import org.nmox.studio.dbstudio.model.ColumnInfo;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.nmox.studio.dbstudio.model.DbEngine;
 import org.nmox.studio.dbstudio.model.TableInfo;
 import org.nmox.studio.dbstudio.search.DbSearchProvider;
-import org.openide.DialogDescriptor;
 import org.nmox.studio.dbstudio.ui.PendingConnections.HeldConnection;
 import org.nmox.studio.dbstudio.ui.StatementRuns.TabContent;
 import org.openide.DialogDisplayer;
@@ -136,7 +131,6 @@ import org.openide.windows.TopComponent;
     // otherwise group digits (1,234 ms) where the old concatenation printed 1234.
     "DbStudioTopComponent_treeA11y=Connections and schema",
     "DbStudioTopComponent_limitA11y=Row limit",
-    "DbStudioTopComponent_savedComboA11y=Saved queries",
     "DbStudioTopComponent_statementResultA11y=Statement result",
     "DbStudioTopComponent_resultRowsA11y=Result rows",
     "DbStudioTopComponent_messageA11y=Message",
@@ -150,13 +144,11 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_explainButton=EXPLAIN",
     "DbStudioTopComponent_cancel=Cancel",
     "DbStudioTopComponent_saveQuery=Save…",
-    "DbStudioTopComponent_manageSaved=Manage…",
     "DbStudioTopComponent_runTooltip=Execute the console against the active connection",
     "DbStudioTopComponent_limitLabel= Limit: ",
     "DbStudioTopComponent_limitTooltip=Fetch at most this many rows per result set",
     "DbStudioTopComponent_cancelTooltip=Cancel what is running: a statement, an Apply, a connect or a listing",
     "DbStudioTopComponent_saveQueryTooltip=Save the console text as a named query (.nmoxdb.json)",
-    "DbStudioTopComponent_savedComboTooltip=Saved queries — selecting one loads it into the console",
     "DbStudioTopComponent_history=History",
     "DbStudioTopComponent_peekOtherDatabase=Console queries \"{0}\" — Edit the connection''s database to \"{1}\" to query it",
     "DbStudioTopComponent_selectConnectionFirst=Select a connection first",
@@ -202,24 +194,6 @@ import org.openide.windows.TopComponent;
     "DbStudioTopComponent_appliedTo=Applied {0,number,0} update(s) to {1}",
     "DbStudioTopComponent_headerMs=   ·   {0,number,0} ms",
     "DbStudioTopComponent_headerFirstRows=   ·   first {0,number,0} rows only",
-    "DbStudioTopComponent_nothingToSave=Nothing to save — the console is empty",
-    "DbStudioTopComponent_nameInput=Name:",
-    "DbStudioTopComponent_saveQueryTitle=Save Query",
-    "DbStudioTopComponent_savedQueryNeedsName=A saved query needs a name",
-    "DbStudioTopComponent_saved=Saved \"{0}\"",
-    "DbStudioTopComponent_loaded=Loaded \"{0}\"",
-    "DbStudioTopComponent_rename=Rename…",
-    "DbStudioTopComponent_delete=Delete…",
-    "DbStudioTopComponent_newNameInput=New name:",
-    "DbStudioTopComponent_renameSavedQueryTitle=Rename Saved Query",
-    "DbStudioTopComponent_savedQueryExists=A saved query named \"{0}\" already exists",
-    "DbStudioTopComponent_renamedTo=Renamed to \"{0}\"",
-    "DbStudioTopComponent_deleteSavedQueryConfirm=Delete saved query \"{0}\"?",
-    "DbStudioTopComponent_deleteSavedQueryTitle=Delete Saved Query",
-    "DbStudioTopComponent_deleted=Deleted \"{0}\"",
-    "DbStudioTopComponent_manageSavedQueriesTitle=Manage Saved Queries",
-    "DbStudioTopComponent_noSavedQueries=No saved queries",
-    "DbStudioTopComponent_savedQueriesPrompt=Saved queries…",
     "DbStudioTopComponent_reloaded=Reloaded {0}",
     "DbStudioTopComponent_reloadedDetail=The file changed outside DB Studio — connections, history and saved queries follow it.",
     "DbStudioTopComponent_notWrittenReloaded={0} changed on disk, so your last change was not written over it — the file was reloaded as it is now; make the change again",
@@ -333,6 +307,8 @@ public final class DbStudioTopComponent extends TopComponent {
     final Map<String, List<TableInfo>> containerCache = new ConcurrentHashMap<>();
     /** The connects on their way, by spec id. EDT only. */
     private final Map<String, ApplyTicket> connecting = new HashMap<>();
+    /** The project's named queries. */
+    private final SavedQueries saved = new SavedQueries(this);
     /** Connections found in .env and in Docker, offered once. */
     private final ConnectionOffers offers = new ConnectionOffers(this);
     /** The console's runs and the grids' Applies. */
@@ -359,18 +335,11 @@ public final class DbStudioTopComponent extends TopComponent {
     private final JButton explainButton = new JButton(Bundle.DbStudioTopComponent_explainButton());
     private final JButton cancelButton = new JButton(Bundle.DbStudioTopComponent_cancel());
     private final JButton saveQueryButton = new JButton(Bundle.DbStudioTopComponent_saveQuery());
-    private final JComboBox<Object> savedCombo = new JComboBox<>();
-    /** The combo's trailing action row: opens the Manage dialog (v1.266.0). */
-    private static final String MANAGE_SAVED = Bundle.DbStudioTopComponent_manageSaved();
-    /** Guards the saved-combo's action listener during programmatic refills. */
-    private boolean savedComboRefreshing;
     final JSpinner limitSpinner = new JSpinner(new SpinnerNumberModel(200, 1, 1_000_000, 100));
     {
         limitSpinner.getAccessibleContext().setAccessibleName(Bundle.DbStudioTopComponent_limitA11y());
     }
     private final JLabel statusLabel = new JLabel(" ");
-    /** The project's saved queries — mirrors .nmoxdb.json. */
-    private List<DbWorkspaceIO.SavedQuery> savedQueries = new ArrayList<>();
     /** Discriminates our own .nmoxdb.json writes from foreign edits (git pull, hand edit). */
     private final org.nmox.studio.dbstudio.io.ExternalEdits externalEdits =
             new org.nmox.studio.dbstudio.io.ExternalEdits();
@@ -424,7 +393,6 @@ public final class DbStudioTopComponent extends TopComponent {
     private String consolePlaceholder = "SELECT \u2026;";
 
     public DbStudioTopComponent() {
-        savedCombo.getAccessibleContext().setAccessibleName(Bundle.DbStudioTopComponent_savedComboA11y());
         setName(Bundle.CTL_DbStudioTopComponent());
         setToolTipText(Bundle.HINT_DbStudioTopComponent());
         setLayout(new BorderLayout());
@@ -560,12 +528,9 @@ public final class DbStudioTopComponent extends TopComponent {
         bar.add(cancelButton);
         bar.addSeparator();
         saveQueryButton.setToolTipText(Bundle.DbStudioTopComponent_saveQueryTooltip());
-        saveQueryButton.addActionListener(e -> saveCurrentQuery());
+        saveQueryButton.addActionListener(e -> saved.saveCurrentQuery());
         bar.add(saveQueryButton);
-        savedCombo.setRenderer(new SavedQueryRenderer());
-        savedCombo.setToolTipText(Bundle.DbStudioTopComponent_savedComboTooltip());
-        savedCombo.addActionListener(e -> savedQueryPicked());
-        bar.add(savedCombo);
+        bar.add(saved.buildSavedCombo());
         bar.addSeparator();
         statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD));
         statusLabel.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
@@ -606,7 +571,7 @@ public final class DbStudioTopComponent extends TopComponent {
             refreshActions();
         });
         panel.add(new JScrollPane(console), BorderLayout.CENTER);
-        refreshSavedCombo();
+        saved.refreshSavedCombo();
         return panel;
     }
 
@@ -1073,177 +1038,6 @@ public final class DbStudioTopComponent extends TopComponent {
             return Bundle.DbStudioTopComponent_workspaceNewer(DbWorkspaceIO.FILENAME);
         }
         return Bundle.DbStudioTopComponent_workspaceReadOnly(DbWorkspaceIO.FILENAME);
-    }
-
-
-    /** "Save query…": name prompt (default = the text's first 30 chars), replace-by-name. */
-    private void saveCurrentQuery() {
-        String text = console.getText();
-        if (ConsoleMimes.isPlaceholderOrBlank(text)) {
-            status(Bundle.DbStudioTopComponent_nothingToSave(), FAIL_RED);
-            return;
-        }
-        NotifyDescriptor.InputLine input =
-                new NotifyDescriptor.InputLine(Bundle.DbStudioTopComponent_nameInput(), Bundle.DbStudioTopComponent_saveQueryTitle());
-        input.setInputText(WorkspaceEdits.defaultName(text));
-        if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION) {
-            return;
-        }
-        String name = input.getInputText().strip();
-        if (name.isEmpty()) {
-            status(Bundle.DbStudioTopComponent_savedQueryNeedsName(), FAIL_RED);
-            return;
-        }
-        ConnectionSpec spec = activeSpec();
-        savedQueries = WorkspaceEdits.withSaved(savedQueries,
-                new DbWorkspaceIO.SavedQuery(name, text, spec == null ? "" : engineLabel(spec)));
-        saveWorkspace();
-        refreshSavedCombo();
-        status(Bundle.DbStudioTopComponent_saved(name), OK_GREEN);
-    }
-
-    /** Selecting a saved query loads it into the console; the combo snaps back to its label. */
-    private void savedQueryPicked() {
-        if (savedComboRefreshing) {
-            return;
-        }
-        Object picked = savedCombo.getSelectedItem();
-        if (picked instanceof DbWorkspaceIO.SavedQuery query) {
-            console.setText(query.text());
-            status(Bundle.DbStudioTopComponent_loaded(query.name()), Color.GRAY);
-        } else if (MANAGE_SAVED.equals(picked)) {
-            SwingUtilities.invokeLater(this::manageSavedQueries);
-        }
-        if (picked instanceof DbWorkspaceIO.SavedQuery || MANAGE_SAVED.equals(picked)) {
-            SwingUtilities.invokeLater(() -> {
-                savedComboRefreshing = true;
-                try {
-                    savedCombo.setSelectedIndex(0);
-                } finally {
-                    savedComboRefreshing = false;
-                }
-            });
-        }
-    }
-
-    /**
-     * The Manage Saved Queries dialog: a list plus Rename/Delete. All
-     * list edits go through {@link WorkspaceEdits} (pure, test-pinned);
-     * Delete defaults to the SAFE button per the v1.98.0 idiom, and a
-     * rename that would collide with another saved query is refused
-     * with a status line rather than silently destroying it.
-     */
-    private void manageSavedQueries() {
-        javax.swing.DefaultListModel<DbWorkspaceIO.SavedQuery> model =
-                new javax.swing.DefaultListModel<>();
-        savedQueries.forEach(model::addElement);
-        javax.swing.JList<DbWorkspaceIO.SavedQuery> list = new javax.swing.JList<>(model);
-        list.setCellRenderer(new SavedQueryRenderer());
-        list.setVisibleRowCount(8);
-        if (!model.isEmpty()) {
-            list.setSelectedIndex(0);
-        }
-        JButton rename = new JButton(Bundle.DbStudioTopComponent_rename());
-        JButton delete = new JButton(Bundle.DbStudioTopComponent_delete());
-        Runnable syncButtons = () -> {
-            boolean has = list.getSelectedValue() != null;
-            rename.setEnabled(has);
-            delete.setEnabled(has);
-        };
-        list.addListSelectionListener(e -> syncButtons.run());
-        syncButtons.run();
-        rename.addActionListener(e -> {
-            DbWorkspaceIO.SavedQuery q = list.getSelectedValue();
-            if (q == null) {
-                return;
-            }
-            NotifyDescriptor.InputLine input =
-                    new NotifyDescriptor.InputLine(Bundle.DbStudioTopComponent_newNameInput(), Bundle.DbStudioTopComponent_renameSavedQueryTitle());
-            input.setInputText(q.name());
-            if (DialogDisplayer.getDefault().notify(input) != NotifyDescriptor.OK_OPTION) {
-                return;
-            }
-            String newName = input.getInputText().strip();
-            if (newName.isEmpty() || newName.equals(q.name())) {
-                return;
-            }
-            java.util.List<DbWorkspaceIO.SavedQuery> renamed =
-                    WorkspaceEdits.withRenamed(savedQueries, q.name(), newName);
-            if (renamed.equals(savedQueries)) {
-                status(Bundle.DbStudioTopComponent_savedQueryExists(newName), FAIL_RED);
-                return;
-            }
-            savedQueries = renamed;
-            saveWorkspace();
-            refreshSavedCombo();
-            int index = list.getSelectedIndex();
-            model.clear();
-            savedQueries.forEach(model::addElement);
-            list.setSelectedIndex(Math.min(index, model.size() - 1));
-            status(Bundle.DbStudioTopComponent_renamedTo(newName), OK_GREEN);
-        });
-        delete.addActionListener(e -> {
-            DbWorkspaceIO.SavedQuery q = list.getSelectedValue();
-            if (q == null) {
-                return;
-            }
-            // full ctor so Enter lands on the SAFE option (v1.98.0 law)
-            NotifyDescriptor confirm = new NotifyDescriptor(
-                    org.nmox.studio.core.util.PlainDialogs.plain(Bundle.DbStudioTopComponent_deleteSavedQueryConfirm(q.name()), Bundle.DbStudioTopComponent_messageA11y()),
-                    Bundle.DbStudioTopComponent_deleteSavedQueryTitle(),
-                    NotifyDescriptor.YES_NO_OPTION,
-                    NotifyDescriptor.QUESTION_MESSAGE,
-                    null,
-                    NotifyDescriptor.NO_OPTION);
-            if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.YES_OPTION) {
-                return;
-            }
-            savedQueries = WorkspaceEdits.withoutSaved(savedQueries, q.name());
-            saveWorkspace();
-            refreshSavedCombo();
-            int index = list.getSelectedIndex();
-            model.removeElement(q);
-            if (!model.isEmpty()) {
-                list.setSelectedIndex(Math.min(index, model.size() - 1));
-            }
-            syncButtons.run();
-            status(Bundle.DbStudioTopComponent_deleted(q.name()), Color.GRAY);
-        });
-        JPanel south = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
-        south.add(rename);
-        south.add(delete);
-        JPanel panel = new JPanel(new BorderLayout(0, 6));
-        panel.add(new JScrollPane(list), BorderLayout.CENTER);
-        panel.add(south, BorderLayout.SOUTH);
-        DialogDescriptor dd = new DialogDescriptor(panel, Bundle.DbStudioTopComponent_manageSavedQueriesTitle(),
-                true, new Object[]{DialogDescriptor.CLOSED_OPTION}, DialogDescriptor.CLOSED_OPTION,
-                DialogDescriptor.DEFAULT_ALIGN, null, null);
-        DialogDisplayer.getDefault().notify(dd);
-    }
-
-    private void refreshSavedCombo() {
-        savedComboRefreshing = true;
-        try {
-            savedCombo.removeAllItems();
-            savedCombo.addItem(savedQueries.isEmpty()
-                    ? Bundle.DbStudioTopComponent_noSavedQueries() : Bundle.DbStudioTopComponent_savedQueriesPrompt());
-            for (DbWorkspaceIO.SavedQuery query : savedQueries) {
-                savedCombo.addItem(query);
-            }
-            if (!savedQueries.isEmpty()) {
-                // renaming/deleting lives behind one row instead of a
-                // context menu a combo popup cannot host (v1.266.0 — the
-                // DBA persona walk found saved queries could only ever be
-                // recalled; a typo'd name lived forever unless the user
-                // hand-edited .nmoxdb.json)
-                savedCombo.addItem(MANAGE_SAVED);
-            }
-            savedCombo.setSelectedIndex(0);
-            savedCombo.setEnabled(!savedQueries.isEmpty());
-            savedCombo.setMaximumSize(savedCombo.getPreferredSize());
-        } finally {
-            savedComboRefreshing = false;
-        }
     }
 
     // ---- .nmoxdb.json edited outside the studio ----
@@ -2261,8 +2055,8 @@ public final class DbStudioTopComponent extends TopComponent {
         // this person's own history (3.4); with none yet, a pre-3.4 file's
         // legacy rows, which the next save moves into this person's state
         runHistory.seed(personalHistory != null ? personalHistory : workspace.history());
-        savedQueries = new ArrayList<>(workspace.saved());
-        refreshSavedCombo();
+        saved.savedQueries = new ArrayList<>(workspace.saved());
+        saved.refreshSavedCombo();
         rebuildTree();
         publishSearch();
         status(specs.isEmpty() ? " "
@@ -2328,7 +2122,7 @@ public final class DbStudioTopComponent extends TopComponent {
         }
         File file = new File(boundDir(), DbWorkspaceIO.FILENAME);
         String json = DbWorkspaceIO.toJson(new DbWorkspaceIO.Workspace(
-                specs, runHistory.persistedHistory, savedQueries));
+                specs, runHistory.persistedHistory, saved.savedQueries));
         // the shared file no longer carries the history (3.4); writing this
         // person's copy first is what moves a pre-3.4 file's rows over
         // before the shared write drops them
@@ -2654,24 +2448,7 @@ public final class DbStudioTopComponent extends TopComponent {
         }
     }
 
-    /** Saved-query combo entries: the name, plus a grey engine badge. */
-    private static final class SavedQueryRenderer extends DefaultListCellRenderer {
-        @Override
-        public Component getListCellRendererComponent(JList<?> list, Object value,
-                int index, boolean isSelected, boolean cellHasFocus) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            if (value instanceof DbWorkspaceIO.SavedQuery query) {
-                setText("<html>" + esc(query.name())
-                        + (query.engine().isEmpty() ? ""
-                                : " <font color='#8a8a8a'>[" + esc(query.engine()) + "]</font>")
-                        + "</html>");
-                setToolTipText(PlainText.plain(query.text()));
-            }
-            return this;
-        }
-    }
-
-    private static String esc(String s) {
+    static String esc(String s) {
         return PlainText.escape(s);
     }
 

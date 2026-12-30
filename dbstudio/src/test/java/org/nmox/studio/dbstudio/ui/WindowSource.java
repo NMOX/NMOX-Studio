@@ -29,7 +29,8 @@ public final class WindowSource {
             "PendingConnections",
             "RunHistory",
             "StatementRuns",
-            "ConnectionOffers");
+            "ConnectionOffers",
+            "SavedQueries");
 
     private WindowSource() {
     }
