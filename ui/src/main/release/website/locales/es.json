@@ -40,7 +40,7 @@
   "site.laws.l2": "Los secretos viven en tu llavero, o cifrados en los ajustes de la app en Windows, nunca en un archivo del proyecto.",
   "site.laws.l3": "Abrir un proyecto ajeno no ejecuta nada de su código sin preguntarte primero.",
   "site.laws.l4": "Los kits nunca sobrescriben; el cableado nunca se duplica.",
-  "site.laws.l5": "Forzar el cierre termina lo que la app inició.",
+  "site.laws.l5": "Al salir, la app termina lo que inició.",
   "site.colophon": "Construido en NMOX Studio, verificado por sus propios kits, servido por su propio rack. Apache-2.0.",
   "site.footer.nav": "Enlaces del proyecto",
   "site.footer.guide": "Guía del usuario",

@@ -40,7 +40,7 @@
   "site.laws.l2": "Bí mật sống trong chùm khóa của bạn, hoặc được mã hóa trong cài đặt của ứng dụng trên Windows, không bao giờ trong một tệp dự án.",
   "site.laws.l3": "Mở dự án của người lạ không chạy chút mã nào của nó mà không hỏi bạn trước.",
   "site.laws.l4": "Bộ công cụ không bao giờ ghi đè; đấu nối không bao giờ nhân đôi.",
-  "site.laws.l5": "Buộc thoát kết thúc những gì ứng dụng đã khởi chạy.",
+  "site.laws.l5": "Khi thoát, ứng dụng kết thúc những gì nó đã khởi chạy.",
   "site.colophon": "Dựng trong NMOX Studio, kiểm bằng chính các bộ công cụ của nó, phục vụ bởi chính giá thiết bị của nó. Apache-2.0.",
   "site.footer.nav": "Liên kết của dự án",
   "site.footer.guide": "Hướng dẫn sử dụng",

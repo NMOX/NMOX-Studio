@@ -40,7 +40,7 @@
   "site.laws.l2": "Les secrets vivent dans votre trousseau, ou chiffrés dans les réglages de l’application sous Windows, jamais dans un fichier de projet.",
   "site.laws.l3": "Ouvrir le projet d’un inconnu n’exécute rien de son code sans vous demander d’abord.",
   "site.laws.l4": "Les kits n’écrasent jamais rien ; le câblage ne se duplique jamais.",
-  "site.laws.l5": "Une fermeture forcée arrête ce que l’application a lancé.",
+  "site.laws.l5": "En quittant, l’application arrête ce qu’elle a lancé.",
   "site.colophon": "Construit dans NMOX Studio, vérifié par ses propres kits, servi par son propre rack. Apache-2.0.",
   "site.footer.nav": "Liens du projet",
   "site.footer.guide": "Guide de l’utilisateur",

@@ -40,7 +40,7 @@
   "site.laws.l2": "Geheimnisse wohnen in Ihrem Schlüsselbund, unter Windows verschlüsselt in den Einstellungen der App, nie in einer Projektdatei.",
   "site.laws.l3": "Ein fremdes Projekt zu öffnen führt nichts von seinem Code aus, ohne Sie vorher zu fragen.",
   "site.laws.l4": "Kits überschreiben nie; Verdrahtung verdoppelt sich nie.",
-  "site.laws.l5": "Ein erzwungenes Beenden beendet, was die App gestartet hat.",
+  "site.laws.l5": "Beim Beenden beendet die App, was sie gestartet hat.",
   "site.colophon": "Gebaut in NMOX Studio, geprüft von seinen eigenen Kits, ausgeliefert von seinem eigenen Rack. Apache-2.0.",
   "site.footer.nav": "Projekt-Links",
   "site.footer.guide": "Benutzerhandbuch",

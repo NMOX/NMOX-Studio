@@ -40,7 +40,7 @@
   "site.laws.l2": "Rahasia tinggal di gantungan kunci Anda, atau terenkripsi di pengaturan aplikasi di Windows, tidak pernah di berkas proyek.",
   "site.laws.l3": "Membuka proyek orang asing tidak menjalankan kodenya tanpa bertanya kepada Anda lebih dulu.",
   "site.laws.l4": "Kit tidak pernah menimpa; perangkaian tidak pernah berganda.",
-  "site.laws.l5": "Penutupan paksa menghentikan apa yang dijalankan aplikasi.",
+  "site.laws.l5": "Saat keluar, aplikasi menghentikan apa yang dijalankannya.",
   "site.colophon": "Dibangun di NMOX Studio, diperiksa oleh kitnya sendiri, disajikan oleh raknya sendiri. Apache-2.0.",
   "site.footer.nav": "Tautan proyek",
   "site.footer.guide": "Panduan pengguna",
