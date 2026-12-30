@@ -139,6 +139,8 @@ class ReaimUnderDialogTest {
             return null;
         });
         f.saved();
+        // the project change had already said that this one waits; what came last is the other's save
+        assertThat(f.status()).contains("was saved in " + theirs.getFileName());
         assertThat(f.window.pending.heldConnections).extracting(PendingConnections.HeldConnection::dir)
                 .as("the other project's was written, this one's waits").containsExactly(project.toFile());
         assertThat(Files.readString(project.resolve(DbWorkspaceIO.FILENAME))).startsWith("<<<<<<<");

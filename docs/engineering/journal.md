@@ -22,7 +22,7 @@ lessons are here, under 2026-07-13.
 
 ## 2026-12-30: v3.24.7
 
-Three windows taken apart, 12,275 lines down to 5,445 between them, by the
+Three windows taken apart, 12,275 lines down to 5,449 between them, by the
 same recipe. The structure was the easy half.
 
 1. **One finding was a class of defect.** The reviewer of Contract Studio
@@ -31,6 +31,12 @@ same recipe. The structure was the easy half.
    as "stopped" is wrong. The other two windows had the same mistake in
    about a dozen and in six places, and in DB Studio it could delete a password. A
    finding is asked of the neighbours before it is closed.
+   And the fix written for the neighbours was itself half of one. It looked
+   when the question was answered, not when the file it named had been read,
+   and it kept a confirmed connection in memory, where closing the app loses
+   it. That sentence stood in the ledger as a small leftover until the
+   reviewer called it what it was. A person's confirmed work in memory only
+   is data loss with a delay.
 2. **Splitting a class moves its lines under rules that skipped it by name.**
    The coverage floor left out the window, and counts the parts that leave
    it. The gates that read the window's source would have gone on passing over

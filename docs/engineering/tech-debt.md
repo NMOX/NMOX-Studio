@@ -46,7 +46,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
-| 170 | correctness | A late receipt that cannot be saved is only in its balloon, and a held connection goes when the app is closed. |
+| 170 | correctness | Two copies of one repository share a database password, and a late receipt that cannot be saved is only in its balloon. |
 | 167 | correctness | A key or password typed into the app can be refused by the keychain without a word: the platform only logs it. |
 | 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
 | 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
@@ -148,15 +148,21 @@ the address is the secret. A name that includes the project needs the old
 name read once and moved, as D2 did for the cloud tokens.
 
 ### 170. What the split of the three windows left
-Status: open [correctness] A late receipt that cannot be saved is only in its balloon, and a held connection goes when the app is closed.
+Status: open [correctness] Two copies of one repository share a database password, and a late receipt that cannot be saved is only in its balloon.
 
 From the reviews of packages D4 and D6.
 
 - A deployment that is confirmed after its address book became unreadable is
   refused, and its address is said in a balloon. Nothing tries again.
-- A connection confirmed under a project change is held in memory for its own
-  project. Closing the app before that project is opened again loses it. The
-  status line says that it is not saved yet.
+- A database password is kept under the connection's id alone, and two
+  worktrees of one repository name the same id. "Remove connection" in one
+  deletes the password the other still needs; it is asked for again there.
+  The cure is item 169's: a name that includes the project.
+- A connection confirmed under a project change is written into its own
+  project's file. If that file cannot be written, the connection is held in
+  memory, and closing the app before the project is opened again loses it.
+  The status line says that it is not saved yet.
+- What was run in the project that was left is not in that project's history.
 
 ## Added by 3.24.6 (2026-12-30)
 

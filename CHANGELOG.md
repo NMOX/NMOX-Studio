@@ -19,7 +19,12 @@ open while another project was opened was answered for the wrong one.
   written into its file. The same held for networks, imports and addresses in
   Contract Studio and for collections, environments, history and imports in
   API Studio. Now nothing is changed and the window says so. A connection you
-  had just filled in is kept and saved with its own project.
+  had just filled in is saved with its own project.
+- **A query or an import that finishes after you changed the project** no
+  longer puts its rows, its text or its requests into the next one. The same
+  goes for the offer to use a dev server's address as the base URL.
+- **DB Studio keeps your edit of a connection** that a pull took out of the
+  project file while you were editing it. It said "Updated" and lost it.
 - **Contract Studio deploys what you built last.** A contract that was
   selected while you built again kept its old code, and Deploy sent that.
 - **A network whose address is a secret connects to what you typed.** The
@@ -44,7 +49,7 @@ open while another project was opened was answered for the wrong one.
 
 - **The three largest windows are less than half as long as they were.** API
   Studio's went from 5,181 lines to 1,987, Contract Studio's from 3,689 to
-  1,820 and DB Studio's from 3,405 to 1,638. Each part has one job and tests
+  1,820 and DB Studio's from 3,405 to 1,642. Each part has one job and tests
   of its own, and the windows look and work as before.
 
 ## [3.24.6] - 2026-12-30

@@ -1111,12 +1111,14 @@ the question before an Apply still name the very statements that are run, on
 the connection the grid was read on, and is anything but Apply still a no?
 
 **As built (3.24.7, 2026-12-30).** Contract Studio's window has 1,820 lines
-and DB Studio's 1,638. The review of Contract Studio found that a dialog runs
+and DB Studio's 1,642. The review of Contract Studio found that a dialog runs
 the event thread, so a project change goes through while a question is open
 and the answer then met the next project. The same was true of the other two
 windows, and all three now take the project when they ask and compare it when
 they are answered (`leftSince`, `reloadedSince`). It is a rule for every new
-question in a window that follows the project.
+question in a window that follows the project. The review of DB Studio then
+showed that the question is only half of it: what is read or run after the
+answer, and a balloon pressed later, need the same look when they land.
 
 ## Held, with the condition that reopens each
 
