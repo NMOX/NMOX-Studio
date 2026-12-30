@@ -216,7 +216,7 @@ final class SendPath {
                                     java.nio.CharBuffer.wrap(window.authField.getPassword()))) {
                                 window.withLoading(() -> window.authField.setText(live.authToken));
                             }
-                            window.refreshTokenNote();
+                            window.authTab.refreshTokenNote();
                         }
                     });
                 }

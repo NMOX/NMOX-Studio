@@ -42,6 +42,7 @@ import org.nmox.studio.apiclient.ui.SecretEdits.Written;
 import org.nmox.studio.apiclient.ui.SendPath.Answer;
 import org.nmox.studio.apiclient.ui.SendPath.Landing;
 import org.nmox.studio.apiclient.ui.ExplainResponse.ExplainChoice;
+import org.nmox.studio.apiclient.ui.AuthTab.TokenNote;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
@@ -167,18 +168,6 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_body=Body",
     "ApiClientTopComponent_auth=Auth",
     "ApiClientTopComponent_tests=Tests",
-    "ApiClientTopComponent_typeLabel=Type: ",
-    "ApiClientTopComponent_tokenLabel=Token (Bearer), or user:password (Basic) — {{vars}} allowed:",
-    "ApiClientTopComponent_signIn=Use an OAuth 2 Sign-In",
-    "ApiClientTopComponent_signInTip=Send the token this collection's sign-in keeps. Without one, adds the request that signs in",
-    "ApiClientTopComponent_signInItself=This request is the sign-in itself. Select one that needs its token",
-    "ApiClientTopComponent_signInHasAuth=Empty the field on this tab and set Type to NONE first: this request has a credential already",
-    "# {0} - a request''s name",
-    "ApiClientTopComponent_signInAdded=Fill in these fields and the address beside Send. \"{0}\" will send the token",
-    "# {0} - a request''s name",
-    "# {1} - the name of the request that signs in",
-    "ApiClientTopComponent_signInUsed=\"{0}\" now sends the token that \"{1}\" gets",
-    "ApiClientTopComponent_keychainNote=<html><small>Stored in the OS keychain, never in .nmoxapi.json. {{vars}} still resolve at send time.</small></html>",
     "ApiClientTopComponent_cancelled=Cancelled",
     "ApiClientTopComponent_sending=Sending…",
     "ApiClientTopComponent_workspaceRoot=Workspace",
@@ -249,7 +238,6 @@ import org.openide.windows.TopComponent;
     // {0} is the variables as typed in a request: '{{'api_key'}}'
     "ApiClientTopComponent_secretLineBreak=Not sent — the value of {0} has a line break in it, and a request header cannot carry one. Set it again in Variables…, without the line break.",
     "ApiClientTopComponent_tokenLineBreak=Not sent — this request’s saved token or password has a line break in it, and a request header cannot carry one. Type it again on the Auth tab, without the line break.",
-    "ApiClientTopComponent_tokenNotGivenNote=<html><small>This request has a saved token or password, and the keychain did not give it. Unlock the keychain, or allow the access, and press Send; or type it again.</small></html>",
     // {0} is the workspace file's name
     "ApiClientTopComponent_fileTokenTitle=A token arrived in {0}",
     // {0} is a list of request names
@@ -319,6 +307,8 @@ public final class ApiClientTopComponent extends TopComponent {
     /** The send itself; a field so a test can make it throw. */
     volatile Sender sender = client::exchange;
     final SessionPanel session = new SessionPanel(this::environmentName);
+    /** The Auth tab and its note. */
+    final AuthTab authTab = new AuthTab(this);
     /** Hands an answer to the AI provider, after asking. */
     private final ExplainResponse explain = new ExplainResponse(this);
     /** The answer on the screen. */
@@ -337,7 +327,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     final Timer saveDebounce;
-    private boolean loading;
+    boolean loading;
 
     /**
      * Runs a UI-mutating body with the {@code loading} guard raised, and
@@ -406,9 +396,9 @@ public final class ApiClientTopComponent extends TopComponent {
     private final JTable paramsTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTable headersTable = org.nmox.studio.core.util.PlainTables.disableHtml(new JTable());
     private final JTextArea bodyArea = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea());
-    private final FormPanel formPanel = new FormPanel(new JScrollPane(bodyArea), this::boundDir,
+    final FormPanel formPanel = new FormPanel(new JScrollPane(bodyArea), this::boundDir,
             () -> List.copyOf(secretNames(workspace.active())), this::touch, this::bindRequest);
-    private final JComboBox<AuthType> authCombo = new JComboBox<>(AuthType.values());
+    final JComboBox<AuthType> authCombo = new JComboBox<>(AuthType.values());
     // A JPasswordField, not a plaintext JTextField (v1.97.0): the token
     // is a secret, so it neither echoes on screen nor is written to the
     // committable .nmoxapi.json — it lives in the OS keychain.
@@ -1082,7 +1072,7 @@ public final class ApiClientTopComponent extends TopComponent {
             }
         }));
         tabs.addTab(Bundle.ApiClientTopComponent_body(), formPanel);
-        tabs.addTab(Bundle.ApiClientTopComponent_auth(), buildAuthPanel());
+        tabs.addTab(Bundle.ApiClientTopComponent_auth(), authTab.buildAuthPanel());
         tabs.addTab(Bundle.ApiClientTopComponent_tests(), new JScrollPane(testsTable));
         tabs.addTab(Bundle.ApiClientTopComponent_keep(), null, new JScrollPane(keepTable),
                 Bundle.ApiClientTopComponent_keepTip());
@@ -1091,59 +1081,6 @@ public final class ApiClientTopComponent extends TopComponent {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editor, responsePane.buildResponsePanel());
         split.setDividerLocation(300);
         return split;
-    }
-
-    private JPanel buildAuthPanel() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.PAGE_AXIS));
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        JPanel row = new JPanel();
-        row.setLayout(new BoxLayout(row, BoxLayout.LINE_AXIS));
-        row.add(new JLabel(Bundle.ApiClientTopComponent_typeLabel()));
-        authCombo.addActionListener(e -> {
-            if (!loading && current != null) {
-                current.authType = (AuthType) authCombo.getSelectedItem();
-                touch();
-                refreshTokenNote();
-            }
-        });
-        row.add(authCombo);
-        panel.add(row);
-        panel.add(new JLabel(" "));
-        panel.add(new JLabel(Bundle.ApiClientTopComponent_tokenLabel()));
-        authField.getDocument().addDocumentListener(new SimpleDoc(() -> {
-            if (!loading && current != null) {
-                if (authField.getPassword().length > 0) {
-                    emptied.remove(current);
-                } else if (keptTokens.containsKey(current)) {
-                    emptied.add(current);
-                }
-                current.authToken = new String(authField.getPassword());
-                // typed value is the truth — a later lazy hydration must
-                // not refill a deliberately cleared field from the keychain
-                hydratedAuth.add(current);
-                noteHomes(List.of(current));
-                touch();
-                if (SendPath.blank(current.authToken)) {
-                    refreshTokenNote(); // cleared: an older release's token would be used again, and the line says so
-                } else {
-                    showTokenNote(TokenNote.NONE); // a token typed here is the one that will be used
-                }
-            }
-        }));
-        panel.add(authField);
-        tokenNote.setVisible(false);
-        panel.add(tokenNote);
-        panel.add(new JLabel(Bundle.ApiClientTopComponent_keychainNote()));
-        panel.add(new JLabel(" "));
-        JButton signIn = new JButton(Bundle.ApiClientTopComponent_signIn());
-        signIn.setToolTipText(Bundle.ApiClientTopComponent_signInTip());
-        signIn.addActionListener(e -> useSignIn());
-        panel.add(signIn);
-        for (java.awt.Component c : panel.getComponents()) {
-            ((javax.swing.JComponent) c).setAlignmentX(0f); // one edge, the side reading starts from
-        }
-        return panel;
     }
 
     // ---- sending ----
@@ -1432,7 +1369,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 withLoading(() -> authField.setText(r.authToken));
             }
         });
-        refreshTokenNote();
+        authTab.refreshTokenNote();
     }
 
     /**
@@ -1564,7 +1501,7 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** The requests whose token the person took out of the field and has not typed again. */
-    private final java.util.Set<Request> emptied = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    final java.util.Set<Request> emptied = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** One look-up at a time: a second one waits for the first one's answer. Never taken on the EDT. */
     private final Object hydrating = new Object();
 
@@ -1655,7 +1592,7 @@ public final class ApiClientTopComponent extends TopComponent {
                     keptTokens.put(live, old);
                     if (current == live) {
                         withLoading(() -> authField.setText(old));
-                        showTokenNote(TokenNote.NONE);
+                        authTab.showTokenNote(TokenNote.NONE);
                     }
                 }
             });
@@ -1688,55 +1625,11 @@ public final class ApiClientTopComponent extends TopComponent {
     }
 
     /** The line under the Auth field, for an empty field over a token that exists. */
-    private final JLabel tokenNote = new JLabel(Bundle.ApiClientTopComponent_olderTokenNote());
+    final JLabel tokenNote = new JLabel(Bundle.ApiClientTopComponent_olderTokenNote());
 
-    /**
-     * EDT. An empty Auth field says "no token", and twice that is not so.
-     * After an upgrade the token is still under the older release's slot,
-     * which is not read before a yes; a review measured what that looked
-     * like (a token gone) and what people did (pasted it again). And a
-     * keychain that is locked, or whose prompt was denied, gives nothing for
-     * a token this folder has. The line under the field says which. Whether
-     * one is there is asked off the EDT, as a yes or a no.
-     */
-    void refreshTokenNote() {
-        Request r = current;
-        if (r == null || !usesToken(r) || !SendPath.blank(r.authToken)) {
-            showTokenNote(TokenNote.NONE);
-            return;
-        }
-        File dir = boundDir();
-        RP.post(() -> {
-            // its own slot first (the same read the selection makes, once per request)
-            TokenNote note = !hydrateAuthNow(r, dir).isBlank() ? TokenNote.NONE
-                    : olderTokenWaits(dir, r.id) ? TokenNote.OLDER
-                    : notGiven(r, dir) ? TokenNote.NOT_GIVEN : TokenNote.NONE;
-            SwingUtilities.invokeLater(() -> {
-                if (current == r) {
-                    showTokenNote(usesToken(r) && SendPath.blank(r.authToken) ? note : TokenNote.NONE);
-                }
-            });
-        });
-    }
-
-    private static boolean usesToken(Request r) {
-        return r.authType == AuthType.BEARER || r.authType == AuthType.BASIC;
-    }
-
-    /** What the line under the Auth field says. */
-    private enum TokenNote { NONE, OLDER, NOT_GIVEN }
-
-    private void showTokenNote(TokenNote note) {
-        switch (note) {
-            case OLDER -> tokenNote.setText(Bundle.ApiClientTopComponent_olderTokenNote());
-            case NOT_GIVEN -> tokenNote.setText(Bundle.ApiClientTopComponent_tokenNotGivenNote());
-            case NONE -> { }
-        }
-        tokenNote.setVisible(note != TokenNote.NONE);
-        // a screen reader hears it with the field it is about, without the
-        // markup (the label's own accessible name is stripped by the platform)
-        authField.getAccessibleContext().setAccessibleDescription(
-                note == TokenNote.NONE ? null : tokenNote.getText().replaceAll("<[^>]+>", ""));
+    /** EDT. The current request takes its token from its collection's sign-in. */
+    void useSignIn() {
+        authTab.useSignIn();
     }
 
     void restoreSelection() {
@@ -1891,65 +1784,6 @@ public final class ApiClientTopComponent extends TopComponent {
         touch();
     }
 
-    /**
-     * EDT. Has the current request use the token of its collection's sign-in,
-     * and makes that request when there is none: first in the collection,
-     * where Run Collection comes to it first, and shown, because its fields
-     * are what is needed next.
-     */
-    void useSignIn() {
-        Request r = current;
-        Collection c = r == null ? null : workspace.collections.stream().filter(x -> x.requests.contains(r))
-                .findFirst().orElse(null);
-        if (c == null) {
-            status(Bundle.ApiClientTopComponent_selectRequestFirst());
-            return;
-        }
-        Request signIn = c.requests.stream().filter(x -> org.nmox.studio.apiclient.api.OAuth.keeps(x) != null)
-                .findFirst().orElse(null);
-        if (signIn == r) {
-            status(Bundle.ApiClientTopComponent_signInItself());
-            return;
-        }
-        boolean fresh = signIn == null;
-        if (fresh) {
-            signIn = org.nmox.studio.apiclient.api.OAuth.request("",
-                    new org.nmox.studio.apiclient.model.ApiModel.SignIn(), freeToken());
-        }
-        String token = "{{" + org.nmox.studio.apiclient.api.OAuth.keeps(signIn) + "}}";
-        boolean has = r.authType != AuthType.NONE && !(r.authType == AuthType.BEARER && token.equals(r.authToken))
-                || !SendPath.blank(r.authToken) && !token.equals(r.authToken) || notGiven(r, boundDir());
-        if (has) {
-            // a credential somebody typed is not written over, whatever Type says now: it may be the only copy
-            status(Bundle.ApiClientTopComponent_signInHasAuth());
-            return;
-        }
-        authCombo.setSelectedItem(AuthType.BEARER);
-        authField.setText(token); // as if typed: the same road to the keychain
-        if (fresh) {
-            c.requests.add(0, signIn);
-            rebuildTree();
-            current = signIn;
-            restoreSelection();
-            if (formPanel.getParent() instanceof JTabbedPane tabs) {
-                tabs.setSelectedComponent(formPanel); // its fields are what is needed next
-            }
-            touch();
-        }
-        status(fresh ? Bundle.ApiClientTopComponent_signInAdded(r.name)
-                : Bundle.ApiClientTopComponent_signInUsed(r.name, signIn.name));
-    }
-
-    /** A name for a token that no request here keeps yet. */
-    private String freeToken() {
-        java.util.Set<String> taken = KeptValues.keepers(workspace).keySet();
-        String name = FormPanel.TOKEN;
-        for (int n = 2; taken.contains(name); n++) {
-            name = FormPanel.TOKEN + "_" + n;
-        }
-        return name;
-    }
-
     private void addRequest() {
         Collection c = selectedCollection();
         if (c == null) {
@@ -2006,7 +1840,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 SAVES.save(() -> org.nmox.studio.apiclient.api.SavedTokens.copy(dir, source.id, copy.id, token));
                 if (current == copy) {
                     withLoading(() -> authField.setText(token));
-                    refreshTokenNote();
+                    authTab.refreshTokenNote();
                 }
             });
         });
@@ -2603,7 +2437,7 @@ public final class ApiClientTopComponent extends TopComponent {
                 save(); // rewrites .nmoxapi.json without any authToken
                 if (current != null && authField != null) {
                     withLoading(() -> authField.setText(current.authToken));
-                    refreshTokenNote();
+                    authTab.refreshTokenNote();
                 }
                 String leaving = writable ? " " + Bundle.ApiClientTopComponent_fileTokenLeaving(WorkspaceIO.FILENAME) : "";
                 if (!notUsed.isEmpty()) {

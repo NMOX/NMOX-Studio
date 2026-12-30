@@ -32,7 +32,8 @@ public final class WindowSource {
             "SendPath",
             "CollectionRunner",
             "ResponsePane",
-            "ExplainResponse");
+            "ExplainResponse",
+            "AuthTab");
 
     private WindowSource() {
     }
