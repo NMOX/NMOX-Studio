@@ -88,12 +88,6 @@
             <artifactId>org-netbeans-modules-settings</artifactId>
             <version>${netbeans.version}</version>
         </dependency>
-        <!-- OS-keychain password storage: connection secrets never touch .nmoxdb.json -->
-        <dependency>
-            <groupId>org.netbeans.api</groupId>
-            <artifactId>org-netbeans-modules-keyring</artifactId>
-            <version>${netbeans.version}</version>
-        </dependency>
         <!-- NetBeans Database Explorer (the Services window): DB Studio lists
              ConnectionManager's connections under a "Services" tree branch and
              wraps the live java.sql.Connection the explorer manages — NetBeans

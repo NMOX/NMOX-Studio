@@ -2,10 +2,9 @@ package org.nmox.studio.infra.api;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 import org.openide.util.NbPreferences;
 
 /**
@@ -44,9 +43,6 @@ final class CloudTokens {
     private static final Logger LOG = Logger.getLogger(CloudTokens.class.getName());
     private static final String KEY_PREFIX = "nmox.cloud.";
 
-    /** Process-lifetime fallback store, used only when the keyring fails. */
-    private static final ConcurrentMap<String, String> MEMORY = new ConcurrentHashMap<>();
-
     /**
      * Flipped to false the first time the keyring throws, so a broken
      * backend is probed once, not on every call. Package-private as a
@@ -55,9 +51,6 @@ final class CloudTokens {
      * install's migration — degraded reads never remove preferences).
      */
     static volatile boolean keyringUsable = true;
-
-    /** One "keychain unavailable" balloon per session, however often it degrades. */
-    private static final AtomicBoolean WARNED = new AtomicBoolean();
 
     /**
      * Session cache of resolved values ("" = none), so EDT callers
@@ -77,7 +70,7 @@ final class CloudTokens {
      */
     static void forgetForTest(String prefKey) {
         CACHE.remove(prefKey);
-        MEMORY.remove(KEY_PREFIX + prefKey);
+        STORE.forgetMemory(KEY_PREFIX + prefKey);
     }
 
     /**
@@ -101,34 +94,24 @@ final class CloudTokens {
      */
     static String read(String prefKey, String description) {
         String key = KEY_PREFIX + prefKey;
-        if (keyringUsable) {
-            try {
-                char[] fromKeyring = Keyring.read(key);
-                if (fromKeyring != null && fromKeyring.length > 0) {
-                    String value = new String(fromKeyring);
-                    java.util.Arrays.fill(fromKeyring, '\0');
-                    return value;
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
+        char[] kept = STORE.readKeychain(key);
+        // an empty entry is no token: look further
+        if (kept == null || kept.length == 0) {
+            kept = STORE.readMemory(key);
         }
-        String fromMemory = MEMORY.get(key);
-        if (fromMemory != null) {
-            return fromMemory;
+        if (kept != null) {
+            String value = new String(kept);
+            java.util.Arrays.fill(kept, '\0');
+            return value;
         }
+
         String legacy = legacyPrefs().get(prefKey, "");
         if (legacy.isBlank()) {
             return "";
         }
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, legacy.toCharArray(), description);
-                // only a SUCCESSFUL keychain save earns the pref removal
-                removeLegacyPref(prefKey);
-            } catch (Throwable t) {
-                degrade(t);
-            }
+        // only a SUCCESSFUL keychain save earns the pref removal
+        if (STORE.saveToKeychain(key, legacy.toCharArray(), description)) {
+            removeLegacyPref(prefKey);
         }
         return legacy;
     }
@@ -144,29 +127,14 @@ final class CloudTokens {
         String trimmed = token == null ? "" : token.trim();
         CACHE.put(prefKey, trimmed);
         if (trimmed.isEmpty()) {
-            if (keyringUsable) {
-                try {
-                    Keyring.delete(key);
-                } catch (Throwable t) {
-                    degrade(t);
-                }
-            }
-            MEMORY.remove(key);
+            STORE.delete(key);
             // a deleted token must not resurrect from the old plaintext pref
             removeLegacyPref(prefKey);
             return;
         }
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, trimmed.toCharArray(), description);
-                MEMORY.remove(key);
-                removeLegacyPref(prefKey);
-                return;
-            } catch (Throwable t) {
-                degrade(t);
-            }
+        if (STORE.saveText(key, trimmed, description)) {
+            removeLegacyPref(prefKey);
         }
-        MEMORY.put(key, trimmed);
     }
 
     private static void removeLegacyPref(String prefKey) {
@@ -185,21 +153,8 @@ final class CloudTokens {
             LOG.log(Level.WARNING,
                     "Keyring backend unavailable; cloud API tokens held in memory for this session only", t);
         }
-        warnOnce();
     }
 
-    /** The task-4 balloon, mirrored here: quiet, once per session, never a blocker. */
-    private static void warnOnce() {
-        if (!WARNED.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.CloudTokens_keychainUnavailableTitle(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    Bundle.CloudTokens_keychainUnavailableDetail(), null);
-        } catch (RuntimeException | LinkageError ignored) {
-            // notifications unavailable (tests, stripped platform)
-        }
-    }
+    private static final SecretStore STORE = new SecretStore(() -> keyringUsable, CloudTokens::degrade,
+            new SecretStore.Warning(Bundle::CloudTokens_keychainUnavailableTitle, Bundle::CloudTokens_keychainUnavailableDetail));
 }

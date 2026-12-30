@@ -233,6 +233,10 @@ class SecretNeverLeaksCensusTest {
     private static final Set<String> ACCESSORS = Set.of(
             // the keychain's doors
             "org/netbeans/api/keyring/Keyring.read",
+            "org/nmox/studio/core/secrets/SecretStore.read",
+            "org/nmox/studio/core/secrets/SecretStore.readText",
+            "org/nmox/studio/core/secrets/SecretStore.readKeychain",
+            "org/nmox/studio/core/secrets/SecretStore.readMemory",
             MODULE + "api/ApiSecrets.fetch",
             MODULE + "api/ApiSecrets.read",
             MODULE + "api/ApiSecrets.readVariable",
@@ -315,14 +319,14 @@ class SecretNeverLeaksCensusTest {
     private static final String RESOLVED = M + "api/SecretVariables$Resolved;";
     private static final String PENDING = M + "api/SecretVariables$Pending;";
     private static final String STRING = "Ljava/lang/String;";
-    private static final String KEYRING_READ = "org/netbeans/api/keyring/Keyring.read";
+    private static final String KEYRING_READ = "org/nmox/studio/core/secrets/SecretStore.readText";
     private static final String VARIABLES = "model/ApiModel$Environment.variables";
     private static final String WINDOW = "ui/ApiClientTopComponent.";
 
     static {
         // ---- the keychain's doors ----
         row("api/ApiSecrets.fetch(" + STRING + ")" + STRING, KEYRING_READ, 1,
-                "THE read: the only call to the platform keyring for this studio. Returns to the four doors below");
+                "THE read: the only call to the keychain for this studio (core's SecretStore, which asks the platform). Returns to the four doors below");
         row("api/ApiSecrets.read(" + STRING + ")" + STRING, "api/ApiSecrets.fetch", 1,
                 "what an older release kept under a request's bare id; refuses an id that names a variable's or"
                 + " a workspace's slot, so it cannot return either (ApiSecretsTest)");
@@ -804,7 +808,7 @@ class SecretNeverLeaksCensusTest {
         Map<String, Integer> found = built().rows();
 
         assertThat(found.keySet()).as("the scan reads bytecode at all: the door, the send, a field read and a lambda's body")
-                .contains("api/ApiSecrets.fetch(Ljava/lang/String;)Ljava/lang/String; -> org/netbeans/api/keyring/Keyring.read",
+                .contains("api/ApiSecrets.fetch(Ljava/lang/String;)Ljava/lang/String; -> org/nmox/studio/core/secrets/SecretStore.readText",
                         "ui/ApiClientTopComponent.dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE
                                 + "model/ApiModel$Environment;L" + MODULE + "ui/ApiClientTopComponent$Landing;)V -> api/SecretVariables.resolve",
                         "api/VariableEdits.plan(L" + MODULE + "model/ApiModel$Environment;Ljava/util/List;)L"
@@ -831,7 +835,7 @@ class SecretNeverLeaksCensusTest {
     }
 
     @Test
-    @DisplayName("no class of the module looks a member up by name, and only ApiSecrets mentions the platform keyring")
+    @DisplayName("no class of the module looks a member up by name, and only ApiSecrets mentions the keychain")
     void noReflectionAndOneKeychainClass() throws Exception {
         ValueReaders.Scan scan = built();
 
@@ -839,7 +843,7 @@ class SecretNeverLeaksCensusTest {
                 + " the readers census cannot follow: getMethod(\"vars\") reads a secret with no call the scan"
                 + " sees. This module has none. If one is ever needed it gets a row here with its reason, and"
                 + " one that names a value accessor is never that row").isEmpty();
-        assertThat(scan.keyring()).as("the platform keyring, as a type or as a string that spells its package:"
+        assertThat(scan.keyring()).as("the platform keyring or core's SecretStore, as a type or as a string that spells its package:"
                 + " ApiSecrets is the one door, and its readers are rows above").containsExactly("api/ApiSecrets");
     }
 

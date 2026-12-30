@@ -1,11 +1,8 @@
 package org.nmox.studio.apiclient.api;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 
 /**
  * Where API Studio auth tokens actually live: the OS keychain, via the
@@ -39,9 +36,6 @@ public final class ApiSecrets {
 
     private static final Logger LOG = Logger.getLogger(ApiSecrets.class.getName());
     private static final String PREFIX = "nmox.api.";
-
-    /** Process-lifetime fallback store, used only when the keyring fails. */
-    private static final ConcurrentMap<String, char[]> MEMORY = new ConcurrentHashMap<>();
 
     /** Flipped false the first time the keyring throws, so a broken
      *  backend is probed once. Package-private test seam. */
@@ -212,17 +206,7 @@ public final class ApiSecrets {
             remove(requestId);
             return;
         }
-        String key = PREFIX + requestId;
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, token.toCharArray(), description);
-                MEMORY.remove(key);
-                return;
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        MEMORY.put(key, token.toCharArray());
+        STORE.saveText(PREFIX + requestId, token, description);
     }
 
     /**
@@ -236,21 +220,7 @@ public final class ApiSecrets {
     }
 
     private static String fetch(String requestId) {
-        String key = PREFIX + requestId;
-        if (keyringUsable) {
-            try {
-                char[] fromKeyring = Keyring.read(key);
-                if (fromKeyring != null) {
-                    String s = new String(fromKeyring);
-                    java.util.Arrays.fill(fromKeyring, '\0');
-                    return s;
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] fromMemory = MEMORY.get(key);
-        return fromMemory == null ? "" : new String(fromMemory);
+        return STORE.readText(PREFIX + requestId);
     }
 
     /**
@@ -268,18 +238,7 @@ public final class ApiSecrets {
     }
 
     private static void remove(String requestId) {
-        String key = PREFIX + requestId;
-        if (keyringUsable) {
-            try {
-                Keyring.delete(key);
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] stale = MEMORY.remove(key);
-        if (stale != null) {
-            java.util.Arrays.fill(stale, '\0');
-        }
+        STORE.delete(PREFIX + requestId);
     }
 
     private static void degrade(Throwable t) {
@@ -288,22 +247,8 @@ public final class ApiSecrets {
             LOG.log(Level.WARNING,
                     "Keyring backend unavailable; API auth tokens held in memory for this session only", t);
         }
-        warnOnce();
     }
 
-    private static final AtomicBoolean WARNED = new AtomicBoolean();
-
-    private static void warnOnce() {
-        if (!WARNED.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.ApiSecrets_keychainUnavailable(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    Bundle.ApiSecrets_tokensNotSaved(), null);
-        } catch (RuntimeException | LinkageError ignored) {
-            // notifications unavailable (tests, stripped platform)
-        }
-    }
+    private static final SecretStore STORE = new SecretStore(() -> keyringUsable, ApiSecrets::degrade,
+            new SecretStore.Warning(Bundle::ApiSecrets_keychainUnavailable, Bundle::ApiSecrets_tokensNotSaved));
 }

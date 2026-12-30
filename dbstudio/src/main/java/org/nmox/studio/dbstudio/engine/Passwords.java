@@ -1,10 +1,8 @@
 package org.nmox.studio.dbstudio.engine;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 import org.openide.util.NbBundle.Messages;
 
 /**
@@ -37,9 +35,6 @@ public final class Passwords {
     private static final Logger LOG = Logger.getLogger(Passwords.class.getName());
     private static final String PREFIX = "nmox.db.";
 
-    /** Process-lifetime fallback store, used only when the keyring fails. */
-    private static final ConcurrentMap<String, char[]> MEMORY = new ConcurrentHashMap<>();
-
     /**
      * Flipped to false the first time the keyring throws, so a broken
      * backend is probed once, not on every call. Package-private as a
@@ -63,17 +58,7 @@ public final class Passwords {
             delete(specId);
             return;
         }
-        String key = PREFIX + specId;
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, password.clone(), "NMOX Studio database connection " + specId);
-                MEMORY.remove(key);
-                return;
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        MEMORY.put(key, password.clone());
+        STORE.save(PREFIX + specId, password, "NMOX Studio database connection " + specId);
     }
 
     /**
@@ -85,19 +70,7 @@ public final class Passwords {
         if (specId == null) {
             return null;
         }
-        String key = PREFIX + specId;
-        if (keyringUsable) {
-            try {
-                char[] fromKeyring = Keyring.read(key);
-                if (fromKeyring != null) {
-                    return fromKeyring;
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] fromMemory = MEMORY.get(key);
-        return fromMemory == null ? null : fromMemory.clone();
+        return STORE.read(PREFIX + specId);
     }
 
     /** Removes the stored password for a connection spec, if any. */
@@ -105,18 +78,7 @@ public final class Passwords {
         if (specId == null) {
             return;
         }
-        String key = PREFIX + specId;
-        if (keyringUsable) {
-            try {
-                Keyring.delete(key);
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] stale = MEMORY.remove(key);
-        if (stale != null) {
-            java.util.Arrays.fill(stale, '\0');
-        }
+        STORE.delete(PREFIX + specId);
     }
 
     private static void degrade(Throwable t) {
@@ -125,24 +87,8 @@ public final class Passwords {
             LOG.log(Level.WARNING,
                     "Keyring backend unavailable; DB passwords held in memory for this session only", t);
         }
-        warnOnce();
     }
 
-    /** One session-scoped balloon: silent degradation loses passwords silently. */
-    private static final java.util.concurrent.atomic.AtomicBoolean WARNED =
-            new java.util.concurrent.atomic.AtomicBoolean();
-
-    private static void warnOnce() {
-        if (!WARNED.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.Passwords_keychainUnavailableTitle(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    Bundle.Passwords_keychainUnavailableDetail(), null);
-        } catch (RuntimeException | LinkageError ignored) {
-            // notifications unavailable (tests, stripped platform)
-        }
-    }
+    private static final SecretStore STORE = new SecretStore(() -> keyringUsable, Passwords::degrade,
+            new SecretStore.Warning(Bundle::Passwords_keychainUnavailableTitle, Bundle::Passwords_keychainUnavailableDetail));
 }

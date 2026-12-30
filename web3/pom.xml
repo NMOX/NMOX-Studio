@@ -97,14 +97,6 @@
             <artifactId>org-netbeans-modules-settings</artifactId>
             <version>${netbeans.version}</version>
         </dependency>
-        <!-- OS-keychain secret storage: RPC URLs that embed an API key
-             never touch .nmoxweb3.json — the RpcSecrets Keyring wrapper
-             is the only door (the DB Studio Passwords idiom). -->
-        <dependency>
-            <groupId>org.netbeans.api</groupId>
-            <artifactId>org-netbeans-modules-keyring</artifactId>
-            <version>${netbeans.version}</version>
-        </dependency>
 
         <dependency>
             <groupId>org.json</groupId>

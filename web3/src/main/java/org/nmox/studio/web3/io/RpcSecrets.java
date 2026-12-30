@@ -1,10 +1,8 @@
 package org.nmox.studio.web3.io;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.netbeans.api.keyring.Keyring;
+import org.nmox.studio.core.secrets.SecretStore;
 
 /**
  * Where secret RPC URLs actually live: the OS keychain, via the
@@ -34,9 +32,6 @@ public final class RpcSecrets {
     private static final Logger LOG = Logger.getLogger(RpcSecrets.class.getName());
     private static final String PREFIX = "nmox.web3.";
 
-    /** Process-lifetime fallback store, used only when the keyring fails. */
-    private static final ConcurrentMap<String, char[]> MEMORY = new ConcurrentHashMap<>();
-
     /**
      * Flipped to false the first time the keyring throws, so a broken
      * backend is probed once, not on every call. Package-private as a
@@ -60,17 +55,7 @@ public final class RpcSecrets {
             delete(networkId);
             return;
         }
-        String key = PREFIX + networkId;
-        if (keyringUsable) {
-            try {
-                Keyring.save(key, url.clone(), "NMOX Studio Web3 RPC endpoint " + networkId);
-                MEMORY.remove(key);
-                return;
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        MEMORY.put(key, url.clone());
+        STORE.save(PREFIX + networkId, url, "NMOX Studio Web3 RPC endpoint " + networkId);
     }
 
     /**
@@ -82,19 +67,7 @@ public final class RpcSecrets {
         if (networkId == null) {
             return null;
         }
-        String key = PREFIX + networkId;
-        if (keyringUsable) {
-            try {
-                char[] fromKeyring = Keyring.read(key);
-                if (fromKeyring != null) {
-                    return fromKeyring;
-                }
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] fromMemory = MEMORY.get(key);
-        return fromMemory == null ? null : fromMemory.clone();
+        return STORE.read(PREFIX + networkId);
     }
 
     /** Removes the stored URL for a network, if any. */
@@ -102,18 +75,7 @@ public final class RpcSecrets {
         if (networkId == null) {
             return;
         }
-        String key = PREFIX + networkId;
-        if (keyringUsable) {
-            try {
-                Keyring.delete(key);
-            } catch (Throwable t) {
-                degrade(t);
-            }
-        }
-        char[] stale = MEMORY.remove(key);
-        if (stale != null) {
-            java.util.Arrays.fill(stale, '\0');
-        }
+        STORE.delete(PREFIX + networkId);
     }
 
     private static void degrade(Throwable t) {
@@ -122,24 +84,8 @@ public final class RpcSecrets {
             LOG.log(Level.WARNING,
                     "Keyring backend unavailable; Web3 RPC secrets held in memory for this session only", t);
         }
-        warnOnce();
     }
 
-    /** One session-scoped balloon: silent degradation loses secret URLs silently. */
-    private static final java.util.concurrent.atomic.AtomicBoolean WARNED =
-            new java.util.concurrent.atomic.AtomicBoolean();
-
-    private static void warnOnce() {
-        if (!WARNED.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    Bundle.RpcSecrets_keychainUnavailableTitle(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    Bundle.RpcSecrets_keychainUnavailableDetail(), null);
-        } catch (RuntimeException | LinkageError ignored) {
-            // notifications unavailable (tests, stripped platform)
-        }
-    }
+    private static final SecretStore STORE = new SecretStore(() -> keyringUsable, RpcSecrets::degrade,
+            new SecretStore.Warning(Bundle::RpcSecrets_keychainUnavailableTitle, Bundle::RpcSecrets_keychainUnavailableDetail));
 }

@@ -46,7 +46,8 @@ import java.util.stream.Stream;
  *     MethodHandles.Lookup.find…}, {@code Class.forName}, …). A lookup
  *     names its target in a string the scan above cannot follow.</li>
  * <li>{@link Scan#keyring}: every class that mentions the platform
- *     keyring, as a type or as a string that spells its package.</li>
+ *     keyring or {@code core}'s {@code SecretStore}, as a type or as a
+ *     string that spells its package.</li>
  * </ul>
  */
 final class ValueReaders {
@@ -96,7 +97,9 @@ final class ValueReaders {
 
     private static final List<String> KEYRING = List.of(
             "org/netbeans/api/keyring", "org/netbeans/spi/keyring",
-            "org.netbeans.api.keyring", "org.netbeans.spi.keyring");
+            "org.netbeans.api.keyring", "org.netbeans.spi.keyring",
+            // the product's own door to it, which any class here could open for itself
+            "org/nmox/studio/core/secrets", "org.nmox.studio.core.secrets");
 
     private ValueReaders() {
     }

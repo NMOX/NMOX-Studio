@@ -1,0 +1,211 @@
+package org.nmox.studio.core.secrets;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import org.netbeans.api.keyring.Keyring;
+
+/**
+ * The one way this product keeps a secret: in the keychain of the system,
+ * through the platform's {@link Keyring}. Each studio has a class that owns
+ * its names there ({@code Passwords}, {@code RpcSecrets}, {@code ApiSecrets},
+ * {@code CloudTokens}, {@code IrcSecrets}, {@code KvasirKeys}, the Agent
+ * Port's token), and each of those keeps one of these.
+ *
+ * <p><b>When the keychain cannot be used</b> (its classes are missing, a call
+ * throws) the secret is held in memory until the application ends, and never
+ * written to a file. The first time that happens it is logged and said once
+ * in a balloon, because a secret that is silently not kept is a person typing
+ * it again tomorrow and not knowing why. Any {@link Throwable} counts: a
+ * missing backend shows as an error as often as an exception.
+ *
+ * <p><b>What the platform does not say.</b> {@code Keyring.save} and {@code
+ * delete} only queue their work and return, and a keychain that refuses is
+ * logged by the platform and not reported (read from its bytecode,
+ * RELEASE310). So a plain {@link #save} means "handed over", not "kept".
+ * Before anything that destroys another copy of the value, read it back: a
+ * read waits for what is queued ahead of it.
+ *
+ * <p><b>What is left behind.</b> Deleting an item deletes its secret, by the
+ * class that owns the name. Nothing sweeps the keychain on its own: an entry
+ * whose item cannot be found may belong to a project on a disk that is not
+ * plugged in, so a sweep may list such entries and removes one only when a
+ * person asks for that one.
+ *
+ * <p>Thread-safe. The keychain may wait for a person to unlock it, so call
+ * from a worker, never from the event thread. Nothing here logs a value.
+ */
+public final class SecretStore {
+
+    /** The balloon a person sees once when their secrets are held in memory only. */
+    public record Warning(Supplier<String> title, Supplier<String> detail) {
+    }
+
+    private final BooleanSupplier usable;
+    private final Consumer<Throwable> gaveUp;
+    private final Warning warning;
+    private final AtomicBoolean warned = new AtomicBoolean();
+    /** Used only when the keychain fails. Guarded by itself: a reader must never copy an array that is being wiped. */
+    private final Map<String, char[]> memory = new HashMap<>();
+
+    /**
+     * The first two belong to the class that owns the names: there they are a
+     * field and a method the tests use, so that no test reaches the keychain
+     * of the machine it runs on.
+     *
+     * @param usable  false once a call has failed: a broken backend is tried once, not on every call
+     * @param gaveUp  a call has failed, and why: the owner makes {@code usable} false and logs it once, saying what
+     *                is held in memory now. The exception names the backend, never a value
+     * @param warning the balloon, or null for an owner that tells the person itself ({@link #durable})
+     */
+    public SecretStore(BooleanSupplier usable, Consumer<Throwable> gaveUp, Warning warning) {
+        this.usable = usable;
+        this.gaveUp = gaveUp;
+        this.warning = warning;
+    }
+
+    /** False once secrets are held in memory only: what is saved now is gone when the application ends. */
+    public boolean durable() {
+        return usable.getAsBoolean();
+    }
+
+    /** What is kept under a name, or null: the keychain first, then memory. The array is the caller's to wipe. */
+    public char[] read(String name) {
+        char[] kept = readKeychain(name);
+        return kept != null ? kept : readMemory(name);
+    }
+
+    /** {@link #read} as text, {@code ""} when there is nothing. */
+    public String readText(String name) {
+        char[] value = read(name);
+        if (value == null) {
+            return "";
+        }
+        String text = new String(value);
+        Arrays.fill(value, '\0');
+        return text;
+    }
+
+    /**
+     * Keeps a copy of the value under a name.
+     *
+     * @param description what the keychain's own list shows beside the name; never the value
+     * @return true when it was handed to the keychain, false when it is held in memory only
+     */
+    public boolean save(String name, char[] value, String description) {
+        if (saveToKeychain(name, value, description)) {
+            forgetMemory(name);
+            return true;
+        }
+        holdInMemory(name, value);
+        return false;
+    }
+
+    /** {@link #save} for text. */
+    public boolean saveText(String name, String value, String description) {
+        char[] chars = value.toCharArray();
+        try {
+            return save(name, chars, description);
+        } finally {
+            wipe(chars);
+        }
+    }
+
+    /** Removes what is kept under a name, from the keychain and from memory. */
+    public void delete(String name) {
+        deleteFromKeychain(name);
+        forgetMemory(name);
+    }
+
+    // ---- the keychain alone, for a secret that is moved from an older place
+
+    /** What the keychain holds under a name, or null when it holds nothing or cannot be used. */
+    public char[] readKeychain(String name) {
+        if (usable.getAsBoolean()) {
+            try {
+                return Keyring.read(name);
+            } catch (Throwable t) {
+                failed(t);
+            }
+        }
+        return null;
+    }
+
+    /** Hands a value to the keychain and nowhere else. False when it cannot be used: nothing is held then. */
+    public boolean saveToKeychain(String name, char[] value, String description) {
+        if (usable.getAsBoolean()) {
+            try {
+                // a copy: the platform wipes the array it is given
+                Keyring.save(name, value.clone(), description);
+                return true;
+            } catch (Throwable t) {
+                failed(t);
+            }
+        }
+        return false;
+    }
+
+    /** Asks the keychain to remove a name. False when it cannot be used. */
+    public boolean deleteFromKeychain(String name) {
+        if (usable.getAsBoolean()) {
+            try {
+                Keyring.delete(name);
+                return true;
+            } catch (Throwable t) {
+                failed(t);
+            }
+        }
+        return false;
+    }
+
+    // ---- memory
+
+    /** What is held in memory under a name, or null. The array is the caller's copy. */
+    public char[] readMemory(String name) {
+        synchronized (memory) {
+            char[] held = memory.get(name);
+            return held == null ? null : held.clone();
+        }
+    }
+
+    /** Holds a copy in memory under a name, and leaves the keychain alone. */
+    public void holdInMemory(String name, char[] value) {
+        synchronized (memory) {
+            wipe(memory.put(name, value.clone()));
+        }
+    }
+
+    /** Drops what is held in memory under a name, and leaves the keychain alone. */
+    public void forgetMemory(String name) {
+        synchronized (memory) {
+            wipe(memory.remove(name));
+        }
+    }
+
+    private static void wipe(char[] value) {
+        if (value != null) {
+            Arrays.fill(value, '\0');
+        }
+    }
+
+    // ---- saying so, once
+
+    private void failed(Throwable t) {
+        gaveUp.accept(t);
+        if (warning == null || !warned.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            org.openide.awt.NotificationDisplayer.getDefault().notify(
+                    warning.title().get(),
+                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
+                    warning.detail().get(), null);
+        } catch (RuntimeException | LinkageError ignored) {
+            // no notifications here (tests, a stripped platform): the log has it
+        }
+    }
+}
