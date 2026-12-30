@@ -282,13 +282,13 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** The size and gas tables of Oversight. */
     final OversightPane oversight = new OversightPane(this);
     /** The Watch tab. */
-    private final WatchPane watch = new WatchPane(this);
+    final WatchPane watch = new WatchPane(this);
     /** The line over an attached token. */
     final TokenStrip tokenStrip = new TokenStrip(this);
     /** Past events, and one transaction by its hash. */
     final ChainLookups lookups = new ChainLookups(this);
     /** Contracts imported by their ABI. */
-    private final ImportedAbis imports = new ImportedAbis(this);
+    final ImportedAbis imports = new ImportedAbis(this);
     /** Compile and the gas report. */
     final ForgeRuns forge = new ForgeRuns(this);
 
