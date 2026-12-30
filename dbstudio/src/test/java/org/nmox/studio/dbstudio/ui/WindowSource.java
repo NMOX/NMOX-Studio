@@ -30,7 +30,8 @@ public final class WindowSource {
             "RunHistory",
             "StatementRuns",
             "ConnectionOffers",
-            "SavedQueries");
+            "SavedQueries",
+            "ResultsPane");
 
     private WindowSource() {
     }

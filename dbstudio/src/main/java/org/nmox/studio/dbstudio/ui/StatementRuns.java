@@ -133,19 +133,19 @@ final class StatementRuns {
                 window.running = false;
                 clearTicket(ticket);
                 window.runHistory.ran(text, engineLabel(spec));
-                window.showResults(spec, tabs, totalMs);
+                window.results.showResults(spec, tabs, totalMs);
                 if (ticket.cancelled() && !tabs.isEmpty()) {
                     // what became of a cancelled script is on its last tab; the first one
                     // holds the driver's word for a closed socket (seen in the 3.16 walk)
-                    window.resultsTabs.setSelectedIndex(tabs.size() - 1);
+                    window.results.resultsTabs.setSelectedIndex(tabs.size() - 1);
                 }
                 if (backend != null && window.leftTheWindow(spec, backend)) {
                     // edited, disconnected or removed while it ran: what it
                     // read is shown, and is edited on no other connection
-                    window.connectionGone(spec.id());
+                    window.results.connectionGone(spec.id());
                 } else if (gone != null) {
                     // the statements had ended; what was given up is a question of the edit gate's
-                    window.connectionGone(spec.id());
+                    window.results.connectionGone(spec.id());
                     window.status(gone, FAIL_RED);
                 }
                 window.refreshActions(); // the run may have opened the connection
@@ -272,7 +272,7 @@ final class StatementRuns {
                     window.notice(ApplyReport.title(stopped, count, tableName), ApplyReport.detail(stopped),
                             false);
                     if (stopped.sessionEnded()) {
-                        window.connectionGone(spec.id()); // the other tabs were read on it too
+                        window.results.connectionGone(spec.id()); // the other tabs were read on it too
                     }
                     if (session.stale()) {
                         model.staleChanged(); // the chip says so, Apply goes grey, no cell takes an edit
@@ -316,12 +316,12 @@ final class StatementRuns {
                 clearTicket(ticket);
                 window.refreshActions();
                 if (applied.sessionEnded()) {
-                    window.connectionGone(spec.id()); // the other tabs; this one is refilled below
+                    window.results.connectionGone(spec.id()); // the other tabs; this one is refilled below
                 }
-                window.fillResultPanel(tabPanel, spec, regated.get(0));
-                window.ranOn(spec, backend);
+                window.results.fillResultPanel(tabPanel, spec, regated.get(0));
+                window.results.ranOn(spec, backend);
                 if (window.leftTheWindow(spec, backend) || gaveUp != null) {
-                    window.connectionGone(spec.id());
+                    window.results.connectionGone(spec.id());
                 }
                 // refreshed only when it was: a Cancel or a lost connection leaves the error in the tab
                 window.status(freshResult.error() != null || gaveUp != null ? ApplyReport.title(applied, count, tableName)
