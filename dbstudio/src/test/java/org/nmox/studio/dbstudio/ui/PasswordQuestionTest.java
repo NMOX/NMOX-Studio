@@ -63,11 +63,14 @@ class PasswordQuestionTest {
         return Arrays.equals(Passwords.read(dir.toFile(), COPIED), OLD);
     }
 
+    /** Until its worker is done: a project change under the question ends the attempt for the window, and the worker goes on. */
     private void connect() throws Exception {
+        org.openide.util.RequestProcessor lane = f.window.lane(COPIED);
         f.onEdt(() -> {
             f.window.connect(COPIED, null, false);
             return null;
         });
+        lane.post(() -> { }).waitFinished();
         f.until("the attempt has ended", () -> f.<java.util.Map<?, ?>>field("connecting").isEmpty());
     }
 
