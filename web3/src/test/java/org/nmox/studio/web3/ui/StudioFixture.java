@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -99,8 +101,14 @@ final class StudioFixture implements AutoCloseable {
         services.add(service);
     }
 
-    /** The window reads {@code dir}'s workspace, as a re-aim does. */
+    /** The window reads {@code dir}'s workspace, as a re-aim does, and all that follows from it is done. */
     void bind(File dir) throws Exception {
+        bindNow(dir);
+        settle();
+    }
+
+    /** The window reads {@code dir}'s workspace; what it posts to its lane is not waited for. */
+    void bindNow(File dir) throws Exception {
         File file = new File(dir, Web3WorkspaceIO.FILENAME);
         SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(file);
         Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
@@ -114,7 +122,38 @@ final class StudioFixture implements AutoCloseable {
                 throw new IllegalStateException(e);
             }
         });
-        settle();
+    }
+
+    /**
+     * As if the window were on the screen, or not. {@code isShowing} asks for
+     * a native peer, which no window has here; this one answers nothing.
+     */
+    void showing(boolean on) throws Exception {
+        Field peer = Component.class.getDeclaredField("peer");
+        peer.setAccessible(true);
+        peer.set(window, !on ? null : Proxy.newProxyInstance(null, new Class<?>[]{peer.getType()}, (p, method, args) -> {
+            Class<?> type = method.getReturnType();
+            return type == boolean.class ? Boolean.FALSE : type == int.class ? (Object) 0 : null;
+        }));
+        assertThat(window.isShowing()).isEqualTo(on);
+    }
+
+    /** Fills the window's lane, so that what is posted from now on waits until the answer is run. */
+    Runnable holdLane() throws InterruptedException {
+        CountDownLatch held = new CountDownLatch(3);
+        CountDownLatch go = new CountDownLatch(1);
+        for (int i = 0; i < 3; i++) {
+            Web3StudioTopComponent.RP.post(() -> {
+                held.countDown();
+                try {
+                    go.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+        assertThat(held.await(20, TimeUnit.SECONDS)).as("the lane is held").isTrue();
+        return go::countDown;
     }
 
     /** The state a probe that answered leaves behind: a client, and the node's accounts. */
@@ -337,9 +376,9 @@ final class StudioFixture implements AutoCloseable {
 
         final List<JSONObject> requests = new CopyOnWriteArrayList<>();
         private final Map<String, Function<JSONArray, Object>> methods = new ConcurrentHashMap<>();
-        private volatile java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(0);
+        private volatile CountDownLatch gate = new CountDownLatch(0);
         private volatile String held = "";
-        private volatile java.util.concurrent.CountDownLatch arrived = new java.util.concurrent.CountDownLatch(1);
+        private volatile CountDownLatch arrived = new CountDownLatch(1);
 
         Chain on(String method, Object result) {
             return on(method, params -> result);
@@ -360,8 +399,8 @@ final class StudioFixture implements AutoCloseable {
 
         /** The next call of {@code method} is not answered until {@link #release()}. */
         void hold(String method) {
-            arrived = new java.util.concurrent.CountDownLatch(1);
-            gate = new java.util.concurrent.CountDownLatch(1);
+            arrived = new CountDownLatch(1);
+            gate = new CountDownLatch(1);
             held = method;
         }
 

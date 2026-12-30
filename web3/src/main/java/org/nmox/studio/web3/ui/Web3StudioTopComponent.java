@@ -648,10 +648,14 @@ public final class Web3StudioTopComponent extends TopComponent {
             return;
         }
         status(Bundle.Web3StudioTopComponent_scanningArtifacts(), Color.GRAY);
+        File reading = boundDir();
         RP.post(() -> {
             List<ContractArtifact> found = scanWithProgress(dir);
             EventMatcher matcher = EventMatcher.build(found);
             SwingUtilities.invokeLater(() -> {
+                if (!reading.equals(boundDir())) {
+                    return; // another project's window now, which reads its own
+                }
                 applyArtifacts(found, matcher);
                 status(found.size() == 1
                         ? Bundle.Web3StudioTopComponent_artifactsFoundOne(String.valueOf(found.size()))
@@ -683,11 +687,12 @@ public final class Web3StudioTopComponent extends TopComponent {
             rescanPending = true;
             return;
         }
+        File reading = boundDir();
         RP.post(() -> {
             List<ContractArtifact> found = scanWithProgress(dir);
             EventMatcher matcher = EventMatcher.build(found);
             SwingUtilities.invokeLater(() -> {
-                if (found.equals(artifacts)) {
+                if (!reading.equals(boundDir()) || found.equals(artifacts)) {
                     return; // nothing actually changed — fire no UI updates
                 }
                 applyArtifacts(found, matcher);
