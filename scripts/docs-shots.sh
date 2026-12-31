@@ -40,7 +40,7 @@
 # installed app's bundled one is used when present. A live scene that never
 # becomes ready is skipped and named in the log, never painted empty.
 #
-# 3.24.15: a scene may RUN its fixture project (the rack's own picture is a
+# 3.24.16: a scene may RUN its fixture project (the rack's own picture is a
 # test run, a server and a clock that asks it every five seconds; KVASIR's is
 # a test that really fails). That needs Workspace Trust, and trust is kept in
 # java.util.prefs, which is the developer's real store whatever user.home

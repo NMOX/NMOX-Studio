@@ -383,7 +383,7 @@ public class DocsShots implements Runnable {
          * guide describes (on the EDT), {@code ready} is polled every 250 ms
          * up to {@code maxWaitMs}, then the usual settle and paint. A stage
          * that throws is skipped with a warning — never a stalled run. One
-         * that has a {@code moment} is painted when it comes (3.24.15).
+         * that has a {@code moment} is painted when it comes (3.24.16).
          */
         record Staged(String file, Runnable arrange, BooleanSupplier ready, int maxWaitMs, boolean required, BooleanSupplier moment) {
 

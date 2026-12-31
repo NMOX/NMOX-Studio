@@ -50,7 +50,7 @@ public class ToggleSwitch extends JComponent implements javax.accessibility.Acce
         this.onText = onText;
         this.offText = offText;
         // the words stand right of the well, and the longer ones (HALT, CHECK,
-        // ARMED) lost their last letters at the edge until 3.24.15
+        // ARMED) lost their last letters at the edge until 3.24.16
         int words = Math.max(getFontMetrics(RackStyle.TINY_FONT).stringWidth(onText),
                 getFontMetrics(RackStyle.TINY_FONT).stringWidth(offText));
         setPreferredSize(new Dimension(Math.max(WIDTH, WORDS_X + words + 1), 74));

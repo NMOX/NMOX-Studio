@@ -17,7 +17,7 @@ import org.netbeans.spi.editor.highlighting.support.OffsetsBag;
  * Lights the lines a selected piece wrote, in the code pane.
  *
  * <p>The pane is the platform's JavaScript editor, and that editor paints
- * its own background over whatever a Swing highlighter drew: until 3.24.15
+ * its own background over whatever a Swing highlighter drew: until 3.24.16
  * "click a piece to locate it" moved the caret's line and lit nothing. A
  * layer is how the platform's editor is told.
  */

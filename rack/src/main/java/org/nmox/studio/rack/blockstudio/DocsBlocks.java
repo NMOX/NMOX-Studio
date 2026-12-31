@@ -16,7 +16,7 @@ import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 /**
- * Stages Block Studio's picture (3.24.15): a small component that does
+ * Stages Block Studio's picture (3.24.16): a small component that does
  * something, a button that counts what was ordered and says so.
  *
  * <p>Until then the picture was a first launch: one root piece in a folder

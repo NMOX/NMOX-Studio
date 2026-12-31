@@ -10,7 +10,7 @@ import org.nmox.studio.rack.projectstudio.LearningSpace;
 import org.openide.util.lookup.ServiceProvider;
 
 /**
- * Stages an open learning space (3.24.15): its tutorial, its sample and the
+ * Stages an open learning space (3.24.16): its tutorial, its sample and the
  * live interpreter it wired, with the tutorial's own first lines typed in.
  *
  * <p>The space is made by the product ({@link LearningSpace#create}), so its

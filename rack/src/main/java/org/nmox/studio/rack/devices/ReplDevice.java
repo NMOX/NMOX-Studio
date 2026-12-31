@@ -396,7 +396,7 @@ public class ReplDevice extends RackDevice {
             return;
         }
         // an empty line means something to a live interpreter: it is how
-        // Python is told that a def is finished. Until 3.24.15 it was dropped
+        // Python is told that a def is finished. Until 3.24.16 it was dropped
         // here, and the Python space's own hints, typed in their order, ended
         // in a SyntaxError
         if (!live) {

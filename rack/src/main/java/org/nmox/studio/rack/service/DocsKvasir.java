@@ -17,7 +17,7 @@ import org.openide.util.lookup.ServiceProvider;
  * Stages KVASIR's picture: a test that really fails, and what KVASIR says
  * about it, in the language being painted.
  *
- * <p>Until 3.24.15 the failure was written onto the rack's bus past the
+ * <p>Until 3.24.16 the failure was written onto the rack's bus past the
  * device it was said to come from, so VERITAS showed {@code P:0 F:0} and no
  * FAIL lamp beside KVASIR's words about its failed test. Here VERITAS runs
  * the suite of a small cart whose discount takes ten off instead of ten

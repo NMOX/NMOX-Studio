@@ -205,7 +205,7 @@ public class JavaScriptLexer implements Lexer<JavaScriptTokenId> {
 
                 case '#':
                     // a private name (#count): one identifier with its mark. Until
-                    // 3.24.15 the mark was an error in red before every one of them
+                    // 3.24.16 the mark was an error in red before every one of them
                     int named = input.read();
                     if (named != EOF && Character.isJavaIdentifierStart(named)) {
                         return finishIdentifier();

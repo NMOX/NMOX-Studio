@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * "Click a piece to locate it" lights the piece's lines. They were given to a
  * Swing highlighter, and the platform's editor paints its background over
- * that, so nothing was lit until 3.24.15: a layer of that editor is asked for.
+ * that, so nothing was lit until 3.24.16: a layer of that editor is asked for.
  */
 class BlockRangeLightTest {
 

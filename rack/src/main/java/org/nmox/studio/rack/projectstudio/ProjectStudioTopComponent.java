@@ -129,7 +129,7 @@ public final class ProjectStudioTopComponent extends TopComponent {
         treePanel.setSelectionListener(this::selectionChanged);
         // the line under the tree names the folder's manifest; a package.json
         // written into an open folder appeared in the tree while the line went
-        // on saying "(no manifest yet)" (3.24.15)
+        // on saying "(no manifest yet)" (3.24.16)
         treePanel.setChangeListener(() -> nameManifest(rack.getProjectDir()));
         // v1.285.0: the tree's context menu has offered Cut/Copy/Delete
         // since v1.64.0, but those are CallbackSystemActions — without

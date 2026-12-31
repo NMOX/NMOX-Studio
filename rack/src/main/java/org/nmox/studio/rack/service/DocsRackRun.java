@@ -14,7 +14,7 @@ import org.nmox.studio.rack.projectstudio.RackPresets;
 import org.openide.util.lookup.ServiceProvider;
 
 /**
- * Stages the rack's own picture (3.24.15): a run that is under way.
+ * Stages the rack's own picture (3.24.16): a run that is under way.
  *
  * <p>Until then the rack was photographed idle: five devices that said
  * READY, a blank MONITOR, under a text about signals. Here the demo shop is

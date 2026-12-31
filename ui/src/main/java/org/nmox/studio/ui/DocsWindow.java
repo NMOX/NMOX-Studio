@@ -20,7 +20,7 @@ import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 /**
- * How the docs forge arranges the main window for a picture (3.24.15), with
+ * How the docs forge arranges the main window for a picture (3.24.16), with
  * a user's own gestures: the window's size, the divider beside the dock
  * dragged with the mouse, a window maximised, a tab dropped on a side of
  * the editor area. A picture is one real window of the product, so nothing
