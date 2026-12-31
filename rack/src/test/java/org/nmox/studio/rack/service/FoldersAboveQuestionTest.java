@@ -124,6 +124,18 @@ class FoldersAboveQuestionTest {
     }
 
     @Test
+    @DisplayName("a silent refusal is said again once another project was opened or what is trusted changed, whoever changed it")
+    void saidAgainAfterAChange() throws Exception {
+        put(outer, "package.json");
+        WorkspaceTrust.sayIfAbove(project.toFile());
+        WorkspaceTrust.sayIfAbove(project.toFile());
+        assertThat(said).hasSize(1);
+        org.nmox.studio.core.trust.TrustRule.forgetGitAnswers(); // the rule's own, which knows no refusals
+        WorkspaceTrust.sayIfAbove(project.toFile());
+        assertThat(said).hasSize(2);
+    }
+
+    @Test
     @DisplayName("a file put there while the question was up is not covered by the yes: it is asked about")
     void whileTheQuestionWasUp() throws Exception {
         put(outer, "package.json");
