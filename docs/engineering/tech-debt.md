@@ -167,6 +167,10 @@ Found while the pictures of package H3 were staged.
   mirrored in Hebrew and Arabic.
 - The guide's picture `story-06-devtools-pick` was not made again and keeps
   an older Arabic spelling.
+- The light on a chosen block's code takes its colour from the theme when the
+  block is chosen, and keeps it after a change of theme until the next choice.
+- When the script has to kill the app, the shop's `node server.js` may stay on
+  port 8080. The script does not look for it.
 - Before 3.24.16 the script that makes the pictures stored a yes for its two
   folders under `/tmp/nmox/.nmox` in the preferences of the person who ran
   it. It stores nothing now, and does not look for the old ones.
