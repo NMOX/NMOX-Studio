@@ -20,7 +20,8 @@
 # label. It never prunes. Ports are free ones on 127.0.0.1. Without a daemon it
 # says so and exits 3, so a machine without Docker cannot report a proof.
 #
-# It pulls images from Docker Hub and quay.io, which is why it is meant for the
+# It pulls images from Docker Hub, quay.io and ghcr.io, and a small model for each
+# model server, which is why it is meant for the
 # Live workflow's runner (.github/workflows/live.yml) and asks nobody else to.
 # There is no cloud in it: creating a server at a provider bills somebody, is
 # not done here, and stays "never run" in the ledger (141).
@@ -42,6 +43,8 @@ mongo-8 | mongo:8 | 27017 | dbstudio | MongoLiveCursorTest | nmox.mongo.live | A
 mongo-9 | mongo:9 | 27017 | dbstudio | MongoLiveCursorTest | nmox.mongo.live | Authentication failed
 couchdb-3 | couchdb:3 | 5984 | dbstudio | CouchLiveTest | nmox.couch.live | Name or password is incorrect
 keycloak-26 | quay.io/keycloak/keycloak:26.8 | 8080 | apiclient | KeycloakLiveTest | nmox.oidc.live | unauthorized_client
+ollama | ollama/ollama:latest | 11434 | rack | KvasirLocalLiveTest | nmox.model.live | The server said: model
+llama-server | ghcr.io/ggml-org/llama.cpp:server | 8080 | rack | KvasirLocalLiveTest | nmox.model.live | Invalid API Key
 server | scripts/live/server | 22 | infra | OpsHubLiveTest | nmox.ssh.live | Permission denied
 '
 
@@ -112,6 +115,19 @@ case "$NAME" in
     ID=$(started -v "$WORK/realm.json:/opt/keycloak/data/import/realm.json:ro" "$IMAGE" start-dev --import-realm) || exit 1
     ready() { curl -fsS -m 5 "http://$AT/realms/nmox/.well-known/openid-configuration"; }
     version() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$IMAGE"; } ;;
+  ollama)
+    # it knows no key: what a person gets wrong here is the model's name, so that is the wrong credential
+    ID=$(started "$IMAGE") || exit 1
+    printf '%s\n' smollm2:135m > "$WORK/right"
+    RIGHT="-Dnmox.live.modelFile=$WORK/right"
+    WRONG="-Dnmox.live.modelFile=$WORK/wrong"
+    ready() { docker exec "$ID" ollama pull smollm2:135m; }
+    version() { docker exec "$ID" ollama --version | awk '{ print $NF }'; } ;;
+  llama-server)
+    ID=$(LLAMA_API_KEY=$SECRET started -e LLAMA_API_KEY "$IMAGE" --host 0.0.0.0 --port "$PORT" -hf bartowski/SmolLM2-135M-Instruct-GGUF:Q4_K_M) || exit 1
+    MORE="-Dnmox.live.model=smollm2"
+    ready() { curl -fsS -m 5 "http://$AT/health"; }
+    version() { docker exec "$ID" /app/llama-server --version 2>&1 | sed -n 's/^version: \([0-9]*\).*/\1/p'; } ;;
   server)
     ssh-keygen -q -t ed25519 -N '' -C nmox-live -f "$WORK/key" || exit 1
     ssh-keygen -q -t ed25519 -N '' -C nmox-live -f "$WORK/other" || exit 1

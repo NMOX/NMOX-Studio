@@ -102,7 +102,7 @@ class LiveLaneGateTest {
                 "  run) echo made-container ;;",
                 "  build) echo made-image ;;",
                 "  port) echo 127.0.0.1:49876 ;;",
-                "  exec|image) [ -f \"$FAKE/mute\" ] && exit 0; case \"$FAKE_NAME\" in mongo*) echo 'db version v8.0' ;; *) echo 'postgres (PostgreSQL) 16.9' ;; esac ;;",
+                "  exec|image) [ -f \"$FAKE/mute\" ] && exit 0; case \"$FAKE_NAME\" in mongo*) echo 'db version v8.0' ;; llama*) echo 'version: 6500 (abc)' ;; *) echo 'postgres (PostgreSQL) 16.9' ;; esac ;;",
                 "  ps) [ $mine = yes ] && echo made-container || echo someones-container ;;",
                 "  images) [ $mine = yes ] && { case \"$FAKE_NAME\" in server) echo made-image ;; esac; true; } || echo someones-image ;;",
                 "  rm|rmi) shift; for id in \"$@\"; do case \"$id\" in -*) ;; *) echo \"$id\" >> \"$FAKE/removed\" ;; esac; done ;;",
@@ -111,7 +111,7 @@ class LiveLaneGateTest {
                 "for a in \"$@\"; do case \"$a\" in -Dtest=*) t=${a#-Dtest=} ;; -Dnmox.live.passwordFile=*) cat \"${a#*=}\" >> \"$FAKE/given\"; echo >> \"$FAKE/given\" ;; esac; done",
                 "case \"$*\" in */wrong*|*/other*) suite=$FAKE_WRONG; words=$FAKE_WORDS; x=1 ;; *) suite=$FAKE_RIGHT; words=; x=$FAKE_EXIT ;; esac",
                 "[ -n \"$suite\" ] || exit 1",
-                "for m in dbstudio apiclient infra; do mkdir -p $m/target/surefire-reports",
+                "for m in dbstudio apiclient infra rack; do mkdir -p $m/target/surefire-reports",
                 "printf '<testsuite name=\"x\" time=\"1\" %s>\\n%s\\n</testsuite>\\n' \"$suite\" \"$words\" > \"$m/target/surefire-reports/TEST-x.$t.xml\"; done",
                 "exit $x");
         tool(bin.resolve("curl"), "#!/bin/sh", SAID, "echo '{\"version\":\"3.5\"}'");
@@ -210,7 +210,7 @@ class LiveLaneGateTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"postgres-16", "mysql-9", "mariadb-12", "mongo-8", "couchdb-3", "keycloak-26", "server"})
+    @ValueSource(strings = {"postgres-16", "mysql-9", "mariadb-12", "mongo-8", "couchdb-3", "keycloak-26", "ollama", "llama-server", "server"})
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the live lane runs on a Linux machine, never on Windows")
     @DisplayName("each kind of counterpart is reached on 127.0.0.1 alone, told apart by its own words, and taken away whole")
     void everyKind(String name, @TempDir Path tmp) throws Exception {
