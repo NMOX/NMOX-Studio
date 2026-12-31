@@ -155,6 +155,11 @@ class ErrorLinesTest {
             assertThat(failed(List.of(), List.of("\u001b[31m".repeat(before / 20) + line)).errorLines())
                     .as("%d before it, read from a run", before).noneMatch(l -> l.contains("ghp_"));
         }
+        // colours are taken out too, so what stood where the reading stopped may be near the front
+        for (int colours = 300; colours <= 320; colours++) {
+            String line = "\u001b[31m".repeat(colours) + "Error: " + key + " and more " + "z".repeat(900);
+            assertThat(failed(List.of(), List.of(line)).errorLines()).as("%d colours", colours).noneMatch(l -> l.contains("ghp_"));
+        }
         // many of them make the text shorter, and what was far behind comes into view
         String many = "Error: " + ("Bearer " + "q9".repeat(40) + " ").repeat(30);
         for (int more = 0; more < 90; more++) {
