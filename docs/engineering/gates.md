@@ -183,7 +183,7 @@ Fifteen languages, each written in its own conventions, with the English enterin
 
 A number, a link or a picture in the docs is a claim, so it has a test.
 
-- [`DocsCountGateTest`](../../application/src/test/java/org/nmox/studio/application/DocsCountGateTest.java): Every count a live doc quotes (devices, spaces, manifests, grammars, languages) equals the product's (v1.362.0).
+- [`DocsCountGateTest`](../../application/src/test/java/org/nmox/studio/application/DocsCountGateTest.java): Every count a live doc quotes (devices, spaces, manifests, grammars, languages) equals the product's (v1.362.0). The README says each of them once, in its one list of features (3.24.14).
 - [`ClaudeMdSizeGateTest`](../../application/src/test/java/org/nmox/studio/application/ClaudeMdSizeGateTest.java): `CLAUDE.md` stays under a budget far below the 150,000 characters at which it stops loading, and holds one status paragraph that a ship replaces (after 3.13.0: it had reached 626,700, each release stacked above the last).
 - [`PlanStandsGateTest`](../../application/src/test/java/org/nmox/studio/application/PlanStandsGateTest.java): `plan.md` stays under a ceiling, holds nothing dated, and names the newest release and the ledger's counts (after 3.23.1: it had 7,211 lines, and the part that said where the project stood described v1.318.0).
 - [`LedgerStatusGateTest`](../../application/src/test/java/org/nmox/studio/application/LedgerStatusGateTest.java): Every item of the debt ledger has one status line, the tables at the top of `tech-debt.md` are made from those lines, and no ledger number is lost between the open file and the closed one (after 3.23.1: a reader could not count what was owed without reading 6,174 lines).

@@ -47,14 +47,14 @@ Downloads are release 3.24.8's; size and memory were measured on 3.24.5 to
 [the second week](docs/tutorials/the-second-week.md) ·
 [the user guide](docs/user-guide.md) · [glossary](docs/glossary.md)
 
-`53 RACK DEVICES` · `90 LANGUAGE GRAMMARS` · `93 LEARNING SPACES` · `5 STUDIOS` · `11 CONTRACT CHAINS`
+The one list of everything is [Features](#features), below.
 
 ## What it is
 
 | | |
 |---|---|
 | ![The editor on a small jQuery file: coloured keywords and strings, a minimap at the top right, the project's files on the left and the file's outline below them](ui/src/main/release/website/shots/editor.png) | ![A served page in the built-in Browser with DevTools open underneath: Pick element has outlined the page's heading, the DOM tree has the same h1 selected, and its computed styles are listed beside it](docs/images/story-06-devtools-pick.png) |
-| ***An editor to work in.** 90 language grammars, language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***Run it and look at it.** Press Run and the page opens in the built-in Browser. Its DevTools are part of the IDE: Pick element ties what you point at to the DOM tree and its computed styles, and Open Source takes you to the line that made it.* |
+| ***An editor to work in.** Language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***Run it and look at it.** Press Run and the page opens in the built-in Browser. Its DevTools are part of the IDE: Pick element ties what you point at to the DOM tree and its computed styles, and Open Source takes you to the line that made it.* |
 
 ## Why this and not another IDE
 
@@ -76,12 +76,6 @@ background child that had already left its script. Each law was paid for by
 a shipped bug and is held by a gate that fails the build, and every refusal
 says why.
 
-**Five studios, one window.** Project Studio, Block Studio, API Studio
-(Postman-shaped, and it imports your Postman collections), DB Studio
-(six engines, drivers included) and Contract Studio (eleven chains, no
-key fields anywhere). Beside them: an Infra Designer, the Ops Hub, a
-Task Board, the source-aware Browser and a Tests window.
-
 **AI you switch on, with your own key.** KVASIR explains a failed run,
 answers questions about a selection, proposes an edit as a before and
 after you approve, and drafts a commit message from your staged diff.
@@ -98,12 +92,6 @@ and whatever cannot run as written is refused by name. `nmox .` works
 from a terminal. VS Code extensions do not run here
 ([coming from VS Code](docs/coming-from-vscode.md)).
 
-**A place to learn.** 93 learning spaces each generate a real project, a
-walked tutorial and a rack with a live REPL; **Check My Work** runs the
-exercises for real.
-
-The one list of everything is [Features](#features), below.
-
 ## See more
 
 ![The Ops Hub — this machine on the left, a real host and two simulated servers fanned out to the right, a deploy just read back as a service, the inspector naming every link's evidence](docs/images/ops-hub.png)
@@ -113,9 +101,9 @@ The one list of everything is [Features](#features), below.
 | | |
 |---|---|
 | ![Ask KVASIR](docs/images/kvasir-explain.png) | ![Contract Studio](docs/images/contract-studio.png) |
-| ***Ask KVASIR*** *— right-click any selection, or press EXPLAIN on a failed run, and keep asking follow-ups* | ***Contract Studio + Kit*** *(⌥⌘6) — eleven chains, ABI-driven Interact, live watch, no keys ever* |
+| ***Ask KVASIR*** *— right-click any selection, or press EXPLAIN on a failed run, and keep asking follow-ups* | ***Contract Studio + Kit*** *(⌥⌘6) — ABI-driven Interact, live watch, no keys ever* |
 | ![Block Studio](docs/images/tabs/block-studio.png) | ![DB Studio](docs/images/db-grid.png) |
-| ***Block Studio*** *(⌥⌘5) — compose real Web Components from typed blocks; generate(parse(code)) is byte-exact* | ***DB Studio*** *(⌥⌘7) — six engines, bundled drivers, in-grid editing with previewed UPDATEs* |
+| ***Block Studio*** *(⌥⌘5) — compose real Web Components from typed blocks; generate(parse(code)) is byte-exact* | ***DB Studio*** *(⌥⌘7) — in-grid editing with previewed UPDATEs* |
 | ![Rack rear — patch cables](docs/images/rack-rear.png) | ![A collection of six requests run in one go: the Keep tab takes a token out of the login, five requests passed, and the sixth failed because its status was 404](docs/images/api-run.png) |
 | *Flip the rack (Tab) and patch task pipelines by cable* | ***API Studio*** *(⌥⌘8) — a whole collection run behind its login, with the token kept from the first answer* |
 
@@ -208,8 +196,8 @@ not yet Authenticode-signed.
 - **[A Day at Meridian](docs/a-day-at-meridian.md)** — one story through
   every corner: a real site built from first experiment to standup, every
   screenshot captured live.
-- **[The device reference](docs/devices.md)** — all 53 devices, generated
-  from the catalog itself; CI fails if it drifts.
+- **[The device reference](docs/devices.md)** — generated from the
+  catalog itself; CI fails if it drifts.
 - **[CHANGELOG](CHANGELOG.md)** — the full release history.
 
 The product carries its own docs, too: **Help ▸ NMOX Studio Website
@@ -244,15 +232,15 @@ Every surface, with the proof behind each claim, is
 - **Git and GitHub, all day** — a branch chip that reads `⎇ main ±2 ↑2 ↓1`,
   line blame, conflicts resolved by Quick Fix, pull requests through your
   own `gh`; NMOX Studio as git's editor, difftool and mergetool.
-- **The studios** — API Studio (Postman-shaped, security-header grades,
+- **The studios** — Project Studio (templates, files, `package.json`), API Studio (Postman-shaped, security-header grades,
   a whole collection run behind its login, imports from curl, `.http`,
   OpenAPI, Postman, Insomnia and HAR), DB
   Studio (six engines, bundled drivers, TLS to MySQL/MariaDB and CouchDB,
   in-grid editing with previewed UPDATEs), Contract Studio (eleven chains,
   no key fields anywhere), Block Studio (real Web Components from typed
-  pieces), the Infra Designer (DigitalOcean, Hetzner, Cloudflare), and the
-  Task Board with sprints and a standup button.
-- **Learning Spaces** — 93 built-in tutorials, each a real project with a
+  pieces), the Infra Designer (DigitalOcean, Hetzner, Cloudflare), the Ops
+  Hub, a Tests window, and the Task Board with sprints and a standup button.
+- **A place to learn** — 93 learning spaces, each a real project with a
   pre-wired rack and an in-rack REPL, and Check My Work.
 - **Made to be shown** — Presentation Mode, Show Keystrokes, Copy as
   Markdown, screenshots the product takes of itself.

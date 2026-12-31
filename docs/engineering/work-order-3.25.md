@@ -129,7 +129,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | I1 | Counting that subtracts our own machines, and the report door | S | | done, 3.24.14 |
 | N2 | What a runner can show now | L | | todo |
 | H3 | The pictures at the door | L | G1, N1 | todo |
-| H4 | One feature list on the README | S | H1 | todo |
+| H4 | One feature list on the README | S | H1 | done, 3.24.14 |
 | U1 | The platform after RELEASE310 (C4a) | L | G6 | todo |
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | todo |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
@@ -518,7 +518,11 @@ not stage it.
 The README has five lists of features on one page and calls the last one
 "the one list of everything". Keep that one, link it from the top, and
 remove the other four's repetitions. No sentence is added (rule 7). The
-proof is a count, and a gate that holds it.
+proof is a count, and a gate that holds it. **Found (2026-12-31).** The
+one list of everything left out three windows that the others named:
+Project Studio, the Ops Hub and the Tests window. They stand in it now.
+The counts of devices, grammars, learning spaces, engines and chains stood
+in up to four places each and stand in one.
 
 ## N. The first hour
 

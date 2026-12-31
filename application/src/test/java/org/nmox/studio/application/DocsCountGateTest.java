@@ -140,6 +140,32 @@ class DocsCountGateTest {
                 .allMatch(n -> n == devices);
     }
 
+    /**
+     * The front page had five lists of features, and each count stood in up
+     * to four of them (3.24.14). One list is left, and the top leads to it.
+     */
+    @Test
+    @DisplayName("the README counts each thing once, in its one list of features, and links that list before the first heading")
+    void theReadmeHasOneListOfFeatures() throws Exception {
+        String readme = Files.readString(Path.of("..", "README.md")).replace("\r\n", "\n");
+        assertThat(readme.substring(0, readme.indexOf("\n## "))).contains("](#features)");
+        int from = readme.indexOf("\n## Features\n");
+        assertThat(from).isPositive();
+        String list = readme.substring(from, readme.indexOf("\n## ", from + 1));
+        for (String counted : List.of("\\d+\\s+(rack\\s+)?devices", "\\d+\\s+(language\\s+)?grammars",
+                "\\d+\\s+(learning\\s+spaces|built-in\\s+tutorials)", "(six|\\d+)\\s+engines",
+                "(eleven|\\d+)\\s+(contract\\s+)?chains", "(five|\\d+)\\s+studios")) {
+            Pattern pattern = Pattern.compile("\\b" + counted, Pattern.CASE_INSENSITIVE);
+            long all = pattern.matcher(readme).results().count();
+            assertThat(all).as("how often the README says %s", counted).isEqualTo(pattern.matcher(list).results().count())
+                    .isLessThanOrEqualTo(1);
+        }
+        for (String window : List.of("Project Studio", "API Studio", "DB\nStudio", "Contract Studio", "Block Studio",
+                "Infra Designer", "Ops\nHub", "Tests window", "Task Board", "Browser")) {
+            assertThat(list.replaceAll("\\s+", " ")).as("the one list names every window").contains(window.replace('\n', ' '));
+        }
+    }
+
     @Test
     @DisplayName("every live doc that counts learning spaces agrees with the catalog")
     void learningSpaceCount() throws Exception {
@@ -151,7 +177,7 @@ class DocsCountGateTest {
         assertThat(spaces).as("the catalog should hold spaces").isGreaterThan(50);
 
         List<Integer> found = new ArrayList<>();
-        // CASE_INSENSITIVE is load-bearing: README's badge strip shouts
+        // CASE_INSENSITIVE is load-bearing: README's badge strip (until 3.24.14) shouted
         // "91 LEARNING SPACES" in caps, and the case-sensitive form let
         // it sit three releases stale while this gate stayed green
         // (found in the v2.18.0 polish pass)
