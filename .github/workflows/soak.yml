@@ -78,6 +78,14 @@ jobs:
           scripts/soak-report.sh verdict "$SYSTEM" "$RUN" "$ORDER" "$EXIT" soak-out/build.log > "soak-out/said/$SYSTEM-$RUN.txt" || CODE=$?
           cat "soak-out/said/$SYSTEM-$RUN.txt"
           exit "$CODE"
+      # the message under the name: Maven's own summary leaves it empty when it has several lines
+      - name: What each failed test said
+        if: failure()
+        run: |
+          grep -lE '<<< (FAILURE|ERROR)!' */target/surefire-reports/*.txt | while read -r REPORT; do
+            echo "== $REPORT"
+            head -80 "$REPORT"
+          done
       - name: Keep the verdict
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

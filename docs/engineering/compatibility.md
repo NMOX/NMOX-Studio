@@ -128,7 +128,9 @@ Settings live under the package of the class that keeps them, so moving a
 class to another package loses its settings as surely as renaming a key does.
 A class that moves keeps reading the old place. The store of trusted folders
 is stricter: a grant that is lost asks again, and a grant that is invented
-runs a stranger's code, so nothing but the user's own yes may write one.
+runs a stranger's code, so nothing but the user's own yes may write one. It
+lies in `org/nmox/studio/rack/service`, written out in `core`'s `TrustStore`
+since the class left that package; `TrustNodeTest` holds the name.
 
 ## Module names
 

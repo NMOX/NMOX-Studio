@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.rack.model.Rack;
 import org.nmox.studio.rack.model.RackIO;
 
@@ -195,7 +196,7 @@ class RackAtRestNoticeTest {
             WorkspaceTrust.forgetGitAnswers();
             File download = Files.createDirectory(homeRepo.toPath().resolve("download")).toFile();
             assertThat(WorkspaceTrust.start(homeRepo, true).answer())
-                    .as("the fixture: nobody is asked about home").isEqualTo(WorkspaceTrust.StartAnswer.NEVER);
+                    .as("the fixture: nobody is asked about home").isEqualTo(TrustRule.StartAnswer.NEVER);
             assertThat(RackTrustNotice.gitNoticeCovers.test(homeRepo)).isFalse();
             assertThat(RackTrustNotice.gitNoticeCovers.test(download)).isTrue();
             GitChip chip = new GitChip();

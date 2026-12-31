@@ -2,9 +2,6 @@ package org.nmox.studio.rack.service;
 
 import java.io.File;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,61 +20,6 @@ class TrustGrantListenersTest {
     void scratchStore() {
         WorkspaceTrust.clearForTest(); // never the developer's own grants (ledger 69)
         TrustNotices.forgetForTest();
-    }
-
-    @Test
-    @DisplayName("a grant is told to every listener, with the folder that was trusted, after it is trusted")
-    void aGrantIsHeard(@TempDir Path dir) {
-        File folder = dir.toFile();
-        List<String> heard = new ArrayList<>();
-        Consumer<File> first = f -> heard.add("first " + f.getName() + " " + WorkspaceTrust.isTrusted(f));
-        Consumer<File> second = f -> heard.add("second " + f.getName());
-        WorkspaceTrust.addGrantListener(first);
-        WorkspaceTrust.addGrantListener(second);
-        try {
-            WorkspaceTrust.trust(folder);
-            assertThat(heard).containsExactly("first " + folder.getName() + " true", "second " + folder.getName());
-        } finally {
-            WorkspaceTrust.removeGrantListener(first);
-            WorkspaceTrust.removeGrantListener(second);
-        }
-    }
-
-    @Test
-    @DisplayName("a listener that was removed hears nothing, and one that throws does not silence the next")
-    void removedAndThrowing(@TempDir Path dir) {
-        List<String> heard = new ArrayList<>();
-        Consumer<File> gone = f -> heard.add("gone");
-        Consumer<File> throwing = f -> {
-            throw new IllegalStateException("a listener's own failure");
-        };
-        Consumer<File> after = f -> heard.add("after");
-        WorkspaceTrust.addGrantListener(gone);
-        WorkspaceTrust.addGrantListener(throwing);
-        WorkspaceTrust.addGrantListener(after);
-        WorkspaceTrust.removeGrantListener(gone);
-        try {
-            WorkspaceTrust.trust(dir.toFile());
-            assertThat(heard).containsExactly("after");
-            assertThat(WorkspaceTrust.isTrusted(dir.toFile())).as("and the grant itself stands").isTrue();
-        } finally {
-            WorkspaceTrust.removeGrantListener(throwing);
-            WorkspaceTrust.removeGrantListener(after);
-        }
-    }
-
-    @Test
-    @DisplayName("nothing is told for no folder")
-    void nullIsNotAGrant() {
-        List<String> heard = new ArrayList<>();
-        Consumer<File> listener = f -> heard.add("heard");
-        WorkspaceTrust.addGrantListener(listener);
-        try {
-            WorkspaceTrust.trust(null);
-            assertThat(heard).isEmpty();
-        } finally {
-            WorkspaceTrust.removeGrantListener(listener);
-        }
     }
 
     @Test

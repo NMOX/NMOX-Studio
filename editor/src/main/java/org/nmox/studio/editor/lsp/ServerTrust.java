@@ -378,7 +378,7 @@ final class ServerTrust {
     }
 
     /** The folders above a trusted project that hold what a server would take and nobody was asked about. Swapped by tests. */
-    static java.util.function.Function<File, List<org.nmox.studio.rack.service.WorkspaceTrust.Above>> above =
+    static java.util.function.Function<File, List<org.nmox.studio.core.trust.TrustRule.Above>> above =
             dir -> org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false).above();
 
     /**
@@ -389,7 +389,7 @@ final class ServerTrust {
      * @return whether that is what this server waits for
      */
     private static boolean speakOfAbove(String binary, File projectDir) {
-        List<org.nmox.studio.rack.service.WorkspaceTrust.Above> found = above.apply(projectDir);
+        List<org.nmox.studio.core.trust.TrustRule.Above> found = above.apply(projectDir);
         if (found.isEmpty()) {
             return false;
         }

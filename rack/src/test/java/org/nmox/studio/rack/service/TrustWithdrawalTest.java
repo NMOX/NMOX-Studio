@@ -15,7 +15,9 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.process.StartedIn;
-import org.nmox.studio.rack.service.WorkspaceTrust.Above;
+import org.nmox.studio.core.trust.TrustRule;
+import org.nmox.studio.core.trust.TrustRule.Above;
+import org.nmox.studio.core.trust.TrustRuleFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -79,8 +81,8 @@ class TrustWithdrawalTest {
         assertThat(WorkspaceTrust.isTrusted(inside)).isFalse();
         assertThat(WorkspaceTrust.isTrusted(b)).isTrue();
         assertThat(WorkspaceTrust.startHere(a, true).answer()).as("the next start asks")
-                .isEqualTo(WorkspaceTrust.StartAnswer.ASK);
-        assertThat(WorkspaceTrust.storedForTest()).as("what the next start of the app will read").containsExactly(b.getPath());
+                .isEqualTo(TrustRule.StartAnswer.ASK);
+        assertThat(TrustRuleFixtures.stored()).as("what the next start of the app will read").containsExactly(b.getPath());
     }
 
     @Test
@@ -273,13 +275,13 @@ class TrustWithdrawalTest {
         Files.writeString(alone.toPath().resolve(".npmrc"), "x");
         WorkspaceTrust.allowAbove(one, List.of(new Above(shared, List.of(".npmrc"))));
         WorkspaceTrust.allowAbove(three, List.of(new Above(alone, List.of(".npmrc"))));
-        WorkspaceTrust.awaitWakeForTest();
+        TrustRuleFixtures.awaitWake();
 
         TrustWithdrawal.withdrawNow(List.of(one, three));
 
         assertThat(WorkspaceTrust.allowedAbove(shared)).as("two is trusted and lies there").isTrue();
         assertThat(WorkspaceTrust.allowedAbove(alone)).isFalse();
-        FoldersAbove.reloadForTest();
+        TrustRuleFixtures.readAboveAgain();
         assertThat(WorkspaceTrust.allowedAbove(shared)).isTrue();
         assertThat(WorkspaceTrust.allowedAbove(alone)).as("nor in the next session").isFalse();
     }
@@ -288,7 +290,7 @@ class TrustWithdrawalTest {
     @DisplayName("a yes an older version stored for the home folder is not on the list: nothing goes by it")
     void anUnusedYesIsNotListed() {
         File home = new File(System.getProperty("user.home"));
-        WorkspaceTrust.storeAsAnOlderVersionDid(home);
+        TrustRuleFixtures.asAnOlderVersionStored(home);
         assertThat(WorkspaceTrust.setAside()).contains(home);
         assertThat(WorkspaceTrust.trustedFolders()).isEmpty();
     }

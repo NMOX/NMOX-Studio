@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -16,7 +16,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
-import org.nmox.studio.rack.service.WorkspaceTrust.Above;
+import org.nmox.studio.core.trust.TrustRule.Above;
 
 /**
  * What lies ABOVE a trusted project that a tool started in it would take a
@@ -34,7 +34,7 @@ import org.nmox.studio.rack.service.WorkspaceTrust.Above;
  * <p>So before a tool starts in a trusted folder, each folder above the
  * trusted one is looked at for the names in {@link #NAMES}. The home folder,
  * the default workspace and everything above home are gone past
- * ({@link WorkspaceTrust#neverOffered}): the first two are the person's own,
+ * ({@link TrustRule#neverOffered}): the first two are the person's own,
  * and nothing above home is ever asked about.
  *
  * <p><b>A yes here is not trust.</b> It is stored for one folder and for the
@@ -43,7 +43,7 @@ import org.nmox.studio.rack.service.WorkspaceTrust.Above;
  * {@code ~/code}. A name that turns up later is asked about again. It is
  * about the name and not the contents, as a yes to a project is.
  *
- * <p>Reads the disk: never on the event thread ({@code WorkspaceTrust.start}
+ * <p>Reads the disk: never on the event thread ({@code TrustRule.start}
  * sees to that).
  */
 final class FoldersAbove {
@@ -228,9 +228,6 @@ final class FoldersAbove {
         }
     }
 
-    /** Stands for "something here could not be looked at": doubt is asked about, like a name. */
-    static final String UNREADABLE = "?";
-
     /** The most entries of one folder that are read; a folder with more is one that could not be looked at. */
     static final int ENTRIES = 50_000;
 
@@ -281,7 +278,7 @@ final class FoldersAbove {
             }
         }
         if (doubt) {
-            found.add(UNREADABLE);
+            found.add(Above.UNREADABLE);
         }
         return List.copyOf(found);
     }
@@ -314,7 +311,7 @@ final class FoldersAbove {
         }
         List<Above> out = new ArrayList<>();
         for (File dir : dirs) {
-            if (WorkspaceTrust.neverOffered(dir)) {
+            if (TrustRule.neverOffered(dir)) {
                 continue;
             }
             List<String> names = present(dir);
@@ -327,9 +324,9 @@ final class FoldersAbove {
 
     // ---- what the person allowed ----
 
-    private static final Preferences PREFS = Preferences.userNodeForPackage(WorkspaceTrust.class);
+    private static final Preferences PREFS = Preferences.userRoot().node(TrustStore.NODE);
 
-    /** One entry a folder, as {@code WorkspaceTrust} keeps its own: a hash of the path, and names, then {@code ||}, then the path. */
+    /** One entry a folder, as {@link TrustStore} keeps its own: a hash of the path, and names, then {@code ||}, then the path. */
     private static final Preferences NODE = PREFS.node("above");
     /** Where a test's go: the developer's own are never touched (ledger 69). */
     private static final Preferences TEST_NODE = PREFS.node("above-test");
@@ -371,7 +368,7 @@ final class FoldersAbove {
     static boolean choosesAVersion(List<Above> notAllowed) {
         for (Above above : notAllowed) {
             for (String name : above.names()) {
-                if ((name.equals(UNREADABLE) || CHOOSES_A_VERSION.contains(name)) && !allows(above.folder(), List.of(name))) {
+                if ((name.equals(Above.UNREADABLE) || CHOOSES_A_VERSION.contains(name)) && !allows(above.folder(), List.of(name))) {
                     return true;
                 }
             }
@@ -392,7 +389,7 @@ final class FoldersAbove {
     /** Stores a yes for what was shown: these names in these folders, beside what was allowed there before. */
     static synchronized void allow(List<Above> shown) {
         for (Above above : shown) {
-            if (WorkspaceTrust.neverOffered(above.folder())) {
+            if (TrustRule.neverOffered(above.folder())) {
                 continue; // never shown, so never stored
             }
             String path = above.folder().getPath();
@@ -401,10 +398,10 @@ final class FoldersAbove {
             ALLOWED.put(path, names);
             String entry = String.join("|", names) + "||" + path;
             if (entry.length() <= Preferences.MAX_VALUE_LENGTH) {
-                store().put(WorkspaceTrust.keyFor(path), entry);
+                store().put(TrustStore.keyFor(path), entry);
             } // a path that long is allowed for this session, and asked about in the next
         }
-        WorkspaceTrust.flush(store());
+        TrustStore.flush(store());
     }
 
     /**
@@ -417,10 +414,10 @@ final class FoldersAbove {
             Path folder = Path.of(allowed);
             if (trusted.stream().noneMatch(t -> t.startsWith(folder) || folder.startsWith(t))) {
                 ALLOWED.remove(allowed);
-                store().remove(WorkspaceTrust.keyFor(allowed));
+                store().remove(TrustStore.keyFor(allowed));
             }
         }
-        WorkspaceTrust.flush(store());
+        TrustStore.flush(store());
     }
 
     /** Test hook: nobody was asked about anything; from here on the test's own store. */
@@ -429,7 +426,7 @@ final class FoldersAbove {
         ALLOWED.clear();
         try {
             TEST_NODE.clear();
-            WorkspaceTrust.flush(TEST_NODE);
+            TrustStore.flush(TEST_NODE);
         } catch (BackingStoreException ignore) {
             // best effort
         }

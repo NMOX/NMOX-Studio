@@ -48,6 +48,7 @@ final class Journeys {
         ALL.put("slow-server", Journeys::slowServer);
         ALL.put("not-ours", Journeys::notOurs);
         ALL.put("no-keychain", Journeys::noKeychain);
+        ALL.put("language", Journeys::language);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -681,6 +682,50 @@ final class Journeys {
         }
     }
 
+    // ---- a language chosen, and the start after it --------------------
+
+    /**
+     * Choose French in Options, end the IDE and start it again. Until
+     * 3.24.15 that start never came on Windows: the line written for the
+     * launcher took every other option of the install away, and no check
+     * had chosen a language and then started the IDE a second time.
+     */
+    private static void language(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.start(stage.work(), "never served");
+        Path conf = stage.work().resolve("userdir/etc/nmoxstudio.conf");
+        Path log = stage.work().resolve("userdir/var/log/messages.log");
+        String options = "dialog:Options";
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            hands.action("Window", "org.netbeans.modules.options.OptionsWindowAction");
+            hands.dialog("Options");
+            journal.await("the Options window shows its categories", 60, () -> shown(app, options).contains("NMOX Studio"));
+            // pressed while the window is still filling, the category does not answer: press it until its page is there
+            journal.await("there is a choice of languages", 60, () -> {
+                app.ask("act", options, "label", "NMOX Studio");
+                return shown(app, options).contains("Language:");
+            });
+            app.ask("choose", options, "Language:", "Fran\u00e7ais");
+            app.picture("chosen");
+            Journal.check(!Files.exists(conf), "it was written before OK was pressed");
+            hands.button(options, "OK");
+            journal.await("the choice is on the disk", 30, () -> holds(conf, " --locale fr\""));
+            Journal.check(app.exits(), "the app did not end when it was asked to");
+            Journal.check(holds(log, "System Locale; Encoding = en"), "the first start was not in English, so the second proves less");
+
+            try (App next = stage.start("--aim", project.toString())) {
+                journal.await("it starts again and shows its window", 120, () -> next.ask("ready").get(0).equals("true"));
+                next.picture("in-french");
+                Journal.check(next.exits(), "the second app did not end when it was asked to");
+                // the log is whole once the app has ended
+                Journal.check(holds(log, "System Locale; Encoding = fr (nmoxstudio)"), "it does not speak French, or lost its branding");
+                Journal.check(holds(log, "Product Version         = NMOX Studio"), "it does not know its own name");
+            }
+        }
+    }
+
     private static boolean holds(Path file, String text) {
         try {
             return Files.readString(file, java.nio.charset.StandardCharsets.ISO_8859_1).contains(text);
@@ -851,7 +896,7 @@ final class Journeys {
             Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", "the REPL's START: rack() presses it"),
             Map.entry("org.nmox.studio.rack.service.GitStatusLine", "nobody presses it: it reads the repository when a project opens, which is every journey here"),
             Map.entry("org.nmox.studio.rack.service.GitPullRequests", "it asks GitHub, and a journey uses no network"),
-            Map.entry("org.nmox.studio.rack.service.GitWhere", "nobody presses it: the same reading"),
+            Map.entry("org.nmox.studio.core.trust.GitWhere", "nobody presses it: the same reading"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and a stand-in for each server that may not start is on the PATH"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller", "its button is on a notice that appears only where a server is missing, which differs by machine"),
             Map.entry("org.nmox.studio.rack.projectstudio.NewProjectDialog", "it installs into the folder it has just made, not into the clone"),

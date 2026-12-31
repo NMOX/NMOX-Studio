@@ -4,7 +4,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.nmox.studio.core.spi.TrustGate;
 import org.openide.util.BaseUtilities;
 
 /**
@@ -121,12 +120,12 @@ public final class BatchCommand {
      *
      * @param program the program as it is started, in quotes or not
      */
-    static boolean looksInFolder(String program, File folder, boolean windows, TrustGate gate) {
+    static boolean looksInFolder(String program, File folder, boolean windows, FolderTrust trust) {
         if (!windows || !isBatch(program)) {
             return true;
         }
         // git is not asked about: the answer is found by starting git
-        return !nameOf(program).startsWith("git.") && gate != null && gate.mayStart(folder);
+        return !nameOf(program).startsWith("git.") && trust.mayStart(folder);
     }
 
     /** Puts {@link #looksInFolder}'s answer in the environment {@code pb} starts with; a later folder's answer replaces it. */
@@ -135,7 +134,7 @@ public final class BatchCommand {
             return;
         }
         String inherited = System.getenv(NOT_IN_FOLDER);
-        if (!looksInFolder(pb.command().get(0), folder, BaseUtilities.isWindows(), TrustGate.find())) {
+        if (!looksInFolder(pb.command().get(0), folder, BaseUtilities.isWindows(), FolderTrust.find())) {
             ProcessSupport.setVariable(pb.environment(), NOT_IN_FOLDER, "1");
         } else if (inherited == null) {
             pb.environment().remove(NOT_IN_FOLDER);

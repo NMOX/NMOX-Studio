@@ -131,6 +131,10 @@
                         <publicPackage>org.nmox.studio.core.docker</publicPackage>
                         <!-- how every studio keeps a secret -->
                         <publicPackage>org.nmox.studio.core.secrets</publicPackage>
+                        <!-- whether a tool may be started in a folder: one class for
+                             callers, TrustRule. Who may change what is stored is held
+                             by SpawnSiteTrustLedgerTest, because core has no friends -->
+                        <publicPackage>org.nmox.studio.core.trust</publicPackage>
                         <!-- the shared search matcher (v1.215.0): every
                              Quick Search provider and the rack palette
                              decide "does this match what you typed" here,

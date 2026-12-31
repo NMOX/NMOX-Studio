@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,8 +42,8 @@ class GitTrustNoticeTest {
         TrustNotices.forgetForTest();
         GitChip.trusted = folder -> false;
         // nothing starts until the repository the folder is part of is trusted, and that folder may be asked about
-        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.ASK,
-                org.nmox.studio.core.util.GitFacts.repoRoot(folder), WorkspaceTrust.Git.NOT_ASKED, "", true);
+        GitChip.verdictOf = folder -> new TrustRule.Start(TrustRule.StartAnswer.ASK,
+                org.nmox.studio.core.util.GitFacts.repoRoot(folder), TrustRule.Git.NOT_ASKED, "", true);
         GitStatusLine.alsoWaiting = (root, aimed) -> {
             lookedIn.add(root);
             lookedIn.add(aimed);
@@ -180,12 +181,12 @@ class GitTrustNoticeTest {
         GitChip chip = new GitChip();
         chip.aim(notes);
 
-        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.NEVER, elsewhere, WorkspaceTrust.Git.NOT_ASKED, "", false);
+        GitChip.verdictOf = folder -> new TrustRule.Start(TrustRule.StartAnswer.NEVER, elsewhere, TrustRule.Git.NOT_ASKED, "", false);
         assertThat(announce(chip)).as("git waits for a folder nobody is offered").isFalse();
         assertThat(chip.folderToAsk()).isNull();
         assertThat(chip.neverAsked()).isEqualTo(elsewhere);
 
-        GitChip.verdictOf = folder -> new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.ASK, elsewhere, WorkspaceTrust.Git.NOT_ASKED, "", false);
+        GitChip.verdictOf = folder -> new TrustRule.Start(TrustRule.StartAnswer.ASK, elsewhere, TrustRule.Git.NOT_ASKED, "", false);
         assertThat(announce(chip)).isTrue();
         assertThat(shown).as("the folder whose configuration git would read, not the one aimed").containsExactly(elsewhere);
         clicks.get(0).run();

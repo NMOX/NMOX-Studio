@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRule;
+import org.nmox.studio.core.trust.TrustRuleFixtures;
 
 /**
  * The trust store's own answers: what a stored yes covers by name, what is
@@ -53,106 +55,6 @@ class WorkspaceTrustTest {
     }
 
     @Test
-    @DisplayName("a stored yes covers the folder and what is inside it, and is told to whoever was waiting")
-    void aYesCoversTheFolderAndWhatIsInside() throws Exception {
-        File workspace = Files.createDirectories(home.resolve("code/app")).toFile();
-        File inside = new File(workspace, "subproject");
-        List<File> told = new CopyOnWriteArrayList<>();
-        java.util.function.Consumer<File> listener = told::add;
-        WorkspaceTrust.addGrantListener(listener);
-        try {
-            assertThat(WorkspaceTrust.isTrusted(workspace)).isFalse();
-            assertThat(WorkspaceTrust.isTrusted(inside)).isFalse();
-
-            assertThat(WorkspaceTrust.trust(workspace)).isTrue();
-
-            assertThat(WorkspaceTrust.isTrusted(workspace)).isTrue();
-            assertThat(WorkspaceTrust.isTrusted(inside)).isTrue();
-            assertThat(WorkspaceTrust.isTrusted(new File(workspace.getPath() + File.separator)))
-                    .as("a trailing separator is the same name").isTrue();
-            assertThat(told).containsExactly(workspace);
-            assertThat(WorkspaceTrust.isTrusted(null)).isFalse();
-            assertThat(WorkspaceTrust.trust(null)).isFalse();
-        } finally {
-            WorkspaceTrust.removeGrantListener(listener);
-        }
-    }
-
-    @Test
-    @DisplayName("a sibling whose name begins the same is not covered")
-    void trustHonoursPathBoundary() throws Exception {
-        File foo = Files.createDirectories(home.resolve("code/foo")).toFile();
-        File foobar = new File(foo.getParentFile(), "foobar");
-        WorkspaceTrust.trust(foo);
-
-        assertThat(WorkspaceTrust.isTrusted(foo)).isTrue();
-        assertThat(WorkspaceTrust.isTrusted(new File(foo, "sub"))).isTrue();
-        assertThat(WorkspaceTrust.isTrusted(foobar)).isFalse();
-    }
-
-    @Test
-    @DisplayName("p2: App/../other begins with the trusted name and is not inside it; neither the store nor a start is fooled")
-    void dotDotLeadsOutOfATrustedName() throws Exception {
-        File app = Files.createDirectories(home.resolve("Code/App")).toFile();
-        File other = Files.createDirectories(home.resolve("Code/other")).toFile();
-        WorkspaceTrust.trust(app);
-        File dotdot = new File(app, "../other");
-
-        assertThat(WorkspaceTrust.isTrusted(dotdot)).isFalse();
-        assertThat(WorkspaceTrust.isTrusted(other)).isFalse();
-        assertThat(WorkspaceTrust.mayStart(dotdot)).isFalse();
-        assertThat(WorkspaceTrust.start(dotdot, true).answer()).isEqualTo(WorkspaceTrust.StartAnswer.ASK);
-        assertThat(WorkspaceTrust.isTrusted(new File(app, "src/../lib"))).as("and one that stays inside is inside").isTrue();
-    }
-
-    @Test
-    @DisplayName("a link beside a trusted folder that leads to it is that folder; one that leads elsewhere is not trusted")
-    void aLinkIsTrustedByWhereItLeads() throws Exception {
-        Path real = Files.createDirectories(home.resolve("code/real"));
-        Path link = GitFixtures.link(home.resolve("code/link"), real);
-
-        WorkspaceTrust.trust(real.toFile());
-
-        assertThat(WorkspaceTrust.isTrusted(real.toFile())).isTrue();
-        assertThat(WorkspaceTrust.isTrusted(link.toFile()))
-                .as("the same folder by another name").isTrue();
-        Path other = GitFixtures.link(home.resolve("code/other"), Files.createDirectories(home.resolve("code/else")));
-        assertThat(WorkspaceTrust.isTrusted(other.toFile())).isFalse();
-    }
-
-    @Test
-    @DisplayName("no yes is stored for the home folder, the default workspace or a folder above home, whoever asks and however it is spelled")
-    void trustRefusesTheFoldersNobodyIsAskedAbout() throws Exception {
-        Path workspace = Files.createDirectories(home.resolve("NMOX"));
-        Path clone = Files.createDirectories(home.resolve("Downloads/clone"));
-        List<File> told = new CopyOnWriteArrayList<>();
-        java.util.function.Consumer<File> listener = told::add;
-        WorkspaceTrust.addGrantListener(listener);
-        try {
-            assertThat(WorkspaceTrust.trust(home.toFile())).isFalse();
-            assertThat(WorkspaceTrust.trust(workspace.toFile())).isFalse();
-            assertThat(WorkspaceTrust.trust(tempDir.toFile())).as("above home").isFalse();
-            assertThat(WorkspaceTrust.trust(new File(home.toFile(), "Downloads/.."))).as("home, the long way").isFalse();
-
-            assertThat(told).isEmpty();
-            assertThat(WorkspaceTrust.isTrusted(clone.toFile())).isFalse();
-            assertThat(WorkspaceTrust.isTrusted(home.toFile())).isFalse();
-        } finally {
-            WorkspaceTrust.removeGrantListener(listener);
-        }
-    }
-
-    @Test
-    @DisplayName("the default workspace is known by its name before it exists: the disk has nothing to compare yet")
-    void theWorkspaceBeforeItExists() {
-        File theLongWay = new File(home.toFile(), "code/../NMOX");
-
-        assertThat(theLongWay).doesNotExist();
-        assertThat(WorkspaceTrust.neverOffered(theLongWay)).isTrue();
-        assertThat(WorkspaceTrust.trust(theLongWay)).isFalse();
-    }
-
-    @Test
     @DisplayName("p1: home through a link is home: never offered, no yes stored through it, and nothing asked")
     void homeByAnotherSpellingIsHome() throws Exception {
         Path link = GitFixtures.link(tempDir.resolve("homelink"), home);
@@ -167,107 +69,14 @@ class WorkspaceTrustTest {
         assertThat(WorkspaceTrust.isOwnFolder(link.toFile())).isTrue();
         assertThat(WorkspaceTrust.neverOffered(new File(link.toFile(), "NMOX"))).as("no such folder yet").isFalse();
         Files.createDirectory(home.resolve("NMOX"));
-        OwnFolders.forgetForTest();
+        TrustRuleFixtures.ownFoldersAgain();
         assertThat(WorkspaceTrust.neverOffered(new File(link.toFile(), "NMOX"))).as("the default workspace through the link").isTrue();
         assertThat(WorkspaceTrust.trust(link.toFile())).isFalse();
         assertThat(WorkspaceTrust.requestTrust(link.toFile())).isFalse();
         assertThat(asked).isEmpty();
-        assertThat(WorkspaceTrust.start(link.toFile(), true).answer()).isEqualTo(WorkspaceTrust.StartAnswer.NEVER);
+        assertThat(WorkspaceTrust.start(link.toFile(), true).answer()).isEqualTo(TrustRule.StartAnswer.NEVER);
         assertThat(WorkspaceTrust.isTrusted(clone.toFile())).isFalse();
         assertThat(WorkspaceTrust.isTrusted(new File(link.toFile(), "Downloads/clone"))).isFalse();
-    }
-
-    @Test
-    @DisplayName("p1: home in another letter case is home, where the disk says the two names are one folder")
-    void homeInAnotherLetterCase() {
-        File other = new File(home.getParent().toFile(), "HOME");
-        assumeTrue(other.isDirectory(), "this file system tells letter cases apart");
-
-        assertThat(WorkspaceTrust.neverOffered(other)).isTrue();
-        assertThat(WorkspaceTrust.trust(other)).isFalse();
-    }
-
-    @Test
-    @DisplayName("the folders nobody is asked to trust: home, the default workspace, anything above home; nothing when home cannot be believed")
-    void whatIsNeverOffered() throws Exception {
-        String h = home.toString();
-        Files.createDirectories(home.resolve("NMOX/project"));
-        Files.createDirectories(home.resolve("code"));
-        Files.createDirectories(tempDir.resolve("homework"));
-        assertThat(WorkspaceTrust.neverOffered(home.toFile(), h)).isTrue();
-        assertThat(WorkspaceTrust.neverOffered(home.resolve("NMOX").toFile(), h)).isTrue();
-        assertThat(WorkspaceTrust.neverOffered(tempDir.toFile(), h)).as("above home").isTrue();
-        assertThat(WorkspaceTrust.neverOffered(home.getRoot().toFile(), h)).as("the root").isTrue();
-        assertThat(WorkspaceTrust.neverOffered(home.resolve("NMOX/project").toFile(), h)).isFalse();
-        assertThat(WorkspaceTrust.neverOffered(home.resolve("code").toFile(), h)).isFalse();
-        assertThat(WorkspaceTrust.neverOffered(tempDir.resolve("homework").toFile(), h))
-                .as("a sibling whose name begins the same").isFalse();
-        assertThat(WorkspaceTrust.neverOffered(home.toRealPath().toFile(), h)).as("home by its real path").isTrue();
-        assertThat(WorkspaceTrust.neverOffered(new File(h + File.separator), h)).as("a trailing separator").isTrue();
-        assertThat(WorkspaceTrust.neverOffered(new File(home.toFile(), "code/.."), h)).as("the long way round").isTrue();
-        assertThat(WorkspaceTrust.neverOffered(home.resolve("missing").toFile(), h)).as("a folder that is not there is none of them").isFalse();
-        for (String unusable : new String[] {null, "", "?", "relative/home"}) {
-            assertThat(WorkspaceTrust.neverOffered(home.toFile(), unusable)).as("home is " + unusable).isFalse();
-            assertThat(WorkspaceTrust.neverOffered(new File("/"), unusable)).isFalse();
-            assertThat(WorkspaceTrust.isOwnFolder(home.toFile(), unusable)).isFalse();
-        }
-        assertThat(WorkspaceTrust.neverOffered(null, h)).isFalse();
-        assertThat(WorkspaceTrust.isOwnFolder(null, h)).isFalse();
-        // the person's own two, exactly: not what is above, not what is beneath
-        assertThat(WorkspaceTrust.isOwnFolder(home.toFile(), h)).isTrue();
-        assertThat(WorkspaceTrust.isOwnFolder(home.resolve("NMOX").toFile(), h)).isTrue();
-        assertThat(WorkspaceTrust.isOwnFolder(tempDir.toFile(), h)).isFalse();
-        assertThat(WorkspaceTrust.isOwnFolder(home.resolve("NMOX/project").toFile(), h)).isFalse();
-    }
-
-    @Test
-    @DisplayName("on the event thread the same answers come back, through the short wait and then from what was seen")
-    void neverOfferedOnTheEventThread() throws Exception {
-        Path link = GitFixtures.link(tempDir.resolve("homelink"), home);
-        Path plain = Files.createDirectories(home.resolve("code"));
-        boolean[] seen = new boolean[4];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> {
-            seen[0] = WorkspaceTrust.neverOffered(link.toFile());
-            seen[1] = WorkspaceTrust.neverOffered(link.toFile());
-            seen[2] = WorkspaceTrust.neverOffered(plain.toFile());
-            seen[3] = WorkspaceTrust.neverOffered(home.toFile());
-        });
-
-        assertThat(seen).containsExactly(true, true, false, true);
-    }
-
-    // ---- an older version's yes for the home folder ----
-
-    @Test
-    @DisplayName("p6: a yes an older version stored for the default workspace or home covers nothing now, and stays in the store")
-    void anOldYesOnTheWorkspaceCoversNothing() throws Exception {
-        Path workspace = Files.createDirectories(home.resolve("NMOX"));
-        Path clone = GitFixtures.repository(workspace.resolve("someone-elses-clone"));
-
-        WorkspaceTrust.storeAsAnOlderVersionDid(workspace.toFile());
-
-        assertThat(WorkspaceTrust.isTrusted(clone.toFile())).isFalse();
-        assertThat(WorkspaceTrust.isTrusted(workspace.toFile())).isFalse();
-        assertThat(WorkspaceTrust.mayStart(clone.toFile())).isFalse();
-        assertThat(WorkspaceTrust.gitMayRun(clone.toFile())).isFalse();
-        assertThat(WorkspaceTrust.trustedRoot(clone.toRealPath().toFile())).isNull();
-        assertThat(WorkspaceTrust.start(clone.toFile(), true))
-                .isEqualTo(new WorkspaceTrust.Start(WorkspaceTrust.StartAnswer.ASK, clone.toFile(),
-                        WorkspaceTrust.Git.NOT_ASKED, "", false));
-        assertThat(WorkspaceTrust.setAside()).containsExactly(workspace.toFile());
-
-        WorkspaceTrust.storeAsAnOlderVersionDid(home.toFile());
-
-        assertThat(WorkspaceTrust.isTrusted(clone.toFile())).isFalse();
-        assertThat(WorkspaceTrust.mayStart(clone.toFile())).isFalse();
-        assertThat(WorkspaceTrust.setAside()).containsExactlyInAnyOrder(workspace.toFile(), home.toFile());
-
-        // and a yes for the clone itself, given now, counts as any other
-        assertThat(WorkspaceTrust.trust(clone.toFile())).isTrue();
-        assertThat(WorkspaceTrust.mayStart(clone.toFile())).isTrue();
-        assertThat(WorkspaceTrust.setAside()).as("an ordinary yes is not set aside")
-                .containsExactlyInAnyOrder(workspace.toFile(), home.toFile());
     }
 
     @Test
@@ -282,7 +91,7 @@ class WorkspaceTrustTest {
         assertThat(OwnFolderNotices.oldYeses()).as("no old yes: no notice").isEmpty();
         assertThat(shown).isEmpty();
 
-        WorkspaceTrust.storeAsAnOlderVersionDid(home.toFile());
+        TrustRuleFixtures.asAnOlderVersionStored(home.toFile());
 
         assertThat(OwnFolderNotices.oldYeses()).containsExactly(home.toFile());
         assertThat(shown).containsExactly("A folder that holds your projects is no longer trusted as a whole | "
@@ -295,7 +104,7 @@ class WorkspaceTrustTest {
 
         // another one turns up (an older version was run again on this profile): that one is said, alone
         Path workspace = Files.createDirectories(home.resolve("NMOX"));
-        WorkspaceTrust.storeAsAnOlderVersionDid(workspace.toFile());
+        TrustRuleFixtures.asAnOlderVersionStored(workspace.toFile());
         assertThat(OwnFolderNotices.oldYeses()).containsExactly(workspace.toFile());
         assertThat(shown).hasSize(2);
         assertThat(shown.get(1)).contains(workspace.toString()).doesNotContain(home + ",");
@@ -400,19 +209,5 @@ class WorkspaceTrustTest {
         String text = WorkspaceTrust.questionText(asked, open, null);
         assertThat(text).as("each path is held left to right").contains("<code>\u200E");
         return text.replace("<br>\u200E", "").replace("\u200E", "");
-    }
-
-    /** On Windows a question mark is enough, which is what a JVM that finds no home calls it. */
-    @Test
-    @DisplayName("a name no folder can have is compared and never thrown out of: equal to itself only, trusted by nothing, and no harm to what is stored beside it")
-    void aNameNoFolderCanHave(@TempDir Path dir) {
-        java.io.File never = new java.io.File(dir.toFile(), "a\0b");
-        java.io.File other = new java.io.File(dir.toFile(), "a\0c");
-        assertThat(OwnFolders.written(never)).isEqualTo(OwnFolders.written(never)).isNotEqualTo(OwnFolders.written(other));
-        assertThat(OwnFolders.written(never).startsWith(OwnFolders.written(dir.toFile()))).isFalse();
-        assertThat(OwnFolders.isOneOf(never, java.util.List.of(dir.toFile(), other), "test")).isFalse();
-        assertThat(OwnFolders.isOneOf(dir.toFile(), java.util.List.of(never, dir.toFile()), "test")).isTrue();
-        assertThat(WorkspaceTrust.place(never)).isNull();
-        assertThat(WorkspaceTrust.isTrusted(never)).isFalse();
     }
 }

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.nmox.studio.core.spi.TrustGate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -113,7 +112,7 @@ class BatchCommandTest {
     }
 
     /** The person's answers: yes for one folder, and what was asked. */
-    private static final class Answers implements TrustGate {
+    private static final class Answers implements FolderTrust {
         final File yes;
         final List<File> asked = new ArrayList<>();
 
@@ -122,8 +121,8 @@ class BatchCommandTest {
         }
 
         @Override
-        public boolean requestTrust(File dir) {
-            throw new AssertionError("a start asks nobody");
+        public File trustedRoot(File real) {
+            throw new AssertionError("only git's fence needs it");
         }
 
         @Override
@@ -142,7 +141,7 @@ class BatchCommandTest {
         assertThat(BatchCommand.looksInFolder(NPX, trusted, true, gate)).isTrue();
         assertThat(BatchCommand.looksInFolder(NPX, clone, true, gate)).isFalse();
         assertThat(BatchCommand.looksInFolder("\"C:\\R&D\\npx.cmd\"", clone, true, gate)).as("in quotes").isFalse();
-        assertThat(BatchCommand.looksInFolder(NPX, trusted, true, null)).as("nobody to ask").isFalse();
+        assertThat(BatchCommand.looksInFolder(NPX, trusted, true, FolderTrust.NOBODY)).as("nobody to ask").isFalse();
         assertThat(BatchCommand.looksInFolder("C:\\node\\node.exe", clone, true, gate)).as("no batch file").isTrue();
         assertThat(BatchCommand.looksInFolder(NPX, clone, false, gate)).as("not on Windows").isTrue();
     }

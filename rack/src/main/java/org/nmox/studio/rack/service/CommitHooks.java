@@ -19,6 +19,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import javax.swing.JDialog;
+import org.nmox.studio.core.trust.TrustRule;
 import org.openide.util.Lookup;
 import org.openide.util.NbBundle.Messages;
 import org.openide.windows.OnShowing;
@@ -166,7 +167,7 @@ public final class CommitHooks implements Runnable {
         }
     }
 
-    /** How long the event thread looks before it asks, both looks together; the last of them may add {@link WorkspaceTrust#EDT_WAIT_LOOK_MS}. */
+    /** How long the event thread looks before it asks, both looks together; the last of them may add {@link TrustRule#EDT_WAIT_LOOK_MS}. */
     static final int WAIT_MS = 1500;
 
     /**
@@ -176,7 +177,7 @@ public final class CommitHooks implements Runnable {
      */
     static String askToCommit(File repository) {
         long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-        WorkspaceTrust.Start start = WorkspaceTrust.startHere(repository, false);
+        TrustRule.Start start = WorkspaceTrust.startHere(repository, false);
         if (start.starts()) {
             return null;
         }
@@ -186,27 +187,27 @@ public final class CommitHooks implements Runnable {
         }
         start = settled(repository, start, null, until);
         // each yes is followed by another look, as in WorkspaceTrust: the folder, then the repository it is part of
-        for (int asked = 0; asked < 5 && start.answer() == WorkspaceTrust.StartAnswer.ASK; asked++) {
+        for (int asked = 0; asked < 5 && start.answer() == TrustRule.StartAnswer.ASK; asked++) {
             File folder = start.folder();
             if (!question.test(folder, words(runs))) {
                 return keptSafe(repository);
             }
             until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-            start = settled(repository, WorkspaceTrust.startHere(repository, false, folder), folder, until);
+            start = settled(repository, WorkspaceTrust.startHereAssuming(repository, false, folder), folder, until);
         }
         // never trusted as a whole, not known in time, or anything else a yes to the folder does not change
         return start.starts() || once.test(repository, onceWords(repository, runs)) ? null : keptSafe(repository);
     }
 
     /** The answer about trust, waited for until {@code until} where it is still being worked out. */
-    private static WorkspaceTrust.Start settled(File repository, WorkspaceTrust.Start start, File assumed, long until) {
-        if (start.answer() != WorkspaceTrust.StartAnswer.NOT_YET) {
+    private static TrustRule.Start settled(File repository, TrustRule.Start start, File assumed, long until) {
+        if (start.answer() != TrustRule.StartAnswer.NOT_YET) {
             return start;
         }
-        WorkspaceTrust.Start now;
+        TrustRule.Start now;
         do { // once at least: it may have come while the hooks were looked for
-            now = WorkspaceTrust.startHere(repository, false, assumed);
-        } while (now.answer() == WorkspaceTrust.StartAnswer.NOT_YET && System.nanoTime() < until);
+            now = WorkspaceTrust.startHereAssuming(repository, false, assumed);
+        } while (now.answer() == TrustRule.StartAnswer.NOT_YET && System.nanoTime() < until);
         return now;
     }
 
@@ -242,7 +243,7 @@ public final class CommitHooks implements Runnable {
         AtomicReference<Runs> answer = new AtomicReference<>(Runs.UNKNOWN);
         Function<File, Runs> now = look;
         try {
-            GitWhere.later(() -> answer.set(now.apply(repository)))
+            TrustRule.later(() -> answer.set(now.apply(repository)))
                     .waitFinished(Math.max(1, TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime())));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();

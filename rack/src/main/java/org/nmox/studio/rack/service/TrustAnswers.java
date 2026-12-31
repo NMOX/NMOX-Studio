@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import org.nmox.studio.core.trust.TrustRule;
 
 /**
  * A Keep Safe answer is remembered for the session, so that nothing but the
@@ -79,7 +80,7 @@ public final class TrustAnswers {
      * for what was shown, so a relayed start in another folder of the same
      * project is not asked again, and something new above is.
      */
-    public static boolean askAbove(java.util.List<WorkspaceTrust.Above> above, java.util.function.BooleanSupplier question) {
+    public static boolean askAbove(java.util.List<TrustRule.Above> above, java.util.function.BooleanSupplier question) {
         return ask("above\n" + above, question);
     }
 
@@ -123,15 +124,15 @@ public final class TrustAnswers {
 
     /** The person took back their yes for {@code folders}. */
     static void withdrew(java.util.Collection<File> folders) {
-        folders.forEach(f -> WITHDRAWN.add(OwnFolders.written(f)));
+        folders.forEach(f -> WITHDRAWN.add(TrustRule.written(f)));
     }
 
     private static boolean withdrawn(File folder) {
         if (WITHDRAWN.isEmpty()) {
             return false;
         }
-        java.nio.file.Path written = OwnFolders.written(folder);
-        File real = GitWhere.real(folder);
+        java.nio.file.Path written = TrustRule.written(folder);
+        File real = TrustRule.real(folder);
         return WITHDRAWN.stream().anyMatch(w -> written.startsWith(w) || real != null && real.toPath().startsWith(w));
     }
 

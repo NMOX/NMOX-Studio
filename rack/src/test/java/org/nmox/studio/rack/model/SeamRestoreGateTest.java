@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -44,17 +43,24 @@ class SeamRestoreGateTest {
 
     private static final String SELF = "SeamRestoreGateTest.java";
 
-    private static final Path MAIN = Path.of("src/main/java");
-    private static final Path TEST = Path.of("src/test/java");
+    /** The rack's, and core's: the trust rule and its seam to git moved there in 3.24.15, out of this gate's sight. */
+    private static final List<Path> MAIN = List.of(Path.of("src/main/java"), Path.of("../core/src/main/java"));
+    private static final List<Path> TEST = List.of(Path.of("src/test/java"), Path.of("../core/src/test/java"));
 
     /** {@code static void resetFooBar()} whose body assigns {@code fooBar}. */
     private static final Pattern RESET = Pattern.compile(
             "static\\s+void\\s+reset([A-Z]\\w*)\\s*\\(\\s*\\)\\s*\\{([^}]*)}", Pattern.DOTALL);
 
-    private static List<Path> javaUnder(Path root) throws IOException {
-        try (Stream<Path> s = Files.walk(root)) {
-            return s.filter(p -> p.toString().endsWith(".java")).sorted().toList();
+    private static final Pattern STANDS_IN_FOR_GIT = Pattern.compile("TrustRuleFixtures\\.gitSays\\(|TrustFixtures\\.withoutGit\\(");
+
+    private static List<Path> javaUnder(List<Path> roots) throws IOException {
+        List<Path> all = new ArrayList<>();
+        for (Path root : roots) {
+            try (Stream<Path> s = Files.walk(root)) {
+                s.filter(p -> p.toString().endsWith(".java")).sorted().forEach(all::add);
+            }
         }
+        return all;
     }
 
     private static String read(Path p) throws IOException {
@@ -62,16 +68,16 @@ class SeamRestoreGateTest {
                 Files.readString(p, StandardCharsets.UTF_8).replace("\r\n", "\n"));
     }
 
-    /** seam field name -> the class that declares its reset. */
-    private static Map<String, String> seams() throws IOException {
-        Map<String, String> found = new LinkedHashMap<>();
+    /** {@code Owner.field} of each seam that has a reset: two classes may give one name to a seam. */
+    private static List<Map.Entry<String, String>> seams() throws IOException {
+        List<Map.Entry<String, String>> found = new ArrayList<>();
         for (Path p : javaUnder(MAIN)) {
             String src = read(p);
             Matcher m = RESET.matcher(src);
             while (m.find()) {
                 String field = Character.toLowerCase(m.group(1).charAt(0)) + m.group(1).substring(1);
                 if (m.group(2).contains(field + " =")) { // the reset really assigns its seam
-                    found.put(field, p.getFileName().toString().replace(".java", ""));
+                    found.add(Map.entry(field, p.getFileName().toString().replace(".java", "")));
                 }
             }
         }
@@ -81,21 +87,21 @@ class SeamRestoreGateTest {
     @Test
     @DisplayName("the seams this module declares a reset for are found, so the gate below is not vacuously green")
     void thePopulationIsNotEmpty() throws IOException {
-        assertThat(seams())
+        assertThat(seams().stream().map(Map.Entry::getKey))
                 .as("a reset method names a seam; none found means the pattern stopped matching, "
                         + "and a gate over an empty population proves nothing")
-                .containsKeys("execLane", "trustCheck");
+                .contains("execLane", "trustCheck").as("core's seam to git").contains("ask");
     }
 
     @Test
     @DisplayName("every test that writes a seam restores it through that seam's own reset")
     void everyTestThatWritesASeamRestoresThroughItsReset() throws IOException {
-        Map<String, String> seams = seams();
+        List<Map.Entry<String, String>> seams = seams();
         List<String> offenders = new ArrayList<>();
         for (Path p : javaUnder(TEST)) {
             String src = read(p);
             String name = p.getFileName().toString();
-            for (var seam : seams.entrySet()) {
+            for (var seam : seams) {
                 String owner = seam.getValue();
                 String field = seam.getKey();
                 boolean writes = src.contains(owner + "." + field + " =");
@@ -108,6 +114,10 @@ class SeamRestoreGateTest {
                     offenders.add(name + " writes " + owner + "." + field
                             + " and never calls " + reset);
                 }
+            }
+            // the same seam through the rack's fixtures, which are its other spelling
+            if (STANDS_IN_FOR_GIT.matcher(src).find() && !src.contains("gitAgain()")) {
+                offenders.add(name + " answers for git and never calls gitAgain()");
             }
         }
         assertThat(offenders)

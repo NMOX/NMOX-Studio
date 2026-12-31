@@ -11,6 +11,7 @@ import javax.swing.SwingUtilities;
 import org.nmox.studio.core.process.ProcessSupport;
 import org.nmox.studio.core.process.StartedIn;
 import org.nmox.studio.core.process.ToolLocator;
+import org.nmox.studio.core.spi.TrustQuestion;
 import org.nmox.studio.web3.engine.GasReportParser;
 import org.openide.util.NbBundle.Messages;
 
@@ -184,15 +185,11 @@ final class ForgeRuns {
      * with Foundry's {@code ffi} cheatcode enabled those tests can run
      * ARBITRARY HOST COMMANDS, so this is the same inward-execution
      * flow every other project-code spawn gates. web3 carries no rack
-     * dependency (v1.46.0), so the gate rides the {@link
-     * org.nmox.studio.core.spi.TrustGate} facade; a null lookup means
-     * the rack module is absent (no trust service exists to consult —
-     * a degenerate install this product never ships).
+     * dependency (v1.46.0), so the person is asked through {@link
+     * TrustQuestion}; where nobody can be asked, nothing is started.
      */
     private boolean trustedToRunProjectCode(File dir) {
-        org.nmox.studio.core.spi.TrustGate gate =
-                org.nmox.studio.core.spi.TrustGate.find();
-        if (gate != null && !gate.requestTrust(dir)) {
+        if (!TrustQuestion.ask(dir)) {
             window.status(Bundle.Web3StudioTopComponent_notTrusted(), FAIL_RED);
             return false;
         }

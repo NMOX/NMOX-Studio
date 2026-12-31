@@ -265,13 +265,19 @@ final class App implements AutoCloseable {
 
     /** What every start of the program under a journey has in common: nothing it keeps is this machine's. */
     private static List<String> command(Path program, Path work, Path home) {
-        return new ArrayList<>(List.of(program.toString(), "--nosplash",
-                "--userdir", work.resolve("userdir").toString(), "--cachedir", work.resolve("cachedir").toString(), "--locale", "en",
+        List<String> command = new ArrayList<>(List.of(program.toString(), "--nosplash",
+                "--userdir", work.resolve("userdir").toString(), "--cachedir", work.resolve("cachedir").toString()));
+        // English, whatever this machine speaks, until the journey has chosen a language in the app
+        if (!Files.exists(work.resolve("userdir/etc/nmoxstudio.conf"))) {
+            command.addAll(List.of("--locale", "en"));
+        }
+        command.addAll(List.of(
                 "-J-Djava.util.prefs.PreferencesFactory=" + MemoryPreferences.class.getName(),
                 "-J-Duser.home=" + home,
                 "-J-Dplugin.manager.check.updates=false", "-J-Dnmox.update.check=false",
                 // no keychain of this machine's is opened, and no master password asked for
                 "-J-Dnetbeans.keyring.no.native=true", "-J-Dnetbeans.keyring.no.master=true"));
+        return command;
     }
 
     /**
@@ -341,7 +347,10 @@ final class App implements AutoCloseable {
         if (Files.exists(log)) {
             Files.copy(log, out.resolve("messages.log"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
-        delete(work, journal);
+        // a journey that starts the app twice closes both, and the first to close takes the folder
+        if (Files.exists(work)) {
+            delete(work, journal);
+        }
     }
 
     static void delete(Path folder, Journal journal) throws IOException {

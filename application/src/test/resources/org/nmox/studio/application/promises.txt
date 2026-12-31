@@ -82,10 +82,10 @@ Anything else that makes a tool run in, or read its configuration from, an untru
   = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitDeviceTrustTest
 
 So is a file in a folder above a trusted project that a tool the IDE starts would run, or take a program's name from, without a question that lists it.
-  = FoldersAboveTest, TakesNothingFromAboveLedgerTest
+  = FoldersAboveTest, FoldersAboveQuestionTest, TakesNothingFromAboveLedgerTest
 
 Your home folder, ~/NMOX and the folders above home are yours and not asked about.
-  = OwnFolderStartsLedgerTest, WorkspaceTrustTest
+  = OwnFolderStartsLedgerTest, TrustRuleTest, WorkspaceTrustTest
 
 A folder whose trust you took back in Options is one you have not trusted: a program that starts there afterwards, or that the app started and left running without saying so, is in scope.
   = TrustWithdrawalTest

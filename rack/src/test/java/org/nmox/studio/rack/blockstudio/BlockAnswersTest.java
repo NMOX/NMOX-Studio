@@ -49,18 +49,7 @@ class BlockAnswersTest {
     private Path blog;
     private File before;
     private BlockStudioTopComponent studio;
-    /**
-     * What this test's windows said. A studio of the class before may still
-     * have a save waiting, for a project that is its temporary folder itself
-     * and is gone by now: that is said too, and is not about these projects
-     * (one Windows build in ten).
-     */
-    private final List<String> refused = new java.util.concurrent.CopyOnWriteArrayList<>() {
-        @Override
-        public boolean add(String said) {
-            return !said.contains(" for junit-") && super.add(said);
-        }
-    };
+    private final List<String> refused = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final Person person = new Person();
 
     @BeforeAll
@@ -246,6 +235,29 @@ class BlockAnswersTest {
         assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_left());
         assertThat(components(shop)).isEqualTo(shopBefore);
         assertThat(components(blog)).isEqualTo(blogBefore);
+    }
+
+    @Test
+    @DisplayName("an edit made right before the window is closed is in the file when it has closed, and nothing is written later")
+    void closedRightAfterAnEdit() throws Exception {
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+
+        String[] onDisk = new String[1];
+        boolean[] waiting = new boolean[1];
+        edt(() -> {
+            studio.componentClosed();
+            try {
+                onDisk[0] = components(shop);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+            waiting[0] = ((javax.swing.Timer) field("saver")).isRunning();
+        });
+
+        assertThat(onDisk[0]).contains("shop-basket");
+        assertThat(waiting[0]).as("a save still waiting after the window is gone").isFalse();
+        assertThat(refused).isEmpty();
     }
 
     @Test

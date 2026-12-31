@@ -14,7 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.nmox.studio.core.spi.TrustGate;
+import org.nmox.studio.core.spi.TrustQuestion;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
 import org.nmox.studio.web3.model.Network;
 
@@ -37,7 +38,6 @@ class AddressNobodyChoseTest {
     private File theirs;
     private HttpServer server;
     private final AtomicInteger asked = new AtomicInteger();
-    private volatile boolean trusted;
     private StudioFixture studio;
 
     @BeforeEach
@@ -52,26 +52,20 @@ class AddressNobodyChoseTest {
             exchange.close();
         });
         server.start();
+        TrustRule.clearForTest();
         ours = Files.createDirectory(root.resolve("ours")).toFile();
         theirs = Files.createDirectory(root.resolve("theirs")).toFile();
         names(ours, OWN);
         studio = new StudioFixture(ours);
-        studio.provide(new TrustGate() {
-            @Override
-            public boolean requestTrust(File dir) {
-                throw new AssertionError("showing a project asks nothing");
-            }
-
-            @Override
-            public boolean mayStart(File folder) {
-                return trusted;
-            }
+        studio.provide((TrustQuestion) dir -> {
+            throw new AssertionError("showing a project asks nothing");
         });
     }
 
     @AfterEach
     void close() throws Exception {
         studio.close();
+        TrustRule.clearForTest();
         server.stop(0);
     }
 
@@ -93,7 +87,9 @@ class AddressNobodyChoseTest {
     void theBuiltInName() throws Exception {
         names(theirs, at(Web3StudioTopComponent.LOCAL_ANVIL.name()));
         for (boolean yes : new boolean[]{false, true}) {
-            trusted = yes;
+            if (yes) {
+                assertThat(TrustRule.trust(theirs)).isTrue();
+            }
             show(theirs);
             assertThat(asked).as("trusted: " + yes).hasValue(0);
             assertThat(studio.window.selectedNetwork()).isEqualTo(Web3StudioTopComponent.LOCAL_ANVIL);
@@ -111,7 +107,7 @@ class AddressNobodyChoseTest {
 
         show(ours);
         studio.edt(() -> studio.selectNetwork(OWN));
-        trusted = true;
+        assertThat(TrustRule.trust(theirs)).isTrue();
         show(theirs);
         assertThat(studio.window.selectedNetwork()).isEqualTo(at("Sepolia"));
         assertThat(asked.get()).as("the server hears a call").isPositive();

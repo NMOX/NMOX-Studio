@@ -568,11 +568,11 @@ public abstract class RackDevice extends JPanel {
     }
 
     /** What {@link #refusal} last decided on, for a device that says more about it (the git device). */
-    protected final org.nmox.studio.rack.service.WorkspaceTrust.Start lastDecision() {
+    protected final org.nmox.studio.core.trust.TrustRule.Start lastDecision() {
         return lastDecision;
     }
 
-    private volatile org.nmox.studio.rack.service.WorkspaceTrust.Start lastDecision;
+    private volatile org.nmox.studio.core.trust.TrustRule.Start lastDecision;
 
     /** Whether a process may be started in {@code workingDir} now: {@link #refusal} with nothing to say. */
     protected final boolean mayStartIn(File workingDir) {
@@ -674,9 +674,9 @@ public abstract class RackDevice extends JPanel {
         boolean here = org.nmox.studio.rack.devices.TakesNothingFromAbove.allows(this);
         // each yes is followed by another look: the folder, the repository it is part of, what lies above
         for (int look = 0; look < 5; look++) {
-            org.nmox.studio.rack.service.WorkspaceTrust.Start decided = here
-                    ? org.nmox.studio.rack.service.WorkspaceTrust.startHere(start, fresh, assumed)
-                    : org.nmox.studio.rack.service.WorkspaceTrust.start(start, fresh, assumed);
+            org.nmox.studio.core.trust.TrustRule.Start decided = here
+                    ? org.nmox.studio.rack.service.WorkspaceTrust.startHereAssuming(start, fresh, assumed)
+                    : org.nmox.studio.rack.service.WorkspaceTrust.startAssuming(start, fresh, assumed);
             lastDecision = decided;
             switch (decided.answer()) {
                 case STARTS -> {
@@ -730,7 +730,7 @@ public abstract class RackDevice extends JPanel {
         return refused(UNTRUSTED, start, lastDecision);
     }
 
-    private static Refused refused(String reason, File start, org.nmox.studio.rack.service.WorkspaceTrust.Start decided) {
+    private static Refused refused(String reason, File start, org.nmox.studio.core.trust.TrustRule.Start decided) {
         return new Refused(reason, org.nmox.studio.rack.service.WorkspaceTrust.sentence(start, decided), false);
     }
 

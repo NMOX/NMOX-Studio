@@ -31,9 +31,11 @@ public class TestDevice extends CommandDevice {
     private static final Pattern FAILED = Pattern.compile("(\\d+)\\s+(?:failed|failing)");
     // node:test speaks TAP, whose summary counts read "# pass 3" / "# fail 1"
     // — no "passed"/"failed" word anywhere, so the tally above never moved on
-    // a `node --test` project (v1.252.0, the QA persona's find)
-    private static final Pattern TAP_PASS = Pattern.compile("^#\\s*pass\\s+(\\d+)\\s*$");
-    private static final Pattern TAP_FAIL = Pattern.compile("^#\\s*fail\\s+(\\d+)\\s*$");
+    // a `node --test` project (v1.252.0, the QA persona's find). From Node 23 on
+    // it writes for people into a pipe as well: "ℹ pass 3" / "ℹ fail 1", and the
+    // tally stood still again until 3.24.15
+    private static final Pattern TAP_PASS = Pattern.compile("^[#\u2139]\\s*pass\\s+(\\d+)\\s*$");
+    private static final Pattern TAP_FAIL = Pattern.compile("^[#\u2139]\\s*fail\\s+(\\d+)\\s*$");
     private static final String[] COVERAGE_MINIMUMS = {"off", "50", "60", "70", "80", "90"};
     /** Failing test names, per runner family. */
     private static final Pattern[] FAILURE_LINES = {
@@ -45,7 +47,12 @@ public class TestDevice extends CommandDevice {
         // TAP (node:test): "not ok 4 - SAVE10 takes ten percent off"; the
         // trailing " # ..." directive is TAP metadata, not part of the name
         Pattern.compile("^not ok \\d+\\s+-\\s+(.+?)(?:\\s+#.*)?$"),
+        // the same from Node 23 on: "✖ takes ten percent off (5.9ms)". Its time is asked for,
+        // because ESLint ends with the same mark: "✖ 3 problems (3 errors, 0 warnings)"
+        Pattern.compile("^\\s*\u2716\\s+(.+?)\\s+\\(\\d[\\d.]*ms\\)(?:\\s+#.*)?$"),
     };
+    /** Node 23 names every failed test once more under this line, and there without the suites around them. */
+    private static final String NODE_FAILED_TESTS = "\u2716 failing tests:";
     /** Coverage summaries: istanbul text-summary, pytest-cov TOTAL, go -cover. */
     private static final Pattern[] COVERAGE_LINES = {
         Pattern.compile("^Lines\\s*:\\s*([\\d.]+)%"),
@@ -292,6 +299,11 @@ public class TestDevice extends CommandDevice {
                 + "come from is not open any more. Open " + name + " and run its tests again.");
     }
 
+    /** The names the FAILURES button shows and runs again. */
+    java.util.List<String> failedTests() {
+        return java.util.List.copyOf(failures);
+    }
+
     private void showFailures() {
         java.util.List<String> snapshot = new ArrayList<>(failures);
         javax.swing.JDialog dialog = new javax.swing.JDialog(
@@ -444,6 +456,9 @@ public class TestDevice extends CommandDevice {
         }
         if (tally[1] >= 0) {
             failed = tally[1];
+        }
+        if (line.startsWith(NODE_FAILED_TESTS)) {
+            failures.clear();
         }
         String failure = failedTestName(line);
         if (failure != null && failures.size() < 500) {

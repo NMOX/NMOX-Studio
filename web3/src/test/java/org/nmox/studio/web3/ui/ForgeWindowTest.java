@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.process.StartedIn;
 import org.nmox.studio.core.process.ToolLocator;
-import org.nmox.studio.core.spi.TrustGate;
+import org.nmox.studio.core.spi.TrustQuestion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,7 +38,7 @@ class ForgeWindowTest {
     private String before;
 
     /** Workspace Trust's answer, and what it was asked. */
-    private static final class Trust implements TrustGate {
+    private static final class Trust implements TrustQuestion {
         final List<File> asked = new ArrayList<>();
         boolean yes;
 

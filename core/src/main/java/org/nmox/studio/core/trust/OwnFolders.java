@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import java.awt.EventQueue;
 import java.io.File;
@@ -45,7 +45,7 @@ final class OwnFolders {
 
     private static final Logger LOG = Logger.getLogger(OwnFolders.class.getName());
 
-    private static final RequestProcessor LOOK = new RequestProcessor("rack-own-folders", 1);
+    private static final RequestProcessor LOOK = new RequestProcessor("trust-own-folders", 1);
 
     /** How long the event thread waits for a look at the disk. */
     static final int EDT_WAIT_MS = 300;
@@ -60,7 +60,7 @@ final class OwnFolders {
 
     /** Home, then the default workspace: the two folders that are the person's own, exactly. */
     static List<File> own(File home) {
-        return List.of(home, new File(home, WorkspaceTrust.DEFAULT_WORKSPACE));
+        return List.of(home, new File(home, TrustRule.DEFAULT_WORKSPACE));
     }
 
     /** {@link #own} and every folder above home, nearest first. */

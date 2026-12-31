@@ -147,9 +147,9 @@ class BoundedReadLedgerTest {
             Map.entry("DocsShots.java",
                 "OUR OWN FILE: the docs forge reads what it staged, and only when "
                 + "-Dnmox.shots.dir asked for a forge run at all"),
-            Map.entry("GeneralOptionsPanelController.java",
-                "OUR OWN FILE: the per-user launcher conf in the userdir, which this panel "
-                + "is the thing that writes"),
+            Map.entry("LanguageFile.java",
+                "OUR OWN FILE: the per-user launcher conf in the userdir, which this class "
+                + "is the thing that writes, and the install's own"),
 
             // --- the user named this exact file in a gesture, this instant ---
             Map.entry("ImportExport.java",

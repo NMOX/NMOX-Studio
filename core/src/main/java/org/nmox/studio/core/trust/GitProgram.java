@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -35,7 +35,7 @@ final class GitProgram {
     /** The git to start, or null when there is none that would answer. Reads the disk. */
     static File find() {
         List<Path> places = APPLES.stream().map(Path::of).toList();
-        return ToolLocator.look("git", answers(org.openide.util.Utilities.isMac(),
+        return ToolLocator.look("git", answers(org.openide.util.BaseUtilities.isMac(),
                 System.getenv("DEVELOPER_DIR"), places.get(0), places.subList(1, places.size())));
     }
 

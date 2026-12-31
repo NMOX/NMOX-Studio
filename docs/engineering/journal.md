@@ -20,6 +20,41 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.15
+
+The trust rule moves to `core` (T2), and two finds from beside the road.
+
+1. **Code that moves leaves its gates behind.** Nothing in the rule changed,
+   and four gates went blind: they looked for a class by the name it used to
+   have. After a move, break each law with the new name and see it fail.
+2. **A simple name is no identity.** A list of who may store a yes, keyed by
+   `DocsDebug`, let every `DocsDebug` in.
+3. **A preference node named by a class moves with the class, silently.** Write
+   the name out in a commit before the move, and let the test read a store
+   that was written by hand.
+4. **An export without friends needs a census of its callers.** `core` has no
+   friend list, so what the rack's list held is held by a test now.
+5. **Raise the version first, clear afterwards.** A look that began before a
+   withdrawal could put its old yes back between the two.
+6. **Read an old picture as a defect report.** The README's picture of a
+   failed run beside `F:0` was staged badly, and true: on Node 23 and later
+   the device counted nothing. A test's sample output has the date of the
+   tool that printed it.
+7. **"Never verified" is a defect until somebody looks.** Ledger 85 has asked
+   since v2.153.0 whether the Windows launcher reads the language
+   from the user's file. It does, and the line ended every start after it. The
+   conf's own comment said that this launcher expands nothing. The first look
+   took six minutes on a runner.
+8. **Start the app a second time.** Every check booted a fresh user directory.
+   What the app writes for its own next start is read by nobody but a second
+   start.
+9. **A state that stops the start can only be mended from outside.** Code in
+   the app does not run there, so the setup carries the repair.
+10. **A red that belongs to the test before can still be the product's.** A
+   save fired after its test had ended. The filter that hid one such sentence
+   had been there for weeks; the window it came from did not write what was
+   waiting when it was closed.
+
 ## 2026-12-31: v3.24.14
 
 A commit asks before it runs a repository's hooks (T1), DB Studio says what a

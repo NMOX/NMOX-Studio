@@ -226,6 +226,8 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** Always first in the combo, never persisted — the devnet ANVIL provides. */
     static final Network LOCAL_ANVIL =
             new Network("Local (anvil)", 31337, false, "http://127.0.0.1:8545");
+    /** How the window reaches a node it probes; a test's window must not find the machine's own. */
+    static volatile java.util.function.Function<String, JsonRpcClient> dial = JsonRpcClient::new;
 
     static final String NOT_CONNECTED = Bundle.Web3StudioTopComponent_notConnected();
     static final String FORGE_HINT = Bundle.Web3StudioTopComponent_forgeHint();
@@ -872,7 +874,7 @@ public final class Web3StudioTopComponent extends TopComponent {
                 });
                 return;
             }
-            JsonRpcClient probe = new JsonRpcClient(url);
+            JsonRpcClient probe = dial.apply(url);
             try {
                 long chainId = probe.chainId();
                 long block = probe.blockNumber();

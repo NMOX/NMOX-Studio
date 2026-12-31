@@ -36,7 +36,7 @@ class ProgramLookupLedgerTest {
             // what ToolLocator.resolve answered, asked once more
             "org.nmox.studio.ui.actions.ImageKitAction", 1,
             // Apple's developer folder: macOS only
-            "org.nmox.studio.rack.service.GitProgram", 1);
+            "org.nmox.studio.core.trust.GitProgram", 1);
 
     /**
      * The other way to pick the Unix script: to name a project's folder of

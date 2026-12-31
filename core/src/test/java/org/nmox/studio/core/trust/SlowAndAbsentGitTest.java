@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,11 +18,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
-import org.nmox.studio.rack.service.GitWhere.Answer;
-import org.nmox.studio.rack.service.GitWhere.Kind;
-import org.nmox.studio.rack.service.WorkspaceTrust.Git;
-import org.nmox.studio.rack.service.WorkspaceTrust.Start;
-import org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer;
+import org.nmox.studio.core.trust.GitWhere.Answer;
+import org.nmox.studio.core.trust.GitWhere.Kind;
+import org.nmox.studio.core.trust.TrustRule.Git;
+import org.nmox.studio.core.trust.TrustRule.Start;
+import org.nmox.studio.core.trust.TrustRule.StartAnswer;
 
 /**
  * A git that is slow, and one that is not there (3.17.0's review). Where
@@ -46,16 +46,14 @@ class SlowAndAbsentGitTest {
         homeBefore = System.getProperty("user.home");
         home = Files.createDirectory(tmp.toRealPath().resolve("home"));
         System.setProperty("user.home", home.toString());
-        WorkspaceTrust.clearForTest();
+        TrustRule.clearForTest();
     }
 
     @AfterEach
     void restore() {
         latches.forEach(CountDownLatch::countDown);
         GitWhere.resetAsk();
-        SpokenRefusal.resetHeard();
-        WorkspaceTrust.resetQuestion();
-        WorkspaceTrust.clearForTest();
+        TrustRule.clearForTest();
         System.setProperty("user.home", homeBefore);
     }
 
@@ -63,7 +61,7 @@ class SlowAndAbsentGitTest {
     private File trusted(String name) throws Exception {
         Path folder = Files.createDirectories(home.resolve(name));
         Files.createDirectories(folder.resolve(".git"));
-        WorkspaceTrust.trust(folder.toFile());
+        TrustRule.trust(folder.toFile());
         return folder.toFile();
     }
 
@@ -85,7 +83,7 @@ class SlowAndAbsentGitTest {
 
     private static Start press(File folder) throws Exception {
         AtomicReference<Start> answer = new AtomicReference<>();
-        SwingUtilities.invokeAndWait(() -> answer.set(WorkspaceTrust.start(folder, true)));
+        SwingUtilities.invokeAndWait(() -> answer.set(TrustRule.start(folder, true)));
         return answer.get();
     }
 
@@ -169,7 +167,7 @@ class SlowAndAbsentGitTest {
             return Answer.of(Kind.SILENT);
         };
 
-        assertThat(WorkspaceTrust.start(folder, true).answer()).isEqualTo(StartAnswer.UNSURE);
+        assertThat(TrustRule.start(folder, true).answer()).isEqualTo(StartAnswer.UNSURE);
     }
 
     @Test
@@ -244,7 +242,7 @@ class SlowAndAbsentGitTest {
         File folder = trusted("x");
         slow(Kind.NONE);
         for (int i = 0; i < 6; i++) {
-            SwingUtilities.invokeAndWait(() -> WorkspaceTrust.start(folder, false));
+            SwingUtilities.invokeAndWait(() -> TrustRule.start(folder, false));
         }
         assertThat(asked).hasValue(1);
     }
@@ -256,7 +254,7 @@ class SlowAndAbsentGitTest {
         CountDownLatch release = slow(Kind.NONE);
         assertThat(press(folder).answer()).isEqualTo(StartAnswer.NOT_YET);
 
-        WorkspaceTrust.trust(Files.createDirectories(home.resolve("other")).toFile());
+        TrustRule.trust(Files.createDirectories(home.resolve("other")).toFile());
         release.countDown();
         arrived();
         press(folder);
@@ -270,14 +268,14 @@ class SlowAndAbsentGitTest {
     @DisplayName("no .git and no HEAD in the folder or above it: git is never started, pressed or not, and the tool starts")
     void nothingInSight() throws Exception {
         Path plain = Files.createDirectories(home.resolve("code/app"));
-        WorkspaceTrust.trust(plain.toFile());
+        TrustRule.trust(plain.toFile());
         slow(Kind.SILENT);
 
         for (int i = 0; i < 3; i++) {
-            assertThat(WorkspaceTrust.requestTrust(plain.toFile())).isTrue();
+            assertThat(TrustRule.start(plain.toFile(), true).starts()).isTrue();
         }
 
-        assertThat(WorkspaceTrust.start(plain.toFile(), true)).isEqualTo(new Start(StartAnswer.STARTS, null, Git.NONE, "", false));
+        assertThat(TrustRule.start(plain.toFile(), true)).isEqualTo(new Start(StartAnswer.STARTS, null, Git.NONE, "", false));
         assertThat(asked).hasValue(0);
     }
 
@@ -331,7 +329,7 @@ class SlowAndAbsentGitTest {
         assertThat(GitProgram.answers(true, null, chosen, List.of()).test(apples)).isTrue();
         assertThat(GitProgram.answers(true, null, none, List.of()).test(new File("/opt/homebrew/bin/git"))).isTrue();
         assertThat(GitProgram.answers(false, null, none, List.of()).test(apples)).as("elsewhere it is git").isTrue();
-        assertThat(Files.readString(Path.of("src/main/java/org/nmox/studio/rack/service/GitProgram.java")))
+        assertThat(Files.readString(Path.of("src/main/java/org/nmox/studio/core/trust/GitProgram.java")))
                 .as("SOURCE PIN: and that is what git is looked for with")
                 .contains("ToolLocator.look(\"git\", answers(");
     }
@@ -343,10 +341,10 @@ class SlowAndAbsentGitTest {
         Files.createDirectory(mono.resolve(".git"));
         Path app = Files.createDirectories(mono.resolve("app"));
         Files.createDirectory(app.resolve(".git")); // something to ask about, and nobody to ask
-        WorkspaceTrust.trust(app.toFile());
+        TrustRule.trust(app.toFile());
         GitWhere.ask = (real, ceiling) -> Answer.of(Kind.NO_GIT);
 
-        WorkspaceTrust.Start start = WorkspaceTrust.start(app.toFile(), true);
+        TrustRule.Start start = TrustRule.start(app.toFile(), true);
 
         assertThat(start.answer()).isEqualTo(StartAnswer.ASK);
         assertThat(start.folder()).isEqualTo(mono.toRealPath().toFile());

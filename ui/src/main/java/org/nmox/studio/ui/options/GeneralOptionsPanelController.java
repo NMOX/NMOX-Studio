@@ -6,8 +6,6 @@ import java.awt.Insets;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -17,7 +15,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import org.netbeans.spi.options.OptionsPanelController;
-import org.nmox.studio.core.util.AtomicFiles;
 import org.nmox.studio.core.util.UiLocale;
 import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
@@ -29,8 +26,8 @@ import org.openide.util.RequestProcessor;
  * {@code nmox/ui} preference node the {@link org.nmox.studio.ui.UpdateCheck}
  * startup task gates on) and, since v2.97.0, the <b>Language</b> the IDE's
  * own chrome speaks. The language is not a preference: it is a launcher
- * argument, so Apply writes {@link UiLocale}'s shell-safe block into the
- * per-user {@code etc/nmoxstudio.conf} (off the EDT, atomically) and says
+ * argument, so Apply writes {@link LanguageFile}, the block in the
+ * per-user {@code etc/nmoxstudio.conf} (off the EDT, atomically), and says
  * plainly that the switch lands on the next start.
  */
 @OptionsPanelController.SubRegistration(
@@ -80,40 +77,14 @@ public class GeneralOptionsPanelController extends OptionsPanelController {
         this.prefs = prefs;
     }
 
-    /** The per-user launcher conf, or null when there is no userdir (tests, odd boots). */
-    static Path userConf() {
-        String userdir = System.getProperty("netbeans.user");
-        return userdir == null || userdir.isBlank() ? null : UiLocale.userConf(Path.of(userdir));
-    }
-
-    /** The code the conf pins now, read off the EDT by the caller. */
-    static String languageOnDisk(Path conf) {
-        if (conf == null || !Files.isRegularFile(conf)) {
-            return "";
-        }
-        try {
-            return UiLocale.current(Files.readString(conf, StandardCharsets.UTF_8)).orElse("");
-        } catch (IOException e) {
-            LOG.log(Level.FINE, "launcher conf unreadable", e);
-            return "";
-        }
-    }
-
-    /** Writes the code into the conf, preserving every other line; the pure edit is UiLocale.apply. */
-    static void writeLanguage(Path conf, String code) throws IOException {
-        String existing = Files.isRegularFile(conf) ? Files.readString(conf, StandardCharsets.UTF_8) : "";
-        Files.createDirectories(conf.getParent());
-        AtomicFiles.writeString(conf, UiLocale.apply(existing, code));
-    }
-
     @Override
     public void update() {
         getPanel();
         updateCheck.setSelected(prefs.getBoolean("updateCheck", true));
-        Path conf = userConf();
+        Path conf = LanguageFile.userConf();
         // the read is a small file, but it is disk: hop off the EDT and back
         CONF_RP.post(() -> {
-            String code = languageOnDisk(conf);
+            String code = LanguageFile.read(conf);
             javax.swing.SwingUtilities.invokeLater(() -> {
                 languageOnDisk = code;
                 language.setSelectedIndex(UiLocale.SUPPORTED.indexOf(UiLocale.choiceFor(code)));
@@ -128,13 +99,13 @@ public class GeneralOptionsPanelController extends OptionsPanelController {
         if (chosen.equals(languageOnDisk)) {
             return;
         }
-        Path conf = userConf();
+        Path conf = LanguageFile.userConf();
         if (conf == null) {
             return;
         }
         CONF_RP.post(() -> {
             try {
-                writeLanguage(conf, chosen);
+                LanguageFile.write(conf, chosen);
                 languageOnDisk = chosen;
                 // the conf is the durable half — it survives the restart; the
                 // live half switches the running IDE now (v2.103.0)

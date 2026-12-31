@@ -22,6 +22,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.nmox.studio.core.trust.TrustRule;
+import org.nmox.studio.core.trust.TrustRuleFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,7 +65,7 @@ class CommitHooksTest {
     void theRealOnesAgain() {
         System.setProperty("user.home", home);
         CommitHooks.resetForTest();
-        GitWhere.resetAsk();
+        TrustRuleFixtures.gitAgain();
         WorkspaceTrust.clearForTest();
     }
 
@@ -142,7 +144,7 @@ class CommitHooksTest {
 
     /** The three folders no trust is ever stored for, and the home they are told by. */
     static Stream<Arguments> neverTrusted() {
-        return Stream.of(Arguments.of("me", "me"), Arguments.of("me/" + WorkspaceTrust.DEFAULT_WORKSPACE, "me"),
+        return Stream.of(Arguments.of("me", "me"), Arguments.of("me/" + TrustRule.DEFAULT_WORKSPACE, "me"),
                 Arguments.of("me", "me/deeper"));
     }
 
@@ -163,7 +165,7 @@ class CommitHooksTest {
         assertThat(asked).as("trust is not asked for").isEmpty();
         assertThat(askedOnce).as("each commit asks").hasSize(3).allMatch(q -> q.startsWith(repository.getPath() + "|")
                 && q.contains("commit-msg") && q.contains("this commit only"));
-        assertThat(WorkspaceTrust.storedForTest()).as("no yes is stored").isEmpty();
+        assertThat(TrustRuleFixtures.stored()).as("no yes is stored").isEmpty();
         assertThat(WorkspaceTrust.mayStartHere(repository)).as("nothing else may start there").isFalse();
 
         wouldRun(new CommitHooks.Runs(List.of(), null, true));
@@ -198,8 +200,8 @@ class CommitHooksTest {
     void aSlowDiskAsks(boolean trusted) throws Exception {
         assertThat(trusted && !WorkspaceTrust.trust(repository)).isFalse();
         CountDownLatch go = new CountDownLatch(1);
-        for (int lane = 0; lane < GitWhere.LANES; lane++) {
-            GitWhere.later(() -> await(go, 30_000));
+        for (int lane = 0; lane < TrustRuleFixtures.lanes(); lane++) {
+            TrustRule.later(() -> await(go, 30_000));
         }
         AtomicReference<String> refused = new AtomicReference<>();
         try {
@@ -212,7 +214,7 @@ class CommitHooksTest {
         } finally {
             go.countDown();
         }
-        assertThat(WorkspaceTrust.storedForTest()).as("the yes from before and no other")
+        assertThat(TrustRuleFixtures.stored()).as("the yes from before and no other")
                 .isEqualTo(trusted ? List.of(repository.getPath()) : List.of());
     }
 
@@ -223,11 +225,11 @@ class CommitHooksTest {
         assertThat(WorkspaceTrust.trust(repository)).isTrue();
         CountDownLatch looking = new CountDownLatch(1);
         CountDownLatch never = new CountDownLatch(1);
-        GitWhere.ask = (real, ceiling) -> {
+        TrustRuleFixtures.gitSays(() -> {
             await(looking, 30_000);
             await(never, 100); // still at it when the hooks are known
-            return new GitWhere.Answer(GitWhere.Kind.LOCATED, new File(real, ".git"), new File(real, ".git"), real, "");
-        };
+            return "LOCATED";
+        });
         CommitHooks.look = folder -> {
             looking.countDown();
             return new CommitHooks.Runs(List.of(hook("pre-commit")), null, true);

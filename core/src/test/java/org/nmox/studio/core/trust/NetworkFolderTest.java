@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -34,6 +34,6 @@ class NetworkFolderTest {
     @DisplayName("a project trusted on a server that is away has no place, and asking throws nothing")
     void aServerThatIsAway() {
         // a name Windows cannot resolve: reserved for that by RFC 2606
-        assertThat(WorkspaceTrust.place(new File("\\\\server.invalid\\share\\shop"))).isNull();
+        assertThat(TrustRule.place(new File("\\\\server.invalid\\share\\shop"))).isNull();
     }
 }

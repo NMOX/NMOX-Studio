@@ -2368,7 +2368,20 @@ to a bundle as `{0}` should be data (a name, a path, a number), never
 prose.
 
 ### 85. ~~IDE string localization — English by construction~~ — OPENED as the l10n arc, v2.97.0
-Status: closed v2.153.0, remainder open
+Status: closed v3.24.15
+
+The remainder, 2026-12-31: whether the Windows launcher reads the language
+from the user's own conf had never been looked at. Measured on a runner with
+the released 3.24.13: it takes the last `default_options` line as it stands,
+so `${default_options} --locale fr` gave the platform no branding and none of
+its `--add-opens`, and it ended in `factory already defined` before one of our
+modules was read. Every release from 2.97.0 to 3.24.14 wrote that line on
+Windows. Since 3.24.15 the line is whole there (`UiLocale.applyWhole`,
+`LanguageFile`), the setup mends an older one (`MendLanguageLine`), and the
+journey `language` starts the app again after the choice. Not mended: a line
+of the user's own that names the variable, where no language was ever chosen
+or where it stands below the block. The rack's
+faceplates stay English by decision.
 
 v2.98.0 (2026-09-08) added UKRAINIAN as the seventh language on the road
 v2.97.0 built: one entry in `UiLocale.SUPPORTED`, one in the parity gate's

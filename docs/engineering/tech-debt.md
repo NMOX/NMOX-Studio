@@ -84,12 +84,11 @@ code again is a decision; one you only remember making is a guess.
 
 ## Left over from something closed
 
-9 items.
+8 items.
 
 | Item | Kind | What is left | Closed by |
 |---|---|---|---|
 | 99 | cross-platform | The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again. | v2.173.0 |
-| 85 | cross-platform | Whether the Windows launcher reads the language from the user's own conf was never verified. The rack's faceplates stay English by decision. | v2.153.0 |
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
 | 140 | proof | In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
@@ -3049,11 +3048,6 @@ The whole record is item 106 in [tech-debt-closed.md](tech-debt-closed.md).
 Status: closed v2.173.0, remainder open [cross-platform] The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again.
 
 The whole record is item 99 in [tech-debt-closed.md](tech-debt-closed.md).
-
-### 85. IDE string localization — English by construction
-Status: closed v2.153.0, remainder open [cross-platform] Whether the Windows launcher reads the language from the user's own conf was never verified. The rack's faceplates stay English by decision.
-
-The whole record is item 85 in [tech-debt-closed.md](tech-debt-closed.md).
 
 ### 82. Suffixless template MIME recognition
 Status: closed v2.37.8, remainder open [missing feature] Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file.

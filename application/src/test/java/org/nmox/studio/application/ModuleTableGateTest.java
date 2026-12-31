@@ -40,7 +40,7 @@ class ModuleTableGateTest {
             Map.entry("dbstudio", Set.of("core")),
             Map.entry("infra", Set.of("core")),
             Map.entry("web3", Set.of("core")),
-            // these four use the rack's trust rule, aim and runners directly
+            // these four use the rack's question about trust, its aim and its runners directly
             Map.entry("editor", Set.of("core", "rack")),
             Map.entry("project", Set.of("core", "rack")),
             Map.entry("tools", Set.of("core", "rack")),

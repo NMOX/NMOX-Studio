@@ -47,6 +47,67 @@ class UiLocaleTest {
         assertThat(UiLocale.apply("", "fr:CA")).contains("--locale fr:CA");
     }
 
+    private static final String INSTALLED = "# default_options=\"not this\"\njdkhome=\"jre\"\n"
+            + "default_options=\"--branding nmoxstudio -J--add-opens=java.base/java.net=ALL-UNNAMED\"\n";
+
+    @Test
+    @DisplayName("for a launcher that expands nothing the line is whole: the install's options, then the language")
+    void wholeForWindows() {
+        String whole = "default_options=\"--branding nmoxstudio -J--add-opens=java.base/java.net=ALL-UNNAMED --locale fr\"\n";
+        assertThat(UiLocale.applyWhole("", "fr", INSTALLED)).isEqualTo(UiLocale.BEGIN + "\n" + whole + UiLocale.END + "\n");
+        // what 2.97.0 to 3.24.14 wrote there, in a file an editor may have given Windows line ends
+        String stuck = "# mine\n" + UiLocale.apply("", "fr");
+        assertThat(UiLocale.applyWhole(stuck, "fr", INSTALLED.replace("\n", "\r\n"))).contains(whole).startsWith("# mine\n").doesNotContain("${");
+        String crlf = UiLocale.applyWhole(stuck.replace("\n", "\r\n"), "fr", INSTALLED);
+        assertThat(crlf).contains(whole).doesNotContain("${").containsOnlyOnce(UiLocale.BEGIN);
+        // done again it changes nothing, and the system default takes it all out
+        String once = UiLocale.applyWhole("", "fr", INSTALLED);
+        assertThat(UiLocale.applyWhole(once, "fr", INSTALLED)).isEqualTo(once);
+        assertThat(UiLocale.applyWhole("# mine\n" + once, "", "")).isEqualTo("# mine\n");
+        assertThat(UiLocale.current(once)).contains("fr");
+    }
+
+    @Test
+    @DisplayName("the user's own options before the block are kept in it, added to the install's or in their place")
+    void wholeKeepsTheUsersOwn() {
+        assertThat(UiLocale.applyWhole("default_options=\"${default_options} -J-Xmx4g\"\n", "de", INSTALLED))
+                .contains("=ALL-UNNAMED -J-Xmx4g --locale de\"\n");
+        assertThat(UiLocale.applyWhole("default_options='--branding nmoxstudio -J-Xmx4g'\n", "de", INSTALLED))
+                .contains("default_options=\"--branding nmoxstudio -J-Xmx4g --locale de\"\n");
+        for (String own : new String[] {"default_options=--own -J-Xmx4g\n", "\tdefault_options= \"--own -J-Xmx4g\" \r\n"}) {
+            assertThat(UiLocale.applyWhole(own, "de", INSTALLED)).as("the launcher takes it: " + own)
+                    .startsWith(own).contains("default_options=\"--own -J-Xmx4g --locale de\"\n");
+        }
+    }
+
+    @Test
+    @DisplayName("a language the user's own line names does not come back over the one that was chosen")
+    void theChosenLanguageCounts() {
+        String own = "default_options=\"--branding nmoxstudio --locale de\"\n";
+        String french = UiLocale.applyWhole(own, "fr", INSTALLED);
+        assertThat(UiLocale.current(french)).contains("fr");
+        assertThat(UiLocale.applyWhole(french, "fr", INSTALLED)).isEqualTo(french);
+    }
+
+    @Test
+    @DisplayName("back to the system default, a line of the user's own that names the variable does not end up last")
+    void systemDefaultStillStarts() {
+        String own = "default_options=\"${default_options} -J-Xmx4g\"\n";
+        String back = UiLocale.applyWhole(UiLocale.applyWhole(own, "de", INSTALLED), "", INSTALLED);
+        assertThat(back).startsWith(own).endsWith("\ndefault_options=\"--branding nmoxstudio -J--add-opens=java.base/java.net=ALL-UNNAMED -J-Xmx4g\"\n"
+                + UiLocale.END + "\n");
+        assertThat(UiLocale.current(back)).isEmpty();
+        assertThat(UiLocale.applyWhole(back, "", INSTALLED)).isEqualTo(back);
+        assertThat(UiLocale.applyWhole("# mine\n" + UiLocale.apply("", "de"), "", INSTALLED)).isEqualTo("# mine\n");
+    }
+
+    @Test
+    @DisplayName("with no options to repeat nothing is written, and a code is checked here too")
+    void wholeRefuses() {
+        assertThatThrownBy(() -> UiLocale.applyWhole("", "fr", "jdkhome=\"jre\"\n")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> UiLocale.applyWhole("", "fr\" & calc", INSTALLED)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     @DisplayName("Choices resolve by language; unknown or country-suffixed codes land on their row")
     void choices() {
