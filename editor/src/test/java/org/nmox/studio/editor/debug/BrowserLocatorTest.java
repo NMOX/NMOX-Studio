@@ -80,6 +80,22 @@ class BrowserLocatorTest {
     }
 
     @Test
+    @DisplayName("Windows' own spelling of its variables: ProgramFiles, which the map of the environment does not find under another")
+    void shouldFindTheRootsAsWindowsSpellsThem() {
+        List<File> candidates = BrowserLocator.candidates(Map.of(
+                "ProgramFiles", "C:/Program Files",
+                "ProgramFiles(x86)", "C:/Program Files (x86)",
+                "LOCALAPPDATA", "C:/Users/dev/AppData/Local"), false, true);
+
+        assertThat(candidates).extracting(f -> f.getPath().replace(File.separatorChar, '/')).containsExactly(
+                "C:/Program Files/Google/Chrome/Application/chrome.exe",
+                "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+                "C:/Users/dev/AppData/Local/Google/Chrome/Application/chrome.exe",
+                "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+                "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe");
+    }
+
+    @Test
     @DisplayName("Windows candidates skip install roots the env does not define")
     void shouldSkipMissingWindowsRoots() {
         List<File> candidates = BrowserLocator.candidates(

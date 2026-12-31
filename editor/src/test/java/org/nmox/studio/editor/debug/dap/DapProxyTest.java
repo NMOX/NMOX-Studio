@@ -314,6 +314,57 @@ class DapProxyTest {
         assertThat(session.awaitEof(5_000)).as("the platform's child session reads EOF").isTrue();
     }
 
+    /** A child session as the platform opens it: dialed, greeted, and its target running. */
+    private DapClient childSession() throws Exception {
+        spliceChild();
+        adapter.requestParent("startDebugging", new JSONObject()
+                .put("request", "launch")
+                .put("configuration", new JSONObject().put("type", "pwa-node")
+                        .put("name", "child").put("__pendingTargetId", "t2")));
+        adapter.parentReceived();
+        DapClient session = new DapClient(offeredPort(client.awaitRequest("attachedChildSession")));
+        session.request("initialize", new JSONObject());
+        adapter.respond(3, adapter.received(3), new JSONObject());
+        session.awaitResponse("initialize");
+        return session;
+    }
+
+    @Test
+    @DisplayName("the run ends before the child's own end was passed on: its session is told, for the platform ends one on that word alone")
+    void theRunsEndIsTheChildsToo() throws Exception {
+        // the Linux runner, one time in four (2026-12-31): the launcher's end was
+        // read first, the relay closed both its sockets, and the platform's
+        // session for the child stood there for good, its actions still lit
+        DapClient session = childSession();
+        adapter.event(1, "terminated", new JSONObject());
+
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        assertThat(session.awaitEof(5_000)).as("then a clean end of the stream").isTrue();
+    }
+
+    @Test
+    @DisplayName("a child's end is said once, whoever says it")
+    void aChildsEndIsSaidOnce() throws Exception {
+        DapClient session = childSession();
+        adapter.event(3, "terminated", new JSONObject());
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        adapter.event(1, "terminated", new JSONObject());
+
+        assertThat(session.awaitEof(5_000)).isTrue();
+        assertThat(session.eventCount("terminated")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("the adapter drops a child's link without a word: its session is told")
+    void aDroppedChildLinkIsAnEnd() throws Exception {
+        DapClient session = childSession();
+        adapter.drop(3);
+
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        assertThat(session.awaitEof(5_000)).isTrue();
+        assertThat(client.eventCount("terminated")).as("the run itself goes on").isZero();
+    }
+
     private static int offeredPort(JSONObject offer) {
         return Integer.parseInt(offer.getJSONObject("arguments").getJSONObject("config")
                 .getString("__jsDebugChildServer"));
@@ -810,6 +861,11 @@ class DapProxyTest {
             synchronized (s) {
                 DapFrames.write(s.getOutputStream(), frame.toString());
             }
+        }
+
+        /** This one link only, as an adapter does whose target is gone. */
+        void drop(int connection) throws IOException {
+            connections.get(connection - 1).close();
         }
 
         void close() {
