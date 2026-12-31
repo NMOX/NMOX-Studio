@@ -54,12 +54,12 @@ class RealJsDebugIntegrationTest {
     }
 
     @Test
-    @DisplayName("a browser that never comes is said, in the adapter's own words")
+    @DisplayName("a browser that ends at once is said, in the adapter's own words")
     @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "the browser that never comes is a shell script")
-    void aBrowserThatNeverComes(@TempDir Path dir) throws Exception {
+            disabledReason = "the browser that ends at once is a shell script")
+    void aBrowserThatEndsAtOnce(@TempDir Path dir) throws Exception {
         assumeTrue(nodePresent(), "node not installed");
-        Path browser = Files.writeString(dir.resolve("chrome"), "#!/bin/sh\nexec sleep 60\n");
+        Path browser = Files.writeString(dir.resolve("chrome"), "#!/bin/sh\nexit 3\n");
         assertThat(browser.toFile().setExecutable(true)).isTrue();
         java.util.concurrent.CompletableFuture<String> why = new java.util.concurrent.CompletableFuture<>();
         server = JsDebugServer.start(SERVER_JS, (java.io.File) null);

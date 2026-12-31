@@ -272,7 +272,7 @@ public final class DapProxy {
     /**
      * The launcher's link is gone. js-debug's server does not answer a launch
      * that failed: it prints why and hangs up (measured with 1.151.0 and a
-     * browser that never came). So a link that goes with the launch still
+     * browser that ended at once). So a link that goes with the launch still
      * open is a refusal, unless the client had asked for the end itself.
      */
     private void onParentGone() {
