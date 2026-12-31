@@ -19,3 +19,6 @@
 {"version":"3.24.11","day":"2026-12-31","system":"macOS","processor":"arm64","window_s":[7.9,8.5,7.6],"window_ms":[5821,6557,5652],"rest_mb":[488,527,508],"size_mb":631,"jars":519}
 {"version":"3.24.11","day":"2026-12-31","system":"Linux","processor":"x86_64","window_s":[5.0,5.1,4.9],"window_ms":[3721,3768,3702],"rest_mb":[578,565,588],"size_mb":655,"jars":519}
 {"version":"3.24.11","day":"2026-12-31","system":"Windows","processor":"x86_64","window_s":[6.4,5.7,6.0],"window_ms":[5189,5115,4896],"rest_mb":[429,422,440],"size_mb":621,"jars":519}
+{"version":"3.24.12","day":"2026-12-31","system":"macOS","processor":"arm64","window_s":[7.1,7.0,6.2],"window_ms":[4925,4595,4110],"rest_mb":[532,465,528],"size_mb":631,"jars":519}
+{"version":"3.24.12","day":"2026-12-31","system":"Linux","processor":"x86_64","window_s":[6.7,6.8,6.8],"window_ms":[5182,5374,5315],"rest_mb":[538,561,520],"size_mb":655,"jars":519}
+{"version":"3.24.12","day":"2026-12-31","system":"Windows","processor":"x86_64","window_s":[11.8,11.3,11.4],"window_ms":[9964,9189,9569],"rest_mb":[428,438,440],"size_mb":621,"jars":519}
