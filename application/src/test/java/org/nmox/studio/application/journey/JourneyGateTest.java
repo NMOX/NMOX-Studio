@@ -339,9 +339,13 @@ class JourneyGateTest {
     void theAgentLeavesNothingRunning() throws Exception {
         String[] aMinute = App.windows() ? new String[]{"ping", "-n", "60", "127.0.0.1"} : new String[]{"sleep", "60"};
         try (var ear = Agent.listen()) {
-            Set<Long> before = ProcessHandle.current().children().map(ProcessHandle::pid).collect(Collectors.toSet());
+            int before = Agent.STARTS.size();
             Agent.starts(aMinute);
-            assertThat(ProcessHandle.current().children().filter(p -> !before.contains(p.pid())).map(p -> p.info().command().orElse("?")).toList())
+            // the agent's own only: what an earlier test left running in this JVM may start something at any moment
+            List<Long> own = List.copyOf(Agent.STARTS).stream().skip(before).map(Wire::fields)
+                    .filter(start -> start.get(3).startsWith(Agent.class.getName())).map(start -> Long.valueOf(start.get(0))).toList();
+            assertThat(own).as("the start it made was heard").hasSize(1);
+            assertThat(own.stream().flatMap(pid -> ProcessHandle.of(pid).stream()).filter(ProcessHandle::isAlive).toList())
                     .as("a start of the agent's own was a finding against the app").isEmpty();
         }
     }
