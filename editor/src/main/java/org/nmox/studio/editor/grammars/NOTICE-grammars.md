@@ -4,7 +4,8 @@ The `.tmLanguage.json` files in this package are sourced from the
 Visual Studio Code repository, tag **1.151.1**
 (https://github.com/microsoft/vscode/tree/1.151.1/extensions), which
 redistributes them under MIT-compatible licenses. They were taken over from
-tag 1.95.0 on 2026-12-31: twenty had changed, and the others are the same
+tag 1.95.0 on 2026-12-31. Twenty had changed: nineteen are the newer files,
+and YAML's stays, for the reason given with its row. The others are the same
 files at both tags. Upstream origins, as the `cgmanifest.json` beside each
 file names them at that tag:
 
@@ -159,11 +160,7 @@ JS/TS lexer, platform YAML module). See `EmbeddedScopeGrammars`.
 
 | Grammar | Source | License |
 |---|---|---|
-| yaml.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter) | MIT |
-| yaml-1.0.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
-| yaml-1.1.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
-| yaml-1.2.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
-| yaml-1.3.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
+| yaml.tmLanguage.json | microsoft/vscode 1.95.0 extensions/yaml (textmate/yaml.tmbundle), see below | MIT-compatible |
 | javascript.tmLanguage.json | microsoft/vscode 1.151.1 extensions/javascript (microsoft/TypeScript-TmLanguage) | MIT |
 | typescript.tmLanguage.json | microsoft/vscode 1.151.1 extensions/typescript-basics (microsoft/TypeScript-TmLanguage) | MIT |
 | typescriptreact.tmLanguage.json | microsoft/vscode 1.151.1 extensions/typescript-basics (microsoft/TypeScript-TmLanguage) | MIT |
@@ -181,6 +178,16 @@ YAML, TOML, Markdown, Dockerfile, SQL and diff are intentionally NOT
 bundled as *editors*: the NetBeans ide cluster ships native editor
 support for those mimes, and a second registration would duplicate
 editors. (The embed-only YAML grammar above does not bind an editor.)
+
+**YAML's grammar stays at VS Code's tag 1.95.0.** It colours front matter and
+fenced blocks only. The one VS Code has shipped since
+(RedCMD/YAML-Syntax-Highlighter) is five files written for the newest
+Oniguruma. 22 of its patterns do not compile in joni, and block mappings
+begin with one whose look-behind has no bound. In 194 places it writes several
+code points in one escape, `\x{85 2028 2029}`. joni does not refuse that; it
+reads the letters and digits one by one, so a class that should leave out a
+line separator leaves out every `2`. `GrammarRegexesCompileGateTest` fails
+while a shipped grammar holds such an escape.
 
 ## Scope stubs (in-house, not vendored)
 
@@ -231,8 +238,7 @@ still carries a rule-local repository.
 Fourteen vendored grammars include rules by names their own repositories no
 longer define, and one is asked for a rule by another grammar: `c`
 (`string_context`), `cairo` (`lifetimes`), `cpp`
-(`preprocessor_number_literal`, `string_escaped_char`, and `root_context`,
-which `julia` asks it for), `d` (seven), `fortran` (two), `graphql` (two),
+(`root_context`, which `julia` asks it for), `d` (seven), `fortran` (two), `graphql` (two),
 `haxe` (two), `kotlin` (`type-constraint`), `less` (`at-viewport`),
 `ng-expression` (two), `shell` (`arithmetic_dollar`,
 `line_continuation_character`), `swift` (`constraint`,
@@ -273,19 +279,23 @@ grammars and will fail when a later TM4E closes it.
 ## Look-behinds rewritten for joni (3.5.4)
 
 TM4E runs joni, which compiles a look-behind only when every alternative at
-its top level has a fixed length. Eighteen patterns in nine vendored
-grammars use more than that, and joni refused each one at the moment its
-rule was first needed: `elixir` (one, in the top-level patterns, so every
+its top level has a fixed length. 22 patterns in eleven vendored
+grammars use more than that, and joni refuses each one at the moment its
+rule is first needed: `elixir` (one, in the top-level patterns, so every
 file: it opened as an empty editor), `haxe` (one, likewise), `svelte` (nine), `haskell` (one),
 `purescript` (one), and one each in `javascript`, `javascriptreact`,
-`typescript` and `typescriptreact`. `scripts/rewrite-grammar-lookbehinds.py`
+`typescript` and `typescriptreact`; since 1.151.1 also `css` (three) and
+`ruby` (one). `scripts/rewrite-grammar-lookbehinds.py`
 holds the table of rewrites and applies it; each is the nearest pattern joni
 compiles:
 
 - "any whitespace" behind a token becomes none to four characters of it
   (Elixir's pipe, PureScript's constructors), none to two behind a keyword
   and up to eight of indentation (Haskell's foreign names), exactly one
-  between `await` and `using`;
+  between `await` and `using`, none to four before the bar that opens the
+  parameters of a Ruby block;
+- CSS asks for whitespace behind anything but a colon, and for an escape of
+  one to six digits; both are written out, one alternative for each length;
 - Svelte's block modes begin at `\G`, which is the end of the keyword's own
   match, so `(?<=if.*?)\G` becomes `(?<=if)\G`; its directive rules list
   `use:|transition:|…` at the top level instead of inside a group;

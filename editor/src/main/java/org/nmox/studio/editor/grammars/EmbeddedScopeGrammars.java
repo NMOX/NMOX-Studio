@@ -32,38 +32,6 @@ public final class EmbeddedScopeGrammars {
         }
     }
 
-    /** source.yaml.1.2 — what source.yaml is made of. */
-    @GrammarRegistration(grammar = "yaml-1.2.tmLanguage.json", mimeType = "text/x-nmox-embed-yaml-12")
-    public static final class Yaml12 {
-
-        private Yaml12() {
-        }
-    }
-
-    /** source.yaml.1.1 — a file that begins with %YAML 1.1. */
-    @GrammarRegistration(grammar = "yaml-1.1.tmLanguage.json", mimeType = "text/x-nmox-embed-yaml-11")
-    public static final class Yaml11 {
-
-        private Yaml11() {
-        }
-    }
-
-    /** source.yaml.1.0 — a file that begins with %YAML 1.0. */
-    @GrammarRegistration(grammar = "yaml-1.0.tmLanguage.json", mimeType = "text/x-nmox-embed-yaml-10")
-    public static final class Yaml10 {
-
-        private Yaml10() {
-        }
-    }
-
-    /** source.yaml.1.3 — a file that begins with %YAML 1.3. */
-    @GrammarRegistration(grammar = "yaml-1.3.tmLanguage.json", mimeType = "text/x-nmox-embed-yaml-13")
-    public static final class Yaml13 {
-
-        private Yaml13() {
-        }
-    }
-
     /** source.js — ```js fences; the most-included scope we didn't have. */
     @GrammarRegistration(grammar = "javascript.tmLanguage.json", mimeType = "text/x-nmox-embed-js")
     public static final class JavaScript {

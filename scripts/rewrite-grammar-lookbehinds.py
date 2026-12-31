@@ -12,7 +12,8 @@ lexer does not catch that. Until 3.5.4 every Elixir file and every Haxe file
 threw on its first line, a Svelte file on its first `{#if}`, a PureScript file
 on its first `data` declaration, a Haskell file on its first `foreign import`,
 and JavaScript or TypeScript read through these grammars (a fenced block in
-Markdown, a Vue or Svelte script) on its first `using` declaration. An Elixir
+Markdown, a Vue or Svelte script) on its first `using` declaration. The CSS and
+Ruby grammars joined them with VS Code 1.151.1. An Elixir
 file opened as an empty tab; a Svelte file lost its colour at the block.
 
 Each rewrite below is the nearest pattern joni compiles. Where the original
@@ -76,6 +77,23 @@ USING = ("^await\\s+using|[^\\._$[:alnum:]]await\\s+using)",
          "^await\\susing|[^\\._$[:alnum:]]await\\susing)")
 for name in ("javascript", "javascriptreact", "typescript", "typescriptreact"):
     REWRITES[name + ".tmLanguage.json"] = [USING]
+
+
+# CSS: "whitespace after the start of the line, or after anything but a colon",
+# and "an escape": a backslash and one character, or up to six hex digits
+CSS_ESCAPE = " | ".join(["\\\\."] + ["\\\\[0-9a-fA-F]{%d}" % n for n in range(2, 7)])
+CSS_SPACE = ("(^|[^\\:])\\s  ", "^\\s | [^\\:]\\s  ")
+REWRITES["css.tmLanguage.json"] = [
+    CSS_SPACE,
+    ("| \\\\(?:[0-9a-fA-F]{1,6}|.)    # Escape sequence\n)", "| " + CSS_ESCAPE + "    # Escape sequence\n)"),
+    ("| \\\\(?:[0-9a-fA-F]{1,6}|.)  # Escape sequence\n)\n", "| " + CSS_ESCAPE + "  # Escape sequence\n)\n"),
+]
+# Ruby: the bar that opens a block's parameters, behind its brace or its `do`
+REWRITES["ruby.tmLanguage.json"] = [
+    ("(?<={|{\\s+|[^A-Za-z0-9_:@$]do|^do|[^A-Za-z0-9_:@$]do\\s+|^do\\s+)(\\|)",
+     "(?<=" + "|".join([w + s for w in ("{", "[^A-Za-z0-9_:@$]do", "^do")
+                        for s in ("", "\\s", "\\s{2}", "\\s{3}", "\\s{4}")]) + ")(\\|)"),
+]
 
 
 def in_json(pattern):

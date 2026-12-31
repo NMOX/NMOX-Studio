@@ -26,7 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 3.5.3 an Elixir file opened as an empty tab, with no text in it. A Svelte
  * file showed its text and lost its colour at the first {@code {#if}}.
  * Eighteen patterns in nine grammars, found by the test beside this one
- * tokenizing a single line of each grammar, and photographed in the product.
+ * tokenizing a single line of each grammar, and photographed in the product;
+ * four more in two came with VS Code 1.151.1.
  *
  * <p>{@code scripts/rewrite-grammar-lookbehinds.py} holds the rewrites. This
  * gate compiles all of them, the fifteen thousand that never needed one
@@ -130,6 +131,61 @@ class GrammarRegexesCompileGateTest {
                 .as("patterns the editor's regex engine refuses; the editor throws where one is needed "
                         + "(scripts/rewrite-grammar-lookbehinds.py holds the rewrites)")
                 .isEmpty();
+    }
+
+    /**
+     * Several code points in one escape, which recent Oniguruma reads and
+     * joni takes for the letters and digits it is written with.
+     */
+    private static final java.util.regex.Pattern SEVERAL = java.util.regex.Pattern.compile("\\\\[xo]\\{\\p{XDigit}+[ \\n]");
+
+    @Test
+    @DisplayName("no pattern is read by the engine as something else than it says")
+    void nothingIsMisread() throws Exception {
+        assertThat(new OnigRegExp("[\\x{2028}]").search(org.eclipse.tm4e.core.internal.oniguruma.OnigString.of("a2b"), 0))
+                .as("one code point is that code point").isNull();
+        assertThat(new OnigRegExp("[\\x{85 2028}]").search(org.eclipse.tm4e.core.internal.oniguruma.OnigString.of("a2b"), 0))
+                .as("joni reads the digits of several; when this fails it has learned them, and the gate can go").isNotNull();
+        assertThat(SEVERAL.matcher("[^\\x{85 2028 2029}\\r]").find()).isTrue();
+        assertThat(SEVERAL.matcher("[^\\x{85}\\x{2028} ]").find()).isFalse();
+
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<Pattern> all = new ArrayList<>();
+        for (var registration : set.resources().entrySet()) {
+            if (registration.getValue().startsWith("/org/nmox/")) {
+                try (InputStream in = set.open(registration.getKey())) {
+                    patterns(new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8)), registration.getValue(), "", all);
+                }
+            }
+        }
+        assertThat(all.size()).as("patterns read").isGreaterThan(10_000);
+        assertThat(all).filteredOn(p -> SEVERAL.matcher(p.source()).find()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CSS selectors are found after a line's start, a space, a brace, a comment and an escape")
+    void cssSelectors() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<String> css = GrammarDependenciesLoadGateTest.tokenize(set, "source.css",
+                "main { color: red; } nav { top: 0 }", "  .card:hover > \\31 23 em { left: 0 }", "/* x */label { top: 0 }",
+                ".outer {", "  &.inner { color: blue; }", "}");
+        assertThat(scopesOf(css, "main")).contains("entity.name.tag.css");
+        assertThat(scopesOf(css, "nav")).as("behind a closing brace and a space").contains("entity.name.tag.css");
+        assertThat(scopesOf(css, "card")).contains("entity.other.attribute-name.class.css");
+        assertThat(scopesOf(css, "label")).as("behind a comment").contains("entity.name.tag.css");
+        assertThat(scopesOf(css, "color")).contains("support.type.property-name.css");
+        assertThat(scopesOf(css, "inner")).as("a rule inside a rule").contains("entity.other.attribute-name.class.css");
+    }
+
+    @Test
+    @DisplayName("a Ruby block's parameters are variables, behind a brace and behind do")
+    void rubyBlockParameters() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<String> ruby = GrammarDependenciesLoadGateTest.tokenize(set, "source.ruby",
+                "a.each {|one| p one }", "a.each { |two| p two }", "a.each do |three|", "end", "a.each do   |four, five|", "end");
+        for (String name : List.of("one", "two", "three", "four", "five")) {
+            assertThat(scopesOf(ruby, name)).as(name).contains("variable.other.block.ruby");
+        }
     }
 
     private static String scopesOf(List<String> tokens, String text) {
