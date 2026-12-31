@@ -11,7 +11,7 @@
 
 apiclient/src/main/java/org/nmox/studio/apiclient/api/SecretLedger.java 1005
 
-apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987 +8 every edit and every request shown asks whether the body stays here; "changed on disk" reloads only what it was raised for
+apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987 +25 every edit and every request shown asks whether the body stays here; "changed on disk" reloads only what it was raised for; edits the balloon called unsaved are not dropped at the next change
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 
@@ -25,7 +25,7 @@ editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java 1830 +7 a s
 
 editor/src/main/java/org/nmox/studio/editor/outline/OutlineModel.java 1728
 
-infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java 1172 +3 it says when the design changed under a question on the canvas
+infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java 1172 +7 it says when the design changed under a question on the canvas; edits a conflict held back go through the save
 
 infra/src/main/java/org/nmox/studio/infra/ops/OpsHub.java 1437
 
@@ -37,9 +37,9 @@ project/src/main/java/org/nmox/studio/project/ProjectExplorerTopComponent.java 1
 
 rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175 +68 each answer is compared with the project it was asked in, and Export CI asks before it replaces a file
 
-rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +59 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload
+rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +103 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload; an edit lost at a project change is said, and a file that says the same keeps the pieces
 
-rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023
+rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023 +4 the failure that is sent is the one that was shown
 
 rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGenerator.java 1063
 
@@ -67,6 +67,6 @@ ui/src/main/java/org/nmox/studio/ui/browser/fx/DevToolsPanel.java 1543
 
 ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
-ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +68 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over
+ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +100 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over; a card the disk refused is tried again, not read away
 
 web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +108 what a question, a scan, a gas report or a receipt answers belongs to the project that asked, and Deploy sends what was built last; a secret address is one project's

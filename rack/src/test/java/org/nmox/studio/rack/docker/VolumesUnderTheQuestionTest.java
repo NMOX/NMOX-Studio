@@ -17,8 +17,6 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.JButton;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -49,16 +47,20 @@ class VolumesUnderTheQuestionTest {
         Files.writeString(tmp.resolve("volumes"), sb);
     }
 
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): the stand-in for docker is a shell script")
     @ParameterizedTest(name = "a refresh under the question: {0}")
     @ValueSource(booleans = {false, true})
     void removeTheSelected(boolean refresh) throws Exception {
         volumes("aa", "bb", "cc");
         // a stand-in for the docker program: lists the file above, writes down what it is told to remove
-        Path docker = Files.writeString(tmp.resolve("docker"), "#!/bin/sh\n"
+        boolean windows = java.io.File.separatorChar == '\\';
+        Path docker = Files.writeString(tmp.resolve(windows ? "docker.cmd" : "docker"), windows
+                ? "@echo off\r\n"
+                + "if \"%~1 %~2\"==\"volume ls\" type \"" + tmp.resolve("volumes") + "\"\r\n"
+                + "if \"%~1 %~2\"==\"volume rm\" echo %*>> \"" + tmp.resolve("removed") + "\"\r\n"
+                : "#!/bin/sh\n"
                 + "if [ \"$1 $2\" = \"volume ls\" ]; then cat '" + tmp + "/volumes'; fi\n"
                 + "if [ \"$1 $2\" = \"volume rm\" ]; then echo \"$*\" >> '" + tmp + "/removed'; fi\n");
-        assertThat(docker.toFile().setExecutable(true)).isTrue();
+        assertThat(windows || docker.toFile().setExecutable(true)).isTrue();
         Constructor<DockerClient> made = DockerClient.class.getDeclaredConstructor(String.class);
         made.setAccessible(true);
         DockerClient client = made.newInstance(docker.toString());
@@ -113,7 +115,7 @@ class VolumesUnderTheQuestionTest {
         SwingUtilities.invokeAndWait(() -> after[0] = panel[0].statusText());
         Path removed = tmp.resolve("removed");
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (!Files.exists(removed) && System.nanoTime() < until) {
+        while ((!Files.exists(removed) || Files.size(removed) == 0) && System.nanoTime() < until) {
             Thread.onSpinWait();
         }
         assertThat(asked).hasSize(1);
