@@ -558,11 +558,11 @@ Each of these waits for a reason that is gone: a runner can do it.
 |---|---|---|
 | 85 | Does the Windows launcher read the language from the user's conf? | done, 3.24.15: it did, and never started again; the journey `language` and a step of the Windows installer check |
 | 26 | js-debug on Node 20 and 21 | with U2 |
-| 140 | Is the Angular template's underline painted? | a journey; the agent already opens files |
-| 147 | Does F5 start what the chord is bound to? | a journey |
-| 148 | KVASIR against a real local model server | a row of the live lane; the runner fetches a small model |
-| 142 | A MySQL with a bad certificate is refused in the server's words | a row of the live lane |
-| 141 | The `.dockerignore` exceptions beside a real docker | the live lane already reads five such files: close that half |
+| 140 | Is the Angular template's underline painted? | done, 3.24.16: yes, with Angular's reason in the margin; the Angular starter's journey asks every night on Windows and Linux |
+| 147 | Does F5 start what the chord is bound to? | done, 3.24.16: yes, and it goes on from a breakpoint; the journey `debugged` presses it every second time |
+| 148 | KVASIR against a real local model server | done, 3.24.16: Ollama and llama.cpp's server, two rows of the live lane. LM Studio is a desktop program and has not been met |
+| 142 | A MySQL with a bad certificate is refused in the server's words | done, 3.24.16: a test in the MySQL and MariaDB rows, with the certificate each makes itself. MySQL is refused, MariaDB proves itself and is taken |
+| 141 | The `.dockerignore` exceptions beside a real docker | done: `OpsHubLiveTest` has read such files beside a real docker every night since 3.24.4 |
 | 163 | 34 tests of Windows behaviour that do not run on Windows | a measuring branch; port what can be ported |
 
 Slice it by lane. Each row ends as a line in a lane that runs nightly, or

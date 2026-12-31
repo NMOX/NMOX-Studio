@@ -73,8 +73,8 @@ code again is a decision; one you only remember making is a guess.
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
 | 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
-| 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
-| 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
+| 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
+| 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
 | 173 | structure | Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still. |
 | 171 | words | The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows. |
@@ -90,7 +90,7 @@ code again is a decision; one you only remember making is a guess.
 |---|---|---|---|
 | 99 | cross-platform | The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again. | v2.173.0 |
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
-| 140 | proof | In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind. | v3.23.5 |
+| 140 | proof | A stale Node gets an Angular language server four majors behind, and nothing says so. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
 | 26 | proof | The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM. | v3.13.0 |
 | 25 | proof | A debug session for a grandchild process was answered only by a stand-in for the platform. | v2.156.0 |
@@ -923,7 +923,7 @@ measured**.
 ## Added by 3.15.0 (2026-12-24)
 
 ### 148. What the night after 3.14.0 reviewed, measured and left
-Status: open [proof] KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate.
+Status: open [proof] KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate.
 
 Six units were built in one night, each read by fresh hostile reviewers
 with their own probes. A unit shipped only when a review found no
@@ -953,7 +953,12 @@ Surefire's reports included (it is read from a file now). What the
 rebuilt Apply leaves open is item 149.
 
 **KVASIR's own model server: what is open.**
-- Never run against a real Ollama or LM Studio. The Options panel and
+- ~~Never run against a real Ollama~~ **It is since 3.24.16**: the live lane
+  asks Ollama and llama.cpp's server (with a key) every night
+  (`KvasirLocalLiveTest`). Both take the product's request. Ollama refuses a
+  model it does not have in words the app shows; llama.cpp's server answers
+  with the one it holds, and Test Connection names that one. LM Studio is a
+  desktop program and has not been met. The Options panel and
   the KEY… dialog were not seen in the assembled app (the screen grant
   had expired and nobody was there to renew it).
 - Edit with KVASIR and the commit draft cannot be stopped; a stop needs
@@ -1004,7 +1009,7 @@ rebuilt Apply leaves open is item 149.
 ## Added by 3.14.0 (ready for company, 2026-12-23)
 
 ### 147. What the newcomer's path measured and left
-Status: open [proof] Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM.
+Status: open [proof] Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM.
 
 3.14.0 walked each stage a stranger passes through and fixed what turned
 people away. These are what it measured or read and did not fix, and what
@@ -1050,6 +1055,10 @@ it did not run. The ranked product reading of the same list is
   by its chord. A background walk cannot press F5, drive a file chooser
   or select a row of the Notifications window. Unit tests and the
   packaged keymap gates hold each.
+- ~~F5~~ **is pressed since 3.24.16**: the journey `debugged` starts with it
+  and goes on from a breakpoint with it, five times each, on three systems.
+  The other two states (a program that runs without having paused, and
+  nothing to start) are held by unit tests.
 - Debug ▸ Continue has probably lost its F5 label in the default keymap,
   since F5 now belongs to start-or-continue. Not looked at.
 - ~~The user guide's debugging section gives ⇧⌘F5 as the way to start a
@@ -1324,7 +1333,11 @@ reason:
   sentence: *Access denied for user 'tls_certificate_bot'* would. The
   driver's words are kept after the sentence, so the cause is not hidden.
   Tightening it needs the real refusals of a live server with a bad
-  certificate, which this review had no way to produce.
+  certificate, which this review had no way to produce. **One of them is
+  held since 3.24.16**: `MySqlLiveTest` asks MySQL 8.4 and 9 with *Use TLS*
+  every night and is refused in those words, for the certificate the server
+  makes itself; MariaDB 11 to 13 prove that they know the password, are taken,
+  and the session is encrypted (`MariaDbLiveTest`).
 - **`"secure": 1` and `"secure": "yes"` read as off** (`SecureFlagReadTest`
   records it). For MySQL/MariaDB off is a cleartext connection. The dialog
   shows the box unticked, so it is visible; whether a present value this
@@ -1630,7 +1643,7 @@ after shutdown). Found and deliberately left, none of them reachable with
   What the platform's client does with it at shutdown was not walked.
 
 ### 140. The project templates: moved to the current lines on 2026-11-13, and what the move did not prove
-Status: closed v3.23.5, remainder open [proof] In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind.
+Status: closed v3.23.5, remainder open [proof] A stale Node gets an Angular language server four majors behind, and nothing says so.
 
 What was measured, and on what, is in
 [tech-debt-closed.md](tech-debt-closed.md) under this number. **Closed by
@@ -1640,9 +1653,11 @@ what each offers of Run, Test and Build is pressed (`Templates`, the Template jo
 On macOS the five that need no network were made that way by hand. What is
 left:
 
-- **The painted underline in an Angular template** was not seen in the app.
-  Its server half was: `ngserver` 22.2.6 pushed one diagnostic for a
-  misspelled member in `app.component.html`, headlessly.
+- ~~**The painted underline in an Angular template** was not seen in the
+  app.~~ **Closed by 3.24.16**: the Angular starter's journey installs the
+  server as the catalogue says, misspells a member in `app.component.html`
+  and finds the word underlined, with Angular's own reason in the margin, on
+  Windows and Linux every night.
 - **A stale Node gets an Angular language server four majors behind.** On Node
   22.9.0 with npm 11.21.2 the same catalog install wrote
   `@angular/language-server ^18.1.2` and `@angular/language-service

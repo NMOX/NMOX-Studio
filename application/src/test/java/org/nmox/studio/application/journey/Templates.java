@@ -104,7 +104,8 @@ final class Templates {
             made.served("npm start", "", "<app-root>", "main.js", "zoneless");
             made.ended("Test", "npm test", "1 passed");
             made.built("npm run build", "dist/" + NAME + "/browser/index.html", "<app-root>");
-            made.underlined("src/app/app.component.html", "doubled()", "doubledd()", "npm", "install", "--save-dev", "--no-audit", "--no-fund",
+            made.underlined("src/app/app.component.html", "doubled()", "doubledd()",
+                    "Property 'doubledd' does not exist on type 'App'", "npm", "install", "--save-dev", "--no-audit", "--no-fund",
                     "@angular/language-server", "@angular/language-service");
         });
         template("ELIXIR_MIX", "Elixir (mix)", made -> {
@@ -262,10 +263,11 @@ final class Templates {
 
         /**
          * Installs a language server the way the catalogue says, misspells a
-         * word in a file, opens it and finds that word underlined; then takes
-         * it all back (ledger 140).
+         * word in a file, opens it and finds that word underlined, with the
+         * server's reason in the margin, because a spell checker draws the
+         * same line; then takes it all back (ledger 140).
          */
-        void underlined(String file, String right, String wrong, String... install) throws Exception {
+        void underlined(String file, String right, String wrong, String says, String... install) throws Exception {
             Outside.run(stage.work(), project, install);
             Path source = project.resolve(file);
             String was = Files.readString(source);
@@ -279,7 +281,8 @@ final class Templates {
                 journal().await(word + " is underlined in " + name, 120, () -> {
                     waves.clear();
                     waves.addAll(app.ask("underlined", name));
-                    return waves.stream().map(w -> Wire.fields(w).get(1)).anyMatch(word::equals);
+                    return waves.stream().map(w -> Wire.fields(w).get(1)).anyMatch(word::equals)
+                            && app.ask("marks", name).stream().anyMatch(m -> Wire.fields(m).get(2).contains(says));
                 });
             } catch (Failed no) {
                 throw new Failed(no.getMessage() + "; underlined: " + waves + "; the margin: " + app.ask("marks", name) + "; told: " + app.ask("told"));
