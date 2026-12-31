@@ -65,6 +65,16 @@ public final class ApiClient {
         return method != null && bodyMethod(method);
     }
 
+    /**
+     * True when the Body tab has a text or a form that {@link #build} leaves
+     * out because of the method (ledger 152). A file and a sign-in say it
+     * themselves: such a request is not sent at all.
+     */
+    public static boolean leavesBodyOut(Request request) {
+        return request.method != null && !bodyMethod(request.method)
+                && (FormBody.used(request) || request.sendsText() && !request.body.isBlank());
+    }
+
     /** True when {@link #build} puts a body on the wire for this method. */
     private static boolean hasBody(Request request, Map<String, String> vars, String method) {
         if (request.sendsForm) {

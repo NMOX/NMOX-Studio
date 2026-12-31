@@ -11,7 +11,7 @@
 
 apiclient/src/main/java/org/nmox/studio/apiclient/api/SecretLedger.java 1005
 
-apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987
+apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987 +2 every edit and every request shown asks whether the body stays here
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 

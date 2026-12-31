@@ -391,4 +391,70 @@ class FormWindowTest {
                     StandardCharsets.UTF_8).contains("\"bodyFile\": \"b.png\""));
         }
     }
+
+    @Test
+    @DisplayName("a GET with something on the Body tab says before the send that it is not sent, whichever tab is in front (ledger 152)")
+    void aBodyThatStaysHere() throws Exception {
+        Request get = new Request();
+        get.name = "list";
+        get.method = "GET";
+        get.url = "{{base}}/store/list";
+        get.body = "{\"q\":1}";
+        Request plain = new Request();
+        plain.name = "plain";
+        plain.method = "GET";
+        plain.url = "{{base}}/store/plain";
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, get, plain);
+            assertThat(unsent(window)).contains("GET").contains("Body tab").contains("POST");
+
+            edt(() -> window.methodCombo.setSelectedItem("POST"));
+            assertThat(unsent(window)).as("a POST carries it").isNull();
+            edt(() -> window.methodCombo.setSelectedItem("DELETE"));
+            assertThat(unsent(window)).contains("DELETE");
+            edt(() -> ((javax.swing.JTextArea) SecretWindowFixture.field(window, "bodyArea")).setText("  "));
+            assertThat(unsent(window)).as("nothing is left out").isNull();
+            edt(() -> ((javax.swing.JTextArea) SecretWindowFixture.field(window, "bodyArea")).setText("x"));
+            assertThat(unsent(window)).contains("DELETE");
+
+            edt(() -> window.showInTree(SecretWindowFixture.workspace(window).collections.get(0).requests.get(1)));
+            assertThat(unsent(window)).as("another request, with no body").isNull();
+            edt(() -> window.showInTree(first(window)));
+            assertThat(unsent(window)).contains("DELETE");
+        }
+    }
+
+    @Test
+    @DisplayName("and so does a form's")
+    void aFormThatStaysHere() throws Exception {
+        Request form = upload("up", "a.png");
+        form.method = "GET";
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, form);
+            assertThat(unsent(window)).contains("GET");
+            edt(() -> window.methodCombo.setSelectedItem("PUT"));
+            assertThat(unsent(window)).isNull();
+        }
+    }
+
+    /** The sentence over the request's tabs, or null while it is not there. */
+    private static String unsent(ApiClientTopComponent window) throws Exception {
+        String[] says = new String[1];
+        edt(() -> says[0] = visible(window, "This request goes out without its body"));
+        return says[0];
+    }
+
+    private static String visible(java.awt.Container in, String accessibleName) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JTextArea area && c.isVisible()
+                    && accessibleName.equals(area.getAccessibleContext().getAccessibleName())) {
+                return area.getText();
+            }
+            String inner = c instanceof java.awt.Container deeper ? visible(deeper, accessibleName) : null;
+            if (inner != null) {
+                return inner;
+            }
+        }
+        return null;
+    }
 }
