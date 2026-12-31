@@ -1356,7 +1356,7 @@ public abstract class RackDevice extends JPanel {
         int seed = typeId.hashCode();
         while (bar < sx + 64) {
             int bw = 1 + Math.floorMod(seed >> (bar % 13), 3);
-            g.fillRect(bar, sy + 3, bw, 10);
+            g.fillRect(bar, sy + 2, bw, 7); // clear of the number under it
             bar += bw + 2;
         }
         g.setFont(RackStyle.TINY_FONT);

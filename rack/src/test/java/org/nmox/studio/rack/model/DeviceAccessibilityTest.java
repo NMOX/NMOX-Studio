@@ -23,6 +23,36 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class DeviceAccessibilityTest {
 
+    @Test
+    @DisplayName("the serial number on a device's rear stands under the bars of its label, not across them")
+    void theSerialNumberCanBeRead() {
+        RackDevice device = DeviceType.TEST.create();
+        try {
+            device.setFront(false);
+            device.setSize(device.getPreferredSize());
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(device.getWidth(), device.getHeight(),
+                    java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = img.createGraphics();
+            device.paint(g);
+            g.dispose();
+            int left = device.getWidth() - org.nmox.studio.rack.ui.controls.RackStyle.EAR_WIDTH - 96 - 110;
+            java.util.List<Integer> bare = new java.util.ArrayList<>();
+            for (int y = 28; y < 48; y++) {
+                boolean ink = false;
+                for (int x = left + 1; x < left + 95; x++) {
+                    ink |= new java.awt.Color(img.getRGB(x, y)).getRed() < 100;
+                }
+                if (!ink) {
+                    bare.add(y - 28);
+                }
+            }
+            assertThat(bare).as("a bare row between the bars and the number").contains(9);
+            assertThat(bare).as("both are there").hasSizeLessThan(8);
+        } finally {
+            device.dispose();
+        }
+    }
+
     private Rack rack;
 
     @BeforeEach
