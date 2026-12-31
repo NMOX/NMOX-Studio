@@ -424,13 +424,18 @@ is as old as the platform's git window.
   setting that names a hooks folder. The person has to merge, revert,
   cherry-pick, rebase, pull or push in it. Opening such a folder, its status, a diff and staging
   run nothing.
-- **What does not work.** JGit runs every hook through one object,
-  `FS.DETECTED`, which is final and made when its class loads, and the
-  factory it is made by is private. The platform's own `GitHook` is asked
-  before a commit from the dialog, but its refusal is caught and the commit
-  goes on. What is left to try for the other six: each opens a window of its
-  own first or starts at a menu row, so each needs its own reading, or JGit's
-  jar needs a change.
+- **What was read wrongly.** This entry said that the hooks could not be
+  reached in JGit. JGit 7.6 asks the repository for its file system object,
+  and, before it looks for a hook, for its settings: `FS.findHook` calls
+  `Repository.getConfig`, and that `SystemReader.getUserConfig`, on the thread
+  that is about to run the hook. An application may set that reader
+  (`SystemReader.setInstance`). Measured on 2026-12-31 for a commit, a merge, a
+  revert, a cherry-pick, a rebase and a push: each asks before each hook, and a
+  refusal there runs none. A refused push sends nothing, a refused merge stands
+  as one that waits for its commit, a cherry-pick and a rebase end without
+  the hook. Fetch, checkout and status ask nothing. With `GIT_SSH` set the
+  platform puts a reader of its own in front while it pushes, which does not
+  pass that call on, but asks the settings object that ours made.
 - **The journeys see it.** The census takes a start of JGit's as the
   platform's only for the commands JGit asks for itself (`git --version` and
   the like). A hook fails the journey.
