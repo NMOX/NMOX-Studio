@@ -39,9 +39,9 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What is open |
 |---|---|---|
+| 187 | security | In a repository that came as an archive, a checkout, a merge and a revert from the git window run the filter programs its own settings name, unasked. |
 | 185 | security | From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included. |
 | 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
-| 166 | security | A commit from the git window asks before the repository's hooks run. Merge, revert, cherry-pick, rebase, pull and push from the same menu do not ask. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
@@ -104,7 +104,7 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
-| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module is not held. A merge, a revert or a push from it runs a repository's hooks unasked (item 166). | a person finds the notice in each session a nuisance. |
+| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module asks before it runs a hook, and runs a repository's filter programs unasked (item 187). | a person finds the notice in each session a nuisance. |
 | 42 | security | An installed plugin's `descriptor()` and `build()` run when a saved rack is restored. | a rack full of plugins measurably slows the start. |
 | 12 | security | Contract Studio never signs. Left out with it: a `forge init` wizard and a field for the WebSocket address. | there is a hardware-wallet story in which the key never enters the IDE. |
 | 133 | correctness | A server's refusal for a file in no project is logged SEVERE by the platform. | an answer that is not a refusal is still logged that way. |
