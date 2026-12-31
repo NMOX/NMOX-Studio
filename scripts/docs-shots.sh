@@ -40,6 +40,16 @@
 # installed app's bundled one is used when present. A live scene that never
 # becomes ready is skipped and named in the log, never painted empty.
 #
+# 3.24.15: a scene may RUN its fixture project (the rack's own picture is a
+# test run, a server and a clock that asks it every five seconds; KVASIR's is
+# a test that really fails). That needs Workspace Trust, and trust is kept in
+# java.util.prefs, which is the developer's real store whatever user.home
+# says. So every run of the forge has a preference store in memory, the
+# journeys' own (MemoryPreferences), and a scene that needs a grant refuses
+# without it. The scripts it runs need node on the PATH and the loopback.
+# NMOX_SHOTS_ONLY names the shots to paint (space-separated basenames); the
+# others are not even staged, which is how one scene is worked on.
+#
 # The forge OWNS its output dir — every file there is regenerable. The
 # curated, hand-staged shots in docs/images/ (real DB rows, a hit
 # breakpoint, a running container) are never touched by this script.
@@ -83,6 +93,11 @@ fi
 
 WORK="$(mktemp -d)"
 UD="$WORK/shots-userdir"
+# the scenes' own content, in the language being painted (v2.163.0): the
+# cards on the board, the rows in the grid, the pieces of a component
+FIXTURES="$SCRIPTS/../docs/i18n/forge-fixtures.json"
+[ -f "$FIXTURES" ] || { echo "no forge fixtures at $FIXTURES"; exit 1; }
+FIXTURES="$(cd "$SCRIPTS/.." && pwd)/docs/i18n/forge-fixtures.json"
 CD="$WORK/shots-cachedir"
 STAGED_OPTS=""
 SERVICES=""
@@ -157,9 +172,16 @@ if [ -e "$HOME_DIR" ] && [ ! -f "$HOME_DIR/.nmox-docs-home" ]; then
   echo "refusing: $HOME_DIR exists and is not a docs-shots home (no .nmox-docs-home marker)"
   exit 1
 fi
+# The marker holds the run it belongs to: two forges in one home photograph
+# each other's projects, and a Hindi picture came out with German words in it.
+OTHER="$(cat "$HOME_DIR/.nmox-docs-home" 2>/dev/null || true)"
+if [ -n "$OTHER" ] && kill -0 "$OTHER" 2>/dev/null; then
+  echo "refusing: another forge (process $OTHER) is using $HOME_DIR"
+  exit 1
+fi
 rm -rf "$HOME_DIR"
 mkdir -p "$HOME_DIR"
-: > "$HOME_DIR/.nmox-docs-home"
+echo $$ > "$HOME_DIR/.nmox-docs-home"
 if [ "${NMOX_SHOTS_STAGED:-0}" = "1" ]; then
   # KVASIR's consent lives in the userdir (v2.63.0); a fresh one has none
   PREFS="$UD/config/Preferences/org/nmox/NMOX/Studio"
@@ -169,10 +191,6 @@ if [ "${NMOX_SHOTS_STAGED:-0}" = "1" ]; then
   # `zsh -ilc` — ~/.zshrc is where CLAUDE_API_KEY lives and a plain exec of
   # the launcher inherits this script's non-interactive environment instead
   printf 'kvasir.external.consent=true\nkvasir.provider=anthropic\n' > "$PREFS/rack.properties"
-  # the scenes' own content, in the language being painted (v2.163.0): the
-  # cards on the board, the rows in the grid, the labels on the canvas
-  FIXTURES="$(cd "$SCRIPTS/.." && pwd)/docs/i18n/forge-fixtures.json"
-  [ -f "$FIXTURES" ] || { echo "no forge fixtures at $FIXTURES"; exit 1; }
   # API Studio's picture is a response, so something must answer the starter
   # request's /health on loopback for the length of the run
   # (v2.164.0: and the shop front the DevTools picture picks from, which the
@@ -207,8 +225,8 @@ if [ "${NMOX_SHOTS_STAGED:-0}" = "1" ]; then
   else
     echo "  (no Docker daemon or no postgres:16-alpine image: docker-panel will be skipped)"
   fi
-  STAGED_OPTS="-J-Dnmox.shots.staged=1 -J-Dnmox.shots.fixtures=$FIXTURES -J-Dnmox.shots.lang=${LOCALE:-en} -J-Dnmox.shots.dialogs=File/org.nmox.studio.ui.actions.ManageLearningSpacesAction=spaces-shelf.png"
-  : "${NMOX_SHOTS_KEEP:=task-rack rack-rear editor experiment-walkthrough kvasir-explain spaces-shelf task-board sprint-overview standup infra-designer db-studio api-studio presentation-mode editor-screenshot-2x docker-panel contract-studio story-06-devtools-pick debug-javascript}"
+  STAGED_OPTS="-J-Dnmox.shots.staged=1 -J-Dnmox.shots.dialogs=File/org.nmox.studio.ui.actions.ManageLearningSpacesAction=spaces-shelf.png"
+  : "${NMOX_SHOTS_KEEP:=task-rack rack-rear rack-lead learning-space editor experiment-walkthrough kvasir-explain spaces-shelf task-board sprint-overview standup infra-designer db-studio api-studio presentation-mode editor-screenshot-2x docker-panel contract-studio story-06-devtools-pick debug-javascript}"
 fi
 echo "== booting with nmox.shots.dir=$OUT_ABS${LOCALE:+ --locale $LOCALE} (throwaway userdir + cachedir) =="
 # shellcheck disable=SC2086 — a locale code and the staged flags have no spaces; unquoted on purpose
@@ -248,13 +266,29 @@ if [ "${NMOX_SHOTS_DRY:-0}" = "1" ]; then
   [ -n "${HOME_DIR:-}" ] && [ -f "$HOME_DIR/.nmox-docs-home" ] && rm -rf "$HOME_DIR"
   exit 0
 fi
+# The preference store in memory: without it nothing is started, because the
+# store that would be used instead is the developer's own.
+if ! MEMORY_OPTS="$("$SCRIPTS/memory-preferences.sh" "$WORK")"; then
+  echo "refusing: no preference store in memory, and the forge never uses yours"
+  exit 1
+fi
+while IFS= read -r opt; do set -- "$@" "$opt"; done <<MEMORY
+$MEMORY_OPTS
+MEMORY
+[ -n "${NMOX_SHOTS_ONLY:-}" ] && NMOX_SHOTS_KEEP="$NMOX_SHOTS_ONLY"
+# npm, when a scene runs a script: nothing from the network, nothing of the
+# developer's (their npmrc, their cache, a log in their home)
 with_docs_docker \
+env npm_config_offline=true npm_config_update_notifier=false npm_config_audit=false npm_config_fund=false \
+  npm_config_userconfig="$HOME_DIR/.npmrc" npm_config_cache="$HOME_DIR/.npm" npm_config_logs_max=0 \
 timeout --kill-after=30 "$FORGE_TIMEOUT" \
 zsh -ilc 'exec "$@"' nmox-forge \
   "$APP" --nosplash "$@" --userdir "$UD" --cachedir "$CD" $LOCALE_OPT $STAGED_OPTS \
   -J-Duser.home="$HOME_DIR" \
   -J-Duser.name="$FORGE_USER" \
   -J-Dnmox.shots.dir="$OUT_ABS" \
+  -J-Dnmox.shots.only="${NMOX_SHOTS_ONLY:-}" \
+  -J-Dnmox.shots.fixtures="$FIXTURES" -J-Dnmox.shots.lang="${LOCALE:-en}" \
   -J-Dnmox.shots.fakerun="Run — meridian|http://localhost:3000/" \
   -J-Dplugin.manager.check.updates=false \
   -J-Dapple.awt.application.name="NMOX Studio"

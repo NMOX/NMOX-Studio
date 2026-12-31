@@ -87,6 +87,14 @@ if [ "$STAGED" = 1 ]; then
   set -- "$@" -J-Dnmox.shots.staged=1 \
     "-J-Dnmox.shots.fixtures=$(native "$FIXTURES")" -J-Dnmox.shots.lang=en \
     -J-Dnmox.shots.dialogs=File/org.nmox.studio.ui.actions.ManageLearningSpacesAction=spaces-shelf.png
+  # The rack's, KVASIR's and the learning space's scenes run their projects,
+  # which takes a grant of trust: given in a store in memory, never in this
+  # machine's. Without a JDK here those scenes are left out and the log says so.
+  if MEMORY_OPTS="$(scripts/memory-preferences.sh "$WORK")"; then
+    while IFS= read -r opt; do set -- "$@" "$opt"; done <<MEMORY
+$MEMORY_OPTS
+MEMORY
+  fi
   # API Studio's picture is a response: something must answer /health on
   # loopback for the length of the run
   PY="$(command -v python3 || command -v python || true)"
