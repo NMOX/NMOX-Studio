@@ -161,9 +161,9 @@ class HookGateTest {
 
     @Test
     @DisplayName("the commit window's yes is for the repository it was given for")
-    void theWindowsYesAndAnotherRepository() {
+    void theWindowsYesAndAnotherRepository() throws Exception {
         answer = true;
-        assertThat(CommitHooks.askToCommit(repository)).isNull();
+        SwingUtilities.invokeAndWait(() -> assertThat(CommitHooks.askToCommit(repository)).isNull());
         File other = new File(repository.getParentFile(), "other");
         assertThat(CommitHooks.yesOfTheWindow(other)).isNull();
         assertThat(CommitHooks.yesOfTheWindow(repository)).isNotNull();

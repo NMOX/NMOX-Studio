@@ -525,7 +525,9 @@ class GitHooksPlatformTest {
     void somebodyElses() throws Exception {
         answer = true;
         git("push");
-        assertThat(askedOnce).singleElement().asString().isEqualTo("pre-push|" + Bundle.HookGate_somewhere("pre-push"));
+        // the settings are not known either, so the way to a path on this computer is asked about first
+        assertThat(askedOnce).containsExactly("null|" + Bundle.RemotePrograms_once(Bundle.RemotePrograms_unknown()),
+                "pre-push|" + Bundle.HookGate_somewhere("pre-push"));
         assertThat(ran()).containsExactly("pre-push");
 
         answer = false;
@@ -625,7 +627,7 @@ class GitHooksPlatformTest {
         until(() -> SystemReader.getInstance() instanceof HookReader && !HookReader.standsOnATransfer());
         assertThat(asked).isEmpty();
         Files.delete(dir.resolve("ran"));
-        assertThat(catchException(() -> run("push", "push"))).isNotNull();
+        assertThat(catchException(() -> run("revert"))).isNotNull(); // the push has nothing left to send
         assertThat(asked).hasSize(1);
         assertThat(ran()).isEmpty();
     }
@@ -770,13 +772,14 @@ class GitHooksPlatformTest {
     @ParameterizedTest
     @ValueSource(strings = {"merge", "rebase", "push"})
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_HOOKS_ON_WINDOWS)
-    @DisplayName("the hook is found well within the frames that are looked at")
+    @DisplayName("the hook, and the transfer on this computer, are found well within the frames that are looked at")
     void howFarItLooks(String command) throws Exception {
         List<Long> away = new ArrayList<>();
         HookGate.who = () -> {
             away.add(StackWalker.getInstance().walk(frames -> frames
                     .dropWhile(frame -> !frame.getMethodName().equals("beforeSettings"))
-                    .takeWhile(frame -> !(frame.getMethodName().equals("call") && frame.getClassName().startsWith("org.eclipse.jgit.hooks.")))
+                    .takeWhile(frame -> !(frame.getMethodName().equals("call") && frame.getClassName().startsWith("org.eclipse.jgit.hooks.")
+                            || frame.getMethodName().equals("<init>") && frame.getClassName().equals(RemotePrograms.TRANSFER)))
                     .count()));
             return HookGate.ofThisThread();
         };
