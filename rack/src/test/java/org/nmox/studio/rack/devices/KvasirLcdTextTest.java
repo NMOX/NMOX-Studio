@@ -88,6 +88,20 @@ class KvasirLcdTextTest {
     }
 
     @Test
+    @DisplayName("a title of more than three words, or with a gloss before its colon, is a title (photographed: 'Cách sửa' alone on the last row in Vietnamese, no fix at all in Hindi)")
+    void aLongTitleIsATitle() {
+        assertThat(KvasirLcdText.glance("## Nguyên nhân có khả năng nhất\nMã SAVE10 trừ 10 đơn vị.\n\n## Cách sửa\nMở cart.js."))
+                .isEqualTo("Nguyên nhân có khả năng nhất: Mã SAVE10 trừ 10 đơn vị.\nCách sửa: Mở cart.js.");
+        assertThat(KvasirLcdText.glance("**Nguyên nhân có khả năng nhất**\nMã sai.\nThêm.\n**Cách sửa**\nMở cart.js."))
+                .isEqualTo("Nguyên nhân có khả năng nhất: Mã sai.\nCách sửa: Mở cart.js.");
+        assertThat(KvasirLcdText.glance("**निदान (क्या गलत हुआ):**\nटेस्ट अलग है।\n- और\n- भी\n\n**समाधान (क्या करें):**\ncart.js खोलें।"))
+                .isEqualTo("निदान: टेस्ट अलग है।\nसमाधान: cart.js खोलें।");
+        // running text keeps its three words: this is a sentence with a colon in it
+        assertThat(KvasirLcdText.glance("The test at line eight says: 36.\nThe code then says: 30.\nOpen cart.js.\nMore."))
+                .isEqualTo("The test at line eight says: 36.\nThe code then says: 30.\nOpen cart.js.");
+    }
+
+    @Test
     @DisplayName("labels and full stops as French, Hindi and Chinese write them")
     void labelsOfOtherScripts() {
         assertThat(KvasirLcdText.glance("**Diagnostic :** Faux. Encore.\n**Correctif\u00A0:** Corrigez. Relancez."))

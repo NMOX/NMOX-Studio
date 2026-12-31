@@ -68,7 +68,7 @@ final class KvasirLcdText {
     private static final String AFTER = ".,;:!?)]}\"'\u201D\u2019\u00BB\u2014\u2013-|\u2026";
 
     /** One to three words, as every script writes them: a vowel sign of Hindi is a combining mark, not a letter. */
-    private static final String WORDS = "\\p{L}[\\p{L}\\p{M}\\p{N}]*(?: [\\p{L}\\p{M}\\p{N}]+){0,2}";
+    private static final String WORDS = "\\p{L}[\\p{L}\\p{M}\\p{N}\\uE000]*(?: [\\p{L}\\p{M}\\p{N}]+){0,2}";
     /**
      * Those words and a colon: {@code Fix:}, {@code Root cause:}. French sets
      * a space before the colon, and Chinese has a colon of its own with no
@@ -84,7 +84,18 @@ final class KvasirLcdText {
     /** The English word a model adds to a heading of another language: {@code ## निदान (Diagnosis)}. */
     private static final Pattern HEADING = Pattern.compile("^#{1,6} +.*");
     private static final Pattern GLOSS = Pattern.compile(" \\([^()]*\\)$");
-    private static final Pattern TITLE_WORDS = Pattern.compile("^" + WORDS + "$");
+    /**
+     * A line that is a title may be longer than a label in running text:
+     * Vietnamese writes a space between syllables, and its "most likely
+     * cause" is six words.
+     */
+    private static final Pattern TITLE_WORDS = Pattern.compile("^\\p{L}[\\p{L}\\p{M}\\p{N}]*(?: [\\p{L}\\p{M}\\p{N}]+){0,6}$");
+    private static final Pattern SHORT_TITLE = Pattern.compile("^" + WORDS + "$");
+    private static final int TITLE_MAX = 40;
+    /** Stands for a space inside a title while the rows are chosen, so that the title is one word of a label. */
+    private static final char JOINT = '\uE000';
+    /** The colon a title ends in, which may stand after its gloss: {@code **निदान (क्या गलत हुआ):**}. */
+    private static final Pattern TITLE_COLON = Pattern.compile("[ \\u00A0\\u202F]?[:\\uFF1A]$");
     private static final int LABEL_MAX = 24;
     private static final Pattern BULLET = Pattern.compile("^[-*+] +");
     /** A list mark, bulleted or numbered: looked past to find a label, never removed for it. */
@@ -123,13 +134,19 @@ final class KvasirLcdText {
                 continue;
             }
             String line = (fenced ? raw : plain(raw)).stripTrailing();
-            String words = GLOSS.matcher(line.strip()).replaceFirst("");
+            String named = TITLE_COLON.matcher(line.strip()).replaceFirst("");
+            String words = GLOSS.matcher(named).replaceFirst("");
             boolean title = !fenced && TITLE.matcher(trimmed).matches()
-                    && words.length() <= LABEL_MAX && TITLE_WORDS.matcher(words).matches();
-            boolean heading = title && HEADING.matcher(trimmed).matches();
+                    && words.length() <= TITLE_MAX && TITLE_WORDS.matcher(words).matches();
+            String colon = line.strip().substring(named.length());
+            // a short heading is a title, and so is a bold line that ends in a colon; a long
+            // heading alone is a sentence, and a title only beside another title
+            boolean heading = title && (!colon.isEmpty()
+                    || HEADING.matcher(trimmed).matches() && words.length() <= LABEL_MAX && SHORT_TITLE.matcher(words).matches());
+            words = words.replace(' ', JOINT) + (colon.isEmpty() ? ":" : colon);
             headed |= heading;
-            lines.add(heading ? words + ":" : line);
-            bold.add(title && !heading ? words + ":" : null);
+            lines.add(heading ? words : line);
+            bold.add(title && !heading ? words : null);
         }
         if (headed || bold.stream().filter(java.util.Objects::nonNull).count() > 1) {
             for (int i = 0; i < lines.size(); i++) {
@@ -163,7 +180,7 @@ final class KvasirLcdText {
             }
         }
         List<String> shown = sections.size() >= 2 ? overSpareRows(sections) : rows;
-        return String.join("\n", shown.subList(0, Math.min(ROWS, shown.size())));
+        return String.join("\n", shown.subList(0, Math.min(ROWS, shown.size()))).replace(JOINT, ' ');
     }
 
     /**
@@ -221,11 +238,15 @@ final class KvasirLcdText {
         return wide(c) && Character.isLetter(c);
     }
 
+    private static int labelMax(String line) {
+        return line.indexOf(JOINT) >= 0 ? TITLE_MAX : LABEL_MAX;
+    }
+
     /** Whether the line opens (after a list mark, if it has one) with a short label and a colon. */
     static boolean labelled(String line) {
         String t = ITEM.matcher(line.strip()).replaceFirst("");
         java.util.regex.Matcher m = LABEL.matcher(t);
-        return m.find() && m.end() <= LABEL_MAX + 1
+        return m.find() && m.end() <= labelMax(t) + 1
                 && (m.end() == t.length() || t.charAt(m.end()) == ' ' || t.charAt(m.end() - 1) == '\uFF1A');
     }
 
@@ -233,7 +254,7 @@ final class KvasirLcdText {
     static boolean labelOnly(String line) {
         String t = ITEM.matcher(line.strip()).replaceFirst("");
         java.util.regex.Matcher m = LABEL.matcher(t);
-        return m.find() && m.end() == t.length() && m.end() <= LABEL_MAX + 1;
+        return m.find() && m.end() == t.length() && m.end() <= labelMax(t) + 1;
     }
 
     /**
