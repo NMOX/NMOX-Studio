@@ -682,8 +682,10 @@ Pushes that touch workflows go over SSH.
 app with its ticket, so it cannot be made before the app's answer, and its
 own ticket is for exactly those bytes. One ticket less would leave the app
 without its own, which is what a first launch with no network rests on. The
-whole wait is %WAIT% and nobody sits through it. What cost something was
-the lost connection and the second Mac, and those are gone.
+two waits were 18 and 24 minutes for 3.24.12, and nobody sits through them.
+What cost something was the lost connection and the second Mac, and those
+are gone. The review found one thing more: between two jobs of a pull
+request's run the gate could read one pass as all of them.
 
 **Proof.** One release whose time from merge to 21 files is measured
 against the table in "Measurements". A dry run in which a red Mac job is
