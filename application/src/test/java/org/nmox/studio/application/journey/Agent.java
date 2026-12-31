@@ -143,6 +143,7 @@ public final class Agent {
             case "caret" -> onEdt(() -> caret(ask.get(1), Integer.parseInt(ask.get(2))));
             case "key" -> onEdt(() -> key(ask.get(1), ask.get(2)));
             case "marks" -> onEdt(() -> marks(ask.get(1)));
+            case "underlined" -> onEdt(() -> underlined(ask.get(1)));
             case "output" -> onEdt(Agent::output);
             case "text" -> onEdt(() -> text(ask.get(1)));
             case "picture" -> onEdt(() -> picture(new File(ask.get(1))));
@@ -654,6 +655,31 @@ public final class Agent {
             }
         }
         return out;
+    }
+
+    /** Each stretch of the file that the editor draws a wavy line under, as {line, its text}: read off what the view paints from. */
+    private static List<String> underlined(String fileName) throws Exception {
+        JTextComponent pane = editor(fileName);
+        Class<?> managers = platform("org.netbeans.modules.editor.lib2.highlighting.HighlightingManager");
+        Class<?> containers = platform("org.netbeans.spi.editor.highlighting.HighlightsContainer");
+        Class<?> sequences = platform("org.netbeans.spi.editor.highlighting.HighlightsSequence");
+        Object wave = platform("org.netbeans.api.editor.settings.EditorStyleConstants").getField("WaveUnderlineColor").get(null);
+        Object manager = managers.getMethod("getInstance", JTextComponent.class).invoke(null, pane);
+        int length = pane.getDocument().getLength();
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (String half : List.of("getBottomHighlights", "getTopHighlights")) {
+            Object all = containers.getMethod("getHighlights", int.class, int.class).invoke(managers.getMethod(half).invoke(manager), 0, length);
+            while ((Boolean) sequences.getMethod("moveNext").invoke(all)) {
+                var looks = (javax.swing.text.AttributeSet) sequences.getMethod("getAttributes").invoke(all);
+                if (looks != null && looks.getAttribute(wave) != null) {
+                    int start = (Integer) sequences.getMethod("getStartOffset").invoke(all);
+                    int end = Math.min(length, (Integer) sequences.getMethod("getEndOffset").invoke(all));
+                    out.add(Wire.line(List.of(String.valueOf(pane.getDocument().getDefaultRootElement().getElementIndex(start) + 1),
+                            pane.getDocument().getText(start, Math.max(0, end - start)))));
+                }
+            }
+        }
+        return List.copyOf(out);
     }
 
     /** The notifications the app holds, as {title, words}: a balloon is gone after a while, and its window is not always open. */
