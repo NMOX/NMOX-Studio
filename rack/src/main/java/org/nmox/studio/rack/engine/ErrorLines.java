@@ -44,6 +44,8 @@ final class ErrorLines {
     private static final Pattern EMPTY = Pattern.compile("^\\s*at .*|^\\s*[\u2139#] .*|^\\W*(?i:fail(?:ed|ures?|ing)?(?: tests?)?)\\W*$|^[^\\p{L}]*\\p{L}?[^\\p{L}\\d]*$");
     /** A test that passed, whatever its name says: "throws an Error on null" is no cause. */
     private static final Pattern PASSED = Pattern.compile("^\\s*(?:[\u2713\u2714\u221a\u2705]|ok\\b|PASS\\b|--- PASS\\b).*|.*(?:\\.\\.\\. ok|\\bPASSED)\\s*(?:\\[.{0,20}\\])?$");
+    /** Says that something failed and leaves the reason to the lines before it. */
+    private static final Pattern SUMMARY = Pattern.compile("(?i)\\b(?:tests?|command|script|task|process) failed\\b|\\bdue to \\d+ previous|\\bexit(?:ed)? (?:with )?(?:code|status)\\b");
     private static final Pattern COLOUR = Pattern.compile("\u001b\\[[0-9;]{0,20}[A-Za-z]");
 
     private enum Rank { CAUSE, FAILED, OTHER }
@@ -71,7 +73,8 @@ final class ErrorLines {
         if (text.isBlank() || PASSED.matcher(text).matches() || EMPTY.matcher(text).matches() && !text.contains("!=")) {
             return null;
         }
-        Rank rank = CAUSE.matcher(text).find() ? Rank.CAUSE : FAILED.matcher(text).find() ? Rank.FAILED : Rank.OTHER;
+        Rank rank = SUMMARY.matcher(text).find() ? Rank.OTHER : CAUSE.matcher(text).find() ? Rank.CAUSE
+                : FAILED.matcher(text).find() ? Rank.FAILED : Rank.OTHER;
         return rank == Rank.OTHER && !err ? null : new Weighed(rank, text, err);
     }
 

@@ -142,7 +142,7 @@ class ErrorLinesTest {
         assertThat(String.join("\n", told.errorLines())).contains("Error: 401").doesNotContain(key.substring(13));
         assertThat(told.errorLines()).allSatisfy(l -> assertThat(l.length()).isLessThanOrEqualTo(ErrorLines.LONGEST + 1));
         assertThat(new FailureContext("SOLDER", "curl -H 'Authorization: Bearer " + key + "' https://example.com", 1, List.of(), "shop", 1).command())
-                .doesNotContain(key.substring(13)).contains("curl", "https://example.com");
+                .as("a header goes with all that follows it").isEqualTo("curl -H '[redacted]");
     }
 
     @Test
