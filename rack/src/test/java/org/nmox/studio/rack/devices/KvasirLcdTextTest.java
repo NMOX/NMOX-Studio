@@ -44,6 +44,17 @@ class KvasirLcdTextTest {
     }
 
     @Test
+    @DisplayName("a step of a section's own list is not a section, whatever colon it has (photographed in Spanish: '3. Vuelve a ejecutar: npm test' took the third row)")
+    void aStepWithAColonIsNotASection() {
+        assertThat(KvasirLcdText.glance("**Diagnosis:** The discount is wrong.\n\n**Fix:**\n1. Open `cart.js`.\n"
+                + "2. Take ten percent off.\n3. Run again: `npm test`\n- Note: it is quick"))
+                .isEqualTo("Diagnosis: The discount is wrong.\nFix: Open cart.js.");
+        assertThat(KvasirLcdText.glance("1. **Diagnosis:** One. Two.\n2. **Fix:** Three. Four."))
+                .as("an answer that is a list of its sections keeps them")
+                .isEqualTo("1. Diagnosis: One.\n2. Fix: Three.");
+    }
+
+    @Test
     @DisplayName("a label written as a heading, or bold on a line of its own, stands before its text (photographed in Hebrew: three rows, and the fix was a bare word)")
     void aLabelThatIsATitle() {
         assertThat(KvasirLcdText.glance("## \u05D0\u05D1\u05D7\u05E0\u05D4\n\none two.\n\n## \u05EA\u05D9\u05E7\u05D5\u05DF\n\nthree."))

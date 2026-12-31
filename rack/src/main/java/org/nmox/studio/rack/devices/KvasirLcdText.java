@@ -128,9 +128,12 @@ final class KvasirLcdText {
             rows.add(line);
         }
         List<String> sections = new ArrayList<>();
+        boolean own = false; // a section that is no item of a list: the items after it are its steps
         for (String row : rows) {
-            if (labelled(row)) {
+            boolean step = ITEM.matcher(row.strip()).find();
+            if (labelled(row) && !(own && step)) {
                 sections.add(section(row.strip()));
+                own |= !step;
             }
         }
         List<String> shown = sections.size() >= 2 ? overSpareRows(sections) : rows;
