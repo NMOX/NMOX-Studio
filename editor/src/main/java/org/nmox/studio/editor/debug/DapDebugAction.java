@@ -17,9 +17,11 @@ import org.netbeans.modules.lsp.client.debugger.api.DAPConfiguration;
 import org.nmox.studio.core.spi.DebugLauncher;
 import org.nmox.studio.editor.debug.dap.DapProxy;
 import org.nmox.studio.editor.debug.dap.JsDebugServer;
+import org.nmox.studio.editor.debug.dap.PlatformPaths;
 import org.nmox.studio.core.process.BatchCommand;
 import org.nmox.studio.core.process.ToolLocator;
 import org.openide.awt.StatusDisplayer;
+import org.openide.util.BaseUtilities;
 import org.openide.filesystems.FileObject;
 import org.openide.loaders.DataObject;
 import org.openide.util.RequestProcessor;
@@ -319,6 +321,13 @@ public class DapDebugAction extends BaseAction {
     private static void debugPython(File file, File workingDir, List<String> args, Map<String, String> env,
             String python) throws IOException {
         File cwd = workingDir != null ? workingDir : file.getParentFile();
+        List<String> python3 = ToolLocator.resolveCommand(List.of("python3"));
+        if (ToolLocator.isProgram(new File(python3.get(0)))) {
+            String refusal = pythonRefuses(python3, file.getParentFile());
+            if (refusal != null) {
+                throw new Spoken(refusal);
+            }
+        }
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("python3", "-m", "debugpy.adapter"))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
@@ -329,7 +338,7 @@ public class DapDebugAction extends BaseAction {
         // adapter's lifecycle; until then a failed configure/launch must
         // not leave the spawned adapter running for the IDE's lifetime
         try {
-            DAPConfiguration.create(adapter.getInputStream(), adapter.getOutputStream())
+            DAPConfiguration.create(adapter.getInputStream(), PlatformPaths.toAdapter(adapter.getOutputStream(), BaseUtilities.isWindows()))
                     .addConfiguration(pythonLaunchRequest(file, cwd, args, env, python))
                     .setSessionName("Python: " + file.getName())
                     .launch();
@@ -339,8 +348,62 @@ public class DapDebugAction extends BaseAction {
         }
     }
 
+    /**
+     * What to tell the person when this Python cannot run the debugger, or
+     * null. Asked before the adapter is started: Python itself is there, or
+     * the Store's empty stand-in for one, so the start would succeed, and an
+     * adapter that ends without a word leaves the platform waiting for good,
+     * with every later launch behind it (3.24.18). No answer in time is not
+     * a no.
+     */
+    static String pythonRefuses(List<String> python, File folder) throws IOException {
+        var answer = askPython(python, folder, "import debugpy");
+        if (answer.timedOut() || answer.exitCode() == 0) {
+            return null;
+        }
+        if (answer.stderr().contains("No module named 'debugpy'")) {
+            return needs("debugpy", installsDebugpy(python.get(0), managed(python, folder), BaseUtilities.isWindows()));
+        }
+        String words = (answer.stdout() + "\n" + answer.stderr()).strip();
+        String last = words.substring(words.lastIndexOf('\n') + 1).strip();
+        return org.openide.util.NbBundle.getMessage(DapDebugAction.class, "DapDebugAction_failed",
+                last.isEmpty() ? python.get(0) + " (" + answer.exitCode() + ")" : last.length() > 300 ? last.substring(0, 300) : last);
+    }
+
+    /** Homebrew's and Ubuntu's Python belong to the package manager, and pip refuses to install into one unless told to. */
+    private static boolean managed(List<String> python, File folder) throws IOException {
+        return askPython(python, folder, "import os,sys,sysconfig;print(sys.prefix==sys.base_prefix and "
+                + "os.path.exists(os.path.join(sysconfig.get_path('stdlib'),'EXTERNALLY-MANAGED')))").stdout().strip().equals("True");
+    }
+
+    private static org.nmox.studio.core.process.ProcessSupport.BoundedResult askPython(List<String> python, File folder,
+            String program) throws IOException {
+        List<String> ask = new java.util.ArrayList<>(python);
+        ask.addAll(List.of("-c", program));
+        return org.nmox.studio.core.process.ProcessSupport.runTrusted(ask, folder, java.time.Duration.ofSeconds(20));
+    }
+
+    /**
+     * The command for a terminal. It names the very Python that was asked:
+     * a terminal's {@code python3} can be another one, and on Windows the
+     * one we found need not be on its path at all.
+     */
+    static String installsDebugpy(String python, boolean managed, boolean windows) {
+        String program = python.indexOf(' ') < 0 ? python : (windows ? "& " : "") + '"' + python + '"';
+        return program + " -m pip install " + (managed ? "--user --break-system-packages " : "") + "debugpy";
+    }
+
+    /** That a debugger is missing, and the command that installs it. */
+    static String needs(String debugger, String command) {
+        return org.openide.util.NbBundle.getMessage(DapDebugAction.class, "DapDebugAction_needs", debugger, command);
+    }
+
     /** delve serves DAP on a TCP port; we connect a socket to it. */
     private static void debugGo(File file) throws IOException, InterruptedException {
+        ToolLocator.forgetMisses(); // it may have been installed since it was missed
+        if (!ToolLocator.isProgram(new File(ToolLocator.resolve("dlv")))) {
+            throw new Spoken(needs("Delve", "go install github.com/go-delve/delve/cmd/dlv@latest"));
+        }
         int port = freePort();
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("dlv", "dap", "--listen=127.0.0.1:" + port))));
@@ -355,7 +418,7 @@ public class DapDebugAction extends BaseAction {
         Socket socket = null;
         try {
             socket = connectWithRetry(port, 20);
-            DAPConfiguration.create(socket.getInputStream(), socket.getOutputStream())
+            DAPConfiguration.create(socket.getInputStream(), PlatformPaths.toAdapter(socket.getOutputStream(), BaseUtilities.isWindows()))
                     .addConfiguration(Map.of(
                             "type", "go",
                             "request", "launch",
@@ -387,6 +450,12 @@ public class DapDebugAction extends BaseAction {
         return request.get("program") instanceof String program ? new File(program).getParentFile() : null;
     }
 
+    /** Why a start failed: as answered, else as printed, else at least what did not start. */
+    static String inItsWords(String answered, JsDebugServer server, String what) {
+        String why = answered.isBlank() ? server.lastError() : answered;
+        return why.isBlank() ? what : why;
+    }
+
     /**
      * Node scripts debug through the vendored js-debug server. Its parent
      * connection only coordinates — the real target arrives on a child
@@ -411,6 +480,8 @@ public class DapDebugAction extends BaseAction {
         JsDebugServer server = JsDebugServer.start(serverJs, folderOf(request));
         try {
             DapProxy proxy = DapProxy.start(server.port(), server::stop);
+            proxy.onRefused(why -> StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(
+                    org.openide.util.NbBundle.getMessage(DapDebugAction.class, "DapDebugAction_failed", inItsWords(why, server, sessionName)))));
             // auto-attach stays ON (js-debug's default): every child
             // process and worker the program starts becomes a debug session
             // of its own through the proxy's child-session door (v2.156.0)

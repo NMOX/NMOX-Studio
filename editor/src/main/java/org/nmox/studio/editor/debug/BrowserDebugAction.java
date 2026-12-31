@@ -201,11 +201,15 @@ public class BrowserDebugAction extends BaseAction {
         // profile is deleted, so nothing still holds files inside it
         Runnable cleanup = () -> {
             server.stop();
-            deleteRecursively(profile);
-            LIVE_PROFILES.remove(profile);
+            if (deletedOnceLetGo(profile, 10_000)) {
+                LIVE_PROFILES.remove(profile);
+            }
         };
         try {
             DapProxy proxy = DapProxy.start(server.port(), cleanup);
+            proxy.onRefused(why -> StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(
+                    org.openide.util.NbBundle.getMessage(BrowserDebugAction.class, "BrowserDebugAction_failed",
+                    DapDebugAction.inItsWords(why, server, browser.getPath())))));
             DAPConfiguration.create(proxy.clientInput(), proxy.clientOutput())
                     .addConfiguration(Map.of(
                             "type", "pwa-chrome",
@@ -214,13 +218,33 @@ public class BrowserDebugAction extends BaseAction {
                             "url", url,
                             "webRoot", root.getAbsolutePath(),
                             "runtimeExecutable", browser.getAbsolutePath(),
-                            "userDataDir", profile.toString()))
+                            "userDataDir", profile.toString(),
+                            // js-debug's own limit is ten seconds; Chrome's first start on a
+                            // machine took longer on 3 of 10 (3.24.18)
+                            "timeout", 60_000))
                     .setSessionName("Chrome: " + label)
                     .launch();
         } catch (IOException | RuntimeException ex) {
             cleanup.run();
             throw ex;
         }
+    }
+
+    /**
+     * Removes the profile, again and again while something still holds a
+     * file of it: on Windows a browser's last files are let go after its
+     * process has ended, and one try left the whole folder behind for good
+     * (3.24.18, on a runner). What is left at the end is tried once more
+     * when the IDE quits.
+     */
+    static boolean deletedOnceLetGo(Path profile, long millis) {
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(millis);
+        deleteRecursively(profile);
+        while (Files.exists(profile) && System.nanoTime() < until) {
+            java.util.concurrent.locks.LockSupport.parkNanos(200_000_000);
+            deleteRecursively(profile);
+        }
+        return !Files.exists(profile);
     }
 
     /** Best-effort profile removal; a leftover costs disk, never correctness. */
@@ -233,7 +257,8 @@ public class BrowserDebugAction extends BaseAction {
                     LOG.log(Level.FINE, "profile file not deleted", ex);
                 }
             });
-        } catch (IOException ex) {
+        } catch (IOException | java.io.UncheckedIOException ex) {
+            // the walk itself throws the unchecked one, at a folder that cannot be listed just now
             LOG.log(Level.FINE, "profile dir not walked", ex);
         }
     }

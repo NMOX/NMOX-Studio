@@ -142,11 +142,11 @@ jobs:
           jq '.components += [{
                 "type": "library",
                 "name": "vscode-js-debug",
-                "version": "1.140.1",
-                "purl": "pkg:github/microsoft/vscode-js-debug@v1.140.1",
+                "version": "1.151.0",
+                "purl": "pkg:github/microsoft/vscode-js-debug@v1.151.0",
                 "licenses": [{"license": {"id": "MIT"}}],
                 "hashes": [{"alg": "SHA-256",
-                  "content": "c72fab31bcbfdce6ad1f42adfd28eff8d4681dd3b03b5e2e6f9e72e6f9927faf"}],
+                  "content": "e106f4b93e28240a6d02587709c9b243b866f0fa4a2db3fc44d6e7f69bef27d4"}],
                 "description": "Vendored DAP server (editor/src/main/release/jsdebug); not resolved by Maven, bumped manually per NOTICE"
               }, {
                 "type": "application",

@@ -457,6 +457,10 @@ class SpawnSiteTrustLedgerTest {
      * edit could have ungated it without failing any build.
      */
     private static final Map<String, String> BUILDER_LEDGER = Map.ofEntries(
+            Map.entry("org.nmox.studio.editor.debug.DapDebugAction",
+                "GATED: Python is asked whether it has debugpy (3.24.18), inside the same gated call and in the same "
+                + "folder as the adapter that follows; `import` can find a file of the project's, as the adapter's own "
+                + "start can, so it runs through runTrusted"),
             Map.entry("org.nmox.studio.editor.debug.dap.JsDebugServer",
                 "GATED-BY-CALLER: every debug action requestTrusts before any spawn (v1.37.0); the "
                 + "`node --version` floor check ahead of the adapter is the same fixed tool, inside the same gate"),
@@ -1307,6 +1311,7 @@ class SpawnSiteTrustLedgerTest {
 
     /** How many builder()/runBounded() calls each classified file holds: see {@link #RUN_SITES}. */
     private static final Map<String, Integer> BUILDER_SITES = Map.ofEntries(
+            Map.entry("org.nmox.studio.editor.debug.DapDebugAction", 1),
             Map.entry("org.nmox.studio.editor.debug.dap.JsDebugServer", 2), Map.entry("org.nmox.studio.editor.format.PrettierFormatter", 1),
             Map.entry("org.nmox.studio.editor.sass.SassCompiler", 1), Map.entry("org.nmox.studio.core.docker.DockerClient", 1),
             Map.entry("org.nmox.studio.rack.engine.CommandExecutor", 1), Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", 1),

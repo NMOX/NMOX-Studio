@@ -167,7 +167,7 @@ class OwnRackOpensAsSavedTest {
     void theSavedRackOpensAsSaved() throws Exception {
         RackService first = new RackService();
         aimedAt(first, home);
-        first.writePatch(patch, new JSONObject(CABLED_AND_RUNNING));
+        first.writePatch(patch, new JSONObject(CABLED_AND_RUNNING), first.foreignReads());
         said.clear();
 
         Rack next = aimedAt(new RackService(), home);
@@ -191,7 +191,7 @@ class OwnRackOpensAsSavedTest {
             Rack fresh = first.getRack();
             racks.add(fresh);
             assertThat(fresh.getProjectDir()).as("the fixture").isEqualTo(workspace.toFile());
-            first.writePatch(there, new JSONObject(CABLED_AND_RUNNING));
+            first.writePatch(there, new JSONObject(CABLED_AND_RUNNING), first.foreignReads());
             assertThat(fresh.cablesCarry()).isTrue();
 
             // Load Patch on that same launch: their own file, as they saved it
@@ -219,7 +219,7 @@ class OwnRackOpensAsSavedTest {
         Rack rack = aimedAt(service, home);
         assertThat(rack.cablesCarry()).isFalse();
 
-        service.writePatch(patch, snapshot(rack));
+        service.writePatch(patch, snapshot(rack), service.foreignReads());
 
         assertThat(rack.cablesCarry()).isTrue();
     }
@@ -305,7 +305,7 @@ class OwnRackOpensAsSavedTest {
     void changedOnDiskWhileOpen() throws Exception {
         RackService first = new RackService();
         aimedAt(first, home);
-        first.writePatch(patch, new JSONObject(CABLED_AND_RUNNING));
+        first.writePatch(patch, new JSONObject(CABLED_AND_RUNNING), first.foreignReads());
         RackService service = new RackService();
         Rack rack = aimedAt(service, home);
         assertThat(tempoRuns(rack)).as("the fixture: the person's own rack, running").isTrue();
@@ -325,7 +325,7 @@ class OwnRackOpensAsSavedTest {
         assertThat(said).contains(OPENED_OFF);
         assertThat(notices).hasSize(1);
 
-        service.writePatch(patch, snapshot(rack));
+        service.writePatch(patch, snapshot(rack), service.foreignReads());
         assertThat(rack.cablesCarry()).as("saved: theirs again").isTrue();
     }
 
@@ -334,7 +334,7 @@ class OwnRackOpensAsSavedTest {
     void changedBetweenSessions() throws Exception {
         RackService first = new RackService();
         aimedAt(first, home);
-        first.writePatch(patch, new JSONObject(CABLED_AND_RUNNING));
+        first.writePatch(patch, new JSONObject(CABLED_AND_RUNNING), first.foreignReads());
         Files.writeString(patch.toPath(), Files.readString(patch.toPath()).replace("127.0.0.1:9", "127.0.0.1:10"),
                 StandardCharsets.UTF_8);
 
@@ -375,7 +375,7 @@ class OwnRackOpensAsSavedTest {
         assertThat(rack.cablesCarry()).as("read again by the person's own gesture: still a file nobody saved here").isFalse();
         assertThat(said).containsExactly(CABLES_OFF);
 
-        service.writePatch(patch, snapshot(rack));
+        service.writePatch(patch, snapshot(rack), service.foreignReads());
         loadPatch(service, rack, patch);
         assertThat(rack.cablesCarry()).as("the file as saved here").isTrue();
 
@@ -386,7 +386,7 @@ class OwnRackOpensAsSavedTest {
         assertThat(rack.cablesCarry()).as("another file's rack is on screen, in a folder nobody is asked about").isFalse();
         assertThat(said).containsExactly(CABLES_OFF);
 
-        service.writePatch(patch, snapshot(rack));
+        service.writePatch(patch, snapshot(rack), service.foreignReads());
         assertThat(rack.cablesCarry()).as("saved here: the person's").isTrue();
     }
 
@@ -410,7 +410,7 @@ class OwnRackOpensAsSavedTest {
             assertThat(CABLES_OFF).contains("Save Patch");
 
             assertThat(service.saveRefusal(there)).isNull();
-            service.writePatch(there, snapshot(rack));
+            service.writePatch(there, snapshot(rack), service.foreignReads());
             assertThat(rack.cablesCarry()).as("the press they were told about is the only one").isTrue();
 
             // adopted means watched: somebody else's change afterwards reaches the rack
@@ -441,7 +441,7 @@ class OwnRackOpensAsSavedTest {
         loadPatch(service, rack, elsewhere);
 
         assertThat(rack.cablesCarry()).isFalse();
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.writePatch(there, snapshot(rack)))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.writePatch(there, snapshot(rack), service.foreignReads()))
                 .isInstanceOf(RackService.PatchWriteRefusedException.class);
         assertThat(Files.readString(there.toPath())).isEqualTo(CABLED);
         assertThat(Files.readString(elsewhere.toPath())).isEqualTo(CABLED_AND_RUNNING);

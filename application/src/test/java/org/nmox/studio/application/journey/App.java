@@ -183,6 +183,7 @@ final class App implements AutoCloseable {
         env.put("DOCKER_HOST", "tcp://127.0.0.1:9");
         // npm asks its registry for a newer npm after a script; a journey asks nobody anything
         env.put("NO_UPDATE_NOTIFIER", "1");
+        env.put("npm_config_update_notifier", "false"); // npm 11 asked all the same, under the debugger
         return env;
     }
 

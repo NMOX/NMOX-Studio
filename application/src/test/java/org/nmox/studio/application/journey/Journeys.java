@@ -31,6 +31,9 @@ final class Journeys {
     /** {@code installs}: each fetches a real tool from its registry first, so a runner's journeys and not a developer's by default. */
     static final Map<String, Runner.Journey> INSTALLS = new LinkedHashMap<>();
 
+    /** {@code debuggers}: a real Chrome in a real window, and the debuggers a person installs for Python and Go. */
+    static final Map<String, Runner.Journey> DEBUGGERS = new LinkedHashMap<>();
+
     /** Asked for by name alone: they need a machine or an app that not every run has. */
     static final Map<String, Runner.Journey> ALONE = new LinkedHashMap<>();
 
@@ -40,8 +43,12 @@ final class Journeys {
         ALONE.put("mistyped", Journeys::mistyped);
         ALONE.put("network-folder", Journeys::networkFolder);
         ALONE.put("updated", Updated::updated);
+        DEBUGGERS.put("debugged-page", Journeys::debuggedPage);
+        DEBUGGERS.put("debugged-python", stage -> debuggedFile(stage, "app.py"));
+        DEBUGGERS.put("debugged-go", stage -> debuggedFile(stage, "main.go"));
         ALL.put("start", Journeys::start);
         ALL.put("debugged", Journeys::debugged);
+        ALL.put("debugged-child", Journeys::debuggedChild);
         ALL.put("committed", Journeys::committed);
         ALL.put("withdrawn", Journeys::withdrawn);
         ALL.put("kept-in", Journeys::keptIn);
@@ -427,11 +434,7 @@ final class Journeys {
         try (App app = stage.start("--aim", project.toString())) {
             opened(app, journal, project);
             Hands hands = new Hands(app, journal, project);
-            hands.file("app.js");
-            app.ask("caret", "app.js", String.valueOf(Fixtures.BREAKPOINT));
-            journal.await("a breakpoint can be set", 30, () -> enabled(app, DEBUG + "ToggleBreakpointAction"));
-            hands.action("Debug", DEBUG + "ToggleBreakpointAction");
-            journal.await("the margin shows it", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Breakpoint"));
+            breakpoint(app, journal, hands, "app.js");
             int early = 0;
             for (int time = 1; time <= DEBUGGED_TIMES; time++) {
                 Files.deleteIfExists(before);
@@ -461,11 +464,8 @@ final class Journeys {
                     journal.await("run " + time + " waits again", 60, () -> enabled(app, DEBUG + "ContinueAction"));
                 }
                 journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
-                Thread.sleep(500);
+                drawn(app, "waiting");
                 Journal.check(!Files.exists(after), "the program went past the breakpoint");
-                if (time == 1) {
-                    app.picture("waiting");
-                }
                 long program = Long.parseLong(Files.readString(before));
                 if (byKey) {
                     app.ask("key", "app.js", "F5");
@@ -479,6 +479,162 @@ final class Journeys {
             }
             journal.note("early stops: " + early + " of " + DEBUGGED_TIMES);
             Journal.check(App.windows() ? early < DEBUGGED_TIMES : early == 0, "stopped before the first line " + early + " times of " + DEBUGGED_TIMES);
+        }
+    }
+
+    /**
+     * The same in a process that the debugged program started itself: it waits
+     * on its own breakpoint, goes on, and both are finished.
+     */
+    private static void debuggedChild(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.debuggedChild(stage.work());
+        Path before = project.resolve("before.txt");
+        Path after = project.resolve("after.txt");
+        Path ended = project.resolve("ended.txt");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            breakpoint(app, journal, hands, "child.js");
+            startDebugging(app, journal, hands);
+            journal.await("something waits", 90, () -> enabled(app, DEBUG + "ContinueAction"));
+            // on Windows each process may wait once before its first line (ledger 156)
+            for (int early = 1; !Files.exists(before); early++) {
+                Journal.check(App.windows() && early <= 4, "stopped before the first line of the child, " + early + " times");
+                try {
+                    hands.action("Debug", DEBUG + "ContinueAction");
+                } catch (Failed itWentOn) {
+                    journal.note("it went on by itself: " + itWentOn.getMessage());
+                }
+                journal.await("it goes on", 30, () -> Files.exists(before) || !enabled(app, DEBUG + "ContinueAction"));
+                journal.await("the child waits", 60, () -> Files.exists(before) || enabled(app, DEBUG + "ContinueAction"));
+            }
+            journal.await("the margin shows the child's line", 30, () -> marked(app, "child.js", Fixtures.BREAKPOINT, "Program Counter"));
+            drawn(app, "waiting");
+            Journal.check(!Files.exists(after), "the child went past the breakpoint");
+            long child = Long.parseLong(Files.readString(before));
+            Journal.check(ProcessHandle.of(child).isPresent(), "the child does not run");
+            hands.action("Debug", DEBUG + "ContinueAction");
+            journal.await("both are finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42")
+                    && Files.exists(ended) && Files.readString(ended).equals("0") && ProcessHandle.of(child).isEmpty());
+            journal.await("nothing is debugged any more", 60, () -> !enabled(app, DEBUG + "KillAction"));
+        }
+    }
+
+    /**
+     * The same for a file alone, through Debug File: Python's debugger and
+     * Go's are spoken to without the proxy that stands before Node's. Each
+     * needs its language and its debugger on the machine.
+     */
+    private static void debuggedFile(Runner.Stage stage, String file) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.debuggedFiles(stage.work());
+        Path before = project.resolve("before.txt");
+        Path after = project.resolve("after.txt");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            breakpoint(app, journal, hands, file);
+            hands.editor(file, "nmox-debug-file");
+            trusted(app, journal);
+            journal.await("the program waits", 120, () -> Files.exists(before) && enabled(app, DEBUG + "ContinueAction"));
+            journal.await("the margin shows the line it waits on", 30, () -> marked(app, file, Fixtures.BREAKPOINT, "Program Counter"));
+            drawn(app, "waiting");
+            Journal.check(!Files.exists(after), "the program went past the breakpoint");
+            long program = Long.parseLong(Files.readString(before));
+            hands.action("Debug", DEBUG + "ContinueAction");
+            journal.await("the program is finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42") && ProcessHandle.of(program).isEmpty());
+            journal.await("nothing is debugged any more", 60, () -> !enabled(app, DEBUG + "KillAction"));
+        }
+    }
+
+    /** A picture, once what it is to show has had the time to be painted. */
+    private static void drawn(App app, String name) throws Exception {
+        Thread.sleep(500);
+        app.picture(name);
+    }
+
+    /** Opens a file and puts a breakpoint on its line. */
+    private static void breakpoint(App app, Journal journal, Hands hands, String file) throws Exception {
+        hands.file(file);
+        app.ask("caret", file, String.valueOf(Fixtures.BREAKPOINT));
+        journal.await("a breakpoint can be set", 30, () -> enabled(app, DEBUG + "ToggleBreakpointAction"));
+        hands.action("Debug", DEBUG + "ToggleBreakpointAction");
+        journal.await("the margin shows it", 30, () -> marked(app, file, Fixtures.BREAKPOINT, "Breakpoint"));
+    }
+
+    /** Starts the project's own configuration for the first time, and says yes to the folder. */
+    private static void startDebugging(App app, Journal journal, Hands hands) throws Exception {
+        hands.action("Debug", "org.nmox.studio.tools.vscode.StartDebuggingAction");
+        hands.dialog("Start Debugging");
+        hands.button("dialog:Start Debugging", "Debug");
+        trusted(app, journal);
+    }
+
+    /**
+     * The same in a page: the browser opens it, its script waits on the
+     * breakpoint, goes on when it is let go, and Finish Debugger Session takes
+     * the browser with it. The page's own requests say how far it is. It
+     * opens a real window of a real Chrome, so it is a runner's.
+     */
+    private static void debuggedPage(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> fetched = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        Path project = Fixtures.debuggedPage(stage.work(), URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"));
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                String asked = exchange.getRequestURI().getPath();
+                fetched.add(asked);
+                byte[] page = new byte[0];
+                if (asked.startsWith("/said/")) {
+                    said.add(asked.substring("/said/".length()));
+                } else if (asked.equals("/") || asked.equals("/app.js")) {
+                    page = Files.readAllBytes(project.resolve(asked.equals("/") ? "index.html" : "app.js"));
+                    exchange.getResponseHeaders().set("Content-Type", asked.equals("/") ? "text/html" : "text/javascript");
+                }
+                exchange.sendResponseHeaders(200, page.length == 0 ? -1 : page.length);
+                exchange.getResponseBody().write(page);
+            }
+        });
+        server.start();
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            breakpoint(app, journal, hands, "app.js");
+            startDebugging(app, journal, hands);
+            journal.await("the browser fetches the page", 90, () -> fetched.contains("/app.js"));
+            journal.await("the page has begun", 30, () -> said.contains("before"));
+            Journal.check(!said.contains("after-42"), "the page went past the breakpoint: " + said);
+            journal.await("it waits", 60, () -> enabled(app, DEBUG + "ContinueAction"));
+            journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
+            drawn(app, "waiting");
+            Journal.check(said.equals(List.of("before")), "the page went past the breakpoint: " + said);
+            List<ProcessHandle> browser = app.children().stream().filter(p -> p.info().command()
+                    .map(c -> c.toLowerCase(java.util.Locale.ROOT)).filter(c -> c.contains("chrom") || c.contains("msedge")).isPresent()).toList();
+            Journal.check(!browser.isEmpty(), "no browser runs beneath the app");
+            journal.note(browser.size() + " processes of " + browser.get(0).info().command().orElseThrow());
+            Journal.check(profiles(stage.work()) == 1, "the browser has " + profiles(stage.work()) + " profiles of its own");
+            hands.action("Debug", DEBUG + "ContinueAction");
+            journal.await("the page went on", 60, () -> said.equals(List.of("before", "after-42")));
+            hands.action("Debug", DEBUG + "KillAction");
+            journal.await("the browser is gone", 60, () -> browser.stream().noneMatch(ProcessHandle::isAlive));
+            journal.await("nothing is debugged any more", 60, () -> !enabled(app, DEBUG + "KillAction"));
+            journal.await("the browser's profile is gone", 30, () -> profiles(stage.work()) == 0);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /** How many profiles the IDE has made for browsers it debugs. */
+    private static long profiles(Path work) throws IOException {
+        Path kept = work.resolve("cachedir/browser-debug");
+        if (!Files.exists(kept)) {
+            return 0;
+        }
+        try (Stream<Path> all = Files.list(kept)) {
+            return all.count();
         }
     }
 

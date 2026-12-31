@@ -3665,7 +3665,12 @@ Windows lane; the launcher work is its own small sprint.
 ## Added by v1.37.0
 
 ### 25. ~~One debug session per run: child processes run undebugged~~ — CLOSED v2.156.0: every child process and worker is a session of its own
-Status: closed v2.156.0, remainder open
+Status: closed v2.156.0
+
+**2026-12-31, 3.24.18.** What was left, a session answered by the platform
+itself, is the `debugged-child` journey. Its first runs showed that such a
+session could outlive its program: the platform ends one on the word
+`terminated` alone, and the relay closed the link without it.
 
 **Closed 2026-09-15.** The "platform change" this entry waited on already
 existed one module over: the RELEASE310 lsp-client's `DAPDebugger` answers
@@ -4057,7 +4062,15 @@ consumer touches it. Both conf attempts word-split on "Application
 Support"; code sidesteps every launcher parser on all three OSes.
 
 ### 26. Vendored js-debug invisible to the SBOM — CLOSED
-Status: closed v3.13.0, remainder open
+Status: closed v3.24.18
+
+**2026-12-31, 3.24.18.** The rest was done with 1.151.0: its real-adapter
+tests passed under Node 20, 21, 22 and 24 on Linux and Windows, the
+`debugged-page` journey stops in a real Chrome, and our own modules name
+their licence in the root pom, where CycloneDX reads it. The page journey
+failed at once on Windows, which is how it was found that no breakpoint in
+Chrome, Python or Go had been reached there (`PlatformPaths`,
+`BrowserLocator`).
 
 The release workflow appends a hand-written CycloneDX component (purl,
 MIT, the NOTICE's sha256) to the aggregate BOM. Still invisible to

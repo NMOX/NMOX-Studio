@@ -72,7 +72,7 @@ class PatchPulledUnderTheIdeTest {
                     .as("Save Patch must refuse a patch git has not finished merging")
                     .isNotNull().contains("merge conflicts");
             assertThat(rack.getDevices()).as("the rack on screen is kept, not emptied").hasSize(1);
-            assertThatThrownBy(() -> service.writePatch(patch.toFile(), snapshotOf(rack)))
+            assertThatThrownBy(() -> service.writePatch(patch.toFile(), snapshotOf(rack), service.foreignReads()))
                     .isInstanceOf(RackService.PatchWriteRefusedException.class);
             assertThat(Files.readString(patch)).as("both people's racks are still in the file").isEqualTo(merge);
         } finally {
@@ -91,12 +91,43 @@ class PatchPulledUnderTheIdeTest {
         try {
             rack.setProjectDir(proj.toFile());
             service.awaitPatchIdle();
+            JSONObject pressed = snapshotOf(rack);
+            long read = service.foreignReads();
             PatchNeverOverwrittenTest.JSONPatch.write(patch, "lint"); // a teammate's rack, pulled
             String theirs = Files.readString(patch);
-            assertThatThrownBy(() -> service.writePatch(patch.toFile(), snapshotOf(rack)))
+            // whether the watcher's first look comes before this or after it
+            assertThatThrownBy(() -> service.writePatch(patch.toFile(), pressed, read))
                     .isInstanceOf(RackService.PatchWriteRefusedException.class)
                     .hasMessageContaining("changed on disk");
             assertThat(Files.readString(patch)).isEqualTo(theirs);
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("a pull that is read between the press of Save and the write is not written over")
+    void aPullReadUnderThePress(@TempDir Path tmp) throws Exception {
+        Path proj = Files.createDirectory(tmp.resolve("proj"));
+        Path patch = proj.resolve(RackIO.DEFAULT_FILENAME);
+        PatchNeverOverwrittenTest.JSONPatch.write(patch, "reflex");
+        RackService service = new RackService();
+        Rack rack = service.getRack();
+        try {
+            rack.setProjectDir(proj.toFile());
+            service.awaitPatchIdle();
+            JSONObject pressed = snapshotOf(rack);
+            long read = service.foreignReads();
+            PatchNeverOverwrittenTest.JSONPatch.write(patch, "lint");
+            String theirs = Files.readString(patch);
+            service.tickPatchLock(); // the watcher reads it, and the screen shows it
+
+            assertThatThrownBy(() -> service.writePatch(patch.toFile(), pressed, read))
+                    .isInstanceOf(RackService.PatchWriteRefusedException.class)
+                    .hasMessageContaining("read again");
+            assertThat(Files.readString(patch)).isEqualTo(theirs);
+            assertThat(service.saveRefusal(patch.toFile())).as("the next Save is a save").isNull();
+            service.writePatch(patch.toFile(), snapshotOf(rack), service.foreignReads());
         } finally {
             rack.shutdown();
         }
@@ -114,10 +145,10 @@ class PatchPulledUnderTheIdeTest {
             rack.setProjectDir(proj.toFile());
             service.awaitPatchIdle();
             java.awt.EventQueue.invokeAndWait(() -> rack.addDevice(DeviceType.LINT.create()));
-            service.writePatch(patch.toFile(), snapshotOf(rack));
+            service.writePatch(patch.toFile(), snapshotOf(rack), service.foreignReads());
             service.tickPatchLock();
             assertThat(service.saveRefusal(patch.toFile())).isNull();
-            service.writePatch(patch.toFile(), snapshotOf(rack)); // no refusal
+            service.writePatch(patch.toFile(), snapshotOf(rack), service.foreignReads()); // no refusal
             assertThat(rack.getDevices()).extracting(RackDevice::getTypeId).containsExactly("reflex", "lint");
         } finally {
             rack.shutdown();

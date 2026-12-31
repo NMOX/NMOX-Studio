@@ -87,7 +87,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Left over from something closed
 
-8 items.
+6 items.
 
 | Item | Kind | What is left | Closed by |
 |---|---|---|---|
@@ -95,8 +95,6 @@ code again is a decision; one you only remember making is a guess.
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
 | 140 | proof | A stale Node gets an Angular language server four majors behind, and nothing says so. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
-| 26 | proof | The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM. | v3.13.0 |
-| 25 | proof | A debug session for a grandchild process was answered only by a stand-in for the platform. | v2.156.0 |
 | 127 | words | The window system's own docking is not mirrored in Hebrew and Arabic, and a mirrored pane is laid out once from the wrong side when it has no width yet. | v3.5.13 |
 | 106 | words | Other places that show an exception's own message to the person were never counted. | v2.180.0 |
 
@@ -572,7 +570,12 @@ was given on Java 21 and 25, and its inputs are kept in
   that tool's own affair: the limit on where Windows looks
   (`BatchCommand.looksInFolder`) is set where a batch file is started, and
   its children inherit it.
-- **Debugging `npm run dev` can stop once too early.** On Windows the
+- **A breakpoint in a file on a network folder** (`\\server\share`) was
+  measured with no debugger. The platform writes such a name with two slashes
+  in front, and `PlatformPaths` leaves it as it is.
+- **Debugging `npm run dev` can stop once too early.** Rarer since js-debug
+  1.151.0 (3.24.18): 6 of 60 starts with 1.140.1, none of 60 with it, then 1
+  of 10 in the journey, a stop that went on by itself. On Windows the
   script sometimes pauses at its first line ("Paused on debugger
   statement") before it runs on to the breakpoint: 20 of 60 starts, and 4
   of 30 with 3.23.0's own code, so it is not new; none of 30 on a Mac. One
@@ -3118,15 +3121,3 @@ The whole record is item 99 in [tech-debt-closed.md](tech-debt-closed.md).
 Status: closed v2.37.8, remainder open [missing feature] Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file.
 
 The whole record is item 82 in [tech-debt-closed.md](tech-debt-closed.md).
-
-### 26. Vendored js-debug invisible to the SBOM
-Status: closed v3.13.0, remainder open [proof] The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM.
-
-The whole record is item 26 in [tech-debt-closed.md](tech-debt-closed.md).
-A breakpoint in a Node script is reached every night since 3.23.4, by the
-`debugged` journey (`Journeys.java:374`). Debug in Chrome is still unwalked.
-
-### 25. One debug session per run: child processes run undebugged
-Status: closed v2.156.0, remainder open [proof] A debug session for a grandchild process was answered only by a stand-in for the platform.
-
-The whole record is item 25 in [tech-debt-closed.md](tech-debt-closed.md).

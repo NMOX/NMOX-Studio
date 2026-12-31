@@ -59,6 +59,9 @@ class DebugTrustGateTest {
             }
         }
 
+        // what is asked of Python runs because the folder is trusted, so it is refused once that was taken back
+        assertThat(code).contains("ProcessSupport.runTrusted(").doesNotContain("runBounded(").doesNotContain("ProcessSupport.builder(");
+
         // and the spawns themselves live only inside those three starters
         String starters = body(code, "private static void debugPython(") + body(code, "private static void debugGo(")
                 + body(code, "private static void debugNode(");

@@ -131,7 +131,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | H3 | The pictures at the door | L | G1, N1 | done, 3.24.16 |
 | H4 | One feature list on the README | S | H1 | done, 3.24.14 |
 | U1 | The platform after RELEASE310 (C4a) | L | G6, NetBeans 33 | held, 2026-12-31 |
-| U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | todo |
+| U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | done, 3.24.18 |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
 | U4 | JavaFX after U1 | M | U1 | todo |
 | U5 | Small pins | S | | done, 3.24.17 |

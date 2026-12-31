@@ -10,6 +10,7 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -39,15 +40,13 @@ public final class JsDebugServer {
     private static final String READY_MARKER = "Debug server listening at";
 
     /**
-     * The oldest Node major the vendored adapter LOADS under. Measured for
-     * js-debug v1.140.1: under Node 18.20.8 the bundle dies while loading
-     * ({@code SyntaxError: Invalid flags supplied to RegExp constructor
-     * 'v'} — the RegExp {@code v} flag arrived with Node 20), where
-     * v1.117.0 started. Its bundled HTTP client (got 16) declares Node 22;
-     * 22.9.0 is what the real-adapter tests ran on, and 20 and 21 were not
-     * measured — so the refusal covers what is certain and the user guide
-     * names 22. Re-measure on every adapter bump (the NOTICE beside the
-     * adapter says how).
+     * The oldest Node major the vendored adapter runs under. Measured for
+     * js-debug v1.151.0 on 2026-12-31: under Node 18.20.8 the bundle dies
+     * while loading ({@code SyntaxError: Invalid flags supplied to RegExp
+     * constructor 'v'}: that flag arrived with Node 20), and the
+     * real-adapter tests, Node and Chrome, pass under 20.20.2, 21.7.3,
+     * 22.24.0 and 24.24.0 on Linux and Windows. Measure again with every
+     * adapter (the NOTICE beside it says how).
      */
     public static final int MIN_NODE_MAJOR = 20;
     private static final java.time.Duration NODE_VERSION_TIMEOUT = java.time.Duration.ofSeconds(5);
@@ -133,9 +132,45 @@ public final class JsDebugServer {
     private final int port;
     private volatile boolean stopped;
 
-    private JsDebugServer(Process process, int port) {
+    /** The first error the adapter printed. */
+    private final CompletableFuture<String> error;
+
+    private JsDebugServer(Process process, int port, CompletableFuture<String> error) {
         this.process = process;
         this.port = port;
+        this.error = error;
+    }
+
+    /**
+     * What the adapter printed as an error, or empty. Asked when it has hung
+     * up, and its printed line may be read a moment after that, so this waits
+     * for it: at most a second, so never on the event thread.
+     */
+    public String lastError() {
+        try {
+            return error.get(1, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return "";
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ex) {
+            return "";
+        }
+    }
+
+    /**
+     * The words of an error the adapter prints, or null for any other line.
+     * It prints {@code q [Error]: Unable to launch browser: "…"} or
+     * {@code TypeError: …}, and then the stack, whose lines are indented.
+     */
+    static String printedError(String line) {
+        for (String mark : List.of("Error]: ", "Error: ")) {
+            int at = line.indexOf(mark);
+            // in front of it stands the error's class, and no sentence
+            if (at >= 0 && !line.startsWith(" ") && line.substring(0, at).chars().filter(c -> c == ' ').count() <= 1) {
+                return line.substring(at + mark.length());
+            }
+        }
+        return null;
     }
 
     /**
@@ -174,6 +209,7 @@ public final class JsDebugServer {
         // failure it already knows about.
         AtomicBoolean sawReady = new AtomicBoolean();
         CountDownLatch settled = new CountDownLatch(1);
+        CompletableFuture<String> error = new CompletableFuture<>();
         Thread pump = Threads.daemon(() -> {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(
                     p.getInputStream(), StandardCharsets.UTF_8))) {
@@ -185,12 +221,18 @@ public final class JsDebugServer {
                     }
                     // the adapter's output is untrusted text: strip control
                     // characters so it cannot forge extra log records
-                    LOG.log(Level.FINE, "js-debug: {0}", sanitize(line));
+                    String said = sanitize(line);
+                    LOG.log(Level.FINE, "js-debug: {0}", said);
+                    String printed = printedError(said);
+                    if (printed != null) {
+                        error.complete(printed);
+                    }
                 }
             } catch (IOException ex) {
                 LOG.log(Level.FINE, "js-debug output pump ended", ex);
             } finally {
                 settled.countDown(); // EOF: the adapter is gone, stop waiting
+                error.complete("");
             }
         }, "nmox-jsdebug-pump");
         pump.start();
@@ -214,7 +256,7 @@ public final class JsDebugServer {
             throw new IOException("js-debug exited immediately (" + detail
                     + ") — is Node.js installed and the adapter intact?");
         }
-        JsDebugServer server = new JsDebugServer(p, port);
+        JsDebugServer server = new JsDebugServer(p, port, error);
         LIVE.add(server);
         return server;
     }

@@ -839,6 +839,8 @@ public class RackService {
      * Patch replaced both people's racks with the one on screen.
      */
     private org.nmox.studio.core.util.FilePulse patchPulse;
+    /** How often a file somebody else changed has replaced the rack on screen. */
+    private final java.util.concurrent.atomic.AtomicLong foreignReads = new java.util.concurrent.atomic.AtomicLong();
     /** The patch {@link #patchPulse} watches and {@link #patchStamp} describes. */
     private volatile File watchedPatch;
     /** The bytes this session last read from or wrote to {@link #watchedPatch}. */
@@ -993,6 +995,7 @@ public class RackService {
             statusThatLingers(Bundle.RackService_patchNowUnreadable(patch.getName()));
             return;
         }
+        foreignReads.incrementAndGet(); // before the stamp: see writePatch
         adoptLoaded(patch, cables, outcome.stamp());
         vouchFor(patch); // changed on disk by something else: the same question again
         statusThatLingers(cables.quiet() ? Bundle.RackService_patchReloaded(patch.getName())
@@ -1324,14 +1327,25 @@ public class RackService {
         }
     }
 
+    /** Taken with the snapshot a save writes, on the event thread; {@link #writePatch} wants it. */
+    public long foreignReads() {
+        return foreignReads.get();
+    }
+
     /**
      * Writes the project's patch — on a lane, never the EDT — only over the
      * bytes this session last read or wrote (3.4). The lock is asked, then the
      * disk: a pull, a checkout or a teammate's tool that changed the file
      * since it was read refuses the write and locks Save, and a conflict git
      * left behind refuses it by name. Nothing is written in either case.
+     *
+     * @param read {@link #foreignReads()} from when {@code snapshot} was
+     *        taken. A pull may be read between the press of Save and this:
+     *        its bytes then count as this session's own, and the snapshot is
+     *        the rack from before it. It had nothing unsaved in it, or the
+     *        pull would not have been taken, so nothing is written
      */
-    public void writePatch(File target, org.json.JSONObject snapshot) throws java.io.IOException {
+    public void writePatch(File target, org.json.JSONObject snapshot, long read) throws java.io.IOException {
         synchronized (patchIo) {
             String locked = saveRefusal(target);
             if (locked != null) {
@@ -1355,6 +1369,9 @@ public class RackService {
                     }
                     case OURS -> {
                         // the bytes on disk are the ones this session read or wrote
+                        if (read != foreignReads.get()) {
+                            throw new PatchWriteRefusedException(Bundle.RackService_patchReloaded(target.getName()));
+                        }
                     }
                 }
             }

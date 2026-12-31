@@ -54,6 +54,30 @@ class RealJsDebugIntegrationTest {
     }
 
     @Test
+    @DisplayName("a browser that ends at once is said, in the adapter's own words")
+    void aBrowserThatEndsAtOnce(@TempDir Path dir) throws Exception {
+        assumeTrue(nodePresent(), "node not installed");
+        // java knows none of a browser's switches and ends, on every system
+        Path browser = Path.of(ProcessHandle.current().info().command().orElseThrow());
+        java.util.concurrent.CompletableFuture<String> why = new java.util.concurrent.CompletableFuture<>();
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
+        proxy = DapProxy.start(server.port(), () -> { });
+        proxy.onRefused(answered -> why.complete(answered + server.lastError()));
+        Client nb = new Client(proxy.clientInput(), proxy.clientOutput());
+        nb.request("initialize", new JSONObject().put("clientID", "test").put("adapterID", "test")
+                .put("pathFormat", "path").put("linesStartAt1", true).put("columnsStartAt1", true));
+        nb.awaitResponse("initialize");
+        nb.request("launch", new JSONObject().put("type", "pwa-chrome").put("request", "launch").put("name", "none")
+                .put("url", "http://127.0.0.1:1/").put("webRoot", dir.toString())
+                .put("runtimeExecutable", browser.toString()).put("userDataDir", dir.resolve("profile").toString())
+                .put("timeout", 1_000));
+        nb.awaitEvent("initialized");
+        nb.request("configurationDone", new JSONObject());
+
+        assertThat(why.get(30, java.util.concurrent.TimeUnit.SECONDS)).contains("Unable to launch browser");
+    }
+
+    @Test
     @DisplayName("a quick program's output, args and env reach the client through the real adapter (3.1.0)")
     void argsAndEnvReachTheProgram(@TempDir Path dir) throws Exception {
         assumeTrue(nodePresent(), "node not installed");

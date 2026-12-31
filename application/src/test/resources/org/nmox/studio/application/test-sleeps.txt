@@ -16,7 +16,7 @@ core 17 +4 the trust rule's tests came here with it, and rack's number fell by a
 
 dbstudio 35
 
-editor 17
+editor 17 +2 a full link that stands still and a fake adapter's next connection say nothing to wait for
 
 infra 2 +1 between two looks at a real server, in a test that only the live lane runs
 

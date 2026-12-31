@@ -1,7 +1,7 @@
 #!/bin/sh
 # journey.sh: use the ASSEMBLED app and check, from outside it, what came of it.
 #
-#   scripts/journey.sh <name|all|installs|templates> <output-dir>
+#   scripts/journey.sh <name|all|installs|debuggers|templates> <output-dir>
 #
 # "all" needs no network. "installs" fetches real tools from their registries
 # into throwaway projects first, so it is for a runner. So is "templates": the
@@ -41,8 +41,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-NAME="${1:?usage: journey.sh <name|all|installs|templates> <output-dir>}"
-OUT="${2:?usage: journey.sh <name|all|installs|templates> <output-dir>}"
+NAME="${1:?usage: journey.sh <name|all|installs|debuggers|templates> <output-dir>}"
+OUT="${2:?usage: journey.sh <name|all|installs|debuggers|templates> <output-dir>}"
 APP_DIR="${NMOX_JOURNEY_APP:-application/target/nmoxstudio}"
 [ -d "$APP_DIR/bin" ] || { echo "journey: no app at $APP_DIR; build it first (mvn clean package -DskipTests)"; exit 2; }
 [ -n "${JAVA_HOME:-}" ] || { echo "journey: JAVA_HOME must name a JDK"; exit 2; }

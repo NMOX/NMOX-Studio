@@ -10,6 +10,14 @@
 
     <name>NMOX-Studio-parent</name>
 
+    <!-- read by CycloneDX for the published list of parts; what an update shows is licenseFile, further down -->
+    <licenses>
+        <license>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+
     <repositories>
         <repository>
             <id>netbeans</id>

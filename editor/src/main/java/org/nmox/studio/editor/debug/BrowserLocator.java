@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.nmox.studio.core.process.ToolLocator;
 import org.openide.util.BaseUtilities;
@@ -38,7 +39,12 @@ public final class BrowserLocator {
      * label promises. Parameters instead of direct env/OS reads so tests
      * can probe every OS's list from any machine.
      */
-    static List<File> candidates(Map<String, String> env, boolean mac, boolean windows) {
+    static List<File> candidates(Map<String, String> environment, boolean mac, boolean windows) {
+        // Windows calls them ProgramFiles and ProgramFiles(x86), and the map of
+        // the whole environment knows a name by that spelling only. Asked for
+        // PROGRAMFILES it had none, so no browser was found (3.24.18)
+        Map<String, String> env = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        env.putAll(environment);
         List<File> found = new ArrayList<>();
         if (mac) {
             // a data list of probe paths, the ToolLocator shape — these ARE

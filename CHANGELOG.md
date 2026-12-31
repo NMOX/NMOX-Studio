@@ -4,6 +4,50 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.18] - 2026-12-31
+
+**On Windows, breakpoints work in Python, Go and Chrome.** They were never
+reached. NMOX Studio told the debugger a file's name with a slash in front of
+the drive, `/C:/work/app.py`, and Python's and Go's debuggers answered that
+there is no such file. Breakpoints in Node programs were not affected.
+
+### Fixed
+
+- **Debug in Chrome finds Chrome and Edge on Windows** in the folder where
+  they are normally installed. It said that no browser was there, unless
+  Chrome was installed for one user only or NMOX Studio was started from
+  Git Bash.
+- **A missing Python or Go debugger is named, with the command that installs
+  it.** Without debugpy, Debug File on a Python file said nothing at all, and
+  could keep every later one waiting. Whatever else stops your Python is said
+  in its own words.
+- **Debug in Chrome waits a minute for the browser, and says so when it does
+  not come.** The limit was ten seconds, and Chrome's first start on a
+  computer can take longer. The session then vanished without a word.
+- **The browser that Debug in Chrome opened leaves nothing behind on
+  Windows.** Its temporary profile stayed in NMOX Studio's cache.
+- **A debug session closes when the program has ended.** The session of a
+  child process could stay in the Debugging window for good, and the
+  debugger's buttons with it. What the child printed last is no longer lost.
+- **Save Patch never writes over a rack that was just pulled.** A pull that
+  was read in the moment between the press and the write counted as your own
+  file, and the rack from before it was written back. It is refused now, and
+  the pulled rack stays on screen.
+
+### Changed
+
+- **The bundled JavaScript debugger is js-debug 1.151.0**, from 1.140.1. It
+  runs under Node 20 and newer. On Windows, debugging `npm run dev` stops less
+  often before the first line: once in 70 starts, from six in 60.
+
+### For contributors
+
+- Four journeys debug the assembled app: a page in a real Chrome, a Python
+  file, a Go file, and a process that the debugged program starts. The first
+  three run on Windows and Linux every night.
+- Our own modules name their licence in the published software bill of
+  materials.
+
 ## [3.24.17] - 2026-12-31
 
 **KVASIR is told why a test failed.** Most test tools print a failure as
@@ -28895,6 +28939,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.18]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.17...v3.24.18
 [3.24.17]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.16...v3.24.17
 [3.24.16]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.15...v3.24.16
 [3.24.15]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.14...v3.24.15

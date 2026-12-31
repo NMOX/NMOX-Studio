@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import org.openide.util.BaseUtilities;
 
@@ -104,7 +105,10 @@ public final class ToolLocator {
     }
 
     /** The folders python.org's installer makes: for this person by default, or for everybody. */
-    private static List<File> pythonHomes(Map<String, String> env) {
+    private static List<File> pythonHomes(Map<String, String> environment) {
+        // a shell may spell Windows' variables its own way (Git Bash: PROGRAMFILES)
+        Map<String, String> env = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        env.putAll(environment);
         List<File> homes = new ArrayList<>();
         for (File parent : new File[]{env.get("LOCALAPPDATA") == null ? null : new File(env.get("LOCALAPPDATA"), "Programs/Python"),
             env.get("ProgramFiles") == null ? null : new File(env.get("ProgramFiles"))}) {

@@ -262,12 +262,13 @@ class JourneyGateTest {
         assertThat(workflow).contains("workflow_dispatch:", "schedule:", "branches: ['journey/**']")
                 .contains("os: [windows-latest, ubuntu-latest, macos-latest]")
                 .contains("run: mvn -B clean package -DskipTests")
-                .contains("Windows) sets=\"all installs network\" ;;", "Linux)   sets=\"all installs\" ;;")
+                .contains("Windows) sets=\"all installs network debuggers\" ;;", "Linux)   sets=\"all installs debuggers\" ;;")
                 .contains("grep -Eq '^Journeys run: [1-9][0-9]*, Failures: 0$' \"journey-out/$set/verdict.txt\"")
                 .doesNotContain("|| true").doesNotContain("retry");
         assertThat(lines(workflow, "continue-on-error")).containsExactly("continue-on-error: ${{ matrix.os == 'macos-latest' }}");
         assertThat(lines(workflow, "scripts/journey.sh all")).hasSize(3);
         assertThat(lines(workflow, "scripts/journey.sh installs")).as("Windows and Linux").hasSize(2);
+        assertThat(lines(workflow, "scripts/journey.sh debuggers")).as("Windows and Linux").hasSize(2);
     }
 
     /** A starter nobody makes with the wizard is one whose first build nobody has seen. */
@@ -301,7 +302,7 @@ class JourneyGateTest {
     @Test
     @DisplayName("every journey is in one set, and each made by name alone is named by a workflow")
     void everyJourneyIsMade() throws IOException {
-        List<String> names = Stream.of(Journeys.ALL, Journeys.INSTALLS, Journeys.ALONE, Templates.ALL).flatMap(m -> m.keySet().stream()).toList();
+        List<String> names = Stream.of(Journeys.ALL, Journeys.INSTALLS, Journeys.DEBUGGERS, Journeys.ALONE, Templates.ALL).flatMap(m -> m.keySet().stream()).toList();
         assertThat(names).doesNotHaveDuplicates().contains("start", "debugged", "committed", "formatted", "tested-php", "mistyped");
         String nightly = Files.readString(REPO.resolve(".github/workflows/journey.yml"));
         String installed = Files.readString(REPO.resolve(".github/workflows/installed-boot.yml"));

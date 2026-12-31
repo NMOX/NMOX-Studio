@@ -152,6 +152,65 @@ final class Fixtures {
         return dir;
     }
 
+    /** The same program in Python and in Go, each debugged as the one file it is. */
+    static Path debuggedFiles(Path parent) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-debugged-files"));
+        Files.writeString(dir.resolve("go.mod"), "module journey\n\ngo 1.21\n");
+        Files.writeString(dir.resolve("app.py"), """
+                import os
+                open('before.txt', 'w').write(str(os.getpid()))
+                answer = 6 * 7
+                open('after.txt', 'w').write(str(answer))
+                """);
+        Files.writeString(dir.resolve("main.go"), """
+                package main
+                import ("os"; "strconv")
+                func main() { answer := 6 * 7; os.WriteFile("before.txt", []byte(strconv.Itoa(os.Getpid())), 0o644)
+                os.WriteFile("after.txt", []byte(strconv.Itoa(answer)), 0o644)
+                }
+                """);
+        return dir;
+    }
+
+    /**
+     * The same, one process further down: the program behind the npm script
+     * starts another one, and the breakpoint's line is in that. The first
+     * writes down what the second ended with.
+     */
+    static Path debuggedChild(Path parent) throws IOException {
+        Path dir = debugged(parent);
+        Files.move(dir.resolve("app.js"), dir.resolve("child.js"));
+        Files.writeString(dir.resolve("app.js"), """
+                const fs = require('fs');
+                require('child_process').fork('./child.js').on('exit', code => fs.writeFileSync('ended.txt', String(code)));
+                """);
+        return dir;
+    }
+
+    /**
+     * A page whose script tells its server, before the breakpoint's line and
+     * on it, that it got there, and the {@code .vscode/launch.json} that
+     * debugs it in a browser.
+     */
+    static Path debuggedPage(Path parent, java.net.URI address) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-debugged-page"));
+        Files.writeString(dir.resolve("package.json"), "{ \"name\": \"journey-debugged-page\", \"version\": \"1.0.0\", \"private\": true }\n");
+        Files.writeString(dir.resolve("index.html"), "<!doctype html><title>journey</title><script src=\"app.js\"></script>\n");
+        Files.writeString(dir.resolve("app.js"), """
+                const say = word => { const r = new XMLHttpRequest(); r.open('GET', '/said/' + word, false); r.send(); };
+                say('before');
+                const answer = 6 * 7;
+                say('after-' + answer);
+                """);
+        Files.createDirectories(dir.resolve(".vscode"));
+        Files.writeString(dir.resolve(".vscode/launch.json"), """
+                { "version": "0.2.0", "configurations": [
+                  { "name": "page", "type": "chrome", "request": "launch",
+                    "url": "%s", "webRoot": "${workspaceFolder}" } ] }
+                """.formatted(address));
+        return dir;
+    }
+
     /** A repository with one commit, a file to change, and a hook of its own that says it ran. */
     static Path committed(Path parent) throws IOException, InterruptedException {
         Path dir = Files.createDirectories(parent.resolve("journey-committed"));

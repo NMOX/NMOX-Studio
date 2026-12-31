@@ -314,6 +314,211 @@ class DapProxyTest {
         assertThat(session.awaitEof(5_000)).as("the platform's child session reads EOF").isTrue();
     }
 
+    @Test
+    @DisplayName("on Windows the adapter is told a file's own name, from the first link on")
+    void aFilesOwnNameOnWindows() throws Exception {
+        proxy.windowsForTest();
+        JSONObject breakpoints = new JSONObject().put("source", new JSONObject().put("path", "/C:/work/app.js"))
+                .put("breakpoints", new JSONArray().put(new JSONObject().put("line", 4)));
+        client.request("setBreakpoints", breakpoints);
+        JSONObject first = adapter.parentReceived();
+        assertThat(first.getJSONObject("arguments").getJSONObject("source").getString("path")).isEqualTo("C:\\work\\app.js");
+    }
+
+    /** A child session as the platform opens it: dialed, greeted, and its target running. */
+    private DapClient childSession() throws Exception {
+        spliceChild();
+        adapter.requestParent("startDebugging", new JSONObject()
+                .put("request", "launch")
+                .put("configuration", new JSONObject().put("type", "pwa-node")
+                        .put("name", "child").put("__pendingTargetId", "t2")));
+        adapter.parentReceived();
+        DapClient session = new DapClient(offeredPort(client.awaitRequest("attachedChildSession")));
+        session.request("initialize", new JSONObject());
+        adapter.respond(3, adapter.received(3), new JSONObject());
+        session.awaitResponse("initialize");
+        return session;
+    }
+
+    @Test
+    @DisplayName("the run ends before the child's own end was passed on: its session is told, for the platform ends one on that word alone")
+    void theRunsEndIsTheChildsToo() throws Exception {
+        // the Linux runner, one time in four (2026-12-31): the launcher's end was
+        // read first, the relay closed both its sockets, and the platform's
+        // session for the child stood there for good, its actions still lit
+        DapClient session = childSession();
+        adapter.event(1, "terminated", new JSONObject());
+
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        assertThat(session.awaitEof(5_000)).as("then a clean end of the stream").isTrue();
+    }
+
+    @Test
+    @DisplayName("on Windows a child's session names a file its own way too")
+    void aChildsFileOnWindows() throws Exception {
+        proxy.windowsForTest();
+        DapClient session = childSession();
+        session.request("setBreakpoints", new JSONObject().put("source", new JSONObject().put("path", "/C:/work/child.js"))
+                .put("breakpoints", new JSONArray().put(new JSONObject().put("line", 4))));
+
+        assertThat(adapter.received(3).getJSONObject("arguments").getJSONObject("source").getString("path")).isEqualTo("C:\\work\\child.js");
+    }
+
+    @Test
+    @DisplayName("a child's end is said once, whoever says it")
+    void aChildsEndIsSaidOnce() throws Exception {
+        DapClient session = childSession();
+        adapter.event(3, "terminated", new JSONObject());
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        adapter.event(1, "terminated", new JSONObject());
+
+        assertThat(session.awaitEof(5_000)).isTrue();
+        assertThat(session.eventCount("terminated")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("the run ends while a child's session is being greeted: the greeting is answered, then the end is said, and a late request is answered too")
+    void anEndAnswersWhatIsOpen() throws Exception {
+        // the platform greets a session on the thread that reads the main one: left
+        // unanswered, the main session never read its own end (the 3.24.18 review)
+        spliceChild();
+        adapter.requestParent("startDebugging", new JSONObject().put("request", "launch")
+                .put("configuration", new JSONObject().put("type", "pwa-node").put("name", "child").put("__pendingTargetId", "t2")));
+        adapter.parentReceived();
+        DapClient session = new DapClient(offeredPort(client.awaitRequest("attachedChildSession")));
+        session.request("initialize", new JSONObject());
+        assertThat(adapter.received(3).getString("command")).isEqualTo("initialize");
+        adapter.event(1, "terminated", new JSONObject());
+
+        assertThat(session.awaitResponse("initialize").getBoolean("success")).isFalse();
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        session.request("threads", new JSONObject());
+        assertThat(session.awaitResponse("threads").getBoolean("success")).isFalse();
+        assertThat(session.awaitEof(5_000)).isTrue();
+    }
+
+    @Test
+    @DisplayName("what a child printed before the run's end is read to the last line")
+    void aChildsLastWords() throws Exception {
+        DapClient session = childSession();
+        for (int i = 0; i < 3_000; i++) {
+            adapter.event(3, "output", new JSONObject().put("output", "line " + i));
+        }
+        adapter.event(1, "terminated", new JSONObject());
+
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        assertThat(session.eventCount("output")).isEqualTo(3_000);
+    }
+
+    @Test
+    @DisplayName("a child's session that does not read keeps neither the adapter alive nor the main session waiting")
+    void aDeafChildHoldsNobody() throws Exception {
+        spliceChild();
+        adapter.requestParent("startDebugging", new JSONObject().put("request", "launch")
+                .put("configuration", new JSONObject().put("type", "pwa-node").put("name", "child").put("__pendingTargetId", "t2")));
+        adapter.parentReceived();
+        try (Socket deaf = new Socket(InetAddress.getLoopbackAddress(), offeredPort(client.awaitRequest("attachedChildSession")))) {
+            AtomicInteger sent = new AtomicInteger();
+            Thread flood = new Thread(() -> {
+                try {
+                    for (int i = 0; i < 400; i++) {
+                        adapter.event(3, "output", new JSONObject().put("output", "x".repeat(100_000)));
+                        sent.incrementAndGet();
+                    }
+                } catch (IOException theLinkWasClosed) {
+                    sent.set(-1);
+                }
+            }, "floods a child's link");
+            flood.setDaemon(true);
+            awaitConnections(3);
+            flood.start();
+            // until every buffer between here and the deaf session is full
+            for (int before = -1; sent.get() == 0 || sent.get() != before;) {
+                before = sent.get();
+                java.util.concurrent.locks.LockSupport.parkNanos(300_000_000);
+            }
+            assertThat(sent.get()).as("the link stands still, and is open").isBetween(1, 399);
+            adapter.event(1, "terminated", new JSONObject());
+
+            assertThat(client.awaitEvent("terminated")).isNotNull();
+            assertThat(closedCallback.await(5, TimeUnit.SECONDS)).as("the adapter is stopped").isTrue();
+        }
+    }
+
+    private void awaitConnections(int count) {
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (adapter.connectionCount() < count && System.nanoTime() < until) {
+            java.util.concurrent.locks.LockSupport.parkNanos(2_000_000);
+        }
+        assertThat(adapter.connectionCount()).isGreaterThanOrEqualTo(count);
+    }
+
+    @Test
+    @DisplayName("why the adapter did not start the program is handed on, in its own words")
+    void aRefusedLaunchIsHeard() throws Exception {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        proxy.onRefused(heard::add);
+        client.request("launch", new JSONObject().put("type", "pwa-chrome"));
+        JSONObject asked = adapter.parentReceived();
+        adapter.refuseParent(asked, "Unable to launch browser: \"timed out\"");
+
+        assertThat(client.awaitResponse("launch").getBoolean("success")).isFalse();
+        assertThat(heard).containsExactly("Unable to launch browser: \"timed out\"");
+    }
+
+    @Test
+    @DisplayName("an adapter that hangs up on a launch has refused it; an answered or a stopped one has not")
+    void aHangUpIsARefusal() throws Exception {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        proxy.onRefused(heard::add);
+        client.request("launch", new JSONObject().put("type", "pwa-chrome"));
+        adapter.parentReceived();
+        adapter.drop(1);
+
+        assertThat(client.awaitEvent("terminated")).isNotNull();
+        assertThat(heard).containsExactly("");
+    }
+
+    @Test
+    @DisplayName("a stop before the launch is answered is no refusal")
+    void aStopIsNoRefusal() throws Exception {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        proxy.onRefused(heard::add);
+        client.request("launch", new JSONObject().put("type", "pwa-chrome"));
+        adapter.parentReceived();
+        client.request("disconnect", new JSONObject());
+        adapter.parentReceived();
+        adapter.drop(1);
+
+        assertThat(client.awaitEvent("terminated")).isNotNull();
+        assertThat(heard).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a link that drops after the launch was answered is no refusal")
+    void anAnsweredLaunchIsNoRefusal() throws Exception {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        proxy.onRefused(heard::add);
+        client.request("launch", new JSONObject().put("type", "pwa-chrome"));
+        adapter.respondParent(adapter.parentReceived(), new JSONObject());
+        assertThat(client.awaitResponse("launch").getBoolean("success")).isTrue();
+        adapter.drop(1);
+
+        assertThat(client.awaitEvent("terminated")).isNotNull();
+        assertThat(heard).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the adapter drops a child's link without a word: its session is told")
+    void aDroppedChildLinkIsAnEnd() throws Exception {
+        DapClient session = childSession();
+        adapter.drop(3);
+
+        assertThat(session.awaitEvent("terminated")).isNotNull();
+        assertThat(session.awaitEof(5_000)).isTrue();
+        assertThat(client.eventCount("terminated")).as("the run itself goes on").isZero();
+    }
+
     private static int offeredPort(JSONObject offer) {
         return Integer.parseInt(offer.getJSONObject("arguments").getJSONObject("config")
                 .getString("__jsDebugChildServer"));
@@ -759,6 +964,12 @@ class DapProxyTest {
             respond(1, request, body);
         }
 
+        /** As js-debug says no: the sentence is in the error's {@code format}. */
+        void refuseParent(JSONObject request, String why) throws IOException {
+            sendTo(0, response(request, new JSONObject().put("error", new JSONObject().put("id", 9240).put("format", why)))
+                    .put("success", false).put("message", why));
+        }
+
         void respondChild(JSONObject request, JSONObject body) throws IOException {
             respond(2, request, body);
         }
@@ -810,6 +1021,11 @@ class DapProxyTest {
             synchronized (s) {
                 DapFrames.write(s.getOutputStream(), frame.toString());
             }
+        }
+
+        /** This one link only, as an adapter does whose target is gone. */
+        void drop(int connection) throws IOException {
+            connections.get(connection - 1).close();
         }
 
         void close() {
