@@ -702,9 +702,11 @@ final class Journeys {
             hands.action("Window", "org.netbeans.modules.options.OptionsWindowAction");
             hands.dialog("Options");
             journal.await("the Options window shows its categories", 60, () -> shown(app, options).contains("NMOX Studio"));
-            Thread.sleep(1500);
-            app.ask("act", options, "label", "NMOX Studio");
-            journal.await("there is a choice of languages", 60, () -> shown(app, options).contains("Language:"));
+            // pressed while the window is still filling, the category does not answer: press it until its page is there
+            journal.await("there is a choice of languages", 60, () -> {
+                app.ask("act", options, "label", "NMOX Studio");
+                return shown(app, options).contains("Language:");
+            });
             app.ask("choose", options, "Language:", "Fran\u00e7ais");
             app.picture("chosen");
             Journal.check(!Files.exists(conf), "it was written before OK was pressed");
