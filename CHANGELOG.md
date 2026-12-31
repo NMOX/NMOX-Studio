@@ -4,6 +4,38 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.15] - 2026-12-31
+
+**Taking your trust in a folder back counts at once.** The rule that decides
+whether a tool may start in a folder moved into the product's base module,
+where every window asks the same one. You are asked what you were asked
+before, and every folder you trusted stays trusted.
+
+### Security
+
+- **Taking trust back counts at once everywhere.** For up to three seconds
+  some buttons went by the old answer.
+- **A folder whose stored name is spelled another way, with a slash at its
+  end for one, can have its trust taken back too.** It was listed as taken
+  back and stayed trusted. Only a store edited by hand could hold such a name.
+
+### Fixed
+
+- **VERITAS counts and names failed tests on Node 23 and later.** Node changed
+  what `node --test` prints, and the device showed `P:0 F:0` beside a failed
+  run, with an empty list behind FAILURES and nothing for *Re-run failed*.
+- **Closing Block Studio writes the edit you just made.** An edit is saved
+  0.8 seconds after it is made. Closing the tab in that time left the save
+  waiting, and quitting then lost it.
+
+### For contributors
+
+- `core.trust.TrustRule` is the rule, and its store can be reached by nothing
+  else. `WorkspaceTrust` in the rack keeps the question and its words. Four
+  gates that looked for the old names see the new ones, and the list of who
+  may store a yes goes by a class's full name.
+- A red build of the Soak workflow prints what the failed test said.
+
 ## [3.24.14] - 2026-12-31
 
 **A commit asks before it runs a repository's own programs.** A git hook is
@@ -28734,6 +28766,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.15]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.14...v3.24.15
 [3.24.14]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.13...v3.24.14
 [3.24.13]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.12...v3.24.13
 [3.24.12]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.11...v3.24.12

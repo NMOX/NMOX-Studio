@@ -122,7 +122,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | G5 | Block Studio | M | G2 | done, 3.24.13 |
 | G6 | The rack window, the NPM explorer, and what is left in Infra | M | G2 | done, 3.24.13 |
 | T1 | A commit that would run hooks asks first (ledger 166), one day | S | | done, 3.24.14 |
-| T2 | The trust rule moves to `core` (D5, part two) | M | | todo |
+| T2 | The trust rule moves to `core` (D5, part two) | M | | done, 3.24.15 |
 | T3 | DB Studio says what a connection does about TLS | S | | done, 3.24.14 |
 | P2 | The release's two waits, and a red that reads as green | M | | done, 3.24.14 |
 | P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | todo |
@@ -506,6 +506,13 @@ project, the rack with cables and a run under way, the editor on real
 code. Run the forge in every language that shows it and read every
 picture. No picture shows a home path, a network address or a name.
 
+**Found when the KVASIR picture was read (2026-12-31).** The raw marks and
+the empty fix were a defect, mended in 3.15.0; the picture is older. The
+count was two things. The forge writes its failed run past the test device,
+so that device has nothing to count. And in the product it counted nothing
+either where Node is 23 or later, which prints another form: mended in
+3.24.15. The pictures are still to do.
+
 **Traps.** The forge gets the filtered Docker view, always. The staged
 scene feeds the guide in fifteen languages. A dialog that is disposed
 reads as accepted.
@@ -611,6 +618,11 @@ for the question, the aim and the runners as well. What went is the lookup
 that could answer null, and with it the one place that read a null as a yes
 (Contract Studio's `forge`). What the design had wrong is written beside it
 in the last plan.
+
+**Found by its review.** The rule had not changed, over 42 stores and 71
+folders compared answer by answer. The gates around it had: four of them
+looked for the names it used to have, and five classes that broke their
+laws passed.
 
 ### T3. DB Studio says what a connection does about TLS
 
