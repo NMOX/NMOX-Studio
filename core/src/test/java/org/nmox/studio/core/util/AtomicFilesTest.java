@@ -116,4 +116,63 @@ class AtomicFilesTest {
         AtomicFiles.writeString(target, "x");
         assertThat(mine).exists();
     }
+
+    private static void link(Path from, Path to) throws java.io.IOException {
+        try {
+            Files.createSymbolicLink(from, to);
+        } catch (java.io.IOException | UnsupportedOperationException notHere) {
+            org.junit.jupiter.api.Assumptions.abort("this system lets nobody make a link here: " + notHere);
+        }
+    }
+
+    @Test
+    @DisplayName("a project file that is a link to its namesake stays a link, and the file it leads to is written (3.24.12, ledger 164)")
+    void aLinkStaysALink(@TempDir Path dir) throws Exception {
+        Path shared = Files.createDirectories(dir.resolve("shared/more"));
+        Path real = Files.writeString(shared.resolve(".nmoxapi.json"), "old");
+        Path between = dir.resolve("between");
+        Files.createDirectory(between);
+        link(between.resolve(".nmoxapi.json"), real);
+        Path project = Files.createDirectory(dir.resolve("project"));
+        Path file = project.resolve(".nmoxapi.json");
+        link(file, Path.of("../between/.nmoxapi.json"));
+
+        AtomicFiles.writeString(file, "new");
+
+        assertThat(file).isSymbolicLink();
+        assertThat(between.resolve(".nmoxapi.json")).as("a link to a link").isSymbolicLink();
+        assertThat(Files.readString(real)).isEqualTo("new");
+        for (Path each : List.of(shared, between, project)) {
+            try (Stream<Path> left = Files.list(each)) {
+                assertThat(left.map(p -> p.getFileName().toString())).as("no temp left in " + each).containsExactly(".nmoxapi.json");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a link that a stranger's clone aims at another file never writes there: the link is replaced")
+    void aLinkElsewhereIsReplaced(@TempDir Path dir) throws Exception {
+        Path profile = Files.writeString(dir.resolve(".zshrc"), "the person's own");
+        Path project = Files.createDirectory(dir.resolve("clone"));
+        Path file = project.resolve(".nmoxapi.json");
+        link(file, profile);
+
+        AtomicFiles.writeString(file, "new");
+
+        assertThat(Files.readString(profile)).isEqualTo("the person's own");
+        assertThat(Files.isSymbolicLink(file)).isFalse();
+        assertThat(Files.readString(file)).isEqualTo("new");
+    }
+
+    @Test
+    @DisplayName("a link that leads nowhere, or to a folder, is replaced too")
+    void aLinkToNothingIsReplaced(@TempDir Path dir) throws Exception {
+        Path project = Files.createDirectory(dir.resolve("project"));
+        Path file = project.resolve(".nmoxapi.json");
+        link(file, dir.resolve("gone/.nmoxapi.json"));
+        AtomicFiles.writeString(file, "new");
+        assertThat(Files.isSymbolicLink(file)).isFalse();
+        assertThat(Files.readString(file)).isEqualTo("new");
+        assertThat(dir.resolve("gone")).doesNotExist();
+    }
 }
