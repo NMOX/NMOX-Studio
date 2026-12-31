@@ -3,12 +3,15 @@ package org.nmox.studio.infra.ui;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Point;
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.JList;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,8 +68,21 @@ class FlowCanvasKeyboardTest {
         canvas.setSize(800, 600);
     }
 
+    /**
+     * A key is pressed where the product has it, on the event thread. What
+     * it changes in the design comes back there one event later and is told
+     * to the same callbacks, so that has gone by as well: from this thread
+     * the two wrote into {@link #events} at once, and one got lost.
+     */
     private void key(String stroke) {
-        assertThat(KeyboardAccess.perform(canvas, KeyStroke.getKeyStroke(stroke))).as(stroke + " is bound").isTrue();
+        AtomicBoolean bound = new AtomicBoolean();
+        try {
+            SwingUtilities.invokeAndWait(() -> bound.set(KeyboardAccess.perform(canvas, KeyStroke.getKeyStroke(stroke))));
+            SwingUtilities.invokeAndWait(() -> { });
+        } catch (InterruptedException | InvocationTargetException e) {
+            throw new AssertionError(stroke, e);
+        }
+        assertThat(bound).as(stroke + " is bound").isTrue();
     }
 
     @Test
