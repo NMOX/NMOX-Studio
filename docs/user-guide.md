@@ -1507,6 +1507,19 @@ zero and only for a branch with an upstream.
 Its menu starts with **Switch Branch…**, **Commit…**, **Pull…** and
 **Push…**, the git module's own dialogs.
 
+A commit made there runs the repository's own git hooks: `pre-commit`,
+`commit-msg` and `post-commit`. In a folder you have not trusted, the
+commit window therefore opens with the Workspace Trust question in front of
+it, which names the hook files, or the folder the git setting
+`core.hooksPath` names. **Keep Safe** closes both and commits nothing.
+**Trust Workspace** leaves the commit window open to go on with, and is the
+same yes the rack asks for. A repository without hooks, or one you trust, is
+not asked about. The question comes from every way to that window: the
+chip, the **Team** menu, a file's context menu, and **Commit** in the Show
+Changes and Diff windows. A merge, a revert, a rebase, a pull and a push run
+hooks too and do not ask yet: leave them alone in a repository that came as
+an archive and that you do not trust.
+
 ![The platform's Show History window opened from the git chip, with the branch and dirty count in the status line](images/git-history.png)
 
 Click the chip and the git verbs are right there: **Show Changes** and
@@ -2795,7 +2808,8 @@ keeps a chord in that profile too.
 
 - **A folder you have not trusted starts nothing.** Open a repository
   somebody else wrote and none of its code runs: no language server that
-  executes the project, no git hook, no task. That covers the folder's
+  executes the project, no git hook, no task. (A merge or a push that you
+  start there yourself is [the one gap](../SECURITY.md).) That covers the folder's
   own saved rack too. A `.nmoxrack.json` that came with the clone mounts
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in

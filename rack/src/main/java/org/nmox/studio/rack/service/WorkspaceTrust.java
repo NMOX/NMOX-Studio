@@ -579,15 +579,20 @@ public final class WorkspaceTrust {
      * sentence.
      */
     public static String askToStart(File dir) {
-        return whileAsking(dir, () -> ask(dir, true));
+        return whileAsking(dir, () -> ask(dir, true, question));
     }
 
     /** {@link #askToStart} for a tool that takes nothing from the folders above: {@code docker build} is handed one folder. */
     public static String askToStartHere(File dir) {
-        return ask(dir, false);
+        return askToStartHere(dir, question);
     }
 
-    private static String ask(File dir, boolean aboveToo) {
+    /** {@link #askToStartHere(File)} where the caller words the question itself ({@link CommitHooks}); the rule is the same one. */
+    static String askToStartHere(File dir, java.util.function.Predicate<File> asks) {
+        return ask(dir, false, asks);
+    }
+
+    private static String ask(File dir, boolean aboveToo, java.util.function.Predicate<File> asks) {
         Start start = null;
         File assumed = null;
         // each yes is followed by another look: the folder, the repository it is part of, what lies
@@ -599,7 +604,7 @@ public final class WorkspaceTrust {
                     return null;
                 }
                 case ASK -> {
-                    if (!question.test(start.folder())) {
+                    if (!asks.test(start.folder())) {
                         // the answer is the person's own, and a button that then does nothing still
                         // reads as a broken button: every door says it, because this one does (3.17.0)
                         return Bundle.WorkspaceTrust_keptSafe(plainly(dir.getAbsolutePath(), 160));
@@ -799,7 +804,7 @@ public final class WorkspaceTrust {
      * Hebrew and Arabic {@code /Users} was drawn {@code Users/}), and
      * broken over lines where it is long.
      */
-    private static String leftToRight(String name) {
+    static String leftToRight(String name) {
         String seen = PlainText.visible(name);
         List<String> lines = new ArrayList<>();
         int from = 0;
@@ -860,8 +865,14 @@ public final class WorkspaceTrust {
     }
 
     private static boolean askThePerson(File dir) {
+        return askThePerson(dir, "");
+    }
+
+    /** The question with {@code first} in front of its words: markup, and why it is asked now. */
+    static boolean askThePerson(File dir, String first) {
         File with = java.awt.GraphicsEnvironment.isHeadless() ? null : askedWith(dir);
-        if (askWith(dir, questionText(dir, openFolder(), with), Bundle.WorkspaceTrust_trustWorkspace())) {
+        String words = questionText(dir, openFolder(), with);
+        if (askWith(dir, words.replaceFirst("(?i)^<html>", "$0" + java.util.regex.Matcher.quoteReplacement(first)), Bundle.WorkspaceTrust_trustWorkspace())) {
             answeredYes(dir, with);
             return true;
         }

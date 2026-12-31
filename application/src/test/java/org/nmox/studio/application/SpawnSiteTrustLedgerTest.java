@@ -904,6 +904,8 @@ class SpawnSiteTrustLedgerTest {
                     + "the two callers name the method"),
             Map.entry("org.nmox.studio.infra.ops.ui.TerminalDoor", "20: the platform's process builder and its Terminal window, class and method names all "
                     + "constants: RAW_LEDGER's row says what it starts"),
+            Map.entry("org.nmox.studio.rack.service.CommitHooks", "5: what a commit of the git window would run, asked and not run (3.25): the platform's own "
+                    + "getRepositoryForWorkingDir, and JGit's getFS, findHook, getConfig and getString. Constants"),
             Map.entry("org.nmox.studio.rack.service.GitStatusLine", "2: two doors of the platform's git module, constants: Show Annotations on an open editor "
                     + "and Search History at a repository. Both are its own windows and both read with its own "
                     + "library"),

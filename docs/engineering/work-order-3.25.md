@@ -580,13 +580,18 @@ README's sentence on the keychain is then made exact in the same release.
 ### T1. A commit that would run hooks asks first (ledger 166), one day
 
 Three things were tried and failed, and the ledger lists them. One was
-not: our own question in front of the commit action wherever it is
-registered (the Team menu, Favorites, the chip). Ask only when the
+not: our own question in front of the commit action. Ask only when the
 repository has a hook that would run or a hooks folder set, and name the
-file. **Limit: one day.** If no seam holds on all three doors, the item
-moves to standing with its bound written down (a clone brings no hooks;
-it takes an unpacked archive or a set folder), and H1's sentence stays
-bounded.
+file. **Limit: one day.**
+
+**Corrected when it was built.** "Wherever it is registered" was wrong. The
+Team menu and the context menus make their rows in code, and there are two
+doors more than the three this named: the Commit buttons of the Show
+Changes and Diff windows, which call the action directly. All five open the
+same commit window before anything is committed, so the question stands
+there (`CommitHooks`). It holds on every door; the item stays open for what
+is not a commit: merge, revert, rebase, pull and push run hooks as well, and
+H1's sentence now names those.
 
 ### T2. The trust rule moves to `core` (D5, part two)
 

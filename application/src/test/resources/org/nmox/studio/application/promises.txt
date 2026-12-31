@@ -37,7 +37,7 @@ How, and everything else people ask first, is in the questions page.
 Private keys never touch the IDE.
   = NoPrivateKeyGateTest
 
-A cloned repo's code never runs without your yes; the one known gap, commit hooks in an unpacked archive, is in SECURITY.md.
+A cloned repo's code never runs without your yes; the one known gap, git hooks in an unpacked archive, is in SECURITY.md.
   = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 166
 
 Every read is bounded.
@@ -69,7 +69,10 @@ The Dockerfile server still asks Docker Hub, and nobody else, for an image's tag
 On Windows a path can name another computer, and opening it signs in there as you: those servers open no such path, and the ones for Go and TOML, which cannot be kept from it, wait for trust.
   = ServerTrustLedgerTest, NoWayOutTest, NoSharesTest
 
-One gap is known and open: if you press Commit in an untrusted repository, its own commit hooks run.
+A commit asks before a repository's own hooks run.
+  = CommitHooksTest, CommitHooksPlatformTest
+
+One gap is known and open: a merge, a revert, a rebase, a pull or a push that you start in an untrusted repository runs its hooks unasked.
   = ledger 166
 
 A clone brings no hooks; an archive unpacked with its .git folder can.
