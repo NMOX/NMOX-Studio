@@ -180,6 +180,10 @@ class TerminalReaperTest {
         throw new AssertionError("the helper never started its git");
     }
 
+    private static boolean runs(ProcessHandle git, String editor) {
+        return git.descendants().anyMatch(d -> d.info().commandLine().filter(line -> line.contains(editor)).isPresent());
+    }
+
     /** Waits until git has its nmox editor beneath it. */
     private static void editorUnder(ProcessHandle git) throws InterruptedException {
         for (int i = 0; i < 250 && !TerminalReaper.editsInNmox(git); i++) {
@@ -267,10 +271,14 @@ class TerminalReaperTest {
         java.util.List<ProcessHandle> all = new java.util.ArrayList<>();
         try {
             ProcessHandle git = terminal.git();
-            for (int i = 0; i < 250 && git.descendants().findAny().isEmpty(); i++) {
-                Thread.sleep(20);
+            if (WINDOWS) {
+                editorUnder(git); // a command file, as nmox.cmd is
+            } else {
+                for (int i = 0; i < 250 && !runs(git, "another-editor"); i++) {
+                    Thread.sleep(20);
+                }
+                assertThat(runs(git, "another-editor")).as("git started its editor").isTrue();
             }
-            assertThat(git.descendants()).as("git started its editor").isNotEmpty();
             all.addAll(terminal.helper().descendants().toList());
             if (WINDOWS) {
                 Files.delete(request);
