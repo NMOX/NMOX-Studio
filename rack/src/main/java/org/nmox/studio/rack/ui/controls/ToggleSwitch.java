@@ -27,6 +27,13 @@ import javax.swing.KeyStroke;
  */
 public class ToggleSwitch extends JComponent implements javax.accessibility.Accessible {
 
+    private static final int WIDTH = 66;
+    private static final int WELL_WIDTH = 16;
+    /** The well keeps its place whatever the words need: the space they take is to its right. */
+    private static final int WELL_CENTRE = WIDTH / 2;
+    /** Where the words begin, right of the well. */
+    static final int WORDS_X = WELL_CENTRE + WELL_WIDTH / 2 + 4;
+
     private final String label;
     private final String onText;
     private final String offText;
@@ -42,7 +49,11 @@ public class ToggleSwitch extends JComponent implements javax.accessibility.Acce
         this.on = initial;
         this.onText = onText;
         this.offText = offText;
-        setPreferredSize(new Dimension(66, 74));
+        // the words stand right of the well, and the longer ones (HALT, CHECK,
+        // ARMED) lost their last letters at the edge until 3.24.15
+        int words = Math.max(getFontMetrics(RackStyle.TINY_FONT).stringWidth(onText),
+                getFontMetrics(RackStyle.TINY_FONT).stringWidth(offText));
+        setPreferredSize(new Dimension(Math.max(WIDTH, WORDS_X + words + 1), 74));
         setSize(getPreferredSize());
         setToolTipText(PlainText.plain(label));
         addMouseListener(new MouseAdapter() {
@@ -109,11 +120,10 @@ public class ToggleSwitch extends JComponent implements javax.accessibility.Acce
     protected void paintComponent(Graphics gr) {
         Graphics2D g = (Graphics2D) gr.create();
         RackStyle.antialias(g);
-        int w = getWidth();
-        int cx = w / 2;
+        int cx = WELL_CENTRE;
 
         // switch well
-        int wellW = 16, wellH = 34, wellX = cx - wellW / 2, wellY = 10;
+        int wellW = WELL_WIDTH, wellH = 34, wellX = cx - wellW / 2, wellY = 10;
         g.setColor(new Color(10, 10, 12));
         g.fill(new RoundRectangle2D.Float(wellX, wellY, wellW, wellH, 6, 6));
         g.setColor(new Color(255, 255, 255, 30));
@@ -130,9 +140,9 @@ public class ToggleSwitch extends JComponent implements javax.accessibility.Acce
         // position labels beside the well
         g.setFont(RackStyle.TINY_FONT);
         g.setColor(on ? RackStyle.LCD_AMBER : RackStyle.SILKSCREEN_DIM);
-        g.drawString(onText, wellX + wellW + 4, wellY + 11);
+        g.drawString(onText, WORDS_X, wellY + 11);
         g.setColor(!on ? RackStyle.LCD_AMBER : RackStyle.SILKSCREEN_DIM);
-        g.drawString(offText, wellX + wellW + 4, wellY + wellH - 3);
+        g.drawString(offText, WORDS_X, wellY + wellH - 3);
 
         // main label below
         g.setFont(RackStyle.LABEL_FONT);
