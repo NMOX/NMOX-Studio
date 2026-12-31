@@ -59,7 +59,7 @@ code again is a decision; one you only remember making is a guess.
 | 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread and a watcher that is blind when the project root is a link. |
 | 123 | correctness | The platform's status line can drop a message. The defect is upstream's and has not been filed. |
 | 120 | correctness | Three small suspicions from the 3.1.0 review, none proven. |
-| 156 | cross-platform | On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
+| 156 | cross-platform | On Windows an npm tool does not see a project on a network share. No person has pressed Run there. |
 | 138 | cross-platform | On Windows a launcher that cannot open its conf runs any Java it finds and loses every option. The defect is the platform's; the cure may have to be a launcher of our own. |
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
@@ -527,7 +527,7 @@ offers its value with a setter (`Knob.java:432`, `AccessibleKnob`), and
 ## Added by 3.23.1 (2026-12-25)
 
 ### 156. What starting a tool on Windows does not do
-Status: open [cross-platform] On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there.
+Status: open [cross-platform] On Windows an npm tool does not see a project on a network share. No person has pressed Run there.
 
 Measured on GitHub's `windows-latest` with its own Node, before and after:
 `npm` resolved to the Unix script beside `npm.cmd` and ended in
@@ -572,9 +572,11 @@ was given on Java 21 and 25, and its inputs are kept in
   that tool's own affair: the limit on where Windows looks
   (`BatchCommand.looksInFolder`) is set where a batch file is started, and
   its children inherit it.
-- **Debugging `npm run dev` can stop once too early.** On Windows the
-  script sometimes pauses at its first line ("Paused on debugger
-  statement") before it runs on to the breakpoint: 20 of 60 starts, and 4
+- **Debugging `npm run dev` could stop once too early**, until js-debug
+  1.151.0 (3.24.18): 6 of 60 starts with 1.140.1 and none of 60 with it, on
+  Node 22 and 24. The journey still goes past such a stop. On Windows the
+  script sometimes paused at its first line ("Paused on debugger
+  statement") before it ran on to the breakpoint: 20 of 60 starts, and 4
   of 30 with 3.23.0's own code, so it is not new; none of 30 on a Mac. One
   Continue goes on. The pause is js-debug's, and why it reaches the client
   is not known. Once such a stop ended by itself, half a second later (run
@@ -3120,13 +3122,22 @@ Status: closed v2.37.8, remainder open [missing feature] Angular's language serv
 The whole record is item 82 in [tech-debt-closed.md](tech-debt-closed.md).
 
 ### 26. Vendored js-debug invisible to the SBOM
-Status: closed v3.13.0, remainder open [proof] The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM.
+Status: closed v3.24.18
 
 The whole record is item 26 in [tech-debt-closed.md](tech-debt-closed.md).
 A breakpoint in a Node script is reached every night since 3.23.4, by the
-`debugged` journey (`Journeys.java:374`). Debug in Chrome is still unwalked.
+`debugged` journey. The rest was done with 1.151.0: its real-adapter tests
+passed under Node 20, 21, 22 and 24 on Linux and Windows, the `debugged-page`
+journey stops in a real Chrome, and our own modules name their licence in the
+root pom, where CycloneDX reads it. The page journey failed at once on Windows,
+which is how it was found that no breakpoint in Chrome, Python or Go had been
+reached there (`PlatformPaths`, `BrowserLocator`).
 
 ### 25. One debug session per run: child processes run undebugged
-Status: closed v2.156.0, remainder open [proof] A debug session for a grandchild process was answered only by a stand-in for the platform.
+Status: closed v2.156.0
 
 The whole record is item 25 in [tech-debt-closed.md](tech-debt-closed.md).
+What was left, a session answered by the platform itself, is the
+`debugged-child` journey since 3.24.18. Its first runs showed that such a
+session could outlive its program: the platform ends one on the word
+`terminated` alone, and the relay closed the link without it.

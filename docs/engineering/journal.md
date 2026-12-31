@@ -20,6 +20,22 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.18
+
+js-debug 1.151.0 (U2), and what its journeys found.
+
+1. **A test may pass on Windows because of the shell it was started from.**
+   The browser was looked for under `PROGRAMFILES`. Git Bash spells it so;
+   Windows says `ProgramFiles`, and the map of the environment asks for the
+   exact name. Every measurement of ours ran under Git Bash.
+2. **A debugger that our own test drives is not told what the platform tells
+   it.** The real-adapter tests write `C:\work`, the platform's client writes
+   `/C:/work`. Node's debugger reads both, so nothing showed; Python's, Go's
+   and Chrome's read one. Only Node's had a journey.
+3. **To end a session, say so.** A closed link means nothing to the platform's
+   client. It was written down for the first session in 3.5.2 and not carried
+   over to the sessions of children.
+
 ## 2026-12-31: v3.24.17
 
 KVASIR reads both streams (ledger 182), the small pins (U5), and what was

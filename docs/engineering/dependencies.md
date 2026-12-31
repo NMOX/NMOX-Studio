@@ -108,12 +108,14 @@ that changes without the tree changing. Package C4 of
 |---|---|---|---|---|---|
 | Chocolatey: innosetup | 6.7.1 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml` | `ReleaseSigningLanesGateTest` | no (8) | 2026-12-28 |
 | electron/rcedit | 2.0.0 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml` | `ReleaseSigningLanesGateTest` | no (8) | 2026-07-05 |
+| Go: github.com/go-delve/delve/cmd/dlv | v1.28.0 | `.github/workflows/journey.yml` | none | no (8) | 2026-12-31 |
 | Microsoft.Trusted.Signing.Client | 1.0.60 | `packaging/windows/authenticode-sign.ps1` | none | no (8) | 2026-09-19 |
 | npm: typescript | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (8) | 2026-11-06 |
 | npm: typescript | 7 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (8) | 2026-11-06 |
 | npm: typescript-language-server | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (8) | 2026-11-06 |
 | openjfx | 26.0.2 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml`<br>`NOTICE`<br>`packaging/tools/bundle-jre.sh` | `BundledRuntimeGateTest`<br>`FxPinLockstepTest` | no (8) | 2026-08-03 |
 | org.cyclonedx:cyclonedx-maven-plugin | 2.9.3 | `.github/workflows/release.yml` | none | no (8) | 2026-12-31 |
+| pip: debugpy | 1.8.23 | `.github/workflows/journey.yml` | none | no (8) | 2026-12-31 |
 | typescript | 7.1.2 | `.github/workflows/release.yml`<br>`NOTICE`<br>`packaging/tools/bundle-typescript.sh` | `BundledTypeScriptGateTest` | no (8) | 2026-12-25 |
 
 ## Container images
@@ -138,7 +140,7 @@ that changes without the tree changing. Package C4 of
 | htmx | 2.0.11 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |
 | jquery | 3.8.0 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-12-31 |
 | knockout | 3.5.3 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |
-| microsoft/vscode-js-debug | 1.140.1 | `.github/workflows/release.yml`<br>`editor/…/NOTICE` | `LicenseConsistencyGateTest` | no (10) | 2026-11-13 |
+| microsoft/vscode-js-debug | 1.151.0 | `.github/workflows/release.yml`<br>`editor/…/NOTICE` | `LicenseConsistencyGateTest` | no (10) | 2026-12-31 |
 | mootools-core | 1.6.0 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-07-05 |
 | prototype | 1.7.3 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-07-05 |
 | underscore | 1.13.8 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |

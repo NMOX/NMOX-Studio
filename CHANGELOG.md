@@ -4,6 +4,38 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.18] - 2026-12-31
+
+**On Windows, breakpoints work in Python, Go and Chrome.** They were never
+reached. NMOX Studio told the debugger a file's name with a slash in front of
+the drive, `/C:/work/app.py`, and Python's and Go's debuggers answered that
+there is no such file. Breakpoints in Node programs were not affected.
+
+### Fixed
+
+- **Debug in Chrome finds Chrome and Edge on Windows** in the folder where
+  they are normally installed. It said that no browser was there, unless
+  Chrome was installed for one user only or NMOX Studio was started from
+  Git Bash.
+- **A debug session closes when the program has ended.** The session of a
+  child process could stay in the Debugging window for good, and the
+  debugger's buttons with it.
+
+### Changed
+
+- **The bundled JavaScript debugger is js-debug 1.151.0**, from 1.140.1. It
+  runs under Node 20 and newer. On Windows, debugging `npm run dev` no longer
+  stops once before the first line now and then: 6 of 60 starts before, none
+  of 60 now.
+
+### For contributors
+
+- Four journeys debug the assembled app: a page in a real Chrome, a Python
+  file, a Go file, and a process that the debugged program starts. The first
+  three run on Windows and Linux every night.
+- Our own modules name their licence in the published software bill of
+  materials.
+
 ## [3.24.17] - 2026-12-31
 
 **KVASIR is told why a test failed.** Most test tools print a failure as
@@ -28895,6 +28927,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.18]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.17...v3.24.18
 [3.24.17]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.16...v3.24.17
 [3.24.16]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.15...v3.24.16
 [3.24.15]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.14...v3.24.15
