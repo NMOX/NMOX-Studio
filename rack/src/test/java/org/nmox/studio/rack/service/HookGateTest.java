@@ -160,6 +160,17 @@ class HookGateTest {
     }
 
     @Test
+    @DisplayName("the commit window's yes is for the repository it was given for")
+    void theWindowsYesAndAnotherRepository() {
+        answer = true;
+        assertThat(CommitHooks.askToCommit(repository)).isNull();
+        File other = new File(repository.getParentFile(), "other");
+        assertThat(CommitHooks.yesOfTheWindow(other)).isNull();
+        assertThat(CommitHooks.yesOfTheWindow(repository)).isNotNull();
+        assertThat(CommitHooks.yesOfTheWindow(repository)).as("taken once").isNull();
+    }
+
+    @Test
     @DisplayName("without a repository the question is about one hook and says it could not be told")
     void aRepositoryThatIsNotKnown() {
         HookGate.who = () -> HookGate.Command.UNKNOWN;
@@ -178,7 +189,7 @@ class HookGateTest {
 
     @ParameterizedTest
     @CsvSource({"pre-commit,MergeCommand,merge", "commit-msg,RevertCommand,revert", "pre-commit,CommitCommand,Nothing was committed",
-        "pre-push,'',Nothing was pushed", "pre-commit,RebaseCommand,stopped", "post-commit,MergeCommand,without the hook"})
+        "pre-push,'',Nothing was pushed", "pre-commit,RebaseCommand,Continue the rebase", "pre-commit,CherryPickCommand,stopped", "post-commit,MergeCommand,The hook post-commit did not run"})
     @DisplayName("each command is told of what a No leaves behind")
     void theSentences(String hook, String jgit, String word) {
         assertThat(HookGate.sentence(hook, repository, jgit)).contains(word).doesNotContain("Exception");
@@ -218,13 +229,13 @@ class HookGateTest {
     @Timeout(30)
     @DisplayName("a question that stays open longer than that goes on: its window lets the event thread live")
     void aPersonWhoThinks() {
-        HookGate.STUCK_MS = 200;
+        HookGate.STUCK_MS = 1000; // what a busy computer may keep the event thread from showing a sign of life
         answer = true;
         CommitHooks.question = (folder, words) -> {
             asked.add(words);
             var loop = java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
             Thread.ofVirtual().start(() -> {
-                await(new CountDownLatch(1), 900);
+                await(new CountDownLatch(1), 2200);
                 loop.exit();
             });
             return loop.enter();

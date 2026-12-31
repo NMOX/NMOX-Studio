@@ -26,6 +26,7 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.Status;
+import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.SystemReader;
@@ -103,6 +104,10 @@ class GitHooksPlatformTest {
             askedOnce.add(hook + "|" + words);
             return answer;
         };
+        RemotePrograms.once = (folder, words) -> {
+            askedOnce.add(folder + "|" + words);
+            return answer;
+        };
         work = Files.createDirectories(dir.resolve("work")).toRealPath();
         origin = Files.createDirectories(dir.resolve("origin")).toRealPath();
         Git.init().setBare(true).setInitialBranch("main").setDirectory(origin.toFile()).call().close();
@@ -135,6 +140,7 @@ class GitHooksPlatformTest {
     void theirSettingsAgain() {
         CommitHooks.resetForTest();
         HookGate.resetForTest();
+        RemotePrograms.resetForTest();
         SystemReader.setInstance(before);
         SpokenRefusal.resetHeard();
         WorkspaceTrust.clearForTest();
@@ -161,6 +167,8 @@ class GitHooksPlatformTest {
             case "push" -> PlatformGit.call(platform, work, "push", "origin",
                     List.of("refs/heads/main:refs/heads/main"), List.of());
             case "fetch" -> PlatformGit.call(platform, work, "fetch", "origin");
+            case "list" -> PlatformGit.call(platform, work, "listRemoteBranches", "origin");
+            case "continue" -> PlatformGit.call(platform, work, "rebase", constant("RebaseOperationType", "CONTINUE"), PlatformGit.NONE);
             case "status" -> PlatformGit.call(platform, work, "getStatus", (Object) new File[0]);
             case "checkout" -> PlatformGit.call(platform, work, "checkoutRevision", "side", true);
             case "commit" -> PlatformGit.call(platform, work, "commit", new File[0], "one", PlatformGit.NONE, PlatformGit.NONE);
@@ -288,6 +296,152 @@ class GitHooksPlatformTest {
         assertThat(ran()).isEmpty();
         assertThat(asked).isEmpty();
         assertThat(askedOnce).isEmpty();
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_HOOKS_ON_WINDOWS)
+    @DisplayName("a rebase that goes on after a conflict runs all three hooks: a No leaves it open, says how to finish it, and loses nothing")
+    void aRebaseThatGoesOn() throws Exception {
+        answer = true;
+        try (Git git = Git.open(work.toFile())) {
+            git.checkout().setName("side").call();
+            Files.writeString(work.resolve("main.txt"), "theirs");
+            git.add().addFilepattern("main.txt").call();
+            git.commit().setMessage("theirs").setAuthor("a", "a@example.invalid").setCommitter("a", "a@example.invalid").call();
+            git.checkout().setName("main").call();
+        }
+        run("rebase");
+        Files.writeString(work.resolve("main.txt"), "both");
+        try (Git git = Git.open(work.toFile())) {
+            git.add().addFilepattern("main.txt").call();
+        }
+        Files.deleteIfExists(dir.resolve("ran"));
+        asked.clear();
+        answer = false;
+
+        assertThat(shown(catchException(() -> run("continue")))).isEqualTo(HookRefused.inLines(Bundle.HookGate_rebaseWaits(work.toString())));
+        assertThat(asked).singleElement().asString().contains("pre-commit").contains("commit-msg").contains("post-commit");
+        assertThat(ran()).isEmpty();
+        assertThat(Files.readString(work.resolve("main.txt"))).isEqualTo("both");
+        try (Git git = Git.open(work.toFile())) {
+            assertThat(git.getRepository().getRepositoryState()).isEqualTo(RepositoryState.REBASING_MERGE);
+        }
+
+        answer = true;
+        run("continue");
+        assertThat(ran()).containsExactly("pre-commit", "commit-msg", "post-commit");
+        try (Git git = Git.open(work.toFile())) {
+            assertThat(git.getRepository().getRepositoryState()).isEqualTo(RepositoryState.SAFE);
+        }
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_HOOKS_ON_WINDOWS)
+    @DisplayName("a submodule is another repository than the command's: its hook is asked about in words that say so")
+    void aSubmodulesHook() throws Exception {
+        for (String name : List.of("pre-commit", "commit-msg", "post-commit", "pre-push")) {
+            Files.delete(work.resolve(".git/hooks").resolve(name));
+        }
+        answer = true;
+        Path library = Files.createDirectories(dir.resolve("library")).toRealPath();
+        try (Git git = Git.init().setInitialBranch("main").setDirectory(library.toFile()).call()) {
+            made(git, library, "l.txt");
+        }
+        try (Git git = Git.open(work.toFile());
+                Repository sub = git.submoduleAdd().setPath("sub").setURI(library.toUri().toString()).call();
+                Git inSub = new Git(sub)) {
+            String base = sub.resolve("HEAD").name();
+            made(inSub, work.resolve("sub"), "wanted.txt"); // what the parent records
+            git.add().addFilepattern("sub").call();
+            made(git, work, "main.txt");
+            inSub.checkout().setCreateBranch(true).setName("mine").setStartPoint(base).call();
+            made(inSub, work.resolve("sub"), "mine.txt");
+            PlatformGit.hook(sub.getDirectory().toPath().resolve("hooks"), "pre-commit", dir.resolve("ran"));
+        }
+        setting("submodule", "sub", "update", "merge");
+        asked.clear();
+        askedOnce.clear();
+        answer = false;
+
+        assertThat(catchException(() -> PlatformGit.asACommand(platform, work, () -> PlatformGit.call(platform, work,
+                "updateSubmodules", (Object) new File[]{work.resolve("sub").toFile()})))).isNotNull();
+
+        assertThat(askedOnce).contains("pre-commit|" + Bundle.HookGate_somewhere("pre-commit"));
+        assertThat(asked).as("the parent has no hook").isEmpty();
+        assertThat(ran()).isEmpty();
+    }
+
+    private static void made(Git git, Path in, String file) throws Exception {
+        Files.writeString(in.resolve(file), file + " of " + in.getFileName());
+        git.add().addFilepattern(file).call();
+        git.commit().setMessage(file).setAuthor("a", "a@example.invalid").setCommitter("a", "a@example.invalid").call();
+    }
+
+    // ---- the programs the settings name for a remote ---------------------
+
+    private void setting(String section, String sub, String name, String value) throws Exception {
+        try (Git git = Git.open(work.toFile())) {
+            var settings = git.getRepository().getConfig();
+            settings.setString(section, sub, name, value);
+            settings.save();
+        }
+    }
+
+    /** Both programs write into {@code ran} and then do what git's own would. */
+    private void programsForTheRemote() throws Exception {
+        for (String kind : List.of("upload", "receive")) {
+            setting("remote", "origin", kind + "pack", "echo " + kind + "pack >> '" + dir.resolve("ran") + "'; git-" + kind + "-pack");
+        }
+        try (Stream<Path> hooks = Files.list(work.resolve(".git/hooks"))) {
+            for (Path hook : hooks.toList()) {
+                Files.delete(hook);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"fetch", "list", "pull", "push"})
+    @DisplayName("a transfer to a path on this computer asks before it starts the program the settings name, and a No starts none")
+    void aRemotesProgram(String command) throws Exception {
+        programsForTheRemote();
+        String head = head();
+
+        Exception thrown = catchException(() -> run(command, command));
+
+        assertThat(shown(thrown)).isEqualTo(HookRefused.inLines(Bundle.RemotePrograms_stopped()));
+        assertThat(asked).singleElement().asString().startsWith(work + "|").contains("git-upload-pack").contains("git-receive-pack");
+        assertThat(askedOnce).isEmpty();
+        assertThat(ran()).isEmpty();
+        assertThat(head()).isEqualTo(head);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"fetch", "list", "pull", "push"})
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "COVERED_BY(GitHooksPlatformTest.aRemotesProgram): the program of this test is a line for a Unix shell")
+    @DisplayName("a Yes to a remote's program is one question for the command, and a trusted repository is not asked about")
+    void aRemotesProgramWithAYes(String command) throws Exception {
+        programsForTheRemote();
+        String program = command.equals("push") ? "receivepack" : "uploadpack";
+        answer = true;
+        catchException(() -> run(command, command)); // a computer without git has no git-upload-pack to go on with
+        assertThat(asked).hasSize(1);
+        assertThat(ran()).isNotEmpty().containsOnly(program);
+
+        assertThat(WorkspaceTrust.trust(work.toFile())).isTrue();
+        Files.delete(dir.resolve("ran"));
+        catchException(() -> run(command));
+        assertThat(asked).hasSize(1);
+        assertThat(ran()).contains(program);
+    }
+
+    @Test
+    @DisplayName("somebody else's transfer to a path on this computer is asked about in words that say the settings are not known")
+    void somebodyElsesTransfer() throws Exception {
+        programsForTheRemote();
+        Exception thrown = catchException(() -> git("fetch"));
+        assertThat(shown((Exception) thrown.getCause())).isEqualTo(HookRefused.inLines(Bundle.RemotePrograms_stopped()));
+        assertThat(askedOnce).singleElement().asString().startsWith("null|").contains(Bundle.RemotePrograms_unknown());
+        assertThat(ran()).isEmpty();
     }
 
     // ---- where a command begins and ends -------------------------------
@@ -447,6 +601,71 @@ class GitHooksPlatformTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_HOOKS_ON_WINDOWS)
+    @DisplayName("a transfer that had begun before it stood takes it away when it ends, and it stands again by itself")
+    void itOutlivesATransfer() throws Exception {
+        SystemReader.setInstance(new PlatformGit.NobodysSettings(before, dir.resolve("settings")) {
+            @Override
+            public String getenv(String variable) {
+                return variable.equals("GIT_SSH") ? "/somewhere/ssh" : super.getenv(variable);
+            }
+        });
+        Path go = dir.resolve("go");
+        Path hook = work.resolve(".git/hooks/pre-push");
+        Files.writeString(hook, "#!/bin/sh\necho pre-push >> '" + dir.resolve("ran") + "'\nn=0\nwhile [ ! -f '" + go + "' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done\n");
+        var push = java.util.concurrent.CompletableFuture.supplyAsync(() -> catchException(() -> run("push")), task -> new Thread(task).start());
+        until(() -> !ran().isEmpty());
+        try {
+            HookGate.stand();
+            assertThat(SystemReader.getInstance()).isInstanceOf(HookReader.class);
+        } finally {
+            Files.createFile(go);
+        }
+        assertThat(push.get(60, java.util.concurrent.TimeUnit.SECONDS)).isNull();
+        until(() -> SystemReader.getInstance() instanceof HookReader && !HookReader.standsOnATransfer());
+        assertThat(asked).isEmpty();
+        Files.delete(dir.resolve("ran"));
+        assertThat(catchException(() -> run("push", "push"))).isNotNull();
+        assertThat(asked).hasSize(1);
+        assertThat(ran()).isEmpty();
+    }
+
+    /** A condition that may throw. */
+    private interface Holds {
+        boolean now() throws Exception;
+    }
+
+    private static void until(Holds condition) throws Exception {
+        long end = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+        while (!condition.now()) {
+            assertThat(System.nanoTime()).as("it comes about in thirty seconds").isLessThan(end);
+            java.util.concurrent.locks.LockSupport.parkNanos(20_000_000);
+        }
+    }
+
+    @Test
+    @DisplayName("the app puts it up when its window shows, also while every worker waits for a disk that does not answer")
+    void theAppPutsItUp() throws Exception {
+        SystemReader.setInstance(new PlatformGit.NobodysSettings(before, dir.resolve("settings")));
+        var over = new java.util.concurrent.CountDownLatch(1);
+        try {
+            for (int worker = 0; worker < 8; worker++) {
+                org.nmox.studio.core.trust.TrustRule.later(() -> {
+                    try {
+                        over.await();
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
+            new CommitHooks().run();
+            until(() -> SystemReader.getInstance() instanceof HookReader);
+        } finally {
+            over.countDown();
+        }
+    }
+
+    @Test
     @DisplayName("it stands once, and again when somebody has put another in its place")
     void itStandsOnce() {
         SystemReader ours = SystemReader.getInstance();
@@ -594,6 +813,33 @@ class GitHooksPlatformTest {
         assertThat(looks).allMatch(name -> name.equals("org/eclipse/jgit/hooks/GitHook") || name.startsWith("org/eclipse/jgit/util/FS"))
                 .contains("org/eclipse/jgit/hooks/GitHook");
         assertThat(replaces).containsExactly("org/netbeans/libs/git/jgit/commands/TransportCommand");
+    }
+
+    /**
+     * Every place in JGit and in the platform's client that starts a program.
+     * A new one fails here, and is asked about or written down.
+     */
+    @Test
+    @DisplayName("JGit starts a program at the places that are known: a hook, a remote's program, a filter, and three nobody's settings reach")
+    void whereProgramsStart() throws Exception {
+        Set<String> starts = new TreeSet<>();
+        for (String jar : List.of("org-eclipse-jgit.jar", "org-netbeans-libs-git.jar", "org-netbeans-modules-git.jar")) {
+            starts.addAll(callers(PlatformGit.MODULES.resolve(jar), call -> {
+                String owner = call.owner().asInternalName();
+                String name = call.name().stringValue();
+                return name.equals("runInShell") || name.equals("start") && owner.equals("java/lang/ProcessBuilder")
+                        || name.equals("exec") && owner.equals("java/lang/Runtime");
+            }));
+        }
+        assertThat(starts).containsExactlyInAnyOrder(
+                "org/eclipse/jgit/util/FS", // hooks, and git asked for its own version and settings
+                RemotePrograms.TRANSFER.replace('.', '/'),
+                // filters, item 187
+                "org/eclipse/jgit/dircache/DirCacheCheckout", "org/eclipse/jgit/treewalk/WorkingTreeIterator",
+                "org/eclipse/jgit/patch/PatchApplier",
+                "org/eclipse/jgit/util/FS_POSIX", // umask
+                "org/eclipse/jgit/transport/TransportGitSsh$ExtSession", // what the person's own GIT_SSH names
+                "org/eclipse/jgit/internal/diffmergetool/CommandExecutor"); // git difftool and mergetool, which no window calls
     }
 
     private static Set<String> callers(Path file, Predicate<InvokeInstruction> wanted) throws Exception {
