@@ -3155,8 +3155,10 @@ six are done, or when you press **Hide this list**.
     notice offers the server that knows your version.
   - What counts is the TypeScript INSTALLED for the project, in its own
     folder or one above it. Before `npm install` there is none, so every
-    error is shown; when the install brings an older version, the server
-    starts again within a few seconds and goes by that one.
+    error is shown, and a notice says so when `package.json` asks for
+    another version than the one that checks. When the install brings an
+    older version, the server starts again within a few seconds and goes
+    by that one.
   - It downloads nothing. TypeScript's own habit of fetching type
     packages for JavaScript projects is switched off in it, so a library
     without types of its own has none here until you install them.

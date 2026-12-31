@@ -17,6 +17,12 @@ processor: on an Intel Mac or an arm64 Linux machine, use the portable
 zip. That path is not tested on every release, and the built-in Browser
 needs JavaFX, which a plain JDK does not carry.
 
+The portable zip carries no TypeScript either. The installers bring
+TypeScript 7's compiler, so JavaScript and TypeScript have completion,
+hover and errors at once; it is one program for each system, and the zip
+is one file for all of them. With the zip, install your own:
+`npm install -g typescript` is enough, and the editor finds it.
+
 **Releases 3.13.4 and earlier, on macOS and Linux:** the installed app
 looked for a Java 21 on the machine before it reached its own, and
 refused to start without one. 3.14.0 fixes it. If an older release

@@ -180,7 +180,7 @@ class TypeScriptMakesWayTest {
     }
 
     @Test
-    @DisplayName("a TypeScript 5 project with no server is told that its errors are not shown, and which server to install; one whose server only waits for trust is not told to install it")
+    @DisplayName("a TypeScript 5 project with no server is told that its errors are not shown, and which server to install; one whose server only waits for trust is not told to install it; one not installed yet is told whose errors it sees")
     void whatIsSaid() throws Exception {
         List<String> said = new ArrayList<>();
         LanguageServerHealth.Notice real = LanguageServerHealth.notice;
@@ -211,6 +211,12 @@ class TypeScriptMakesWayTest {
                 ServerTrust.noticeFirst = first;
             }
             assertThat(said).isEmpty();
+
+            // a clone before its npm install (DeclaredTypeScriptTest has the rest)
+            Path clone = Files.createDirectories(tmp.resolve("clone"));
+            Files.writeString(clone.resolve("package.json"), "{\"devDependencies\":{\"typescript\":\"~5.9.3\"}}");
+            assertThat(served(clone)).isEqualTo(app.getPath());
+            assertThat(said).singleElement().asString().contains("~5.9.3").contains("npm install");
         } finally {
             LanguageServerHealth.notice = real;
         }
