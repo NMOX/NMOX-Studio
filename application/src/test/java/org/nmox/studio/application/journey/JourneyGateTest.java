@@ -262,7 +262,7 @@ class JourneyGateTest {
         assertThat(workflow).contains("workflow_dispatch:", "schedule:", "branches: ['journey/**']")
                 .contains("os: [windows-latest, ubuntu-latest, macos-latest]")
                 .contains("run: mvn -B clean package -DskipTests")
-                .contains("Windows) sets=\"all installs network\" ;;", "Linux)   sets=\"all installs\" ;;")
+                .contains("Windows) sets=\"all installs network page\" ;;", "Linux)   sets=\"all installs page\" ;;")
                 .contains("grep -Eq '^Journeys run: [1-9][0-9]*, Failures: 0$' \"journey-out/$set/verdict.txt\"")
                 .doesNotContain("|| true").doesNotContain("retry");
         assertThat(lines(workflow, "continue-on-error")).containsExactly("continue-on-error: ${{ matrix.os == 'macos-latest' }}");
@@ -309,7 +309,7 @@ class JourneyGateTest {
         for (String name : Journeys.ALONE.keySet()) {
             // Linux needs a display brought to it, so the one that runs on every system is named twice there
             assertThat(lines(nightly + "\n" + installed + "\n" + updating, "scripts/journey.sh " + name + " "))
-                    .as(name).hasSize(name.equals("updated") ? 2 : 1);
+                    .as(name).hasSize(Set.of("updated", "debugged-page").contains(name) ? 2 : 1);
         }
         assertThat(lines(updating, "scripts/journey.sh updated")).as("the installed app, on its own runtime")
                 .allSatisfy(l -> assertThat(l).contains("NMOX_JOURNEY_APP=\"$APP\"", "NMOX_JOURNEY_OWN_RUNTIME=1"));

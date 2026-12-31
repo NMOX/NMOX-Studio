@@ -40,6 +40,7 @@ final class Journeys {
         ALONE.put("mistyped", Journeys::mistyped);
         ALONE.put("network-folder", Journeys::networkFolder);
         ALONE.put("updated", Updated::updated);
+        ALONE.put("debugged-page", Journeys::debuggedPage);
         ALL.put("start", Journeys::start);
         ALL.put("debugged", Journeys::debugged);
         ALL.put("committed", Journeys::committed);
@@ -479,6 +480,76 @@ final class Journeys {
             }
             journal.note("early stops: " + early + " of " + DEBUGGED_TIMES);
             Journal.check(App.windows() ? early < DEBUGGED_TIMES : early == 0, "stopped before the first line " + early + " times of " + DEBUGGED_TIMES);
+        }
+    }
+
+    /**
+     * The same in a page: the browser opens it, its script waits on the
+     * breakpoint, goes on when it is let go, and Finish Debugger Session takes
+     * the browser with it. The page's own requests say how far it is. It
+     * opens a real window of a real Chrome, so it is asked for by name.
+     */
+    private static void debuggedPage(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        Path project = Fixtures.debuggedPage(stage.work(), URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"));
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                String asked = exchange.getRequestURI().getPath();
+                byte[] page = new byte[0];
+                if (asked.startsWith("/said/")) {
+                    said.add(asked.substring("/said/".length()));
+                } else if (asked.equals("/") || asked.equals("/app.js")) {
+                    page = Files.readAllBytes(project.resolve(asked.equals("/") ? "index.html" : "app.js"));
+                    exchange.getResponseHeaders().set("Content-Type", asked.equals("/") ? "text/html" : "text/javascript");
+                }
+                exchange.sendResponseHeaders(200, page.length == 0 ? -1 : page.length);
+                exchange.getResponseBody().write(page);
+            }
+        });
+        server.start();
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            hands.file("app.js");
+            app.ask("caret", "app.js", String.valueOf(Fixtures.BREAKPOINT));
+            journal.await("a breakpoint can be set", 30, () -> enabled(app, DEBUG + "ToggleBreakpointAction"));
+            hands.action("Debug", DEBUG + "ToggleBreakpointAction");
+            journal.await("the margin shows it", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Breakpoint"));
+            hands.action("Debug", "org.nmox.studio.tools.vscode.StartDebuggingAction");
+            hands.dialog("Start Debugging");
+            hands.button("dialog:Start Debugging", "Debug");
+            trusted(app, journal);
+            journal.await("the page waits", 120, () -> said.contains("before") && enabled(app, DEBUG + "ContinueAction"));
+            journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
+            Thread.sleep(500);
+            app.picture("waiting");
+            Journal.check(said.equals(List.of("before")), "the page went past the breakpoint: " + said);
+            List<ProcessHandle> browser = app.children().stream().filter(p -> p.info().command()
+                    .map(c -> c.toLowerCase(java.util.Locale.ROOT)).filter(c -> c.contains("chrom") || c.contains("msedge")).isPresent()).toList();
+            Journal.check(!browser.isEmpty(), "no browser runs beneath the app");
+            journal.note(browser.size() + " processes of " + browser.get(0).info().command().orElseThrow());
+            Journal.check(profiles(stage.work()) == 1, "the browser has " + profiles(stage.work()) + " profiles of its own");
+            hands.action("Debug", DEBUG + "ContinueAction");
+            journal.await("the page went on", 60, () -> said.equals(List.of("before", "after-42")));
+            hands.action("Debug", DEBUG + "KillAction");
+            journal.await("the browser is gone", 60, () -> browser.stream().noneMatch(ProcessHandle::isAlive));
+            journal.await("nothing is debugged any more", 60, () -> !enabled(app, DEBUG + "KillAction"));
+            journal.await("the browser's profile is gone", 30, () -> profiles(stage.work()) == 0);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /** How many profiles the IDE has made for browsers it debugs. */
+    private static long profiles(Path work) throws IOException {
+        Path kept = work.resolve("cachedir/browser-debug");
+        if (!Files.exists(kept)) {
+            return 0;
+        }
+        try (Stream<Path> all = Files.list(kept)) {
+            return all.count();
         }
     }
 

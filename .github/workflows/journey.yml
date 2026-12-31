@@ -60,6 +60,11 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh all journey-out/all'
 
+      # a real Chrome in a real window: the runners bring one
+      - name: A page debugged in Chrome (Linux)
+        if: runner.os == 'Linux' && !cancelled()
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh debugged-page journey-out/page'
+
       # these fetch real tools from npm's registry and Packagist, into a throwaway project
       - name: Journeys with real installs (Linux)
         if: runner.os == 'Linux' && !cancelled()
@@ -80,6 +85,11 @@ jobs:
         shell: bash
         run: scripts/journey.sh installs journey-out/installs
 
+      - name: A page debugged in Chrome (Windows)
+        if: runner.os == 'Windows' && !cancelled()
+        shell: bash
+        run: scripts/journey.sh debugged-page journey-out/page
+
       - name: A project on a network folder (Windows)
         if: runner.os == 'Windows' && !cancelled()
         shell: bash
@@ -96,8 +106,8 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in
-            Windows) sets="all installs network" ;;
-            Linux)   sets="all installs" ;;
+            Windows) sets="all installs network page" ;;
+            Linux)   sets="all installs page" ;;
             *)       sets="all" ;;
           esac
           for set in $sets; do

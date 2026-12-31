@@ -152,6 +152,30 @@ final class Fixtures {
         return dir;
     }
 
+    /**
+     * A page whose script tells its server, before the breakpoint's line and
+     * on it, that it got there, and the {@code .vscode/launch.json} that
+     * debugs it in a browser.
+     */
+    static Path debuggedPage(Path parent, java.net.URI address) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-debugged-page"));
+        Files.writeString(dir.resolve("package.json"), "{ \"name\": \"journey-debugged-page\", \"version\": \"1.0.0\", \"private\": true }\n");
+        Files.writeString(dir.resolve("index.html"), "<!doctype html><title>journey</title><script src=\"app.js\"></script>\n");
+        Files.writeString(dir.resolve("app.js"), """
+                const say = word => { const r = new XMLHttpRequest(); r.open('GET', '/said/' + word, false); r.send(); };
+                say('before');
+                const answer = 6 * 7;
+                say('after-' + answer);
+                """);
+        Files.createDirectories(dir.resolve(".vscode"));
+        Files.writeString(dir.resolve(".vscode/launch.json"), """
+                { "version": "0.2.0", "configurations": [
+                  { "name": "page", "type": "chrome", "request": "launch",
+                    "url": "%s", "webRoot": "${workspaceFolder}" } ] }
+                """.formatted(address));
+        return dir;
+    }
+
     /** A repository with one commit, a file to change, and a hook of its own that says it ran. */
     static Path committed(Path parent) throws IOException, InterruptedException {
         Path dir = Files.createDirectories(parent.resolve("journey-committed"));
