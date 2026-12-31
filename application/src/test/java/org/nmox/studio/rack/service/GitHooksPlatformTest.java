@@ -417,7 +417,7 @@ class GitHooksPlatformTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"fetch", "list", "pull", "push"})
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "COVERED_BY(GitHooksPlatformTest.aRemotesProgram): the program of this test is a line for a Unix shell")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "COVERED_BY(GitHooksPlatformTest#aRemotesProgram): the program here is a line for a Unix shell; the No is held on every system")
     @DisplayName("a Yes to a remote's program is one question for the command, and a trusted repository is not asked about")
     void aRemotesProgramWithAYes(String command) throws Exception {
         programsForTheRemote();

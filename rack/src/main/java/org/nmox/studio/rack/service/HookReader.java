@@ -75,11 +75,11 @@ final class HookReader extends SystemReader {
      */
     static boolean standsOnATransfer() {
         return SystemReader.getInstance() instanceof HookReader ours
-                && ours.former.getClass().getName().startsWith(TRANSFER);
+                && ours.former.getClass().getName().equals(TRANSFER);
     }
 
-    /** The platform's transfers. {@code GitHooksPlatformTest} drives a real one. */
-    private static final String TRANSFER = "org.netbeans.libs.git.jgit.commands.TransportCommand$";
+    /** The reader the platform puts there. {@code GitHooksPlatformTest} drives a real one. */
+    private static final String TRANSFER = "org.netbeans.libs.git.jgit.commands.TransportCommand$DelegatingSystemReader";
 
     /** Settings without a file and without a value. */
     private static final class Layer extends FileBasedConfig {
