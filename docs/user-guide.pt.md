@@ -133,7 +133,7 @@ Vindo do VS Code? [Vindo do VS Code](coming-from-vscode.pt.md) mapeia os atalhos
 
 O rack é o coração do produto. Cada ferramenta do seu fluxo de trabalho — npm, o empacotador, o executor de testes, o servidor de desenvolvimento, o linter, o git, a implantação — é um dispositivo físico num rack: os botões giratórios escolhem a tarefa, o GO executa, os LEDs mostram o estado e um visor conta em palavras o que aconteceu.
 
-![O rack apontado para um site jQuery clássico — a predefinição Classic Web Bench: MAESTRO, CRATE, DYNAMO (seu botão TASK leu o Gruntfile de verdade), IGNITION servindo estático, VITALS vigiando a qualidade](images/pt/task-rack.png)
+![O rack apontado para uma pequena loja em funcionamento — VERITAS passou nos testes, SURGE serve o site, MONITOR imprime o log, TEMPO marca o compasso e PING pede a página a cada batida](images/pt/task-rack.png)
 
 **O básico:**
 
@@ -143,7 +143,7 @@ O rack é o coração do produto. Cada ferramenta do seu fluxo de trabalho — n
 - **Desfaça qualquer mudança de estrutura** com **⌘Z** — acrescentar, remover, recabear. Remover um dispositivo em execução para antes o processo dele.
 - **As predefinições** entregam um rack inteiro já cabeado em um clique — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. **Salvar patch** grava o rack ao lado do projeto como `.nmoxrack.json`; apontar para esse projeto de novo o carrega. Nada é salvo até você apertar esse botão.
 
-![Tab gira o rack — os cabos levam o MAESTRO por CRATE, DYNAMO e IGNITION até o VITALS](images/pt/rack-rear.png)
+![Tab gira o rack — os cabos da mesma execução: VERITAS inicia SURGE, os dois escrevem em MONITOR, SURGE liga TEMPO e dá a PING o seu endereço, e cada batida de TEMPO dispara PING](images/pt/rack-rear.png)
 
 **Coordenação, quando o pipeline cresce:**
 
@@ -169,7 +169,7 @@ O rack é o coração do produto. Cada ferramenta do seu fluxo de trabalho — n
 
 ### KVASIR — explica a última falha
 
-![KVASIR explicando uma execução que falhou de verdade: o diagnóstico consentido no painel e os passos completos de correção no visualizador](images/pt/kvasir-explain.png)
+![KVASIR explicando uma execução que falhou de verdade: o diagnóstico consentido e a correção no painel](images/pt/kvasir-explain.png)
 
 **KVASIR** é assistência de IA do jeito do rack: um dispositivo que explica o erro que está agora no barramento MONITOR, não uma barra lateral de conversa. Quando uma execução falha, aperte **EXPLAIN** e o KVASIR pergunta à sua IA o que deu errado e qual é o próximo passo concreto. Um veredito curto aparece no visor; **VIEW** abre a resposta inteira. **MODEL** escolhe entre **FAST** (rápido e barato, o padrão) e **DEEP** (mais forte). EXPLAIN é azul: ele lê e pergunta, nunca toca no seu projeto.
 

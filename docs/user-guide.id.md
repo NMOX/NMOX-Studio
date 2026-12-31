@@ -133,7 +133,7 @@ Datang dari VS Code? [Beralih dari VS Code](coming-from-vscode.id.md) memetakan 
 
 Rak adalah jantung produk ini. Setiap perkakas dalam alur kerja Anda — npm, pembundel, penjalan uji, server pengembangan, linter, git, penerapan — adalah sebuah perangkat di dalam rak: kenop memilih tugas, GO menjalankannya, LED menunjukkan keadaan, dan sebuah layar LCD memberi tahu Anda dengan kata-kata apa yang terjadi.
 
-![Rak yang diarahkan ke situs jQuery klasik — prasetel Classic Web Bench: MAESTRO, CRATE, DYNAMO (kenop TASK-nya membaca Gruntfile yang sebenarnya), IGNITION menyajikan statis, VITALS menjaga mutu](images/id/task-rack.png)
+![Rak yang diarahkan ke sebuah toko kecil saat berjalan — VERITAS sudah meluluskan pengujian, SURGE menyajikan situsnya, MONITOR mencetak lognya, TEMPO menjaga ketukan, dan PING meminta halaman pada setiap ketukan](images/id/task-rack.png)
 
 **Dasar-dasarnya:**
 
@@ -143,7 +143,7 @@ Rak adalah jantung produk ini. Setiap perkakas dalam alur kerja Anda — npm, pe
 - **Batalkan perubahan struktur apa pun** dengan **⌘Z** — menambah, membuang, merangkai ulang. Membuang perangkat yang sedang berjalan menghentikan prosesnya lebih dulu.
 - **Prasetel** memberi Anda satu rak penuh yang sudah dirangkai dengan sekali klik — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. **Simpan Patch** menulis rak di samping proyek sebagai `.nmoxrack.json`; mengarahkan proyek itu lagi akan memuatnya. Tidak ada yang tersimpan sampai Anda menekannya.
 
-![Tab memutar rak — kabel patch menuntun MAESTRO melalui CRATE, DYNAMO dan IGNITION sampai ke VITALS](images/id/rack-rear.png)
+![Tab memutar rak — kabel patch dari jalannya yang sama: VERITAS menyalakan SURGE, keduanya menulis ke MONITOR, SURGE menghidupkan TEMPO dan memberi PING alamatnya, dan setiap ketukan TEMPO memicu PING](images/id/rack-rear.png)
 
 **Koordinasi, ketika alur Anda membesar:**
 
@@ -169,7 +169,7 @@ Rak adalah jantung produk ini. Setiap perkakas dalam alur kerja Anda — npm, pe
 
 ### KVASIR — menjelaskan kegagalan terakhir
 
-![KVASIR menjelaskan jalannya yang benar-benar gagal: diagnosis yang telah diizinkan di panel depan dan langkah perbaikan lengkap di penampil](images/id/kvasir-explain.png)
+![KVASIR menjelaskan jalannya yang benar-benar gagal: diagnosis yang telah diizinkan dan perbaikannya di panel depan](images/id/kvasir-explain.png)
 
 **KVASIR** adalah bantuan AI dengan cara rak: sebuah perangkat yang menjelaskan galat yang sedang ada di bus MONITOR, bukan bilah obrolan di samping. Ketika sebuah jalannya gagal, tekan **EXPLAIN** dan KVASIR bertanya kepada AI Anda apa yang salah dan apa langkah berikutnya yang konkret. Putusan singkat mendarat di layar; **VIEW** membuka jawaban selengkapnya. **MODEL** memilih **FAST** (cepat dan murah, bawaan) atau **DEEP** (lebih kuat). EXPLAIN berwarna biru: ia membaca dan bertanya, ia tidak pernah menyentuh proyek Anda.
 

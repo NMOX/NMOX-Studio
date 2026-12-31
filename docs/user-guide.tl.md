@@ -133,7 +133,7 @@ Galing sa VS Code? Itinutugma ng [Galing sa VS Code](coming-from-vscode.tl.md) a
 
 Ang rack ang puso ng produkto. Bawat kasangkapan sa daloy ng iyong trabaho — npm, ang bundler, ang tagapagpatakbo ng pagsusulit, ang development server, ang linter, ang git, ang paglalagay — ay isang kagamitan sa isang rack: pumipili ng gawain ang mga knob, pinapatakbo ito ng GO, ipinapakita ng mga LED ang kalagayan, at sinasabi sa iyo ng isang LCD sa mga salita kung ano ang nangyari.
 
-![Ang rack na nakatutok sa klasikong jQuery na sityo — ang presetong Classic Web Bench: MAESTRO, CRATE, DYNAMO (binasa ng TASK knob nito ang tunay na Gruntfile), naghahain ng static ang IGNITION, binabantayan ng VITALS ang kalidad](images/tl/task-rack.png)
+![Ang rack na nakatutok sa isang munting tindahan habang tumatakbo ito — pumasa ang mga pagsubok sa VERITAS, inihahain ng SURGE ang sityo, inililimbag ng MONITOR ang tala nito, nagbibigay ng kumpas ang TEMPO, at hinihingi ng PING ang pahina sa bawat kumpas](images/tl/task-rack.png)
 
 **Ang batayan:**
 
@@ -143,7 +143,7 @@ Ang rack ang puso ng produkto. Bawat kasangkapan sa daloy ng iyong trabaho — n
 - **Bawiin ang anumang pagbabago sa istruktura** sa pamamagitan ng **⌘Z** — pagdaragdag, pagtatanggal, muling pagkakabit. Ang pagtanggal ng tumatakbong kagamitan ay pinapatigil muna ang proseso nito.
 - **Ang mga preset** ay nagbibigay ng buong nakakabit na rack sa isang pindot — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. Isinusulat ng **I-save ang Patch** ang rack sa tabi ng proyekto bilang `.nmoxrack.json`; kapag tumutok muli sa proyektong iyon, nilo-load ito. Walang nai-save hanggang pindutin mo ito.
 
-![Ibinabaling ng Tab ang rack — dinadala ng mga patch cable ang MAESTRO sa CRATE, DYNAMO at IGNITION hanggang sa VITALS](images/tl/rack-rear.png)
+![Ibinabaling ng Tab ang rack — ang mga patch cable ng pagtakbo ring iyon: pinasisimulan ng VERITAS ang SURGE, kapwa sila sumusulat sa MONITOR, binubuksan ng SURGE ang TEMPO at ibinibigay sa PING ang address nito, at pinaaandar ng bawat kumpas ng TEMPO ang PING](images/tl/rack-rear.png)
 
 **Pag-uugnay, kapag lumaki ang iyong daloy:**
 
@@ -169,7 +169,7 @@ Ang rack ang puso ng produkto. Bawat kasangkapan sa daloy ng iyong trabaho — n
 
 ### KVASIR — ipinapaliwanag ang huling pagkabigo
 
-![KVASIR na nagpapaliwanag ng tunay na bumagsak na pagtakbo: ang pinahintulutang diyagnosis sa harapan at ang buong hakbang ng pag-aayos sa tagatanaw](images/tl/kvasir-explain.png)
+![KVASIR na nagpapaliwanag ng tunay na bumagsak na pagtakbo: ang pinahintulutang diyagnosis at ang pag-aayos sa harapan](images/tl/kvasir-explain.png)
 
 Ang **KVASIR** ay tulong ng AI sa paraan ng rack: isang kagamitang nagpapaliwanag sa maling nasa MONITOR bus ngayon, hindi isang gilid na panel ng usapan. Kapag bumagsak ang isang pagtakbo, pindutin ang **EXPLAIN** at tatanungin ng KVASIR ang iyong AI kung ano ang nagkamali at kung ano ang konkretong susunod na hakbang. Isang maikling hatol ang dumadapo sa pantalan; binubuksan ng **VIEW** ang buong sagot. Pumipili ang **MODEL** ng **FAST** (mabilis at mura, ang likas) o **DEEP** (mas malakas). Asul ang EXPLAIN: nagbabasa ito at nagtatanong, hindi nito hinahawakan kailanman ang iyong proyekto.
 

@@ -133,7 +133,7 @@ IDE 启动时会在编辑区旁打开三个标签页：**欢迎 → 任务机架
 
 机架是本产品的心脏。你工作流程中的每一件工具 — npm、打包器、测试运行器、开发服务器、代码检查器、git、部署 — 都是机架上的一台硬件设备：旋钮选择任务，GO 执行它，指示灯显示状态，而一块液晶屏用文字告诉你发生了什么。
 
-![机架对准一个经典 jQuery 站点 — Classic Web Bench 预设：MAESTRO、CRATE、DYNAMO（它的 TASK 旋钮读取了真实的 Gruntfile）、IGNITION 提供静态服务、VITALS 把关质量](images/zh/task-rack.png)
+![机架对准一个正在运行的小商店 — VERITAS 的测试已通过，SURGE 提供站点服务，MONITOR 打印它的日志，TEMPO 打着节拍，PING 每拍请求一次页面](images/zh/task-rack.png)
 
 **基础操作：**
 
@@ -143,7 +143,7 @@ IDE 启动时会在编辑区旁打开三个标签页：**欢迎 → 任务机架
 - **撤销任何结构性改动**：用 **⌘Z** — 添加、移除、重新接线。移除一台正在运行的设备会先停掉它的进程。
 - **预设**只需一次点击就给你一整个接好线的机架 — Ship Gate、Dev Intelligence、Monorepo Lanes、E2E Loop、LAMP Bench、Web3 Bench、Uptime Watch。**保存配线**会把机架以 `.nmoxrack.json` 写在项目旁边；再次指定该项目时就会加载它。在你按下它之前，什么都不会保存。
 
-![Tab 把机架翻过来 — 跳线把 MAESTRO 经由 CRATE、DYNAMO 和 IGNITION 接到 VITALS](images/zh/rack-rear.png)
+![Tab 把机架翻过来 — 同一次运行的跳线：VERITAS 启动 SURGE，两者都写入 MONITOR，SURGE 打开 TEMPO 并把地址交给 PING，TEMPO 的每一拍都触发 PING](images/zh/rack-rear.png)
 
 **当流水线变大时的协调手段：**
 
@@ -169,7 +169,7 @@ IDE 启动时会在编辑区旁打开三个标签页：**欢迎 → 任务机架
 
 ### KVASIR — 解释最近一次失败
 
-![KVASIR 正在解释一次真实的失败运行：面板上是已获授权的诊断，查看器中是完整的修复步骤](images/zh/kvasir-explain.png)
+![KVASIR 正在解释一次真实的失败运行：面板上是已获授权的诊断和修复办法](images/zh/kvasir-explain.png)
 
 **KVASIR** 是机架方式的 AI 协助：一台解释当前 MONITOR 总线上那个错误的设备，而不是一条聊天侧边栏。当一次运行失败时，按下 **EXPLAIN**，KVASIR 就会问你的 AI 哪里出了问题，以及具体的下一步该怎么做。一个简短的结论落在显示屏上；**VIEW** 打开完整回答。**MODEL** 在 **FAST**（快而便宜，默认）和 **DEEP**（更强）之间选择。EXPLAIN 是蓝色的：它只读取和询问，从不改动你的项目。
 

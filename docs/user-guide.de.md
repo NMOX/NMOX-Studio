@@ -133,7 +133,7 @@ Sie kommen von VS Code? [Von VS Code kommend](coming-from-vscode.de.md) ordnet d
 
 Das Rack ist das Herz des Produkts. Jedes Werkzeug Ihres Arbeitsablaufs — npm, der Bundler, der Testläufer, der Entwicklungsserver, der Linter, git, das Ausrollen — ist ein Gerät im Rack: Drehregler wählen die Aufgabe, GO führt sie aus, LEDs zeigen den Zustand, und ein LCD sagt Ihnen mit Worten, was geschehen ist.
 
-![Das Rack auf eine klassische jQuery-Seite gerichtet — die Vorlage Classic Web Bench: MAESTRO, CRATE, DYNAMO (dessen TASK-Regler das echte Gruntfile gelesen hat), IGNITION liefert statisch aus, VITALS wacht über die Qualität](images/de/task-rack.png)
+![Das Rack auf einen kleinen Shop gerichtet, während er läuft — VERITAS hat die Tests bestanden, SURGE liefert die Seite aus, MONITOR zeigt ihr Protokoll, TEMPO gibt den Takt und PING ruft die Seite bei jedem Takt ab](images/de/task-rack.png)
 
 **Die Grundlagen:**
 
@@ -143,7 +143,7 @@ Das Rack ist das Herz des Produkts. Jedes Werkzeug Ihres Arbeitsablaufs — npm,
 - **Jede strukturelle Änderung rückgängig machen** mit **⌘Z** — Hinzufügen, Entfernen, Umverkabeln. Ein laufendes Gerät zu entfernen hält zuerst seinen Prozess an.
 - **Vorlagen** geben Ihnen mit einem Klick ein ganzes verkabeltes Rack — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. **Patch speichern** schreibt das Rack als `.nmoxrack.json` neben das Projekt; zielen Sie erneut auf dieses Projekt, wird es geladen. Nichts wird gespeichert, bevor Sie diesen Knopf drücken.
 
-![Tab dreht das Rack — Patchkabel führen MAESTRO über CRATE, DYNAMO und IGNITION bis zu VITALS](images/de/rack-rear.png)
+![Tab dreht das Rack — die Patchkabel desselben Laufs: VERITAS startet SURGE, beide schreiben in MONITOR, SURGE schaltet TEMPO ein und gibt PING seine Adresse, und jeder Takt von TEMPO löst PING aus](images/de/rack-rear.png)
 
 **Koordination, wenn Ihre Kette wächst:**
 
@@ -169,7 +169,7 @@ Das Rack ist das Herz des Produkts. Jedes Werkzeug Ihres Arbeitsablaufs — npm,
 
 ### KVASIR — erklärt den letzten Fehlschlag
 
-![KVASIR erklärt einen echten fehlgeschlagenen Lauf: die eingewilligte Diagnose auf der Frontplatte und die vollständigen Schritte im Betrachter](images/de/kvasir-explain.png)
+![KVASIR erklärt einen echten fehlgeschlagenen Lauf: die eingewilligte Diagnose und die Lösung auf der Frontplatte](images/de/kvasir-explain.png)
 
 **KVASIR** ist KI-Unterstützung nach Art des Racks: ein Gerät, das den Fehler erklärt, der gerade auf dem MONITOR-Bus liegt — keine Chat-Seitenleiste. Schlägt ein Lauf fehl, drücken Sie **EXPLAIN**, und KVASIR fragt Ihre KI, was schiefging und was der konkrete nächste Schritt ist. Ein kurzes Urteil erscheint auf der Anzeige; **VIEW** öffnet die ganze Antwort. **MODEL** wählt zwischen **FAST** (schnell und günstig, die Voreinstellung) und **DEEP** (stärker). EXPLAIN ist blau: Es liest und fragt, es rührt Ihr Projekt nie an.
 

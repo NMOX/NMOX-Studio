@@ -133,7 +133,7 @@ Atajos que conviene aprender el primer día (también aparecen todos en la pesta
 
 El rack es el corazón del producto. Cada herramienta de tu flujo de trabajo — npm, el empaquetador, el ejecutor de pruebas, el servidor de desarrollo, el linter, git, el despliegue — es un dispositivo físico en un rack: los mandos eligen la tarea, GO la ejecuta, los LED muestran el estado y una pantalla LCD te cuenta con palabras qué ocurrió.
 
-![El rack apuntando a un sitio jQuery clásico — el preajuste Classic Web Bench: MAESTRO, CRATE, DYNAMO (su mando TASK analizó el Gruntfile real), IGNITION sirviendo estático y VITALS vigilando la calidad](images/es/task-rack.png)
+![El rack apuntando a una pequeña tienda en marcha — VERITAS pasó las pruebas, SURGE sirve el sitio, MONITOR imprime su registro, TEMPO marca el compás y PING pide la página en cada pulso](images/es/task-rack.png)
 
 **Lo básico:**
 
@@ -143,7 +143,7 @@ El rack es el corazón del producto. Cada herramienta de tu flujo de trabajo —
 - **Deshaz cualquier cambio estructural** con **⌘Z** — añadir, quitar y recablear dispositivos. Quitar un dispositivo en marcha detiene antes su proceso.
 - **Los preajustes** te dan un rack entero ya cableado con un clic — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. **Guardar patch** escribe el rack junto al proyecto como `.nmoxrack.json`; al apuntar de nuevo a ese proyecto, se carga. No se guarda nada hasta que lo pulsas.
 
-![Tab gira el rack — los cables conectan MAESTRO a través de CRATE, DYNAMO e IGNITION hasta VITALS](images/es/rack-rear.png)
+![Tab gira el rack — los cables de la misma ejecución: VERITAS arranca SURGE, los dos escriben en MONITOR, SURGE enciende TEMPO y le da a PING su dirección, y cada pulso de TEMPO dispara PING](images/es/rack-rear.png)
 
 **Coordinación, cuando tu tubería crece:**
 
@@ -169,7 +169,7 @@ El rack es el corazón del producto. Cada herramienta de tu flujo de trabajo —
 
 ### KVASIR — explica el último fallo
 
-![KVASIR explicando una ejecución fallida real: el diagnóstico autorizado en el frontal y los pasos completos de solución en el visor](images/es/kvasir-explain.png)
+![KVASIR explicando una ejecución fallida real: el diagnóstico autorizado y la solución en el frontal](images/es/kvasir-explain.png)
 
 **KVASIR** es asistencia de IA a la manera del rack: un dispositivo que explica el error que hay ahora mismo en el bus MONITOR, no una barra lateral de chat. Cuando una ejecución falla, pulsa **EXPLAIN** y KVASIR le pregunta a tu IA qué salió mal y cuál es el siguiente paso concreto. Un veredicto breve aparece en la pantalla; **VIEW** abre la respuesta completa. **MODEL** elige entre **FAST** (rápido y barato, el valor por omisión) y **DEEP** (más potente). EXPLAIN es azul: lee y pregunta, nunca toca tu proyecto.
 

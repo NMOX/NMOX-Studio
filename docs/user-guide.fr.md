@@ -133,7 +133,7 @@ Vous arrivez de VS Code ? [Venir de VS Code](coming-from-vscode.fr.md) fait cor
 
 Le rack est le cœur du produit. Chaque outil de votre flux de travail — npm, l’empaqueteur, le lanceur de tests, le serveur de développement, le linter, git, le déploiement — est un appareil matériel dans un rack : les boutons rotatifs choisissent la tâche, GO l’exécute, les LED montrent l’état, et un afficheur vous dit avec des mots ce qui s’est passé.
 
-![Le rack pointé sur un site jQuery classique — le préréglage Classic Web Bench : MAESTRO, CRATE, DYNAMO (son bouton TASK a analysé le vrai Gruntfile), IGNITION servant du statique, VITALS veillant sur la qualité](images/fr/task-rack.png)
+![Le rack pointé sur une petite boutique en marche — VERITAS a passé les tests, SURGE sert le site, MONITOR affiche son journal, TEMPO bat la mesure et PING demande la page à chaque battement](images/fr/task-rack.png)
 
 **Les bases :**
 
@@ -143,7 +143,7 @@ Le rack est le cœur du produit. Chaque outil de votre flux de travail — npm, 
 - **Annulez toute modification de structure** avec **⌘Z** — ajouts, retraits et recâblages. Retirer un appareil en marche arrête d’abord son processus.
 - **Les préréglages** vous donnent un rack entier déjà câblé en un clic — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. **Enregistrer le patch** écrit le rack à côté du projet sous le nom `.nmoxrack.json` ; viser de nouveau ce projet le recharge. Rien n’est enregistré tant que vous n’appuyez pas dessus.
 
-![Tab retourne le rack — les cordons relient MAESTRO à travers CRATE, DYNAMO et IGNITION jusqu’à VITALS](images/fr/rack-rear.png)
+![Tab retourne le rack — les cordons de la même exécution : VERITAS démarre SURGE, tous deux écrivent dans MONITOR, SURGE allume TEMPO et donne son adresse à PING, et chaque battement de TEMPO déclenche PING](images/fr/rack-rear.png)
 
 **La coordination, quand votre pipeline grandit :**
 
@@ -169,7 +169,7 @@ Le rack est le cœur du produit. Chaque outil de votre flux de travail — npm, 
 
 ### KVASIR — expliquer le dernier échec
 
-![KVASIR expliquant un échec réel : le diagnostic consenti sur la façade et les étapes complètes de correction dans la visionneuse](images/fr/kvasir-explain.png)
+![KVASIR expliquant un échec réel : le diagnostic consenti et la correction sur la façade](images/fr/kvasir-explain.png)
 
 **KVASIR** est l’assistance par IA à la manière du rack : un appareil qui explique l’erreur présente sur le bus MONITOR, pas une barre latérale de discussion. Quand une exécution échoue, pressez **EXPLAIN** et KVASIR demande à votre IA ce qui a mal tourné et quelle est l’étape suivante concrète. Un verdict court s’affiche ; **VIEW** ouvre la réponse entière. **MODEL** choisit entre **FAST** (rapide et économique, par défaut) et **DEEP** (plus puissant). EXPLAIN est bleu : il lit et demande, il ne touche jamais à votre projet.
 
