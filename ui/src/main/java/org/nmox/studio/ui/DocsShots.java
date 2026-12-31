@@ -791,26 +791,12 @@ public class DocsShots implements Runnable {
                     return;
                 }
                 poll.stop();
-                leaveTheSearchField();
+                DocsWindow.leaveTheSearchField();
                 javax.swing.Timer settle = new javax.swing.Timer(SETTLE_MS, e2 -> atItsMoment(stage, then));
                 settle.setRepeats(false);
                 settle.start();
             });
             poll.start();
-        }
-
-        /**
-         * The toolbar's search field shows its hint only while the cursor is
-         * elsewhere, and it is the first field of the window: a run that
-         * paints one scene alone leaves the cursor there.
-         */
-        private static void leaveTheSearchField() {
-            java.awt.KeyboardFocusManager focus = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager();
-            java.awt.Component owner = focus.getFocusOwner();
-            if (owner instanceof javax.swing.text.JTextComponent
-                    && javax.swing.SwingUtilities.getAncestorOfClass(TopComponent.class, owner) == null) {
-                focus.clearFocusOwner();
-            }
         }
 
         private void atItsMoment(Staged stage, Runnable then) {

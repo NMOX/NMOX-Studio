@@ -275,4 +275,18 @@ final class DocsWindow {
             LOG.warning("the window was not dropped on the editor's " + side + ": " + moved);
         }
     }
+
+    /**
+     * The toolbar's search field shows its hint only while the cursor is
+     * elsewhere, and it is the first field of the window: a run that
+     * paints one scene alone leaves the cursor there.
+     */
+    static void leaveTheSearchField() {
+        java.awt.KeyboardFocusManager focus = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        java.awt.Component owner = focus.getFocusOwner();
+        if (owner instanceof javax.swing.text.JTextComponent
+                && javax.swing.SwingUtilities.getAncestorOfClass(org.openide.windows.TopComponent.class, owner) == null) {
+            focus.clearFocusOwner();
+        }
+    }
 }
