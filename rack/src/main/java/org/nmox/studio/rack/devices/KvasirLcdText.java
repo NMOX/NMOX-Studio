@@ -34,10 +34,11 @@ import java.util.regex.Pattern;
  * wrong name, where four underscores too many are only noise.
  *
  * <p>{@link #glance} then picks the rows. Blank lines and code-fence marks
- * take no row. A line that is only a label ({@code Fix:}) is joined to the
- * line under it. When the answer has two or more labelled sections
+ * take no row. A line that is only a label ({@code Fix:}, {@code ## Fix})
+ * is joined to the line under it. When the answer has two or more labelled sections
  * ({@code Diagnosis: …}, {@code Fix: …}) the LCD shows the first sentence
- * of each, one per row, so the fix is on the glass and not below it;
+ * of each, so the fix is on the glass and not below it, and the third row
+ * takes the end of a sentence that is too wide for its own;
  * otherwise it shows the first rows as they come. The LCD itself ends a
  * row that is too wide in an ellipsis.
  *
@@ -66,8 +67,19 @@ final class KvasirLcdText {
     /** Where emphasis may close: before nothing, a space, or one of these. */
     private static final String AFTER = ".,;:!?)]}\"'\u201D\u2019\u00BB\u2014\u2013-|\u2026";
 
-    /** One to three words and a colon: {@code Fix:}, {@code Root cause:}. */
-    private static final Pattern LABEL = Pattern.compile("^\\p{L}[\\p{L}\\p{N}]*(?: [\\p{L}\\p{N}]+){0,2}:");
+    /** One to three words, as every script writes them: a vowel sign of Hindi is a mark, not a letter. */
+    private static final String WORDS = "\\p{L}[\\p{L}\\p{M}\\p{N}]*(?: [\\p{L}\\p{M}\\p{N}]+){0,2}";
+    /**
+     * Those words and a colon: {@code Fix:}, {@code Root cause:}. French sets
+     * a space before the colon, and Chinese has a colon of its own with no
+     * space after it.
+     */
+    private static final Pattern LABEL = Pattern.compile("^" + WORDS + "(?:[ \\u00A0\\u202F]?:|\\uFF1A)");
+    /** A label written as a heading or as a bold line of its own, with no colon: {@code ## Fix}, {@code **Fix**}. */
+    private static final Pattern TITLE = Pattern.compile("^(?:#{1,6} +.*|\\*\\*[^*]+\\*\\*|__[^_]+__)$");
+    /** The English word a model adds to a heading of another language: {@code ## निदान (Diagnosis)}. */
+    private static final Pattern GLOSS = Pattern.compile(" \\([^()]*\\)$");
+    private static final Pattern TITLE_WORDS = Pattern.compile("^" + WORDS + "$");
     private static final int LABEL_MAX = 24;
     private static final Pattern BULLET = Pattern.compile("^[-*+] +");
     /** A list mark, bulleted or numbered: looked past to find a label, never removed for it. */
@@ -100,7 +112,11 @@ final class KvasirLcdText {
             if (trimmed.isEmpty()) {
                 continue;
             }
-            lines.add((fenced ? raw : plain(raw)).stripTrailing());
+            String line = (fenced ? raw : plain(raw)).stripTrailing();
+            String words = GLOSS.matcher(line.strip()).replaceFirst("");
+            boolean title = !fenced && TITLE.matcher(trimmed).matches()
+                    && words.length() <= LABEL_MAX && TITLE_WORDS.matcher(words).matches();
+            lines.add(title ? words + ":" : line);
         }
         List<String> rows = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
@@ -117,8 +133,30 @@ final class KvasirLcdText {
                 sections.add(section(row.strip()));
             }
         }
-        List<String> shown = sections.size() >= 2 ? sections : rows;
+        List<String> shown = sections.size() >= 2 ? overSpareRows(sections) : rows;
         return String.join("\n", shown.subList(0, Math.min(ROWS, shown.size())));
+    }
+
+    /**
+     * Two sections leave a row of the glass empty while the diagnosis ends
+     * in an ellipsis: a section too wide for its row goes on in the next one
+     * while there is a row to spare.
+     */
+    private static List<String> overSpareRows(List<String> sections) {
+        List<String> out = new ArrayList<>();
+        int spare = ROWS - sections.size();
+        for (String section : sections) {
+            int cut = section.length() > KvasirDevice.LCD_COLUMNS && spare > 0
+                    ? section.lastIndexOf(' ', KvasirDevice.LCD_COLUMNS) : -1;
+            if (cut > 0) {
+                out.add(section.substring(0, cut));
+                out.add(section.substring(cut + 1));
+                spare--;
+            } else {
+                out.add(section);
+            }
+        }
+        return out;
     }
 
     /** Whether the line opens (after a list mark, if it has one) with a short label and a colon. */
@@ -126,7 +164,7 @@ final class KvasirLcdText {
         String t = ITEM.matcher(line.strip()).replaceFirst("");
         java.util.regex.Matcher m = LABEL.matcher(t);
         return m.find() && m.end() <= LABEL_MAX + 1
-                && (m.end() == t.length() || t.charAt(m.end()) == ' ');
+                && (m.end() == t.length() || t.charAt(m.end()) == ' ' || t.charAt(m.end() - 1) == '\uFF1A');
     }
 
     /** A label and nothing after it: the line a model writes above a section. */
@@ -146,18 +184,24 @@ final class KvasirLcdText {
         int from = item.find() ? item.end() : 0;
         java.util.regex.Matcher label = LABEL.matcher(row.substring(from));
         int head = label.find() ? from + label.end() : from;
-        return row.substring(0, head) + firstSentence(row.substring(head));
+        // "Fix: 1. Run it again." is the first step of a list: its number is not the sentence
+        String text = ITEM.matcher(row.substring(head).strip()).replaceFirst("");
+        return text.isEmpty() ? row.substring(0, head) : row.substring(0, head) + " " + firstSentence(text);
     }
 
     /**
      * Up to the first full stop, question mark or exclamation mark that
      * ends a sentence: one followed by a space and then anything but a
      * lower-case letter (so {@code e.g. this} and {@code v1.2} do not end
-     * one). The whole text when there is no such place.
+     * one). The full stops of Chinese and Hindi end one wherever they stand.
+     * The whole text when there is no such place.
      */
     static String firstSentence(String text) {
         for (int i = 0; i < text.length() - 1; i++) {
             char c = text.charAt(i);
+            if ("\u3002\uFF01\uFF1F\u0964".indexOf(c) >= 0) {
+                return text.substring(0, i + 1);
+            }
             if ((c == '.' || c == '!' || c == '?') && text.charAt(i + 1) == ' ') {
                 int next = i + 1;
                 while (next < text.length() && text.charAt(next) == ' ') {

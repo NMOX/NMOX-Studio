@@ -27,8 +27,56 @@ class KvasirLcdTextTest {
                 + "while the pool warms up.\n\n**Fix:**\n- Change `expect(200)` in `health_check.test.js`. "
                 + "Or wait for the pool.\n\nRun `npm test` again.";
         assertThat(KvasirLcdText.glance(answer)).isEqualTo(
-                "Diagnosis: The /health endpoint and the test disagree on the status.\n"
+                "Diagnosis: The /health endpoint and the test disagree on\nthe status.\n"
                 + "Fix: Change expect(200) in health_check.test.js.");
+    }
+
+    @Test
+    @DisplayName("a fix that is a numbered list shows its first step, not the number (photographed as 'Fix: 1.')")
+    void aNumberedFix() {
+        String expected = "Diagnosis: The discount is wrong.\nFix: Open cart.js and take ten percent off.";
+        assertThat(KvasirLcdText.glance("**Diagnosis:** The discount is wrong.\n\n**Fix:** 1. Open `cart.js` and take ten"
+                + " percent off. 2. Run the tests.")).isEqualTo(expected);
+        assertThat(KvasirLcdText.glance("**Diagnosis:** The discount is wrong.\n\n**Fix:**\n1. Open `cart.js` and take ten"
+                + " percent off.\n2. Run the tests.")).isEqualTo(expected);
+        assertThat(KvasirLcdText.glance("Diagnosis: x\nFix:")).as("an empty section keeps its label")
+                .isEqualTo("Diagnosis: x\nFix:");
+    }
+
+    @Test
+    @DisplayName("a label written as a heading, or bold on a line of its own, stands before its text (photographed in Hebrew: three rows, and the fix was a bare word)")
+    void aLabelThatIsATitle() {
+        assertThat(KvasirLcdText.glance("## \u05D0\u05D1\u05D7\u05E0\u05D4\n\none two.\n\n## \u05EA\u05D9\u05E7\u05D5\u05DF\n\nthree."))
+                .isEqualTo("\u05D0\u05D1\u05D7\u05E0\u05D4: one two.\n\u05EA\u05D9\u05E7\u05D5\u05DF: three.");
+        assertThat(KvasirLcdText.glance("**Diagnosis**\nIt is off.\n**Fix**\n1. Turn it on."))
+                .isEqualTo("Diagnosis: It is off.\nFix: Turn it on.");
+        assertThat(KvasirLcdText.glance("## \u0938\u092E\u0938\u094D\u092F\u093E (Diagnosis)\none.\n## \u0938\u0941\u0927\u093E\u0930 (Fix)\ntwo."))
+                .as("the English word beside it is left out").isEqualTo("\u0938\u092E\u0938\u094D\u092F\u093E: one.\n\u0938\u0941\u0927\u093E\u0930: two.");
+        assertThat(KvasirLcdText.glance("## What went wrong in this run\nIt is off.")).as("a heading that is a sentence is no label")
+                .isEqualTo("What went wrong in this run\nIt is off.");
+        assertThat(KvasirLcdText.glance("Stopped\nport 3000 is taken")).as("a plain word on a line is no label")
+                .isEqualTo("Stopped\nport 3000 is taken");
+    }
+
+    @Test
+    @DisplayName("labels and full stops as French, Hindi and Chinese write them")
+    void labelsOfOtherScripts() {
+        assertThat(KvasirLcdText.glance("**Diagnostic :** Faux. Encore.\n**Correctif\u00A0:** Corrigez. Relancez."))
+                .isEqualTo("Diagnostic : Faux.\nCorrectif\u00A0: Corrigez.");
+        assertThat(KvasirLcdText.glance("**\u0928\u093F\u0926\u093E\u0928:** \u0915\u094B\u0921 \u0964 a\n**\u0938\u0941\u0927\u093E\u0930:** b"))
+                .isEqualTo("\u0928\u093F\u0926\u093E\u0928: \u0915\u094B\u0921 \u0964\n\u0938\u0941\u0927\u093E\u0930: b");
+        assertThat(KvasirLcdText.glance("**\u8BCA\u65AD\uFF1A** \u9519\u3002\u53C8\n**\u4FEE\u590D\uFF1A**\n\u6539\u3002\u597D"))
+                .isEqualTo("\u8BCA\u65AD\uFF1A \u9519\u3002\n\u4FEE\u590D\uFF1A \u6539\u3002");
+    }
+
+    @Test
+    @DisplayName("the row two sections leave empty takes the end of the one that is too wide; three sections keep a row each")
+    void theSpareRow() {
+        String wide = "word ".repeat(15).strip() + ".";
+        assertThat(KvasirLcdText.glance("Diagnosis: ok.\nFix: " + wide).split("\n")).hasSize(3)
+                .allSatisfy(row -> assertThat(row.length()).isLessThanOrEqualTo(KvasirDevice.LCD_COLUMNS));
+        assertThat(KvasirLcdText.glance("Diagnosis: " + wide + "\nCause: no.\nFix: yes.").split("\n"))
+                .containsExactly("Diagnosis: " + wide, "Cause: no.", "Fix: yes.");
     }
 
     @Test
