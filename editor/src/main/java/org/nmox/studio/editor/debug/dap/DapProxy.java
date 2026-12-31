@@ -130,7 +130,7 @@ public final class DapProxy {
         }
         DapProxy proxy = new DapProxy(parent, proxySide, actionSide, adapterPort, onClosed);
         proxy.pump("nmox-dap-client", proxySide, proxy::onClientFrame);
-        proxy.pump("nmox-dap-parent", parent, proxy::onParentFrame, proxy::onParentGone);
+        proxy.pump("nmox-dap-parent", parent, proxy::onParentFrame, () -> proxy.start.hungUp(proxy.sessionEnded.get()));
         return proxy;
     }
 
@@ -180,12 +180,9 @@ public final class DapProxy {
         }
         String command = frame.optString("command");
         int clientSeq = frame.optInt("seq");
-        if ("launch".equals(command) || "attach".equals(command)) {
-            startUnanswered = true;
-        }
+        start.asked(command);
         switch (command) {
             case "disconnect", "terminate" -> {
-                startUnanswered = false;
                 // Both connections must hear it; the client gets one reply.
                 // Gated on childSocket, NOT spliced: a disconnect can land
                 // while the child dance is still running (spliced flips only
@@ -232,13 +229,7 @@ public final class DapProxy {
     private void onParentFrame(JSONObject frame) throws IOException {
         switch (frame.optString("type")) {
             case "response" -> {
-                String command = frame.optString("command");
-                if ("launch".equals(command) || "attach".equals(command)) {
-                    startUnanswered = false;
-                    if (!frame.optBoolean("success", true)) {
-                        refused.accept(whyRefused(frame));
-                    }
-                }
+                start.answered(frame);
                 Integer origin = parentPending.remove(frame.optInt("request_seq"));
                 if (origin != null && origin != PROXY) {
                     forwardToClient(frame, origin);
@@ -261,40 +252,12 @@ public final class DapProxy {
         }
     }
 
-    /** The adapter's own sentence for a launch it did not do; the platform's client drops it. */
-    private static String whyRefused(JSONObject response) {
-        JSONObject body = response.optJSONObject("body");
-        JSONObject error = body == null ? null : body.optJSONObject("error");
-        String said = error == null ? "" : error.optString("format");
-        return said.isBlank() ? response.optString("message") : said;
-    }
-
-    /**
-     * The launcher's link is gone. js-debug's server does not answer a launch
-     * that failed: it prints why and hangs up (measured with 1.151.0 and a
-     * browser that ended at once). So a link that goes with the launch still
-     * open is a refusal, unless the client had asked for the end itself.
-     */
-    private void onParentGone() {
-        if (startUnanswered && !sessionEnded.get()) {
-            startUnanswered = false;
-            refused.accept("");
-        }
-    }
-
-    /** From the client's launch or attach to its answer; asking for the end takes it back. */
-    private volatile boolean startUnanswered;
-
-    /**
-     * Hears why the adapter did not start, or attach to, what it was asked
-     * to. Empty when it hung up without an answer: what it printed is then
-     * all there is ({@link JsDebugServer#lastError}).
-     */
+    /** Hears why the adapter did not start, or attach to, what it was asked to ({@link StartAnswer}). */
     public void onRefused(java.util.function.Consumer<String> refused) {
-        this.refused = refused;
+        start.onRefused(refused);
     }
 
-    private volatile java.util.function.Consumer<String> refused = why -> { };
+    private final StartAnswer start = new StartAnswer();
 
     private void onChildFrame(JSONObject frame) throws IOException {
         switch (frame.optString("type")) {

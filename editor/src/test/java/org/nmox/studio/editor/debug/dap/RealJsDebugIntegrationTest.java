@@ -55,12 +55,10 @@ class RealJsDebugIntegrationTest {
 
     @Test
     @DisplayName("a browser that ends at once is said, in the adapter's own words")
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "the browser that ends at once is a shell script")
     void aBrowserThatEndsAtOnce(@TempDir Path dir) throws Exception {
         assumeTrue(nodePresent(), "node not installed");
-        Path browser = Files.writeString(dir.resolve("chrome"), "#!/bin/sh\nexit 3\n");
-        assertThat(browser.toFile().setExecutable(true)).isTrue();
+        // java knows none of a browser's switches and ends, on every system
+        Path browser = Path.of(ProcessHandle.current().info().command().orElseThrow());
         java.util.concurrent.CompletableFuture<String> why = new java.util.concurrent.CompletableFuture<>();
         server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
         proxy = DapProxy.start(server.port(), () -> { });

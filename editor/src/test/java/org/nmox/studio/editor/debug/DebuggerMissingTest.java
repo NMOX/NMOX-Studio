@@ -110,7 +110,7 @@ class DebuggerMissingTest {
     @Test
     @DisplayName("a folder that cannot even be listed for a moment is tried again")
     @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "a folder nobody may list is made with the Unix permission bits")
+            disabledReason = "LAW_DOES_NOT_APPLY: Windows has no permission bit that forbids listing a folder")
     void aFolderThatCannotBeListed() throws Exception {
         Path profile = Files.createDirectories(dir.resolve("profile"));
         File inside = Files.createDirectories(profile.resolve("Default")).toFile();
