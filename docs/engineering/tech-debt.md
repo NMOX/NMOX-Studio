@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-43 items.
+44 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -46,6 +46,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 184 | correctness | BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds. |
 | 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
 | 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
@@ -73,7 +74,7 @@ code again is a decision; one you only remember making is a guess.
 | 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
-| 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
+| 163 | proof | A link to a folder made without an administrator's rights (a junction) is in no test. |
 | 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
