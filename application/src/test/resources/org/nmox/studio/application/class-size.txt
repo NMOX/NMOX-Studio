@@ -37,7 +37,7 @@ project/src/main/java/org/nmox/studio/project/ProjectExplorerTopComponent.java 1
 
 rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175 +68 each answer is compared with the project it was asked in, and Export CI asks before it replaces a file
 
-rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +115 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload; an edit lost at a project change is said, and a file that says the same keeps the pieces; closing the window writes the edit that still waits
+rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +116 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload; an edit lost at a project change is said, and a file that says the same keeps the pieces; closing the window writes the edit that still waits; the code of the chosen piece is lit where the platform paints it
 
 rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023 +4 the failure that is sent is the one that was shown
 
