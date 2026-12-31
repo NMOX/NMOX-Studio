@@ -2954,7 +2954,10 @@ keeps a chord in that profile too.
   STOPPED — neither a green nor a failure, and never the thing KVASIR
   is asked to explain.
 - **SONAR** shows who owns your ports, cross-referenced with Docker, with
-  a one-click kill for the squatter on 3000.
+  a one-click kill for the squatter on 3000. It asks `lsof` on macOS and
+  Linux and `netstat` on Windows; where that program is missing or fails
+  it says COULD NOT LOOK, and VIEW says why. A program Windows does not
+  name is shown as `?`, and SONAR leaves it alone.
 - **Never-clobber files.** Every studio workspace file
   (`.nmoxrack.json`, `.nmoxapi.json`, `.nmoxdb.json`, `.nmoxweb3.json`,
   `.nmoxinfra.json`, `.nmoxtasks.json`, `.nmoxblocks.json`) reloads when

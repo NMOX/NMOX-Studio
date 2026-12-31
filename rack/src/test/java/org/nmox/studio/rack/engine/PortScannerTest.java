@@ -53,4 +53,63 @@ class PortScannerTest {
     void emptyOutput() {
         assertThat(PortScanner.parse("")).isEmpty();
     }
+
+    /** A program that ends with this code after these words; a "|" in them ends a line. */
+    private static List<String> says(int exit, String out, String err) {
+        return org.nmox.studio.rack.JavaChild.command(Lister.class, Integer.toString(exit), out, err);
+    }
+
+    /** Stands in for lsof and netstat on every system. */
+    public static final class Lister {
+
+        public static void main(String[] args) {
+            System.out.print(args[1].replace('|', '\n'));
+            System.err.print(args[2].replace('|', '\n'));
+            System.exit(Integer.parseInt(args[0]));
+        }
+    }
+
+    @Test
+    @DisplayName("a tool that is not there, or that fails, has not looked, and the sweep says which (ledger 158)")
+    void couldNotLook() {
+        PortScanner.Sweep missing = PortScanner.sweep(List.of("nmox-no-such-lister"), false);
+        assertThat(missing.looked()).isFalse();
+        assertThat(missing.why()).contains("nmox-no-such-lister").contains("not");
+        PortScanner.Sweep failed = PortScanner.sweep(says(1, "", "lsof: unacceptable port specification"), false);
+        assertThat(failed.looked()).isFalse();
+        assertThat(PortScanner.sweep(says(127, "", ""), false).looked()).isFalse();
+        assertThat(PortScanner.sweep(says(1, "", ""), true).looked()).as("netstat ends with 0 or has failed").isFalse();
+        assertThat(PortScanner.sweep(says(0, "", ""), true).looked()).isTrue();
+    }
+
+    @Test
+    @DisplayName("lsof ends with 1 where nothing listens, and may grumble about a file system: it has looked")
+    void lookedAndFoundNone() {
+        assertThat(PortScanner.sweep(says(1, "", ""), false)).isEqualTo(new PortScanner.Sweep(List.of(), null));
+        assertThat(PortScanner.sweep(says(1, "", "lsof: WARNING: can't stat() tracefs file system"), false).looked()).isTrue();
+        assertThat(PortScanner.sweep(says(1, "p5|cnode|n*:3000|", "lsof: no pwd entry for UID 9"), false).ports())
+                .containsExactly(new PortScanner.PortInfo(3000, 5, "node"));
+    }
+
+    @Test
+    @DisplayName("Windows: netstat's listening rows, in any language, IPv6 too, with the program's name by its number")
+    void netstat() {
+        String german = """
+
+                Aktive Verbindungen
+
+                  Proto  Lokale Adresse         Remoteadresse          Status           PID
+                  TCP    0.0.0.0:135            0.0.0.0:0              ABH\u00d6REN         1204
+                  TCP    127.0.0.1:5173         0.0.0.0:0              ABH\u00d6REN         8812
+                  TCP    127.0.0.1:5173         127.0.0.1:50211        HERGESTELLT      8812
+                  TCP    127.0.0.1:50211        127.0.0.1:5173         HERGESTELLT      9000
+                  TCP    [::]:135               [::]:0                 ABH\u00d6REN         1204
+                  TCP    [::1]:3000             [::]:0                 ABH\u00d6REN         77
+                  UDP    0.0.0.0:5353           *:*                                    4242
+                """.replace("\n", "\r\n");
+        assertThat(PortScanner.parseNetstat(german, pid -> pid == 8812 ? "node.exe" : ""))
+                .containsExactly(new PortScanner.PortInfo(135, 1204, ""), new PortScanner.PortInfo(3000, 77, ""),
+                        new PortScanner.PortInfo(5173, 8812, "node.exe"));
+        assertThat(PortScanner.parseNetstat("", pid -> "")).isEmpty();
+    }
 }
