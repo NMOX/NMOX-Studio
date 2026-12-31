@@ -40,9 +40,10 @@ Optionen ▸ Rack & Cloud.
    die Daten erhält, und führt genau auf, was Ihren Rechner verlässt: den
    fehlgeschlagenen Befehl, seinen Exit-Code, ≤5 Zeilen seiner Ausgabe,
    den Gerätenamen und den Projektnamen — und sonst nichts (kein
-   Quelltext, keine Umgebung, keine Geheimnisse). Das
-   Arbeitsbereichs-Vertrauen sichert das *Ausführen* von Code ab; dieser
-   nach außen gerichtete Datenfluss bekommt seine eigene Schranke.
+   Quelltext, keine Umgebung). Was wie ein Schlüssel oder ein Passwort
+   aussieht, wird vorher entfernt. Das Arbeitsbereichs-Vertrauen sichert
+   das *Ausführen* von Code ab; dieser nach außen gerichtete Datenfluss
+   bekommt seine eigene Schranke.
 
 4. **Lesen Sie das Urteil.** Eine kurze Diagnose erscheint auf dem
    mehrzeiligen LCD; drücken Sie **VIEW**, um die vollständige Erklärung

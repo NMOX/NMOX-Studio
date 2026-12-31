@@ -37,9 +37,10 @@ Opções ▸ Rack e nuvem.
    de consentimento único, por provedor, que nomeia a empresa que recebe os
    dados e diz exatamente o que sai da sua máquina: o comando que falhou, o
    código de saída dele, ≤5 linhas da saída dele, o nome do dispositivo e o
-   nome do projeto — e mais nada (nem código-fonte, nem ambiente, nem
-   segredos). A Confiança no espaço de trabalho protege *a execução* de
-   código; este fluxo de dados para fora ganha a própria barreira.
+   nome do projeto — e mais nada (nem código-fonte, nem ambiente). O que
+   parece uma chave ou senha é retirado antes. A Confiança no espaço de
+   trabalho protege *a execução* de código; este fluxo de dados para fora
+   ganha a própria barreira.
 
 4. **Leia o veredito.** Um diagnóstico curto aparece no visor de várias
    linhas; aperte **VIEW** para abrir a explicação completa numa janela de

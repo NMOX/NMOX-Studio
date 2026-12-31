@@ -39,9 +39,10 @@ Mga Pagpipilian ▸ Rack at Cloud pati.
    pinapangalanan ang vendor na tatanggap ng data at inilalahad nang
    eksakto kung ano ang umaalis sa iyong makina: ang nabigong command, ang
    exit code nito, ≤5 linya ng output nito, ang pangalan ng device, at ang
-   pangalan ng proyekto — at walang iba (walang source, walang environment,
-   walang lihim). Binabantayan ng Tiwala sa Workspace ang *pagpapatakbo* ng
-   code; may sarili nitong tarangkahan ang palabas na daloy ng data na ito.
+   pangalan ng proyekto — at walang iba (walang source, walang
+   environment). Inaalis muna ang anumang mukhang key o password.
+   Binabantayan ng Tiwala sa Workspace ang *pagpapatakbo* ng code; may
+   sarili nitong tarangkahan ang palabas na daloy ng data na ito.
 
 4. **Basahin ang hatol.** Lumilitaw ang maikling diyagnosis sa LCD na may
    maraming linya; pindutin ang **VIEW** para buksan ang buong paliwanag

@@ -35,8 +35,9 @@ berlaku untuk setiap wajah KVASIR dan juga ada di Opsi ▸ Rack & Awan.
    jalannya sendiri, per penyedia, yang menyebut vendor penerima data dan merinci
    persis apa yang meninggalkan mesin Anda: perintah yang gagal, kode keluarnya, ≤5
    baris keluarannya, nama perangkat, dan nama proyek — dan tidak ada yang lain
-   (tanpa kode sumber, tanpa lingkungan, tanpa rahasia). Kepercayaan ruang kerja
-   menjaga *menjalankan* kode; aliran data keluar ini punya gerbangnya sendiri.
+   (tanpa kode sumber, tanpa lingkungan). Apa pun yang tampak seperti kunci atau
+   kata sandi dihapus lebih dulu. Kepercayaan ruang kerja menjaga *menjalankan*
+   kode; aliran data keluar ini punya gerbangnya sendiri.
 
 4. **Baca putusannya.** Diagnosis singkat muncul di LCD multibaris; tekan
    **VIEW** untuk membuka penjelasan lengkapnya di jendela percakapan. Kenop **MODEL** memilih FAST (bawaan) atau

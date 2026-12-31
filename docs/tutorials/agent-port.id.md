@@ -74,7 +74,7 @@ terhadap keluaran sungguhan oleh build), dan dianotasi
 | `run_history` | Peluncuran dan keluaran dari perekam penerbangan, terbaru lebih dulu, setiap keluaran dengan perintah, kode, dan durasinya; jalannya yang Anda hentikan sendiri terbaca `stopped`, tidak pernah `failed` | `limit` |
 | `live_servers` | Setiap server pengembangan yang diketahui IDE sedang menyajikan, dengan URL-nya | — |
 | `live_runs` | Setiap perintah yang sedang berjalan saat ini (yang akan dihentikan ■ di bilah alat), dengan waktu mulainya | — |
-| `last_failure` | Jalannya gagal yang paling baru: perangkat, perintah, kode keluar, sampai lima baris galat | — |
+| `last_failure` | Jalannya gagal yang paling baru: perangkat, perintah, kode keluar, sampai lima baris keluarannya yang menyebutkan apa yang salah | — |
 | `diagnostics` | Apa yang saat ini dilaporkan linter dan pemeriksa | `file` (penyaring substring) |
 | `find_symbol` | Di mana sebuah nama dideklarasikan — indeks yang sama dengan Ke simbol (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Struktur satu berkas — butir-butir milik Navigator sendiri | `file` |

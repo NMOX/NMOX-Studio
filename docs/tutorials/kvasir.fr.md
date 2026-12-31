@@ -39,9 +39,10 @@ Options ▸ Rack et cloud.
    l’éditeur qui reçoit les données et détaille exactement ce qui quitte
    votre machine : la commande en échec, son code de sortie, au plus 5
    lignes de sa sortie, le nom de l’appareil et le nom du projet — et
-   rien d’autre (ni source, ni environnement, ni secrets). La confiance
-   de l’espace de travail garde l’*exécution* de code ; ce flux de
-   données sortant a sa propre porte.
+   rien d’autre (ni source, ni environnement). Ce qui ressemble à une
+   clé ou à un mot de passe est retiré avant. La confiance de l’espace
+   de travail garde l’*exécution* de code ; ce flux de données sortant a
+   sa propre porte.
 
 4. **Lisez le verdict.** Un court diagnostic s’affiche sur l’afficheur
    multiligne ; pressez **VIEW** pour ouvrir l’explication complète dans une

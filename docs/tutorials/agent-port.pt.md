@@ -72,7 +72,7 @@ valida o esquema contra a saída real) e vem anotada com
 | `run_history` | As partidas e saídas do gravador de voo, mais recentes primeiro, cada saída com o comando, o código e a duração; uma execução que você mesmo parou aparece como `stopped`, nunca `failed` | `limit` |
 | `live_servers` | Cada servidor de desenvolvimento que a IDE sabe estar servindo, com a URL | — |
 | `live_runs` | Cada comando rodando neste momento (o que o ■ da barra pararia), com a hora em que começou | — |
-| `last_failure` | A execução com falha mais recente: dispositivo, comando, código de saída, até cinco linhas de erro | — |
+| `last_failure` | A execução com falha mais recente: dispositivo, comando, código de saída, até cinco linhas da saída dela que dizem o que deu errado | — |
 | `diagnostics` | O que os linters e verificadores estão apontando agora | `file` (filtro por trecho) |
 | `find_symbol` | Onde um nome é declarado — o mesmo índice de Ir para o símbolo (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | A estrutura de um arquivo — os próprios itens do Navegador (⌘7) | `file` |

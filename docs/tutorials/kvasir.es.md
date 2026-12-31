@@ -39,9 +39,10 @@ Opciones ▸ Rack y nube.
    al proveedor que recibe los datos y detalla exactamente lo que sale de
    tu máquina: el comando que falló, su código de salida, ≤5 líneas de su
    salida, el nombre del dispositivo y el nombre del proyecto, y nada más
-   (ni código fuente, ni entorno, ni secretos). La confianza del espacio
-   de trabajo protege la *ejecución* de código; este flujo de datos hacia
-   fuera tiene su propia compuerta.
+   (ni código fuente, ni entorno). Lo que parece una clave o una
+   contraseña se quita antes. La confianza del espacio de trabajo protege
+   la *ejecución* de código; este flujo de datos hacia fuera tiene su
+   propia compuerta.
 
 4. **Lee el veredicto.** En la pantalla LCD de varias líneas aparece un
    diagnóstico breve; pulsa **VIEW** para abrir la explicación completa

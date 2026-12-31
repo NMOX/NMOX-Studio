@@ -76,7 +76,7 @@ prüft das Schema gegen die echte Ausgabe) und ist mit
 | `run_history` | Starts und Enden aus dem Flugschreiber, das Neueste zuerst, jedes Ende mit Befehl, Code und Dauer; ein Lauf, den Sie selbst angehalten haben, liest sich `stopped`, nie `failed` | `limit` |
 | `live_servers` | Jeder Entwicklungsserver, von dem die IDE weiß, dass er ausliefert, mit seiner URL | — |
 | `live_runs` | Jeder gerade laufende Befehl (das, was das ■ der Werkzeugleiste anhalten würde), mit seiner Startzeit | — |
-| `last_failure` | Der jüngste fehlgeschlagene Lauf: Gerät, Befehl, Exit-Code, bis zu fünf Fehlerzeilen | — |
+| `last_failure` | Der jüngste fehlgeschlagene Lauf: Gerät, Befehl, Exit-Code, bis zu fünf Zeilen seiner Ausgabe, die sagen, was schiefging | — |
 | `diagnostics` | Was Linter und Prüfer derzeit melden | `file` (Teilstring-Filter) |
 | `find_symbol` | Wo ein Name deklariert ist — derselbe Index wie Gehe zu Symbol… (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Die Struktur einer Datei — die Einträge des Navigators selbst | `file` |

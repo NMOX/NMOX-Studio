@@ -47,7 +47,7 @@ claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "
 | `run_history` | 飞行记录仪里的启动与退出，最新的在前，每次退出都带命令、退出码和耗时；你自己停掉的运行显示为 `stopped`，绝不是 `failed` | `limit` |
 | `live_servers` | IDE 所知的每一个正在提供服务的开发服务器，附带其 URL | — |
 | `live_runs` | 此刻正在运行的每一条命令（也就是工具栏的 ■ 会停掉的那些），附带开始时间 | — |
-| `last_failure` | 最近一次失败的运行：设备、命令、退出码，最多五行错误 | — |
+| `last_failure` | 最近一次失败的运行：设备、命令、退出码，最多五行说明出错原因的输出 | — |
 | `diagnostics` | 各代码检查器和检查工具当前报告的内容 | `file`（子串过滤） |
 | `find_symbol` | 某个名字在哪里声明 — 与转到符号（⌥⇧⌘O）用的是同一份索引 | `query`、`limit` |
 | `outline` | 单个文件的结构 — 就是导航器自己的那些条目 | `file` |

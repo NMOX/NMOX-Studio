@@ -73,7 +73,7 @@ sprawdza schemat na prawdziwym wyjściu) i ma adnotację
 | `run_history` | Starty i wyjścia z rejestratora lotu, od najnowszych, każde wyjście z poleceniem, kodem i czasem trwania; uruchomienie, które zatrzymałeś sam, czyta się jako `stopped`, nigdy `failed` | `limit` |
 | `live_servers` | Każdy serwer deweloperski, o którym IDE wie, że serwuje, z jego adresem | — |
 | `live_runs` | Każde polecenie działające w tej chwili (to, co zatrzymałoby ■ na pasku narzędzi), z czasem startu | — |
-| `last_failure` | Najnowsze nieudane uruchomienie: urządzenie, polecenie, kod wyjścia, do pięciu wierszy błędu | — |
+| `last_failure` | Najnowsze nieudane uruchomienie: urządzenie, polecenie, kod wyjścia, do pięciu wierszy jego wyjścia, które mówią, co poszło nie tak | — |
 | `diagnostics` | Co w tej chwili zgłaszają lintery i narzędzia sprawdzające | `file` (filtr podciągu) |
 | `find_symbol` | Gdzie zadeklarowano nazwę — ten sam indeks co Przejdź do symbolu (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Struktura jednego pliku — te same elementy co w Nawigatorze | `file` |

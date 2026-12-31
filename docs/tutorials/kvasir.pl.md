@@ -37,8 +37,9 @@ obejmuje każde oblicze KVASIR i jest też w Opcje ▸ Stojak i chmura.
    otrzymującą dane i wylicza dokładnie, co opuszcza twoją maszynę:
    nieudane polecenie, jego kod wyjścia, ≤5 wierszy jego wyjścia, nazwę
    urządzenia i nazwę projektu — i nic więcej (bez kodu źródłowego, bez
-   środowiska, bez sekretów). Zaufanie do obszaru roboczego pilnuje
-   *uruchamiania* kodu; ten wychodzący przepływ danych ma własną bramkę.
+   środowiska). To, co wygląda na klucz lub hasło, jest najpierw
+   usuwane. Zaufanie do obszaru roboczego pilnuje *uruchamiania* kodu;
+   ten wychodzący przepływ danych ma własną bramkę.
 
 4. **Przeczytaj werdykt.** Krótka diagnoza pojawia się na wielowierszowym
    wyświetlaczu; naciśnij **VIEW**, żeby otworzyć pełne wyjaśnienie w oknie

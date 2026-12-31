@@ -34,8 +34,9 @@ cấp áp dụng cho mọi gương mặt của KVASIR và cũng nằm ở Tùy c
    từng nhà cung cấp, gọi tên bên sẽ nhận dữ liệu và nói rõ đúng những gì rời
    khỏi máy bạn: lệnh bị hỏng, mã thoát của nó, tối đa 5 dòng đầu ra của nó, tên
    thiết bị và tên dự án — ngoài ra không có gì (không mã nguồn, không biến môi
-   trường, không bí mật). Lòng tin không gian làm việc canh việc *chạy* mã; còn
-   luồng dữ liệu đi ra ngoài này có cổng riêng.
+   trường). Những gì trông giống khóa hoặc mật khẩu sẽ được bỏ đi trước. Lòng
+   tin không gian làm việc canh việc *chạy* mã; còn luồng dữ liệu đi ra ngoài
+   này có cổng riêng.
 
 4. **Đọc phán quyết.** Một chẩn đoán ngắn hiện trên màn hình LCD nhiều dòng;
    nhấn **VIEW** để mở phần giải thích đầy đủ trong một cửa sổ hội thoại. Núm **MODEL** chọn FAST

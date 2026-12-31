@@ -72,7 +72,7 @@ ang schema laban sa tunay na output), at may anotasyong `readOnlyHint: true`.
 | `run_history` | Ang mga paglulunsad at paglabas mula sa flight recorder, pinakabago muna, bawat paglabas may command, code at tagal; ang run na ihininto mo mismo ay mababasang `stopped`, hindi kailanman `failed` | `limit` |
 | `live_servers` | Bawat dev server na kilala ng IDE na naghahain, kasama ang URL nito | — |
 | `live_runs` | Bawat command na tumatakbo ngayon (ang ihihinto ng ■ sa toolbar), kasama kung kailan nagsimula | — |
-| `last_failure` | Ang pinakahuling bumagsak na run: kagamitan, command, exit code, hanggang limang linya ng error | — |
+| `last_failure` | Ang pinakahuling bumagsak na run: kagamitan, command, exit code, hanggang limang linya ng output nito na nagsasabi kung ano ang nagkamali | — |
 | `diagnostics` | Ang kasalukuyang iniuulat ng mga linter at checker | `file` (substring na salaan) |
 | `find_symbol` | Kung saan idineklara ang isang pangalan — ang parehong index ng Pumunta sa simbolo (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Ang istruktura ng iisang file — ang mga item ng Navigator mismo | `file` |
