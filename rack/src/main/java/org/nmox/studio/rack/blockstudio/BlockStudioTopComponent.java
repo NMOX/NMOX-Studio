@@ -435,8 +435,8 @@ public final class BlockStudioTopComponent extends TopComponent {
         status.getAccessibleContext().setAccessibleName(Bundle.BlockStudioTopComponent_statusName());
 
         JScrollPane paletteScroll = new JScrollPane(palette);
-        paletteScroll.setPreferredSize(new Dimension(150, 100));
         paletteScroll.setBorder(BorderFactory.createTitledBorder(Bundle.BlockStudioTopComponent_piecesBorder()));
+        paletteScroll.setPreferredSize(new Dimension(Math.max(150, paletteScroll.getPreferredSize().width), 100));
         JScrollPane canvasScroll = new JScrollPane(canvas);
         canvasScroll.setBorder(BorderFactory.createTitledBorder(Bundle.BlockStudioTopComponent_canvasBorder()));
         JScrollPane codeScroll = new JScrollPane(codePane);
