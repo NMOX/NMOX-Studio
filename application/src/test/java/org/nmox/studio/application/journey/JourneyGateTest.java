@@ -134,6 +134,12 @@ class JourneyGateTest {
         assertThat(mayNotStart).as("the table was read").hasSizeGreaterThan(40);
         assertThat(Fixtures.STAND_INS).doesNotHaveDuplicates().containsAll(mayNotStart);
         assertThat(Journeys.SERVERS_THAT_READ).isEqualTo(read);
+        Matcher waiting = Pattern.compile("reads\\(m, \"([^\"]+)\", [^\"]*Asks\\.WAITS_ON_WINDOWS").matcher(source);
+        Set<String> wait = new TreeSet<>();
+        while (waiting.find()) {
+            wait.add(waiting.group(1));
+        }
+        assertThat(Journeys.WAIT_ON_WINDOWS).isEqualTo(wait);
     }
 
     @Test

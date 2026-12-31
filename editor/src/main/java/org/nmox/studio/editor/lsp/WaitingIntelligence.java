@@ -39,8 +39,9 @@ import org.openide.util.lookup.ServiceProvider;
  * <p>It names a language only where the answer is certain. The table of
  * always-waiting kinds holds servers that run the project's code whatever
  * the project holds and whose provider asks about trust before anything
- * else; a language with a server that only reads (Go, Python, YAML) never
- * waits and is never named, and a language missing from the table is not
+ * else; a language with a server that only reads (Python, YAML) never
+ * waits and is never named, except the two that wait on Windows
+ * ({@link #ON_WINDOWS}), and a language missing from the table is not
  * named either. The notice says so in general words when nothing is named,
  * so an unnamed language is a shorter notice and not a false one.
  * {@code WaitingIntelligenceTest} holds each row against the trust ledger.
@@ -77,6 +78,9 @@ public final class WaitingIntelligence implements TrustWaiters {
             Map.entry("adb", "ada_language_server"), Map.entry("ads", "ada_language_server"),
             Map.entry("f90", "fortls"), Map.entry("f95", "fortls"), Map.entry("f03", "fortls"), Map.entry("f08", "fortls"),
             Map.entry("move", "move-analyzer"), Map.entry("odin", "ols"), Map.entry("v", "v-analyzer"));
+
+    /** Readers that a file can make sign in to another computer, which is a thing of Windows: they wait there and nowhere else. */
+    static final Map<String, String> ON_WINDOWS = Map.of("go", "gopls", "toml", "taplo");
 
     /**
      * Servers whose provider looks for the binary before it asks about
@@ -148,6 +152,10 @@ public final class WaitingIntelligence implements TrustWaiters {
             if (binary != null && (!FOUND_FIRST.contains(binary) || onPath.test(binary))) {
                 waiting.add(binary);
             }
+            String reader = ON_WINDOWS.get(kind);
+            if (reader != null && ServerTrust.opensOtherMachines(reader)) {
+                waiting.add(reader);
+            }
         }
         return new ArrayList<>(waiting);
     }
@@ -197,6 +205,7 @@ public final class WaitingIntelligence implements TrustWaiters {
      */
     static Look look(File folder, int maxEntries) {
         Set<String> asked = new HashSet<>(ALWAYS.keySet());
+        asked.addAll(ON_WINDOWS.keySet());
         asked.addAll(TYPESCRIPT);
         asked.addAll(JAVASCRIPT);
         asked.addAll(STYLES);

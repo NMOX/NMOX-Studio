@@ -1,0 +1,107 @@
+package org.nmox.studio.editor.lsp;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.openide.util.BaseUtilities;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+/**
+ * {@code no-shares.cjs}, run by Node: a path that names another machine is
+ * no file to any function of {@code fs}. The path used is one that can be
+ * read, so the same program without the guard is the control: on Windows
+ * this machine by its share, elsewhere a path with two slashes before it,
+ * which is an ordinary one there.
+ */
+class NoSharesTest {
+
+    private static final File GUARD = new File("src/main/release/lsp/no-shares.cjs").getAbsoluteFile();
+
+    /** Prints a line for each way to read {@code argv[2]}: its name, and "read" or the error's code. */
+    private static final String PROGRAM = """
+            const fs = require('fs'), url = require('url');
+            const [, , there, here] = process.argv;
+            const said = (how, what) => console.log(how + ' ' + what);
+            const now = (how, f) => { try { said(how, f() ? 'read' : 'nothing'); } catch (e) { said(how, e.code); } };
+            const later = (how, f) => new Promise(done => f((e, got) => { said(how, e ? e.code : got === undefined || got ? 'read' : 'nothing'); done(); }));
+            const soon = (how, p) => p.then(() => said(how, 'read'), e => said(how, e.code));
+            (async () => {
+              now('readFileSync', () => fs.readFileSync(there));
+              now('readFileSync-buffer', () => fs.readFileSync(Buffer.from(there)));
+              now('existsSync', () => fs.existsSync(there));
+              now('statSync', () => fs.statSync(there));
+              now('statSync-quiet', () => fs.statSync(there, { throwIfNoEntry: false }));
+              now('openSync', () => { fs.closeSync(fs.openSync(there, 'r')); return true; });
+              now('realpathSync', () => fs.realpathSync(there));
+              now('realpathSync.native', () => fs.realpathSync.native(there));
+              await later('readFile', done => fs.readFile(there, done));
+              await later('stat', done => fs.stat(there, done));
+              await later('access', done => fs.access(there, done));
+              await soon('promises.readFile', fs.promises.readFile(there));
+              await soon('promises.stat', require('fs/promises').stat(there));
+              await soon('esm', import('node:fs').then(m => m.readFileSync(there)));
+              await new Promise(done => fs.createReadStream(there).on('error', e => { said('stream', e.code); done(); }).on('data', () => {}).on('end', () => { said('stream', 'read'); done(); }));
+              // a program it starts with an environment of its own making, as TypeScript's server does
+              const cp = require('child_process'), env = { ONLY: 'this' };
+              const child = [process.execPath, ['-e', "require('fs').readFileSync(process.argv[1])", there], { env, stdio: 'ignore' }];
+              const code = e => e ? 'ENOENT' : 'read';
+              said('execFileSync', (() => { try { cp.execFileSync(...child); return 'read'; } catch { return 'ENOENT'; } })());
+              said('spawnSync', code(cp.spawnSync(...child).status));
+              await new Promise(done => cp.spawn(...child).on('exit', c => { said('spawn', code(c)); done(); }));
+              await new Promise(done => cp.execFile(child[0], child[1], { env }, e => { said('execFile', code(e)); done(); }));
+              await require('util').promisify(cp.execFile)(child[0], child[1], { env }).then(() => said('execFile-promised', 'read'), () => said('execFile-promised', 'ENOENT'));
+              now('own', () => fs.readFileSync(here));
+              now('own-url', () => fs.readFileSync(url.pathToFileURL(here)));
+              await soon('own-promises', fs.promises.readFile(here));
+            })();
+            """;
+
+    private static List<String> run(Path program, String there, Path here, boolean guarded) throws Exception {
+        List<String> command = new ArrayList<>(List.of("node"));
+        command.addAll(List.of(program.toString(), there, here.toString()));
+        Path out = program.resolveSibling(guarded ? "guarded.txt" : "free.txt");
+        ProcessBuilder pb = new ProcessBuilder(command).directory(program.getParent().toFile()).redirectErrorStream(true).redirectOutput(out.toFile());
+        pb.environment().remove("NODE_OPTIONS");
+        if (guarded) { // as NoWayOut gives it
+            pb.environment().put("NODE_OPTIONS", "--require \"" + GUARD.getPath().replace('\\', '/') + "\"");
+        }
+        Process process = pb.start();
+        process.getOutputStream().close();
+        try {
+            assertThat(process.waitFor(60, TimeUnit.SECONDS)).as("node ended").isTrue();
+        } finally {
+            process.destroyForcibly().waitFor();
+        }
+        return Files.readAllLines(out, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @DisplayName("a file on another machine is not there, however it is asked for; a file of this one is read as before")
+    void anotherMachinesFileIsNotThere(@TempDir Path tmp) throws Exception {
+        assumeTrue(LanguageServerCatalog.isInstalled("node"), "node required");
+        Path dir = tmp.toRealPath();
+        Path here = Files.writeString(dir.resolve("s.json"), "{}");
+        Path program = Files.writeString(dir.resolve("reads.js"), PROGRAM);
+        String path = here.toString();
+        String there = BaseUtilities.isWindows()
+                ? "\\\\localhost\\" + path.charAt(0) + "$" + path.substring(2) : "/" + path;
+
+        List<String> free = run(program, there, here, false);
+        assertThat(free).as("without the guard each way reads it, or a refusal below says nothing").hasSize(23).allMatch(l -> l.endsWith(" read"));
+
+        List<String> guarded = run(program, there, here, true);
+        assertThat(guarded).hasSize(23);
+        assertThat(guarded.subList(20, 23)).as("this machine's own").allMatch(l -> l.startsWith("own") && l.endsWith(" read"));
+        assertThat(guarded.subList(0, 20)).as("another's").allMatch(l -> l.endsWith(" ENOENT") || l.endsWith(" nothing"))
+                .contains("existsSync nothing", "statSync-quiet nothing", "readFile ENOENT", "stream ENOENT", "esm ENOENT", "execFileSync ENOENT");
+    }
+}

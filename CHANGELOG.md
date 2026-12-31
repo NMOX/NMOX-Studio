@@ -4,6 +4,39 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.11] - 2026-12-30
+
+**A file in a folder you have not trusted cannot make the app call an
+address.** Opening one file of a cloned repository was enough: a language
+server asked the address that the file named, and Contract Studio called the
+network that the project named.
+
+### Security
+
+- **A language server that starts without trust has no way to the network.**
+  The servers for JSON, YAML, TOML and Go asked an address that a file named,
+  for a schema or a module, in a folder nobody had trusted. Its author could
+  learn that you opened it, and could aim the request at your own network.
+  Such a schema is now reported as missing until you trust the folder; then
+  the server starts again and loads it.
+- **On Windows, a file can no longer make a language server sign in to
+  another computer as you.** A path such as `//host/share/file` in a schema,
+  an include or a search path did that, for JSON, YAML, TOML, Go, Python,
+  TypeScript and shell files. In a folder you have not trusted these servers
+  open no such path. The servers for Go and TOML cannot be kept from it, so
+  on Windows they now wait until you trust the folder.
+- **Contract Studio calls a network from a project's file only after you
+  chose it.** A file that named its network "Local (anvil)", like the
+  studio's own first entry, was called as soon as the project was shown. A
+  file that changes the address of the network you chose puts the choice back
+  to the local chain, unless you trust the folder.
+
+### For contributors
+
+- `scripts/probes/servers-that-ask` measures what each server that only reads
+  asks for, on Linux and Windows, with a control for each kind of question.
+  The trust table says the result beside each server.
+
 ## [3.24.10] - 2026-12-30
 
 **Block Studio keeps telling you that an edit was not saved.** The rest of
@@ -28522,6 +28555,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.11]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.10...v3.24.11
 [3.24.10]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.9...v3.24.10
 [3.24.9]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.8...v3.24.9
 [3.24.8]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.7...v3.24.8

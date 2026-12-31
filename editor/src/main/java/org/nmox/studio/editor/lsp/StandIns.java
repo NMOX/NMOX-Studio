@@ -41,12 +41,13 @@ final class StandIns {
     private static final class Serving {
 
         private final File dir;
+        /** Null for a server that no TypeScript replaces. */
         private final String at;
         private String last;
 
-        Serving(File dir) {
+        Serving(File dir, String at) {
             this.dir = dir;
-            this.at = TsServerPrecheck.seen(dir);
+            this.at = at;
             this.last = at;
         }
 
@@ -55,6 +56,9 @@ final class StandIns {
          * another one: {@code npm ci} takes everything away first.
          */
         synchronized boolean changed() {
+            if (at == null) {
+                return false;
+            }
             String now = TsServerPrecheck.seen(dir);
             boolean settled = now.equals(last);
             last = now;
@@ -73,14 +77,24 @@ final class StandIns {
     }
 
     static void add(File projectDir, Process process) {
-        RUNNING.put(process, new Serving(projectDir));
+        RUNNING.put(process, new Serving(projectDir, TsServerPrecheck.seen(projectDir)));
         process.onExit().thenAccept(RUNNING::remove);
         LOOK.schedule(LOOK_MILLIS);
     }
 
+    /** A server that is only kept in until its folder is trusted ({@link NoWayOut}): ended then, and never looked at. */
+    static void untilTrusted(File projectDir, Process process) {
+        RUNNING.putIfAbsent(process, new Serving(projectDir, null));
+        process.onExit().thenAccept(RUNNING::remove);
+    }
+
+    static Process[] running() {
+        return RUNNING.keySet().toArray(new Process[0]);
+    }
+
     private static void lookAgain() {
         look();
-        if (!RUNNING.isEmpty()) {
+        if (RUNNING.values().stream().anyMatch(serving -> serving.at != null)) {
             LOOK.schedule(LOOK_MILLIS);
         }
     }

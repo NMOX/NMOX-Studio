@@ -20,6 +20,32 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-30: v3.24.11
+
+What a server that only reads asks the network for (H2 of the 3.25 work
+order). Three were suspected; four asked, and on Windows seven opened a path
+on another computer.
+
+1. **A row of a table says what was tried and not what is true.** "It reads"
+   was measured with a local schema. The network half was a sentence beside
+   the row for three months.
+2. **What a program is started with holds more than a setting it is sent.**
+   One server of the four has a switch for this. All of them go by a proxy,
+   so one that leads nowhere closed all four in one place.
+3. **A guard in the environment is lost with the environment.** TypeScript's
+   server starts a helper with an environment of its own, and the helper
+   opened the share. Eight servers had been clean; the ninth was not. Follow
+   what a program starts, too.
+4. **A connection that is over is not on the list.** The first run asked at
+   the end which shares were open and called a server silent that had just
+   read its schema from one. What gave it away was the server's own message
+   about the schema. Watch all the time, and keep a control.
+5. **A name inside a longer name.** The probe looked for `c6` in a text that
+   held `c16`. That makes a control look proven, which is the worse side.
+6. **Nobody's choice is not a choice.** Contract Studio called an address
+   because its name was that of the first entry in the list. What a person
+   chose is the name and the address together.
+
 ## 2026-12-30: v3.24.10
 
 Flaky tests as a class (P1 of the 3.25 work order). The plan said that two of

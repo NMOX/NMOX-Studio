@@ -50,6 +50,13 @@ import org.openide.util.NbBundle;
  * trap held and no more: clangd passed the first one, which lacked the flag
  * that names a program.
  *
+ * <p>What a server asks the network for is the other half (3.24.11). A file
+ * can name an address, and on Windows a file on another machine, which makes
+ * Windows sign in there as the person. {@link Asks} says of each reader what
+ * was seen, measured by {@code scripts/probes/servers-that-ask}; without
+ * trust every server is started with no way out ({@link NoWayOut}), and the
+ * two that open another machine's files all the same wait on Windows.
+ *
  * <p>A refused server says so once per project in a notification, and the
  * click is the trust question itself. A file that belongs to no project has
  * no project to trust: for it, only the servers that READ start.
@@ -84,9 +91,24 @@ final class ServerTrust {
         BELIEVED
     }
 
-    /** @param by where a measurement is, and on which systems it was made; empty for the rest */
-    record Entry(Reach reach, Known known, String by, String why) {
+    /** What a server that starts without trust was seen to ask for because a file names it ({@code scripts/probes/servers-that-ask}). */
+    enum Asks {
+        /** Nothing, and on Windows no other machine's file. */
+        NOTHING,
+        /** An address, or another machine's file, or both. In a folder without trust {@link NoWayOut} keeps it from all of it. */
+        KEPT_IN,
+        /** An address, from which it is kept, and on Windows another machine's file, from which nothing keeps it: there it waits. */
+        WAITS_ON_WINDOWS,
+        /** It never starts without trust, and what it asks for is not looked into. */
+        NOT_LOOKED_INTO
     }
+
+    /** @param by where a measurement is, and on which systems it was made; empty for the rest */
+    record Entry(Reach reach, Known known, String by, Asks asks, String why) {
+    }
+
+    /** Where a path can name another machine. Swapped by tests. */
+    static java.util.function.BooleanSupplier windows = org.openide.util.BaseUtilities::isWindows;
 
     /** {@code scripts/probes/servers-that-read}, which has the servers' newest releases of 2026-12-28. */
     private static final String PROBE = "scripts/probes/servers-that-read on Linux and Windows";
@@ -152,10 +174,10 @@ final class ServerTrust {
         runs(m, "ngserver", "loads TypeScript and the Angular language service from the project (its own gate since v1.216.0)");
         runs(m, "vue-language-server", "loads TypeScript from the project (its own gate since v2.14.0)");
         runs(m, "typescript-language-server",
-                "loads the TypeScript in the workspace's node_modules when there is one; see runsHere");
+                "loads the TypeScript in the workspace's node_modules when there is one; see runsHere", Asks.KEPT_IN);
         runs(m, TsNative.BINARY, "scripts/probes/tsc-lsp-trust on macOS", "TypeScript 7's own server: the compiler binary is the project's when it comes from"
                 + " the project's node_modules, and the user's own, or the one the app carries, reads only: it loads no plugin a tsconfig names,"
-                + " where the tsserver of TypeScript 5 does; see runsHere");
+                + " where the tsserver of TypeScript 5 does; see runsHere. It opens no path on another machine, by its own rule", Asks.NOTHING);
         runs(m, "clangd", PROBE + " and macOS", "runs the program a compiler's flag names, and a .clangd, a compile_flags.txt and a"
                 + " compile_commands.json hold flags (--amdgpu-arch-tool, --offload-arch-tool)");
         runs(m, "ols", PROBE, "runs the program called odin that lies in the project, to ask it where Odin is");
@@ -169,37 +191,46 @@ final class ServerTrust {
         held(m, "serve-d", "resolves through dub, whose recipes can carry commands; not established which it runs");
         held(m, "prisma-language-server", "not established whether it loads a prisma.config.ts");
         // -- reads
-        reads(m, "vscode-json-language-server", PROBE, "a parser; fetches the schema a file names, runs nothing");
-        reads(m, "vscode-html-language-server", PROBE, "a parser for the markup; runs nothing in it");
-        reads(m, "vscode-css-language-server", PROBE, "a parser for the stylesheet");
-        reads(m, "yaml-language-server", PROBE, "a parser; fetches the schema a file names, runs nothing");
-        reads(m, "taplo", PROBE, "a parser for TOML");
-        reads(m, "docker-langserver", PROBE, "a parser for the Dockerfile; builds nothing");
-        reads(m, "bash-language-server", PROBE, "a parser; ShellCheck and shfmt, the user's own, read the script and do not run it");
-        reads(m, "gopls", PROBE, "drives the user's own go list, and cgo with the user's own compiler; Go has no build scripts,"
-                + " and the flags a file gives cgo are held to an allowlist by the toolchain");
-        reads(m, "intelephense", PROBE, "a static analyser; includes nothing from the project");
-        reads(m, "pyright-langserver", PROBE + "; scripts/probes/pyright-trust on macOS", "runs the user's own interpreter on a script"
+        reads(m, "vscode-json-language-server", PROBE, Asks.KEPT_IN, "a parser; asks for the schema a file names, runs nothing");
+        reads(m, "vscode-html-language-server", PROBE, Asks.NOTHING, "a parser for the markup; runs nothing in it");
+        reads(m, "vscode-css-language-server", PROBE, Asks.NOTHING, "a parser for the stylesheet");
+        reads(m, "yaml-language-server", PROBE, Asks.KEPT_IN, "a parser; asks for the schema a file names, and schemastore.org for its list; runs nothing");
+        reads(m, "taplo", PROBE, Asks.WAITS_ON_WINDOWS, "a parser for TOML; asks for the schema a file names, and schemastore.org for its list");
+        reads(m, "docker-langserver", PROBE, Asks.NOTHING, "a parser for the Dockerfile; builds nothing, and asks Docker Hub alone for an image's tags");
+        reads(m, "bash-language-server", PROBE, Asks.KEPT_IN, "a parser; ShellCheck and shfmt, the user's own, read the script and do not run it");
+        reads(m, "gopls", PROBE, Asks.WAITS_ON_WINDOWS, "drives the user's own go list, and cgo with the user's own compiler; Go has no build scripts,"
+                + " and the flags a file gives cgo are held to an allowlist by the toolchain; asks for the modules a go.mod names");
+        reads(m, "intelephense", PROBE, Asks.NOTHING, "a static analyser; includes nothing from the project");
+        reads(m, "pyright-langserver", PROBE + "; scripts/probes/pyright-trust on macOS", Asks.KEPT_IN, "runs the user's own interpreter on a script"
                 + " of its own, with the working directory taken off the import path; a configuration file names a venv to read,"
                 + " not an interpreter to run, and this client never names one");
         return java.util.Collections.unmodifiableMap(m);
     }
 
     private static void runs(Map<String, Entry> m, String binary, String why) {
-        m.put(binary, new Entry(Reach.RUNS, Known.READ, "", why));
+        m.put(binary, new Entry(Reach.RUNS, Known.READ, "", Asks.NOT_LOOKED_INTO, why));
     }
 
     private static void runs(Map<String, Entry> m, String binary, String measuredBy, String why) {
-        m.put(binary, new Entry(Reach.RUNS, Known.MEASURED, measuredBy, why));
+        m.put(binary, new Entry(Reach.RUNS, Known.MEASURED, measuredBy, Asks.NOT_LOOKED_INTO, why));
+    }
+
+    /** One that runs the project's code only when the project brings it, and starts without trust otherwise: so what it asks for counts. */
+    private static void runs(Map<String, Entry> m, String binary, String why, Asks asks) {
+        m.put(binary, new Entry(Reach.RUNS, Known.READ, "", asks, why));
+    }
+
+    private static void runs(Map<String, Entry> m, String binary, String measuredBy, String why, Asks asks) {
+        m.put(binary, new Entry(Reach.RUNS, Known.MEASURED, measuredBy, asks, why));
     }
 
     private static void held(Map<String, Entry> m, String binary, String why) {
-        m.put(binary, new Entry(Reach.HELD, Known.BELIEVED, "", why));
+        m.put(binary, new Entry(Reach.HELD, Known.BELIEVED, "", Asks.NOT_LOOKED_INTO, why));
     }
 
-    /** There is no way to say this of a server without saying where it was measured. */
-    private static void reads(Map<String, Entry> m, String binary, String measuredBy, String why) {
-        m.put(binary, new Entry(Reach.READS, Known.MEASURED, measuredBy, why));
+    /** There is no way to say this of a server without saying where it was measured, and what it asks for. */
+    private static void reads(Map<String, Entry> m, String binary, String measuredBy, Asks asks, String why) {
+        m.put(binary, new Entry(Reach.READS, Known.MEASURED, measuredBy, asks, why));
     }
 
     /** The name a command is known by: its file name, whether it was written bare or resolved to a path. */
@@ -247,10 +278,16 @@ final class ServerTrust {
         return true;
     }
 
+    /** Whether a file could make this server sign in to another machine as the person, with nothing to keep it from that. */
+    static boolean opensOtherMachines(String binary) {
+        Entry entry = SERVERS.get(binary);
+        return entry != null && entry.asks() == Asks.WAITS_ON_WINDOWS && windows.getAsBoolean();
+    }
+
     /** The decision, with no side effect: whether the server for this command may start for this project. */
     static Verdict decide(String command, File projectDir) {
         String binary = binaryOf(command);
-        if (!runsHere(command, projectDir)) {
+        if (!runsHere(command, projectDir) && !opensOtherMachines(binary)) {
             return Verdict.START;
         }
         if (projectDir == null) {
@@ -305,6 +342,20 @@ final class ServerTrust {
      */
     static void handsOver(String command, File projectDir) {
         WAITING.putIfAbsent(projectDir, binaryOf(command));
+    }
+
+    /**
+     * A server that serves an untrusted project without a way to the
+     * network ({@link NoWayOut}): nothing is said, and it makes way for one
+     * that has it once the project is trusted. A yes that came while it was
+     * being started found nothing to end, so it is looked for once more.
+     */
+    static void startsAgainWhenTrusted(String command, File projectDir, Process process) {
+        StandIns.untilTrusted(projectDir, process);
+        handsOver(command, projectDir);
+        if (trusted.test(projectDir)) {
+            granted(projectDir);
+        }
     }
 
     /** The folders above a trusted project that hold what a server would take and nobody was asked about. Swapped by tests. */
@@ -365,9 +416,9 @@ final class ServerTrust {
         if (!SPOKEN.add(key)) {
             return;
         }
-        LOG.info(verdict == Verdict.UNTRUSTED
-                ? binary + " was not started: it runs code from the project, and " + projectDir + " is not trusted"
-                : binary + " was not started: it runs code from the project it reads, and this file belongs to no project");
+        String does = opensOtherMachines(binary) ? "a file can make it sign in to another computer" : "it runs code from the project it reads";
+        LOG.info(binary + " was not started: " + does + (verdict == Verdict.UNTRUSTED
+                ? ", and " + projectDir + " is not trusted" : ", and this file belongs to no project"));
         if (LanguageServerHealth.forgeRun()) {
             return; // a docs picture shows the product, not this machine's trust store
         }
@@ -375,7 +426,7 @@ final class ServerTrust {
         if (verdict == Verdict.NO_PROJECT) {
             NotificationDisplayer.getDefault().notify(
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", language), icon(),
-                    NbBundle.getMessage(ServerTrust.class, "ServerTrust_noProject", binary), null);
+                    NbBundle.getMessage(ServerTrust.class, opensOtherMachines(binary) ? "ServerTrust_noProjectShare" : "ServerTrust_noProject", binary), null);
             return;
         }
         if (!noticeFirst.test(projectDir)) {
@@ -388,7 +439,7 @@ final class ServerTrust {
             NotificationDisplayer.getDefault().notify(
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", waitingHere(language, projectDir)),
                     icon(),
-                    NbBundle.getMessage(ServerTrust.class, "ServerTrust_detail", binary,
+                    NbBundle.getMessage(ServerTrust.class, opensOtherMachines(binary) ? "ServerTrust_detailShare" : "ServerTrust_detail", binary,
                             org.nmox.studio.core.util.PlainText.oneLine(
                                     org.nmox.studio.core.util.PlainText.visible(projectDir.getName()), 80)),
                     e -> ask(projectDir));

@@ -3171,7 +3171,11 @@ six are done, or when you press **Hide this list**.
     YAML, TOML, Dockerfiles, shell, Go, PHP with Intelephense,
     Python with Pyright), each tried on such a project, and TypeScript and JavaScript,
     unless the folder or one above it brings its own TypeScript in
-    `node_modules`.
+    `node_modules`. Until you trust the folder they have no way to the
+    network, so a schema that a file takes from an address is not loaded
+    and is reported as missing; it loads once you do. On Windows the
+    servers for Go and TOML wait too: a file there can name another
+    computer, and opening it would sign in to it as you.
   - Projects you created here, experiments and learning spaces are
     trusted from the start.
   - A lone file that belongs to no project gets the servers that only

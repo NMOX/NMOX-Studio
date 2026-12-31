@@ -105,7 +105,7 @@ class ServerTrustGrantTest {
     @Test
     @DisplayName("a grant with nothing refused restarts nothing: no server is started for a folder nobody opened a file in")
     void nothingWaitingNothingStarted(@TempDir Path project) {
-        assertThat(ServerTrust.refuses("gopls", project.toFile())).as("a server that reads was never refused").isFalse();
+        assertThat(ServerTrust.refuses("yaml-language-server", project.toFile())).as("a server that reads was never refused").isFalse();
         assertThat(ServerTrust.granted(project.toFile())).isFalse();
         assertThat(restarts).isZero();
     }

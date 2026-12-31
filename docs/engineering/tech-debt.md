@@ -35,11 +35,11 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-42 items.
+43 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 172 | security | Showing a project in Contract Studio asks the network that its `.nmoxweb3.json` names for its state, and Workspace Trust is not asked. |
+| 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
 | 166 | security | Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
@@ -69,6 +69,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 177 | proof | Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather. |
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
 | 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
@@ -136,6 +137,29 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.11 (2026-12-30)
+
+### 176. What a server without trust can still ask
+Status: open [security] In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer.
+
+From package H2, which measured every server that starts without trust.
+
+- The Dockerfile server asks `auth.docker.io` and `registry-1.docker.io` for
+  the tags of an image when one is completed, and does not go by a proxy.
+  The address is Docker's and no file can choose it; the image's name goes
+  there. The questions page says so.
+- `no-shares.cjs` goes by what a path says. A symbolic link or a junction in
+  the project whose target is another computer's folder is a path of this one.
+  Git makes such a link on Windows only for a person who may make links, and
+  an archive can hold one. Nobody has tried it.
+
+### 177. Two builds of one commit do not skip the same number of tests
+Status: open [proof] Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather.
+
+Seen in the twenty builds of 3.24.10. A test that leaves itself out when it
+finds a machine slow or a port taken proves nothing that day and says so
+nowhere.
+
 ## Added by 3.24.10 (2026-12-30)
 
 ### 175. What the tests do when the event thread is slow is not known
@@ -166,15 +190,6 @@ and the website. What is left, in fifteen languages where a page has them:
   `kitchen-sink.md`, say "only the OS keychain". On Windows, and on a Linux
   without a keyring service, secrets are encrypted in the app's settings
   (item 167).
-
-### 172. Contract Studio calls the address in a project's file before the folder is trusted
-Status: open [security] Showing a project in Contract Studio asks the network that its `.nmoxweb3.json` names for its state, and Workspace Trust is not asked.
-
-Found while H1 listed every request the product makes. A cloned repository
-can so learn that it was opened, and from which address; nothing of the
-project is sent, and no code runs. The questions page says it. The package
-that measures what a file can make a language server fetch (H2) is the place
-to decide both alike.
 
 ### 173. Run Container in the Dockerize tab reads the project on the event thread
 Status: open [structure] Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still.

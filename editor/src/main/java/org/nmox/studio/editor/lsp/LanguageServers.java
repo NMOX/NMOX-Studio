@@ -92,12 +92,14 @@ public final class LanguageServers {
             if (ServerTrust.refuses(command.get(0), dir)) {
                 return null;
             }
+            // without trust it may read, and is given no way to the network (3.24.11)
+            NoWayOut kept = NoWayOut.in(dir);
             // asked for while the platform's client holds the lock the window
             // waits for, a server is greeted beside it: see ServerHello (3.24.0).
             // (A file in no project is not: the client roots it where we cannot see.)
             boolean waits = ServerHello.platformWaits.getAsBoolean();
             ServerHello.Key hello = dir != null && waits ? new ServerHello.Key(List.copyOf(command), dir,
-                    initOptions + (asking == null ? "" : " " + asking.shown())) : null;
+                    initOptions + (asking == null ? "" : " " + asking.shown()) + kept) : null;
             if (dir == null && waits && ServerHello.wasSilent(command)) {
                 return null;
             }
@@ -121,6 +123,7 @@ public final class LanguageServers {
             // kept below the trusted folder: see ProcessSupport.startIn (3.17.0)
             org.nmox.studio.core.process.ProcessSupport.startIn(pb, dir);
             org.nmox.studio.core.process.ProcessSupport.setVariable(pb.environment(), "PATH", asking != null && asking.offline() ? "" : ToolLocator.augmentedPath());
+            kept.close(pb.environment());
             // stderr is drained into a bounded tail, never DISCARDed: a
             // server that crashes says why in the log and on the status
             // line (3.4) — see ServerStderr
@@ -135,6 +138,7 @@ public final class LanguageServers {
             if (asking != null && asking.standIn() && dir != null) {
                 StandIns.add(dir, process);
             }
+            kept.untilTrusted(command.get(0), process);
             java.io.OutputStream serverIn = process.getOutputStream();
             java.io.InputStream serverOut = process.getInputStream();
             if (asking != null) {

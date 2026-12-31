@@ -21,7 +21,7 @@ dbstudio/src/main/java/org/nmox/studio/dbstudio/ui/DbStudioTopComponent.java 163
 
 editor/src/main/java/org/nmox/studio/editor/i18n/I18nCatalogs.java 1289
 
-editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java 1830
+editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java 1830 +4 a server in a folder without trust is given no way to the network
 
 editor/src/main/java/org/nmox/studio/editor/outline/OutlineModel.java 1728
 
