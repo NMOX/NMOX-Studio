@@ -116,23 +116,14 @@ class BlockMergeTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): a folder that takes no new file is made with a permission of macOS and Linux")
     @DisplayName("a broken workspace no copy can be kept of binds read-only: the file is the only copy")
     void unrescuedIsReadOnly(@TempDir Path dir) throws Exception {
         Path f = dir.resolve(BlockIO.WORKSPACE_FILE);
         Files.writeString(f, "{ broken");
-        Files.setPosixFilePermissions(dir, Set.of(
-                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE));
-        try {
-            org.junit.jupiter.api.Assumptions.assumeFalse(Files.isWritable(dir), "running as root");
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofWriting(dir)) {
             BlockIO.Loaded loaded = BlockIO.loadForStudio(dir.toFile());
             assertThat(loaded.workspace()).isNull();
             assertThat(loaded.lockedReason()).contains("no copy");
-        } finally {
-            Files.setPosixFilePermissions(dir, java.util.EnumSet.allOf(
-                    java.nio.file.attribute.PosixFilePermission.class));
         }
     }
 

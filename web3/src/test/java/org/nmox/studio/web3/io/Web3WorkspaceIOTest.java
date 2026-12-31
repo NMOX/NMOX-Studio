@@ -264,23 +264,17 @@ class Web3WorkspaceIOTest {
 
     @Test
     @DisplayName("an unreadable workspace file loads as empty — the studio opens either way")
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): there it is a file another program holds locked, and no test makes one")
     void unreadableFileLoadsEmpty(@org.junit.jupiter.api.io.TempDir java.io.File dir)
             throws Exception {
         java.io.File file = new java.io.File(dir, Web3WorkspaceIO.FILENAME);
         java.nio.file.Files.writeString(file.toPath(), "{\"version\": 1}");
-        // strip every permission so the read itself (not the parse) fails
-        java.nio.file.Files.setPosixFilePermissions(file.toPath(), java.util.Set.of());
-        try {
+        // the read itself fails, not the parse
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofReading(file.toPath())) {
             assertThat(Web3WorkspaceIO.load(dir))
                     .isEqualTo(Web3WorkspaceIO.Workspace.empty());
             Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
             assertThat(outcome.workspace()).isEqualTo(Web3WorkspaceIO.Workspace.empty());
             assertThat(outcome.backup()).isNull();
-        } finally {
-            java.nio.file.Files.setPosixFilePermissions(file.toPath(),
-                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
         }
     }
 
@@ -316,23 +310,16 @@ class Web3WorkspaceIOTest {
 
     @Test
     @DisplayName("when even the corrupt-file backup fails, the load still degrades gracefully")
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): there it is a folder the account may not write in, and no test makes one")
     void unbackupableCorruptFile(@org.junit.jupiter.api.io.TempDir java.io.File dir)
             throws Exception {
         java.nio.file.Files.writeString(
                 new java.io.File(dir, Web3WorkspaceIO.FILENAME).toPath(), "{not json");
         // a directory nobody may create a file in: no copy can land
-        java.nio.file.Files.setPosixFilePermissions(dir.toPath(),
-                java.nio.file.attribute.PosixFilePermissions.fromString("r-x------"));
-        try {
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofWriting(dir.toPath())) {
             Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
             assertThat(outcome.workspace()).isEqualTo(Web3WorkspaceIO.Workspace.empty());
             assertThat(outcome.backup())
                     .as("no backup could be made, and the outcome says so").isNull();
-        } finally {
-            java.nio.file.Files.setPosixFilePermissions(dir.toPath(),
-                    java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
         }
     }
 

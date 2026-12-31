@@ -13,8 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.util.SelfWriteTracker;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * A board git has not finished merging is not ours to write (3.4).
@@ -110,23 +108,14 @@ class MergedBoardTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): a folder that takes no new file is made with a permission of macOS and Linux")
     @DisplayName("a malformed board no copy can be kept of is read-only: the file is the only copy")
     void unrescuedBoardIsReadOnly(@TempDir File dir) throws Exception {
         Path f = TasksIO.fileFor(dir).toPath();
         Files.writeString(f, "{ broken");
-        Files.setPosixFilePermissions(dir.toPath(), java.util.Set.of(
-                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE));
-        try {
-            assumeFalse(Files.isWritable(dir.toPath()), "running as root");
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofWriting(dir.toPath())) {
             TasksIO.LoadOutcome outcome = TasksIO.load(dir);
             assertThat(outcome.readOnly()).as("writing would lose the only copy").isTrue();
             assertThat(TasksTopComponent.readOnlyReason(outcome)).contains("no copy");
-        } finally {
-            Files.setPosixFilePermissions(dir.toPath(), java.util.EnumSet.allOf(
-                    java.nio.file.attribute.PosixFilePermission.class));
         }
     }
 

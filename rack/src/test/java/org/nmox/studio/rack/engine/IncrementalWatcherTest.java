@@ -7,8 +7,6 @@ import java.nio.file.attribute.FileTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -153,26 +151,22 @@ class IncrementalWatcherTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): a permission closes a folder there too, and the test only knows how it is done on macOS and Linux")
     @DisplayName("what the incremental poll lost, the reconcile finds: a listing that failed")
     void reconcileHeals() throws Exception {
         Path proj = Files.createDirectories(root.resolve("proj/src"));
         Files.writeString(proj.resolve("k.js"), "k");
+        // a folder written to a moment ago is listed at every poll and would bring src back by itself
+        Files.setLastModifiedTime(root.resolve("proj"), java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(60)));
         FileWatcher w = new FileWatcher(root.resolve("proj").toFile(), 1000, null, changed -> { });
         w.baseline();
         tick();
         Files.writeString(proj.resolve("l.js"), "l");
-        java.nio.file.attribute.PosixFileAttributeView view =
-                Files.getFileAttributeView(proj, java.nio.file.attribute.PosixFileAttributeView.class);
-        var perms = Files.getPosixFilePermissions(proj);
-        view.setPermissions(java.util.Set.of());
-        try {
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofReading(proj)) {
             w.poll(false);   // the listing fails: src is dropped
-        } finally {
-            view.setPermissions(perms);
         }
         tick();
         Files.writeString(proj.resolve("m.js"), "m");
+        assertThat(names(w.poll(false))).as("the fixture: nothing looks at src any more").isEmpty();
         w.expireReconcile();
         assertThat(names(w.poll(false))).as("the reconcile brings src back").contains("l.js", "m.js");
     }

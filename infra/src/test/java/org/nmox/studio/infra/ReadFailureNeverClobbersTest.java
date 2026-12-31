@@ -4,15 +4,12 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.TimeUnit;
 
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.util.BoundedReads;
 import org.nmox.studio.core.util.SaveLane;
@@ -20,6 +17,7 @@ import org.nmox.studio.infra.model.DesignSync;
 import org.nmox.studio.infra.model.GraphIO;
 import org.nmox.studio.infra.model.InfraGraph;
 import org.nmox.studio.infra.model.NodeKind;
+import org.nmox.studio.testsupport.KeptOut;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -136,24 +134,20 @@ class ReadFailureNeverClobbersTest {
     }
 
     @Test
-    @DisplayName("an unreadable design survives too (POSIX permissions)")
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): there it is a file another program holds locked, and no test makes one")
+    @DisplayName("a design this account may not read survives too")
     void unreadableDesignSurvives(@TempDir File dir) throws Exception {
         File f = new File(dir, GraphIO.DEFAULT_FILENAME);
         InfraGraph written = new InfraGraph();
         written.addNode(NodeKind.DROPLET, 10, 20);
         GraphIO.save(written, f);
         long before = f.length();
-        Files.setPosixFilePermissions(f.toPath(), PosixFilePermissions.fromString("---------"));
-        try {
+        try (var closed = KeptOut.ofReading(f.toPath())) {
             loadAndSave(dir);
             // the directory is writable, so an atomic temp-and-rename would
             // have replaced this file however locked its own bits are
             assertThat(f.length())
                     .as("a design we cannot read is a design we cannot replace")
                     .isEqualTo(before);
-        } finally {
-            Files.setPosixFilePermissions(f.toPath(), PosixFilePermissions.fromString("rw-------"));
         }
     }
 

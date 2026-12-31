@@ -234,8 +234,6 @@ class SecretLedgerCannotBeFilledTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): Java cannot make a folder read-only there, and the test does it that way")
     @DisplayName("what is on disk still says where the OLD token may go: the new one is not put in its slot, is asked about, and goes there once the ledger can be written")
     void aReplacementIsNotStoredWhileTheOldApprovalsStand() throws Exception {
         fx.workspaceOnDisk(dir, "/pets");
@@ -245,11 +243,9 @@ class SecretLedgerCannotBeFilledTest {
         fx.save(window);
         String id = SecretWindowFixture.first(window).id;
         Path file = PersonalState.fileFor(dir, LEDGER);
-        File folder = file.getParent().toFile();
+        Path folder = file.getParent();
         fx.asked.clear();
-        org.junit.jupiter.api.Assumptions.assumeTrue(folder.setWritable(false) && !folder.canWrite(),
-                "a folder this account cannot be kept out of");
-        try {
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofWriting(folder)) {
             JPasswordField auth = (JPasswordField) field(window, "authField");
             Request r = SecretWindowFixture.first(window);
             fx.onEdt(window, () -> {
@@ -266,8 +262,6 @@ class SecretLedgerCannotBeFilledTest {
             assertThat(fx.asked.get(0).token().been()).isEmpty();
             assertThat(fx.seen.get(2)).endsWith("Bearer NEW-TOKEN-0002");
             assertThat(fx.noticed).hasSize(1);
-        } finally {
-            assertThat(folder.setWritable(true)).isTrue();
         }
         fx.save(window);
         assertThat(ApiSecrets.readToken(dir, id).equals("NEW-TOKEN-0002")).isTrue();
@@ -275,24 +269,18 @@ class SecretLedgerCannotBeFilledTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): Java cannot make a folder read-only there, and the test does it that way")
     @DisplayName("a secret variable that replaces one whose approvals are on disk is not stored either, and the strip says the edit was not applied")
     void aVariableIsNotReplacedWhileTheOldApprovalsStand() throws Exception {
         Environment onDisk = fx.workspaceOnDisk(dir, "/pets");
         ApiClientTopComponent window = fx.loaded(dir);
         setKey(window, "OLD-KEY-0001");
         fx.send(window);
-        File folder = PersonalState.fileFor(dir, LEDGER).getParent().toFile();
-        org.junit.jupiter.api.Assumptions.assumeTrue(folder.setWritable(false) && !folder.canWrite(),
-                "a folder this account cannot be kept out of");
-        try {
+        Path folder = PersonalState.fileFor(dir, LEDGER).getParent();
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofWriting(folder)) {
             setKey(window, "NEW-KEY-0002");
             assertThat(StoredSecrets.slot(dir, onDisk.id, "api_key").equals("OLD-KEY-0001")).isTrue();
             assertThat(strip(window)).isNotBlank().doesNotContain("KEY-000");
             assertThat(fx.noticed).anyMatch(n -> n.startsWith("API Studio cannot record"));
-        } finally {
-            assertThat(folder.setWritable(true)).isTrue();
         }
     }
 }
