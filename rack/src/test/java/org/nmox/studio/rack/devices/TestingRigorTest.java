@@ -52,6 +52,63 @@ class TestingRigorTest {
         assertThat(TestDevice.tallyFrom("# duration_ms 61.7")).containsExactly(-1, -1);
     }
 
+    /** What Node 24.23 wrote into a pipe for two failed tests, one of them in a suite, word for word. */
+    private static final String NODE_24 = """
+            \u2716 GET /health answers ok (1.53975ms)
+            \u2714 adds (0.070542ms)
+            \u25b6 cart
+              \u2716 takes ten percent off (5.900625ms)
+              \u2714 is empty (0.051834ms)
+            \u2716 cart (6.086542ms)
+            \ufe63 later (0.035083ms) # SKIP
+            \u2139 tests 5
+            \u2139 suites 1
+            \u2139 pass 2
+            \u2139 fail 2
+            \u2139 cancelled 0
+            \u2139 skipped 1
+            \u2139 todo 0
+            \u2139 duration_ms 50.032458
+
+            \u2716 failing tests:
+
+            test at a.test.js:2:1
+            \u2716 GET /health answers ok (1.53975ms)
+              AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+              'ok' !== 'okay'
+
+            test at a.test.js:4:26
+            \u2716 takes ten percent off (5.900625ms)
+              AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+            """;
+
+    @Test
+    @DisplayName("Node 23 and later write for people into a pipe too: the counts move, and the failed tests are named, each once and without its suite")
+    void nodeSinceTwentyThree() throws Exception {
+        TestDevice veritas = new TestDevice();
+        NODE_24.lines().forEach(veritas::onLine);
+        assertThat(veritas.failedTests()).containsExactly("GET /health answers ok", "takes ten percent off");
+        java.util.concurrent.atomic.AtomicReference<String> shown = new java.util.concurrent.atomic.AtomicReference<>();
+        javax.swing.SwingUtilities.invokeAndWait(() -> shown.set(lcds(veritas)));
+        assertThat(shown.get()).contains("P:2 F:2");
+
+        assertThat(TestDevice.failedTestName("\u2716 3 problems (3 errors, 0 warnings)")).as("ESLint's last line").isNull();
+        assertThat(TestDevice.tallyFrom("\u2139 tests 5")).containsExactly(-1, -1);
+    }
+
+    private static String lcds(java.awt.Container in) {
+        StringBuilder all = new StringBuilder();
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof org.nmox.studio.rack.ui.controls.LcdDisplay lcd) {
+                all.append(lcd.getText()).append('\n');
+            } else if (c instanceof java.awt.Container inner) {
+                all.append(lcds(inner));
+            }
+        }
+        return all.toString();
+    }
+
     @Test
     @DisplayName("Coverage summaries are read from istanbul, pytest-cov, and go")
     void coverageParses() {
