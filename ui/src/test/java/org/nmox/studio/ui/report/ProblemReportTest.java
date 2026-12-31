@@ -71,4 +71,95 @@ class ProblemReportTest {
         String decoded = URLDecoder.decode(clippedUrl.substring(clippedUrl.indexOf("body=") + 5), StandardCharsets.UTF_8);
         assertThat(decoded).startsWith("**What happened**").contains("- NMOX Studio: 2.64.0").endsWith("for the rest]");
     }
+
+    @Test
+    @DisplayName("Every common way a log or a command writes a credential is taken out, and the words around it stay")
+    void redactsWhatItUsedToLetThrough() {
+        // put together here, so that no scanner takes the test for a leak
+        String tail = "0123456789abcdefABCDEF01";
+        for (String leak : java.util.List.of("sk-" + "proj-" + tail, "gh" + "s_" + tail, "gl" + "pat-" + tail, "xox" + "b-" + tail,
+                "AK" + "IA" + "ABCDEFGHIJKLMNOP", "AI" + "za" + tail, "np" + "m_" + tail, "do" + "p_v1_" + tail,
+                "sk" + "_live_" + tail, "ey" + "J" + tail + ".payload.signature")) {
+            assertThat(ProblemReport.redact("before " + leak + " after", "/Users/x", "nobody"))
+                    .isEqualTo("before [redacted] after");
+        }
+        record Case(String line, String secret) {
+        }
+        for (Case c : java.util.List.of(
+                new Case("body {\"password\": \"correct horse\", \"id\": 7}", "horse"),
+                new Case("{\"client_secret\":\"abc12345\"}", "abc12345"),
+                new Case("DB_PASSWORD=hunter2xyz npm start", "hunter2xyz"),
+                new Case("deploy --token abc12345 --prod", "abc12345"),
+                new Case("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"),
+                new Case("connecting to postgres://shop:s3cr3t@db.example.com/shop", "s3cr3t"),
+                new Case("remote https://oauth2:t0k3n@gitlab.com/g/p.git", "t0k3n"),
+                new Case("author ada@example.com wrote", "ada@"),
+                new Case("-----BEGIN RSA PRIVATE KEY-----\nMIIabc\nMIIdef\n-----END RSA PRIVATE KEY-----", "MII"),
+                new Case("-----BEGIN PRIVATE KEY-----\nMIIabc", "MII"))) {
+            assertThat(ProblemReport.redact(c.line(), "/Users/x", "nobody")).as(c.line()).doesNotContain(c.secret());
+        }
+        assertThat(ProblemReport.redact("connecting to postgres://shop:s3cr3t@db.example.com/shop", null, null))
+                .as("where it went is what the report is about").isEqualTo("connecting to postgres://[redacted]@db.example.com/shop");
+        for (String prose : java.util.List.of("Unexpected token } in JSON at position 4", "task-runner-with-a-long-name-of-its-own",
+                "added react@18.2.0", "cloned git@github.com:NMOX/NMOX-Studio.git", "the token: ok", "basic information about it")) {
+            assertThat(ProblemReport.redact(prose, "/Users/x", "nobody")).isEqualTo(prose);
+        }
+    }
+
+    @Test
+    @DisplayName("The home folder is found however the log spells it, and a login only where it is a word")
+    void homeInEverySpelling() {
+        String home = "C:\\Users\\Ada L";
+        assertThat(ProblemReport.redact("C:\\Users\\Ada L\\shop | c:\\users\\ada l\\shop | file:/C:/Users/Ada%20L/shop"
+                + " | C:/Users/Ada L/shop | \"C:\\\\Users\\\\Ada L\\\\shop\"", home, "Ada L"))
+                .doesNotContainIgnoringCase("ada").contains("~\\shop").contains("file:/~/shop");
+        assertThat(ProblemReport.redact("/home/dev/shop by dev, for developers", "/home/dev", "dev"))
+                .isEqualTo("~/shop by <user>, for developers");
+        assertThat(ProblemReport.redact("/HOME/dev", "/home/dev", null)).as("another folder on Linux").isEqualTo("/HOME/dev");
+    }
+
+    @Test
+    @DisplayName("One long stack trace does not push the error before it out of the tail")
+    void aTraceIsFolded() {
+        String trace = "SEVERE: the reason\njava.io.IOException: gone\n"
+                + java.util.stream.IntStream.range(0, 50).mapToObj(i -> "\tat org.nmox.A.b" + i + "(A.java:" + i + ")\n")
+                        .collect(java.util.stream.Collectors.joining())
+                + "Caused by: something\n\tat org.nmox.C.d(C.java:1)\nINFO: later";
+        assertThat(ProblemReport.tail(trace, 40).lines().toList()).containsExactly("SEVERE: the reason", "java.io.IOException: gone",
+                "\tat org.nmox.A.b0(A.java:0)", "\tat org.nmox.A.b1(A.java:1)", "\tat org.nmox.A.b2(A.java:2)",
+                "\tat org.nmox.A.b3(A.java:3)", "\tat org.nmox.A.b4(A.java:4)", "\tat org.nmox.A.b5(A.java:5)",
+                "\t[44 more frames]", "Caused by: something", "\tat org.nmox.C.d(C.java:1)", "INFO: later");
+        assertThat(ProblemReport.tail(trace.substring(0, trace.indexOf("Caused by")), 40)).endsWith("\t[44 more frames]");
+        assertThat(ProblemReport.shortLines("a\n" + "x".repeat(2000)).lines().toList())
+                .containsExactly("a", "x".repeat(ProblemReport.MAX_LINE_CHARS) + "\u2026");
+    }
+
+    @Test
+    @DisplayName("A report that is too long for the address loses its oldest log lines, and keeps the newest")
+    void theNewestLinesStay() {
+        String log = java.util.stream.IntStream.range(0, 40).mapToObj(i -> "line " + i + " " + "\u00e9".repeat(60))
+                .collect(java.util.stream.Collectors.joining("\n"));
+        String url = ProblemReport.issueUrl("t", ProblemReport.compose("3.24.14", "os", "java", log, null));
+        assertThat(url).hasSizeLessThanOrEqualTo(ProblemReport.MAX_URL_CHARS).hasSizeGreaterThan(ProblemReport.MAX_URL_CHARS - 800);
+        assertThat(ProblemReport.clipped(url)).isTrue();
+        String said = URLDecoder.decode(url.substring(url.indexOf("body=") + 5), StandardCharsets.UTF_8);
+        assertThat(said).contains("- NMOX Studio: 3.24.14").contains("```\n[older lines left out to fit").contains("line 39 ")
+                .doesNotContain("line 0 ").endsWith("\n```\n");
+    }
+
+    @Test
+    @DisplayName("What a report was always sent back for is in it: what was expected, the installer, the language, the desktop")
+    void nothingLeftToAsk() {
+        assertThat(ReportProblemAction.environment("/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio/platform",
+                java.util.Locale.forLanguageTag("pt-BR"), null, null))
+                .containsExactly("Installed as: macOS app (disk image or Homebrew)", "Language: pt-BR");
+        assertThat(ReportProblemAction.environment("/opt/nmox-studio/platform", java.util.Locale.ENGLISH, "wayland", "GNOME"))
+                .containsExactly("Installed as: .deb package", "Language: en", "Desktop: GNOME, wayland");
+        assertThat(ProblemReport.howInstalled("C:\\Users\\ada\\AppData\\Local\\Programs\\NMOX Studio\\platform")).isEqualTo("Windows setup");
+        assertThat(ProblemReport.howInstalled("/home/ada/nmoxstudio/platform"))
+                .isEqualTo("portable zip, .tar.gz or built from source").doesNotContain("ada");
+        assertThat(ProblemReport.howInstalled(null)).isEmpty();
+        assertThat(ProblemReport.compose("v", "o", "j", java.util.List.of("Language: en"), "", null))
+                .contains("**What you expected**").contains("- Java: j\n- Language: en\n");
+    }
 }
