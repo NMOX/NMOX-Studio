@@ -135,6 +135,30 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.20 (2026-12-31)
+
+### 187. A checkout or a merge from the git window runs the filter programs a repository names
+Status: open [security] In a repository that came as an archive, a checkout, a merge and a revert from the git window run the filter programs its own settings name, unasked.
+
+Found while item 166 was closed. Git lets a repository's settings name a
+program that a file goes through on its way to the disk or back
+(`filter.<name>.smudge` and `.clean` in `.git/config`, asked for by a line in
+`.gitattributes`). JGit runs them.
+
+- **Measured on 2026-12-31** with the app's own copy and the client the git
+  window calls: checking out a branch and merging one ran `smudge` and
+  `clean`, taking back the changes to a file and a revert ran `clean`. Status
+  and staging ran neither, as in 3.24.3 (item 135). A rebase, a cherry-pick
+  and a pull write files the same way and were not tried.
+- **How far it reaches.** As with hooks: a clone brings no settings, an
+  unpacked archive with its `.git` folder does. The person has to start one of
+  these commands in it.
+- **The question before a hook does not help.** It comes when the merge is
+  about to be committed, and the files are written by then.
+- **Not tried yet:** whether JGit asks for the settings right before it runs a
+  filter, as it does before a hook. If not, the commands that write files
+  could be asked about where they begin.
+
 ## Added by 3.24.19 (2026-12-31)
 
 ### 186. A line of C# with two dozen open parentheses holds the editor
@@ -379,66 +403,6 @@ lane, and the platform writes a line to the log.
   settings, for the Windows account; it uses no keychain there.
 
 ## Added by 3.24.3 (2026-12-28)
-
-### 166. A merge, a revert or a push from the git window runs the repository's hooks unasked
-Status: open [security] A commit from the git window asks before the repository's hooks run. Merge, revert, cherry-pick, rebase, pull and push from the same menu do not ask.
-
-Found by the review of package B5 as a commit that ran a repository's
-`pre-commit` hook, trusted or not, and measured with the app's own JGit. It
-is as old as the platform's git window.
-
-- **A commit asks now** (package T1, `CommitHooks` in the rack). Where a hook
-  would run, or `core.hooksPath` names a folder that is there, and the
-  repository is not trusted, the question of Workspace Trust is asked and
-  names the hook files or the folder. Keep Safe closes the commit window and
-  commits nothing.
-- **Where trust cannot be given, the question is for one commit.** No trust
-  is stored for the home folder, `~/NMOX` or a folder above home, and on a
-  slow disk it may not be known in time. The first cut closed the commit
-  window there, with no yes to give; its review found that. Now the hooks are
-  named and a yes keeps the window open for this commit. Nothing is stored,
-  so it is no grant, and the next commit asks again.
-- **Where the question stands, and why not at the action.** The plan said:
-  in front of the commit action wherever it is registered. That would have
-  left doors open. The Team menu and the context menus build their rows in
-  code and not from the registration, and the Commit button of the Show
-  Changes and Diff windows calls the action past both. Every one of them
-  opens the same commit window first, and nothing else in the module starts
-  a commit (`CommitHooksPlatformTest` reads that from the module that ships,
-  so a platform bump that adds a way fails). So the question is asked when
-  that window opens. Walked in the assembled app from the Team menu's
-  action, a context menu's row and the call those buttons make.
-- **What would run is asked of JGit**, through the calls its commit makes, so
-  an included settings file and the common directory of a linked worktree
-  count. JGit knows `pre-commit`, `commit-msg` and `post-commit`, and no
-  `prepare-commit-msg`. On Windows it runs hooks only where Cygwin is; the
-  question is asked there too. A hook that is written while the commit window
-  is open is not seen.
-- **What is left.** A merge and a revert that make a commit run `pre-commit`,
-  a cherry-pick runs `post-commit`, and a push runs `pre-push`: measured by
-  the same test. A rebase, and a pull
-  that merges, go the same way in JGit's classes (read, not tried). None of
-  these is asked about.
-- **How far it reaches.** A clone brings no hooks: git leaves them out. An
-  unpacked archive with its `.git` folder does, and so does a repository's
-  setting that names a hooks folder. The person has to merge, revert,
-  cherry-pick, rebase, pull or push in it. Opening such a folder, its status, a diff and staging
-  run nothing.
-- **What was read wrongly.** This entry said that the hooks could not be
-  reached in JGit. JGit 7.6 asks the repository for its file system object,
-  and, before it looks for a hook, for its settings: `FS.findHook` calls
-  `Repository.getConfig`, and that `SystemReader.getUserConfig`, on the thread
-  that is about to run the hook. An application may set that reader
-  (`SystemReader.setInstance`). Measured on 2026-12-31 for a commit, a merge, a
-  revert, a cherry-pick, a rebase and a push: each asks before each hook, and a
-  refusal there runs none. A refused push sends nothing, a refused merge stands
-  as one that waits for its commit, a cherry-pick and a rebase end without
-  the hook. Fetch, checkout and status ask nothing. With `GIT_SSH` set the
-  platform puts a reader of its own in front while it pushes, which does not
-  pass that call on, but asks the settings object that ours made.
-- **The journeys see it.** The census takes a start of JGit's as the
-  platform's only for the commands JGit asks for itself (`git --version` and
-  the like). A hook fails the journey.
 
 ## Added by 3.24.2 (2026-12-28)
 
@@ -2162,7 +2126,7 @@ Decided in 3.5.6 and written here so that each can be decided again.
   hand.
 
 ### 135. Git and trust: what 3.5.7 gated and what it left (3.5.7)
-Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module is not held. A merge, a revert or a push from it runs a repository's hooks unasked (item 166). Reopens when: a person finds the notice in each session a nuisance.
+Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module asks before it runs a hook, and runs a repository's filter programs unasked (item 187). Reopens when: a person finds the notice in each session a nuisance.
 
 - **Gated:** the status-line chip's nine spawns (`git status`, `gh`), line
   blame, the Standup's `git log`. Each runs only when the repository's
@@ -2175,7 +2139,9 @@ Status: standing [security] Git runs only in a repository that is trusted; the p
   annotation `[main]`) is JGit. Measured in 3.24.3 with the app's own
   copy and a repository whose settings name a filter: asking for the
   status, a diff and staging a file ran nothing of the repository's. A
-  commit did, and asks first since package T1 (item 166).
+  commit did, and asks first since package T1, as every command that runs a
+  hook does since 3.24.20 (item 166). A checkout and a merge run the filter
+  (item 187).
 - **A user's own repository waits too** until it is trusted once: the
   count, ahead and behind, and blame are absent in a repository opened
   from disk and never run. **Since 3.5.10 it says so when it is opened**:

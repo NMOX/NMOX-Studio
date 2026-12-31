@@ -399,6 +399,24 @@ class GitHooksPlatformTest {
         assertThat(ran()).isEmpty();
     }
 
+    /**
+     * What item 187 says is open. When a platform bump makes this run
+     * nothing, the item and SECURITY.md have a sentence too many.
+     */
+    @Test
+    @DisplayName("a checkout runs the filter program that a repository's settings name, and nobody is asked: item 187's bound, measured")
+    void aFilterIsNotAskedAbout() throws Exception {
+        Files.writeString(work.resolve(".git/info/attributes"), "*.txt filter=theirs\n");
+        try (Git git = Git.open(work.toFile())) {
+            var settings = git.getRepository().getConfig();
+            settings.setString("filter", "theirs", "smudge", "echo smudge >> smudged");
+            settings.save();
+        }
+        run("checkout");
+        assertThat(work.resolve("smudged")).isNotEmptyFile();
+        assertThat(asked).isEmpty();
+    }
+
     // ---- the reader --------------------------------------------------
 
     @Test

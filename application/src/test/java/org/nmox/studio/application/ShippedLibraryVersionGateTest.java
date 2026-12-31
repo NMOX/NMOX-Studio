@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -33,7 +35,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The version literal was the defect, a second home for a fact the platform
  * owns (v2.131.0's law, for a library rather than a plugin). The population
  * here is derived from the assembled cluster: every third-party jar under any
- * cluster's {@code modules/ext}. A module pom that names one of them at a
+ * cluster's {@code modules/ext}, and every library that is a module of its own
+ * (an OSGi bundle, as JGit is), by the name and version it gives itself. A module pom that names one of them at a
  * version the cluster does not carry fails, whichever library it is.
  *
  * <p>Runs with the packaged-app gates: the cluster exists only after
@@ -69,6 +72,15 @@ class ShippedLibraryVersionGateTest {
         try (Stream<Path> walk = Files.walk(cluster)) {
             for (Path p : (Iterable<Path>) walk::iterator) {
                 String path = p.toString().replace('\\', '/');
+                if (path.endsWith(".jar") && path.contains("/modules/") && !path.contains("/modules/ext/")) {
+                    try (JarFile jar = new JarFile(p.toFile())) {
+                        Attributes says = jar.getManifest() == null ? new Attributes() : jar.getManifest().getMainAttributes();
+                        if (says.getValue("Bundle-SymbolicName") != null && says.getValue("Bundle-Version") != null) {
+                            out.computeIfAbsent(says.getValue("Bundle-SymbolicName").split(";")[0].trim(), k -> new TreeSet<>())
+                                    .add(says.getValue("Bundle-Version").trim());
+                        }
+                    }
+                }
                 if (!path.contains("/modules/ext/") || !path.endsWith(".jar")) {
                     continue;
                 }
@@ -136,12 +148,12 @@ class ShippedLibraryVersionGateTest {
     }
 
     @Test
-    @DisplayName("the cluster carries third-party jars, FlatLaf among them, so this gate has a population")
+    @DisplayName("the cluster carries third-party jars, FlatLaf and JGit among them, so this gate has a population")
     void theClusterIsThePopulation() throws IOException {
         Map<String, Set<String>> shipped = shipped(CLUSTER);
         assertThat(shipped).as("third-party jars in the assembled product")
                 .hasSizeGreaterThan(20)
-                .containsKey("flatlaf");
+                .containsKeys("flatlaf", "org.eclipse.jgit");
     }
 
     @Test

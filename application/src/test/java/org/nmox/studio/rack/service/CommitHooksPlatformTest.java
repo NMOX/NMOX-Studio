@@ -156,40 +156,6 @@ class CommitHooksPlatformTest {
         assertThat(look(linked).files()).extracting(f -> f.toPath().toRealPath()).containsExactly(hook.toRealPath());
     }
 
-    /**
-     * What item 166 still says is open. When a platform bump makes one of
-     * these run nothing, the item and SECURITY.md have a sentence too many.
-     */
-    @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: JGit runs no hook on Windows unless Cygwin is on the PATH")
-    @DisplayName("a cherry-pick, a merge, a revert and a push run hooks too, and nobody is asked: item 166's bound, measured")
-    void whatIsNotAskedAbout() throws Exception {
-        commitIn(work);
-        try (Git git = Git.open(work.toFile())) {
-            git.checkout().setCreateBranch(true).setName("side").call();
-            Files.writeString(work.resolve("b.txt"), "b");
-            git.add().addFilepattern("b.txt").call();
-            git.commit().setMessage("side").call();
-            git.checkout().setName("master").call();
-            Files.writeString(work.resolve("c.txt"), "c");
-            git.add().addFilepattern("c.txt").call();
-            git.commit().setMessage("main").call();
-            Git.init().setBare(true).setDirectory(dir.resolve("remote").toFile()).call().close();
-        }
-        for (String name : List.of("pre-commit", "commit-msg", "post-commit", "pre-push")) {
-            hook(work.resolve(".git/hooks"), name);
-        }
-        Object begin = platform.loadClass("org.netbeans.libs.git.GitClient$CherryPickOperation").getField("BEGIN").get(null);
-
-        assertThat(gitWindow(work, "cherryPick", begin, new String[]{"side"})).containsExactly("post-commit");
-        Files.delete(work.resolve(".git/hooks/post-commit"));
-        Files.delete(work.resolve(".git/hooks/commit-msg"));
-        assertThat(gitWindow(work, "merge", "side")).containsExactly("pre-commit");
-        assertThat(gitWindow(work, "revert", "HEAD^", "back", true)).containsExactly("pre-commit");
-        assertThat(gitWindow(work, "push", dir.resolve("remote").toUri().toString(),
-                List.of("refs/heads/master:refs/heads/master"), List.of())).containsExactly("pre-push");
-    }
-
     @Test
     @DisplayName("the commit window's panel keeps its repository in the field that is read")
     void thePanelIsAsRead() throws Exception {

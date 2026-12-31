@@ -30,6 +30,82 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.20 (2026-12-31)
+
+### 166. A merge, a revert or a push from the git window runs the repository's hooks unasked
+Status: closed v3.24.20
+
+Found by the review of package B5 as a commit that ran a repository's
+`pre-commit` hook, trusted or not, and measured with the app's own JGit. It
+is as old as the platform's git window.
+
+- **A commit asks now** (package T1, `CommitHooks` in the rack). Where a hook
+  would run, or `core.hooksPath` names a folder that is there, and the
+  repository is not trusted, the question of Workspace Trust is asked and
+  names the hook files or the folder. Keep Safe closes the commit window and
+  commits nothing.
+- **Where trust cannot be given, the question is for one commit.** No trust
+  is stored for the home folder, `~/NMOX` or a folder above home, and on a
+  slow disk it may not be known in time. The first cut closed the commit
+  window there, with no yes to give; its review found that. Now the hooks are
+  named and a yes keeps the window open for this commit. Nothing is stored,
+  so it is no grant, and the next commit asks again.
+- **Where the question stands, and why not at the action.** The plan said:
+  in front of the commit action wherever it is registered. That would have
+  left doors open. The Team menu and the context menus build their rows in
+  code and not from the registration, and the Commit button of the Show
+  Changes and Diff windows calls the action past both. Every one of them
+  opens the same commit window first, and nothing else in the module starts
+  a commit (`CommitHooksPlatformTest` reads that from the module that ships,
+  so a platform bump that adds a way fails). So the question is asked when
+  that window opens. Walked in the assembled app from the Team menu's
+  action, a context menu's row and the call those buttons make.
+- **What would run is asked of JGit**, through the calls its commit makes, so
+  an included settings file and the common directory of a linked worktree
+  count. JGit knows `pre-commit`, `commit-msg` and `post-commit`, and no
+  `prepare-commit-msg`. On Windows it runs hooks only where Cygwin is; the
+  question is asked there too. A hook that is written while the commit window
+  is open is not seen.
+- **What is left.** A merge and a revert that make a commit run `pre-commit`,
+  a cherry-pick runs `post-commit`, and a push runs `pre-push`: measured by
+  the same test. A rebase, and a pull
+  that merges, go the same way in JGit's classes (read, not tried). None of
+  these is asked about.
+- **How far it reaches.** A clone brings no hooks: git leaves them out. An
+  unpacked archive with its `.git` folder does, and so does a repository's
+  setting that names a hooks folder. The person has to merge, revert,
+  cherry-pick, rebase, pull or push in it. Opening such a folder, its status, a diff and staging
+  run nothing.
+- **What was read wrongly.** This entry said that the hooks could not be
+  reached in JGit. JGit 7.6 asks the repository for its file system object,
+  and, before it looks for a hook, for its settings: `FS.findHook` calls
+  `Repository.getConfig`, and that `SystemReader.getUserConfig`, on the thread
+  that is about to run the hook. An application may set that reader
+  (`SystemReader.setInstance`). Measured on 2026-12-31 for a commit, a merge, a
+  revert, a cherry-pick, a rebase and a push: each asks before each hook, and a
+  refusal there runs none. A refused push sends nothing, a refused merge stands
+  as one that waits for its commit, a cherry-pick and a rebase end without
+  the hook. Fetch, checkout and status ask nothing. With `GIT_SSH` set the
+  platform puts a reader of its own in front while it pushes, which does not
+  pass that call on, but asks the settings object that ours made.
+- **The journeys see it.** The census takes a start of JGit's as the
+  platform's only for the commands JGit asks for itself (`git --version` and
+  the like). A hook fails the journey.
+
+**2026-12-31, 3.24.20.** The six commands ask. `HookReader` stands in front of
+JGit's reader of the computer and puts an empty layer beneath the person's git
+settings. JGit asks that layer before each hook, on the thread that will run
+it, and `HookGate` asks the person. One press in the git window is one
+question, whatever number of hooks it runs, and the yes at the commit window
+is the yes to its commit. A hook written while that window is open is asked
+about by name. A No stops a merge, a revert, a commit and a push, and the
+window says what is left to do; a commit that a cherry-pick or a rebase has
+made stands without its `post-commit`. All six are held by
+`GitHooksPlatformTest`, yes and No, and the push with `GIT_SSH` too; the
+journey `merged` presses Keep Safe in the assembled app. Whoever else uses
+JGit in the app is asked about hook by hook, in words that say the repository
+could not be found out. What JGit runs besides hooks is item 187.
+
 ## Closed by 3.24.19 (2026-12-31)
 
 ### 168. Pins nobody can date, and two poms no bot reads

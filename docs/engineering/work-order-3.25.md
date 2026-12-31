@@ -601,9 +601,10 @@ Team menu and the context menus make their rows in code, and there are two
 doors more than the three this named: the Commit buttons of the Show
 Changes and Diff windows, which call the action directly. All five open the
 same commit window before anything is committed, so the question stands
-there (`CommitHooks`). It holds on every door; the item stays open for what
-is not a commit: merge, revert, cherry-pick, rebase, pull and push run hooks
-as well, and H1's sentence now names those.
+there (`CommitHooks`). It holds on every door. What is not a commit (merge,
+revert, cherry-pick, rebase, pull and push) asks since 3.24.20, at the place
+where JGit looks for a hook (`HookGate`). What JGit runs besides hooks, a
+repository's filter programs, is ledger 187.
 
 ### T2. The trust rule moves to `core` (D5, part two)
 

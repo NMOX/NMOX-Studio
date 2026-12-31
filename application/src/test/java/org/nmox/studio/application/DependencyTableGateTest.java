@@ -71,6 +71,7 @@ class DependencyTableGateTest {
     private static final List<Claim> CLAIMS = List.of(
             new Claim(Kind.LIBRARY, "`orgjson\\.version`", "OrgJsonVersionGateTest", "orgjson\\\\.version"),
             new Claim(Kind.LIBRARY, "org\\.slf4j:slf4j-api", "ShippedLibraryVersionGateTest", "application/pom.xml:slf4j-api"),
+            new Claim(Kind.LIBRARY, "org\\.eclipse\\.jgit:.*", "ShippedLibraryVersionGateTest", "org.eclipse.jgit"),
             new Claim(Kind.LIBRARY, "org\\.postgresql:postgresql", "OnePostgresDriverGateTest", "org-postgresql/postgresql.jar"),
             new Claim(Kind.LIBRARY, "org\\.openjfx:.*", "FxPinLockstepTest", "org\\\\.openjfx"),
             new Claim(Kind.DOWNLOAD, "openjfx", "FxPinLockstepTest", "FX_VERSION"),

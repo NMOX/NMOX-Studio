@@ -1527,9 +1527,17 @@ Your home folder and `~/NMOX` are never trusted as a whole. In a repository
 kept there, and wherever it cannot be found out in time whether the folder is
 trusted, the question is about this one commit instead. **Allow Once** leaves
 the commit window open and remembers nothing, so the next commit asks again.
-A merge, a revert, a cherry-pick, a rebase, a pull and a push run hooks too
-and do not ask yet: leave them alone in a repository that came as an archive
-and that you do not trust.
+A merge, a revert, a cherry-pick, a rebase, a pull and a push run hooks too.
+They ask when the first hook is about to run, once for each command, and name
+the hooks. After **Keep Safe** a merge or a revert waits with its changes
+staged, and a commit finishes it; a push sends nothing. A cherry-pick and a
+rebase have made their commit by then: it stands, and its `post-commit` hook
+does not run.
+
+Git can also send files through filter programs that a repository's own
+settings name. A checkout, a merge and a revert run those and do not ask:
+leave them alone in a repository that came as an archive and that you do not
+trust.
 
 ![The platform's Show History window opened from the git chip, with the branch and dirty count in the status line](images/git-history.png)
 

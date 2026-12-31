@@ -146,7 +146,7 @@
              AGAINST ONLY: the platform ships it as a module of its own (an OSGi
              bundle, for its git window), the manifest names that module below,
              and "provided" keeps a second copy out of ours. The version is the
-             platform's, held by JGitVersionGateTest. -->
+             platform's, held by ShippedLibraryVersionGateTest. -->
         <dependency>
             <groupId>org.eclipse.jgit</groupId>
             <artifactId>org.eclipse.jgit</artifactId>

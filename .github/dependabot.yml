@@ -32,6 +32,10 @@ updates:
       # bump is its own boot-gauntleted release, never a group ride-along
       # (the org.openjfx precedent above).
       - dependency-name: "org.slf4j:slf4j-api"
+      # The rack compiles against the JGit that the platform ships as a module
+      # of its own, and bundles none. It moves with the platform, and
+      # ShippedLibraryVersionGateTest fails on any other version.
+      - dependency-name: "org.eclipse.jgit:*"
       # The NetBeans Platform version is the product's FOUNDATION, not a
       # dependency: the release assembles the whole platform cluster at
       # this version, and the codebase carries decompiled-behavior
