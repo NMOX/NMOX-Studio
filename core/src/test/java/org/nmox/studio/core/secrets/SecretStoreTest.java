@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,86 @@ class SecretStoreTest {
     void empty() {
         Keyring.read(NAME); // what an earlier test queued
         TestKeychain.HELD.clear();
+        TestKeychain.refuses = false;
+        NoKeychain.chosen = false;
+    }
+
+    @AfterEach
+    void asItWas() {
+        TestKeychain.refuses = false;
+        NoKeychain.chosen = false;
+    }
+
+    @Test
+    @DisplayName("a secret the keychain refuses is said, used until the end, and offered to it again by the next save")
+    void refused() {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        assertThat(store.saveText(NAME, "new", "a test")).as("kept").isFalse();
+        assertThat(said).as("balloons").hasValue(1);
+        assertThat(store.readText(NAME)).as("the one typed last, not the one the keychain still has").isEqualTo("new");
+        assertThat(gaveUp).as("one no does not give up the keychain").isEmpty();
+
+        TestKeychain.refuses = false;
+        assertThat(store.saveText(NAME, "new", "a test")).isTrue();
+        assertThat(TestKeychain.HELD).containsEntry(NAME, "new");
+        assertThat(store.readMemory(NAME)).isNull();
+    }
+
+    @Test
+    @DisplayName("several secrets refused together are one balloon, and one refused later is another")
+    void refusedTogether() {
+        TestKeychain.refuses = true;
+        long[] now = {0};
+        store.clock = () -> now[0];
+        store.saveText(NAME, "a", "a test");
+        store.saveText(NAME + ".two", "b", "a test");
+        assertThat(said).hasValue(1);
+        now[0] = SecretStore.TOGETHER + 1;
+        store.saveText(NAME + ".three", "c", "a test");
+        assertThat(said).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("where the system has no keychain nothing counts as kept, though the platform gives it back")
+    void noKeychainAtAll() {
+        NoKeychain nowhere = new NoKeychain();
+        assertThat(nowhere.enabled()).isTrue(); // the platform asks this only when every other one has said no
+        assertThat(store.saveText(NAME, "one", "a test")).isFalse();
+        assertThat(store.durable()).isFalse();
+        assertThat(said).hasValue(1);
+        assertThat(store.readText(NAME)).isEqualTo("one");
+        assertThat(store.saveAndCheck(NAME, "one".toCharArray(), "a test")).as("no older copy goes for this").isFalse();
+        store.delete(NAME);
+        assertThat(store.readText(NAME)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an owner that reads back itself is told of a system without a keychain, and not of a refusal")
+    void handedOver() {
+        TestKeychain.refuses = true;
+        assertThat(store.handOver(NAME, "one", "a test")).isTrue();
+        assertThat(store.readText(NAME)).as("nothing was kept, and the owner sees it").isEmpty();
+        assertThat(said).hasValue(0);
+
+        NoKeychain.chosen = true;
+        assertThat(store.handOver(NAME, "one", "a test")).isFalse();
+        assertThat(store.readText(NAME)).isEqualTo("one");
+        assertThat(said).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("the platform finds our provider last, after every keychain there is")
+    void lastInLine() throws Exception {
+        List<Class<?>> line = new ArrayList<>();
+        org.openide.util.Lookup.getDefault().lookupAll(org.netbeans.spi.keyring.KeyringProvider.class)
+                .forEach(p -> line.add(p.getClass()));
+        assertThat(line).containsExactly(TestKeychain.class, NoKeychain.class);
+        NoKeychain keeps = new NoKeychain();
+        keeps.save("somebody.else", "x".toCharArray(), null);
+        assertThat(keeps.read("somebody.else")).as("the platform's own windows keep theirs until the end").containsExactly('x');
+        keeps.delete("somebody.else");
+        assertThat(keeps.read("somebody.else")).isNull();
     }
 
     /** A call that fails: the platform refuses a name that is not there before it asks any keychain. */
@@ -157,6 +238,6 @@ class SecretStoreTest {
             }
         }
         assertThat(read).isGreaterThan(900);
-        assertThat(callers).containsExactly("SecretStore.java");
+        assertThat(callers).containsExactlyInAnyOrder("SecretStore.java", "NoKeychain.java");
     }
 }

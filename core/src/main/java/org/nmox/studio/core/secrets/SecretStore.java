@@ -28,10 +28,16 @@ import org.netbeans.api.keyring.Keyring;
  * <p><b>What the platform does not say.</b> {@code Keyring.save} and {@code
  * delete} only queue their work and return, and a keychain that refuses is
  * logged by the platform and not reported (read from its bytecode,
- * RELEASE310). So a plain {@link #save} means "handed over", not "kept".
- * Before anything that destroys another copy of the value, use {@link
- * #saveAndCheck}, which reads it back: a read waits for what is queued ahead
- * of it.
+ * RELEASE310). So {@link #save} reads the value back, which waits for what
+ * is queued ahead of it. One that was not kept is held in memory and said in
+ * the same balloon, and the next save tries the keychain again. Somebody who
+ * has just refused the keychain may be asked a second time by that read. The
+ * window asks as soon as it uses the secret in any case, and a password that
+ * is gone tomorrow without a word is worse.
+ *
+ * <p><b>Where the system has no keychain</b> the platform holds secrets in
+ * memory and gives them back as if they were kept. {@link NoKeychain} is how
+ * this class knows.
  *
  * <p><b>What is left behind.</b> Deleting an item deletes its secret, by the
  * class that owns the name. Nothing sweeps the keychain on its own: an entry
@@ -52,6 +58,11 @@ public final class SecretStore {
     private final Consumer<Throwable> gaveUp;
     private final Warning warning;
     private final AtomicBoolean warned = new AtomicBoolean();
+    /** Refusals closer together than this, in nanoseconds, are one balloon: a dialog can save several secrets. */
+    static final long TOGETHER = 5_000_000_000L;
+    java.util.function.LongSupplier clock = System::nanoTime;
+    /** When a refusal was said last, or null. Guarded by {@link #memory}. */
+    private Long refusedAt;
     /** Used only when the keychain fails. Guarded by itself: a reader must never copy an array that is being wiped. */
     private final Map<String, char[]> memory = new HashMap<>();
 
@@ -76,10 +87,14 @@ public final class SecretStore {
         return usable.getAsBoolean();
     }
 
-    /** What is kept under a name, or null: the keychain first, then memory. The array is the caller's to wipe. */
+    /**
+     * What is kept under a name, or null. Memory first: what is there was
+     * refused by the keychain, which may still have the value before it. The
+     * array is the caller's to wipe.
+     */
     public char[] read(String name) {
-        char[] kept = readKeychain(name);
-        return kept != null ? kept : readMemory(name);
+        char[] held = readMemory(name);
+        return held != null ? held : readKeychain(name);
     }
 
     /** {@link #read} as text, {@code ""} when there is nothing. */
@@ -97,15 +112,41 @@ public final class SecretStore {
      * Keeps a copy of the value under a name.
      *
      * @param description what the keychain's own list shows beside the name; never the value
-     * @return true when it was handed to the keychain, false when it is held in memory only
+     * @return true when the keychain has it, false when it is held in memory only, which the person is told
      */
     public boolean save(String name, char[] value, String description) {
-        if (saveToKeychain(name, value, description)) {
+        if (saveAndCheck(name, value, description)) {
             forgetMemory(name);
             return true;
         }
         holdInMemory(name, value);
+        if (usable.getAsBoolean()) {
+            sayRefused();
+        }
         return false;
+    }
+
+    /**
+     * For an owner that reads each value back itself and tells the person in
+     * its own words: the value goes to the keychain, and whether that kept it
+     * is not looked at. Where there is no keychain it is held in memory, as
+     * {@link #save} does.
+     *
+     * @return false when it is held in memory only
+     */
+    public boolean handOver(String name, String value, String description) {
+        char[] chars = value.toCharArray();
+        try {
+            lookOnce();
+            if (keychainThere() && saveToKeychain(name, chars, description)) {
+                forgetMemory(name);
+                return true;
+            }
+            holdInMemory(name, chars);
+            return false;
+        } finally {
+            wipe(chars);
+        }
     }
 
     /** {@link #save} for text. */
@@ -165,8 +206,32 @@ public final class SecretStore {
         char[] kept = readKeychain(name);
         boolean same = Arrays.equals(kept, value);
         wipe(kept);
-        return same;
+        return same && keychainThere();
     }
+
+    /**
+     * False, and the keychain is given up, where the platform has found none
+     * on this system. Ask after a read: the platform looks for a keychain at
+     * the first call, on its own lane, and a read waits for that.
+     */
+    private boolean keychainThere() {
+        if (NoKeychain.chosen) {
+            failed(new IllegalStateException("this system has no keychain the platform can use"));
+        }
+        return usable.getAsBoolean();
+    }
+
+    /** Has the platform look for a keychain, once. */
+    private void lookOnce() {
+        if (!looked) {
+            readKeychain(NOTHING);
+            looked = true;
+        }
+    }
+
+    private static volatile boolean looked;
+    /** A name nothing is kept under. The platform's own providers find out in this way whether they work. */
+    private static final String NOTHING = "nmox.nothing";
 
     /** Asks the keychain to remove a name. False when it cannot be used. */
     public boolean deleteFromKeychain(String name) {
@@ -233,7 +298,24 @@ public final class SecretStore {
 
     private void failed(Throwable t) {
         gaveUp.accept(t);
-        if (warning == null || !warned.compareAndSet(false, true)) {
+        if (warned.compareAndSet(false, true)) {
+            say();
+        }
+    }
+
+    private void sayRefused() {
+        long now = clock.getAsLong();
+        synchronized (memory) {
+            if (refusedAt != null && now - refusedAt <= TOGETHER) {
+                return;
+            }
+            refusedAt = now;
+        }
+        say();
+    }
+
+    private void say() {
+        if (warning == null) {
             return;
         }
         try {

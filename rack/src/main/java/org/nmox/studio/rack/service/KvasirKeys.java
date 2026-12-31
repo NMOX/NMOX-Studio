@@ -167,13 +167,7 @@ public final class KvasirKeys {
         if (STORE.save(provider.keyringName(), key, description(provider)) && provider == KvasirProvider.ANTHROPIC) {
             // an entry from before 2.95 that is still there would be written
             // over this key at a refused read, which looks like "nothing there"
-            char[] kept = STORE.readKeychain(provider.keyringName());
-            if (java.util.Arrays.equals(kept, key)) {
-                STORE.deleteFromKeychain(LEGACY_KEY);
-            }
-            if (kept != null) {
-                java.util.Arrays.fill(kept, '\0');
-            }
+            STORE.deleteFromKeychain(LEGACY_KEY);
         }
     }
 
@@ -222,6 +216,10 @@ public final class KvasirKeys {
     private static char[] readStored(KvasirProvider provider) {
         String name = provider.keyringName();
         boolean legacyEligible = provider == KvasirProvider.ANTHROPIC;
+        char[] held = STORE.readMemory(name); // first: the keychain has refused it, and may have the one before
+        if (held != null && held.length > 0) {
+            return held;
+        }
         char[] kept = STORE.readKeychain(name);
         if (kept != null && kept.length > 0) {
             return kept;
@@ -237,10 +235,6 @@ public final class KvasirKeys {
                 }
                 return legacy;
             }
-        }
-        char[] held = STORE.readMemory(name);
-        if (held != null && held.length > 0) {
-            return held;
         }
         if (legacyEligible) {
             char[] legacyHeld = STORE.readMemory(LEGACY_KEY);

@@ -202,7 +202,8 @@ public final class ApiSecrets {
             remove(requestId);
             return;
         }
-        STORE.saveText(PREFIX + requestId, token, description);
+        // whoever saves here reads the value back, and says itself when it was refused
+        STORE.handOver(PREFIX + requestId, token, description);
     }
 
     /**
