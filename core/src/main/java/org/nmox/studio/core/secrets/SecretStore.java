@@ -69,6 +69,8 @@ public final class SecretStore {
      * a reader must never copy an array that is being wiped.
      */
     private static final Map<String, char[]> memory = new HashMap<>();
+    /** The names this owner has saved. Guarded by {@link #memory}. */
+    private final java.util.Set<String> saved = new java.util.HashSet<>();
     /** How often each name was written or removed. A save whose number is not the last has nothing to say about it. */
     private static final Map<String, Long> writes = new HashMap<>();
     /** Held only while a call is queued and counted, never while the keychain is waited for. */
@@ -90,10 +92,10 @@ public final class SecretStore {
         this.warning = warning;
     }
 
-    /** False while a secret is held in memory only, all of them or one that was refused: it is gone when the application ends. */
+    /** False while a secret this owner saved is held in memory only, all or one that was refused: it is gone when the application ends. */
     public boolean durable() {
         synchronized (memory) {
-            return usable.getAsBoolean() && memory.isEmpty();
+            return usable.getAsBoolean() && saved.stream().noneMatch(memory::containsKey);
         }
     }
 
@@ -291,6 +293,7 @@ public final class SecretStore {
     public void holdInMemory(String name, char[] value) {
         synchronized (memory) {
             wipe(memory.put(name, value.clone()));
+            saved.add(name);
         }
     }
 

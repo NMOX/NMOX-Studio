@@ -46,6 +46,16 @@ work order.
 6. **A new check must be seen to fail first.** The journey that types a key
    without a keychain was run against an app with the fix taken out, and
    stopped at "the person is told".
+7. **What is not kept must not be written down beside it.** The review found
+   the two worst defects of this release in its own new code. A key for a new
+   server was refused, and the note "the key belongs to this server" was
+   saved: after a restart the old server's key went to the new one. Whatever
+   says something about a value has to share that value's fate.
+8. **Two windows with one name need one memory.** Each class held its own
+   copy of what was refused, so an old copy in one window beat the good value
+   from another.
+9. **A pipe hides the first half.** `curl … | sudo bash -` ends well when
+   the fetch failed, and the next command then installed the old Node.
 
 ## 2026-12-30: v3.24.11
 

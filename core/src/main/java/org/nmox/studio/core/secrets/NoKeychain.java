@@ -28,8 +28,12 @@ public final class NoKeychain implements KeyringProvider {
 
     @Override
     public boolean enabled() {
-        chosen = true;
+        reached();
         return true;
+    }
+
+    private static void reached() {
+        chosen = true;
     }
 
     @Override

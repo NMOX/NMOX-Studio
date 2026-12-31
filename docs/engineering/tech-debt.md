@@ -134,6 +134,27 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.12 (2026-12-30)
+
+### 180. What the two reviews of 3.24.12 left
+Status: open [correctness] A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back.
+
+From the one independent review of each of packages L1 and N1. What they
+found that could lose or misdirect something was fixed before the release.
+
+- **Held by folder.** `UnsavedConnections` and `UnsavedDeployments` go by the
+  project's folder. Another repository cloned at the same path gets the first
+  one's held connection. It holds no password.
+- **A refused delete.** A key is replaced, the keychain refuses, and then the
+  person removes it. If the delete is refused as well, the key from before is
+  in the keychain and is used again, unsaid. `Keyring.delete` reports nothing.
+- **When the app's own folder cannot be written either,** the held connection
+  lasts until the app ends, and the message says that it is kept.
+- **Two programs on one port,** one on each address, show as one in SONAR.
+- **A project whose manifest is one folder down** runs there from the toolbar
+  for Python and PHP only. The other kinds start in the project's own folder,
+  and IGNITION starts them in the one below.
+
 ## Added by 3.24.11 (2026-12-30)
 
 ### 176. What a server without trust can still ask
@@ -363,10 +384,12 @@ Status: open [words] Two messages about a rack file could say more.
 
 From package D3 and its one independent review:
 
-- ~~A linked file stops being one.~~ Closed in 3.24.12, for a link to an
-  existing file of the same name. Any other link is still replaced: a
-  repository can carry a link, and following it to a file of another kind
-  would write that file.
+- ~~A linked file stops being one.~~ Closed in 3.24.12, for one of the
+  studios' own files that links to an existing file of the same name. Any
+  other link is still replaced: a repository can carry a link, and following
+  it to a file of another kind, or to another project's component, would
+  write that file. A link whose target is away for a moment, on a disk that
+  is not plugged in, is replaced too.
 - **A `package.json` that starts with a byte-order mark reads as broken.**
   The studios' own files may carry one since 3.24.1. This one may not, on
   purpose: Prettier does not accept it either and then takes the settings of

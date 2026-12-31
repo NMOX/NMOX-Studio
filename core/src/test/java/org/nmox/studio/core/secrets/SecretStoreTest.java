@@ -42,6 +42,7 @@ class SecretStoreTest {
     void asItWas() {
         TestKeychain.refuses = false;
         NoKeychain.chosen = false;
+        store.forgetMemory(NAME); // one memory for every store
     }
 
     @Test
@@ -54,6 +55,9 @@ class SecretStoreTest {
         assertThat(store.readText(NAME)).as("the one typed last, not the one the keychain still has").isEqualTo("new");
         assertThat(gaveUp).as("one no does not give up the keychain").isEmpty();
         assertThat(store.durable()).as("the Agent Port asks whether its token outlives the app").isFalse();
+        SecretStore another = new SecretStore(() -> true, gaveUp::add, null);
+        assertThat(another.readText(NAME)).as("another window's store has the same one").isEqualTo("new");
+        assertThat(another.durable()).as("and is not asked about it").isTrue();
 
         TestKeychain.refuses = false;
         assertThat(store.saveText(NAME, "new", "a test")).isTrue();

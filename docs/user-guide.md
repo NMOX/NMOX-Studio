@@ -2983,8 +2983,8 @@ keeps a chord in that profile too.
 - **What a project's file could not take is kept.** A connection you added
   or a contract you deployed while `.nmoxdb.json` or `.nmoxweb3.json` could
   not be written stays in the app's own folder. It is shown again when you
-  open the project and written as soon as the file can be. A password is
-  never in it.
+  open the project and written as soon as the file can be. If it replaces
+  what the file says by then, DB Studio says so. A password is never in it.
 - **What went wrong says so.** A server that sends its headers and then
   stops sending is refused with how many bytes arrived. A body still
   arriving slowly is read to the end, not called stopped. A language
