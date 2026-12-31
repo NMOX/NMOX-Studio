@@ -495,7 +495,10 @@ public class KvasirDevice extends RackDevice {
                         return;
                     }
                 }
-                consult(consent);
+                // the failure that was shown, not the newest one by now: another
+                // command may fail while the question is up, and the yes was
+                // for "only the following" (3.24.13)
+                consultPinned(consent, () -> maybe);
             } catch (Throwable broke) {
                 // the key store or the consent prompt broke (consult turns
                 // its own faults into a verdict): said, never left running
@@ -557,11 +560,12 @@ public class KvasirDevice extends RackDevice {
         // one reading of the provider and the address for the gates and the
         // send (the button path opened it already; this joins that one)
         try (org.nmox.studio.rack.engine.KvasirPin pin = org.nmox.studio.rack.engine.KvasirPin.open()) {
-            return consultPinned(consentGranted);
+            return consultPinned(consentGranted, failureSource);
         }
     }
 
-    private String consultPinned(boolean consentGranted) {
+    private String consultPinned(boolean consentGranted,
+            java.util.function.Supplier<Optional<FailureContext>> failure) {
         lastRefusal = null; // what the last ask was refused for is not what this one says
         long sentBefore = client.sends();
         char[] key = null;
@@ -570,7 +574,7 @@ public class KvasirDevice extends RackDevice {
             // everything an ask reads is read INSIDE the try: the key
             // source sat above it, and a keychain that threw came out of
             // the cable path as an exception on the signal router's thread
-            Optional<FailureContext> maybe = failureSource.get();
+            Optional<FailureContext> maybe = failure.get();
             if (maybe.isEmpty()) {
                 return setVerdict(IDLE_NOTHING, RackStyle.LCD_TEXT);
             }

@@ -624,7 +624,8 @@ public final class InfraDesignerTopComponent extends TopComponent {
             pendingReaim = true;
             return;
         }
-        if (saveDebounce.isRunning()) {
+        if (saveDebounce.isRunning() || designSync.heldBack()) {
+            designSync.letGo();
             saveDebounce.stop();
             save(); // boundDesignFile still points at the old project's file
         }
@@ -649,6 +650,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
         org.nmox.studio.infra.model.DesignSync.Stamp seen =
                 org.nmox.studio.infra.model.DesignSync.Stamp.of(designFile());
         loadSeq++;
+        designSync.letGo();
         loading = true;
         try {
             File file = designFile();
@@ -968,6 +970,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             // — a merge conflict resolved in git, a newer file replaced, a
             // permission fixed — so follow it rather than ask to keep them
             saveDebounce.stop();
+            designSync.letGo();
         }
         switch (designSync.check(onDisk, saveDebounce.isRunning())) {
             case RELOAD -> {
@@ -1162,7 +1165,8 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // guard so a reopen re-publishes even the same aim)
         aimFollower.closed();
         externalCheck.stop();
-        if (saveDebounce.isRunning()) {
+        if (saveDebounce.isRunning() || designSync.heldBack()) {
+            designSync.letGo();
             saveDebounce.stop();
             save();
         }

@@ -117,6 +117,12 @@ import org.openide.windows.TopComponent;
     "BlockStudioTopComponent_unrescued={0} is not a workspace this version can read and no copy of it could be kept — Block Studio won’t write over it",
     "BlockStudioTopComponent_readFailed=Could not read {0}: {1}{2}",
     "BlockStudioTopComponent_saveFailed=Save failed: {0}",
+    "# {0} - project name",
+    "# {1} - why",
+    "BlockStudioTopComponent_editNotSaved=Your last edit in Block Studio for {0} was not saved: {1}",
+    "# {0} - project name",
+    "# {1} - file name",
+    "BlockStudioTopComponent_editNotSavedChanged=Your last edit in Block Studio for {0} was not saved, because {1} changed on disk",
     "# {0} - the workspace file's name",
     "BlockStudioTopComponent_externalEditWins={0} changed on disk (a pull, a checkout or another tool), so Block Studio read it again \u2014 your latest edit was not written over it",
     "# {0} - the workspace file's name; {1} - the file's format number; {2} - the format this build writes",
@@ -260,6 +266,11 @@ public final class BlockStudioTopComponent extends TopComponent {
             @Override
             public void editParams(Block block) {
                 editParamsDialog(block);
+            }
+
+            @Override
+            public void left() {
+                refuse(Bundle.BlockStudioTopComponent_left());
             }
 
             @Override
@@ -516,6 +527,10 @@ public final class BlockStudioTopComponent extends TopComponent {
         if (dir == null || !dir.equals(projectDir)) {
             // the folder is the new one from here on: the old project's
             // components leave with it, or Save writes them into this one
+            if (editDuringLoad) {
+                // made while the old project's file was being read again; that read lands nowhere now
+                sayNotSavedOver(projectDir);
+            }
             workspace = null;
             editDuringLoad = false;
             undo.clear();
@@ -558,8 +573,19 @@ public final class BlockStudioTopComponent extends TopComponent {
                 boolean editLost = editDuringLoad || saver.isRunning();
                 editDuringLoad = false;
                 saver.stop();
-                undo.clear();
                 lockedReason = result.lockedReason();
+                if (ws != null && workspace != null && result.note() == null
+                        && workspace.toJson().similar(ws.toJson())) {
+                    // the file was touched and says what is here: the pieces
+                    // stay, and with them the undo and a question that is open
+                    loading = false;
+                    regenerate();
+                    if (note != null) {
+                        setStatus(note);
+                    }
+                    return;
+                }
+                undo.clear();
                 workspace = ws;
                 canvas.setDoc(ws == null ? null : ws.activeDoc());
                 refreshComponentCombo();
@@ -650,7 +676,15 @@ public final class BlockStudioTopComponent extends TopComponent {
                 selfWrites.noteSync(BlockIO.workspaceFile(dir));
                 BlockActiveMemory.remember(dir, openTag);
             } catch (IOException ex) {
-                SwingUtilities.invokeLater(() -> setStatus(Bundle.BlockStudioTopComponent_saveFailed(ex.getMessage())));
+                String why = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                SwingUtilities.invokeLater(() -> {
+                    if (dir.equals(projectDir)) {
+                        setStatus(Bundle.BlockStudioTopComponent_saveFailed(why));
+                    }
+                    // the window may show another project by now, and its load paints over the label
+                    org.nmox.studio.rack.service.SpokenRefusal.say(
+                            Bundle.BlockStudioTopComponent_editNotSaved(dir.getName(), why));
+                });
             }
         });
     }
@@ -733,11 +767,21 @@ public final class BlockStudioTopComponent extends TopComponent {
      * binds read-only there), and the loss of the unsaved edit is said. EDT.
      */
     void readAgainOverPendingEdits(File dir) {
-        if (dir == null || !dir.equals(projectDir)) {
-            return; // the aim moved: the new aim's load already owns the canvas
+        if (dir == null) {
+            return;
+        }
+        if (!dir.equals(projectDir)) {
+            sayNotSavedOver(dir); // the aim moved: the new aim's load already owns the canvas
+            return;
         }
         saver.stop(); // nothing of this session's is written over the file
         loadForAim(Bundle.BlockStudioTopComponent_externalEditWins(BlockIO.WORKSPACE_FILE));
+    }
+
+    /** Says that an edit of a project that is no longer shown was given up for what is on disk. */
+    private static void sayNotSavedOver(File dir) {
+        org.nmox.studio.rack.service.SpokenRefusal.say(
+                Bundle.BlockStudioTopComponent_editNotSavedChanged(dir.getName(), BlockIO.WORKSPACE_FILE));
     }
 
     // ---- live preview (v1.80.0): in-memory serve + registry truth ----

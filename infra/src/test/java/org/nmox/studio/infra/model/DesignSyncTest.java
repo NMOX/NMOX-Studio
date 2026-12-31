@@ -50,6 +50,20 @@ class DesignSyncTest {
     }
 
     @Test
+    @DisplayName("A second foreign version while the first is still a question asks again: the edits are not dropped")
+    void aSecondVersionStillConflicts() {
+        DesignSync sync = new DesignSync();
+        sync.recordOwn(new Stamp(1000, 50));
+
+        assertThat(sync.check(new Stamp(2000, 61), true)).isEqualTo(Verdict.CONFLICT);
+        // the conflict stopped the pending save, so the canvas now reads as clean
+        assertThat(sync.heldBack()).isTrue();
+        assertThat(sync.check(new Stamp(3000, 62), false)).isEqualTo(Verdict.CONFLICT);
+        sync.letGo();
+        assertThat(sync.check(new Stamp(4000, 63), false)).isEqualTo(Verdict.RELOAD);
+    }
+
+    @Test
     @DisplayName("A missing file is NONE, clean or dirty — deletion never clobbers the canvas")
     void missingFileIsNone() {
         DesignSync sync = new DesignSync();
@@ -95,6 +109,7 @@ class DesignSyncTest {
 
         assertThat(sync.check(new Stamp(2000, 61), false)).isEqualTo(Verdict.RELOAD);
         assertThat(sync.check(new Stamp(3000, 42), true)).isEqualTo(Verdict.CONFLICT);
+        sync.letGo(); // the person chose Reload
         assertThat(sync.check(new Stamp(4000, 43), false)).isEqualTo(Verdict.RELOAD);
     }
 

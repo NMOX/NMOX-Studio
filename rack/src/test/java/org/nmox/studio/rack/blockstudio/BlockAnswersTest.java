@@ -293,6 +293,210 @@ class BlockAnswersTest {
         assertThat(refused).isEmpty();
     }
 
+    // ---- what the review of 3.24.13 tried ----
+
+    /** One TEXT-taking piece in the first component of each project, ids as Block Studio hands them out. */
+    private void onePieceEach() throws Exception {
+        for (Path p : List.of(shop, blog)) {
+            BlockWorkspace ws = BlockWorkspace.fromJson(new org.json.JSONObject(components(p)));
+            BlockDoc d = ws.components().get(0);
+            Block b = d.create(BlockKind.ELEMENT);
+            b.setParam("tag", p == shop ? "nav" : "article");
+            assertThat(d.insert(d.root(), b, 0)).isTrue();
+            Block c = d.create(BlockKind.ELEMENT);
+            c.setParam("tag", p == shop ? "p" : "h1");
+            assertThat(d.insert(d.root(), c, 1)).isTrue();
+            Files.writeString(p.resolve(BlockIO.WORKSPACE_FILE), ws.toJson().toString(2) + "\n");
+        }
+        edt(() -> reload(null));
+        settle();
+    }
+
+    private void mouse(int id, int y) {
+        BlockCanvas c = (BlockCanvas) field("canvas");
+        c.dispatchEvent(new java.awt.event.MouseEvent(c, id, System.currentTimeMillis(),
+                java.awt.event.InputEvent.BUTTON1_DOWN_MASK, 30, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+    }
+
+    private void grabTheFirstPieceAndDragItDown() {
+        List<BlockLayout.Row> rows = new BlockLayout(studio.currentDoc()).rows();
+        mouse(java.awt.event.MouseEvent.MOUSE_PRESSED, rows.get(1).y() + 2);
+        mouse(java.awt.event.MouseEvent.MOUSE_DRAGGED, rows.get(2).y() + rows.get(2).h() + 2);
+    }
+
+    private void savesNow() throws Exception {
+        edt(() -> {
+            ((javax.swing.Timer) field("saver")).stop();
+            studio.persist();
+        });
+        settle();
+    }
+
+    @Test
+    @DisplayName("a piece held by the mouse over a project change: letting go takes nothing out of the other project")
+    void aDragOverAProjectChange() throws Exception {
+        onePieceEach();
+        String blogBefore = components(blog);
+        edt(this::grabTheFirstPieceAndDragItDown);
+        edt(() -> openAndLoad(blog));
+        settle();
+        edt(() -> mouse(java.awt.event.MouseEvent.MOUSE_RELEASED, 0));
+        savesNow();
+        assertThat(components(blog)).as("said: " + refused).isEqualTo(blogBefore);
+    }
+
+    @Test
+    @DisplayName("a piece held by the mouse while the same project's file is pulled")
+    void aDragOverAPull() throws Exception {
+        onePieceEach();
+        edt(this::grabTheFirstPieceAndDragItDown);
+        edt(() -> reload("pulled"));
+        settle();
+        edt(() -> mouse(java.awt.event.MouseEvent.MOUSE_RELEASED, 0));
+        savesNow();
+        assertThat(components(shop)).as("the piece is somewhere; said: " + refused).contains("\"nav\"");
+    }
+
+    @Test
+    @DisplayName("a piece let go while the other project is being read")
+    void aDragLetGoDuringTheLoad() throws Exception {
+        onePieceEach();
+        edt(this::grabTheFirstPieceAndDragItDown);
+        Runnable go = holdLane();
+        aim(blog);
+        SwingUtilities.invokeAndWait(() -> { });
+        try {
+            edt(() -> mouse(java.awt.event.MouseEvent.MOUSE_RELEASED, 0));
+        } finally {
+            go.run();
+            settle();
+        }
+    }
+
+    @Test
+    @DisplayName("the add menu left open over a pull: the piece chosen is added, or it is said that it is not")
+    void theAddMenuOverAPull() throws Exception {
+        Block parent = studio.currentDoc().root();
+        edt(() -> reload("pulled"));
+        settle();
+        person.typed = "typed-element";
+        edt(() -> ((BlockCanvas) field("canvas")).insertKind(BlockKind.ELEMENT, parent, 0));
+        savesNow();
+        assertThat(person.asked).as("the parameters were asked for").hasSize(1);
+        assertThat(components(shop).contains("typed-element") || !refused.isEmpty())
+                .as("typed text is on the canvas, or a sentence says it is not").isTrue();
+    }
+
+    @Test
+    @DisplayName("the file read again with the same bytes under the parameters: the answer still counts")
+    void sameBytesUnderTheParameters() throws Exception {
+        person.typed = "shop-basket";
+        person.meanwhile = this::touchedAndReadAgain;
+        edt(this::editRoot);
+        settle();
+        assertThat(refused).isEmpty();
+        assertThat(tags()).contains("shop-basket");
+    }
+
+    @Test
+    @DisplayName("the file read again with the same bytes under Delete: the answer still counts")
+    void sameBytesUnderDelete() throws Exception {
+        person.meanwhile = this::touchedAndReadAgain;
+        edt(() -> call("removeComponent"));
+        settle();
+        assertThat(refused).isEmpty();
+        assertThat(tags()).containsExactly("shop-list");
+    }
+
+    private void touchedAndReadAgain() {
+        File f = BlockIO.workspaceFile(shop.toFile());
+        assertThat(f.setLastModified(1_700_000_000_000L)).isTrue();
+        studio.onWorkspaceFileChanged(f.lastModified(), f.length());
+        SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        lane().post(() -> EventQueue.invokeLater(() -> lane().post(() -> EventQueue.invokeLater(loop::exit))));
+        loop.enter();
+    }
+
+    private String status() throws Exception {
+        String[] s = new String[1];
+        edt(() -> s[0] = studio.statusText());
+        return s[0];
+    }
+
+    @Test
+    @DisplayName("an edit waiting to be saved, the file pulled, another project opened: the lost edit is said")
+    void anEditRefusedAfterTheSwitch() throws Exception {
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+        Files.writeString(shop.resolve(BlockIO.WORKSPACE_FILE), components(shop) + "\n\n");
+        aim(blog);
+        settle();
+        assertThat(components(shop)).as("the control: it was not saved").doesNotContain("shop-basket");
+        assertThat(refused).as("status line of the window: " + status()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("an edit waiting to be saved, the disk refuses it, another project opened: the lost edit is said")
+    void anEditTheDiskRefusesAtTheSwitch() throws Exception {
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+        assertThat(shop.toFile().setWritable(false)).isTrue();
+        try {
+            aim(blog);
+            settle();
+            assertThat(components(shop)).as("the control: it was not saved").doesNotContain("shop-basket");
+            assertThat(refused).as("status line of the window: " + status()).isNotEmpty();
+        } finally {
+            shop.toFile().setWritable(true);
+        }
+    }
+
+    @Test
+    @DisplayName("an edit made while the pulled file is read, then another project: the lost edit is said")
+    void anEditDuringAReloadThenASwitch() throws Exception {
+        Runnable go = holdLane();
+        edt(() -> reload("pulled"));
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+        aim(blog);
+        SwingUtilities.invokeAndWait(() -> { });
+        go.run();
+        settle();
+        assertThat(components(shop)).as("the control: it was not saved").doesNotContain("shop-basket");
+        assertThat(refused).as("status line of the window: " + status()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("control: two edits and saves, an undo, closed and opened, a folder with no file")
+    void ordinaryUse() throws Exception {
+        person.typed = "shop-one";
+        edt(this::editRoot);
+        savesNow();
+        person.typed = "shop-two";
+        edt(this::editRoot);
+        savesNow();
+        assertThat(components(shop)).contains("shop-two");
+        edt(() -> { studio.componentClosed(); studio.componentOpened(); studio.componentShowing(); });
+        settle();
+        edt(() -> call("saveComponent"));
+        settle();
+        assertThat(shop.resolve("src/components/shop-two.js")).exists();
+        edt(() -> call("removeComponent"));
+        savesNow();
+        assertThat(components(shop)).doesNotContain("shop-two");
+        Path fresh = Files.createDirectory(tmp.resolve("fresh"));
+        aim(fresh);
+        settle();
+        person.typed = "fresh-one";
+        edt(this::editRoot);
+        savesNow();
+        edt(() -> call("saveComponent"));
+        settle();
+        assertThat(components(fresh)).contains("fresh-one");
+        assertThat(fresh.resolve("src/components/fresh-one.js")).exists();
+        assertThat(refused).isEmpty();
+    }
+
     // ---- the window ------------------------------------------------------
 
     /** The chooser, which needs a screen, answers with {@code file} after what happens meanwhile. */

@@ -120,6 +120,75 @@ class BoardAnswersTest {
         Heard.stop();
     }
 
+    @Test
+    @DisplayName("a card the disk refused is still there after the tab was hidden and shown, or its loss is said")
+    void aRefusedCardAndTheNextLook() throws Exception {
+        assertThat(shop.setWritable(false)).isTrue();
+        try {
+            person.typed = "refused by the disk";
+            edt(() -> button("New card").doClick());
+            settle();
+            assertThat(refused).as("the control: the refusal was said").hasSize(1);
+            assertThat(shown()).contains("refused by the disk");
+            refused.clear();
+            edt(() -> { window.componentShowing(); window.componentHidden(); });
+            settle();
+            assertThat(shown().contains("refused by the disk") || !refused.isEmpty())
+                    .as("on screen: " + shown()).isTrue();
+        } finally {
+            shop.setWritable(true);
+        }
+    }
+
+    @Test
+    @DisplayName("control: over the product's own aim and rack, cards twice in a row, a fresh folder, closed and opened, there and back")
+    void ordinaryUse() throws Exception {
+        org.nmox.studio.rack.model.Rack rack = org.nmox.studio.rack.service.RackService.getDefault().getRack();
+        File before = rack.getProjectDir();
+        try {
+            rack.setProjectDir(shop);
+            TasksTopComponent[] w = new TasksTopComponent[1];
+            edt(() -> {
+                w[0] = new TasksTopComponent();
+                assertThat(w[0].aims.get()).as("the rack's aim").isNotNull();
+                w[0].componentShowing();
+            });
+            window = w[0];
+            settle();
+            for (String t : List.of("one", "two", "three")) {
+                person.typed = t;
+                edt(() -> button("New card").doClick());
+            }
+            rack.setProjectDir(blog);
+            settle();
+            person.typed = "blog one";
+            edt(() -> button("New card").doClick());
+            File fresh = Files.createDirectory(tmp.resolve("fresh")).toFile();
+            rack.setProjectDir(fresh);
+            settle();
+            person.typed = "fresh one";
+            edt(() -> button("New card").doClick());
+            person.typed = "fresh two";
+            edt(() -> button("New card").doClick());
+            settle();
+            edt(() -> { window.componentHidden(); window.componentShowing(); });
+            person.typed = "fresh three";
+            edt(() -> button("New card").doClick());
+            rack.setProjectDir(shop);
+            settle();
+            person.typed = "four";
+            edt(() -> button("New card").doClick());
+            settle();
+            assertThat(text(shop)).contains("\"one\"", "\"two\"", "\"three\"", "\"four\"").doesNotContain("blog", "fresh");
+            assertThat(text(blog)).contains("\"blog one\"").doesNotContain("shop");
+            assertThat(text(fresh)).contains("fresh one", "fresh two", "fresh three");
+            assertThat(refused).isEmpty();
+        } finally {
+            edt(() -> window.componentHidden());
+            rack.setProjectDir(before);
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @EnumSource(Gesture.class)
     @DisplayName("another project is opened under the question: neither board is changed, and that is said")

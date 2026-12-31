@@ -90,6 +90,24 @@ public final class DesignSync {
             return Verdict.NONE;
         }
         known = onDisk; // consumed: one reaction per foreign version
-        return dirty ? Verdict.CONFLICT : Verdict.RELOAD;
+        held |= dirty;
+        return held ? Verdict.CONFLICT : Verdict.RELOAD;
+    }
+
+    /**
+     * A conflict stops the pending save, so from then on nothing else says
+     * that the canvas has edits. Until 3.24.13 the next change of the file
+     * read as "clean" and took them away without a word.
+     */
+    private boolean held;
+
+    /** Whether the canvas has edits whose save a conflict stopped. */
+    public synchronized boolean heldBack() {
+        return held;
+    }
+
+    /** The canvas is about to be read again, or its edits go to a save: nothing is held any more. */
+    public synchronized void letGo() {
+        held = false;
     }
 }

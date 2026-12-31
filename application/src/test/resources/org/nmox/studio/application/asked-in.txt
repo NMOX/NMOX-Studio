@@ -111,9 +111,9 @@ rack.devices.KvasirDevice.showFullText | captured 2 | the window holds the text 
 rack.devices.SonarDevice.showField | captured 2 | the ports are this computer's; the process is the one the row names, and no project's
 rack.devices.TestDevice.showFailures | guarded 1 | the window stays up; "Re-run failed" compares the project it was opened in, and says why it starts nothing
 
-rack.docker.DockerPanelTopComponent.buildContainersTab | captured 1 | containers are this computer's and no project's
-rack.docker.DockerPanelTopComponent.buildImagesTab | captured 2 | images are this computer's and no project's; the rows are read after the answer
-rack.docker.DockerPanelTopComponent.buildVolumesTab | captured 2 | volumes are this computer's and no project's; the rows are read after the answer
+rack.docker.DockerPanelTopComponent.buildContainersTab | captured 1 | containers are this computer's and no project's; the chosen rows are taken before the question
+rack.docker.DockerPanelTopComponent.buildImagesTab | captured 2 | images are this computer's and no project's; the chosen rows are taken before the question
+rack.docker.DockerPanelTopComponent.buildVolumesTab | captured 2 | volumes are this computer's and no project's; the chosen rows are taken before the question
 rack.docker.DockerPanelTopComponent.quickRun | captured 1 | the image is taken before the dialog, and no folder goes with it
 rack.docker.DockerPanelTopComponent.refreshEngineTab | captured 2 | what is pruned is this computer's and no project's
 rack.docker.DockerPanelTopComponent.textDialog | display 1 | only closed

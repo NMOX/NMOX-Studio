@@ -258,4 +258,27 @@ class ReloadUnderDialogTest {
         assertThat(source.replaceAll("\\s+", " "))
                 .contains("DialogDescriptor.OK_OPTION || window.envs.reloadedSince(opened)");
     }
+
+    @Test
+    @DisplayName("the file changes a second time while the balloon is up: the unsaved edits it promised to keep are not dropped in silence")
+    void aSecondChange() throws Exception {
+        SwingUtilities.invokeAndWait(() -> window.workspace.collections.get(0).name = "Typed and not saved");
+        java.util.List<String> balloons = new java.util.ArrayList<>();
+        changedOnDisk(balloons);
+        SwingUtilities.invokeAndWait(() ->
+                assertThat(window.workspace.collections.get(0).name).isEqualTo("Typed and not saved"));
+        Files.writeString(file(dir), Files.readString(file(dir)) + "\n");
+        long mtime = file(dir).toFile().lastModified();
+        long size = Files.size(file(dir));
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                Method m = ApiClientTopComponent.class.getDeclaredMethod("onForeignWorkspaceEdit", long.class, long.class);
+                m.setAccessible(true);
+                m.invoke(window, mtime, size);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            assertThat(window.workspace.collections.get(0).name).isEqualTo("Typed and not saved");
+        });
+    }
 }

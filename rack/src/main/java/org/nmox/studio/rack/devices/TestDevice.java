@@ -269,10 +269,19 @@ public class TestDevice extends CommandDevice {
         if (cmd == null) {
             return false;
         }
+        int passedBefore = passed;
+        int failedBefore = failed;
+        List<String> before = List.copyOf(failures);
         passed = 0;
         failed = 0;
         failures.clear();
-        launch(cmd);
+        if (!launch(cmd)) {
+            // refused, and said there: the list to run again is still the list
+            passed = passedBefore;
+            failed = failedBefore;
+            failures.addAll(before);
+            return false;
+        }
         return true;
     }
 

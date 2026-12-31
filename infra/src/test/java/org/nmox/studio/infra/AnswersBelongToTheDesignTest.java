@@ -416,6 +416,27 @@ class AnswersBelongToTheDesignTest {
                 .contains("if (seq == loadSeq) { // else it is news of a design no longer shown handleExternalStamp(stamp);");
     }
 
+    /** The conflict balloon stops the pending save, so nothing but the question itself knows of the edits. */
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"another project", "the tab is closed"})
+    @DisplayName("edits held by a conflict go through the save when the window leaves them")
+    void heldEditsAreNotDropped(String leaving) throws Exception {
+        Field f = InfraDesignerTopComponent.class.getDeclaredField("designSync");
+        f.setAccessible(true);
+        org.nmox.studio.infra.model.DesignSync sync = (org.nmox.studio.infra.model.DesignSync) f.get(window);
+        SwingUtilities.invokeAndWait(() -> {
+            window.getGraph().node(ourServer).label = "held by the balloon";
+            sync.check(new org.nmox.studio.infra.model.DesignSync.Stamp(1, 1), true);
+            if (leaving.startsWith("another")) {
+                reaim(theirs);
+            } else {
+                window.componentClosed();
+            }
+        });
+        settle();
+        assertThat(Files.readString(ours.toPath().resolve(GraphIO.DEFAULT_FILENAME))).contains("held by the balloon");
+    }
+
     @Test
     @DisplayName("the balloon of one design's conflict does not reload another")
     void anOldBalloon() throws Exception {

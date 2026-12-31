@@ -364,6 +364,14 @@ public final class TasksTopComponent extends TopComponent {
         if (dir == null) {
             return;
         }
+        if (refused && dir.equals(boundDir)) {
+            // the board on screen holds a change that is not in the file:
+            // reading the file took it away without a word (3.24.13). It is
+            // tried again, and what happens then is said
+            restartFilePulse();
+            write(dir);
+            return;
+        }
         int seq = ++loadSeq;
         int before = edits;
         IO_RP.post(() -> {
@@ -373,6 +381,10 @@ public final class TasksTopComponent extends TopComponent {
             java.awt.EventQueue.invokeLater(() -> {
                 if (seq != loadSeq) {
                     return; // a newer aim/reload superseded this read
+                }
+                if (dir.equals(boundDir) && refused) {
+                    restartFilePulse();
+                    return; // the save of a change made meanwhile was refused: it stays on screen
                 }
                 if (dir.equals(boundDir) && edits != before) {
                     reload(); // a change was made while the file was read, and its save is on the lane
@@ -394,6 +406,7 @@ public final class TasksTopComponent extends TopComponent {
                     board = outcome.board();
                 }
                 boundDir = dir;
+                refused = false;
                 readOnly = outcome.readOnly();
                 readOnlyReason = readOnlyReason(outcome);
                 rebuild();
@@ -465,12 +478,22 @@ public final class TasksTopComponent extends TopComponent {
         }
         edits++;
         rebuild();
+        write(dir);
+        return true;
+    }
+
+    /** The last save of the board on screen was refused by the disk, so the file does not hold it. EDT. */
+    private boolean refused;
+
+    /** Writes the board on screen on the lane, never over somebody else's; what is refused is said. EDT. */
+    private void write(File dir) {
         // the words of this moment: the board itself goes on changing here while the lane writes
         String text = board.toJson();
         SelfWriteTracker ours = tracker;
         IO_RP.post(() -> {
             if (TasksIO.foreignEdit(dir, ours)) {
                 java.awt.EventQueue.invokeLater(() -> {
+                    outcome(ours, false);
                     SpokenRefusal.say(Bundle.TasksTopComponent_changedOutside(TasksIO.FILENAME));
                     reload();
                 });
@@ -478,17 +501,26 @@ public final class TasksTopComponent extends TopComponent {
             }
             try {
                 TasksIO.save(dir, text, ours);
+                java.awt.EventQueue.invokeLater(() -> outcome(ours, false));
             } catch (IOException ex) {
                 LOG.log(Level.WARNING, "Could not save " + TasksIO.FILENAME, ex);
                 // refusals speak: a full disk or a revoked permission used to
                 // leave the board on screen looking saved, with the only
                 // trace in a log file (3.4, the fault survey)
                 String why = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-                java.awt.EventQueue.invokeLater(() ->
-                        SpokenRefusal.say(Bundle.TasksTopComponent_saveFailed(TasksIO.FILENAME, why)));
+                java.awt.EventQueue.invokeLater(() -> {
+                    outcome(ours, true);
+                    SpokenRefusal.say(Bundle.TasksTopComponent_saveFailed(TasksIO.FILENAME, why));
+                });
             }
         });
-        return true;
+    }
+
+    /** Notes how a save ended, unless the board it was of has left the screen. EDT. */
+    private void outcome(SelfWriteTracker of, boolean wasRefused) {
+        if (of == tracker) {
+            refused = wasRefused;
+        }
     }
 
     /**

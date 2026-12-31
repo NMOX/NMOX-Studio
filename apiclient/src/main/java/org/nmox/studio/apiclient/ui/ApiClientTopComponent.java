@@ -1287,6 +1287,7 @@ public final class ApiClientTopComponent extends TopComponent {
         if (session.aim(dir)) {
             leaveSignIn();
         }
+        editsHeld = false;
         workspaceReadOnly = outcome.readOnly();
         readOnlyText = workspaceReadOnly ? WorkspaceFile.readOnlyText(outcome) : "";
         // the stand-in for a conflicted file, or a newer version's that this
@@ -1485,6 +1486,7 @@ public final class ApiClientTopComponent extends TopComponent {
 
     void touch() {
         if (!loading) {
+            editsHeld = false; // the timer speaks for them again
             saveDebounce.restart();
             requestBar.sayWhatStays();
         }
@@ -1810,7 +1812,8 @@ public final class ApiClientTopComponent extends TopComponent {
         // tripped the file through the unknown-key-dropping parser, so
         // a no-op open/close of the tab silently erased any fields a
         // NEWER NMOX version had written into .nmoxapi.json.
-        boolean dirty = saveDebounce.isRunning();
+        boolean dirty = editsWait();
+        editsHeld = false;
         saveDebounce.stop();
         if (dirty) {
             save();
@@ -1850,7 +1853,8 @@ public final class ApiClientTopComponent extends TopComponent {
         if (!rebind.shouldLoad(aimed)) {
             return; // same aim, or this load is already in flight
         }
-        if (saveDebounce.isRunning()) {
+        if (editsWait()) {
+            editsHeld = false;
             saveDebounce.stop();
             save(); // boundDir() is still the old project's — see save()
             // an A→B→A bounce reads A's file below: the read must see the
@@ -1910,6 +1914,18 @@ public final class ApiClientTopComponent extends TopComponent {
         });
     }
 
+    /**
+     * Edits on screen that the balloon said are not saved, while no save waits
+     * for them any more. Until 3.24.13 only the timer was asked, so a second
+     * change of the file, or another project, dropped them without a word. EDT.
+     */
+    private boolean editsHeld;
+
+    /** EDT: there are edits here that the file does not have. */
+    private boolean editsWait() {
+        return saveDebounce.isRunning() || editsHeld;
+    }
+
     /** EDT, after the lane-ordered verdict said "foreign": react once. */
     private void onForeignWorkspaceEdit(long mtime, long size) {
         if (!selfWrites.isForeign(mtime, size)) {
@@ -1926,12 +1942,13 @@ public final class ApiClientTopComponent extends TopComponent {
                 balloon(Bundle.ApiClientTopComponent_reloaded(WorkspaceIO.FILENAME),
                         Bundle.ApiClientTopComponent_pickedUpChanges(), true, null);
             }
-        } else if (saveDebounce.isRunning()) {
+        } else if (editsWait()) {
             // the pending save must not land on the file that just changed
             // (3.4: it did, on a conflicted one): stop it; the edits stay on
             // screen until the user reloads, and a further edit's save is
             // refused by writeSnapshot's check rather than written over it
             saveDebounce.stop();
+            editsHeld = true;
             Workspace shown = workspace; // the balloon stays up, and its Reload is about this one
             balloon(Bundle.ApiClientTopComponent_changedOnDisk(WorkspaceIO.FILENAME),
                     Bundle.ApiClientTopComponent_unsavedEditsReload(),
