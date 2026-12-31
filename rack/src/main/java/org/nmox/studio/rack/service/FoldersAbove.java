@@ -327,7 +327,7 @@ final class FoldersAbove {
 
     // ---- what the person allowed ----
 
-    private static final Preferences PREFS = Preferences.userNodeForPackage(WorkspaceTrust.class);
+    private static final Preferences PREFS = Preferences.userRoot().node(WorkspaceTrust.NODE);
 
     /** One entry a folder, as {@code WorkspaceTrust} keeps its own: a hash of the path, and names, then {@code ||}, then the path. */
     private static final Preferences NODE = PREFS.node("above");

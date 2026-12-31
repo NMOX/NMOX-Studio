@@ -80,7 +80,14 @@ public final class WorkspaceTrust {
     private static final String LEGACY_JOINED_KEY = "trusted_workspaces";
     /** Every stored yes: the path as stored, and the same path with {@code .} and {@code ..} worked out. */
     private static final Map<String, Path> trustedPaths = new LinkedHashMap<>();
-    private static final Preferences prefs = Preferences.userNodeForPackage(WorkspaceTrust.class);
+    /**
+     * Where every version has kept the grants. A name on people's machines,
+     * like a keychain name: it never changes, wherever this class lies.
+     * Asked for by the class it would move with the class, and every grant
+     * would be forgotten with no error.
+     */
+    static final String NODE = "org/nmox/studio/rack/service";
+    private static final Preferences prefs = Preferences.userRoot().node(NODE);
     /**
      * Current storage: one entry per trusted path under this child node —
      * key = a short stable hash (Preferences keys are capped at 80 chars, and
