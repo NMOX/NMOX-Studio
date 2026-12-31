@@ -322,8 +322,9 @@ end;
   and nmoxstudio64.exe does not expand it: from 2.97.0 to 3.24.14 that
   line named the variable, every option of the install was lost, and the IDE
   did not start again. A new version did not start either, since the line is
-  the user's. It mends the file of the person who runs it. So the setup writes it as the IDE does today (UiLocale,
-  LanguageFile): the install's options, the user's own, and the language. }
+  the user's. So the setup writes it as the IDE does today (UiLocale,
+  LanguageFile): the install's options, the user's own, and the language.
+  Only the file of the person who runs the setup is looked at. }
 procedure MendLanguageLine();
 var
   Mine, Options, Line, Code: String;
