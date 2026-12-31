@@ -389,10 +389,7 @@ class ReplacedConnectionTest {
             org.openide.util.lookup.Lookups.executeWith(yes, apply.get()::doClick);
             return null;
         });
-        for (int i = 0; i < 200 && (Boolean) field("running"); i++) {
-            Thread.sleep(25);
-            onEdt(() -> null);
-        }
+        untilItReported();
 
         assertThat(stored("staging")).as("applied").isEqualTo("typed");
         assertThat(other.session().laterStatement()).as("the other grid was told").isTrue();
@@ -433,10 +430,7 @@ class ReplacedConnectionTest {
                 org.openide.util.lookup.Lookups.executeWith(yes, button(tabs.getComponentAt(0), "Apply")::doClick);
                 return null;
             });
-            for (int i = 0; i < 400 && (Boolean) field("running"); i++) {
-                Thread.sleep(25);
-                onEdt(() -> null);
-            }
+            untilItReported();
 
             assertThat(stored("staging")).as("applied").isEqualTo(typed);
             assertThat(real.isOpen()).as("connected again after %s", since).isEqualTo(!taken);
@@ -445,6 +439,21 @@ class ReplacedConnectionTest {
             backends().remove(staging.id());
             real.close();
         }
+    }
+
+    /**
+     * Until the Apply has said how it ended. The window takes back
+     * "running" first and writes its line later in the same event, so
+     * the flag is read on the window's thread: read from here, it could
+     * be seen between the two (one soak build of twenty, on Windows).
+     */
+    private void untilItReported() throws Exception {
+        boolean[] running = {true};
+        for (int i = 0; i < 400 && running[0]; i++) {
+            Thread.sleep(25);
+            onEdt(() -> running[0] = field("running"));
+        }
+        assertThat(running[0]).as("still running after ten seconds").isFalse();
     }
 
     private static javax.swing.AbstractButton button(Component c, String startsWith) {

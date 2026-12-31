@@ -120,8 +120,9 @@ class RuleLocalRepositoriesGateTest {
         List<String> tokens = tokenize("source.ruby", "ruby.tmLanguage.json",
                 "names = %w(alpha beta)",
                 "puts names");
-        assertThat(scopesOf(tokens, "alpha")).as("a word inside %w( )")
-                .contains("meta.array.string.ruby").contains("string.other.ruby");
+        assertThat(scopesOf(tokens, "alpha beta")).as("the words inside %w( )")
+                .contains("string.quoted.other.ruby");
+        assertThat(scopesOf(tokens, "%w(")).contains("punctuation.section.array.begin.ruby");
         assertThat(scopesOf(tokens, "puts")).as("the next line is not swallowed by the literal")
                 .doesNotContain("meta.array").doesNotContain("string.");
     }

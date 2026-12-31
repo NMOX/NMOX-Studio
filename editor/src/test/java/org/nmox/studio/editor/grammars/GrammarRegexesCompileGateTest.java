@@ -25,8 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Elixir and Haxe the pattern is among the first rules: in the published
  * 3.5.3 an Elixir file opened as an empty tab, with no text in it. A Svelte
  * file showed its text and lost its colour at the first {@code {#if}}.
- * Eighteen patterns in nine grammars, found by the test beside this one
- * tokenizing a single line of each grammar, and photographed in the product.
+ * Seventeen patterns in nine grammars, found by the test beside this one
+ * tokenizing a single line of each grammar, and photographed in the product;
+ * four more in two came with VS Code 1.151.1.
  *
  * <p>{@code scripts/rewrite-grammar-lookbehinds.py} holds the rewrites. This
  * gate compiles all of them, the fifteen thousand that never needed one
@@ -130,6 +131,110 @@ class GrammarRegexesCompileGateTest {
                 .as("patterns the editor's regex engine refuses; the editor throws where one is needed "
                         + "(scripts/rewrite-grammar-lookbehinds.py holds the rewrites)")
                 .isEmpty();
+    }
+
+    /**
+     * What joni takes for the letters it is written with, though Oniguruma
+     * reads a character by it: {@code \\u200B}, {@code \\N}, {@code \\O},
+     * {@code \\y}, and several code points or a range in one {@code \\x\{ \}}.
+     */
+    private static final java.util.regex.Pattern MISREAD = java.util.regex.Pattern.compile(
+            "(?<!\\\\)(?:\\\\\\\\)*\\\\(?:u\\p{XDigit}{4}|[NOy]|[xo]\\{\\p{XDigit}+[^\\p{XDigit}}])");
+
+    private static boolean finds(String pattern, String text) {
+        return new OnigRegExp(pattern).search(org.eclipse.tm4e.core.internal.oniguruma.OnigString.of(text), 0) != null;
+    }
+
+    @Test
+    @DisplayName("no pattern is written with an escape that the engine reads letter by letter")
+    void nothingIsReadLetterByLetter() throws Exception {
+        assertThat(finds("[\\x{2028}]", "a2b")).as("one code point is that code point").isFalse();
+        assertThat(List.of(finds("[\\x{85 2028}]", "a2b"), finds("[\\x{41-43}]", "a4b"), finds("\\u200B", "u200B"), finds("\\N", "N")))
+                .as("joni reads the letters of these; when one fails it has learned it, and the gate can let it go").containsOnly(true);
+        assertThat(finds("\\N", "abc")).isFalse();
+        assertThat(List.of("[^\\x{85 2028 2029}\\r]", "[\\x{41-43}]", "\\A\\u200B", "(?:\\N|x)", "\\\\\\N"))
+                .allMatch(p -> MISREAD.matcher(p).find());
+        assertThat(List.of("[^\\x{85}\\x{2028} ]", "\\\\u200B", "\\\\N", "\\no")).noneMatch(p -> MISREAD.matcher(p).find());
+
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<Pattern> all = new ArrayList<>();
+        for (var registration : set.resources().entrySet()) {
+            if (registration.getValue().startsWith("/org/nmox/")) {
+                try (InputStream in = set.open(registration.getKey())) {
+                    patterns(new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8)), registration.getValue(), "", all);
+                }
+            }
+        }
+        assertThat(all.size()).as("patterns read").isGreaterThan(10_000);
+        assertThat(all).filteredOn(p -> MISREAD.matcher(p.source()).find()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("what these languages have learned lately is coloured (VS Code 1.151.1)")
+    void newerSyntax() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.css",
+                ".outer {", "  &:hover > .x { top: 0 }", "}"), "hover"))
+                .as("a rule inside a rule").contains("entity.other.attribute-name.pseudo-class.css");
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.rust",
+                "let c = c\"text\";", "let n: usize = 1;"), "usize"))
+                .as("a number's type is coloured like the types of other languages").contains("storage.type.numeric.rust");
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.swift",
+                "class A { var n: Int { get async throws { 1 } } }"), "async"))
+                .as("a property that is read with await").contains("storage.modifier.async.swift");
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.php",
+                "class A { public function __construct(public private(set) string $n) {} }"), "private(set)"))
+                .as("a property that only its class may set").contains("storage.modifier.visibility.set.private.php");
+    }
+
+    @Test
+    @DisplayName("CSS selectors are found after a line's start, a space, a brace and a comment")
+    void cssSelectors() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<String> css = GrammarDependenciesLoadGateTest.tokenize(set, "source.css",
+                "main { color: red; } nav { top: 0 }", "  .card:hover > em { left: 0 }", "/* x */label { top: 0 }",
+                ".outer {", "  &.inner { color: blue; }", "}");
+        assertThat(scopesOf(css, "main")).contains("entity.name.tag.css");
+        assertThat(scopesOf(css, "nav")).as("behind a closing brace and a space").contains("entity.name.tag.css");
+        assertThat(scopesOf(css, "card")).contains("entity.other.attribute-name.class.css");
+        assertThat(scopesOf(css, "label")).as("behind a comment").contains("entity.name.tag.css");
+        assertThat(scopesOf(css, "color")).contains("support.type.property-name.css");
+        assertThat(scopesOf(css, "inner")).as("a rule inside a rule").contains("entity.other.attribute-name.class.css");
+    }
+
+    @Test
+    @DisplayName("a Ruby block's parameters are variables, behind a brace and behind do")
+    void rubyBlockParameters() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<String> ruby = GrammarDependenciesLoadGateTest.tokenize(set, "source.ruby",
+                "a.each {|one| p one }", "a.each { |two| p two }", "a.each do |three|", "end", "a.each do   |four, five|", "end");
+        for (String name : List.of("one", "two", "three", "four", "five")) {
+            assertThat(scopesOf(ruby, name)).as(name).contains("variable.other.block.ruby");
+        }
+    }
+
+    @Test
+    @DisplayName("an operator behind Ruby's if is an operator, and the string behind it is a string")
+    void rubyConditions() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<String> ruby = GrammarDependenciesLoadGateTest.tokenize(set, "source.ruby",
+                "p 1 if line =~ /x/", "while (node = queue.shift)", "end", "if val =\"a b c\"", "end", "last");
+        assertThat(scopesOf(ruby, "=~")).contains("keyword.operator.comparison.ruby");
+        assertThat(scopesOf(ruby, "=")).contains("keyword.operator.assignment.ruby");
+        assertThat(scopesOf(ruby, "a b c")).contains("string.quoted.double");
+        assertThat(scopesOf(ruby, "last")).doesNotContain("string.");
+    }
+
+    @Test
+    @DisplayName("a Ruby heredoc in a language without a grammar here is a string")
+    void rubyHeredocs() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        for (String language : List.of("SQL", "HAML", "SLIM")) {
+            List<String> ruby = GrammarDependenciesLoadGateTest.tokenize(set, "source.ruby",
+                    "a = <<~" + language, "  select it", language, "puts a");
+            assertThat(scopesOf(ruby, "  select it")).as(language).contains("string.unquoted.heredoc.ruby");
+            assertThat(scopesOf(ruby, "puts")).as(language).doesNotContain("string.");
+        }
     }
 
     private static String scopesOf(List<String> tokens, String text) {

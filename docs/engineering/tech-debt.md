@@ -47,6 +47,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 186 | correctness | A C# line with some two dozen nested open parentheses, each with a space behind it, takes half a minute to colour, and four times as long for each two more. |
 | 184 | correctness | BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds. |
 | 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
 | 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX. |
@@ -72,7 +73,6 @@ code again is a decision; one you only remember making is a guess.
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence. |
 | 177 | proof | Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather. |
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
-| 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
 | 163 | proof | A link to a folder made without an administrator's rights (a junction) is in no test. |
@@ -134,6 +134,17 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.19 (2026-12-31)
+
+### 186. A line of C# with two dozen open parentheses holds the editor
+Status: open [correctness] A C# line with some two dozen nested open parentheses, each with a space behind it, takes half a minute to colour, and four times as long for each two more.
+
+Found by the review of package U3, with VS Code's grammar of 1.95.0 and of
+1.151.1 alike: `( ` repeated 20, 22 and 24 times took 2, 9 and 36 seconds.
+Without the spaces it is quick. The time is spent in one search of one
+pattern, so the engine's limit for a line is never asked. Nobody has looked
+which pattern it is, or whether VS Code's own engine does better.
 
 ## Added by 3.24.16 (2026-12-31)
 
@@ -366,16 +377,6 @@ lane, and the platform writes a line to the log.
   there. Nobody has looked at that window in the assembled app.
 - **On Windows** the platform always keeps every secret encrypted in its
   settings, for the Windows account; it uses no keychain there.
-
-### 168. Pins nobody can date, and two poms no bot reads
-Status: open [proof] Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins.
-
-From package C4. `docs/engineering/dependencies.md` says "not recorded" for
-eighteen grammars that came from projects of their own; to refresh one is to
-find out first which one it was. `examples/uptime-device/pom.xml` names the
-compiler and jar plugins itself and is two versions behind, and
-`.mvn/extensions.xml` is a second home of the NBM plugin's version. The page
-shows both; nothing proposes a change.
 
 ## Added by 3.24.3 (2026-12-28)
 
@@ -2006,6 +2007,10 @@ registered and gated both. What is recorded here is what was not fixed.
   joni accepts and matches differently from Oniguruma passes every gate
   here unless a sample shows it; the samples are small, and the embed-only
   grammars are compiled, not run.
+  3.24.19 met one kind: an escape that joni reads letter by letter, such as
+  `\x{85 2028 2029}`, `\u200B` or `\N`. The compile gate passed them, and now
+  looks for them. What it does not look for is `(?~…)`, which stops at another
+  place in joni. C#'s grammar has it twice, and no line was found where it shows.
 
 ### 133. A language server's error for a file in no project is logged SEVERE (3.5.5)
 Status: standing [correctness] A server's refusal for a file in no project is logged SEVERE by the platform. Reopens when: an answer that is not a refusal is still logged that way.
@@ -2545,7 +2550,6 @@ individual path needs a US or Canadian legal identity on an Azure billing
 account — a purchase and an identity, as 86 said. What reopens this is a
 Windows user blocked by SmartScreen, or a budget that names it. The
 original notes follow.
-
 
 Microsoft **renamed Trusted Signing to Artifact Signing**
 (<https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart>). Before

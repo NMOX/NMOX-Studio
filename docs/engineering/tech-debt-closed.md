@@ -30,6 +30,25 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.19 (2026-12-31)
+
+### 168. Pins nobody can date, and two poms no bot reads
+Status: closed v3.24.19
+
+From package C4. `docs/engineering/dependencies.md` says "not recorded" for
+eighteen grammars that came from projects of their own; to refresh one is to
+find out first which one it was. `examples/uptime-device/pom.xml` names the
+compiler and jar plugins itself and is two versions behind, and
+`.mvn/extensions.xml` is a second home of the NBM plugin's version. The page
+shows both; nothing proposes a change.
+
+**2026-12-31, 3.24.19.** Each of the eighteen has its commit. For thirteen it is
+certain: the file as it first came in is that commit's file to the byte. Four
+had been converted from YAML or plist, so theirs is the last commit that
+touched the source before that day. Dart's is VS Code's own now. The example's
+pom has the plugins of our build since 3.24.17, and `PluginVersionSingleHomeTest`
+holds the version in `.mvn/extensions.xml`.
+
 ## Closed by 3.24.17 (2026-12-31)
 
 ### 182. KVASIR is not told why most tests failed

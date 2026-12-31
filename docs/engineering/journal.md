@@ -20,6 +20,25 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.19
+
+The grammars of VS Code 1.151.1 (U3).
+
+1. **An engine that refuses is kinder than one that misreads.** The compile gate
+   names every pattern joni will not take. It said nothing about 194 that joni
+   takes for something else: `\x{85 2028}` is a list of code points to
+   Oniguruma and seven characters to joni.
+2. **The newest file is not the better one.** Three of twenty stayed: YAML's is
+   written for a newer engine, C++'s is slower and drops `requires`, R's only
+   loses. Ask of each what a reader gains.
+3. **The headline was about a file we do not open.** It said that nested CSS is
+   coloured now. A `.css` file goes to the platform's own lexer, and where our
+   grammar is used the values were coloured before. The test beside it was green
+   because it asked for scope names, and a scope without a colour is no colour.
+4. **Compare over real files.** One sample for each language, written to show what
+   is new, showed little of what is lost. The review ran ninety Ruby files and
+   found what a sample of 27 lines did not: heredocs, conditions, symbols.
+
 ## 2026-12-31: v3.24.18
 
 js-debug 1.151.0 (U2), and what its journeys found.

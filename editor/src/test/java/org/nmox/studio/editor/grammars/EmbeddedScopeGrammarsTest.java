@@ -170,11 +170,46 @@ class EmbeddedScopeGrammarsTest {
         // + the forty-two v2.85.0 scope stubs (11 + 31), less the two
         // text.git-* stubs 3.2.0 replaced with the real grammars (whose
         // mimes are editor mimes, not embed mimes)
-        assertThat(embedFolders).hasSize(48);
+        assertThat(embedFolders).hasSize(50);
         try (InputStream layer = EmbeddedScopeGrammars.class
                 .getResourceAsStream("/META-INF/generated-layer.xml")) {
             String xml = new String(layer.readAllBytes(), StandardCharsets.UTF_8);
             assertThat(xml).doesNotContain("Loaders/text/x-nmox-embed-");
         }
+    }
+
+    private static void included(Object node, java.util.Set<String> scopes) {
+        if (node instanceof org.json.JSONObject o) {
+            if (o.opt("include") instanceof String s && !s.startsWith("#") && !s.startsWith("$")) {
+                scopes.add(s.replaceAll("#.*", ""));
+            }
+            o.keySet().forEach(key -> included(o.get(key), scopes));
+        } else if (node instanceof org.json.JSONArray a) {
+            a.forEach(each -> included(each, scopes));
+        }
+    }
+
+    @Test
+    @DisplayName("each scope a shipped grammar includes is registered, so that no load logs that it is missing")
+    void everyIncludedScopeIsRegistered() throws Exception {
+        var set = GrammarDependenciesLoadGateTest.registered();
+        java.util.Map<String, java.util.Set<String>> missing = new java.util.TreeMap<>();
+        int asked = 0;
+        for (var registration : set.resources().entrySet()) {
+            if (!registration.getValue().startsWith("/org/nmox/")) {
+                continue; // the platform's Markdown grammar is the platform's to keep
+            }
+            java.util.Set<String> scopes = new java.util.TreeSet<>();
+            try (var in = set.open(registration.getKey())) {
+                included(new org.json.JSONObject(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)), scopes);
+            }
+            asked += scopes.size();
+            scopes.removeAll(set.resources().keySet());
+            if (!scopes.isEmpty()) {
+                missing.put(registration.getKey(), scopes);
+            }
+        }
+        assertThat(asked).as("scopes asked for").isGreaterThan(100);
+        assertThat(missing).as("a stub (stub-<scope>.json) registers a scope we have no grammar for").isEmpty();
     }
 }

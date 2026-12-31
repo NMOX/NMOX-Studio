@@ -287,6 +287,22 @@ public final class EmbeddedScopeGrammars {
         }
     }
 
+    /** text.haml — stub: a Ruby heredoc named HAML. */
+    @GrammarRegistration(grammar = "stub-text.haml.json", mimeType = "text/x-nmox-embed-stub-text-haml")
+    public static final class StubTextHaml {
+
+        private StubTextHaml() {
+        }
+    }
+
+    /** text.slim — stub: a Ruby heredoc named SLIM. */
+    @GrammarRegistration(grammar = "stub-text.slim.json", mimeType = "text/x-nmox-embed-stub-text-slim")
+    public static final class StubTextSlim {
+
+        private StubTextSlim() {
+        }
+    }
+
     /** text.log — stub. */
     @GrammarRegistration(grammar = "stub-text.log.json", mimeType = "text/x-nmox-embed-stub-text-log")
     public static final class StubTextLog {

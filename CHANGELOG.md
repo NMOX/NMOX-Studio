@@ -4,6 +4,33 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.19] - 2026-12-31
+
+**Ruby's method calls are coloured, with and without parentheses.** The colouring
+files of twenty languages came from VS Code 1.95. Seventeen are now those of
+VS Code 1.151.1. Three stay as they were, because the newer file was worse here.
+
+### Changed
+
+- **Ruby**: a method behind a dot has the colour of a function. Symbols and hash
+  keys are orange, not yellow.
+- **Rust**: `u8`, `usize`, `str` and the other built-in types have the colour that
+  types have elsewhere, and `c"…"` is a string.
+- **PHP**: `private(set)` on a property. **Swift**: `async` in a property that
+  is read with `await`, `sending`, and `@unchecked` in a list of protocols.
+- **CSS in a Vue or Svelte file and in Markdown**: an `@media` inside a rule, and
+  what follows it. A `.css` file is coloured by another part of the editor and
+  looks the same as before.
+- **C#**: what stands in the braces of a `$"…"` string is coloured as code.
+
+### For contributors
+
+- C++, R and YAML keep their files of 1.95.0, and `NOTICE-grammars.md` says why.
+- Each vendored grammar has a version or a commit
+  (`docs/engineering/dependencies.md`). Eighteen had none.
+- Two gates are new. One fails on an escape that our engine reads letter by
+  letter, the other on a language that a grammar asks for and nobody registers.
+
 ## [3.24.18] - 2026-12-31
 
 **On Windows, breakpoints work in Python, Go and Chrome.** They were never
@@ -28939,6 +28966,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.19]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.18...v3.24.19
 [3.24.18]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.17...v3.24.18
 [3.24.17]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.16...v3.24.17
 [3.24.16]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.15...v3.24.16

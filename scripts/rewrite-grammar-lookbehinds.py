@@ -12,7 +12,8 @@ lexer does not catch that. Until 3.5.4 every Elixir file and every Haxe file
 threw on its first line, a Svelte file on its first `{#if}`, a PureScript file
 on its first `data` declaration, a Haskell file on its first `foreign import`,
 and JavaScript or TypeScript read through these grammars (a fenced block in
-Markdown, a Vue or Svelte script) on its first `using` declaration. An Elixir
+Markdown, a Vue or Svelte script) on its first `using` declaration. The CSS and
+Ruby grammars joined them with VS Code 1.151.1. An Elixir
 file opened as an empty tab; a Svelte file lost its colour at the block.
 
 Each rewrite below is the nearest pattern joni compiles. Where the original
@@ -78,6 +79,39 @@ for name in ("javascript", "javascriptreact", "typescript", "typescriptreact"):
     REWRITES[name + ".tmLanguage.json"] = [USING]
 
 
+# CSS: "whitespace after the start of the line, or after anything but a colon",
+# and "an escape": a backslash and one character, or up to six hex digits
+CSS_ESCAPE = " | ".join(["\\\\."] + ["\\\\[0-9a-fA-F]{%d}" % n for n in range(2, 7)])
+CSS_SPACE = ("(^|[^\\:])\\s  ", "^\\s | [^\\:]\\s  ")
+REWRITES["css.tmLanguage.json"] = [
+    CSS_SPACE,
+    ("| \\\\(?:[0-9a-fA-F]{1,6}|.)    # Escape sequence\n)", "| " + CSS_ESCAPE + "    # Escape sequence\n)"),
+    ("| \\\\(?:[0-9a-fA-F]{1,6}|.)  # Escape sequence\n)\n", "| " + CSS_ESCAPE + "  # Escape sequence\n)\n"),
+]
+# Ruby: the bar that opens a block's parameters, behind its brace or its `do`
+REWRITES["ruby.tmLanguage.json"] = [
+    ("(?<={|{\\s+|[^A-Za-z0-9_:@$]do|^do|[^A-Za-z0-9_:@$]do\\s+|^do\\s+)(\\|)",
+     "(?<=" + "|".join([w + s for w in ("{", "[^A-Za-z0-9_:@$]do", "^do")
+                        for s in ("", "\\s", "\\s{2}", "\\s{3}", "\\s{4}")]) + ")(\\|)"),
+]
+
+
+# What upstream wrote and the engine reads as something else, or what upstream
+# got wrong: not look-behinds, and rewritten here so that a bump does not lose it
+REWRITES["ruby.tmLanguage.json"] += [
+    # `if line =~ /x/`: the rule took the operator without naming it, and one
+    # character behind it, so `if name ="a b"` swallowed the opening quote
+    ("(?<!\\.)\\b(case|if|elsif|unless|until|while)\\b\\s*(\\()*?\\s*([_a-z][A-Za-z0-9_]*)\\s*=[^=>]",
+     "(?<!\\.)\\b(case|if|elsif|unless|until|while)\\b\\s*(\\()*?\\s*([_a-z][A-Za-z0-9_]*)\\s*(?==[^=>])"),
+]
+# joni reads the letters of \u200B and of \N one by one
+REWRITES["csharp.tmLanguage.json"] = [("\\u200B", "\\x{200B}")]
+REWRITES["less.tmLanguage.json"] = [("(?:\\N|[[:^xdigit:]]", "(?:[^\\n]|[[:^xdigit:]]")]
+# a heredoc in a language that has no grammar here is a string
+NO_GRAMMAR = {"ruby.tmLanguage.json": [('"contentName": "%s"' % scope, '"contentName": "string.unquoted.heredoc.ruby"')
+                                       for scope in ("source.sql", "text.haml", "text.slim")]}
+
+
 def in_json(pattern):
     """The pattern as it stands inside a JSON string."""
     return json.dumps(pattern, ensure_ascii=False)[1:-1]
@@ -97,6 +131,8 @@ def main(directory):
             elif new_text not in text:
                 sys.exit("%s: neither the pattern upstream wrote nor its rewrite is here: %s\n"
                          "The grammar changed; decide the rewrite again and update this table." % (name, old))
+        for old, new in NO_GRAMMAR.get(name, []):
+            text = text.replace(old, new)
         if text != before:
             json.loads(text)  # what is written is a grammar, or nothing is written
             with open(path, "w", encoding="utf-8", newline="") as f:

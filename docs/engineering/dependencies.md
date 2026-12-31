@@ -152,59 +152,59 @@ that changes without the tree changing. Package C4 of
 | ada<br>textmate/ada.tmbundle | sha256 e97e649d | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | aiken<br>aiken-lang/vscode-aiken | sha256 f3a6c56e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-24 |
 | apache<br>mrmlnc/vscode-apache | 1.2.0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-04 |
-| astro<br>withastro/language-tools | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| astro<br>withastro/language-tools | commit 8e55c37 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | cairo<br>software-mansion/vscode-cairo | sha256 3d4491db | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-23 |
 | clarity<br>hirosystems/clarity.tmbundle | sha256 e32cf9c7 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-24 |
 | cobol<br>spgennard/vscode_cobol | sha256 172a6c76 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| commonlisp<br>qingpeng9802/vscode-common-lisp | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
-| crystal<br>crystal-lang-tools/vscode-crystal-lang | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| commonlisp<br>qingpeng9802/vscode-common-lisp | commit 79d04dc | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
+| crystal<br>crystal-lang-tools/vscode-crystal-lang | commit c920b09 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | d<br>Pure-D/code-d | sha256 66824108 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| dart<br>Dart-Code/Dart-Code | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
-| elixir<br>elixir-lsp/vscode-elixir-ls | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
+| elixir<br>elixir-lsp/vscode-elixir-ls | commit 088de57 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | elm<br>elm-tooling/elm-language-client-vscode | sha256 0f027bc8 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| erlang<br>erlang-ls/grammar | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
+| erlang<br>erlang-ls/grammar | commit fe898be | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | fortran<br>fortran-lang/vscode-fortran-support | sha256 b8df797e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | gitcommit<br>microsoft/vscode | commit f8c3f89 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-09-25 |
 | gitrebase<br>microsoft/vscode | commit f8c3f89 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-09-25 |
 | gleam<br>gleam-lang/vscode-gleam | sha256 837c3a23 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-12 |
-| graphql<br>graphql/graphiql | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
-| haskell<br>JustusAdam/language-haskell | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| graphql<br>graphql/graphiql | commit 7979bf5 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
+| haskell<br>JustusAdam/language-haskell | commit bb1b127 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | haxe<br>vshaxe/haxe-TmLanguage | sha256 c70988b8 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | http<br>Huachao/vscode-restclient | sha256 0f5d2d6f | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-25 |
 | janet<br>janet-lang/vscode-janet | sha256 fa3ec6a7 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| kotlin<br>fwcd/vscode-kotlin | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
-| liquid<br>Shopify/liquid-tm-grammar | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| kotlin<br>fwcd/vscode-kotlin | commit 626e20d | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
+| liquid<br>Shopify/liquid-tm-grammar | commit 099adcf | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | move<br>damirka/move-syntax | sha256 957e0ca3 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-23 |
 | ng-expression<br>angular/vscode-ng-language-service | sha256 ea3d34fe | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
 | ng-let-declaration<br>angular/vscode-ng-language-service | sha256 97d6d32d | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
 | ng-template<br>angular/vscode-ng-language-service | sha256 123875eb | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
 | ng-template-blocks<br>angular/vscode-ng-language-service | sha256 69d05ab3 | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
 | ng-template-tag<br>angular/vscode-ng-language-service | sha256 b862cfed | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
-| nginx<br>ahmadalli/vscode-nginx-conf | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| nginx<br>ahmadalli/vscode-nginx-conf | commit 49159c0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | nim<br>nim-lang/vscode-nim | sha256 c13fd45c | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| ocaml<br>ocamllabs/vscode-ocaml-platform | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| ocaml<br>ocamllabs/vscode-ocaml-platform | commit d4c231b | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | odin<br>DanielGavin/ols | sha256 d2a4331a | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | pascal<br>alefragnani/vscode-language-pascal | sha256 ca80c6f5 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| prisma<br>prisma/language-tools | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| prisma<br>prisma/language-tools | commit eca96bf | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | prolog<br>arthwang/vsc-prolog | sha256 438a6fba | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| proto<br>zxh0/vscode-proto3 | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| proto<br>zxh0/vscode-proto3 | commit 274be76 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | purescript<br>nwolverson/vscode-language-purescript | sha256 e99c6695 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | racket<br>Eugleo/magic-racket | sha256 b6ddad8e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-29 |
 | rescript<br>rescript-lang/rescript-vscode | sha256 55230309 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | sass<br>TheRealSyler/vscode-sass-indented | sha256 b2c2e467 | `editor/…/NOTICE-grammars.md` | `SassVerticalTest` | no (10) | 2026-08-20 |
-| scala<br>scala/vscode-scala-syntax | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| scala<br>scala/vscode-scala-syntax | commit 672fa16 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | scheme<br>sjhuangx/vscode-scheme | sha256 34fa0997 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | smalltalk<br>leocamello/vscode-smalltalk | sha256 8191beb9 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | solidity<br>juanfranblanco/vscode-solidity | 0.0.187 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-04 |
-| svelte<br>sveltejs/language-tools | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| svelte<br>sveltejs/language-tools | commit 32bd44e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | tact<br>tact-lang/tact-vscode | sha256 f817bcfe | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-24 |
 | tcl<br>bitwisecook/vscode-tcl | sha256 cd478026 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | vlang<br>vlang/vscode-vlang | sha256 b3b8a46c | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| VS Code's own<br>c, clojure, coffeescript, cpp, csharp, css, fsharp, groovy, handlebars, html, html-derivative, ignore, ini, java, javascript, javascriptreact, json, julia, less, lua, makefile, perl, php, pug, python, r, ruby, rust, scss, shell, swift, typescript, typescriptreact, xml, yaml | 1.95.0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
-| vue<br>vuejs/language-tools | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| VS Code's own<br>c, clojure, coffeescript, csharp, css, dart, fsharp, groovy, handlebars, html, html-derivative, ignore, ini, java, javascript, javascriptreact, json, julia, less, lua, makefile, perl, php, pug, python, ruby, rust, scss, shell, swift, typescript, typescriptreact, xml | 1.151.1 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
+| VS Code's own<br>cpp, r, yaml | 1.95.0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
+| vue<br>vuejs/language-tools | commit cd7a6e5 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | vyper<br>tintinweb/vscode-vyper | commit 8cb5090 | `editor/…/NOTICE-grammars.md` | `VyperVerticalTest` | no (10) | 2026-09-14 |
 | wit<br>bytecodealliance/vscode-wit | sha256 426c1ef3 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-09-01 |
-| zig<br>ziglang/vscode-zig | not recorded | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-12 |
+| zig<br>ziglang/vscode-zig | commit 9c7bb76 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 
 ## Why no bot reads it
 

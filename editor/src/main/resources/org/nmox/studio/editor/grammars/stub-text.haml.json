@@ -1,0 +1,6 @@
+{
+  "name": "text.haml (NMOX stub)",
+  "scopeName": "text.haml",
+  "comment": "An in-house STUB, not a vendored grammar (3.24.19): registers the scope so TM4E resolves the include instead of pruning the including rule and warning on every boot; the embedded region tokenizes as plain text.",
+  "patterns": []
+}
