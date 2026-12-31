@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
 import org.nmox.studio.core.process.ProcessSupport;
 
@@ -136,9 +135,6 @@ public final class JsDebugServer {
     /** The first error the adapter printed. */
     private final CompletableFuture<String> error;
 
-    /** How the adapter prints one: {@code q [Error]: Unable to launch browser: "…"}, then the stack. */
-    private static final Pattern PRINTED_ERROR = Pattern.compile("^(?:\\S{1,60} )?\\[?\\w{0,60}Error]?: (.+)$");
-
     private JsDebugServer(Process process, int port, CompletableFuture<String> error) {
         this.process = process;
         this.port = port;
@@ -161,10 +157,20 @@ public final class JsDebugServer {
         }
     }
 
-    /** The words of an error the adapter prints, or null for any other line. */
+    /**
+     * The words of an error the adapter prints, or null for any other line.
+     * It prints {@code q [Error]: Unable to launch browser: "…"} or
+     * {@code TypeError: …}, and then the stack, whose lines are indented.
+     */
     static String printedError(String line) {
-        java.util.regex.Matcher m = PRINTED_ERROR.matcher(line);
-        return m.find() ? m.group(1) : null;
+        for (String mark : List.of("Error]: ", "Error: ")) {
+            int at = line.indexOf(mark);
+            // in front of it stands the error's class, and no sentence
+            if (at >= 0 && !line.startsWith(" ") && line.substring(0, at).chars().filter(c -> c == ' ').count() <= 1) {
+                return line.substring(at + mark.length());
+            }
+        }
+        return null;
     }
 
     /**

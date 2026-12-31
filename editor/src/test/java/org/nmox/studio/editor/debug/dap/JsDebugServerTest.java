@@ -88,6 +88,8 @@ class JsDebugServerTest {
         assertThat(JsDebugServer.printedError("Error: Cannot find pending target")).isEqualTo("Cannot find pending target");
         assertThat(JsDebugServer.printedError("Debug server listening at 127.0.0.1:48917")).isNull();
         assertThat(JsDebugServer.printedError("(node:4) [DEP0190] DeprecationWarning: Passing args")).isNull();
+        assertThat(JsDebugServer.printedError("a program may print an Error: of its own")).isNull();
+        assertThat(JsDebugServer.printedError("    Error: a cause, below the error itself")).isNull();
         assertThat(JsDebugServer.printedError("    at a (/x/dapDebugServer.js:101:9783)")).isNull();
     }
 
