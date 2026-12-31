@@ -32,7 +32,7 @@ These are the product's own promises. Breaking one is a vulnerability.
   computer, and opening it signs in there as you: those servers open no such
   path, and the ones for Go and TOML, which cannot be kept from it, wait for
   trust. Every command of the git window asks before a repository's own hooks
-  run. One gap is known and open: a command that you start there in an
+  run, and before a program that its settings name for a remote does. One gap is known and open: a command that you start there in an
   untrusted repository and that writes or compares files, a checkout, a
   merge, a pull, a reset or annotations among them, runs the filter programs
   that its own git settings name. Opening the folder runs none, nor does a

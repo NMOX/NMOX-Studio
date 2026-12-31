@@ -104,7 +104,31 @@ made stands without its `post-commit`. All six are held by
 `GitHooksPlatformTest`, yes and No, and the push with `GIT_SSH` too; the
 journey `merged` presses Keep Safe in the assembled app. Whoever else uses
 JGit in the app is asked about hook by hook, in words that say the repository
-could not be found out. What JGit runs besides hooks is item 187.
+could not be found out.
+
+**What its review found, and this release mends.**
+
+- A fetch, a pull, a push and the list of remote branches ran the program that
+  `remote.<name>.uploadpack` or `receivepack` names, unasked, where the remote
+  is a path on this computer (`TransportLocal`). JGit asks for the settings
+  while it makes that transfer, so the question stands at the same place
+  (`RemotePrograms`). What any remote of the repository names is shown,
+  because the command's own remote is not known there.
+- The gate went up on the workers that also look at disks. Four disks that do
+  not answer would have kept it down for good, with nothing in the log. It has
+  a thread of its own now.
+- No test noticed when the app never put it up. One does now, with all those
+  workers held.
+- A transfer with `GIT_SSH` that began before the gate stood took it down when
+  it ended. It is looked at again until that transfer is over.
+- A submodule was taken for its parent. Its hook is asked about as one of a
+  repository that is not known.
+
+**Every place where JGit starts a program** (read from the 7.6.0 classes and
+held by `GitHooksPlatformTest.whereProgramsStart`): a hook and a remote's
+program, which ask; a filter, which is item 187; what the person's own
+`GIT_SSH` names; `git` and `umask` for its own questions; the tools of
+`difftool` and `mergetool`, which no window calls.
 
 ## Closed by 3.24.19 (2026-12-31)
 

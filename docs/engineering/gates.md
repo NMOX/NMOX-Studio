@@ -285,7 +285,7 @@ These match the naming pattern this page is held to, but the "gate" in their nam
 
 - [`EditGateTest`](../../dbstudio/src/test/java/org/nmox/studio/dbstudio/engine/EditGateTest.java): DB Studio's grid-editability gate: which result sets may be edited, and why not.
 - [`TempoGateTest`](../../rack/src/test/java/org/nmox/studio/rack/devices/TempoGateTest.java): TEMPO's ENABLE jack runs the clock exactly while the gate is high.
-- [`HookGateTest`](../../rack/src/test/java/org/nmox/studio/rack/service/HookGateTest.java): the question that stands before a git hook of a merge, a push and the like: whom it asks, how often, and what happens when nobody can answer. `GitHooksPlatformTest` holds it against the JGit that ships.
+- [`HookGateTest`](../../rack/src/test/java/org/nmox/studio/rack/service/HookGateTest.java): the question that stands before a git hook of a merge, a push and the like: whom it asks, how often, and what happens when nobody can answer. `GitHooksPlatformTest` holds it against the JGit that ships, with the question before a program that the settings name for a remote (`RemotePrograms`) and the list of every place where JGit starts a program.
 - [`AutoUrlGateTest`](../../rack/src/test/java/org/nmox/studio/rack/devices/AutoUrlGateTest.java): VITALS and BEACON aim at the live web server when their URL is blank, and an explicit URL wins.
 
 ## Laws under other names

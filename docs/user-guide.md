@@ -1532,7 +1532,14 @@ They ask when the first hook is about to run, once for each command, and name
 the hooks. After **Keep Safe** a merge or a revert waits with its changes
 staged, and a commit finishes it; a push sends nothing. A cherry-pick and a
 rebase have made their commit by then: it stands, and its `post-commit` hook
-does not run.
+does not run. A rebase that you continue after a conflict stays open instead,
+and continuing it again finishes it.
+
+A repository's settings can also name a program for a remote (`uploadpack`,
+`receivepack`). Where the remote is a path on this computer, a fetch, a pull,
+a push and the list of its branches start that program. They ask first in the
+same way, and after **Keep Safe** the command stops before it reaches the
+remote.
 
 Git can also send files through filter programs that a repository's own
 settings name. Commands that write or compare files run those and do not ask:
