@@ -65,13 +65,13 @@ jobs:
         if: runner.os != 'macOS' && !cancelled()
         shell: bash
         run: |
-          python3 -m pip install --user --break-system-packages debugpy==1.8.21 || python -m pip install debugpy==1.8.21
-          go install github.com/go-delve/delve/cmd/dlv@v1.27.2
+          if [ "$RUNNER_OS" = Windows ]; then python -m pip install debugpy==1.8.23; else python3 -m pip install --user --break-system-packages debugpy==1.8.23; fi
+          go install github.com/go-delve/delve/cmd/dlv@v1.28.0
           go env GOPATH | sed 's|$|/bin|' >> "$GITHUB_PATH"
 
       - name: Debugged in Chrome, Python and Go (Linux)
         if: runner.os == 'Linux' && !cancelled()
-        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; for name in debugged-page debugged-python debugged-go; do scripts/journey.sh $name journey-out/$name || true; done'
+        run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh debuggers journey-out/debuggers'
 
       # these fetch real tools from npm's registry and Packagist, into a throwaway project
       - name: Journeys with real installs (Linux)
@@ -96,7 +96,7 @@ jobs:
       - name: Debugged in Chrome, Python and Go (Windows)
         if: runner.os == 'Windows' && !cancelled()
         shell: bash
-        run: for name in debugged-page debugged-python debugged-go; do scripts/journey.sh $name journey-out/$name || true; done
+        run: scripts/journey.sh debuggers journey-out/debuggers
 
       - name: A project on a network folder (Windows)
         if: runner.os == 'Windows' && !cancelled()
@@ -114,8 +114,8 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in
-            Windows) sets="all installs network debugged-page debugged-python debugged-go" ;;
-            Linux)   sets="all installs debugged-page debugged-python debugged-go" ;;
+            Windows) sets="all installs network debuggers" ;;
+            Linux)   sets="all installs debuggers" ;;
             *)       sets="all" ;;
           esac
           for set in $sets; do
