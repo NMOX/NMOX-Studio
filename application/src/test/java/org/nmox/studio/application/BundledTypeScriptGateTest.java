@@ -108,8 +108,7 @@ class BundledTypeScriptGateTest {
     /** Runs a script of the repository with the two things a test may set, and no key of anybody's. */
     private static Run run(Path work, java.util.Map<String, String> env, String... command) throws Exception {
         ProcessBuilder b = new ProcessBuilder(command).directory(Path.of("..").toFile()).redirectErrorStream(true);
-        b.environment().clear();
-        b.environment().put("PATH", "/usr/bin:/bin");
+        GitShell.clean(b.environment());
         b.environment().put("TMPDIR", work.toString());
         b.environment().putAll(env);
         Process p = b.start();
@@ -118,20 +117,25 @@ class BundledTypeScriptGateTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): the release makes the Windows installer with these scripts, in Git Bash")
     @DisplayName("run: an archive with another hash is refused and nothing is installed; an unknown system is passed over by hand and refused on a build machine")
     void theScriptRefuses(@org.junit.jupiter.api.io.TempDir Path work) throws Exception {
         Path cluster = Files.createDirectories(work.resolve("app/nmoxstudio")).getParent();
-        Path served = work.resolve("npm/@typescript/typescript-linux-x64/-/typescript-linux-x64-"
+        // on Windows the lane is Windows' own: the script asks its shell where it is, as at a release
+        boolean windows = org.openide.util.BaseUtilities.isWindows();
+        String platform = windows ? "win32-x64" : "linux-x64";
+        Path served = work.resolve("npm/@typescript/typescript-" + platform + "/-/typescript-" + platform + "-"
                 + version(read("packaging/tools/bundle-typescript.sh")) + ".tgz");
         Files.createDirectories(served.getParent());
         Files.writeString(served, "not what was pinned");
-        String[] script = {"/bin/bash", "packaging/tools/bundle-typescript.sh", cluster.toString()};
+        String[] script = {GitShell.named("bash"), "packaging/tools/bundle-typescript.sh", cluster.toString()};
 
-        Run wrong = run(work, java.util.Map.of("nmox_uname", "Linux-x86_64",
-                "nmox_npm_registry", work.resolve("npm").toUri().toString().replaceAll("/$", "")), script);
-        assertThat(wrong.said()).contains("sha512 mismatch");
+        java.util.Map<String, String> here = new java.util.HashMap<>(java.util.Map.of(
+                "nmox_npm_registry", work.resolve("npm").toUri().toString().replaceAll("/$", "")));
+        if (!windows) {
+            here.put("nmox_uname", "Linux-x86_64");
+        }
+        Run wrong = run(work, here, script);
+        assertThat(wrong.said()).contains("sha512 mismatch for " + platform);
         assertThat(wrong.exit()).isEqualTo(1);
         assertThat(cluster.resolve("nmoxstudio/typescript")).doesNotExist();
 
@@ -142,15 +146,15 @@ class BundledTypeScriptGateTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): the release makes the Windows installer with these scripts, in Git Bash")
     @DisplayName("run: the check passes over a release before 3.18.0 and fails a later one that carries nothing")
     void theCheckKnowsWhichReleases(@org.junit.jupiter.api.io.TempDir Path work) throws Exception {
         for (String old : new String[] {"v3.17.0", "3.9.0", "v2.99.9"}) {
-            assertThat(run(work, java.util.Map.of(), "/bin/bash", "scripts/bundled-typescript-check.sh", work.toString(), old).exit()).as(old).isZero();
+            assertThat(run(work, java.util.Map.of(), GitShell.named("bash"), "scripts/bundled-typescript-check.sh", work.toString(), old).exit()).as(old).isZero();
         }
         for (String since : new String[] {"v3.18.0", "3.100.0", "v4.0.0", ""}) {
-            assertThat(run(work, java.util.Map.of(), "/bin/bash", "scripts/bundled-typescript-check.sh", work.toString(), since).exit()).as(since).isEqualTo(1);
+            Run asked = run(work, java.util.Map.of(), GitShell.named("bash"), "scripts/bundled-typescript-check.sh", work.toString(), since);
+            assertThat(asked.exit()).as(since).isEqualTo(1);
+            assertThat(asked.said()).as(since).contains("FAIL: the app carries no TypeScript at ");
         }
     }
 
