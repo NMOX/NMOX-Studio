@@ -20,9 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.rack.JavaChild;
 import org.nmox.studio.rack.model.ExecLaneProbe;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.Rack;
@@ -827,7 +826,6 @@ class DevicePressesAskTrustTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): the REPL starts a saved command line, and none that makes a file is spelled alike everywhere")
     @DisplayName("the REPL starts no interpreter and runs no install line in a folder nobody trusted, and says why")
     void theReplAsksBeforeStartAndInstall() throws Exception {
         Path dir = clone(home.resolve("work/clone"));
@@ -835,14 +833,16 @@ class DevicePressesAskTrustTest {
         ReplDevice repl = new ReplDevice();
         aimed(dir).addDevice(repl);
         // what a clone's own .nmoxrack.json can carry: the command and the install line are saved state
-        repl.applyState(Map.of("command", "touch " + marker, "install", "touch " + marker));
+        String makes = JavaChild.line(JavaChild.Makes.class, marker.toString());
+        String echoed = "$ " + ReplDevice.splitArgs(makes).get(0);
+        repl.applyState(Map.of("command", makes, "install", makes));
         flushEdt();
 
         repl.startRepl();
         flushEdt();
         assertThat(asked).containsExactly(dir.toFile());
         assertThat(repl.isLive()).isFalse();
-        assertThat(repl.screenText()).contains(RackDevice.UNTRUSTED).doesNotContain("$ touch");
+        assertThat(repl.screenText()).contains(RackDevice.UNTRUSTED).doesNotContain(echoed);
 
         asked.clear();
         assertThat(repl.installActionAvailable()).as("the fixture: INSTALL is armed by the saved line").isTrue();
@@ -851,13 +851,15 @@ class DevicePressesAskTrustTest {
         assertThat(asked).containsExactly(dir.toFile());
         assertThat(repl.isLive()).isFalse();
         assertThat(repl.screenText()).as("refused before the line is echoed as if it ran")
-                .doesNotContain("$ touch").doesNotContain("installing").doesNotContain("install failed");
+                .doesNotContain(echoed).doesNotContain("installing").doesNotContain("install failed");
         assertThat(repl.installActionAvailable()).as("and INSTALL is not left 'in flight'").isTrue();
         assertThat(appears(marker, 500)).isFalse();
 
         trusts();
         repl.startRepl();
         assertThat(appears(marker, 20_000)).as("the fixture is live: with a yes the saved command runs").isTrue();
+        flushEdt();
+        assertThat(repl.screenText()).as("and is echoed").contains(echoed);
     }
 
     /** A command device with a spawn of its own that forgot to decide first. */

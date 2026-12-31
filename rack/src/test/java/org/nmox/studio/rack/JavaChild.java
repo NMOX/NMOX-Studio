@@ -26,6 +26,19 @@ public final class JavaChild {
         return command;
     }
 
+    /** The same as a person types it, and as a REPL's saved state carries it. */
+    public static String line(Class<?> main, String... args) {
+        return "\"" + String.join("\" \"", command(main, args)) + "\"";
+    }
+
+    /** It makes the file it is given, and nothing else. */
+    public static final class Makes {
+
+        public static void main(String[] file) throws Exception {
+            java.nio.file.Files.createFile(java.nio.file.Path.of(file[0]));
+        }
+    }
+
     /** It prints each variable it is asked for as {@code NAME=value}, all on one line; one that is not set is empty. */
     public static final class Prints {
 

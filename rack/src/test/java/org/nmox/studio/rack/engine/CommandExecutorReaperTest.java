@@ -102,18 +102,32 @@ class CommandExecutorReaperTest {
         }
     }
 
+    /** File ▸ Exit, on every system: a JVM that exits by itself takes what it started with it. */
+    @Test
+    @DisplayName("a JVM that exits reaps every CommandExecutor child — no orphans")
+    void exitReapsSpawnedTree() throws Exception {
+        reapedBy(child -> child.getOutputStream().close());
+    }
+
     /**
      * The real thing, end to end: a child JVM spawns a server tree through
      * CommandExecutor, the test SIGTERMs the child JVM (Process.destroy on
      * POSIX — exactly what a walk's {@code pkill -f <userdir>} sends), and
-     * every grandchild must be gone once the child JVM has exited. On Windows
-     * a JVM that is ended from outside runs no shutdown hooks. One that exits
-     * by itself does, and that half is not tested there.
+     * every grandchild must be gone once the child JVM has exited.
      */
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): nothing there asks a JVM to end from outside; one that exits by itself runs its hooks, and nobody looks")
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: Windows ends a JVM without asking it, so no hook runs; exitReapsSpawnedTree is the end that has hooks")
     @DisplayName("SIGTERM to the JVM reaps every CommandExecutor child — no orphans")
     void sigtermReapsSpawnedTree() throws Exception {
+        reapedBy(Process::destroy); // SIGTERM — the walk's pkill, precisely
+    }
+
+    /** What makes the child JVM end. */
+    private interface End {
+        void of(Process child) throws Exception;
+    }
+
+    private static void reapedBy(End end) throws Exception {
         String java = System.getProperty("java.home") + File.separator
                 + "bin" + File.separator + "java";
         Process child = new ProcessBuilder(java,
@@ -138,11 +152,11 @@ class CommandExecutorReaperTest {
                 assertThat(ready).as("child JVM must report its serve tree up").isTrue();
 
                 List<ProcessHandle> tree = child.descendants().toList();
-                assertThat(tree).as("the child JVM must have spawned a tree").isNotEmpty();
+                assertThat(tree).as("the child JVM must have spawned a tree").hasSizeGreaterThanOrEqualTo(2);
 
-                child.destroy(); // SIGTERM — the walk's pkill, precisely
+                end.of(child);
                 assertThat(child.waitFor(30, TimeUnit.SECONDS))
-                        .as("the child JVM must exit on SIGTERM").isTrue();
+                        .as("the child JVM must exit").isTrue();
 
                 for (ProcessHandle g : tree) {
                     long d2 = System.currentTimeMillis() + 10_000;
@@ -175,15 +189,16 @@ class CommandExecutorReaperTest {
     }
 
     /**
-     * The child JVM for the SIGTERM proof: spawns a shell-with-grandchild
-     * through the production CommandExecutor lane WITHOUT any Rack (the
+     * The child JVM for both proofs: spawns a program with a child of its
+     * own through the production CommandExecutor lane WITHOUT any Rack (the
      * IDE-Run-button shape — the lane the Rack reaper never covered),
-     * announces readiness, then sleeps until the TERM arrives.
+     * announces readiness, then exits when its input ends, if no TERM
+     * arrives first.
      */
     public static final class ServeMain {
         public static void main(String[] args) throws Exception {
             CommandExecutor.run("reaper-e2e", new File("."), Map.of(),
-                    List.of("sh", "-c", "sleep 60 & wait"), l -> { }, c -> { });
+                    JavaChild.command(JavaChild.WaitsWithAChild.class), l -> { }, c -> { });
             long deadline = System.currentTimeMillis() + 20_000;
             while (System.currentTimeMillis() < deadline
                     && ProcessHandle.current().descendants().count() < 2) {
@@ -191,7 +206,8 @@ class CommandExecutorReaperTest {
             }
             System.out.println("REAPER-E2E-READY");
             System.out.flush();
-            Thread.sleep(120_000);
+            System.in.read();
+            System.exit(0);
         }
     }
 }
