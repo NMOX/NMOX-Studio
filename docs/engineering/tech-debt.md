@@ -59,7 +59,7 @@ code again is a decision; one you only remember making is a guess.
 | 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread and a watcher that is blind when the project root is a link. |
 | 123 | correctness | The platform's status line can drop a message. The defect is upstream's and has not been filed. |
 | 120 | correctness | Three small suspicions from the 3.1.0 review, none proven. |
-| 156 | cross-platform | On Windows an npm tool does not see a project on a network share. No person has pressed Run there. |
+| 156 | cross-platform | On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
 | 138 | cross-platform | On Windows a launcher that cannot open its conf runs any Java it finds and loses every option. The defect is the platform's; the cure may have to be a launcher of our own. |
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
@@ -525,7 +525,7 @@ offers its value with a setter (`Knob.java:432`, `AccessibleKnob`), and
 ## Added by 3.23.1 (2026-12-25)
 
 ### 156. What starting a tool on Windows does not do
-Status: open [cross-platform] On Windows an npm tool does not see a project on a network share. No person has pressed Run there.
+Status: open [cross-platform] On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there.
 
 Measured on GitHub's `windows-latest` with its own Node, before and after:
 `npm` resolved to the Unix script beside `npm.cmd` and ended in
@@ -570,11 +570,11 @@ was given on Java 21 and 25, and its inputs are kept in
   that tool's own affair: the limit on where Windows looks
   (`BatchCommand.looksInFolder`) is set where a batch file is started, and
   its children inherit it.
-- **Debugging `npm run dev` could stop once too early**, until js-debug
-  1.151.0 (3.24.18): 6 of 60 starts with 1.140.1 and none of 60 with it, on
-  Node 22 and 24. The journey still goes past such a stop. On Windows the
-  script sometimes paused at its first line ("Paused on debugger
-  statement") before it ran on to the breakpoint: 20 of 60 starts, and 4
+- **Debugging `npm run dev` can stop once too early.** Rarer since js-debug
+  1.151.0 (3.24.18): 6 of 60 starts with 1.140.1, none of 60 with it, then 1
+  of 10 in the journey, a stop that went on by itself. On Windows the
+  script sometimes pauses at its first line ("Paused on debugger
+  statement") before it runs on to the breakpoint: 20 of 60 starts, and 4
   of 30 with 3.23.0's own code, so it is not new; none of 30 on a Mac. One
   Continue goes on. The pause is js-debug's, and why it reaches the client
   is not known. Once such a stop ended by itself, half a second later (run

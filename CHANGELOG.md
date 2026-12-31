@@ -28,9 +28,8 @@ there is no such file. Breakpoints in Node programs were not affected.
 ### Changed
 
 - **The bundled JavaScript debugger is js-debug 1.151.0**, from 1.140.1. It
-  runs under Node 20 and newer. On Windows, debugging `npm run dev` no longer
-  stops once before the first line now and then: 6 of 60 starts before, none
-  of 60 now.
+  runs under Node 20 and newer. On Windows, debugging `npm run dev` stops less
+  often before the first line: once in 70 starts, from six in 60.
 
 ### For contributors
 

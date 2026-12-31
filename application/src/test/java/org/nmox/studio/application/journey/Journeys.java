@@ -580,11 +580,13 @@ final class Journeys {
     private static void debuggedPage(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();
         List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> fetched = new java.util.concurrent.CopyOnWriteArrayList<>();
         var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
         Path project = Fixtures.debuggedPage(stage.work(), URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"));
         server.createContext("/", exchange -> {
             try (exchange) {
                 String asked = exchange.getRequestURI().getPath();
+                fetched.add(asked);
                 byte[] page = new byte[0];
                 if (asked.startsWith("/said/")) {
                     said.add(asked.substring("/said/".length()));
@@ -602,7 +604,10 @@ final class Journeys {
             Hands hands = new Hands(app, journal, project);
             breakpoint(app, journal, hands, "app.js");
             startDebugging(app, journal, hands);
-            journal.await("the page waits", 120, () -> said.contains("before") && enabled(app, DEBUG + "ContinueAction"));
+            journal.await("the browser fetches the page", 90, () -> fetched.contains("/app.js"));
+            journal.await("the page has begun", 30, () -> said.contains("before"));
+            Journal.check(!said.contains("after-42"), "the page went past the breakpoint: " + said);
+            journal.await("it waits", 60, () -> enabled(app, DEBUG + "ContinueAction"));
             journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
             drawn(app, "waiting");
             Journal.check(said.equals(List.of("before")), "the page went past the breakpoint: " + said);
