@@ -262,6 +262,10 @@ class EditRequestTest {
             EditRequestWatcher.recheck();
         });
         assertThat(dir.resolve("done")).as("both closed").exists();
+        assertThat(org.nmox.studio.core.process.WaitingInNmox.anybody()).as("git has yet to take the answer").isTrue();
+        Files.delete(dir.resolve("done"));
+        Files.delete(dir.resolve("request"));
+        Files.delete(dir); // as the command does once it has it
         assertThat(org.nmox.studio.core.process.WaitingInNmox.anybody()).isFalse();
         assertThat(EditRequestWatcher.waiting()).isZero();
         assertThat(statuses).last().asString().contains("a, b");
@@ -276,6 +280,5 @@ class EditRequestTest {
         EditRequestWatcher.answerAll();
         assertThat(dir.resolve("done")).exists();
         assertThat(org.nmox.studio.core.process.WaitingInNmox.anybody()).as("git has yet to take the answer").isTrue();
-        org.nmox.studio.core.process.WaitingInNmox.ended(dir.toFile());
     }
 }

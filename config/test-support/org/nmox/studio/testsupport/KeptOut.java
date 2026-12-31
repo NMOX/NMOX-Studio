@@ -68,8 +68,13 @@ public final class KeptOut implements AutoCloseable {
         if (acl(file) != null) {
             out.close(file, null, EnumSet.of(AclEntryPermission.READ_DATA, AclEntryPermission.READ_ATTRIBUTES));
         }
-        return out.closed(file.getParent(), "---------", EnumSet.of(AclEntryPermission.READ_DATA),
-                () -> Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class));
+        try {
+            return out.closed(file.getParent(), "---------", EnumSet.of(AclEntryPermission.READ_DATA),
+                    () -> Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class));
+        } catch (IOException | RuntimeException | Error notDone) {
+            out.close(); // nobody else holds the first refusal
+            throw notDone;
+        }
     }
 
     private interface Try {
@@ -131,14 +136,22 @@ public final class KeptOut implements AutoCloseable {
     public void close() throws IOException {
         List<Path> outermostFirst = new ArrayList<>(before.keySet());
         java.util.Collections.reverse(outermostFirst);
+        IOException failed = null;
         for (Path what : outermostFirst) {
             Object was = before.remove(what);
             AclFileAttributeView acl = acl(what);
-            if (acl == null) {
-                Files.setPosixFilePermissions(what, (Set<PosixFilePermission>) was);
-            } else {
-                acl.setAcl((List<AclEntry>) was);
+            try {
+                if (acl == null) {
+                    Files.setPosixFilePermissions(what, (Set<PosixFilePermission>) was);
+                } else {
+                    acl.setAcl((List<AclEntry>) was);
+                }
+            } catch (IOException one) { // the others are let in all the same
+                failed = one;
             }
+        }
+        if (failed != null) {
+            throw failed;
         }
     }
 }

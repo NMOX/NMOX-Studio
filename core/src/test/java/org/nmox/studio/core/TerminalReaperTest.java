@@ -9,8 +9,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.process.ProcessSupport;
 import org.nmox.studio.core.process.WaitingInNmox;
@@ -23,11 +21,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TerminalReaperTest {
 
     private static final boolean WINDOWS = BaseUtilities.isWindows();
-    private static final java.io.File REQUEST = new java.io.File("nmox-request.test");
+
+    @TempDir
+    Path requests;
+
+    private Path request;
+
+    /** The folder nmox asks with; a command waits while it is there. */
+    private void somebodyWaits() throws IOException {
+        request = Files.createDirectory(requests.resolve("nmox-request.test"));
+        WaitingInNmox.began(request.toFile());
+    }
 
     @AfterEach
-    void nobodyWaits() {
-        WaitingInNmox.ended(REQUEST);
+    void nobodyWaits() throws IOException {
+        if (request != null) {
+            Files.deleteIfExists(request);
+        }
     }
 
     @Test
@@ -131,9 +141,13 @@ class TerminalReaperTest {
      * waits {@code editorSeconds} and gives up, so the commit aborts. The
      * edit-request watcher has said that somebody waits, as it does.
      */
-    private static Terminal gitCommitting(Path dir, String editorSeconds) throws Exception {
+    private Terminal gitCommitting(Path dir, String editorSeconds) throws Exception {
+        return gitCommitting(dir, editorSeconds, "nmox-editor");
+    }
+
+    private Terminal gitCommitting(Path dir, String editorSeconds, String name) throws Exception {
         Path repo = Files.createDirectories(dir.resolve("repo"));
-        Path editor = dir.resolve("nmox-editor");
+        Path editor = dir.resolve(name);
         Files.writeString(editor, "#!/bin/sh\nsleep " + editorSeconds + "\nexit 1\n");
         editor.toFile().setExecutable(true);
         for (String[] cmd : new String[][] {{"git", "init", "-q"}}) {
@@ -143,9 +157,9 @@ class TerminalReaperTest {
         Files.writeString(repo.resolve("a.txt"), "a\n");
         assertThat(isolatedGit(new ProcessBuilder("git", "add", "a.txt").directory(repo.toFile())).start()
                 .waitFor(20, TimeUnit.SECONDS)).isTrue();
-        WaitingInNmox.began(REQUEST);
+        somebodyWaits();
         if (WINDOWS) {
-            Path command = Files.writeString(dir.resolve("nmox-editor.cmd"), "@%SystemRoot%\\System32\\ping.exe -n "
+            Path command = Files.writeString(dir.resolve(name + ".cmd"), "@%SystemRoot%\\System32\\ping.exe -n "
                     + (Integer.parseInt(editorSeconds) + 1) + " 127.0.0.1 >nul\r\n@exit /b 1\r\n");
             return terminal(dir, repo, "git", "-c", "core.editor='" + command.toString().replace('\\', '/') + "'",
                     "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q");
@@ -225,7 +239,7 @@ class TerminalReaperTest {
     @Test
     @DisplayName("any other git (a pager, another editor) holds the quit up not at all")
     void otherGitIsNotWaitedFor(@TempDir Path dir) throws Exception {
-        WaitingInNmox.began(REQUEST); // somebody waits, and it is not this git
+        somebodyWaits(); // and it is not this git
         Terminal terminal;
         if (WINDOWS) {
             terminal = terminal(dir, dir, "git", "hash-object", "--stdin");
@@ -247,16 +261,20 @@ class TerminalReaperTest {
     }
 
     @Test
-    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: elsewhere the command line says nmox, and that is asked")
-    @DisplayName("a git with another program's command file for its editor is not waited for when nobody waits in nmox")
-    void aCommandFileIsNotEnough(@TempDir Path dir) throws Exception {
-        Terminal terminal = gitCommitting(dir, "30");
+    @DisplayName("a git with another program for its editor is not waited for: its name says so, and on Windows that nobody waits in nmox")
+    void anotherEditorIsNotWaitedFor(@TempDir Path dir) throws Exception {
+        Terminal terminal = gitCommitting(dir, "30", "another-editor");
         java.util.List<ProcessHandle> all = new java.util.ArrayList<>();
         try {
             ProcessHandle git = terminal.git();
-            editorUnder(git);
+            for (int i = 0; i < 250 && git.descendants().findAny().isEmpty(); i++) {
+                Thread.sleep(20);
+            }
+            assertThat(git.descendants()).as("git started its editor").isNotEmpty();
             all.addAll(terminal.helper().descendants().toList());
-            WaitingInNmox.ended(REQUEST);
+            if (WINDOWS) {
+                Files.delete(request);
+            }
             long t0 = System.currentTimeMillis();
             TerminalReaper.awaitGit(java.util.List.of(terminal.helper().toHandle()), 5_000);
             assertThat(System.currentTimeMillis() - t0).isLessThan(2_500);

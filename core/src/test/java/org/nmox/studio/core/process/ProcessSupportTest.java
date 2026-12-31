@@ -137,11 +137,11 @@ class ProcessSupportTest {
         }
     }
 
-    /** It stays, its output open. */
+    /** It stays, its output open; not for ever, should the test that ends it fail. */
     public static final class Stays {
 
         public static void main(String[] args) throws Exception {
-            new java.util.concurrent.CountDownLatch(1).await();
+            new java.util.concurrent.CountDownLatch(1).await(10, java.util.concurrent.TimeUnit.MINUTES);
         }
     }
 

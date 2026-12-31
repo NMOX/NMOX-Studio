@@ -13,8 +13,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * with, which is so on Windows, nothing else tells a {@code git commit} that
  * waits for its message from any other git.
  *
- * <p>A request is over when its tabs are closed, and not when the IDE quits:
- * then the answer is written, and git still has to take it.
+ * <p>A request is over when the command has taken its answer, and it says so
+ * by taking its folder away. The answer being written is not enough, whether
+ * the tab was closed or the IDE quits: {@code nmox.cmd} looks once a second,
+ * and a Terminal ended in that second took the {@code git} with it (five
+ * times of five, on a runner).
  */
 public final class WaitingInNmox {
 
@@ -28,13 +31,9 @@ public final class WaitingInNmox {
         REQUESTS.add(request);
     }
 
-    /** Its tabs are closed and it has its answer. */
-    public static void ended(File request) {
-        REQUESTS.remove(request);
-    }
-
-    /** Whether any command waits. */
+    /** Whether any command waits, or has yet to take its answer. Looks at the disk. */
     public static boolean anybody() {
+        REQUESTS.removeIf(request -> !request.isDirectory());
         return !REQUESTS.isEmpty();
     }
 }

@@ -361,7 +361,6 @@ final class EditRequestWatcher {
         }
         for (Session s : finished) {
             EditRequestOption.answer(s.folder, "done", "");
-            WaitingInNmox.ended(s.folder);
             status.accept(PlainStatus.text(Bundle.EditRequestWatcher_handedBack(s.names)));
         }
     }
@@ -399,9 +398,9 @@ final class EditRequestWatcher {
     }
 
     /**
-     * The shutdown hook's answer: every request still waiting is done. It
-     * stays in {@link WaitingInNmox}: the git behind it has yet to take the
-     * answer, and the Terminal it runs in must not end before that.
+     * The shutdown hook's answer: every request still waiting is done. The
+     * git behind it has yet to take the answer, and the Terminal it runs in
+     * must not end before that ({@link WaitingInNmox}).
      */
     static void answerAll() {
         List<Session> all;
