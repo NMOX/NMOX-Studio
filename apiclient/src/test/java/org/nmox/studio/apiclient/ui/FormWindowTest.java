@@ -437,6 +437,33 @@ class FormWindowTest {
         }
     }
 
+    @Test
+    @DisplayName("the line is there for HEAD too, and not for a file, which Send refuses, or a form with every row off")
+    void otherBodiesThatStayHere() throws Exception {
+        Request file = new Request();
+        file.name = "file";
+        file.method = "GET";
+        file.url = "{{base}}/store/f";
+        file.sendsFile = true;
+        file.bodyFile.value = "a.png";
+        Request head = new Request();
+        head.name = "head";
+        head.method = "HEAD";
+        head.url = "{{base}}/store/h";
+        head.body = "x";
+        Request off = upload("off", "a.png");
+        off.method = "GET";
+        off.form.forEach(p -> p.enabled = false);
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, file, head, off);
+            assertThat(unsent(window)).as("a file is refused by Send").isNull();
+            edt(() -> window.showInTree(SecretWindowFixture.workspace(window).collections.get(0).requests.get(1)));
+            assertThat(unsent(window)).contains("HEAD");
+            edt(() -> window.showInTree(SecretWindowFixture.workspace(window).collections.get(0).requests.get(2)));
+            assertThat(unsent(window)).as("no row is switched on").isNull();
+        }
+    }
+
     /** The sentence over the request's tabs, or null while it is not there. */
     private static String unsent(ApiClientTopComponent window) throws Exception {
         String[] says = new String[1];

@@ -29,9 +29,13 @@ public final class RunEntry {
         };
     }
 
-    /** The first of the three files that is there, else the first by custom. */
+    /**
+     * The first of the three files that is there, else the first by custom.
+     * {@code -u}, because python keeps what it prints to a pipe until its
+     * buffer is full: a server's address would come when it ends (v1.37.0).
+     */
     public static List<String> python(File dir) {
-        return List.of("python3", PYTHON.stream().filter(name -> new File(dir, name).isFile())
+        return List.of("python3", "-u", PYTHON.stream().filter(name -> new File(dir, name).isFile())
                 .findFirst().orElse(PYTHON.get(0)));
     }
 

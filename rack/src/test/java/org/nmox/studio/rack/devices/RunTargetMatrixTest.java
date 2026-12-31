@@ -95,7 +95,7 @@ class RunTargetMatrixTest {
     @Test
     @DisplayName("Every explicit knob position speaks its toolchain's run verb")
     void explicitTargets() throws IOException {
-        assertThat(commandFor("python")).containsExactly("python3", "main.py");
+        assertThat(commandFor("python")).containsExactly("python3", "-u", "main.py");
         assertThat(commandFor("go")).containsExactly("go", "run", ".");
         assertThat(commandFor("rust")).containsExactly("cargo", "run");
         assertThat(commandFor("elixir")).containsExactly("mix", "run", "--no-halt");
@@ -143,7 +143,7 @@ class RunTargetMatrixTest {
     @Test
     @DisplayName("The scripting lanes probe for their entry files and docroots")
     void entryPointProbes() throws IOException {
-        assertThat(commandFor("python", "app.py")).containsExactly("python3", "app.py");
+        assertThat(commandFor("python", "app.py")).containsExactly("python3", "-u", "app.py");
         assertThat(commandFor("ruby")).containsExactly("ruby", "main.rb");
         assertThat(commandFor("ruby", "app.rb")).containsExactly("ruby", "app.rb");
         assertThat(commandFor("ruby", "config.ru")).containsExactly("rackup");
@@ -205,7 +205,7 @@ class RunTargetMatrixTest {
         assertThat(autoCommand("shard.yml")).containsExactly("shards", "run");
         assertThat(autoCommand("pom.xml")).containsExactly("mvn", "-q", "compile", "exec:java");
         assertThat(autoCommand("build.gradle")).containsExactly("gradle", "run", "--quiet");
-        assertThat(autoCommand("pyproject.toml")).containsExactly("python3", "main.py");
+        assertThat(autoCommand("pyproject.toml")).containsExactly("python3", "-u", "main.py");
         assertThat(autoCommand("Gemfile")).containsExactly("ruby", "main.rb");
         assertThat(autoCommand("composer.json")).satisfies(cmd -> {
                     // probed port since v1.320.0

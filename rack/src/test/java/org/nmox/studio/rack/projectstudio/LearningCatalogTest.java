@@ -189,7 +189,9 @@ class LearningCatalogTest {
             List<String> argv = org.nmox.studio.rack.devices.CommandLineDevice.splitArgs(hint);
             assertThat(argv).as("%s runs without a shell around it", space.slug()).startsWith("sh", "-c");
             assertThat(argv.get(2)).as("%s: the whole line is the shell's", space.slug())
-                    .contains(" | sudo bash - && sudo apt-get install -y nodejs");
+                    .contains(" | sudo bash - && sudo apt-get install -y nodejs")
+                    // a pipe hides that the fetch failed, and apt then installs its own old Node
+                    .contains("setup=$(curl -fsSL ").doesNotContain(".x | ");
             assertThat(argv.size() == 3 || "#".equals(argv.get(3))).as("%s: only a remark follows", space.slug()).isTrue();
             assertThat(hint).as("%s: a global install writes where root does", space.slug())
                     .doesNotContainPattern("(?<!sudo )npm (install|i) -g");

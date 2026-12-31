@@ -30,6 +30,14 @@ class FreePortsTest {
     }
 
     @Test
+    @DisplayName("a port taken on 127.0.0.1 alone, as php -S takes it, is not free")
+    void heldOnLoopbackIsSkipped() throws Exception {
+        try (ServerSocket php = new ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))) {
+            assertThat(FreePorts.firstFreeFrom(php.getLocalPort())).isNotEqualTo(php.getLocalPort());
+        }
+    }
+
+    @Test
     @DisplayName("a held port is skipped — the walk's exact failure")
     void heldPortIsSkipped() throws Exception {
         // hold a real port the way the walk's machine held 8000 (a wildcard

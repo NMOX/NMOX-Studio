@@ -30,7 +30,7 @@ public final class FetchCodec {
         sb.append(js(ApiClient.appendParamsForCopy(
                 Variables.resolve(r.url, vars), r.params, vars)));
         boolean file = r.sendsBodyFile() && ApiClient.sendsBody(r.method);
-        boolean bodied = r.sendsText() && r.body != null && !r.body.isBlank();
+        boolean bodied = ApiClient.sendsBody(r.method) && r.sendsText() && r.body != null && !r.body.isBlank();
         boolean hasHeaders = r.headers.stream()
                 .anyMatch(h -> copied(h, rows))
                 || (r.authType == AuthType.BEARER && !r.authToken.isBlank())

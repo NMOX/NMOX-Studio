@@ -87,6 +87,10 @@ final class WebProjectActionProvider implements ActionProvider {
 
     private final WebProject project;
 
+    /** The address itself, and not the words alone: another tool says "Development Server (hot reload on)". */
+    private static final java.util.regex.Pattern PHP_BANNER =
+            java.util.regex.Pattern.compile("Development Server \\((https?://[^\\s)]+)\\)");
+
     /**
      * The serving URL a dev-server output line announces, or null.
      * Extracted pure (v1.216.0) so every branch is plainly testable:
@@ -103,11 +107,11 @@ final class WebProjectActionProvider implements ActionProvider {
         // URL comes from the port the banner NAMES — announcing the old
         // constant while python bound the next port up would register a
         // serving nothing listens on (the v1.93.0 class)
-        if (plain.contains("Development Server (")) {
+        java.util.regex.Matcher php = PHP_BANNER.matcher(plain);
+        if (php.find()) {
             // php -S puts its address in brackets, and the shared scan would
-            // take the closing one along (RunDevice reads it the same way)
-            return "http://127.0.0.1:" + org.nmox.studio.rack.devices.ServeUrls
-                    .bannerPort(plain, WebProjectCommands.PHP_PORT) + "/";
+            // take the closing one along
+            return php.group(1) + "/";
         }
         return plain.contains("Serving HTTP")
                 ? "http://localhost:" + org.nmox.studio.rack.devices.ServeUrls
@@ -327,7 +331,7 @@ final class WebProjectActionProvider implements ActionProvider {
         // tombstone, the platform's registry does not
         org.netbeans.spi.project.ui.support.BuildExecutionSupport.registerRunningItem(item);
         CommandExecutor.Handle handle = CommandExecutor.run(
-                label, dir, Map.of(), cmd,
+                label, folder(dir, kindCache.get(dir, System.currentTimeMillis())), Map.of(), cmd,
                 line -> {
                     if (!serves) {
                         return;
@@ -412,7 +416,17 @@ final class WebProjectActionProvider implements ActionProvider {
             return null;
         }
         ProjectKind kind = kindCache.get(dir, System.currentTimeMillis());
-        return WebProjectCommands.commandFor(dir, kind, command);
+        return WebProjectCommands.commandFor(folder(dir, kind), kind, command);
+    }
+
+    /**
+     * Where the command looks and runs. A Python or PHP project may have its
+     * manifest one folder down, and IGNITION runs there; the other kinds
+     * still run in the project's own folder.
+     */
+    static File folder(File dir, ProjectKind kind) {
+        return kind == ProjectKind.PYTHON || kind == ProjectKind.PHP
+                ? org.nmox.studio.rack.devices.ProjectInspector.kindDir(dir, kind) : dir;
     }
 
     /** Progress/Output-window label for the four standard commands. */

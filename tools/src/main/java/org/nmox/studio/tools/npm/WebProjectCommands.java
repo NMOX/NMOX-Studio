@@ -145,7 +145,8 @@ final class WebProjectCommands {
                 }
                 return fixed(action, null, List.of("cmake", "-B", "build"), null, null);
             case PYTHON:
-                return fixed(action, RunEntry.isThere(dir, kind) ? RunEntry.python(dir) : null, null,
+                return fixed(action, ActionProvider.COMMAND_RUN.equals(action) && RunEntry.isThere(dir, kind)
+                                ? RunEntry.python(dir) : null, null,
                         List.of("python3", "-m", "pytest"), null);
             case RUBY:
                 return ActionProvider.COMMAND_TEST.equals(action)

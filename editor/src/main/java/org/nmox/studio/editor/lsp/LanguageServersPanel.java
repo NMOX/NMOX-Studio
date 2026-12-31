@@ -210,6 +210,18 @@ public final class LanguageServersPanel extends JPanel {
         }
     }
 
+    /**
+     * The TypeScript 7 that serves a project with no TypeScript of its own,
+     * or null when the installed server does: one that has its own
+     * TypeScript beside it, as Homebrew's has, goes first at a launch.
+     */
+    static java.io.File serves(String installed, java.io.File tscOnPath) {
+        java.io.File bin = installed == null ? null : new java.io.File(installed);
+        boolean itself = bin != null && bin.isAbsolute()
+                && TsServerPrecheck.check(null, bin).kind() == TsServerPrecheck.Kind.SERVEABLE;
+        return itself ? null : TsNative.reader(tscOnPath, null);
+    }
+
     /** One language's row: status, name, and its Install action. */
     private final class Row extends JPanel {
 
@@ -233,7 +245,7 @@ public final class LanguageServersPanel extends JPanel {
                     + "<span style='color:#888'><code>" + server.binary() + "</code></span></html>");
             // the person's own before the app's, as a file's launch asks (ledger 139)
             java.io.File reader = LanguageServers.TYPESCRIPT_BINARY.equals(server.binary())
-                    ? TsNative.reader(LanguageServers.tscOnPath.get(), null) : null;
+                    ? serves(org.nmox.studio.core.process.ToolLocator.resolve(server.binary()), LanguageServers.tscOnPath.get()) : null;
             this.served = reader != null;
             if (served) {
                 // what serves these files without this server: said in the row, with what the server adds to it

@@ -72,7 +72,11 @@ public final class PortScanner {
         if (netstat ? !r.ok() : lsofFailed(r)) {
             return new Sweep(List.of(), Bundle.PortScanner_failed(tool));
         }
-        return new Sweep(netstat ? parseNetstat(r.stdout(), PortScanner::nameOf) : parse(r.stdout()), null);
+        try {
+            return new Sweep(netstat ? parseNetstat(r.stdout(), PortScanner::nameOf) : parse(r.stdout()), null);
+        } catch (NumberFormatException notItsAnswer) {
+            return new Sweep(List.of(), Bundle.PortScanner_failed(tool));
+        }
     }
 
     /**
@@ -81,9 +85,13 @@ public final class PortScanner {
      * Anything it did list counts, whatever its code.
      */
     private static boolean lsofFailed(ProcessSupport.BoundedResult r) {
-        return r.timedOut() || r.stdout().isBlank() && (r.exitCode() > 1
+        return r.timedOut() || !r.stdout().isBlank() && !PROCESS.matcher(r.stdout()).find()
+                || r.stdout().isBlank() && (r.exitCode() > 1
                 || r.stderr().lines().anyMatch(l -> l.startsWith("lsof:") && !l.contains("WARNING")));
     }
+
+    /** The line each program begins with. BusyBox's lsof knows no option and lists every open file instead. */
+    private static final Pattern PROCESS = Pattern.compile("(?m)^p\\d+\\s*$");
 
     /** The program a process runs, without its folder, or "" where the system does not say. */
     private static String nameOf(long pid) {

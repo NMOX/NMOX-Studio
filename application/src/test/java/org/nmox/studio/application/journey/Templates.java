@@ -82,7 +82,7 @@ final class Templates {
         });
         template("PYTHON_CLI", "Python CLI", made -> {
             made.offers("Run", "Test");
-            made.ended("Run", "python3 main.py", "Hello, NMOX!");
+            made.ended("Run", "python3 -u main.py", "Hello, NMOX!");
             made.ended("Test", "python3 -m pytest", "1 passed");
         });
         template("GO_SERVICE", "Go Service", made -> {

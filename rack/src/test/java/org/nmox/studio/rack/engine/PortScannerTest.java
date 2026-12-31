@@ -80,6 +80,12 @@ class PortScannerTest {
         assertThat(PortScanner.sweep(says(127, "", ""), false).looked()).isFalse();
         assertThat(PortScanner.sweep(says(1, "", ""), true).looked()).as("netstat ends with 0 or has failed").isFalse();
         assertThat(PortScanner.sweep(says(0, "", ""), true).looked()).isTrue();
+        assertThat(PortScanner.sweep(says(0, "1\t/bin/busybox\t/dev/null|", ""), false).looked())
+                .as("an lsof that knows none of the options lists every open file").isFalse();
+        assertThat(PortScanner.sweep(says(0, "permission denied|", ""), false).looked())
+                .as("an answer that is not lsof's").isFalse();
+        assertThat(PortScanner.sweep(says(0, "p5|cnode|p99999999999999999999|", ""), false).looked())
+                .as("a number that is none").isFalse();
     }
 
     @Test

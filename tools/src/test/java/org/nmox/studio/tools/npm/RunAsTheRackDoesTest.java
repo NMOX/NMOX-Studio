@@ -68,11 +68,11 @@ class RunAsTheRackDoesTest {
         file("pyproject.toml");
         file("src/main.py");
         assertThat(runCanBePressed()).isTrue();
-        assertThat(run(ProjectKind.PYTHON)).containsExactly("python3", "src/main.py");
+        assertThat(run(ProjectKind.PYTHON)).containsExactly("python3", "-u", "src/main.py");
         file("app.py");
-        assertThat(run(ProjectKind.PYTHON)).containsExactly("python3", "app.py");
+        assertThat(run(ProjectKind.PYTHON)).containsExactly("python3", "-u", "app.py");
         file("main.py");
-        assertThat(run(ProjectKind.PYTHON)).containsExactly("python3", "main.py");
+        assertThat(run(ProjectKind.PYTHON)).containsExactly("python3", "-u", "main.py");
     }
 
     @Test

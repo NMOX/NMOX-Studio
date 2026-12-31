@@ -24,9 +24,10 @@ class GoModuleTest {
     @TempDir
     Path parent;
 
-    /** "main" builds and runs, and its test does not; "fmt" and "log" are packages Go has already. */
+    /** "main" builds and runs, and its test does not; "fmt" and "log" are packages Go has already, and from "con" on Windows has them. */
     @ParameterizedTest
-    @ValueSource(strings = {"go", "cmd", "c-md", "std", "all", "tool", "work", "toolchain", "main", "fmt", "log", "image", "Go"})
+    @ValueSource(strings = {"go", "cmd", "c-md", "std", "all", "tool", "work", "toolchain", "main", "fmt", "log", "image", "Go",
+        "builtin", "arena", "simd", "con", "aux", "nul", "prn", "com1", "lpt9"})
     @DisplayName("a name that is Go's own is refused, in words, and nothing is written")
     void taken(String name) {
         File dir = parent.resolve("taken").toFile();
@@ -46,7 +47,7 @@ class GoModuleTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"my-app", "my.app", "2048", "v2", "test", "vendor", "internal", "http", "gopher", "go-2"})
+    @ValueSource(strings = {"my-app", "my.app", "2048", "v2", "test", "vendor", "internal", "http", "gopher", "go-2", "com", "com10"})
     @DisplayName("a name that builds is kept")
     void builds(String name) throws IOException {
         File dir = parent.resolve(name).toFile();

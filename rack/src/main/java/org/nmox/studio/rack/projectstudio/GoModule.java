@@ -11,7 +11,7 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "# {0} - the project's name as typed",
-    "GoModule_taken=Go has something of its own called {0}, so a Go project with that name does not build. Give it another name.",
+    "GoModule_taken=Go cannot build a project called {0}: Go itself or Windows has that name. Give it another name.",
     "GoModule_empty=A Go project needs a letter from a to z or a digit in its name."
 })
 final class GoModule {
@@ -20,15 +20,20 @@ final class GoModule {
      * Words of Go's own, and the packages of its library that have a name of
      * one word. Each was tried on the starter with go 1.27.5: none builds,
      * but {@code main}, whose test does not. {@code go list std | grep -v /}
-     * prints the packages; one that a later Go adds is not refused until it
-     * is written here.
+     * prints the packages, but not {@code builtin}, {@code arena} and
+     * {@code simd}; one that a later Go adds is not refused until it is
+     * written here. The last line is Windows' names for devices, which Go
+     * refuses on every system.
      */
     private static final Set<String> TAKEN = Set.of(
             "go", "toolchain", "cmd", "std", "all", "tool", "work", "main",
             "bufio", "bytes", "cmp", "context", "crypto", "embed", "encoding", "errors", "expvar", "flag", "fmt",
             "hash", "html", "image", "io", "iter", "log", "maps", "math", "mime", "net", "os", "path", "plugin",
             "reflect", "regexp", "runtime", "slices", "sort", "strconv", "strings", "structs", "sync", "syscall",
-            "testing", "time", "unicode", "unique", "unsafe", "uuid", "weak");
+            "testing", "time", "unicode", "unique", "unsafe", "uuid", "weak", "builtin", "arena", "simd",
+            "con", "prn", "aux", "nul");
+
+    private static final java.util.regex.Pattern PORT = java.util.regex.Pattern.compile("(com|lpt)[1-9]");
 
     private GoModule() {
     }
@@ -49,6 +54,6 @@ final class GoModule {
             return null;
         }
         String module = of(name);
-        return module.isEmpty() ? Bundle.GoModule_empty() : TAKEN.contains(module) ? Bundle.GoModule_taken(name) : null;
+        return module.isEmpty() ? Bundle.GoModule_empty() : TAKEN.contains(module) || PORT.matcher(module).matches() ? Bundle.GoModule_taken(name) : null;
     }
 }
