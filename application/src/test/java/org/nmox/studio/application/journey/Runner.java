@@ -143,6 +143,7 @@ public final class Runner {
         Path work = App.work(Path.of(System.getProperty("java.io.tmpdir")));
         journal.note("work " + work);
         Fixtures.debugged(work);
+        Fixtures.merged(work);
         Fixtures.committed(work);
         Fixtures.start(work, "hello");
         Fixtures.hostile(work, Journeys.DEVICES);

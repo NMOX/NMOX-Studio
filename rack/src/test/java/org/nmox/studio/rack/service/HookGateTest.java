@@ -173,7 +173,7 @@ class HookGateTest {
         assertThat(askedOnce).hasSize(2);
         assertThat(askedOnce.get(1)).contains("Which repository it is").contains("commit-msg").doesNotContain("pre-commit");
         answer = false;
-        assertThat(catchThrowable(() -> HookGate.before("pre-push"))).hasMessage(Bundle.HookGate_stoppedSomewhere("pre-push"));
+        assertThat(catchThrowable(() -> HookGate.before("pre-push"))).hasMessage(HookRefused.inLines(Bundle.HookGate_stoppedSomewhere("pre-push")));
     }
 
     @ParameterizedTest
@@ -182,6 +182,18 @@ class HookGateTest {
     @DisplayName("each command is told of what a No leaves behind")
     void theSentences(String hook, String jgit, String word) {
         assertThat(HookGate.sentence(hook, repository, jgit)).contains(word).doesNotContain("Exception");
+    }
+
+    @Test
+    @DisplayName("the sentences come in lines the git window can show, whatever the script, and a path is not cut")
+    void linesThatFit() {
+        String path = "/some-where/" + "deep-er/".repeat(20);
+        String lines = HookRefused.inLines(Bundle.HookGate_mergeWaits(path));
+        assertThat(lines.lines().filter(line -> !line.contains(path))).hasSizeGreaterThan(2).allMatch(line -> line.length() <= 70 && line.equals(line.strip()));
+        assertThat(lines).contains(path);
+        assertThat(lines.replace('\n', ' ')).isEqualTo(Bundle.HookGate_mergeWaits(path));
+        assertThat(HookRefused.inLines("在此处提交会启动此文件夹中的程序。".repeat(6)).lines()).hasSize(3).allMatch(line -> line.length() <= 35);
+        assertThat(HookRefused.inLines("short")).isEqualTo("short");
     }
 
     @Test

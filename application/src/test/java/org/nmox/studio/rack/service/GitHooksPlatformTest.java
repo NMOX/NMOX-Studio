@@ -214,19 +214,19 @@ class GitHooksPlatformTest {
             Status status = git.status().call();
             switch (command) {
                 case "merge", "pull" -> {
-                    assertThat(shown(thrown)).isEqualTo(Bundle.HookGate_mergeWaits(work.toString()));
+                    assertThat(shown(thrown)).isEqualTo(HookRefused.inLines(Bundle.HookGate_mergeWaits(work.toString())));
                     assertThat(state).isEqualTo(RepositoryState.MERGING_RESOLVED);
                     assertThat(status.getAdded()).containsExactly("side.txt");
                     assertThat(head()).isEqualTo(head);
                 }
                 case "revert" -> {
-                    assertThat(shown(thrown)).isEqualTo(Bundle.HookGate_revertWaits(work.toString()));
+                    assertThat(shown(thrown)).isEqualTo(HookRefused.inLines(Bundle.HookGate_revertWaits(work.toString())));
                     assertThat(state.canCommit()).isTrue();
                     assertThat(status.getRemoved()).containsExactly("main.txt");
                     assertThat(head()).isEqualTo(head);
                 }
                 case "push" -> {
-                    assertThat(shown(thrown)).isEqualTo(Bundle.HookGate_notPushed(work.toString()));
+                    assertThat(shown(thrown)).isEqualTo(HookRefused.inLines(Bundle.HookGate_notPushed(work.toString())));
                     try (Git there = Git.open(origin.toFile())) {
                         assertThat(there.getRepository().resolve("main")).as("nothing was sent").isNull();
                     }
@@ -359,7 +359,7 @@ class GitHooksPlatformTest {
         Exception thrown = catchException(() -> git("commit"));
 
         assertThat(((java.lang.reflect.InvocationTargetException) thrown).getCause())
-                .satisfies(cause -> assertThat(shown((Exception) cause)).isEqualTo(Bundle.HookGate_notCommitted(work.toString())));
+                .satisfies(cause -> assertThat(shown((Exception) cause)).isEqualTo(HookRefused.inLines(Bundle.HookGate_notCommitted(work.toString()))));
         assertThat(asked).hasSize(2);
         assertThat(asked.get(1)).contains("commit-msg").doesNotContain("pre-commit").doesNotContain("post-commit");
         assertThat(ran()).containsExactly("pre-commit");
@@ -376,7 +376,7 @@ class GitHooksPlatformTest {
 
         answer = false;
         Exception thrown = catchException(() -> git("merge"));
-        assertThat(shown((Exception) thrown.getCause())).isEqualTo(Bundle.HookGate_stoppedSomewhere("pre-commit"));
+        assertThat(shown((Exception) thrown.getCause())).isEqualTo(HookRefused.inLines(Bundle.HookGate_stoppedSomewhere("pre-commit")));
         assertThat(ran()).containsExactly("pre-push");
         assertThat(asked).isEmpty();
     }
@@ -421,7 +421,7 @@ class GitHooksPlatformTest {
             inFront.add(SystemReader.getInstance().getClass().getSimpleName());
             return false;
         };
-        assertThat(shown(catchException(() -> run("push")))).isEqualTo(Bundle.HookGate_notPushed(work.toString()));
+        assertThat(shown(catchException(() -> run("push")))).isEqualTo(HookRefused.inLines(Bundle.HookGate_notPushed(work.toString())));
         assertThat(inFront).containsExactly("DelegatingSystemReader", "DelegatingSystemReader");
         assertThat(asked).hasSize(1);
         assertThat(ran()).isEmpty();
