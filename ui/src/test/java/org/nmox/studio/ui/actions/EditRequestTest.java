@@ -256,11 +256,13 @@ class EditRequestTest {
             EditRequestWatcher.recheck();
         });
         assertThat(dir.resolve("done")).as("one of two still open").doesNotExist();
+        assertThat(org.nmox.studio.core.process.WaitingInNmox.anybody()).as("the end of the Terminal asks this").isTrue();
         javax.swing.SwingUtilities.invokeAndWait(() -> {
             open.remove(two);
             EditRequestWatcher.recheck();
         });
         assertThat(dir.resolve("done")).as("both closed").exists();
+        assertThat(org.nmox.studio.core.process.WaitingInNmox.anybody()).isFalse();
         assertThat(EditRequestWatcher.waiting()).isZero();
         assertThat(statuses).last().asString().contains("a, b");
     }
@@ -273,5 +275,7 @@ class EditRequestTest {
                 new EditRequestWatcher.Session(dir.toFile(), "x", List.of(new Object()))));
         EditRequestWatcher.answerAll();
         assertThat(dir.resolve("done")).exists();
+        assertThat(org.nmox.studio.core.process.WaitingInNmox.anybody()).as("git has yet to take the answer").isTrue();
+        org.nmox.studio.core.process.WaitingInNmox.ended(dir.toFile());
     }
 }

@@ -12,6 +12,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.SwingUtilities;
 
+import org.nmox.studio.core.process.WaitingInNmox;
 import org.nmox.studio.core.util.PlainStatus;
 import org.openide.awt.StatusDisplayer;
 import org.openide.cookies.EditCookie;
@@ -294,6 +295,7 @@ final class EditRequestWatcher {
         synchronized (WAITING) {
             WAITING.add(s);
         }
+        WaitingInNmox.began(s.folder);
         listen();
     }
 
@@ -359,6 +361,7 @@ final class EditRequestWatcher {
         }
         for (Session s : finished) {
             EditRequestOption.answer(s.folder, "done", "");
+            WaitingInNmox.ended(s.folder);
             status.accept(PlainStatus.text(Bundle.EditRequestWatcher_handedBack(s.names)));
         }
     }
@@ -395,7 +398,11 @@ final class EditRequestWatcher {
         return false;
     }
 
-    /** The shutdown hook's answer: every request still waiting is done. */
+    /**
+     * The shutdown hook's answer: every request still waiting is done. It
+     * stays in {@link WaitingInNmox}: the git behind it has yet to take the
+     * answer, and the Terminal it runs in must not end before that.
+     */
     static void answerAll() {
         List<Session> all;
         synchronized (WAITING) {
