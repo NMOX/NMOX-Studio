@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-45 items.
+44 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -72,7 +72,6 @@ code again is a decision; one you only remember making is a guess.
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence. |
 | 177 | proof | Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather. |
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
-| 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
 | 163 | proof | A link to a folder made without an administrator's rights (a junction) is in no test. |
