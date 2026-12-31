@@ -49,7 +49,18 @@ class BlockAnswersTest {
     private Path blog;
     private File before;
     private BlockStudioTopComponent studio;
-    private final List<String> refused = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /**
+     * What this test's windows said. A studio of the class before may still
+     * have a save waiting, for a project that is its temporary folder itself
+     * and is gone by now: that is said too, and is not about these projects
+     * (one Windows build in ten).
+     */
+    private final List<String> refused = new java.util.concurrent.CopyOnWriteArrayList<>() {
+        @Override
+        public boolean add(String said) {
+            return !said.contains(" for junit-") && super.add(said);
+        }
+    };
     private final Person person = new Person();
 
     @BeforeAll

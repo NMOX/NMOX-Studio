@@ -208,7 +208,10 @@ class GitPullRequestsStayInTheirProjectTest {
 
     private static void gone(File dir) {
         try (var files = Files.walk(dir.toPath())) {
-            files.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+            files.sorted(java.util.Comparator.reverseOrder()).forEach(f -> {
+                f.toFile().setWritable(true); // git keeps its objects read-only, and Windows deletes no such file
+                f.toFile().delete();
+            });
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
