@@ -47,6 +47,7 @@ final class DocsWindow {
     private boolean maximised;
     private final List<TopComponent> dropped = new ArrayList<>();
     private final List<TopComponent> closed = new ArrayList<>();
+    private boolean noNavigator;
 
     /** Undoes what an earlier picture arranged. */
     void asAtFirst() {
@@ -63,6 +64,7 @@ final class DocsWindow {
             }
         }
         dropped.clear();
+        noNavigator = false;
         closed.forEach(TopComponent::open);
         closed.clear();
         if (dockWas > 0) {
@@ -109,8 +111,26 @@ final class DocsWindow {
      * rack or a canvas.
      */
     void besideTheDock() {
+        noNavigator = true;
         without("navigatorTC", "favorites");
         dock(DOCK_BESIDE_THE_RACK);
+    }
+
+    /**
+     * Closes the Navigator again: the platform opens it when a project has
+     * opened, which is after the picture was arranged. The window that is
+     * photographed gets the focus back.
+     */
+    void asArranged() {
+        TopComponent navigator = noNavigator ? WindowManager.getDefault().findTopComponent("navigatorTC") : null;
+        if (navigator != null && navigator.isOpened()) {
+            navigator.close();
+            Mode editor = WindowManager.getDefault().findMode("editor");
+            TopComponent shown = editor == null ? null : editor.getSelectedTopComponent();
+            if (shown != null) {
+                shown.requestActive();
+            }
+        }
     }
 
     /**

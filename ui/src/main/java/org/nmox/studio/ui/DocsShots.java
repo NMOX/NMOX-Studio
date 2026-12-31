@@ -297,9 +297,7 @@ public class DocsShots implements Runnable {
                     clearFakeRuns();
                     scene.arrange().run();
                     window.besideTheDock();
-                }, () -> {
-                    window.without("navigatorTC"); // the platform opens it again when the project is open
-                    return scene.ready().getAsBoolean(); }, scene.maxWaitMs(), true, scene.moment()), this::next);
+                }, scene.ready(), scene.maxWaitMs(), true, scene.moment()), this::next);
                 return;
             }
             javax.swing.Timer settle = new javax.swing.Timer(SETTLE_MS, e -> {
@@ -788,6 +786,7 @@ public class DocsShots implements Runnable {
             long deadline = System.currentTimeMillis() + stage.maxWaitMs();
             javax.swing.Timer poll = new javax.swing.Timer(250, null);
             poll.addActionListener(e -> {
+                window.asArranged();
                 if (!stage.ready().getAsBoolean() && System.currentTimeMillis() <= deadline) {
                     return;
                 }
