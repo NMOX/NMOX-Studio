@@ -71,29 +71,31 @@ class TestJvmSecretsLedgerTest {
     private static final String CLOUD_PROVIDER = "infra/" + JAVA + "infra/api/CloudProvider.java";
 
     /** Every main source file that names {@code getenv}, classified. */
-    private static final Map<String, Site> SITES = Map.of(
-            "rack/" + JAVA + "rack/service/KvasirKeys.java", Site.credentials(KVASIR_PROVIDER,
-                    "the key store's fallback: each hosted provider's envVars(), declared in KvasirProvider"),
-            CLOUD_PROVIDER, Site.credentials(CLOUD_PROVIDER,
-                    "token(): the stored token, else the provider's variable, declared on the enum constant"),
-            "core/" + JAVA + "core/process/ToolLocator.java", Site.other(
-                    "PATH, by its literal name: where a tool is looked for"),
-            "core/" + JAVA + "core/process/BatchCommand.java", Site.other(
-                    "NoDefaultCurrentDirectoryInExePath: Windows' switch for where cmd.exe looks for a program, handed on as the person set it"),
-            "editor/" + JAVA + "editor/debug/BrowserLocator.java", Site.other(
+    private static final Map<String, Site> SITES = Map.ofEntries(
+            Map.entry("rack/" + JAVA + "rack/service/KvasirKeys.java", Site.credentials(KVASIR_PROVIDER,
+                    "the key store's fallback: each hosted provider's envVars(), declared in KvasirProvider")),
+            Map.entry(CLOUD_PROVIDER, Site.credentials(CLOUD_PROVIDER,
+                    "token(): the stored token, else the provider's variable, declared on the enum constant")),
+            Map.entry("core/" + JAVA + "core/process/ToolLocator.java", Site.other(
+                    "PATH, by its literal name: where a tool is looked for")),
+            Map.entry("core/" + JAVA + "core/process/BatchCommand.java", Site.other(
+                    "NoDefaultCurrentDirectoryInExePath: Windows' switch for where cmd.exe looks for a program, handed on as the person set it")),
+            Map.entry("editor/" + JAVA + "editor/debug/BrowserLocator.java", Site.other(
                     "the whole map, read for PROGRAMFILES, PROGRAMFILES(X86) and LOCALAPPDATA: "
-                    + "where a browser is installed on Windows"),
-            "editor/" + JAVA + "editor/vscode/ImportVsCodeSettingsAction.java", Site.other(
-                    "APPDATA and XDG_CONFIG_HOME (VsCodeUserSettings): where VS Code keeps its settings"),
-            "core/" + JAVA + "core/trust/GitProgram.java", Site.other(
-                    "DEVELOPER_DIR, by its literal name: where Apple's git looks for the developer tools"),
-            "tools/" + JAVA + "tools/vscode/VsCodeLaunchSearchProvider.java", Site.other(
+                    + "where a browser is installed on Windows")),
+            Map.entry("editor/" + JAVA + "editor/vscode/ImportVsCodeSettingsAction.java", Site.other(
+                    "APPDATA and XDG_CONFIG_HOME (VsCodeUserSettings): where VS Code keeps its settings")),
+            Map.entry("core/" + JAVA + "core/trust/GitProgram.java", Site.other(
+                    "DEVELOPER_DIR, by its literal name: where Apple's git looks for the developer tools")),
+            Map.entry("tools/" + JAVA + "tools/vscode/VsCodeLaunchSearchProvider.java", Site.other(
                     "${env:NAME} in the user's own launch.json: the names are the file's, none is built in, "
-                    + "and the value goes to the process the user asked to start"),
-            "tools/" + JAVA + "tools/vscode/VsCodeTasks.java", Site.other(
-                    "${env:NAME} in the user's own tasks.json: as for launch.json"),
-            "ui/" + JAVA + "ui/report/ReportProblemAction.java", Site.other(
-                    "XDG_SESSION_TYPE and XDG_CURRENT_DESKTOP, by their literal names: which Linux desktop a report is about")
+                    + "and the value goes to the process the user asked to start")),
+            Map.entry("tools/" + JAVA + "tools/vscode/VsCodeTasks.java", Site.other(
+                    "${env:NAME} in the user's own tasks.json: as for launch.json")),
+            Map.entry("ui/" + JAVA + "ui/report/ReportProblemAction.java", Site.other(
+                    "XDG_SESSION_TYPE and XDG_CURRENT_DESKTOP, by their literal names: which Linux desktop a report is about")),
+            Map.entry("rack/" + JAVA + "rack/service/HookReader.java", Site.other(
+                    "none of its own: it stands in front of JGit's reader of the computer and hands each name on, GIT_SSH among them"))
     );
 
     /** A string literal that is all capitals with at least one underscore: the shape of a variable's name. */
