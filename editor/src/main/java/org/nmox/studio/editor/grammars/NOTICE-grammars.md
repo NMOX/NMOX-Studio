@@ -1,16 +1,19 @@
 # TextMate grammar attribution
 
 The `.tmLanguage.json` files in this package are sourced from the
-Visual Studio Code repository, tag **1.95.0**
-(https://github.com/microsoft/vscode/tree/1.95.0/extensions), which
-redistributes them under MIT-compatible licenses. Upstream origins:
+Visual Studio Code repository, tag **1.151.1**
+(https://github.com/microsoft/vscode/tree/1.151.1/extensions), which
+redistributes them under MIT-compatible licenses. They were taken over from
+tag 1.95.0 on 2026-12-31: twenty had changed, and the others are the same
+files at both tags. Upstream origins, as the `cgmanifest.json` beside each
+file names them at that tag:
 
 | Grammar | VS Code extension | Upstream |
 |---|---|---|
-| java.tmLanguage.json | extensions/java | atom/language-java (MIT) |
+| java.tmLanguage.json | extensions/java | redhat-developer/vscode-java (MIT) |
 | c.tmLanguage.json / cpp.tmLanguage.json | extensions/cpp | jeff-hykin/better-cpp-syntax (MIT) |
 | python.tmLanguage.json | extensions/python | MagicStack/MagicPython (MIT) |
-| ruby.tmLanguage.json | extensions/ruby | textmate/ruby.tmbundle (TextMate bundle license) |
+| ruby.tmLanguage.json | extensions/ruby | Shopify/ruby-lsp (MIT) |
 | rust.tmLanguage.json | extensions/rust | dustypomerleau/rust-syntax (MIT) |
 | php.tmLanguage.json | extensions/php | KapitanOczywisty/language-php (MIT) |
 | shell.tmLanguage.json | extensions/shellscript | atom/language-shellscript (MIT) |
@@ -20,19 +23,19 @@ redistributes them under MIT-compatible licenses. Upstream origins:
 | less.tmLanguage.json | extensions/less | radium-v/Better-Less (MIT) |
 | scss.tmLanguage.json | extensions/scss | atom/language-sass (MIT) |
 
-| elixir.tmLanguage.json | — | elixir-lsp/vscode-elixir-ls (MIT) |
-| erlang.tmLanguage.json | — | erlang-ls/grammar (Apache-2.0), converted plist→JSON |
+| elixir.tmLanguage.json | — | elixir-lsp/vscode-elixir-ls at commit 088de57dff9ef24a0273e183a904acdc92274db0 (MIT) |
+| erlang.tmLanguage.json | — | erlang-ls/grammar at commit fe898becd3004bcb4947ab50d6b6b830fbfb9228 (by its date; see below) (Apache-2.0), converted plist→JSON |
 | clojure.tmLanguage.json | extensions/clojure | atom/language-clojure (MIT) |
-| commonlisp.tmLanguage.json | — | qingpeng9802/vscode-common-lisp (MIT) |
-| lua.tmLanguage.json | extensions/lua | sumneko/lua.tmbundle (MIT) |
-| swift.tmLanguage.json | extensions/swift | textmate/swift.tmbundle (MIT) |
-| kotlin.tmLanguage.json | — | fwcd/vscode-kotlin (MIT) |
+| commonlisp.tmLanguage.json | — | qingpeng9802/vscode-common-lisp at commit 79d04dc9ca80d98e65c4f28b3d67a24a7829b18f (MIT) |
+| lua.tmLanguage.json | extensions/lua | sumneko/lua.tmbundle (TextMate bundle license) |
+| swift.tmLanguage.json | extensions/swift | jtbandes/swift-tmlanguage (MIT) |
+| kotlin.tmLanguage.json | — | fwcd/vscode-kotlin at commit 626e20d5c51a4379c4c0ee293aa89e58b5232aec (MIT) |
 
-| csharp/fsharp/groovy/perl/r/julia .tmLanguage.json | extensions/* | VS Code 1.95.0 bundled (MIT-compatible) |
-| dart.tmLanguage.json | — | Dart-Code/Dart-Code (MIT) |
-| scala.tmLanguage.json | — | scala/vscode-scala-syntax (MIT) |
-| haskell.tmLanguage.json | — | JustusAdam/language-haskell (BSD-3), converted YAML→JSON |
-| zig.tmLanguage.json | — | ziglang/vscode-zig (MIT) |
+| csharp/fsharp/groovy/perl/r/julia .tmLanguage.json | extensions/* | VS Code 1.151.1 bundled (MIT-compatible; `r` is from REditorSupport/vscode-R-syntax) |
+| dart.tmLanguage.json | extensions/dart | dart-lang/dart-syntax-highlight (BSD-3); until 3.24.19 it was Dart-Code/Dart-Code's copy of the same grammar |
+| scala.tmLanguage.json | — | scala/vscode-scala-syntax at commit 672fa16c64e12b2cc8b98da011411463968de727 (MIT) |
+| haskell.tmLanguage.json | — | JustusAdam/language-haskell at commit bb1b12741e4931428586a47a46869cbfc61a3fe9 (by its date; see below) (BSD-3), converted YAML→JSON |
+| zig.tmLanguage.json | — | ziglang/vscode-zig at commit 9c7bb7631f3af99331475b633aaf5b70345c6713 (MIT) |
 | gleam.tmLanguage.json | sha256 837c3a234a4a8fd11e1b6942f0c15c323fefbbbaa7ed0ebdf4c8cc0c7a7d9388 | gleam-lang/vscode-gleam (Apache-2.0) |
 | nim.tmLanguage.json | sha256 c13fd45c842aa738fdc003c9c6f09b3d64667e76e4ce3a17d5d9a0f24726e428 | nim-lang/vscode-nim syntaxes/nim.json (MIT) |
 | d.tmLanguage.json | sha256 66824108f51fadc7104619379116254d1c352cb306b654514af23a7b4b83df2a | Pure-D/code-d syntaxes/d.json (MIT) |
@@ -65,9 +68,16 @@ redistributes them under MIT-compatible licenses. Upstream origins:
 Raku and Forth are deliberately absent: no cleanly-licensed TextMate
 grammar exists for either (Raku's is NOASSERTION-licensed, Forth's
 candidates are unlicensed) — the honest skip, like Odin's manifest.
-| ocaml.tmLanguage.json | — | ocamllabs/vscode-ocaml-platform (ISC) |
+| ocaml.tmLanguage.json | — | ocamllabs/vscode-ocaml-platform at commit d4c231bb6f81710c9bbd76aa40e05b4417d5a1c8 (ISC) |
 | wit.tmLanguage.json | 426c1ef39db02d4f1aa7d9fd953612382241f1c29c95d71eccf506727571c3f6 | bytecodealliance/vscode-wit (Apache-2.0) — the WebAssembly Component Model IDL, the futures-2031 polyglot-substrate bet |
-| crystal.tmLanguage.json | — | crystal-lang-tools/vscode-crystal-lang (MIT) |
+| crystal.tmLanguage.json | — | crystal-lang-tools/vscode-crystal-lang at commit c920b0931ec5f05b78447dbff31b172c64f1d734 (MIT) |
+
+**The dates of seventeen files** were found on 2026-12-31. They had come in
+on 2026-06-11 and 12 with no version. For thirteen the commit is certain: the
+file as it first came in is, to the byte, the file of that commit. Four had
+been converted from YAML or plist (`svelte`, `haskell`, `erlang`, `nginx`),
+so no such comparison is possible, and the commit is the last one that
+touched the source file before that day.
 
 To refresh: bump the tag in this table and re-download; the holder
 classes in this package register each grammar with the platform's
@@ -76,25 +86,26 @@ textmate-lexer module.
 The rows for `css`, `html`, `less` and `scss` were added on 2026-12-29.
 The files had come in with v1.4.0 and stood here unnamed. Each names its upstream commit in its own
 `version` field, and the four commits are the ones the `cgmanifest.json` of
-that extension records at VS Code's tag 1.95.0.
+that extension records at VS Code's tag 1.95.0. `css` is newer since then; the
+other three are the same at 1.151.1.
 
 ## Config-layer tranche (added 2026-06-12)
 
 | Grammar | Source | License |
 |---|---|---|
-| ini.tmLanguage.json | microsoft/vscode 1.95.0 extensions/ini | MIT |
-| ignore.tmLanguage.json | microsoft/vscode 1.95.0 extensions/git-base | MIT |
-| pug.tmLanguage.json | microsoft/vscode 1.95.0 extensions/pug | MIT |
-| handlebars.tmLanguage.json | microsoft/vscode 1.95.0 extensions/handlebars | MIT |
-| makefile.tmLanguage.json | microsoft/vscode 1.95.0 extensions/make | MIT |
-| graphql.tmLanguage.json | graphql/graphiql vscode-graphql-syntax | MIT |
-| vue.tmLanguage.json | vuejs/language-tools | MIT |
-| svelte.tmLanguage.json | sveltejs/language-tools, converted YAML→JSON | MIT |
-| astro.tmLanguage.json | withastro/language-tools | MIT |
-| liquid.tmLanguage.json | Shopify/liquid-tm-grammar | MIT |
-| nginx.tmLanguage.json | ahmadalli/vscode-nginx-conf, converted plist→JSON | MIT |
-| proto.tmLanguage.json | zxh0/vscode-proto3 (proto3.tmLanguage.json) | MIT |
-| prisma.tmLanguage.json | prisma/language-tools | Apache-2.0 |
+| ini.tmLanguage.json | microsoft/vscode 1.151.1 extensions/ini | MIT |
+| ignore.tmLanguage.json | microsoft/vscode 1.151.1 extensions/git-base | MIT |
+| pug.tmLanguage.json | microsoft/vscode 1.151.1 extensions/pug | MIT |
+| handlebars.tmLanguage.json | microsoft/vscode 1.151.1 extensions/handlebars | MIT |
+| makefile.tmLanguage.json | microsoft/vscode 1.151.1 extensions/make | MIT |
+| graphql.tmLanguage.json | graphql/graphiql at commit 7979bf5418ed702cc086a4857a583e625d09bf7e vscode-graphql-syntax | MIT |
+| vue.tmLanguage.json | vuejs/language-tools at commit cd7a6e53d58111640f116d1e19f1c1cf06c7157d | MIT |
+| svelte.tmLanguage.json | sveltejs/language-tools at commit 32bd44e5af1eea464198cc6e841281b045e0f04d (by its date; see below), converted YAML→JSON | MIT |
+| astro.tmLanguage.json | withastro/language-tools at commit 8e55c37cbcf134dedf0068781245da5a9d46d081 | MIT |
+| liquid.tmLanguage.json | Shopify/liquid-tm-grammar at commit 099adcf0d4beacd078a22432eaeab08d6f1e6da5 | MIT |
+| nginx.tmLanguage.json | ahmadalli/vscode-nginx-conf at commit 49159c02fd09dce264ded7802c9499a0f09646f5 (by its date; see below), converted plist→JSON | MIT |
+| proto.tmLanguage.json | zxh0/vscode-proto3 at commit 274be763ecae7055505354b44f4892a2669e1da8 (proto3.tmLanguage.json) | MIT |
+| prisma.tmLanguage.json | prisma/language-tools at commit eca96bfdfa03bde79465e831e502481d386934be | Apache-2.0 |
 
 ## Apache config (added 2026-07-04)
 
@@ -124,7 +135,7 @@ scoped `source.solidity`. Its upstream `fileTypes` metadata claims
 
 | Grammar | Source | License |
 |---|---|---|
-| coffeescript.tmLanguage.json | microsoft/vscode tag **1.95.0** extensions/coffeescript (upstream atom/language-coffee-script commit 0f6db9143663e18b1ad00667820f46747dba495e, per the grammar's own `version` field) | MIT |
+| coffeescript.tmLanguage.json | microsoft/vscode tag **1.151.1** extensions/coffeescript (upstream atom/language-coffee-script commit 0f6db9143663e18b1ad00667820f46747dba495e, per the grammar's own `version` field) | MIT |
 
 Scoped `source.coffee`; no upstream `fileTypes` metadata (the VS Code
 extension claims `.coffee`/`.cson`/`.iced` in package.json) — our own
@@ -148,18 +159,22 @@ JS/TS lexer, platform YAML module). See `EmbeddedScopeGrammars`.
 
 | Grammar | Source | License |
 |---|---|---|
-| yaml.tmLanguage.json | microsoft/vscode 1.95.0 extensions/yaml (textmate/yaml.tmbundle) | MIT-compatible |
-| javascript.tmLanguage.json | microsoft/vscode 1.95.0 extensions/javascript (microsoft/TypeScript-TmLanguage) | MIT |
-| typescript.tmLanguage.json | microsoft/vscode 1.95.0 extensions/typescript-basics (microsoft/TypeScript-TmLanguage) | MIT |
-| typescriptreact.tmLanguage.json | microsoft/vscode 1.95.0 extensions/typescript-basics (microsoft/TypeScript-TmLanguage) | MIT |
-| html-derivative.tmLanguage.json | microsoft/vscode 1.95.0 extensions/html (textmate/html.tmbundle) | MIT-compatible |
-| xml.tmLanguage.json | sha256 98216b32694f2c0c5d2370aff37dcf8223daa61144fa18209678a8b214580c92 | microsoft/vscode 1.95.0 extensions/xml (atom/language-xml), embed-only scope text.xml; patched v1.200.1: comments rule had end/name nested inside captures (upstream sha256 bb51c7b202f20254772c88f86889e0dbcdc734e045b950fe25c0a23b591203d7) — TM4E CCE killed every including grammar | MIT |
+| yaml.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter) | MIT |
+| yaml-1.0.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
+| yaml-1.1.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
+| yaml-1.2.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
+| yaml-1.3.tmLanguage.json | microsoft/vscode 1.151.1 extensions/yaml (RedCMD/YAML-Syntax-Highlighter); `yaml.tmLanguage.json` is made of these four | MIT |
+| javascript.tmLanguage.json | microsoft/vscode 1.151.1 extensions/javascript (microsoft/TypeScript-TmLanguage) | MIT |
+| typescript.tmLanguage.json | microsoft/vscode 1.151.1 extensions/typescript-basics (microsoft/TypeScript-TmLanguage) | MIT |
+| typescriptreact.tmLanguage.json | microsoft/vscode 1.151.1 extensions/typescript-basics (microsoft/TypeScript-TmLanguage) | MIT |
+| html-derivative.tmLanguage.json | microsoft/vscode 1.151.1 extensions/html (textmate/html.tmbundle) | MIT-compatible |
+| xml.tmLanguage.json | sha256 98216b32694f2c0c5d2370aff37dcf8223daa61144fa18209678a8b214580c92 | microsoft/vscode 1.151.1 extensions/xml (atom/language-xml), embed-only scope text.xml; patched v1.200.1: comments rule had end/name nested inside captures (upstream sha256 bb51c7b202f20254772c88f86889e0dbcdc734e045b950fe25c0a23b591203d7) — TM4E CCE killed every including grammar | MIT |
 | ng-template.tmLanguage.json | sha256 123875ebd14c7057aa9e5228e6ce9d173c4abc449a884e0e1d8993a881ded901 | angular/vscode-ng-language-service main syntaxes/template.json, INJECTION into text.html (v1.217.0) | MIT |
 | ng-expression.tmLanguage.json | sha256 ea3d34fe734715305fc5a04e4f2bc0f6188871f13b84aff0f9f8fc149f7d8c3e | angular/vscode-ng-language-service main syntaxes/expression.json, injection | MIT |
 | ng-template-blocks.tmLanguage.json | sha256 69d05ab37f883d7c265a0149044f3ea949cbfe336a7c48a74cf720f7ad90ce1e | angular/vscode-ng-language-service main syntaxes/template-blocks.json, injection (@if/@for/@switch/@defer) | MIT |
 | ng-let-declaration.tmLanguage.json | sha256 97d6d32d9d2b2f41d514c4f0069c7fe43f024586b66001212aff789fe1588187 | angular/vscode-ng-language-service main syntaxes/let-declaration.json, injection (@let) | MIT |
 | ng-template-tag.tmLanguage.json | sha256 b862cfed046f9ad88aa0b39ad1d6204dac22c5f1919f6fe070433b054c9d8d57 | angular/vscode-ng-language-service main syntaxes/template-tag.json, injection (ng-template attrs) | MIT |
-| javascriptreact.tmLanguage.json | sha256 ea4a18b3bdc9d6c85e39183104de3fa5a532480eca8013532d567017c396f751 | microsoft/vscode 1.95.0 extensions/javascript (microsoft/TypeScript-TmLanguage), embed-only scope source.js.jsx | MIT |
+| javascriptreact.tmLanguage.json | sha256 ea4a18b3bdc9d6c85e39183104de3fa5a532480eca8013532d567017c396f751 | microsoft/vscode 1.151.1 extensions/javascript (microsoft/TypeScript-TmLanguage), embed-only scope source.js.jsx | MIT |
 | sass.tmLanguage.json | sha256 b2c2e4674f7fe777e072b016bcdb10c67ec8f1bf725f97ec1fe86990c64d654d | TheRealSyler/vscode-sass-indented master syntaxes/sass.tmLanguage.json — the canonical INDENTED-dialect grammar (v2.20.0; .sass shared the SCSS grammar approximately before this) | MIT |
 
 YAML, TOML, Markdown, Dockerfile, SQL and diff are intentionally NOT

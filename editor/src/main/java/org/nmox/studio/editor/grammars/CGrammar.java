@@ -4,7 +4,7 @@ import org.netbeans.modules.textmate.lexer.api.GrammarRegistration;
 import org.openide.filesystems.MIMEResolver;
 
 /**
- * Registers the C TextMate grammar (pinned from VS Code 1.95.0,
+ * Registers the C TextMate grammar (pinned from VS Code 1.151.1,
  * see NOTICE-grammars.md) and its file extensions. The platform's
  * textmate-lexer module does the tokenizing and theme mapping.
  */

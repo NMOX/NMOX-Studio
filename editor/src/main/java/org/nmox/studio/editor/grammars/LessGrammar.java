@@ -4,7 +4,7 @@ import org.netbeans.modules.textmate.lexer.api.GrammarRegistration;
 import org.openide.filesystems.MIMEResolver;
 
 /**
- * Registers the Less TextMate grammar (pinned from VS Code 1.95.0,
+ * Registers the Less TextMate grammar (pinned from VS Code 1.151.1,
  * see NOTICE-grammars.md) and its file extension.
  */
 @GrammarRegistration(grammar = "less.tmLanguage.json", mimeType = "text/x-less")
