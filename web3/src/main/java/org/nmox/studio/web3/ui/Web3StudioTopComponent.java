@@ -243,19 +243,8 @@ public final class Web3StudioTopComponent extends TopComponent {
     /** The address book, newest first — mirrors .nmoxweb3.json. */
     final List<DeploymentRecord> deployments = new ArrayList<>();
 
-    /**
-     * EDT-confined (3.4): deployments that have happened on a chain but are
-     * not yet in {@code .nmoxweb3.json}, because the save was refused — the
-     * file is read-only, or a teammate's version landed first. A deployment
-     * is a fact about the world (a contract that exists, gas that was
-     * spent), so a refused save must not lose its address: these are shown,
-     * re-applied over every reload of the directory they belong to, and
-     * dropped only once a write that carried them has landed.
-     */
-    private final List<DeploymentRecord> pendingDeployments = new ArrayList<>();
-
-    /** The directory {@link #pendingDeployments} belong to. */
-    private File pendingDir;
+    /** Deployed, and not in the file yet. */
+    private final PendingDeployments pending = new PendingDeployments(SAVES);
 
     /**
      * The directory the loaded workspace came from — where its saves go
@@ -636,8 +625,7 @@ public final class Web3StudioTopComponent extends TopComponent {
             if (!deployments.remove(record)) {
                 return; // the book was read again under the question, and this one is not in it
             }
-            pendingDeployments.remove(record);
-            SAVES.save(() -> UnsavedDeployments.settled(asked, List.of(record)));
+            pending.forget(asked, record);
             saveWorkspace();
             deploymentsModel.fireTableDataChanged();
             rebuildDeploymentsBranch();
@@ -1133,7 +1121,7 @@ public final class Web3StudioTopComponent extends TopComponent {
                 if (seq != reloadSeq) {
                     return; // a newer reload superseded this read
                 }
-                takeUp(dir, unsaved);
+                pending.takeUp(dir, unsaved);
                 applyReloadedWorkspace(dir, outcome, seen, trusted);
             });
         });
@@ -1188,8 +1176,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         deployments.addAll(workspace.deployments());
         // deployments a refused save could not write come back over the
         // file's own (3.4), newest first, unless the file already has them
-        List<DeploymentRecord> unwritten = dir.equals(pendingDir)
-                ? unwrittenOver(workspace.deployments()) : List.of();
+        List<DeploymentRecord> unwritten = pending.missingFrom(dir, workspace.deployments());
         deployments.addAll(0, unwritten);
         imports.applyImported(workspace.imported());
         // A file we never read is never ours. Stamping it here unconditionally
@@ -1243,20 +1230,14 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     /**
      * EDT: a contract now exists on a chain — put it in the address book and
-     * save. The record is held in {@link #pendingDeployments} until a write
+     * save. The record is held in {@link #pending} until a write
      * carries it (3.4): a refused save (a read-only file, a teammate's
      * version first) must not lose a live contract's address, and while the
      * file cannot be written the address is said, not only listed.
      */
     void recordDeployment(DeploymentRecord record) {
         deployments.add(0, record);
-        if (!java.util.Objects.equals(pendingDir, boundDir())) {
-            pendingDeployments.clear();
-        }
-        pendingDir = boundDir();
-        pendingDeployments.add(0, record);
-        File dir = pendingDir;
-        SAVES.save(() -> UnsavedDeployments.keep(dir, record));
+        pending.add(boundDir(), record);
         saveWorkspace();
         rebuildDeploymentsBranch();
         deploymentsModel.refresh();
@@ -1304,38 +1285,6 @@ public final class Web3StudioTopComponent extends TopComponent {
         });
     }
 
-    /**
-     * EDT, before the workspace of {@code dir} is applied: the deployments an
-     * earlier window could not write, or this one for a project it had left,
-     * are pending again.
-     */
-    private void takeUp(File dir, List<DeploymentRecord> kept) {
-        if (kept.isEmpty()) {
-            return;
-        }
-        if (!dir.equals(pendingDir)) {
-            pendingDeployments.clear();
-            pendingDir = dir;
-        }
-        kept.stream().filter(r -> !pendingDeployments.contains(r)).forEach(pendingDeployments::add);
-    }
-
-    /** The {@link #pendingDeployments} the file {@code onDisk} does not already hold. */
-    private List<DeploymentRecord> unwrittenOver(List<DeploymentRecord> onDisk) {
-        List<DeploymentRecord> missing = new ArrayList<>();
-        for (DeploymentRecord pending : pendingDeployments) {
-            boolean there = false;
-            for (DeploymentRecord record : onDisk) {
-                there |= record.address().equalsIgnoreCase(pending.address())
-                        && record.networkName().equals(pending.networkName());
-            }
-            if (!there) {
-                missing.add(pending);
-            }
-        }
-        return missing;
-    }
-
     /** Says the one thing a refused save must not lose: where the contract lives. */
     private void sayDeploymentUnsaved(DeploymentRecord record) {
         String said = Bundle.Web3StudioTopComponent_deploymentUnsaved(record.contractName(),
@@ -1366,11 +1315,11 @@ public final class Web3StudioTopComponent extends TopComponent {
         File file = new File(boundDir(), Web3WorkspaceIO.FILENAME);
         String json = Web3WorkspaceIO.toJson(
                 new Web3WorkspaceIO.Workspace(networks, deployments, imports.importedContracts));
-        List<DeploymentRecord> carried = List.copyOf(pendingDeployments);
+        List<DeploymentRecord> carried = pending.all();
         SAVES.save(() -> {
             if (writeSnapshot(file, json) && !carried.isEmpty()) {
-                UnsavedDeployments.settled(file.getParentFile(), carried);
-                SwingUtilities.invokeLater(() -> pendingDeployments.removeAll(carried));
+                PendingDeployments.written(file.getParentFile(), carried);
+                SwingUtilities.invokeLater(() -> pending.landed(carried));
             }
         });
     }

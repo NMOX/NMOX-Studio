@@ -130,7 +130,7 @@ class Web3WriteRecheckTest {
             assertThat(Web3WorkspaceIO.load(dir).deployments()).as("save " + n + " lands").hasSize(n);
         }
         SwingUtilities.invokeAndWait(() -> { });
-        assertThat((List<?>) field(w, "pendingDeployments"))
+        assertThat(((PendingDeployments) field(w, "pending")).all())
                 .as("a deployment a write carried is no longer held").isEmpty();
     }
 
@@ -152,7 +152,7 @@ class Web3WriteRecheckTest {
             if (done.call()) {
                 return;
             }
-            Thread.sleep(20);
+            StudioFixture.laneIdle();
         }
     }
 

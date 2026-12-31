@@ -136,6 +136,11 @@ final class PendingConnections {
         DbStudioTopComponent.SAVES.save(() -> UnsavedConnections.removed(dir, spec.id()));
     }
 
+    /** EDT: what the next write of {@code dir} carries. */
+    List<HeldConnection> heldFor(File dir) {
+        return heldConnections.stream().filter(h -> h.dir().equals(dir)).toList();
+    }
+
     /** Save lane, in the task of the write that carried {@code held}. */
     static void landed(File dir, List<HeldConnection> held) {
         UnsavedConnections.landed(dir, held.stream().map(HeldConnection::spec).toList());

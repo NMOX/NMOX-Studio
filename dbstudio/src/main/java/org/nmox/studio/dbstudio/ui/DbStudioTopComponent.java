@@ -1449,12 +1449,7 @@ public final class DbStudioTopComponent extends TopComponent {
         // before the shared write drops them
         runHistory.savePersonal();
         File dir = boundDir();
-        List<HeldConnection> carried = new ArrayList<>();
-        for (HeldConnection held : pending.heldConnections) {
-            if (held.dir().equals(dir)) {
-                carried.add(held);
-            }
-        }
+        List<HeldConnection> carried = pending.heldFor(dir);
         List<HeldConnection> removed = new ArrayList<>();
         for (HeldConnection removal : pending.removalsPending) {
             if (removal.dir().equals(dir)) {

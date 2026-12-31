@@ -173,16 +173,11 @@ class BoundedReadLedgerTest {
                 + "check failed"),
             Map.entry("KitFiles.java",
                 "CHOSEN: compares the file a kit wizard is about to write against what is "
-                + "there, so the never-clobber law can answer — inside the wizard's press"),
+                + "there, so the never-clobber law can answer, and reads the entry page a kit is "
+                + "about to rewrite — inside the wizard's press"),
             Map.entry("ClassicKit.java",
-                "CHOSEN: the kit reads the entry page and package.json it is about to "
-                + "rewrite, at the wizard's press"),
-            Map.entry("PwaKit.java",
-                "CHOSEN: the kit reads the entry page it is about to wire, at the press"),
-            Map.entry("A11yKit.java",
-                "CHOSEN: the kit reads the entry page it is about to wire, at the press"),
-            Map.entry("I18nKit.java",
-                "CHOSEN: the kit reads the entry page it is about to wire, at the press"),
+                "CHOSEN: the kit reads the package.json it is about to rewrite, at the "
+                + "wizard's press"),
 
             // --- the platform's spelling of the same gesture: the file the
             // click is on its way to OPEN, read once to turn an offset into
