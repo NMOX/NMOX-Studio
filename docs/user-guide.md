@@ -2843,8 +2843,9 @@ keeps a chord in that profile too.
 
 - **A folder you have not trusted starts nothing.** Open a repository
   somebody else wrote and none of its code runs: no language server that
-  executes the project, no git hook, no task. (A merge or a push that you
-  start there yourself is [the one gap](../SECURITY.md).) That covers the folder's
+  executes the project, no git hook, no task. ([The one gap](../SECURITY.md)
+  is a checkout or a merge that you start there yourself: it runs the filter
+  programs that the repository's own git settings name.) That covers the folder's
   own saved rack too. A `.nmoxrack.json` that came with the clone mounts
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in

@@ -154,6 +154,8 @@ class ShippedLibraryVersionGateTest {
         assertThat(shipped).as("third-party jars in the assembled product")
                 .hasSizeGreaterThan(20)
                 .containsKeys("flatlaf", "org.eclipse.jgit");
+        String other = "<dependency><artifactId>org.eclipse.jgit</artifactId><version>7.5.0.x-r</version></dependency>";
+        assertThat(problems("rack/pom.xml", other, Map.of(), shipped)).as("another JGit than the one that ships").hasSize(1);
     }
 
     @Test
