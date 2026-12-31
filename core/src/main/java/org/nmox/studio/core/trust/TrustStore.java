@@ -14,7 +14,8 @@ import java.util.prefs.Preferences;
 
 /**
  * The folders the person said yes to, as they are kept. What a yes is worth
- * is {@link TrustRule}'s, which is the one class that reads or writes this.
+ * is {@link TrustRule}'s, which is the one class that changes this.
+ * {@link FoldersAbove} keeps its own answers beside it, under the same node.
  *
  * <p>Deliberately stored in GLOBAL {@code java.util.prefs}, not
  * {@code NbPreferences.forModule}: trust must survive userdir wipes/resets (a
@@ -61,8 +62,9 @@ final class TrustStore {
      * #clearForTest} call now flips the class into test mode for the
      * rest of the JVM: the in-memory set is cleared and every
      * subsequent write lands in this scratch child instead, leaving
-     * the real grants untouched. Production never calls clearForTest,
-     * so nothing changes for users. (Since 3.17.0 a test JVM has a
+     * the real grants untouched. In the product only the run that
+     * paints the documents' pictures calls it, for a store of its own, so
+     * nothing changes for users. (Since 3.17.0 a test JVM has a
      * preference store of its own as well: {@code TestPreferencesGateTest}.)
      */
     private static final Preferences testScratchNode = prefs.node("trusted-test");
@@ -110,17 +112,27 @@ final class TrustStore {
     }
 
     /**
-     * Takes the yes for each of {@code folders} out of the store.
+     * Takes the yes for each of {@code folders} out of the store, by what is
+     * stored and not by how it is spelled there or under which key: what the
+     * rule counts and the person can see must be gone when this returns.
      *
      * @return whether that was written: false, and it may be back in the next session
      */
     static synchronized boolean drop(Collection<File> folders) {
-        for (File folder : folders) {
-            if (trustedPaths.remove(folder.getPath()) != null) {
-                store().remove(keyFor(folder.getPath()));
+        java.util.Set<File> gone = new java.util.HashSet<>(folders);
+        for (String name : List.copyOf(trustedPaths.keySet())) {
+            if (gone.contains(new File(name))) {
+                trustedPaths.remove(name);
+                store().remove(keyFor(name));
             }
         }
         try {
+            for (String key : store().keys()) {
+                String name = store().get(key, "");
+                if (!name.isBlank() && gone.contains(new File(name))) {
+                    store().remove(key);
+                }
+            }
             store().flush();
             return true;
         } catch (BackingStoreException ex) {

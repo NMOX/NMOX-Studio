@@ -193,7 +193,7 @@ public final class CommitHooks implements Runnable {
                 return keptSafe(repository);
             }
             until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-            start = settled(repository, WorkspaceTrust.startHere(repository, false, folder), folder, until);
+            start = settled(repository, WorkspaceTrust.startHereAssuming(repository, false, folder), folder, until);
         }
         // never trusted as a whole, not known in time, or anything else a yes to the folder does not change
         return start.starts() || once.test(repository, onceWords(repository, runs)) ? null : keptSafe(repository);
@@ -206,7 +206,7 @@ public final class CommitHooks implements Runnable {
         }
         TrustRule.Start now;
         do { // once at least: it may have come while the hooks were looked for
-            now = WorkspaceTrust.startHere(repository, false, assumed);
+            now = WorkspaceTrust.startHereAssuming(repository, false, assumed);
         } while (now.answer() == TrustRule.StartAnswer.NOT_YET && System.nanoTime() < until);
         return now;
     }

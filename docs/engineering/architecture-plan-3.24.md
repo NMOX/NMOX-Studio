@@ -1047,8 +1047,8 @@ things in one class: the store, the rule, the wording and the dialogs.
    `OwnFolders`, `FoldersAbove`, `GitWhere`, `GitProgram` and
    `KeptElsewhere`, so these go along, seen by nobody either. The words, the
    three dialogs, `folderFor`'s question and the notices stay in `rack` as
-   `WorkspaceTrust`, which keeps its public methods and hands them on: 45
-   classes call it. The ones that name its nested types (`Start`, `Above`,
+   `WorkspaceTrust`, which keeps its public methods and hands them on: 48
+   source files name it. The ones that name its nested types (`Start`, `Above`,
    `StartAnswer`, `Git`), which the rule returns, change with the types; the
    others do not. `CommitHooks` (3.24.14) stays in `rack`: it asks, with
    `WorkspaceTrust`'s question and in its words. No text moved, so no bundle
@@ -1058,9 +1058,9 @@ things in one class: the store, the rule, the wording and the dialogs.
    any more (`whenForgotten`). It does not ask for the open folder, as this
    note once said: only the question's words name it. The question itself
    goes through `TrustQuestion` in `core.spi`, which `rack` implements.
-   With no `rack` there is nobody to ask, and the answer is no. Three
-   callers of `TrustGate.find()` read a null: git's ceiling and the batch
-   files took the stricter half already; Contract Studio's `forge` buttons
+   With no `rack` there is nobody to ask, and the answer is no. Four
+   callers of `TrustGate.find()` read a null: git's ceiling, the batch
+   files and Contract Studio's stored address took it for a no already; its `forge` buttons
    took it for a yes and do not now.
 4. **Then `TrustGate` goes.** `web3` calls the rule itself. `core.process`
    cannot: the rule starts git through `core.process`, and two packages that

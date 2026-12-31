@@ -436,7 +436,8 @@ public final class TrustRule {
      * What is to happen whenever git's answers are forgotten, because the
      * IDE was aimed again or what is trusted has changed, and before anybody
      * hears of a new yes. Workspace Trust has one thing: a refusal it said
-     * once may be said again.
+     * once may be said again. One hook and no list: a second caller takes the
+     * first one's place, and {@code SpawnSiteTrustLedgerTest} names the one.
      */
     public static void whenForgotten(Runnable then) {
         forgotten = then;
@@ -444,18 +445,26 @@ public final class TrustRule {
 
     /** Forgets what git said about where repositories are: another project was opened, or a yes was stored. */
     public static void forgetGitAnswers() {
+        // first of all: whatever was worked out before this line is of an older version from here on
+        GRANTS_VERSION.incrementAndGet();
         GitWhere.forget();
-        forgotten.run(); // and what was refused before may be said again
         SEEN.clear();
         LOOKING.clear();
         OWED.clear();
         GRANT_REAL.clear();
-        GRANTS_VERSION.incrementAndGet();
         TRUSTED.clear();
+        try {
+            forgotten.run(); // and what was refused before may be said again
+        } catch (RuntimeException | LinkageError ex) {
+            // somebody else's code: what it throws must not keep an old yes
+            java.util.logging.Logger.getLogger(TrustRule.class.getName()).log(
+                    java.util.logging.Level.INFO, "what follows a change of trust failed", ex);
+        }
     }
 
+    /** {@link #startAssuming}, with nothing assumed: what every door asks. */
     public static Start start(File folder, boolean fresh) {
-        return start(folder, fresh, null);
+        return startAssuming(folder, fresh, null);
     }
 
     /**
@@ -468,8 +477,8 @@ public final class TrustRule {
         return start(folder, fresh, null, false);
     }
 
-    /** {@link #startHere(File, boolean)}, with {@code assumed} as in {@link #start(File, boolean, File)}. */
-    public static Start startHere(File folder, boolean fresh, File assumed) {
+    /** {@link #startHere}, with {@code assumed} as in {@link #startAssuming}. */
+    public static Start startHereAssuming(File folder, boolean fresh, File assumed) {
         return start(folder, fresh, assumed, false);
     }
 
@@ -533,9 +542,11 @@ public final class TrustRule {
      * @param fresh ask git again even where its answer is remembered: a person pressed
      * @param assumed a folder to count as trusted for this one decision,
      *        or null: the person has just said yes to it, through a door
-     *        that stores nothing (a test's)
+     *        that stores nothing (a test's, or the question about one
+     *        commit). A caller's own word for a yes, so it has a name of its
+     *        own, and {@code SpawnSiteTrustLedgerTest} lists who uses it
      */
-    public static Start start(File folder, boolean fresh, File assumed) {
+    public static Start startAssuming(File folder, boolean fresh, File assumed) {
         return start(folder, fresh, assumed, true);
     }
 
@@ -549,12 +560,19 @@ public final class TrustRule {
         }
         String key = folder.getAbsolutePath() + '\n' + (assumed == null ? "" : assumed.getAbsolutePath())
                 + (aboveToo ? "\nabove" : "");
+        long version = GRANTS_VERSION.get();
         Seen before = SEEN.get(key);
+        if (before != null && before.version() != version) {
+            before = null; // put there by a look that ended while a yes was taken back
+        }
         if (before != null && !fresh && now - before.at() < SEEN_FOR_NANOS) {
             return before.start();
         }
         // a press that was told "still checking" is owed the answer that arrives behind it
         Looking behind = fresh ? OWED.get(key) : LOOKING.get(key);
+        if (behind != null && behind.version() != version) {
+            behind = null;
+        }
         Looking looking;
         if (behind != null && !behind.task().isFinished()) {
             looking = behind; // still being worked out: waited for again, not asked again
@@ -562,14 +580,13 @@ public final class TrustRule {
             long pressed = fresh && behind != null ? behind.since() : now;
             Long since = fresh ? Long.valueOf(pressed) : null;
             java.util.concurrent.atomic.AtomicReference<Start> answer = new java.util.concurrent.atomic.AtomicReference<>();
-            long version = GRANTS_VERSION.get();
             looking = new Looking(GitWhere.later(() -> {
                 Start decided = decide(folder, since, assumed, aboveToo);
                 if (version == GRANTS_VERSION.get()) {
-                    SEEN.put(key, new Seen(decided, System.nanoTime()));
+                    SEEN.put(key, new Seen(decided, System.nanoTime(), version));
                 }
                 answer.set(decided);
-            }), answer, pressed);
+            }), answer, pressed, version);
             LOOKING.put(key, looking);
         }
         try {
@@ -594,7 +611,7 @@ public final class TrustRule {
 
     /** A decision being worked out off the event thread: where its answer lands, and when the press it is for was made. */
     private record Looking(org.openide.util.RequestProcessor.Task task,
-            java.util.concurrent.atomic.AtomicReference<Start> answer, long since) {
+            java.util.concurrent.atomic.AtomicReference<Start> answer, long since, long version) {
     }
 
     /** What is being worked out for a folder now: the next look waits for that, and does not start another. */
@@ -603,8 +620,8 @@ public final class TrustRule {
     /** The presses that were told NOT YET and have not been answered since. */
     private static final Map<String, Looking> OWED = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** What the event thread saw last for a folder, and when. */
-    private record Seen(Start start, long at) {
+    /** What the event thread saw last for a folder, when, and by which grants: another number, and it is worth nothing. */
+    private record Seen(Start start, long at, long version) {
     }
 
     private static final Map<String, Seen> SEEN = new java.util.concurrent.ConcurrentHashMap<>();

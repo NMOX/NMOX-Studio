@@ -675,8 +675,8 @@ public abstract class RackDevice extends JPanel {
         // each yes is followed by another look: the folder, the repository it is part of, what lies above
         for (int look = 0; look < 5; look++) {
             org.nmox.studio.core.trust.TrustRule.Start decided = here
-                    ? org.nmox.studio.rack.service.WorkspaceTrust.startHere(start, fresh, assumed)
-                    : org.nmox.studio.rack.service.WorkspaceTrust.start(start, fresh, assumed);
+                    ? org.nmox.studio.rack.service.WorkspaceTrust.startHereAssuming(start, fresh, assumed)
+                    : org.nmox.studio.rack.service.WorkspaceTrust.startAssuming(start, fresh, assumed);
             lastDecision = decided;
             switch (decided.answer()) {
                 case STARTS -> {

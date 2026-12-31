@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,8 +36,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class TrustTestsStartUntrustedTest {
 
-    private static final String TRUST = "WorkspaceTrust.trust(";
-    private static final String CLEAR = "WorkspaceTrust.clearForTest()";
+    /** The rule itself (core) or the rack's class that hands it on: the same yes. */
+    private static final Pattern TRUST = Pattern.compile("\\b(?:WorkspaceTrust|TrustRule)\\.trust\\(");
+    private static final Pattern CLEAR = Pattern.compile("\\b(?:WorkspaceTrust|TrustRule)\\.clearForTest\\(\\)");
+
+    /** Where {@code what} first stands in {@code code}, or -1. */
+    private static int at(Pattern what, String code) {
+        Matcher m = what.matcher(code);
+        return m.find() ? m.start() : -1;
+    }
 
     @Test
     @DisplayName("with no screen the question answers no, by the product's own code: no switch in rack/pom.xml makes it so")
@@ -132,14 +141,14 @@ class TrustTestsStartUntrustedTest {
     static List<String> offenders(String name, String source) {
         List<Member> members = members(code(source));
         boolean clearedBeforeEach = members.stream()
-                .anyMatch(m -> m.heading().contains("BeforeEach") && m.body().contains(CLEAR));
+                .anyMatch(m -> m.heading().contains("BeforeEach") && at(CLEAR, m.body()) >= 0);
         List<String> offenders = new ArrayList<>();
         for (Member m : members) {
-            int grant = m.body().indexOf(TRUST);
+            int grant = at(TRUST, m.body());
             if (grant < 0 || clearedBeforeEach) {
                 continue;
             }
-            int clear = m.body().indexOf(CLEAR);
+            int clear = at(CLEAR, m.body());
             if (clear < 0 || clear > grant) {
                 offenders.add(name + ":" + m.heading().strip().lines().reduce((a, b) -> b).orElse("?").strip());
             }
@@ -159,7 +168,7 @@ class TrustTestsStartUntrustedTest {
                     continue; // the blanket grant itself, which clears first too
                 }
                 String source = Files.readString(file, StandardCharsets.UTF_8).replace("\r\n", "\n");
-                if (code(source).contains(TRUST)) {
+                if (at(TRUST, code(source)) >= 0) {
                     granting.add(name);
                     offenders.addAll(offenders(name, source));
                 }
@@ -185,6 +194,8 @@ class TrustTestsStartUntrustedTest {
                 }
                 """;
         assertThat(offenders("A.java", granted)).containsExactly("A.java:void t()");
+        assertThat(offenders("A.java", granted.replace("WorkspaceTrust.trust(dir)", "TrustRule.trust(dir)")))
+                .as("by the rule's own name").containsExactly("A.java:void t()");
         assertThat(offenders("A.java", granted.replace("String s = \"WorkspaceTrust.clearForTest()\";",
                 "WorkspaceTrust.clearForTest();"))).isEmpty();
         assertThat(offenders("A.java", granted.replace("    @Test", "    @BeforeEach\n    void b() {\n"

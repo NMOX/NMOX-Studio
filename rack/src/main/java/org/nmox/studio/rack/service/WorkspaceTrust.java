@@ -132,9 +132,9 @@ public final class WorkspaceTrust {
         return TrustRule.start(folder, fresh);
     }
 
-    /** {@link TrustRule#start(File, boolean, File)}. */
-    public static Start start(File folder, boolean fresh, File assumed) {
-        return TrustRule.start(folder, fresh, assumed);
+    /** {@link TrustRule#startAssuming}. */
+    public static Start startAssuming(File folder, boolean fresh, File assumed) {
+        return TrustRule.startAssuming(folder, fresh, assumed);
     }
 
     /** {@link TrustRule#startHere(File, boolean)}. */
@@ -142,9 +142,9 @@ public final class WorkspaceTrust {
         return TrustRule.startHere(folder, fresh);
     }
 
-    /** {@link TrustRule#startHere(File, boolean, File)}. */
-    public static Start startHere(File folder, boolean fresh, File assumed) {
-        return TrustRule.startHere(folder, fresh, assumed);
+    /** {@link TrustRule#startHereAssuming}. */
+    public static Start startHereAssuming(File folder, boolean fresh, File assumed) {
+        return TrustRule.startHereAssuming(folder, fresh, assumed);
     }
 
     /** {@link TrustRule#setAside}. */
@@ -255,7 +255,7 @@ public final class WorkspaceTrust {
         // each yes is followed by another look: the folder, the repository it is part of, what lies
         // above it, and what was put there while the question was up
         for (int look = 0; look < 5; look++) {
-            start = aboveToo ? start(dir, true, assumed) : startHere(dir, true, assumed);
+            start = aboveToo ? startAssuming(dir, true, assumed) : startHereAssuming(dir, true, assumed);
             switch (start.answer()) {
                 case STARTS -> {
                     return null;

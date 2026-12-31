@@ -357,23 +357,56 @@ class SpawnSiteTrustLedgerTest {
     @Test
     @DisplayName("who stores a yes, and who takes one back, is named: the dialog, and what the person has just made themselves")
     void whoChangesWhatIsStored() throws IOException {
-        String rule = "org/nmox/studio/core/trust/TrustRule";
-        Set<String> writers = Set.of("trust", "allowAbove", "withdraw", "forgetAboveNoFolder", "clearForTest", "whenForgotten");
-        Map<String, String> found = new java.util.TreeMap<>();
+        Set<String> writers = Set.of("trust", "allowAbove", "withdraw", "forgetAboveNoFolder", "clearForTest", "whenForgotten",
+                "storeAsAnOlderVersionDid");
+        assertThat(callers(Set.of(RULE, HANDS_ON), writers)).as("a new writer: say here what makes it the person's own answer").isEqualTo(Map.of(
+                "org.nmox.studio.rack.service.WorkspaceTrust", "allowAbove clearForTest trust whenForgotten", // the questions' yes; it hands the rest on
+                "org.nmox.studio.rack.service.TrustWithdrawal", "forgetAboveNoFolder withdraw", // Options, where a yes is taken back
+                "org.nmox.studio.rack.projectstudio.NewProjectDialog", "trust", // the project the person has just had made
+                "org.nmox.studio.rack.projectstudio.Experiments", "trust", // the folder the IDE makes for its own experiments
+                "org.nmox.studio.rack.projectstudio.LearningSpace", "trust", // and the one for the learning spaces
+                "org.nmox.studio.editor.debug.DocsDebug", "clearForTest trust")); // the pictures for the documents: a store of its own, for that run
+    }
+
+    @Test
+    @DisplayName("the store is changed by the rule and by nobody else, so the refusals in the rule are the store's")
+    void onlyTheRuleReachesTheStore() throws IOException {
+        String core = "org/nmox/studio/core/trust/";
+        assertThat(callers(Set.of(core + "TrustStore", core + "FoldersAbove"),
+                Set.of("keep", "remember", "drop", "clearForTest", "allow", "keepOnlyFor"))).isEqualTo(Map.of(
+                "org.nmox.studio.core.trust.TrustRule", "allow clearForTest drop keep keepOnlyFor remember",
+                "org.nmox.studio.core.trust.TrustStore", "remember")); // the joined value of old, taken over
+    }
+
+    /**
+     * {@code startAssuming} counts a folder as trusted because its caller
+     * says so. While that was a third argument of {@code start}, any class
+     * could say it and look like one that asks.
+     */
+    @Test
+    @DisplayName("who may say 'count this folder as trusted' for one decision is named: whoever has just heard the person say it")
+    void whoAssumes() throws IOException {
+        assertThat(callers(Set.of(RULE, HANDS_ON), Set.of("startAssuming", "startHereAssuming"))).isEqualTo(Map.of(
+                "org.nmox.studio.core.trust.TrustRule", "startAssuming", // start(), which assumes nothing
+                "org.nmox.studio.rack.service.WorkspaceTrust", "startAssuming startHereAssuming", // handed on
+                "org.nmox.studio.rack.model.RackDevice", "startAssuming startHereAssuming", // the yes to its own question
+                "org.nmox.studio.rack.service.CommitHooks", "startHereAssuming")); // the yes for this one commit
+    }
+
+    /** The rule and what is stored. */
+    private static final String RULE = "org/nmox/studio/core/trust/TrustRule";
+
+    /** Every class that calls one of {@code methods} of {@code owners}, by its FULL name, and which: a simple name can be anybody's. */
+    private static Map<String, String> callers(Set<String> owners, Set<String> methods) throws IOException {
+        Map<String, TreeSet<String>> found = new java.util.TreeMap<>();
         for (ClassCensus.Site site : classes().sites()) {
-            if ((site.ref().owner().equals(rule) || site.ref().owner().equals(HANDS_ON)) && writers.contains(site.ref().name())) {
-                found.merge(site.type().substring(site.type().lastIndexOf('/') + 1), site.ref().name(),
-                        (a, b) -> java.util.Arrays.asList(a.split(" ")).contains(b) ? a : a + " " + b);
+            if (owners.contains(site.ref().owner()) && methods.contains(site.ref().name())) {
+                found.computeIfAbsent(site.source(), any -> new TreeSet<>()).add(site.ref().name());
             }
         }
-        found.replaceAll((type, names) -> String.join(" ", new TreeSet<>(java.util.List.of(names.split(" ")))));
-        assertThat(found).as("a new writer: say here what makes it the person's own answer").isEqualTo(new java.util.TreeMap<>(Map.of(
-                "WorkspaceTrust", "allowAbove clearForTest trust whenForgotten", // the questions' yes; it hands the rest on
-                "TrustWithdrawal", "forgetAboveNoFolder withdraw", // Options, where a yes is taken back
-                "NewProjectDialog", "trust", // the project the person has just had made
-                "Experiments", "trust", // the folder the IDE makes for its own experiments
-                "LearningSpace", "trust", // and the one for the learning spaces
-                "DocsDebug", "clearForTest trust"))); // the pictures for the documents: a store of its own, for that run
+        Map<String, String> said = new java.util.TreeMap<>();
+        found.forEach((type, names) -> said.put(type, String.join(" ", names)));
+        return said;
     }
 
     /**

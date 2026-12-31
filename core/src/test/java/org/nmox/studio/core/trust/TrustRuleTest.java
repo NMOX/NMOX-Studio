@@ -252,4 +252,36 @@ class TrustRuleTest {
         assertThat(TrustRule.place(never)).isNull();
         assertThat(TrustRule.isTrusted(never)).isFalse();
     }
+
+    @Test
+    @DisplayName("what follows a withdrawal may throw: the yes is gone all the same, at once")
+    void aHookThatThrows(@TempDir Path dir) throws Exception {
+        File app = Files.createDirectory(dir.resolve("app")).toFile();
+        TrustRule.trust(app);
+        assertThat(TrustRule.isTrusted(app)).as("asked, and so remembered for two seconds").isTrue();
+        TrustRule.whenForgotten(() -> {
+            throw new IllegalStateException("a listener's own fault");
+        });
+        try {
+            assertThat(TrustRule.withdraw(TrustRule.trustedFolders())).isTrue();
+            assertThat(TrustRule.isTrusted(app)).isFalse();
+        } finally {
+            TrustRule.whenForgotten(() -> { });
+        }
+    }
+
+    @Test
+    @DisplayName("a yes is taken back however its folder is spelled in the store, and under whatever key")
+    void takenBackByWhatIsStored(@TempDir Path dir) throws Exception {
+        File app = Files.createDirectory(dir.resolve("app")).toFile().getCanonicalFile();
+        TrustStore.remember(app.getPath() + File.separator);
+        java.util.prefs.Preferences.userRoot().node(TrustStore.NODE).node("trusted-test").put("by-hand", app.getPath());
+        TrustRule.forgetGitAnswers();
+        assertThat(TrustRule.isTrusted(app)).isTrue();
+
+        assertThat(TrustRule.withdraw(TrustRule.trustedFolders())).isTrue();
+
+        assertThat(TrustRule.isTrusted(app)).isFalse();
+        assertThat(TrustStore.storedForTest()).as("what the next start reads").isEmpty();
+    }
 }
