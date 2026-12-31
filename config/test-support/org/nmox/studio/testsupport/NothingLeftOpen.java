@@ -222,6 +222,7 @@ public final class NothingLeftOpen implements TempDirDeletionStrategy {
         Process lsof = new ProcessBuilder(LSOF.toString(), "-nPw", "-p", pids, "-Fpcfn")
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         String said = new String(lsof.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        lsof.onExit().join(); // or it is itself the program that still runs
         TreeSet<String> open = new TreeSet<>();
         String own = Long.toString(ProcessHandle.current().pid());
         String pid = own;
