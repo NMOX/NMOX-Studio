@@ -30,6 +30,29 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.14 (2026-12-31)
+
+### 162. What the release gate still takes on trust
+Status: closed v3.24.14
+
+From the one independent review of package C1, played against the stand-in
+for `gh` (`ShipGateNoRunnerTest` runs the same scripts):
+
+- **The files outrank the run.** A release run that fails after it has
+  published everything reads as `RELEASE-COMPLETE`. That was so before
+  3.24.0. The run's own word should be asked for as well.
+- When main has moved, the gate reads the first run GitHub lists for that
+  commit. A second one, of another workflow, could stand in front of it.
+- A run started again by hand while the gate waits to do the same ends the
+  gate with `RERUN-REFUSED`. Nothing is merged; the gate is started again.
+
+**Closed.** The run is asked first: with its files there and the run red, the
+gate runs the failed jobs again and stops by name if they fail again
+(`ShipScriptsGateTest`). Main's run is asked for by its workflow's name. A
+run that is already running again is what the gate wanted, and it goes on
+(`ShipGateNoRunnerTest.startedAgainByHand`).
+
+
 ## Closed by 3.24.13 (2026-12-31)
 
 ### 180. Questions whose answer can reach another project

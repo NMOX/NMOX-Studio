@@ -383,14 +383,14 @@ is as old as the platform's git window.
 ## Added by 3.24.2 (2026-12-28)
 
 ### 165. What the update path still takes on trust
-Status: open [proof] The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window.
+Status: open [proof] A refused update is still called a networking problem by the platform's own window, and another update centre is not checked.
 
 From package B3:
 
-- **`authenticode-sign.ps1`** fetches `Microsoft.Trusted.Signing.Client` from
-  nuget.org by version and runs it, with no hash. Nothing runs it today: the
-  step waits for a secret that is not set (86b). Give it a hash before that
-  secret is.
+- ~~**`authenticode-sign.ps1`** fetched `Microsoft.Trusted.Signing.Client`
+  with no hash.~~ 3.24.14: it is compared with nuget.org's own record of that
+  version before it is opened. Nothing runs the step today; it waits for a
+  secret that is not set (86b).
 - **The platform's window** says "Networking problem" after ours has said
   that the update was refused. It has one text for every download that ends
   early. Ours says that this one will come and that the network is fine.
@@ -461,20 +461,6 @@ From package D3 and its one independent review:
   not be read". The Task Board says that it is a newer version's.
 
 ## Added by 3.24.0 (2026-12-28)
-
-### 162. What the release gate still takes on trust
-Status: open [proof] `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed.
-
-From the one independent review of package C1, played against the stand-in
-for `gh` (`ShipGateNoRunnerTest` runs the same scripts):
-
-- **The files outrank the run.** A release run that fails after it has
-  published everything reads as `RELEASE-COMPLETE`. That was so before
-  3.24.0. The run's own word should be asked for as well.
-- When main has moved, the gate reads the first run GitHub lists for that
-  commit. A second one, of another workflow, could stand in front of it.
-- A run started again by hand while the gate waits to do the same ends the
-  gate with `RERUN-REFUSED`. Nothing is merged; the gate is started again.
 
 ## Added by 3.23.5 (2026-12-27)
 

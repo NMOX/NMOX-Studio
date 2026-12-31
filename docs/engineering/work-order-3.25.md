@@ -121,10 +121,10 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | G4 | The Task Board | L | G2 | done, 3.24.13 |
 | G5 | Block Studio | M | G2 | done, 3.24.13 |
 | G6 | The rack window, the NPM explorer, and what is left in Infra | M | G2 | done, 3.24.13 |
-| T1 | A commit that would run hooks asks first (ledger 166), one day | S | | todo |
+| T1 | A commit that would run hooks asks first (ledger 166), one day | S | | done, 3.24.14 |
 | T2 | The trust rule moves to `core` (D5, part two) | M | | todo |
-| T3 | DB Studio says what a connection does about TLS | S | | todo |
-| P2 | The release's two waits, and a red that reads as green | M | | todo |
+| T3 | DB Studio says what a connection does about TLS | S | | done, 3.24.14 |
+| P2 | The release's two waits, and a red that reads as green | M | | done, 3.24.14 |
 | P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | todo |
 | I1 | Counting that subtracts our own machines, and the report door | S | | done, 3.24.14 |
 | N2 | What a runner can show now | L | | todo |
@@ -673,6 +673,13 @@ summary and in `release-run-verdict.sh`.
 
 **Traps.** Never try this on a real tag. A published tag is never moved.
 Pushes that touch workflows go over SSH.
+
+**Found (2026-12-31).** The two waits stay in sequence. The image holds the
+app with its ticket, so it cannot be made before the app's answer, and its
+own ticket is for exactly those bytes. One ticket less would leave the app
+without its own, which is what a first launch with no network rests on. The
+whole wait is %WAIT% and nobody sits through it. What cost something was
+the lost connection and the second Mac, and those are gone.
 
 **Proof.** One release whose time from merge to 21 files is measured
 against the table in "Measurements". A dry run in which a red Mac job is
