@@ -215,7 +215,10 @@ public class BrowserDebugAction extends BaseAction {
                             "url", url,
                             "webRoot", root.getAbsolutePath(),
                             "runtimeExecutable", browser.getAbsolutePath(),
-                            "userDataDir", profile.toString()))
+                            "userDataDir", profile.toString(),
+                            // js-debug's own limit is ten seconds; Chrome's first start on a
+                            // machine took longer on 3 of 10 (3.24.18)
+                            "timeout", 60_000))
                     .setSessionName("Chrome: " + label)
                     .launch();
         } catch (IOException | RuntimeException ex) {
