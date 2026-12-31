@@ -38,6 +38,10 @@ The question before a git hook, for every command of the git window (ledger 166)
 4. **Test that the app does it, not only that it works.** With the two lines that
    put the gate up taken out, 85 tests stayed green, because each put it up
    itself.
+5. **Text on a screen has lines.** The journey `merged` looked for three words of
+   a sentence that is broken at 70 characters, after a path. On Linux the path
+   put the break between them, on the Mac it did not. A check reads words
+   (`Wire.words`).
 
 ## 2026-12-31: v3.24.19
 

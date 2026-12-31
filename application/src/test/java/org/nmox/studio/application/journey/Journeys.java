@@ -700,7 +700,7 @@ final class Journeys {
                 Journal.check(!Files.exists(ran), "a hook ran before the answer");
                 app.ask("act", "dialog:" + TRUST, "push button", "Keep Safe");
                 journal.await("the git window says that the merge waits", 30,
-                        () -> String.join("\n", app.ask("dialogs")).contains("is not finished"));
+                        () -> app.ask("dialogs").stream().anyMatch(d -> Wire.words(d).contains("is not finished")));
                 app.picture("merged");
                 hands.button("dialog:Git Command Failed", "OK");
                 Journal.check(!Files.exists(ran), "a hook ran after Keep Safe");
