@@ -302,29 +302,31 @@ const
   becomes its value, with what Options was in the place of the variable. }
 procedure FollowOptions(Line: String; var Options: String);
 var
-  Value, Quote: String;
+  Value, Ends: String;
 begin
   Line := Trim(Line);
   if Pos('default_options=', Line) <> 1 then
     exit;
-  Value := Copy(Line, Length('default_options=') + 1, Length(Line));
-  Quote := Copy(Value, 1, 1);
-  if (Length(Value) < 2) or ((Quote <> '"') and (Quote <> '''')) or (Copy(Value, Length(Value), 1) <> Quote) then
-    exit;
-  Value := Copy(Value, 2, Length(Value) - 2);
+  Value := Trim(Copy(Line, Length('default_options=') + 1, Length(Line)));
+  Ends := Copy(Value, 1, 1);
+  if (Ends = '"') or (Ends = '''') then
+    Value := Copy(Value, 2, Length(Value));
+  Ends := Copy(Value, Length(Value), 1);
+  if (Ends = '"') or (Ends = '''') then
+    Value := Copy(Value, 1, Length(Value) - 1);
   StringChangeEx(Value, EarlierOptions, Options, True);
   Options := Value;
 end;
 
 { The language chosen in Options is a line of the user's own launcher conf,
-  and nmoxstudio64.exe expands nothing in it: from 2.97.0 to 3.24.14 that
+  and nmoxstudio64.exe does not expand it: from 2.97.0 to 3.24.14 that
   line named the variable, every option of the install was lost, and the IDE
   did not start again. A new version did not start either, since the line is
-  the user's. So the setup writes it as the IDE does today (UiLocale,
+  the user's. It mends the file of the person who runs it. So the setup writes it as the IDE does today (UiLocale,
   LanguageFile): the install's options, the user's own, and the language. }
 procedure MendLanguageLine();
 var
-  Mine, Options, Line: String;
+  Mine, Options, Line, Code: String;
   Installed, Lines: TArrayOfString;
   I, L: Integer;
   Ours, Changed: Boolean;
@@ -354,20 +356,32 @@ begin
       FollowOptions(Line, Options)
     else if Pos('default_options=', Line) = 1 then
     begin
+      { the last language counts: the options before it are the user's own.
+        No language at all is the system default, with options to repeat. }
+      Code := '"';
       L := Pos(' --locale ', Line);
-      if L > 0 then
+      while L > 0 do
       begin
-        Line := 'default_options="' + Options + Copy(Line, L, Length(Line));
-        if Line <> Lines[I] then
-        begin
-          Lines[I] := Line;
-          Changed := True;
-        end;
+        Line := Copy(Line, L + Length(' --locale '), Length(Line));
+        Code := ' --locale ' + Line;
+        L := Pos(' --locale ', Line);
+      end;
+      Line := 'default_options="' + Options + Code;
+      if Line <> Lines[I] then
+      begin
+        Lines[I] := Line;
+        Changed := True;
       end;
     end;
   end;
   if Changed then
-    SaveStringsToUTF8FileWithoutBOM(Mine, Lines, False);
+  begin
+    FileCopy(Mine, Mine + '.bak', False);
+    if SaveStringsToUTF8FileWithoutBOM(Mine, Lines, False) then
+      Log('The language line in ' + Mine + ' was written anew.')
+    else
+      Log('The language line in ' + Mine + ' could not be written.');
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

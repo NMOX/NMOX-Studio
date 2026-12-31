@@ -14,7 +14,9 @@ before, and every folder you trusted stays trusted.
 **On Windows, choosing a language no longer stops NMOX Studio from starting.**
 If yours stopped after you chose one, install this version with the setup and
 it starts again. With the portable zip, delete
-`%APPDATA%\nmoxstudio\dev\etc\nmoxstudio.conf` and choose the language again.
+`%APPDATA%\nmoxstudio\dev\etc\nmoxstudio.conf` and choose the language again. The
+setup mends it for the person who runs it; another account on the same
+computer deletes that file too.
 
 ### Security
 

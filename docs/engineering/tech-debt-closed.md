@@ -2378,7 +2378,9 @@ its `--add-opens`, and it ended in `factory already defined` before one of our
 modules was read. Every release from 2.97.0 to 3.24.14 wrote that line on
 Windows. Since 3.24.15 the line is whole there (`UiLocale.applyWhole`,
 `LanguageFile`), the setup mends an older one (`MendLanguageLine`), and the
-journey `language` starts the app again after the choice. The rack's
+journey `language` starts the app again after the choice. Not mended: a line
+of the user's own that names the variable, where no language was ever chosen
+or where it stands below the block. The rack's
 faceplates stay English by decision.
 
 v2.98.0 (2026-09-08) added UKRAINIAN as the seventh language on the road

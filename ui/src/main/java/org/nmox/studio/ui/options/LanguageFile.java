@@ -29,11 +29,11 @@ public final class LanguageFile implements Runnable {
     @Override
     public void run() {
         Path conf = userConf();
-        if (!BaseUtilities.isWindows() || conf == null) {
+        if (conf == null) {
             return;
         }
         try {
-            mend(conf, installedConf());
+            mend(conf, installedFor(BaseUtilities.isWindows()));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "the language in the launcher conf was not checked", e);
         }
@@ -59,23 +59,40 @@ public final class LanguageFile implements Runnable {
         try {
             return UiLocale.current(Files.readString(conf, StandardCharsets.UTF_8)).orElse("");
         } catch (IOException e) {
-            LOG.log(Level.FINE, "launcher conf unreadable", e);
+            LOG.log(Level.WARNING, "the launcher conf cannot be read: " + conf, e);
             return "";
         }
     }
 
     /**
-     * Writes the code into the conf, preserving every other line.
-     *
-     * @param installed the install's conf where the launcher expands nothing
-     *        (Windows); null where a shell reads the file
+     * The conf whose options the block must repeat: the install's on Windows,
+     * null where a shell reads the file and expands the line itself.
      */
+    static Path installedFor(boolean windows) throws IOException {
+        if (!windows) {
+            return null;
+        }
+        Path installed = installedConf();
+        if (installed == null) {
+            throw new IOException("nothing says where the install's conf is");
+        }
+        return installed;
+    }
+
+    /** {@link #write(Path, String, Path)} for the launcher of this system. */
+    static void write(Path conf, String code) throws IOException {
+        write(conf, code, installedFor(BaseUtilities.isWindows()));
+    }
+
+    /** Writes the code into the conf, preserving every other line. */
     static void write(Path conf, String code, Path installed) throws IOException {
         String existing = Files.isRegularFile(conf) ? Files.readString(conf, StandardCharsets.UTF_8) : "";
         String next;
         try {
+            // only the system default can do without the install's options, and says so itself
             next = installed == null ? UiLocale.apply(existing, code)
-                    : UiLocale.applyWhole(existing, code, code.isEmpty() ? "" : Files.readString(installed, StandardCharsets.UTF_8));
+                    : UiLocale.applyWhole(existing, code,
+                            Files.isRegularFile(installed) ? Files.readString(installed, StandardCharsets.UTF_8) : "");
         } catch (IllegalArgumentException e) {
             throw new IOException(e.getMessage() + ": " + installed, e);
         }
@@ -85,24 +102,11 @@ public final class LanguageFile implements Runnable {
         }
     }
 
-    /** {@link #write} for the launcher of this system. */
-    static void write(Path conf, String code) throws IOException {
-        if (!BaseUtilities.isWindows()) {
-            write(conf, code, null);
-            return;
-        }
-        Path installed = installedConf();
-        if (installed == null) {
-            throw new IOException("nothing says where the install's conf is");
-        }
-        write(conf, code, installed);
-    }
-
-    /** Writes the block again as it would be written today, where a language is chosen. */
+    /** Writes the block again as it would be written today, where there is one and it repeats the install's options. */
     static void mend(Path conf, Path installed) throws IOException {
-        String code = read(conf);
-        if (!code.isEmpty() && installed != null) {
-            write(conf, code, installed);
+        if (installed != null && Files.isRegularFile(conf)
+                && UiLocale.hasBlock(Files.readString(conf, StandardCharsets.UTF_8))) {
+            write(conf, read(conf), installed);
         }
     }
 }

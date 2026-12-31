@@ -15,6 +15,8 @@ on:
       - 'packaging/windows/**'
       - 'packaging/icons/**'
       - 'packaging/tools/**'
+      - 'core/src/main/java/org/nmox/studio/core/util/UiLocale.java'
+      - 'ui/src/main/java/org/nmox/studio/ui/options/LanguageFile.java'
       - 'ui/src/main/java/org/nmox/studio/ui/browser/fx/WebKitTextPath.java'
       - 'ui/src/test/java/org/nmox/studio/ui/browser/fx/WebKitTextPathLiveTest.java'
       - '.github/workflows/windows-installer-check.yml'
@@ -232,6 +234,12 @@ jobs:
           BEFORE="$(sha256sum < "$CONF")"
           install
           [ "$BEFORE" = "$(sha256sum < "$CONF")" ] || { echo "::error::a second install changed the line again"; exit 1; }
+          grep -q 'default_options="${default_options} --locale fr"' "$CONF.bak" || { echo "::error::the file as it was is not beside it"; exit 1; }
+          # and the app itself: options an older install had are brought up to date by a start
+          sed -i 's/--branding nmoxstudio/--branding nmoxstudio -J-Dnmox.of.old=true/' "$CONF"
+          start
+          french || { echo "::error::options of an older install stop the start"; exit 1; }
+          tr -d '\r' < "$CONF" | cmp - want.txt || { cat "$CONF"; echo "::error::a start did not bring the options up to date"; exit 1; }
           MSYS2_ARG_CONV_EXCL='*' "$APP/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
           echo "a language that stopped the start is mended by the setup"
 

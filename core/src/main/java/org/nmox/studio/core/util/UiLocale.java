@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * user typed. Anything else in the file is preserved byte for byte.
  *
  * <p><b>On Windows no shell reads it.</b> The launcher there is a program
- * that takes the last {@code default_options} line it finds as it stands, so
- * {@code ${default_options}} arrived as those very characters and every
+ * that takes the last {@code default_options} line it finds and does not know
+ * that name inside it, so {@code ${default_options}} arrived as those very characters and every
  * option the install names was gone: the branding, and the {@code --add-opens}
  * without which the platform does not start. From v2.97.0 to 3.24.14 choosing
  * a language on Windows was the last thing the IDE did there. The line for
@@ -94,7 +94,9 @@ public final class UiLocale {
             "--locale (" + CODE.pattern() + ")");
 
     private static final String EARLIER = "${default_options}";
-    private static final Pattern OPTIONS_LINE = Pattern.compile("(?m)^default_options=([\"'])(.*)\\1[ \\t]*\\r?$");
+    /** As the Windows launcher reads it: spaces do not count, and it asks for no quotes. */
+    private static final Pattern OPTIONS_LINE = Pattern.compile(
+            "(?m)^[ \\t]*default_options=[ \\t]*[\"']?(.*?)[\"']?[ \\t]*\\r?$");
 
     private UiLocale() {
     }
@@ -112,9 +114,11 @@ public final class UiLocale {
         if (!CODE.matcher(code).matches()) {
             throw new IllegalArgumentException("not a launcher locale code: " + code);
         }
-        return BEGIN + "\n"
-                + "default_options=\"" + options + " --locale " + code + "\"\n"
-                + END + "\n";
+        return lines(options + " --locale " + code);
+    }
+
+    private static String lines(String options) {
+        return BEGIN + "\n" + "default_options=\"" + options + "\"\n" + END + "\n";
     }
 
     /**
@@ -128,16 +132,19 @@ public final class UiLocale {
     }
 
     /**
-     * The same for the Windows launcher, which expands nothing: the block
-     * repeats the options that stand before it, the install's and then the
-     * user's own.
+     * The same for the Windows launcher, which does not expand the line: the
+     * block repeats the options that stand before it, the install's and then
+     * the user's own. For the system default there is a block, with no
+     * language in it, only where a line of the user's own names the variable:
+     * that line would be the last one, and the IDE would not start.
      *
      * @param installedConf the text of the install's {@code etc/nmoxstudio.conf}
      * @throws IllegalArgumentException when that names no options: a block
      *         written then would take them all away
      */
     public static String applyWhole(String existingConf, String code, String installedConf) {
-        if (code == null || code.isEmpty()) {
+        boolean system = code == null || code.isEmpty();
+        if (system && !replaced(existingConf, "").contains(EARLIER)) {
             return replaced(existingConf, "");
         }
         String installed = options("", installedConf);
@@ -146,7 +153,8 @@ public final class UiLocale {
         }
         String base = existingConf == null ? "" : existingConf;
         Matcher m = BLOCK.matcher(base);
-        return replaced(base, block(code, options(installed, m.find() ? base.substring(0, m.start()) : base)));
+        String whole = options(installed, m.find() ? base.substring(0, m.start()) : base);
+        return replaced(base, system ? lines(whole) : block(code, whole));
     }
 
     /** What {@code default_options} is after a conf was read, given what it was before. */
@@ -154,7 +162,7 @@ public final class UiLocale {
         String options = before;
         Matcher line = OPTIONS_LINE.matcher(conf);
         while (line.find()) {
-            options = line.group(2).replace(EARLIER, options);
+            options = line.group(1).replace(EARLIER, options);
         }
         return options;
     }
@@ -224,8 +232,13 @@ public final class UiLocale {
         if (!m.find()) {
             return Optional.empty();
         }
-        Matcher l = LOCALE_LINE.matcher(m.group());
-        return l.find() ? Optional.of(l.group(1)) : Optional.empty();
+        // the last one counts: the options before it are the user's, and may name a language too
+        return LOCALE_LINE.matcher(m.group()).results().map(l -> l.group(1)).reduce((first, last) -> last);
+    }
+
+    /** Whether the conf holds the block this class owns. */
+    public static boolean hasBlock(String existingConf) {
+        return existingConf != null && BLOCK.matcher(existingConf).find();
     }
 
     /**

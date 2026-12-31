@@ -59,4 +59,27 @@ class LanguageFileTest {
         LanguageFile.write(conf, "", tmp.resolve("gone.conf"));
         assertThat(conf).as("the system default needs no install").hasContent("# mine\n");
     }
+
+    @Test
+    @DisplayName("the platform runs it at each start, and on Windows it finds the install's conf beside the platform")
+    void itRunsAtTheStart() throws IOException {
+        try (java.io.InputStream starts = LanguageFile.class.getResourceAsStream(
+                "/META-INF/namedservices/Modules/Start/java.lang.Runnable")) {
+            assertThat(new String(starts.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).contains(LanguageFile.class.getName());
+        }
+        String before = System.getProperty("netbeans.home");
+        try {
+            System.setProperty("netbeans.home", tmp.resolve("app/platform").toString());
+            assertThat(LanguageFile.installedFor(true)).isEqualTo(tmp.resolve("app/etc/nmoxstudio.conf"));
+            assertThat(LanguageFile.installedFor(false)).as("a shell expands the line").isNull();
+            System.clearProperty("netbeans.home");
+            assertThatThrownBy(() -> LanguageFile.installedFor(true)).isInstanceOf(IOException.class);
+        } finally {
+            if (before == null) {
+                System.clearProperty("netbeans.home");
+            } else {
+                System.setProperty("netbeans.home", before);
+            }
+        }
+    }
 }

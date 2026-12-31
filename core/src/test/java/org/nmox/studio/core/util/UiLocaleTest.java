@@ -74,6 +74,31 @@ class UiLocaleTest {
                 .contains("=ALL-UNNAMED -J-Xmx4g --locale de\"\n");
         assertThat(UiLocale.applyWhole("default_options='--branding nmoxstudio -J-Xmx4g'\n", "de", INSTALLED))
                 .contains("default_options=\"--branding nmoxstudio -J-Xmx4g --locale de\"\n");
+        for (String own : new String[] {"default_options=--own -J-Xmx4g\n", "\tdefault_options= \"--own -J-Xmx4g\" \r\n"}) {
+            assertThat(UiLocale.applyWhole(own, "de", INSTALLED)).as("the launcher takes it: " + own)
+                    .startsWith(own).contains("default_options=\"--own -J-Xmx4g --locale de\"\n");
+        }
+    }
+
+    @Test
+    @DisplayName("a language the user's own line names does not come back over the one that was chosen")
+    void theChosenLanguageCounts() {
+        String own = "default_options=\"--branding nmoxstudio --locale de\"\n";
+        String french = UiLocale.applyWhole(own, "fr", INSTALLED);
+        assertThat(UiLocale.current(french)).contains("fr");
+        assertThat(UiLocale.applyWhole(french, "fr", INSTALLED)).isEqualTo(french);
+    }
+
+    @Test
+    @DisplayName("back to the system default, a line of the user's own that names the variable does not end up last")
+    void systemDefaultStillStarts() {
+        String own = "default_options=\"${default_options} -J-Xmx4g\"\n";
+        String back = UiLocale.applyWhole(UiLocale.applyWhole(own, "de", INSTALLED), "", INSTALLED);
+        assertThat(back).startsWith(own).endsWith("\ndefault_options=\"--branding nmoxstudio -J--add-opens=java.base/java.net=ALL-UNNAMED -J-Xmx4g\"\n"
+                + UiLocale.END + "\n");
+        assertThat(UiLocale.current(back)).isEmpty();
+        assertThat(UiLocale.applyWhole(back, "", INSTALLED)).isEqualTo(back);
+        assertThat(UiLocale.applyWhole("# mine\n" + UiLocale.apply("", "de"), "", INSTALLED)).isEqualTo("# mine\n");
     }
 
     @Test
