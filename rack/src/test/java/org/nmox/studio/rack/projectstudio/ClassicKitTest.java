@@ -77,34 +77,88 @@ class ClassicKitTest {
             assertThat(Files.readString(dir.resolve("index.html"))).isEqualTo(wiredOnce);
         }
 
+        private List<ClassicKit.Outcome> kit(String html, String... libraries) throws Exception {
+            Files.writeString(dir.resolve("index.html"), html);
+            return ClassicKit.write(project(), options(Set.of(libraries), ClassicKit.Mode.VENDORED, Set.of()));
+        }
+
+        private String page() throws Exception {
+            return Files.readString(dir.resolve("index.html"));
+        }
+
         @Test
         @DisplayName("A page wired with an older version keeps it: no library is loaded twice")
         void anOlderVersionStays() throws Exception {
+            Files.createDirectories(dir.resolve("vendor"));
+            for (String file : List.of("jquery-3.7.1.min.js", "underscore-1.13.7.min.js", "backbone-1.6.0.min.js")) {
+                Files.writeString(dir.resolve("vendor").resolve(file), "// " + file);
+            }
             String html = "<html><head>\n  <script src=\"vendor/jquery-3.7.1.min.js\"></script>\n"
                     + "  <script src=\"vendor/underscore-1.13.7.min.js\"></script>\n"
                     + "  <script src=\"vendor/backbone-1.6.0.min.js\"></script>\n</head><body></body></html>";
-            Files.writeString(dir.resolve("index.html"), html);
 
-            List<ClassicKit.Outcome> outcomes = ClassicKit.write(project(),
-                    options(Set.of("jquery", "backbone"), ClassicKit.Mode.VENDORED, Set.of()));
+            List<ClassicKit.Outcome> outcomes = kit(html, "jquery", "backbone");
 
-            assertThat(Files.readString(dir.resolve("index.html"))).isEqualTo(html);
+            assertThat(page()).isEqualTo(html);
             assertThat(outcomes).allSatisfy(o -> assertThat(o.changed()).isFalse());
             assertThat(outcomes).extracting(ClassicKit.Outcome::path).containsExactly("vendor/jquery-3.7.1.min.js",
                     "vendor/underscore-1.13.7.min.js", "vendor/backbone-1.6.0.min.js", "index.html");
             assertThat(outcomes.get(3).status()).isEqualTo("already wired");
-            assertThat(dir.resolve("vendor")).as("no file that nothing loads").doesNotExist();
+            assertThat(dir.resolve("vendor").toFile().list()).as("no file that nothing loads").hasSize(3);
+
+            ClassicKit.write(project(), options(Set.of("jquery"), ClassicKit.Mode.VENDORED, Set.of("bower")));
+            assertThat(Files.readString(dir.resolve("bower.json"))).as("a version that is not here is not recorded").doesNotContain("^3.8");
         }
 
         @Test
-        @DisplayName("Another file that only starts the same is not the library")
-        void aPluginIsNotTheLibrary() throws Exception {
-            Files.writeString(dir.resolve("index.html"), "<html><head><script src=\"js/jquery-ui-1.13.2.min.js\"></script>"
-                    + "<script src=\"js/my-jquery-3.7.1.min.js\"></script></head><body></body></html>");
+        @DisplayName("A tag whose file is gone loads nothing, so the library comes")
+        void aTagWithoutItsFile() throws Exception {
+            kit("<html><head><script src=\"vendor/jquery-3.7.1.min.js\"></script></head><body></body></html>", "jquery");
+            assertThat(page()).contains("vendor/jquery-3.8.0.min.js");
+            assertThat(dir.resolve("vendor/jquery-3.8.0.min.js")).exists();
 
-            ClassicKit.write(project(), options(Set.of("jquery"), ClassicKit.Mode.VENDORED, Set.of()));
+            Files.delete(dir.resolve("vendor/jquery-3.8.0.min.js"));
+            String wired = page();
+            kit(wired, "jquery");
+            assertThat(dir.resolve("vendor/jquery-3.8.0.min.js")).as("our own comes back").exists();
+            assertThat(page()).isEqualTo(wired);
+        }
 
-            assertThat(Files.readString(dir.resolve("index.html"))).contains("vendor/" + ClassicKit.libraries().get(0).vendorFile());
+        @Test
+        @DisplayName("What a page only mentions is not loaded: a comment, a tag for Internet Explorer 8, a sentence, another file")
+        void aMentionIsNoTag() throws Exception {
+            for (String mention : List.of("<!-- <script src=\"https://a.example/jquery-1.12.4.min.js\"></script> -->",
+                    "<!--[if lt IE 9]><script src=\"https://a.example/jquery-1.12.4.min.js\"></script><![endif]-->",
+                    "<p>We moved off jquery-1.12.4.min.js in 2020.</p>", "<script data-src=\"/jquery.min.js\"></script>",
+                    "<script src=\"/js/jquery-ui-1.13.2.min.js\"></script>", "<script src=\"/js/my-jquery-3.7.1.min.js\"></script>",
+                    "<script src=\"/js/jquery.cookie.js\"></script>", "<script src=\"https://unpkg.com/jquery-migrate@3.5.2\"></script>")) {
+                assertThat(kit("<html><head>" + mention + "</head><body></body></html>", "jquery")).last()
+                        .extracting(ClassicKit.Outcome::status).as(mention).isEqualTo("wired");
+                assertThat(page()).contains("vendor/jquery-3.8.0.min.js");
+            }
+        }
+
+        @Test
+        @DisplayName("The library is known from wherever the page has it")
+        void fromElsewhere() throws Exception {
+            for (String address : List.of("https://code.jquery.com/jquery-3.7.1.slim.min.js", "/js/jquery-3.7.1.js?v=2", "/js/jquery.min.js", "/js/jquery-1.7.min.js",
+                    "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js", "https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js",
+                    "//code.jquery.com/jquery-latest.min.js", "https://code.jquery.com/jquery-3.8.0.min.js")) {
+                for (String tag : List.of("<script src=\"%s\"></script>", "<SCRIPT TYPE='text/javascript' SRC='%s'></SCRIPT>")) {
+                    String html = "<html><head>" + tag.formatted(address) + "</head><body></body></html>";
+                    List<ClassicKit.Outcome> outcomes = kit(html, "jquery");
+                    assertThat(page()).as(address).isEqualTo(html);
+                    assertThat(outcomes.get(0).path()).as("the address as the page has it").isEqualTo(address);
+                }
+            }
+            for (String[] other : new String[][]{{"alpine", "https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"}, {"htmx", "https://unpkg.com/htmx.org@2.0.4"},
+                {"knockout", "/js/knockout-latest.js"}, {"backbone", "/js/backbone-min.js"}, {"prototype", "/js/prototype.js"}, {"mootools", "/js/mootools-core-1.4.5.js"}}) {
+                assertThat(kit("<html><head><script src=\"" + other[1] + "\"></script></head><body></body></html>", other[0]))
+                        .as(other[1]).anyMatch(o -> o.path().equals(other[1]));
+            }
+            assertThat(kit("<html><head><script src=\"https://unpkg.com/htmx.org@1.9.12/dist/ext/json-enc.js\"></script></head><body></body></html>", "htmx"))
+                    .as("an extension of it is not it").last().extracting(ClassicKit.Outcome::status).isEqualTo("wired");
+            assertThat(dir.resolve("vendor/jquery-3.8.0.min.js")).as("no file that nothing loads").doesNotExist();
         }
 
         @Test
@@ -113,10 +167,26 @@ class ClassicKitTest {
             List<ClassicKit.Lib> all = new java.util.ArrayList<>(ClassicKit.libraries());
             all.add(ClassicKit.underscore());
             assertThat(all).allSatisfy(lib -> {
-                assertThat(ClassicKit.loadedBy(lib.scriptTag(), lib)).isEqualTo(lib.vendorFile());
+                assertThat(ClassicKit.loadedBy(lib.scriptTag(), lib, tag -> true).file()).isEqualTo(lib.vendorFile());
                 String older = lib.vendorFile().replace(lib.version(), "0.9.1");
-                assertThat(ClassicKit.loadedBy("<script src=\"js/" + older + "\">", lib)).isEqualTo(older);
+                assertThat(ClassicKit.loadedBy("<script src=\"js/" + older + "\">", lib, tag -> true).file()).isEqualTo(older);
             });
+        }
+
+        @Test
+        @DisplayName("Backbone runs after the Underscore that the page has, wherever that is")
+        void behindUnderscore() throws Exception {
+            String at = "<html><head></head><body><p>x</p>\n  <script src=\"https://a.example/underscore-min.js\"></script>\n</body></html>";
+            kit(at, "jquery", "backbone");
+            assertThat(page()).containsSubsequence("vendor/jquery-3.8.0.min.js", "</head>", "underscore-min.js", "vendor/backbone-1.6.1.min.js", "</body>")
+                    .doesNotContain("vendor/underscore");
+            String wired = page();
+            kit(wired, "jquery", "backbone");
+            assertThat(page()).as("the second time changes nothing").isEqualTo(wired);
+
+            List<ClassicKit.Outcome> outcomes = kit(at.replace("<script ", "<script defer "), "backbone");
+            assertThat(page()).doesNotContain("backbone");
+            assertThat(outcomes).last().extracting(ClassicKit.Outcome::status).asString().contains("not wired: Backbone");
         }
 
         @Test

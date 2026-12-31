@@ -34,4 +34,14 @@ final class HtmlWiring {
         int at = close.start();
         return html.substring(0, at) + additions + html.substring(at);
     }
+
+    static boolean hasHeadClose(String html) {
+        return HEAD_CLOSE.matcher(html).find();
+    }
+
+    /** Whether this place comes after the one that {@link #insertBeforeHeadClose} fills. */
+    static boolean isBehindHead(String html, int place) {
+        Matcher close = HEAD_CLOSE.matcher(html);
+        return close.find() && place > close.start();
+    }
 }

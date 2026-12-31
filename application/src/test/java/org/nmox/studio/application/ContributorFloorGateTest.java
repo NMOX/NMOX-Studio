@@ -75,16 +75,17 @@ class ContributorFloorGateTest {
             repository = repository.getParent();
             assertThat(repository).as("the local repository above %s", junit).isNotNull();
         }
-        int read = 0;
+        List<String> read = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         Matcher plugin = Pattern.compile("<plugin>\\s*(?:<groupId>([\\w.]+)</groupId>\\s*)?<artifactId>([\\w.-]+)</artifactId>"
-                + "\\s*(?:<!--.*?-->\\s*)?<version>([\\w.]+)</version>", Pattern.DOTALL).matcher(pom);
+                + "\\s*(?:<!--.*?-->\\s*)?<version>([^<]+)</version>", Pattern.DOTALL).matcher(pom);
         while (plugin.find()) {
+            assertThat(plugin.group(3)).as("the version of %s, as a number that this test can look up", plugin.group(2)).matches("[\\w.-]+");
             String group = plugin.group(1) == null ? "org.apache.maven.plugins" : plugin.group(1);
             Path jar = repository.resolve(group.replace('.', '/')).resolve(plugin.group(2)).resolve(plugin.group(3))
                     .resolve(plugin.group(2) + "-" + plugin.group(3) + ".jar");
             if (!Files.isRegularFile(jar)) {
-                continue; // deploy, on a machine that never deployed
+                continue; // of a phase that this build does not reach; the ones that ran are asked for below
             }
             try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
                 java.util.zip.ZipEntry entry = zip.getEntry("META-INF/maven/plugin.xml");
@@ -92,16 +93,21 @@ class ContributorFloorGateTest {
                     continue; // a plugin of SpotBugs, not of Maven
                 }
                 String descriptor = new String(zip.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8);
-                read++;
+                read.add(plugin.group(2));
                 Matcher needs = Pattern.compile("<requiredMavenVersion>\\[?([\\d.]+)").matcher(descriptor);
                 if (needs.find() && Runtime.Version.parse(needs.group(1).replaceAll("(\\.0)+$", "")).compareTo(floor) > 0) {
                     problems.add(plugin.group(2) + " " + plugin.group(3) + " needs Maven " + needs.group(1));
                 }
             }
         }
-        assertThat(read).as("plugins whose descriptor was read").isGreaterThan(6);
+        assertThat(read).as("plugins whose descriptor was read: these ran before this test did")
+                .contains("maven-enforcer-plugin", "maven-compiler-plugin", "maven-surefire-plugin", "nbm-maven-plugin");
         assertThat(problems).as("the pom says Maven %s is enough", rule.group(1)).isEmpty();
-        assertThat(read(REPO.resolve("build.sh"))).contains("Maven 3.9+");
+        String said = "Maven " + rule.group(1).replaceAll("(\\.0)+$", "") + "+";
+        for (String page : List.of("build.sh", "README.md", "CONTRIBUTING.md", "CLAUDE.md", "docs/README.md")) {
+            assertThat(Pattern.compile("Maven \\d[\\d.]*\\+").matcher(read(REPO.resolve(page))).results().map(m -> m.group()).distinct())
+                    .as("what %s asks a contributor for", page).containsExactly(said);
+        }
     }
 
     @Test

@@ -768,7 +768,7 @@ NetBeans 33 is out: measure both again there first. U4 waits with it.
 - **U5**: the example device's pom, CycloneDX, and a decision written
   down for jQuery 4 and Inno Setup 7, each of which is a new major.
 
-  Done 2026-12-31. The example builds with the plugins that we build with,
+  Done 2026-12-31. The example has the compiler and jar plugins of our own build,
   CycloneDX is 2.9.3 and jQuery 3.8.0. jQuery 4 waits: it removes what classic
   code calls, and 3.x is still mended (`NOTICE-vendor.md`). Inno Setup stays
   at 6.7.1, the newest that Chocolatey carries (`release.yml`). The enforcer
