@@ -48,6 +48,7 @@ computer deletes that file too.
   gates that looked for the old names see the new ones, and the list of who
   may store a yes goes by a class's full name.
 - A red build of the Soak workflow prints what the failed test said.
+- The Contract Studio tests no longer fail while a local chain runs on port 8545.
 - The journey `language` chooses French in Options and starts the app again,
   every night on three systems. The Windows installer check puts in the line
   earlier releases wrote, sees the start fail, and sees the setup mend it.
