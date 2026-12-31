@@ -91,7 +91,9 @@ class TestJvmSecretsLedgerTest {
                     "${env:NAME} in the user's own launch.json: the names are the file's, none is built in, "
                     + "and the value goes to the process the user asked to start"),
             "tools/" + JAVA + "tools/vscode/VsCodeTasks.java", Site.other(
-                    "${env:NAME} in the user's own tasks.json: as for launch.json")
+                    "${env:NAME} in the user's own tasks.json: as for launch.json"),
+            "ui/" + JAVA + "ui/report/ReportProblemAction.java", Site.other(
+                    "XDG_SESSION_TYPE and XDG_CURRENT_DESKTOP, by their literal names: which Linux desktop a report is about")
     );
 
     /** A string literal that is all capitals with at least one underscore: the shape of a variable's name. */
