@@ -418,23 +418,26 @@ class DapProxyTest {
                 .put("configuration", new JSONObject().put("type", "pwa-node").put("name", "child").put("__pendingTargetId", "t2")));
         adapter.parentReceived();
         try (Socket deaf = new Socket(InetAddress.getLoopbackAddress(), offeredPort(client.awaitRequest("attachedChildSession")))) {
-            CountDownLatch full = new CountDownLatch(1);
+            AtomicInteger sent = new AtomicInteger();
             Thread flood = new Thread(() -> {
                 try {
                     for (int i = 0; i < 400; i++) {
                         adapter.event(3, "output", new JSONObject().put("output", "x".repeat(100_000)));
-                        if (i == 20) {
-                            full.countDown();
-                        }
+                        sent.incrementAndGet();
                     }
                 } catch (IOException theLinkWasClosed) {
-                    full.countDown();
+                    sent.set(-1);
                 }
             }, "floods a child's link");
             flood.setDaemon(true);
             awaitConnections(3);
             flood.start();
-            full.await(10, TimeUnit.SECONDS);
+            // until every buffer between here and the deaf session is full
+            for (int before = -1; sent.get() == 0 || sent.get() != before;) {
+                before = sent.get();
+                java.util.concurrent.locks.LockSupport.parkNanos(300_000_000);
+            }
+            assertThat(sent.get()).as("the link stands still, and is open").isBetween(1, 399);
             adapter.event(1, "terminated", new JSONObject());
 
             assertThat(client.awaitEvent("terminated")).isNotNull();
