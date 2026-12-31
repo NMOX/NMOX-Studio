@@ -374,6 +374,7 @@ public final class RackTopComponent extends TopComponent {
             // only the disk write rides the lane — the one workspace writer
             // the v1.44 SaveLane sweep left on the EDT (v1.56 review, F3)
             org.json.JSONObject snapshot = RackIO.toJson(rack);
+            long read = org.nmox.studio.rack.service.RackService.getDefault().foreignReads();
             String saved = snapshot.toString(2);
             File savedIn = rack.getProjectDir();
             String projectName = savedIn.getName();
@@ -382,7 +383,7 @@ public final class RackTopComponent extends TopComponent {
                     // the disk is asked again on the lane, immediately before
                     // the write: a pull or a checkout since the patch was read
                     // refuses it, whatever the lock said a moment ago (3.4)
-                    org.nmox.studio.rack.service.RackService.getDefault().writePatch(target, snapshot);
+                    org.nmox.studio.rack.service.RackService.getDefault().writePatch(target, snapshot, read);
                     java.awt.EventQueue.invokeLater(() -> {
                         // what was saved is no longer at risk: that text, and not what was
                         // changed since the press or is another project's rack by now

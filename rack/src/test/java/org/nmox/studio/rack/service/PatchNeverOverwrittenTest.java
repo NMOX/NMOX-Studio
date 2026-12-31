@@ -202,10 +202,10 @@ class PatchNeverOverwrittenTest {
         int save = src.indexOf("Bundle.RackTopComponent_savePatch()");
         assertThat(save).isPositive();
         String listener = src.substring(save, src.indexOf("bar.add(save)", save));
-        assertThat(listener).contains("saveRefusal(target)").contains("writePatch(target, snapshot)")
+        assertThat(listener).contains("saveRefusal(target)").contains("writePatch(target, snapshot, read)")
                 .as("the listener writes through the service, never around it").doesNotContain("AtomicFiles.writeString(");
         assertThat(listener.indexOf("saveRefusal(target)"))
-                .isLessThan(listener.indexOf("writePatch(target, snapshot)"));
+                .isLessThan(listener.indexOf("writePatch(target, snapshot, read)"));
         // and the write itself asks the DISK first (3.4): the lock alone
         // could not see a pull that happened after a clean load
         String service = org.nmox.studio.rack.GateSources.stripComments(Files.readString(Path.of("src", "main", "java",
