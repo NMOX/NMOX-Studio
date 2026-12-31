@@ -421,4 +421,21 @@ class DbWorkspaceIOTest {
                 .as("only the identity heals; the connection itself survives")
                 .isEqualTo("b");
     }
+
+    @Test
+    @DisplayName("an entry that calls itself one of the Services window gets an id of its own; the rest of it, and the others, stay")
+    void aFileHasNoServicesConnections() {
+        String file = DbWorkspaceIO.toJson(List.of(
+                new ConnectionSpec("nb:theirs", "shop", DbEngine.MYSQL, "db.example", 3306, "d", "u", "", true),
+                new ConnectionSpec("mine", "own", DbEngine.POSTGRES, "h", 5432, "d", "u", "")));
+
+        List<ConnectionSpec> read = DbWorkspaceIO.fromJson(file);
+
+        assertThat(read).hasSize(2);
+        assertThat(read.get(0).id()).isNotBlank()
+                .doesNotContain(org.nmox.studio.dbstudio.engine.ServicesBackend.ID_PREFIX);
+        assertThat(read.get(0)).isEqualTo(new ConnectionSpec(
+                read.get(0).id(), "shop", DbEngine.MYSQL, "db.example", 3306, "d", "u", "", true));
+        assertThat(read.get(1).id()).isEqualTo("mine");
+    }
 }
