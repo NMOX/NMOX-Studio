@@ -48,7 +48,7 @@ class ForgeKeepsNoGrantGateTest {
     }
 
     private static String read(String path) throws Exception {
-        return Files.readString(Path.of("..").resolve(path), StandardCharsets.UTF_8);
+        return Files.readString(Path.of("..").resolve(path), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     @Test
