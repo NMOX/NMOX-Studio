@@ -41,6 +41,9 @@ js-debug 1.151.0 (U2), and what its journeys found.
 5. **A mend that waits for a lock is a new way to hang.** To say the end, the
    relay took the lock of a write that could stand still, before the adapter
    was stopped. The review found it by not reading a socket.
+6. **"It is said now" was written before it was seen.** The sentence for a
+   browser that does not come hung on an answer that js-debug never sends: it
+   prints its error and hangs up. The unit test had a fake that answered.
 
 ## 2026-12-31: v3.24.17
 
