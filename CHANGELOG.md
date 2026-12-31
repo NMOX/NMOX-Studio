@@ -4,6 +4,29 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.19] - 2026-12-31
+
+**CSS rules inside rules are coloured.** Nested CSS stood there as plain text.
+The colouring files of twenty languages were from VS Code 1.95, and are now
+those of 1.151.1 wherever our editor can read them.
+
+### Changed
+
+- **CSS**: nested rules with `&`, and `@layer` with its names.
+- **PHP**: `private(set)` on a property. **Swift**: `async` in a property that
+  is read with `await`. **Rust**: number types and `c"…"` strings.
+- **Ruby**: methods called without parentheses, and the brackets of `%i[ ]` and
+  `%w[ ]`. SQL inside a Ruby heredoc is plain text now, because
+  the new file hands it to a colouring for SQL that we do not ship.
+
+### For contributors
+
+- Each vendored grammar has a version or a commit
+  (`docs/engineering/dependencies.md`). Eighteen had none.
+- YAML's grammar stays at 1.95.0. The new one is written for the newest
+  Oniguruma, and our engine misreads it in 194 places without a word. A gate
+  fails on that way of writing.
+
 ## [3.24.18] - 2026-12-31
 
 **On Windows, breakpoints work in Python, Go and Chrome.** They were never
@@ -28939,6 +28962,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.19]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.18...v3.24.19
 [3.24.18]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.17...v3.24.18
 [3.24.17]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.16...v3.24.17
 [3.24.16]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.15...v3.24.16

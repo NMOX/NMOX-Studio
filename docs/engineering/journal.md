@@ -20,6 +20,21 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.19
+
+The grammars of VS Code 1.151.1 (U3).
+
+1. **An engine that refuses is kinder than one that misreads.** The compile gate
+   names every pattern joni will not take. It said nothing about 194 that joni
+   takes for something else: `\x{85 2028}` is a list of code points to
+   Oniguruma and seven characters to joni.
+2. **The newest file is not the better one.** YAML's was rewritten upstream for a
+   newer engine. Here it colours front matter and fences. Keeping the old one,
+   with the reason beside it, cost a paragraph.
+3. **Compare colours and not scopes.** By scope names the new Ruby file differs in
+   198 of 290 tokens. By the colour a person sees it differs in a handful, and
+   the two that were lost could be found.
+
 ## 2026-12-31: v3.24.18
 
 js-debug 1.151.0 (U2), and what its journeys found.

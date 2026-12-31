@@ -132,7 +132,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | H4 | One feature list on the README | S | H1 | done, 3.24.14 |
 | U1 | The platform after RELEASE310 (C4a) | L | G6, NetBeans 33 | held, 2026-12-31 |
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | done, 3.24.18 |
-| U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
+| U3 | The grammars from a current VS Code tag (C4b) | M | | done, 3.24.19 |
 | U4 | JavaFX after U1 | M | U1 | todo |
 | U5 | Small pins | S | | done, 3.24.17 |
 | S1 | Parts that left a window count, and the thread findings are read | M | G6 | done, 3.24.16 |
@@ -763,6 +763,11 @@ NetBeans 33 is out: measure both again there first. U4 waits with it.
   ledgers 26 and 25, and the early pause of ledger 156.
 - **U3** is C4b: the grammars from a current tag, and the eighteen with no
   recorded version (ledger 168).
+
+  Done 2026-12-31. Nineteen of the twenty changed files are from 1.151.1. YAML's
+  is not: it is written for an Oniguruma that joni is not
+  (`NOTICE-grammars.md`). The old and the new colours of one file per language
+  were compared character by character.
 - **U4**: JavaFX's new major, after U1, with ledger 99's text widths
   measured again on Linux as that item asks at each bump.
 - **U5**: the example device's pom, CycloneDX, and a decision written

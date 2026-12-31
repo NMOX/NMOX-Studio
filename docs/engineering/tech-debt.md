@@ -367,16 +367,6 @@ lane, and the platform writes a line to the log.
 - **On Windows** the platform always keeps every secret encrypted in its
   settings, for the Windows account; it uses no keychain there.
 
-### 168. Pins nobody can date, and two poms no bot reads
-Status: open [proof] Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins.
-
-From package C4. `docs/engineering/dependencies.md` says "not recorded" for
-eighteen grammars that came from projects of their own; to refresh one is to
-find out first which one it was. `examples/uptime-device/pom.xml` names the
-compiler and jar plugins itself and is two versions behind, and
-`.mvn/extensions.xml` is a second home of the NBM plugin's version. The page
-shows both; nothing proposes a change.
-
 ## Added by 3.24.3 (2026-12-28)
 
 ### 166. A merge, a revert or a push from the git window runs the repository's hooks unasked
@@ -2006,6 +1996,10 @@ registered and gated both. What is recorded here is what was not fixed.
   joni accepts and matches differently from Oniguruma passes every gate
   here unless a sample shows it; the samples are small, and the embed-only
   grammars are compiled, not run.
+  3.24.19 met one kind: several code points in one escape,
+  `\x{85 2028 2029}`, which joni reads letter by letter. The compile gate
+  passed it, and now looks for it. YAML's grammar stays at VS Code 1.95.0
+  for it.
 
 ### 133. A language server's error for a file in no project is logged SEVERE (3.5.5)
 Status: standing [correctness] A server's refusal for a file in no project is logged SEVERE by the platform. Reopens when: an answer that is not a refusal is still logged that way.
@@ -2545,7 +2539,6 @@ individual path needs a US or Canadian legal identity on an Azure billing
 account — a purchase and an identity, as 86 said. What reopens this is a
 Windows user blocked by SmartScreen, or a budget that names it. The
 original notes follow.
-
 
 Microsoft **renamed Trusted Signing to Artifact Signing**
 (<https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart>). Before
