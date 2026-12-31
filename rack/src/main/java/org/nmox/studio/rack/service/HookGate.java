@@ -11,11 +11,12 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.logging.Filter;
 import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.nmox.studio.core.trust.TrustRule;
@@ -95,7 +96,7 @@ final class HookGate {
     private static final String POST_COMMIT = "post-commit";
 
     /** How many frames lie between the settings and the hook at the most: 13 were counted with JGit 7.6. */
-    private static final int DEEPEST = 40;
+    static final int DEEPEST = 40;
 
     /** Who logs that a post-commit hook failed, as an error with its trace. */
     private static final Logger COMMITS = Logger.getLogger("org.eclipse.jgit.api.CommitCommand");
@@ -123,7 +124,7 @@ final class HookGate {
     static volatile Supplier<Command> who = HookGate::ofThisThread;
 
     /** The question where the repository could not be told: the hook and all its words. A test answers here. */
-    static volatile java.util.function.BiPredicate<String, String> somewhere = HookGate::askAboutOne;
+    static volatile BiPredicate<String, String> somewhere = HookGate::askAboutOne;
 
     private HookGate() {
     }
@@ -178,7 +179,7 @@ final class HookGate {
         }
         Answer answer = answerFor(command);
         if (answer != null && !answer.yes()) {
-            refuse(hook, command);
+            stop(hook, command); // a rebase comes by once for each commit, and it has been said
         }
         CommitHooks.Runs shown = answer == null ? NONE_YET : answer.shown();
         if (shown.covers(hook)) {
@@ -294,14 +295,18 @@ final class HookGate {
 
     private static void refuse(String hook, Command command) {
         if (hook.equals(POST_COMMIT)) {
-            SpokenRefusal.say(Bundle.HookGate_without(hook));
+            SpokenRefusal.say(Bundle.HookGate_without(hook)); // JGit goes on and shows nobody the exception
         }
-        HookGate.<RuntimeException>stop(new HookRefused(sentence(hook, command.repository(), commandOnTheStack()), hook));
+        stop(hook, command);
+    }
+
+    private static void stop(String hook, Command command) {
+        HookGate.<RuntimeException>sneak(new HookRefused(sentence(hook, command.repository(), commandOnTheStack()), hook));
     }
 
     /** JGit declares no exception here and hands this one on: it is its own, for a hook that refuses. */
     @SuppressWarnings("unchecked")
-    private static <T extends Throwable> void stop(Throwable refused) throws T {
+    private static <T extends Throwable> void sneak(Throwable refused) throws T {
         throw (T) refused;
     }
 
@@ -347,7 +352,7 @@ final class HookGate {
     private record Unless(Filter before) implements Filter {
 
         @Override
-        public boolean isLoggable(java.util.logging.LogRecord entry) {
+        public boolean isLoggable(LogRecord entry) {
             return !(entry.getThrown() instanceof HookRefused) && (before == null || before.isLoggable(entry));
         }
     }

@@ -381,6 +381,24 @@ class GitHooksPlatformTest {
         assertThat(asked).isEmpty();
     }
 
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_HOOKS_ON_WINDOWS)
+    @DisplayName("a rebase of two commits says once that they were made without their hook")
+    void aRebaseSaysItOnce() throws Exception {
+        try (Git git = Git.open(work.toFile())) {
+            answer = true;
+            commit(git, "third.txt");
+        }
+        Files.delete(dir.resolve("ran"));
+        answer = false;
+        List<String> said = new ArrayList<>();
+        SpokenRefusal.heard = said::add;
+        run("rebase");
+        assertThat(asked).hasSize(1);
+        assertThat(said).containsExactly(Bundle.HookGate_without("post-commit"));
+        assertThat(ran()).isEmpty();
+    }
+
     // ---- the reader --------------------------------------------------
 
     @Test
@@ -510,6 +528,24 @@ class GitHooksPlatformTest {
         unsafe.setAccessible(true);
         Object commit = ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(platform.loadClass(HookGate.COMMIT));
         assertThat(HookGate.of(commit).fromCommitWindow()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"merge", "rebase", "push"})
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_HOOKS_ON_WINDOWS)
+    @DisplayName("the hook is found well within the frames that are looked at")
+    void howFarItLooks(String command) throws Exception {
+        List<Long> away = new ArrayList<>();
+        HookGate.who = () -> {
+            away.add(StackWalker.getInstance().walk(frames -> frames
+                    .dropWhile(frame -> !frame.getMethodName().equals("beforeSettings"))
+                    .takeWhile(frame -> !(frame.getMethodName().equals("call") && frame.getClassName().startsWith("org.eclipse.jgit.hooks.")))
+                    .count()));
+            return HookGate.ofThisThread();
+        };
+        answer = true;
+        run(command);
+        assertThat(away).isNotEmpty().allMatch(frames -> frames > 5 && frames < HookGate.DEEPEST / 2);
     }
 
     /**
