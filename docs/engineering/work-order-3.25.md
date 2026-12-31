@@ -134,7 +134,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | todo |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
 | U4 | JavaFX after U1 | M | U1 | todo |
-| U5 | Small pins | S | | done, 2026-12-31 |
+| U5 | Small pins | S | | done, 3.24.17 |
 | S1 | Parts that left a window count, and the thread findings are read | M | G6 | done, 3.24.16 |
 
 **Order.** The first release is G1 with A0 and H1: money, files and true

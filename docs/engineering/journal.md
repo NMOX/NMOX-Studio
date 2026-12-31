@@ -20,6 +20,19 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.17
+
+KVASIR reads both streams (ledger 182), the small pins (U5), and what was
+learnt while the platform was measured (U1, held).
+
+1. **A new pin shows what the old one hid.** Reading why the enforcer 3.8.0
+   asks for Maven 3.9.0 showed that our own floor was false. Raising jQuery
+   showed that Classic Kit knew a library only by its exact file name.
+2. **A yes is for a sentence.** When the sentence changes, the yes is a new
+   one with a new name, and the person is told why they are asked again.
+3. **"Error" in a line is not an error.** The names of tests that passed fill
+   five places easily; what passed has to be known as well as what failed.
+
 ## 2026-12-31: v3.24.16
 
 The pictures at the door (H3), what a runner can show now (N2), and the

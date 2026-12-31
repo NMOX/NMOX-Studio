@@ -140,22 +140,6 @@ code again is a decision; one you only remember making is a guess.
 
 ## Added by 3.24.16 (2026-12-31)
 
-### 182. KVASIR is not told why most tests failed
-Status: standing [owner] KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. Reopens when: the owner says whether lines of stdout may go too.
-
-Measured 2026-12-31 with one wrong discount. `node --test` and `go test`
-wrote every line on stdout, so nothing would be sent. The first five lines
-of `cargo test` on stderr are its progress. Python's `unittest` writes to
-stderr, and its first five lines end before the reason.
-
-It is the owner's because of the consent. The dialog says "up to five
-sampled error lines", and a yes given to it is remembered. Lines of stdout
-would go out under a yes that was given for less. If the answer is that they
-may, the sentence changes in every language and the question is asked again.
-What can be done without that answer is to choose better among the lines of
-stderr, and to take secrets out of the command and the lines before they
-are sent.
-
 ### 183. What the new pictures showed and did not mend
 Status: open [correctness] MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored.
 
