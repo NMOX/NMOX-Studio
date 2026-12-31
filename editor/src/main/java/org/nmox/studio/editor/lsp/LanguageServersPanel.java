@@ -216,7 +216,8 @@ public final class LanguageServersPanel extends JPanel {
         private final Server server;
         private final JLabel statusLabel = new JLabel();
         private final JButton button = new JButton();
-        private final boolean builtIn;
+        /** A TypeScript 7 serves the files that this row's server would. */
+        private final boolean served;
 
         Row(Server server) {
             super(new BorderLayout(8, 0));
@@ -230,12 +231,14 @@ public final class LanguageServersPanel extends JPanel {
 
             JLabel name = new JLabel("<html><b>" + server.language() + "</b>&nbsp;&nbsp;"
                     + "<span style='color:#888'><code>" + server.binary() + "</code></span></html>");
-            java.io.File bundled = LanguageServers.TYPESCRIPT_BINARY.equals(server.binary()) ? TsNative.bundled.get() : null;
-            this.builtIn = bundled != null;
-            if (builtIn) {
-                // the one thing here the app brings itself: said in the row, with what this server adds to it
-                String says = NbBundle.getMessage(LanguageServersPanel.class,
-                        "LanguageServersPanel_tsBuiltIn", TsNative.versionOf(bundled));
+            // the person's own before the app's, as a file's launch asks (ledger 139)
+            java.io.File reader = LanguageServers.TYPESCRIPT_BINARY.equals(server.binary())
+                    ? TsNative.reader(LanguageServers.tscOnPath.get(), null) : null;
+            this.served = reader != null;
+            if (served) {
+                // what serves these files without this server: said in the row, with what the server adds to it
+                String says = NbBundle.getMessage(LanguageServersPanel.class, reader.equals(TsNative.bundled.get())
+                        ? "LanguageServersPanel_tsBuiltIn" : "LanguageServersPanel_tsOwn", TsNative.versionOf(reader));
                 JLabel note = new JLabel(PlainText.plain(says));
                 note.setToolTipText(PlainText.plain(says));
                 note.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
@@ -266,7 +269,7 @@ public final class LanguageServersPanel extends JPanel {
             } else {
                 statusLabel.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_missingMark"));
                 statusLabel.setForeground(MISSING);
-                if (builtIn) {
+                if (served) {
                     statusLabel.setText(" "); // nothing is missing for a new project
                 }
                 if (server.autoInstallable()) {

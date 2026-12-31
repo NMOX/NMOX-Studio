@@ -3146,7 +3146,7 @@ six are done, or when you press **Hide this list**.
   where nothing else does, and makes way for your own server or your
   project's compiler as soon as one may start.
   **Tools ▸ Language Servers…** says so under its TypeScript row when
-  your copy has it.
+  your copy has it, or names your own TypeScript 7 where that one serves.
   - In a project with TypeScript 7 installed, or none, it reports every
     error. Version 7 refuses some settings that 5 and 6 accept, so in a
     project with TypeScript 6 installed it reports errors until it meets
