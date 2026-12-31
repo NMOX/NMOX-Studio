@@ -278,18 +278,17 @@ class NoWayOutTest {
     @DisplayName("the probe gives the real servers what the product gives them")
     void theProbeAsksTheSame() throws Exception {
         String probe = Files.readString(Path.of("../scripts/probes/servers-that-ask/probe.mjs"), StandardCharsets.UTF_8);
-        Map<String, String> given = new HashMap<>();
-        NoWayOut.close(given, false);
+        Map<String, String> environment = new HashMap<>();
+        NoWayOut.close(environment, false);
+        // Windows keeps one spelling of a name, whichever came last
+        Map<String, String> given = new TreeMap<>();
+        environment.forEach((name, value) -> given.put(name.toUpperCase(java.util.Locale.ROOT), value));
         assertThat(probe).contains("const NOWHERE = '" + NoWayOut.NOWHERE + "';");
         String line = probe.lines().filter(l -> l.startsWith("const NO = {")).findFirst().orElseThrow();
-        given.forEach((name, value) -> {
-            if (name.equals(name.toUpperCase(java.util.Locale.ROOT))) {
-                assertThat(line).contains(" " + name + ": " + (value.equals(NoWayOut.NOWHERE) ? "NOWHERE" : "'" + value + "'"));
-            }
-        });
+        given.forEach((name, value) -> assertThat(line)
+                .contains(" " + name + ": " + (value.equals(NoWayOut.NOWHERE) ? "NOWHERE" : "'" + value + "'")));
         assertThat(probe).contains("const NO_SHARES = { NODE_OPTIONS: `--require \"${GUARD}\"`, SHELLCHECK_PATH: '' };")
                 .contains("'../../../editor/src/main/release/lsp/no-shares.cjs'");
-        assertThat(line.split(": ").length - 1).as("and no more").isEqualTo(
-                (int) given.keySet().stream().filter(n -> n.equals(n.toUpperCase(java.util.Locale.ROOT))).count());
+        assertThat(line.split(": ").length - 1).as("and no more").isEqualTo(given.size());
     }
 }
