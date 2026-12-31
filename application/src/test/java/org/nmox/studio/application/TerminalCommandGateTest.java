@@ -838,7 +838,7 @@ class TerminalCommandGateTest {
         if (windows) { // the small Git that other programs bring has no cygpath
             Files.writeString(copy, body.replace("cygpath", "no-such-cygpath"));
             assertThat(ended(pb)).as(slurp(tmp.resolve("said"))).isZero();
-            expected.set(0, expected.get(0).replace('\\', '/'));
+            expected.set(0, tmp.toRealPath().toString().replace('\\', '/') + "/app.es6:42:7"); // pwd says the folder's long name
             assertThat(Files.readAllLines(record)).as("without cygpath").isEqualTo(expected);
             Files.delete(record);
             Files.writeString(copy, body);
