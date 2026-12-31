@@ -88,7 +88,9 @@ class ShipGateNoRunnerTest {
                     [[ "$*" == *"json status"* ]] && { [ -e "$SCENE/running-$3" ] && echo in_progress || echo completed; exit; }
                     [ -e "$SCENE/mute" ] && exit 1
                     cat "$SCENE/jobs-$3";;
-                  "run rerun") [ -e "$SCENE/red-later" ] && echo 'Process completed with exit code 1.' > "$SCENE/said-771"
+                  "run rerun") [ -e "$SCENE/by-hand" ] && { rm "$SCENE/by-hand"; : > "$SCENE/running-$3"; echo $(( $(n "again-$3") + 1 )) > "$SCENE/again-$3"; echo "already running" >&2; exit 1; }
+                    [ -e "$SCENE/refused" ] && exit 1
+                    [ -e "$SCENE/red-later" ] && echo 'Process completed with exit code 1.' > "$SCENE/said-771"
                     echo $(( $(n "again-$3") + 1 )) > "$SCENE/again-$3"; : > "$SCENE/running-$3";;
                   "run list")
                     [[ "$*" == *"--branch main"* ]] && case $(shown 99) in
@@ -134,6 +136,26 @@ class ShipGateNoRunnerTest {
         assertThat(ran.reruns()).containsExactly("run rerun 77 --failed", "run rerun 77 --failed");
         assertThat(ran.longWaits()).containsExactly("300");
         assertThat(git(origin, "tag")).as("the tag is where the gate pushes to").isEqualTo("v9.9.9");
+    }
+
+    @Test
+    @DisplayName("a run somebody started again while the gate waited is running, and the gate goes on; a refusal of any other kind stops it")
+    void startedAgainByHand() throws Exception {
+        red(77, 1, "771 build (macos)");
+        Files.writeString(state.resolve("by-hand"), "");
+        Ran ran = gate();
+        assertThat(ran.out()).contains("run 77 is running already", "tagged v9.9.9").doesNotContain("RERUN-REFUSED");
+        assertThat(ran.exit()).isZero();
+
+        git(repo, "tag", "-d", "v9.9.9");
+        git(origin, "tag", "-d", "v9.9.9");
+        Files.delete(state.resolve("merged"));
+        Files.delete(state.resolve("again-77"));
+        Files.writeString(state.resolve("refused"), "");
+        ran = gate();
+        assertThat(ran.out()).contains("RERUN-REFUSED: 77");
+        assertThat(ran.exit()).isEqualTo(1);
+        assertThat(state.resolve("merged")).doesNotExist();
     }
 
     @Test

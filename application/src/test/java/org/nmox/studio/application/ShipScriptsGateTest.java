@@ -151,8 +151,12 @@ class ShipScriptsGateTest {
     @DisplayName("release-run-verdict.sh: a finished-red release run is re-run once, then fails by name — and a stale read never aborts a healthy one")
     void releaseRunVerdictDecides() throws Exception {
         assertThat(verdict("21", "completed:failure:1", "0", "0"))
-                .as("21 assets is the release being whole; a red run that still uploaded everything is done")
-                .isEqualTo("complete");
+                .as("the files do not outrank the run: what failed after them is the cask (ledger 162)")
+                .isEqualTo("rerun");
+        assertThat(verdict("21", "completed:success:1", "0", "0")).isEqualTo("complete");
+        assertThat(verdict("21", "in_progress::1", "0", "0")).as("the files are there and nothing is red").isEqualTo("complete");
+        assertThat(verdict("21", "", "0", "0")).as("GitHub did not say").isEqualTo("complete");
+        assertThat(verdict("21", "completed:failure:1", "1", "1")).isEqualTo("fail");
         assertThat(verdict("16", "completed:failure:1", "0", "0"))
                 .as("finished red, not yet re-run → re-run its failed jobs").isEqualTo("rerun");
         assertThat(verdict("16", "completed:failure:1", "1", "1"))
@@ -177,7 +181,7 @@ class ShipScriptsGateTest {
         assertThat(verdict("16", "completed:failure:1", "0", "1", "failed", "2"))
                 .as("a failure after two waits for a machine still has its one re-run").isEqualTo("rerun");
         assertThat(verdict("16", "completed:failure:1", "1", "1", "unread", "0")).isEqualTo("fail");
-        assertThat(verdict("21", "completed:failure:1", "0", "1", "no-runner", "4")).isEqualTo("complete");
+        assertThat(verdict("21", "completed:failure:1", "0", "1", "no-runner", "4")).isEqualTo("no-runner");
         assertThat(run("bash", SCRIPTS.resolve("release-run-verdict.sh").toString()))
                 .as("no arguments → non-zero, never a silent verdict").isNotZero();
     }

@@ -57,6 +57,13 @@ again_green() {
 # queue that kept the checks pending for half an hour walked into the
 # merge below with nothing verified, and the tree-identity fast path
 # then called that head "green" and tagged it.
+# A run somebody started again while the gate waited to do the same is
+# running, which is all the gate wanted (ledger 162).
+run_again() {
+  gh run rerun "$1" --failed && return 0
+  case "$(gh run view "$1" --json status --jq .status 2>/dev/null)" in ""|completed) return 1;; esac
+  echo "run $1 is running already"
+}
 GREEN=0
 # 150 rounds of thirty seconds: three lanes take 25 to 30 minutes on a
 # quiet night and a queued runner adds to that, so sixty rounds (3.5.13
@@ -77,7 +84,7 @@ while [ $((i+=1)) -le 150 ]; do
         echo "no machine for run $(echo $IDLE); running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"
         sleep $((NO_RUNNER*300-300))
         for R in $IDLE; do
-          gh run rerun "$R" --failed || { echo "RERUN-REFUSED: $R"; exit 1; }
+          run_again "$R" || { echo "RERUN-REFUSED: $R"; exit 1; }
           RERUNS="$RERUNS $R"
         done
         # the old failure is still what GitHub answers for a moment: ten looks for the new run
@@ -142,7 +149,7 @@ else
   echo "tree differs from PR head (main moved) — waiting for main CI"
   RERAN=0; NO_RUNNER=0; i=0
   while [ $((i+=1)) -le 90 ]; do
-    R=$(gh run list --branch main --commit "$SHA" --json status,conclusion,databaseId --jq '.[0] | .status+":"+(.conclusion // "")+":"+(.databaseId|tostring)' 2>/dev/null)
+    R=$(gh run list --workflow build-and-test.yml --branch main --commit "$SHA" --json status,conclusion,databaseId --jq '.[0] | .status+":"+(.conclusion // "")+":"+(.databaseId|tostring)' 2>/dev/null)
     V=${R%:*}
     echo "main: $V::$SHA"
     [[ "$V" == completed:success ]] && break
@@ -161,7 +168,7 @@ else
       NO_RUNNER=$((NO_RUNNER+1))
       echo "no machine for main's run ${R##*:}; running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"
       sleep $((NO_RUNNER*300-300))
-      gh run rerun "${R##*:}" --failed || { echo "RERUN-REFUSED: ${R##*:}"; exit 1; }
+      run_again "${R##*:}" || { echo "RERUN-REFUSED: ${R##*:}"; exit 1; }
       for look in 1 2 3 4 5 6 7 8 9 10; do
         sleep 15
         [ "$(gh run view "${R##*:}" --json status --jq .status 2>/dev/null)" = completed ] || break

@@ -68,11 +68,18 @@ if ($azure) {
     # The dlib reads AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_CLIENT_SECRET
     # from the environment through DefaultAzureCredential - they are never
     # passed on the command line.
+    # By version AND by content: what comes down is run with the signing
+    # credentials in its environment (ledger 165). The hash is nuget.org's own
+    # record of this version, the catalog entry's packageHash (SHA512, base64).
     $clientVersion = '1.0.60'
+    $clientSha512 = '72ko4GcVh3JUDTIiolc06PlEV2y+SCckldlM6BKbFKCyf/pzeMDaupTu8fXcINBNow7Brz+2P3PtX7chK+pXxA=='
     $nupkg = "$env:RUNNER_TEMP\trusted-signing-client.zip"
     $clientDir = "$env:RUNNER_TEMP\trusted-signing-client"
     if (-not (Test-Path $clientDir)) {
         Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Trusted.Signing.Client/$clientVersion" -OutFile $nupkg
+        $hex = (Get-FileHash $nupkg -Algorithm SHA512).Hash
+        $actual = [Convert]::ToBase64String([byte[]] -split ($hex -replace '..', '0x$& '))
+        if ($actual -cne $clientSha512) { throw "Trusted Signing client $clientVersion is not the one that was pinned: sha512 $actual" }
         Expand-Archive $nupkg -DestinationPath $clientDir
     }
     $dlib = Join-Path $clientDir 'bin\x64\Azure.CodeSigning.Dlib.dll'

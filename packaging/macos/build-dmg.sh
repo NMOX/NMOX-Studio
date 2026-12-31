@@ -587,41 +587,11 @@ elif [ -n "${MACOS_NOTARY_APPLE_ID:-}" ]; then
                  --team-id "${MACOS_NOTARY_TEAM_ID:?MACOS_NOTARY_TEAM_ID required beside the Apple ID}")
 fi
 
-# Submit one artifact and wait for Apple's verdict. --wait makes the
-# release lane fail loudly on a rejection instead of publishing something
-# Gatekeeper will refuse; `notarytool log` prints WHY, which is the only
-# way to debug a rejection (the verdict alone never says).
+# One artifact to Apple and back; anything but Accepted ends the release here
+# instead of publishing something Gatekeeper will refuse. How it asks, and
+# what it does when the line breaks: notarize.sh.
 notarize() {
-    local artifact="$1" out status id
-    echo "==> Notarizing $(basename "$artifact") (Apple's queue decides how long this takes)"
-    # `notarytool submit --wait` EXITS ZERO ON A REJECTED SUBMISSION. Its
-    # exit code reports whether the round trip worked, not what Apple
-    # decided - the VERDICT is in the output, exactly as `gofmt -l` puts
-    # its verdict in the output rather than its exit code (v1.352.0).
-    # MEASURED: v2.188.1 came back `status: Invalid`, this guard did not
-    # fire, and the run sailed into `stapler`, which failed two steps
-    # later with a CloudKit "Record not found" that named neither the
-    # bundle nor the reason. Read the status.
-    out=$(xcrun notarytool submit "$artifact" ${NOTARY_ARGS[@]+"${NOTARY_ARGS[@]}"} \
-              --wait --timeout 45m 2>&1) || true
-    echo "$out"
-    status=$(printf '%s\n' "$out" | awk '/^[[:space:]]*status:/ { print $2; exit }')
-    id=$(printf '%s\n' "$out" | awk '/^[[:space:]]*id:/ { print $2; exit }')
-    if [ "$status" != "Accepted" ]; then
-        echo "ERROR: notarization was refused for $artifact (status: ${status:-unknown})"
-        # A refusal that does not say why is not a refusal anyone can act
-        # on. The log names the offending file; fetch it here rather than
-        # telling a human to re-run a command with credentials they may
-        # not have locally.
-        if [ -n "$id" ]; then
-            echo "==> Apple's notary log for submission $id"
-            xcrun notarytool log "$id" ${NOTARY_ARGS[@]+"${NOTARY_ARGS[@]}"} || \
-                echo "       (could not fetch the log for $id)"
-        else
-            echo "       (no submission id in the output; nothing to look up)"
-        fi
-        exit 1
-    fi
+    packaging/macos/notarize.sh "$1" ${NOTARY_ARGS[@]+"${NOTARY_ARGS[@]}"} || exit 1
 }
 
 if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
@@ -735,6 +705,13 @@ if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
         notarize "$DMG"
         xcrun stapler staple "$DMG"
         xcrun stapler validate "$DMG"
+        # What the person drags out must carry its own ticket: that one is
+        # what lets a first launch work with no network. It went through two
+        # copies and a compression since it was stapled, so it is asked.
+        INSIDE="$(mktemp -d)"
+        hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$INSIDE" >/dev/null
+        xcrun stapler validate "$INSIDE/$(basename "$BUNDLE")" || { hdiutil detach "$INSIDE" >/dev/null; echo "ERROR: the app inside the image lost its ticket"; exit 1; }
+        hdiutil detach "$INSIDE" >/dev/null
         echo "==> Done: $DMG"
         echo "    Developer ID signed, notarized and stapled - no Gatekeeper prompt,"
         echo "    and no quarantine attribute to clear."

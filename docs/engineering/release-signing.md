@@ -182,11 +182,19 @@ half really took is at the bottom. Specifically:
   sign that library inside its jar (unzip, sign, rezip) in
   `build-dmg.sh` — a known, bounded piece of work, not a redesign.
 - **The stapled ticket travelling with `cp -R`** into the DMG staging
-  directory is assumed, not measured. If `stapler validate` on the app
-  inside a mounted DMG ever fails, copy with `ditto` instead.
-- **Timing.** Apple's notary queue is usually minutes and occasionally
-  much longer; the lane waits up to 45 minutes and then fails the release
-  rather than publishing an unnotarized DMG under a notarized tag.
+  directory was assumed until 3.24.14. Every build now mounts the finished
+  image and asks `stapler validate` about the app inside it. If that ever
+  fails, copy with `ditto` instead.
+- **Timing.** Apple takes about twenty minutes for each of the two files
+  and the lane waits up to an hour for each (`notarize.sh`), then fails the
+  release rather than publishing an unnotarized DMG under a notarized tag.
+  A lost connection asks about the same submission again.
+- **Why the two waits follow each other.** The image holds the app WITH its
+  ticket, so it cannot be made before the app's answer is there; and the
+  image's own ticket is for exactly those bytes. Handing in only the image
+  would give the app a ticket too, but the app inside would not carry it, and
+  the first launch with no network is what the README promises. One ticket
+  less would save twenty minutes that nobody waits through.
 
 ---
 

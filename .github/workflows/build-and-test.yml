@@ -6,15 +6,43 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+  pull-requests: read   # which pull request made this commit of main
+  checks: read          # and whether its Mac was green
+
 jobs:
+  # A pull request is built on all three, always. A commit of main that is a
+  # green pull request's own tree is not built on a Mac a second time: Macs
+  # are what GitHub is short of (scripts/already-built-on-a-mac.sh).
+  systems:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      os: ${{ steps.pick.outputs.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Pick the systems
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ALL='["ubuntu-latest","macos-latest","windows-latest"]'
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(scripts/already-built-on-a-mac.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")" = yes ]; then
+            ALL='["ubuntu-latest","windows-latest"]'
+            echo "::notice::no Mac: the pull request built this very tree on one, green"
+          fi
+          echo "os=$ALL" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: systems
     # Prove the cross-platform claim: the full verify (tests + SpotBugs gate)
     # runs on Linux, macOS and Windows, on JDK 25 (the build's floor; the
     # bytecode it emits still targets Java 21).
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, macos-latest, windows-latest ]
+        os: ${{ fromJSON(needs.systems.outputs.os) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
