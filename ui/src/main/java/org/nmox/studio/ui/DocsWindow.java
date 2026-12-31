@@ -53,7 +53,7 @@ final class DocsWindow {
     void asAtFirst() {
         if (maximised) {
             maximised = false;
-            press("Window", "org.netbeans.core.windows.actions.MaximizeWindowAction");
+            pressMaximise();
         }
         size(USUAL);
         Mode editor = WindowManager.getDefault().findMode("editor");
@@ -83,16 +83,14 @@ final class DocsWindow {
 
     /** Maximises the window that has the focus, as a double click on its tab does. */
     void maximise() {
-        maximised = press("Window", "org.netbeans.core.windows.actions.MaximizeWindowAction");
+        maximised = pressMaximise();
     }
 
     /** Closes an open window for one picture, as its close button does; {@link #asAtFirst} opens it again. */
-    void without(String... ids) {
-        for (String id : ids) {
-            TopComponent window = WindowManager.getDefault().findTopComponent(id);
-            if (window != null && window.isOpened() && window.close()) {
-                closed.add(window);
-            }
+    void without(String id) {
+        TopComponent window = WindowManager.getDefault().findTopComponent(id);
+        if (window != null && window.isOpened() && window.close()) {
+            closed.add(window);
         }
     }
 
@@ -112,7 +110,8 @@ final class DocsWindow {
      */
     void besideTheDock() {
         noNavigator = true;
-        without("navigatorTC", "favorites");
+        without("navigatorTC");
+        without("favorites");
         dock(DOCK_BESIDE_THE_RACK);
     }
 
@@ -139,10 +138,11 @@ final class DocsWindow {
      * asked for it, and the platform's Favorites with it.
      */
     void sideBySide(String first, String second, String under) {
+        TopComponent below = WindowManager.getDefault().findTopComponent(under);
         javax.swing.Timer opened = new javax.swing.Timer(3_000, e -> {
             without("favorites");
             dock(DOCK_BESIDE_THE_RACK);
-            dropOnEditor(WindowManager.getDefault().findTopComponent(under), "bottom");
+            dropOnEditor(below, "bottom");
             dropOnEditor(file(second), "right");
             TopComponent left = file(first);
             if (left != null) {
@@ -235,10 +235,10 @@ final class DocsWindow {
                 InputEvent.BUTTON1_DOWN_MASK, at.x, at.y, 1, false, MouseEvent.BUTTON1));
     }
 
-    private static boolean press(String category, String id) {
-        Action action = Actions.forID(category, id);
+    private static boolean pressMaximise() {
+        Action action = Actions.forID("Window", "org.netbeans.core.windows.actions.MaximizeWindowAction");
         if (action == null) {
-            LOG.warning("no action " + category + "/" + id);
+            LOG.warning("the platform has no Maximize action");
             return false;
         }
         action.actionPerformed(new ActionEvent(WindowManager.getDefault().getMainWindow(),

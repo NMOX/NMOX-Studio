@@ -67,7 +67,7 @@ final class KvasirLcdText {
     /** Where emphasis may close: before nothing, a space, or one of these. */
     private static final String AFTER = ".,;:!?)]}\"'\u201D\u2019\u00BB\u2014\u2013-|\u2026";
 
-    /** One to three words, as every script writes them: a vowel sign of Hindi is a mark, not a letter. */
+    /** One to three words, as every script writes them: a vowel sign of Hindi is a combining mark, not a letter. */
     private static final String WORDS = "\\p{L}[\\p{L}\\p{M}\\p{N}]*(?: [\\p{L}\\p{M}\\p{N}]+){0,2}";
     /**
      * Those words and a colon: {@code Fix:}, {@code Root cause:}. French sets

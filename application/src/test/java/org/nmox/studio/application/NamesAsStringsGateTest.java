@@ -73,7 +73,9 @@ class NamesAsStringsGateTest {
             "SearchResultsSplit looks for the platform's search and replace panels by the start both names share");
 
     /** Constants that have the shape of a class's name and name none: a preference key, a system property. */
-    private static final Map<String, String> KEYS = Map.of();
+    private static final Map<String, String> KEYS = Map.of(
+            "org.netbeans.spi.editor.highlighting.HighlightsContainer.ATTR_EXTENDS_EOL",
+            "the platform's own key for a highlight that reaches the end of its line; its constant holds this text");
 
     /**
      * A call whose constant is a window's id.
