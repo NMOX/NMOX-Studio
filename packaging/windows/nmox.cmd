@@ -43,7 +43,15 @@ rem 100%done or a^b arrived mangled. The value is read into a variable with
 rem delayed expansion OFF (so ! stays a character), appended with it ON (so
 rem & | < > ^ % in the value are never parsed again), and carried out of the
 rem inner SETLOCAL by FOR /F into a context where it is off again.
+rem
+rem Windows' own programs are named by their whole path (3.24.15). git runs an
+rem editor with its own programs first on PATH, and there find is another
+rem program: it found no process, and a commit was given up a second after its
+rem message had opened. cmd also looks in the current folder before PATH, and
+rem that folder is the repository.
 setlocal DisableDelayedExpansion
+set "NMOX_SYS=%SystemRoot%\System32"
+set "NMOX_RUN="
 set "NMOX_EXE=%~dp0..\bin\nmoxstudio64.exe"
 set "NMOX_ARGS="
 set "NMOX_VALUE="
@@ -171,10 +179,10 @@ if %NMOX_TRY% lss 5 goto mkreq
 exit /b 1
 :recordwrite
 set "NMOX_CP="
-for /f "tokens=2 delims=:" %%C in ('chcp') do set "NMOX_CP=%%C"
+for /f "tokens=2 delims=:" %%C in ('%NMOX_SYS%\chcp.com') do set "NMOX_CP=%%C"
 if defined NMOX_CP set "NMOX_CP=%NMOX_CP: =%"
 if defined NMOX_CP set "NMOX_CP=%NMOX_CP:.=%"
-chcp 65001 >nul
+%NMOX_SYS%\chcp.com 65001 >nul
 :recordput
 setlocal EnableDelayedExpansion
 if "!NMOX_KIND!"=="open" goto recordfile
@@ -188,7 +196,7 @@ goto recorded
 >>"!NMOX_REQ!\items" echo(!NMOX_LINE!
 :recorded
 endlocal
-if defined NMOX_CP chcp %NMOX_CP% >nul
+if defined NMOX_CP %NMOX_SYS%\chcp.com %NMOX_CP% >nul
 exit /b 0
 :append
 setlocal EnableDelayedExpansion
@@ -321,10 +329,10 @@ set /a NMOX_N+=1
 if %NMOX_N% geq 120 goto awaitsilent
 goto awaitsleep
 :awaitalive
-tasklist /FI "PID eq %NMOX_PID%" /NH 2>nul | find " %NMOX_PID% " >nul
+%NMOX_SYS%\tasklist.exe /FI "PID eq %NMOX_PID%" /NH 2>nul | %NMOX_SYS%\find.exe " %NMOX_PID% " >nul
 if errorlevel 1 goto awaitgone
 :awaitsleep
-ping -n 2 127.0.0.1 >nul
+%NMOX_SYS%\ping.exe -n 2 127.0.0.1 >nul
 goto await
 :awaitrefused
 setlocal EnableDelayedExpansion
