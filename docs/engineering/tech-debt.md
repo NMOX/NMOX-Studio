@@ -326,7 +326,7 @@ shows both; nothing proposes a change.
 ## Added by 3.24.3 (2026-12-28)
 
 ### 166. A merge, a revert or a push from the git window runs the repository's hooks unasked
-Status: open [security] A commit from the git window asks before the repository's hooks run. Merge, revert, rebase, pull and push from the same menu do not ask.
+Status: open [security] A commit from the git window asks before the repository's hooks run. Merge, revert, cherry-pick, rebase, pull and push from the same menu do not ask.
 
 Found by the review of package B5 as a commit that ran a repository's
 `pre-commit` hook, trusted or not, and measured with the app's own JGit. It
@@ -337,6 +337,12 @@ is as old as the platform's git window.
   repository is not trusted, the question of Workspace Trust is asked and
   names the hook files or the folder. Keep Safe closes the commit window and
   commits nothing.
+- **Where trust cannot be given, the question is for one commit.** No trust
+  is stored for the home folder, `~/NMOX` or a folder above home, and on a
+  slow disk it may not be known in time. The first cut closed the commit
+  window there, with no yes to give; its review found that. Now the hooks are
+  named and a yes keeps the window open for this commit. Nothing is stored,
+  so it is no grant, and the next commit asks again.
 - **Where the question stands, and why not at the action.** The plan said:
   in front of the commit action wherever it is registered. That would have
   left doors open. The Team menu and the context menus build their rows in
@@ -354,19 +360,20 @@ is as old as the platform's git window.
   question is asked there too. A hook that is written while the commit window
   is open is not seen.
 - **What is left.** A merge and a revert that make a commit run `pre-commit`,
-  and a push runs `pre-push`: measured by the same test. A rebase, and a pull
+  a cherry-pick runs `post-commit`, and a push runs `pre-push`: measured by
+  the same test. A rebase, and a pull
   that merges, go the same way in JGit's classes (read, not tried). None of
   these is asked about.
 - **How far it reaches.** A clone brings no hooks: git leaves them out. An
   unpacked archive with its `.git` folder does, and so does a repository's
-  setting that names a hooks folder. The person has to merge, revert, rebase,
-  pull or push in it. Opening such a folder, its status, a diff and staging
+  setting that names a hooks folder. The person has to merge, revert,
+  cherry-pick, rebase, pull or push in it. Opening such a folder, its status, a diff and staging
   run nothing.
 - **What does not work.** JGit runs every hook through one object,
   `FS.DETECTED`, which is final and made when its class loads, and the
   factory it is made by is private. The platform's own `GitHook` is asked
   before a commit from the dialog, but its refusal is caught and the commit
-  goes on. What is left to try for the other five: each opens a window of its
+  goes on. What is left to try for the other six: each opens a window of its
   own first or starts at a menu row, so each needs its own reading, or JGit's
   jar needs a change.
 - **The journeys see it.** The census takes a start of JGit's as the

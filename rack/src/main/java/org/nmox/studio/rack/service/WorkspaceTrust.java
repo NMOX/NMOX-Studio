@@ -579,20 +579,15 @@ public final class WorkspaceTrust {
      * sentence.
      */
     public static String askToStart(File dir) {
-        return whileAsking(dir, () -> ask(dir, true, question));
+        return whileAsking(dir, () -> ask(dir, true));
     }
 
     /** {@link #askToStart} for a tool that takes nothing from the folders above: {@code docker build} is handed one folder. */
     public static String askToStartHere(File dir) {
-        return askToStartHere(dir, question);
+        return ask(dir, false);
     }
 
-    /** {@link #askToStartHere(File)} where the caller words the question itself ({@link CommitHooks}); the rule is the same one. */
-    static String askToStartHere(File dir, java.util.function.Predicate<File> asks) {
-        return ask(dir, false, asks);
-    }
-
-    private static String ask(File dir, boolean aboveToo, java.util.function.Predicate<File> asks) {
+    private static String ask(File dir, boolean aboveToo) {
         Start start = null;
         File assumed = null;
         // each yes is followed by another look: the folder, the repository it is part of, what lies
@@ -604,7 +599,7 @@ public final class WorkspaceTrust {
                     return null;
                 }
                 case ASK -> {
-                    if (!asks.test(start.folder())) {
+                    if (!question.test(start.folder())) {
                         // the answer is the person's own, and a button that then does nothing still
                         // reads as a broken button: every door says it, because this one does (3.17.0)
                         return Bundle.WorkspaceTrust_keptSafe(plainly(dir.getAbsolutePath(), 160));
@@ -770,7 +765,7 @@ public final class WorkspaceTrust {
     }
 
     private static boolean askAboutAbove(File dir, List<Above> above) {
-        return askWith(dir, aboveText(dir, above), Bundle.WorkspaceTrust_allowAbove());
+        return askWith(dir, Bundle.WorkspaceTrust_title(), aboveText(dir, above), Bundle.WorkspaceTrust_allowAbove());
     }
 
     /**
@@ -872,7 +867,7 @@ public final class WorkspaceTrust {
     static boolean askThePerson(File dir, String first) {
         File with = java.awt.GraphicsEnvironment.isHeadless() ? null : askedWith(dir);
         String words = questionText(dir, openFolder(), with);
-        if (askWith(dir, words.replaceFirst("(?i)^<html>", "$0" + java.util.regex.Matcher.quoteReplacement(first)), Bundle.WorkspaceTrust_trustWorkspace())) {
+        if (askWith(dir, Bundle.WorkspaceTrust_title(), words.replaceFirst("(?i)^<html>", "$0" + java.util.regex.Matcher.quoteReplacement(first)), Bundle.WorkspaceTrust_trustWorkspace())) {
             answeredYes(dir, with);
             return true;
         }
@@ -880,7 +875,7 @@ public final class WorkspaceTrust {
     }
 
     /** One dialog: {@code words}, a button that says {@code yes}, and Keep Safe, which is the default answer. */
-    private static boolean askWith(File dir, String words, String yes) {
+    static boolean askWith(File dir, String title, String words, String yes) {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             // With no screen there is nobody to ask, and nobody answered
             // (3.17.0). Until then the answer was yes, so that a launch with
@@ -904,7 +899,7 @@ public final class WorkspaceTrust {
         javax.swing.JComponent body = shown(words);
         NotifyDescriptor nd = new NotifyDescriptor(
                 body,
-                Bundle.WorkspaceTrust_title(),
+                title,
                 NotifyDescriptor.DEFAULT_OPTION,
                 NotifyDescriptor.WARNING_MESSAGE,
                 new Object[]{trustOption, keepSafe},

@@ -1516,9 +1516,14 @@ it, which names the hook files, or the folder the git setting
 same yes the rack asks for. A repository without hooks, or one you trust, is
 not asked about. The question comes from every way to that window: the
 chip, the **Team** menu, a file's context menu, and **Commit** in the Show
-Changes and Diff windows. A merge, a revert, a rebase, a pull and a push run
-hooks too and do not ask yet: leave them alone in a repository that came as
-an archive and that you do not trust.
+Changes and Diff windows.
+Your home folder and `~/NMOX` are never trusted as a whole. In a repository
+kept there, and wherever it cannot be found out in time whether the folder is
+trusted, the question is about this one commit instead. **Allow Once** leaves
+the commit window open and remembers nothing, so the next commit asks again.
+A merge, a revert, a cherry-pick, a rebase, a pull and a push run hooks too
+and do not ask yet: leave them alone in a repository that came as an archive
+and that you do not trust.
 
 ![The platform's Show History window opened from the git chip, with the branch and dirty count in the status line](images/git-history.png)
 

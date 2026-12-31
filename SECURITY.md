@@ -32,8 +32,8 @@ These are the product's own promises. Breaking one is a vulnerability.
   computer, and opening it signs in there as you: those servers open no such
   path, and the ones for Go and TOML, which cannot be kept from it, wait for
   trust. A commit asks before a repository's own hooks run. One gap is known
-  and open: a merge, a revert, a rebase, a pull or a push that you start in
-  an untrusted repository runs its hooks unasked. A clone brings no hooks; an
+  and open: a merge, a revert, a cherry-pick, a rebase, a pull or a push that
+  you start in an untrusted repository runs its hooks unasked. A clone brings no hooks; an
   archive unpacked with its `.git` folder can.
   Anything else that makes a tool run in, or read its
   configuration from, an untrusted folder is in scope. So is a file in a

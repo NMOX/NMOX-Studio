@@ -72,7 +72,7 @@ On Windows a path can name another computer, and opening it signs in there as yo
 A commit asks before a repository's own hooks run.
   = CommitHooksTest, CommitHooksPlatformTest
 
-One gap is known and open: a merge, a revert, a rebase, a pull or a push that you start in an untrusted repository runs its hooks unasked.
+One gap is known and open: a merge, a revert, a cherry-pick, a rebase, a pull or a push that you start in an untrusted repository runs its hooks unasked.
   = ledger 166
 
 A clone brings no hooks; an archive unpacked with its .git folder can.

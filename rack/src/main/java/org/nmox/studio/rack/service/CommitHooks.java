@@ -10,6 +10,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
@@ -46,20 +47,41 @@ import org.openide.windows.OnShowing;
  * settings would be one that could differ. Looking starts nothing of the
  * repository's.
  *
- * <p><b>The rule is Workspace Trust's own</b> ({@link WorkspaceTrust#askToStartHere(File)}),
+ * <p><b>The rule is Workspace Trust's own</b> ({@link WorkspaceTrust#startHere(File, boolean)}),
  * the one the GIT device goes by: in a trusted repository hooks run as they
- * do in a terminal and nobody is asked, and a yes here is the yes to the
- * folder.
+ * do in a terminal and nobody is asked, and a yes to its question is the yes
+ * to the folder.
  *
- * <p>Merge, revert, rebase and push run hooks as well and open other windows
- * or none. They are not asked about here: item 166 says so.
+ * <p><b>Where that question cannot help, there is one for this commit</b>
+ * ({@link #once}). No trust is ever stored for the home folder, for
+ * {@code ~/NMOX} or for a folder above home, and people keep their settings
+ * in a repository there; and on a slow disk it may not be known in time
+ * whether the folder is trusted. A refusal would close a window that worked
+ * before, with no yes to give. So the hooks are named and the person says
+ * yes to this commit. <b>That yes is not a grant:</b> it is stored nowhere,
+ * no listener hears of it, {@link WorkspaceTrust} goes on answering as
+ * before for every other tool and every folder beneath, and the next commit
+ * window asks again. What it lets run is what a commit in a terminal would.
+ *
+ * <p>Merge, revert, cherry-pick, rebase and push run hooks as well and open
+ * other windows or none. They are not asked about here: item 166 says so.
+ *
+ * <p>If a new platform renames the panel, no commit window is recognised
+ * here and nothing says so while the app runs; the build is what notices
+ * ({@code CommitHooksPlatformTest}).
  */
 @OnShowing
 @Messages({
     "# Stands in front of the question \"Do you trust the files in this folder?\". {0} - lines the program makes: the path of each hook",
     "CommitHooks_runs=A commit here starts these programs, the git hooks of this repository:<br><br>{0}<br><br>",
     "# Stands in front of the question \"Do you trust the files in this folder?\". core.hooksPath is the name of a git setting and is not translated. {0} - a folder, a path",
-    "CommitHooks_folder=A commit here starts the programs it finds in this folder, which the git setting core.hooksPath names:<br><br>{0}<br><br>"
+    "CommitHooks_folder=A commit here starts the programs it finds in this folder, which the git setting core.hooksPath names:<br><br>{0}<br><br>",
+    "# Stands in the question CommitHooks_once where the hooks could not be listed",
+    "CommitHooks_unknown=It could not be found out in time whether this repository has git hooks. Those are programs, and a commit starts them.<br><br>",
+    "CommitHooks_onceTitle=Git Hooks",
+    "# {0} - one of CommitHooks_runs, CommitHooks_folder and CommitHooks_unknown, {1} - the repository, a path",
+    "CommitHooks_once=<html><b>Commit here this once?</b><br><br>{0}Repository: <code>{1}</code><br><br>A yes is for this commit only. It does not trust the folder, nothing is<br>remembered, and the next commit here asks again.</html>",
+    "CommitHooks_allowOnce=Allow Once"
 })
 public final class CommitHooks implements Runnable {
 
@@ -96,6 +118,9 @@ public final class CommitHooks implements Runnable {
     /** The question: the folder it is about, and the words in front of it. A test answers here. */
     static volatile BiPredicate<File, String> question = WorkspaceTrust::askThePerson;
 
+    /** The question for one commit: the repository and all its words. A test answers here. */
+    static volatile BiPredicate<File, String> once = CommitHooks::askForThisCommit;
+
     /** Where the platform's classes are found: the loader that sees every module. A test names the packaged ones. */
     static volatile Supplier<ClassLoader> loader = CommitHooks::everyModule;
 
@@ -103,6 +128,7 @@ public final class CommitHooks implements Runnable {
         loader = CommitHooks::everyModule;
         look = CommitHooks::lookWithJGit;
         question = WorkspaceTrust::askThePerson;
+        once = CommitHooks::askForThisCommit;
     }
 
     @Override
@@ -140,18 +166,64 @@ public final class CommitHooks implements Runnable {
         }
     }
 
+    /** How long the event thread looks before it asks, both looks together; the last of them may add {@link WorkspaceTrust#EDT_WAIT_LOOK_MS}. */
+    static final int WAIT_MS = 1500;
+
     /**
      * Null when a commit in {@code repository} may go on, else why not, as a
      * sentence. Asks the person where hooks would run and the repository is
-     * not trusted.
+     * not trusted. Only the person's own No is a reason not to go on.
      */
     static String askToCommit(File repository) {
-        if (WorkspaceTrust.startHere(repository, false).starts()) {
+        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+        WorkspaceTrust.Start start = WorkspaceTrust.startHere(repository, false);
+        if (start.starts()) {
             return null;
         }
-        Runs runs = lookBriefly(repository);
-        return runs.nothing() ? null
-                : WorkspaceTrust.askToStartHere(repository, folder -> question.test(folder, words(runs)));
+        Runs runs = lookBriefly(repository, until);
+        if (runs.nothing()) {
+            return null;
+        }
+        start = settled(repository, start, null, until);
+        // each yes is followed by another look, as in WorkspaceTrust: the folder, then the repository it is part of
+        for (int asked = 0; asked < 5 && start.answer() == WorkspaceTrust.StartAnswer.ASK; asked++) {
+            File folder = start.folder();
+            if (!question.test(folder, words(runs))) {
+                return keptSafe(repository);
+            }
+            until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+            start = settled(repository, WorkspaceTrust.startHere(repository, false, folder), folder, until);
+        }
+        // never trusted as a whole, not known in time, or anything else a yes to the folder does not change
+        return start.starts() || once.test(repository, onceWords(repository, runs)) ? null : keptSafe(repository);
+    }
+
+    /** The answer about trust, waited for until {@code until} where it is still being worked out. */
+    private static WorkspaceTrust.Start settled(File repository, WorkspaceTrust.Start start, File assumed, long until) {
+        if (start.answer() != WorkspaceTrust.StartAnswer.NOT_YET) {
+            return start;
+        }
+        WorkspaceTrust.Start now;
+        do { // once at least: it may have come while the hooks were looked for
+            now = WorkspaceTrust.startHere(repository, false, assumed);
+        } while (now.answer() == WorkspaceTrust.StartAnswer.NOT_YET && System.nanoTime() < until);
+        return now;
+    }
+
+    private static String keptSafe(File repository) {
+        return Bundle.WorkspaceTrust_keptSafe(WorkspaceTrust.plainly(repository.getAbsolutePath(), 160));
+    }
+
+    /** The words of the question for one commit. */
+    static String onceWords(File repository, Runs runs) {
+        String first = words(runs);
+        return Bundle.CommitHooks_once(first.isEmpty() ? Bundle.CommitHooks_unknown() : first,
+                WorkspaceTrust.leftToRight(repository.getAbsolutePath()));
+    }
+
+    /** Stores nothing, whatever the answer. */
+    private static boolean askForThisCommit(File repository, String words) {
+        return WorkspaceTrust.askWith(repository, Bundle.CommitHooks_onceTitle(), words, Bundle.CommitHooks_allowOnce());
     }
 
     /** What stands in front of the question: every file by name, or the folder where none is there yet. */
@@ -166,11 +238,12 @@ public final class CommitHooks implements Runnable {
     }
 
     /** The disk is read by a worker. One that does not answer in time is a reason to ask, not to go on. */
-    private static Runs lookBriefly(File repository) {
+    private static Runs lookBriefly(File repository, long until) {
         AtomicReference<Runs> answer = new AtomicReference<>(Runs.UNKNOWN);
         Function<File, Runs> now = look;
         try {
-            GitWhere.later(() -> answer.set(now.apply(repository))).waitFinished(WorkspaceTrust.EDT_WAIT_PRESS_MS);
+            GitWhere.later(() -> answer.set(now.apply(repository)))
+                    .waitFinished(Math.max(1, TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime())));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }
