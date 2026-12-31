@@ -185,8 +185,6 @@ final class AgentPortKeep {
         static final KeyringSecrets INSTANCE = new KeyringSecrets();
 
         private volatile boolean keyringUsable = true;
-        /** False when the keychain refused the last save. */
-        private volatile boolean kept = true;
         /** No balloon of its own: the window says that the token is kept for this session only ({@link #durable}). */
         private final SecretStore store = new SecretStore(() -> keyringUsable, this::degrade, null);
 
@@ -197,7 +195,7 @@ final class AgentPortKeep {
 
         @Override
         public void save(String key, char[] value, String description) {
-            kept = store.save(key, value, description);
+            store.save(key, value, description);
         }
 
         @Override
@@ -207,7 +205,7 @@ final class AgentPortKeep {
 
         @Override
         public boolean durable() {
-            return kept && store.durable();
+            return store.durable();
         }
 
         private void degrade(Throwable t) {

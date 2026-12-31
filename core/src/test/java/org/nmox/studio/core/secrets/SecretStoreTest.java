@@ -53,11 +53,13 @@ class SecretStoreTest {
         assertThat(said).as("balloons").hasValue(1);
         assertThat(store.readText(NAME)).as("the one typed last, not the one the keychain still has").isEqualTo("new");
         assertThat(gaveUp).as("one no does not give up the keychain").isEmpty();
+        assertThat(store.durable()).as("the Agent Port asks whether its token outlives the app").isFalse();
 
         TestKeychain.refuses = false;
         assertThat(store.saveText(NAME, "new", "a test")).isTrue();
         assertThat(TestKeychain.HELD).containsEntry(NAME, "new");
         assertThat(store.readMemory(NAME)).isNull();
+        assertThat(store.durable()).isTrue();
     }
 
     @Test

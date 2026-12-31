@@ -82,9 +82,11 @@ public final class SecretStore {
         this.warning = warning;
     }
 
-    /** False once secrets are held in memory only: what is saved now is gone when the application ends. */
+    /** False while a secret is held in memory only, all of them or one that was refused: it is gone when the application ends. */
     public boolean durable() {
-        return usable.getAsBoolean();
+        synchronized (memory) {
+            return usable.getAsBoolean() && memory.isEmpty();
+        }
     }
 
     /**
