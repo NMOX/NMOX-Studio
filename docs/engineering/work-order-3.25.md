@@ -764,10 +764,11 @@ NetBeans 33 is out: measure both again there first. U4 waits with it.
 - **U3** is C4b: the grammars from a current tag, and the eighteen with no
   recorded version (ledger 168).
 
-  Done 2026-12-31. Nineteen of the twenty changed files are from 1.151.1. YAML's
-  is not: it is written for an Oniguruma that joni is not
-  (`NOTICE-grammars.md`). The old and the new colours of one file per language
-  were compared character by character.
+  Done 2026-12-31. Seventeen of the twenty changed files are from 1.151.1. C++, R
+  and YAML keep theirs: the newer file was slower, or lost colours, or is written
+  for an Oniguruma that joni is not (`NOTICE-grammars.md`). The old and the new
+  colours were compared character by character, the larger languages over real
+  files.
 - **U4**: JavaFX's new major, after U1, with ledger 99's text widths
   measured again on Linux as that item asks at each bump.
 - **U5**: the example device's pom, CycloneDX, and a decision written

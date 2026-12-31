@@ -199,8 +199,8 @@ that changes without the tree changing. Package C4 of
 | tact<br>tact-lang/tact-vscode | sha256 f817bcfe | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-24 |
 | tcl<br>bitwisecook/vscode-tcl | sha256 cd478026 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
 | vlang<br>vlang/vscode-vlang | sha256 b3b8a46c | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| VS Code's own<br>c, clojure, coffeescript, cpp, csharp, css, dart, fsharp, groovy, handlebars, html, html-derivative, ignore, ini, java, javascript, javascriptreact, json, julia, less, lua, makefile, perl, php, pug, python, r, ruby, rust, scss, shell, swift, typescript, typescriptreact, xml | 1.151.1 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| VS Code's own<br>yaml | 1.95.0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
+| VS Code's own<br>c, clojure, coffeescript, csharp, css, dart, fsharp, groovy, handlebars, html, html-derivative, ignore, ini, java, javascript, javascriptreact, json, julia, less, lua, makefile, perl, php, pug, python, ruby, rust, scss, shell, swift, typescript, typescriptreact, xml | 1.151.1 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
+| VS Code's own<br>cpp, r, yaml | 1.95.0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
 | vue<br>vuejs/language-tools | commit cd7a6e5 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
 | vyper<br>tintinweb/vscode-vyper | commit 8cb5090 | `editor/…/NOTICE-grammars.md` | `VyperVerticalTest` | no (10) | 2026-09-14 |
 | wit<br>bytecodealliance/vscode-wit | sha256 426c1ef3 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-09-01 |

@@ -6,26 +6,30 @@ All notable changes to NMOX Studio are documented here. The format follows
 
 ## [3.24.19] - 2026-12-31
 
-**CSS rules inside rules are coloured.** Nested CSS stood there as plain text.
-The colouring files of twenty languages were from VS Code 1.95, and are now
-those of 1.151.1 wherever our editor can read them.
+**Ruby's method calls are coloured, with and without parentheses.** The colouring
+files of twenty languages came from VS Code 1.95. Seventeen are now those of
+VS Code 1.151.1. Three stay as they were, because the newer file was worse here.
 
 ### Changed
 
-- **CSS**: nested rules with `&`, and `@layer` with its names.
+- **Ruby**: a method behind a dot has the colour of a function. Symbols and hash
+  keys are orange, not yellow.
+- **Rust**: `u8`, `usize`, `str` and the other built-in types have the colour that
+  types have elsewhere, and `c"…"` is a string.
 - **PHP**: `private(set)` on a property. **Swift**: `async` in a property that
-  is read with `await`. **Rust**: number types and `c"…"` strings.
-- **Ruby**: methods called without parentheses, and the brackets of `%i[ ]` and
-  `%w[ ]`. SQL inside a Ruby heredoc is plain text now, because
-  the new file hands it to a colouring for SQL that we do not ship.
+  is read with `await`, `sending`, and `@unchecked` in a list of protocols.
+- **CSS in a Vue or Svelte file and in Markdown**: an `@media` inside a rule, and
+  what follows it. A `.css` file is coloured by another part of the editor and
+  looks the same as before.
+- **C#**: what stands in the braces of a `$"…"` string is coloured as code.
 
 ### For contributors
 
+- C++, R and YAML keep their files of 1.95.0, and `NOTICE-grammars.md` says why.
 - Each vendored grammar has a version or a commit
   (`docs/engineering/dependencies.md`). Eighteen had none.
-- YAML's grammar stays at 1.95.0. The new one is written for the newest
-  Oniguruma, and our engine misreads it in 194 places without a word. A gate
-  fails on that way of writing.
+- Two gates are new. One fails on an escape that our engine reads letter by
+  letter, the other on a language that a grammar asks for and nobody registers.
 
 ## [3.24.18] - 2026-12-31
 
