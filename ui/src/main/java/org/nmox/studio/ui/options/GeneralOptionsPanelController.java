@@ -65,8 +65,19 @@ public class GeneralOptionsPanelController extends OptionsPanelController {
     private String languageOnDisk = "";
 
     /** The shared node the update-check startup task gates on. */
-    private static java.util.prefs.Preferences prefs() {
-        return NbPreferences.root().node("nmox/ui");
+    private final java.util.prefs.Preferences prefs;
+
+    public GeneralOptionsPanelController() {
+        this(NbPreferences.root().node("nmox/ui"));
+    }
+
+    /**
+     * For a test: a node with no file behind it. The platform's node reads
+     * its file back after each write, and a value set in that moment is lost
+     * (ledger 178).
+     */
+    GeneralOptionsPanelController(java.util.prefs.Preferences prefs) {
+        this.prefs = prefs;
     }
 
     /** The per-user launcher conf, or null when there is no userdir (tests, odd boots). */
@@ -98,7 +109,7 @@ public class GeneralOptionsPanelController extends OptionsPanelController {
     @Override
     public void update() {
         getPanel();
-        updateCheck.setSelected(prefs().getBoolean("updateCheck", true));
+        updateCheck.setSelected(prefs.getBoolean("updateCheck", true));
         Path conf = userConf();
         // the read is a small file, but it is disk: hop off the EDT and back
         CONF_RP.post(() -> {
@@ -112,7 +123,7 @@ public class GeneralOptionsPanelController extends OptionsPanelController {
 
     @Override
     public void applyChanges() {
-        prefs().putBoolean("updateCheck", updateCheck.isSelected());
+        prefs.putBoolean("updateCheck", updateCheck.isSelected());
         String chosen = UiLocale.SUPPORTED.get(Math.max(0, language.getSelectedIndex())).code();
         if (chosen.equals(languageOnDisk)) {
             return;
@@ -177,7 +188,7 @@ public class GeneralOptionsPanelController extends OptionsPanelController {
 
     @Override
     public boolean isChanged() {
-        boolean updateChanged = updateCheck.isSelected() != prefs().getBoolean("updateCheck", true);
+        boolean updateChanged = updateCheck.isSelected() != prefs.getBoolean("updateCheck", true);
         String chosen = UiLocale.SUPPORTED.get(Math.max(0, language.getSelectedIndex())).code();
         return updateChanged || !chosen.equals(languageOnDisk);
     }

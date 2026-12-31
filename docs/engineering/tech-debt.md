@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-43 items.
+44 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -46,6 +46,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
 | 170 | correctness | A late receipt that cannot be saved is only in its balloon, and a connection held for a file that cannot be written is lost when the app closes. |
 | 167 | correctness | A key or password typed into the app can be refused by the keychain without a word: the platform only logs it. |
 | 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
@@ -170,6 +171,17 @@ something behind that another one looks for.
 Seen in the twenty builds of 3.24.10. A test that leaves itself out when it
 finds a machine slow or a port taken proves nothing that day and says so
 nowhere.
+
+### 178. A setting changed while the platform writes the last one can be lost
+Status: open [correctness] The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one.
+
+The platform lets go of the settings' lock before it reports that the file
+changed, and the report loads the file. The gap is microseconds wide, and a
+person who changes one setting twice in it is not expected; a test that did
+turned one Windows build red (3.24.11). It is shown by holding the gap open:
+`FileUtil.runAtomicAction` around a `flush` and a second `put`. The mend is the
+platform's. A test that sets the same setting twice uses a node with no file
+behind it, as `GeneralOptionsPanelControllerTest` does.
 
 ## Added by 3.24.10 (2026-12-30)
 
