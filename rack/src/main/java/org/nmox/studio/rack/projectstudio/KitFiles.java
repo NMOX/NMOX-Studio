@@ -99,14 +99,15 @@ final class KitFiles {
             }
             return done;
         }
-        boolean typed = editor.isModified();
+        boolean behind = !editor.isModified() && !readAgain(page, editor, open);
         Rewrite[] done = new Rewrite[1];
         Runnable edit = () -> {
             try {
+                boolean theirs = behind || editor.isModified(); // asked here: a key may have come first
                 String before = open.getText(0, open.getLength());
                 String after = change.apply(before);
                 replaceWhatDiffers(open, before, after);
-                done[0] = new Rewrite(before, after, typed && !after.equals(before));
+                done[0] = new Rewrite(before, after, theirs && !after.equals(before));
             } catch (javax.swing.text.BadLocationException outsideTheText) {
                 throw new IllegalStateException(outsideTheText);
             }
@@ -118,10 +119,48 @@ final class KitFiles {
                 throw new IllegalStateException(protectedText);
             }
         });
-        if (done[0].changed() && !typed) {
+        if (done[0].changed() && !done[0].unsaved()) {
             editor.saveDocument();
+            // the platform may answer a save with a question instead
+            return new Rewrite(done[0].before(), done[0].after(), editor.isModified());
         }
         return done[0];
+    }
+
+    /**
+     * Waits until an open page without changes shows what the file says: a
+     * pull may have written it a moment ago. The platform reads it again by
+     * itself, once it has been told.
+     *
+     * @return false when it did not get there: the page is then not saved, because that would undo the pull
+     */
+    private static boolean readAgain(File page, org.openide.cookies.EditorCookie editor, javax.swing.text.StyledDocument open) throws IOException {
+        org.openide.filesystems.FileObject file = org.openide.filesystems.FileUtil.toFileObject(
+                org.openide.filesystems.FileUtil.normalizeFile(page));
+        file.refresh();
+        for (int i = 0; i < 100; i++) { // two seconds
+            String[] shown = new String[1];
+            onEventThread(() -> {
+                try {
+                    shown[0] = open.getText(0, open.getLength());
+                } catch (javax.swing.text.BadLocationException outsideTheText) {
+                    throw new IllegalStateException(outsideTheText);
+                }
+            });
+            if (shown[0].equals(file.asText().replace("\r\n", "\n").replace('\r', '\n'))) {
+                return true;
+            }
+            if (editor.isModified() || javax.swing.SwingUtilities.isEventDispatchThread()) {
+                return false; // the person types, or it is read again on this thread
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new java.io.InterruptedIOException("interrupted before the open page was changed");
+            }
+        }
+        return false;
     }
 
     /** Only the part that is another one, so the caret and the marks beside it stay where they are. */

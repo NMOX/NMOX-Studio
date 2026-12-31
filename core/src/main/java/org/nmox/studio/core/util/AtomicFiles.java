@@ -129,13 +129,15 @@ public final class AtomicFiles {
 
     /**
      * The file a link of the same name leads to: a project file shared by
-     * two folders stays shared (3.24.12). A link to anything else is
+     * two folders stays shared (3.24.12). Only the product's own project
+     * files, by their name: a component a clone links to another project's
+     * is not one. A link to anything else is
      * replaced by the file, as every link was before. A stranger's clone can
      * hold a {@code .nmoxapi.json} that leads to the person's
      * {@code .zshrc}, and a save must not write there.
      */
     private static Path behindItsLink(Path target) {
-        if (!Files.isSymbolicLink(target)) {
+        if (!target.getFileName().toString().startsWith(".nmox") || !Files.isSymbolicLink(target)) {
             return target;
         }
         try {

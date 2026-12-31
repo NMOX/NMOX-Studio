@@ -154,6 +154,7 @@ class JourneyGateTest {
     void errandsAreNarrow() {
         assertThat(List.of(
                 "/usr/sbin/lsof -nP -iTCP -sTCP:LISTEN -F pcn",
+                "C:\\Windows\\system32\\netstat.exe -ano",
                 "/usr/local/bin/docker ps -a --no-trunc --format {{json .}}",
                 "C:\\Program Files\\Docker\\docker.exe version --format {{.Server.Version}}",
                 "\"C:\\Program Files\\Git\\cmd\\git.exe\" --version",

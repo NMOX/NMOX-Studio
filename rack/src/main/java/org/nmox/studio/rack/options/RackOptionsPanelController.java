@@ -30,6 +30,8 @@ import org.openide.util.NbPreferences;
 )
 @org.openide.util.NbBundle.Messages({
     "RackOptions_DisplayName=Rack & Cloud",
+    "RackOptionsPanelController_keychainUnavailable=Keychain unavailable",
+    "RackOptionsPanelController_tokensNotSaved=Cloud API tokens will not be saved this session.",
     "RackOptions_Keywords=rack reflex token digitalocean hetzner cloudflare browser run serve kvasir ai claude chatgpt gemini openai google anthropic ollama lm studio local model server",
     "RackOptionsPanelController_openServedPage=Open the served page in the Browser tab after Run",
     "RackOptionsPanelController_providerCombo=KVASIR AI provider",
@@ -168,12 +170,13 @@ public class RackOptionsPanelController extends OptionsPanelController {
         }
     }
 
-    /** Nothing is held in memory here: a token the keychain does not take is not kept, and the log says so. */
+    /** A token the keychain does not take is held until the end, for the Infra Designer too, and said. */
     private static final org.nmox.studio.core.secrets.SecretStore TOKENS = new org.nmox.studio.core.secrets.SecretStore(
             () -> true,
             t -> java.util.logging.Logger.getLogger(RackOptionsPanelController.class.getName()).log(
-                    java.util.logging.Level.WARNING, "cloud token not saved: keychain unavailable", t),
-            null);
+                    java.util.logging.Level.WARNING, "cloud token held in memory only: keychain unavailable", t),
+            new org.nmox.studio.core.secrets.SecretStore.Warning(Bundle::RackOptionsPanelController_keychainUnavailable,
+                    Bundle::RackOptionsPanelController_tokensNotSaved));
 
     /** Off-EDT lane for the blocking keychain writes. */
     private static final org.openide.util.RequestProcessor TOKEN_RP =
@@ -191,7 +194,7 @@ public class RackOptionsPanelController extends OptionsPanelController {
         try {
             String value = new String(password).trim();
             if (!value.isEmpty()) {
-                TOKENS.saveToKeychain("nmox.cloud." + key, value.toCharArray(),
+                TOKENS.saveText("nmox.cloud." + key, value,
                         "NMOX Studio cloud API token (" + key + ")");
                 // the Infra Designer and the Ops Hub remember what they read
                 org.nmox.studio.core.secrets.SecretStore.writtenElsewhere("nmox.cloud." + key);

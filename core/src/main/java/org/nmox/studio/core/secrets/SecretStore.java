@@ -63,8 +63,16 @@ public final class SecretStore {
     java.util.function.LongSupplier clock = System::nanoTime;
     /** When a refusal was said last, or null. Guarded by {@link #memory}. */
     private Long refusedAt;
-    /** Used only when the keychain fails. Guarded by itself: a reader must never copy an array that is being wiped. */
-    private final Map<String, char[]> memory = new HashMap<>();
+    /**
+     * What the keychain did not take, for the whole application: a name two
+     * windows write has one value, wherever it was typed. Guarded by itself:
+     * a reader must never copy an array that is being wiped.
+     */
+    private static final Map<String, char[]> memory = new HashMap<>();
+    /** How often each name was written or removed. A save whose number is not the last has nothing to say about it. */
+    private static final Map<String, Long> writes = new HashMap<>();
+    /** Held only while a call is queued and counted, never while the keychain is waited for. */
+    private static final Object QUEUEING = new Object();
 
     /**
      * The first two belong to the class that owns the names: there they are a
@@ -117,11 +125,18 @@ public final class SecretStore {
      * @return true when the keychain has it, false when it is held in memory only, which the person is told
      */
     public boolean save(String name, char[] value, String description) {
-        if (saveAndCheck(name, value, description)) {
-            forgetMemory(name);
-            return true;
+        long mine = queue(name, value, description);
+        boolean kept = mine > 0 && holds(name, value);
+        synchronized (QUEUEING) {
+            if (mine > 0 && writes.get(name) != mine) {
+                return true; // written again or removed since: that call looks after the name
+            }
+            if (kept) {
+                forgetMemory(name);
+                return true;
+            }
+            holdInMemory(name, value);
         }
-        holdInMemory(name, value);
         if (usable.getAsBoolean()) {
             sayRefused();
         }
@@ -163,8 +178,10 @@ public final class SecretStore {
 
     /** Removes what is kept under a name, from the keychain and from memory. */
     public void delete(String name) {
-        deleteFromKeychain(name);
-        forgetMemory(name);
+        synchronized (QUEUEING) {
+            deleteFromKeychain(name);
+            forgetMemory(name);
+        }
     }
 
     // ---- the keychain alone, for a secret that is moved from an older place
@@ -183,16 +200,23 @@ public final class SecretStore {
 
     /** Hands a value to the keychain and nowhere else. False when it cannot be used: nothing is held then. */
     public boolean saveToKeychain(String name, char[] value, String description) {
+        return queue(name, value, description) > 0;
+    }
+
+    /** The number of this write, or 0 when the keychain cannot be used. The platform's call only queues. */
+    private long queue(String name, char[] value, String description) {
         if (usable.getAsBoolean()) {
             try {
-                // a copy: the platform wipes the array it is given
-                Keyring.save(name, value.clone(), description);
-                return true;
+                synchronized (QUEUEING) {
+                    // a copy: the platform wipes the array it is given
+                    Keyring.save(name, value.clone(), description);
+                    return writes.merge(name, 1L, Long::sum);
+                }
             } catch (Throwable t) {
                 failed(t);
             }
         }
-        return false;
+        return 0;
     }
 
     /**
@@ -202,9 +226,11 @@ public final class SecretStore {
      * is locked, or whose prompt the person refused.
      */
     public boolean saveAndCheck(String name, char[] value, String description) {
-        if (!saveToKeychain(name, value, description)) {
-            return false;
-        }
+        return saveToKeychain(name, value, description) && holds(name, value);
+    }
+
+    /** Whether the keychain gives this value back. It waits for what is queued ahead of it. */
+    private boolean holds(String name, char[] value) {
         char[] kept = readKeychain(name);
         boolean same = Arrays.equals(kept, value);
         wipe(kept);
@@ -239,8 +265,11 @@ public final class SecretStore {
     public boolean deleteFromKeychain(String name) {
         if (usable.getAsBoolean()) {
             try {
-                Keyring.delete(name);
-                return true;
+                synchronized (QUEUEING) {
+                    Keyring.delete(name);
+                    writes.merge(name, 1L, Long::sum);
+                    return true;
+                }
             } catch (Throwable t) {
                 failed(t);
             }

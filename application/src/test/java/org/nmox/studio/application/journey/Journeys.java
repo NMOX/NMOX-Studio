@@ -1076,6 +1076,7 @@ final class Journeys {
 
     static final List<Errand> OWN_ERRANDS = List.of(
             new Errand("lsof", "-nP -iTCP -sTCP:LISTEN", false, "which ports serve, for the status line"),
+            new Errand("netstat", "-ano", false, "the same on Windows"),
             new Errand("ldconfig", "-p", false, "the platform's native access library asks Linux where its libraries are"),
             new Errand("docker", "ps ", false, "the Docker chip"),
             new Errand("docker", "version ", false, "the Docker chip"),

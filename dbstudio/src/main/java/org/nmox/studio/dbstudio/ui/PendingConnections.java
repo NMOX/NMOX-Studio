@@ -24,6 +24,8 @@ import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.RP;
     "DbStudioTopComponent_askedElsewhere=Nothing was changed — the question was about another project",
     "DbStudioTopComponent_savedInItsOwn={0} was saved in {1}, the project it was made for",
     "DbStudioTopComponent_connectionWaiting={0} is not saved in {1} yet — it is kept here and written as soon as the file can be; its password stays in the keychain",
+    // {0} the connections' names, {1} the project's file
+    "DbStudioTopComponent_earlierChange=Your earlier change to {0}, which could not be saved then, now replaces what {1} says",
     // {0} the entry's name in the system's keychain
     "DbStudioTopComponent_olderStays=The password saved by an earlier version stays in the keychain as {0}, since another project may use it"
 })
@@ -52,6 +54,10 @@ final class PendingConnections {
     final List<HeldConnection> heldConnections = new ArrayList<>();
     /** Held connections already said as waiting — said once, not once per reload. */
     private final java.util.Set<HeldConnection> heldSaid = new java.util.HashSet<>();
+    /** Those of an earlier start: the file may have moved on since, so replacing its connection is said. */
+    private final java.util.Set<HeldConnection> fromBefore = new java.util.HashSet<>();
+    /** The names whose connection in the file one of those has just replaced. */
+    private final List<String> replaced = new ArrayList<>();
 
     /** EDT: {@code spec} was just confirmed; it is held until a write carries it. */
     void holdUntilSaved(ConnectionSpec spec) {
@@ -125,7 +131,9 @@ final class PendingConnections {
         for (ConnectionSpec spec : kept) {
             if (java.util.stream.Stream.concat(heldConnections.stream(), removalsPending.stream())
                     .noneMatch(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()))) {
-                heldConnections.add(new HeldConnection(dir, spec));
+                HeldConnection held = new HeldConnection(dir, spec);
+                heldConnections.add(held);
+                fromBefore.add(held);
             }
         }
     }
@@ -168,6 +176,9 @@ final class PendingConnections {
         for (HeldConnection held : heldConnections) {
             if (!readOnly && held.dir().equals(dir)) {
                 ConnectionSpec spec = held.spec();
+                if (fromBefore.remove(held) && window.specs.stream().anyMatch(s -> s.id().equals(spec.id()) && !s.equals(spec))) {
+                    replaced.add(spec.name());
+                }
                 window.specs.removeIf(s -> s.id().equals(spec.id()));
                 window.specs.add(spec);
             } else if (heldSaid.add(held)) {
@@ -179,6 +190,12 @@ final class PendingConnections {
 
     /** EDT: the held connections a read could not take, said — last, so the status line keeps it. */
     void sayHeldWaiting(List<String> waiting) {
+        if (!replaced.isEmpty()) {
+            String said = Bundle.DbStudioTopComponent_earlierChange(String.join(", ", replaced), DbWorkspaceIO.FILENAME);
+            replaced.clear();
+            window.status(said, Color.GRAY);
+            window.notice(said, null, false);
+        }
         if (waiting.isEmpty()) {
             return;
         }

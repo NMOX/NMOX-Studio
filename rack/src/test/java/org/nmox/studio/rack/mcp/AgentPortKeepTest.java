@@ -290,7 +290,7 @@ class AgentPortKeepTest {
     // ---- stand-ins ---------------------------------------------------------
 
     /** The keychain as a map; records deletes so forget can be proven. */
-    static final class MapSecrets implements AgentPortKeep.Secrets {
+    static class MapSecrets implements AgentPortKeep.Secrets {
 
         final Map<String, char[]> map = new HashMap<>();
         final List<String> deleted = new java.util.ArrayList<>();

@@ -34,6 +34,8 @@ final class AgentPortKeep {
     static final String KEEP = "agentport.keep";
     static final String PORT = "agentport.keep.port";
     static final String AUTOSTART = "agentport.autostart";
+    /** Set while the keychain may still hold a token that was given up: the new one was refused. */
+    static final String GIVEN_UP = "agentport.keep.givenup";
     static final String TOKEN_KEY = "nmox.agentport.token";
     /** Read by the Welcome's Getting Started column (ui GettingStartedSignals). */
     static final String STARTED = "agentport.started";
@@ -55,8 +57,8 @@ final class AgentPortKeep {
         }
     }
 
-    /** How one start went: the port, and whether the agent must be told something new. */
-    record Started(AgentPort port, boolean moved, boolean newToken) {
+    /** How one start went: the port, whether the agent must be told something new, and whether that lasts. */
+    record Started(AgentPort port, boolean moved, boolean newToken, boolean kept) {
     }
 
     private final Preferences prefs;
@@ -111,7 +113,13 @@ final class AgentPortKeep {
         }
         prefs.putInt(PORT, running.port());
         prefs.putBoolean(KEEP, true);
-        return secrets.durable();
+        boolean durable = secrets.durable();
+        if (durable) {
+            prefs.remove(GIVEN_UP);
+        } else {
+            prefs.putBoolean(GIVEN_UP, true);
+        }
+        return durable;
     }
 
     /** Forgets both: the keychain entry is deleted, the preferences removed, autostart off. */
@@ -120,6 +128,7 @@ final class AgentPortKeep {
         prefs.remove(PORT);
         prefs.remove(AUTOSTART);
         prefs.remove(KEEP);
+        prefs.remove(GIVEN_UP);
     }
 
     /**
@@ -141,14 +150,16 @@ final class AgentPortKeep {
 
     private Started startPort(McpTools tools, String productVersion) throws IOException {
         if (!keeping()) {
-            return new Started(AgentPort.start(tools, productVersion), false, false);
+            return new Started(AgentPort.start(tools, productVersion), false, false, true);
         }
         char[] kept = secrets.read(TOKEN_KEY);
         String token = kept == null ? null : new String(kept);
         if (kept != null) {
             Arrays.fill(kept, '\0');
         }
-        boolean newToken = !AgentPort.wellFormedToken(token);
+        // in the session that was refused, the store answers from memory: that is the new one
+        boolean givenUp = prefs.getBoolean(GIVEN_UP, false) && secrets.durable();
+        boolean newToken = givenUp || !AgentPort.wellFormedToken(token);
         if (newToken) {
             token = AgentPort.newToken();
         }
@@ -173,10 +184,8 @@ final class AgentPortKeep {
             port = AgentPort.start(tools, productVersion, 0, token);
             moved = true;
         }
-        if (moved || newToken) {
-            keep(port);
-        }
-        return new Started(port, moved, newToken);
+        boolean lasts = !(moved || newToken) || keep(port);
+        return new Started(port, moved, newToken, lasts);
     }
 
     /** The OS keychain, with the {@code Passwords} fallback: a failing backend degrades to memory, never to disk. */

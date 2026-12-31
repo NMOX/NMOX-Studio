@@ -312,4 +312,33 @@ class HeldConnectionTest {
         assertThat(dialogs).as("add, edit, from .env, from Docker").isEqualTo(4);
         assertThat(holds).as("one hold per confirmed dialog").isEqualTo(dialogs);
     }
+
+    private static ConnectionSpec at(String host) {
+        return new ConnectionSpec("c5", "prod", DbEngine.POSTGRES, host, 5432, "app", "me", "", false);
+    }
+
+    private static String hostOnDisk(File dir) {
+        try {
+            return DbWorkspaceIO.fromJson(Files.readString(new File(dir, DbWorkspaceIO.FILENAME).toPath()))
+                    .stream().filter(s -> s.id().equals("c5")).map(ConnectionSpec::host).findFirst().orElse("gone");
+        } catch (Exception unreadable) {
+            return "?";
+        }
+    }
+
+    @Test
+    @DisplayName("an edit held from an earlier start does not replace, unsaid, what the team has written since")
+    void anOldEditOverTheTeamsNewerOne(@TempDir File dir) throws Exception {
+        File f = new File(dir, DbWorkspaceIO.FILENAME);
+        DbWorkspaceIO.save(dir, List.of(at("first.example")));
+        DbStudioTopComponent before = boundTo(dir);
+        Files.writeString(f.toPath(), TeamDbWorkspaceTest.conflicted(), StandardCharsets.UTF_8);
+        confirmed(before, at("mine.example"));
+        until(() -> says(before, "prod"));
+        // days later: the conflict is resolved and a teammate has moved the server
+        Files.writeString(f.toPath(), DbWorkspaceIO.toJson(List.of(at("newer.example"))), StandardCharsets.UTF_8);
+        DbStudioTopComponent next = nextStart(dir);
+        until(() -> hostOnDisk(dir).equals("mine.example"));
+        assertThat(statusText(next)).as("the replacement is said").contains("prod").contains("earlier change");
+    }
 }

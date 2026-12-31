@@ -31,7 +31,7 @@ class CloudTokenStorageTest {
         // the keyring write, under the scheme CloudTokens reads back
         assertThat(src)
                 .as("tokens must be saved in the keychain")
-                .contains("saveToKeychain(\"nmox.cloud.\" + key");
+                .contains("TOKENS.saveText(\"nmox.cloud.\" + key").contains("RackOptionsPanelController_tokensNotSaved");
 
         // and NO token value may be written to the plaintext prefs node —
         // the exact leak the review found

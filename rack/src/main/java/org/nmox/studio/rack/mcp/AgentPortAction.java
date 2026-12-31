@@ -246,6 +246,9 @@ public final class AgentPortAction implements ActionListener {
                     StatusDisplayer.getDefault().setStatusText(
                             Bundle.AgentPortAction_listening(String.valueOf(started.port().port())));
                 }
+                if (!started.kept()) {
+                    notifyChanged(Bundle.AgentPortAction_keptSession());
+                }
                 if (showDialog) {
                     new AgentPortAction().showRunning();
                 }
