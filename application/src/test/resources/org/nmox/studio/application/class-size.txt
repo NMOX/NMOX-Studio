@@ -39,11 +39,11 @@ rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175 +68 each answ
 
 rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +116 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload; an edit lost at a project change is said, and a file that says the same keeps the pieces; closing the window writes the edit that still waits; the code of the chosen piece is lit where the platform paints it
 
-rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023 +4 the failure that is sent is the one that was shown
+rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023 +21 the failure that is sent is the one that was shown; what failed is read once for each end of a run
 
 rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGenerator.java 1063
 
-rack/src/main/java/org/nmox/studio/rack/engine/KvasirClient.java 1055
+rack/src/main/java/org/nmox/studio/rack/engine/KvasirClient.java 1055 +4 the record of a failure takes the secrets out itself
 
 rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java 1587 +4 which thread restores, so that a knob turned by hand meanwhile is still a gesture
 

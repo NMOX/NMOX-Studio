@@ -50,7 +50,11 @@ are sent.
 
 The owner said yes on 2026-12-31. `ErrorLines` chooses at most five lines of
 both streams: those that name a cause, then those that name what failed.
-Secrets are taken out of the command and the lines before a long line is cut.
+The recorder keeps the beginning and the end of a run, and only when it has
+failed are the secrets taken out, of each stream as one text, and the lines
+chosen. Judging line by line, as first built, let the body of a private key
+through; the independent review found that, and four ways in which noise took
+the place of the reason.
 The new yes is stored as `kvasir.output.consent`. The old one,
 `kvasir.external.consent`, counts for nothing but one sentence that says why
 the question comes again, and goes with the new yes.

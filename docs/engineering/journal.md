@@ -32,6 +32,10 @@ learnt while the platform was measured (U1, held).
    one with a new name, and the person is told why they are asked again.
 3. **"Error" in a line is not an error.** The names of tests that passed fill
    five places easily; what passed has to be known as well as what failed.
+4. **A rule that says "the whole text" cannot be run line by line.** The
+   secret patterns say so of themselves, and the first version ran them on
+   each line as it came. A private key's body has no shape without its first
+   line. Doing the work once, at the failure, was also a hundredth of the cost.
 
 ## 2026-12-31: v3.24.16
 
