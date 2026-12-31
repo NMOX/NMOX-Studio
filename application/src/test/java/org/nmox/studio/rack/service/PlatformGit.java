@@ -2,6 +2,12 @@ package org.nmox.studio.rack.service;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.classfile.ClassFile;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.reflect.AccessFlag;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -10,10 +16,12 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.jgit.lib.Config;
 import org.eclipse.jgit.storage.file.FileBasedConfig;
 import org.eclipse.jgit.util.FS;
 import org.eclipse.jgit.util.SystemReader;
+import org.openide.util.RequestProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -72,8 +80,58 @@ final class PlatformGit {
         }
     }
 
+    /**
+     * Runs {@code work} as the git window runs a command in {@code folder}: a
+     * {@code GitProgressSupport} as one task on a thread of the platform's
+     * own. Its class is made here, because the module exports none.
+     */
+    static void asACommand(ClassLoader platform, Path folder, Work work) throws Exception {
+        ClassDesc support = ClassDesc.of(HookGate.COMMAND);
+        ClassDesc made = ClassDesc.of("made.Command");
+        byte[] type = ClassFile.of().build(made, c -> c.withSuperclass(support)
+                .withFlags(AccessFlag.PUBLIC)
+                .withField("work", ClassDesc.of("java.lang.Runnable"), ClassFile.ACC_PUBLIC)
+                .withMethodBody("<init>", ConstantDescs.MTD_void, ClassFile.ACC_PUBLIC,
+                        b -> b.aload(0).invokespecial(support, "<init>", ConstantDescs.MTD_void).return_())
+                .withMethodBody("perform", ConstantDescs.MTD_void, ClassFile.ACC_PROTECTED, b -> b.return_())
+                .withMethodBody("run", ConstantDescs.MTD_void, ClassFile.ACC_PUBLIC,
+                        b -> b.aload(0).getfield(made, "work", ClassDesc.of("java.lang.Runnable"))
+                                .invokeinterface(ClassDesc.of("java.lang.Runnable"), "run", ConstantDescs.MTD_void).return_()));
+        Class<?> command = new ClassLoader(platform) {
+            Class<?> make() {
+                return defineClass("made.Command", type, 0, type.length);
+            }
+        }.make();
+        Object one = command.getConstructor().newInstance();
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        command.getField("work").set(one, (Runnable) () -> {
+            try {
+                work.run();
+            } catch (InvocationTargetException ex) {
+                thrown.set(ex.getCause());
+            } catch (Throwable ex) {
+                thrown.set(ex);
+            }
+        });
+        Field root = platform.loadClass(HookGate.COMMAND).getDeclaredField("repositoryRoot");
+        root.setAccessible(true);
+        root.set(one, folder.toFile());
+        RequestProcessor thread = new RequestProcessor("Git - " + folder, 1, true);
+        assertThat(thread.post((Runnable) one).waitFinished(60_000)).as("the command ended").isTrue();
+        if (thrown.get() instanceof Exception ex) {
+            throw ex;
+        } else if (thrown.get() != null) {
+            throw new AssertionError(thrown.get());
+        }
+    }
+
+    /** What a command does. */
+    interface Work {
+        void run() throws Exception;
+    }
+
     /** The computer's clock and names, and settings files of the test's own. */
-    static final class NobodysSettings extends SystemReader {
+    static class NobodysSettings extends SystemReader {
         private final SystemReader real;
         private final Path folder;
 

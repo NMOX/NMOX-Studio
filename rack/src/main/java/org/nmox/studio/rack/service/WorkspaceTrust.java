@@ -555,7 +555,27 @@ public final class WorkspaceTrust {
                 NotifyDescriptor.WARNING_MESSAGE,
                 new Object[]{trustOption, keepSafe},
                 keepSafe);
-        return trustOption.equals(DialogDisplayer.getDefault().notify(nd));
+        SHOWN.put(dir, body);
+        try {
+            return trustOption.equals(DialogDisplayer.getDefault().notify(nd));
+        } finally {
+            SHOWN.remove(dir, body);
+        }
+    }
+
+    /** The words of each question that is up, by what it asks about. */
+    private static final java.util.Map<File, javax.swing.JComponent> SHOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Closes the question about {@code dir}, as its close button does: nobody
+     * waits for the answer any more. On the event thread.
+     */
+    static void closeQuestion(File dir) {
+        javax.swing.JComponent body = dir == null ? null : SHOWN.get(dir);
+        java.awt.Window window = body == null ? null : javax.swing.SwingUtilities.getWindowAncestor(body);
+        if (window != null) {
+            window.dispatchEvent(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_CLOSING));
+        }
     }
 
     /**

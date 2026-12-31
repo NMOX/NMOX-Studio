@@ -74,7 +74,7 @@ class CommitHooksTest {
     }
 
     private void wouldRun(CommitHooks.Runs runs) {
-        CommitHooks.look = folder -> {
+        CommitHooks.look = (folder, hooks) -> {
             looked.add(folder);
             return runs;
         };
@@ -128,7 +128,7 @@ class CommitHooksTest {
     @Test
     @DisplayName("what could not be found out is a reason to ask")
     void notKnowingAsks() {
-        CommitHooks.look = folder -> {
+        CommitHooks.look = (folder, hooks) -> {
             throw new IllegalStateException("the disk is away");
         };
         assertThat(CommitHooks.askToCommit(repository)).isNotNull();
@@ -230,7 +230,7 @@ class CommitHooksTest {
             await(never, 100); // still at it when the hooks are known
             return "LOCATED";
         });
-        CommitHooks.look = folder -> {
+        CommitHooks.look = (folder, hooks) -> {
             looking.countDown();
             return new CommitHooks.Runs(List.of(hook("pre-commit")), null, true);
         };

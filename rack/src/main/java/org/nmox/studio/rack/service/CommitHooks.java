@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -64,8 +64,11 @@ import org.openide.windows.OnShowing;
  * before for every other tool and every folder beneath, and the next commit
  * window asks again. What it lets run is what a commit in a terminal would.
  *
- * <p>Merge, revert, cherry-pick, rebase and push run hooks as well and open
- * other windows or none. They are not asked about here: item 166 says so.
+ * <p>Merge, revert, cherry-pick, rebase, pull and push run hooks as well and
+ * open other windows or none. {@link HookGate} asks about those, at the place
+ * where JGit looks for a hook. The commit comes by there too, and the yes
+ * given here is the yes there ({@link #yesOfTheWindow}); a hook that was
+ * written while the window was open was not named and is asked about there.
  *
  * <p>If a new platform renames the panel, no commit window is recognised
  * here and nothing says so while the app runs; the build is what notices
@@ -93,7 +96,7 @@ public final class CommitHooks implements Runnable {
     private static final String REPOSITORIES = "org.netbeans.libs.git.jgit.Utils";
 
     /** The hooks JGit runs for a commit ({@code CommitCommand.call}). It knows no {@code prepare-commit-msg}. */
-    private static final List<String> HOOKS = List.of("pre-commit", "commit-msg", "post-commit");
+    static final List<String> HOOKS = List.of("pre-commit", "commit-msg", "post-commit");
 
     private static final Logger LOG = Logger.getLogger(CommitHooks.class.getName());
 
@@ -111,10 +114,15 @@ public final class CommitHooks implements Runnable {
         boolean nothing() {
             return known && files.isEmpty() && folder == null;
         }
+
+        /** Whether a yes to this is a yes to {@code hook}: it was named, or only its folder was, or nothing could be and the person was told so. */
+        boolean covers(String hook) {
+            return files.isEmpty() && (folder != null || !known) || files.stream().anyMatch(file -> file.getName().equals(hook));
+        }
     }
 
     /** What would run in a repository. A test puts one of its own here. */
-    static volatile Function<File, Runs> look = CommitHooks::lookWithJGit;
+    static volatile BiFunction<File, List<String>, Runs> look = CommitHooks::lookWithJGit;
 
     /** The question: the folder it is about, and the words in front of it. A test answers here. */
     static volatile BiPredicate<File, String> question = WorkspaceTrust::askThePerson;
@@ -125,7 +133,26 @@ public final class CommitHooks implements Runnable {
     /** Where the platform's classes are found: the loader that sees every module. A test names the packaged ones. */
     static volatile Supplier<ClassLoader> loader = CommitHooks::everyModule;
 
+    /**
+     * The yes of the commit window that was open last, for the commit that
+     * follows it ({@link HookGate}): the commit is made later, on another
+     * thread, and is not asked about twice. A yes that no commit followed
+     * serves nobody else: only what the commit window starts asks for it, and
+     * the next one that opens clears it.
+     */
+    private record Yes(File repository, Runs shown) {
+    }
+
+    private static final AtomicReference<Yes> YES = new AtomicReference<>();
+
+    /** Taken once: what the person said yes to at the commit window of {@code repository}, or null. */
+    static Runs yesOfTheWindow(File repository) {
+        Yes yes = YES.get();
+        return yes != null && yes.repository().equals(repository) && YES.compareAndSet(yes, null) ? yes.shown() : null;
+    }
+
     static void resetForTest() {
+        YES.set(null);
         loader = CommitHooks::everyModule;
         look = CommitHooks::lookWithJGit;
         question = WorkspaceTrust::askThePerson;
@@ -135,6 +162,7 @@ public final class CommitHooks implements Runnable {
     @Override
     public void run() {
         Toolkit.getDefaultToolkit().addAWTEventListener(CommitHooks::opened, AWTEvent.WINDOW_EVENT_MASK);
+        TrustRule.later(HookGate::stand); // the window is up, and this loads JGit
     }
 
     private static void opened(AWTEvent event) {
@@ -176,12 +204,13 @@ public final class CommitHooks implements Runnable {
      * not trusted. Only the person's own No is a reason not to go on.
      */
     static String askToCommit(File repository) {
+        YES.set(null);
         long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         TrustRule.Start start = WorkspaceTrust.startHere(repository, false);
         if (start.starts()) {
             return null;
         }
-        Runs runs = lookBriefly(repository, until);
+        Runs runs = lookBriefly(repository, HOOKS, TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime()));
         if (runs.nothing()) {
             return null;
         }
@@ -196,7 +225,11 @@ public final class CommitHooks implements Runnable {
             start = settled(repository, WorkspaceTrust.startHereAssuming(repository, false, folder), folder, until);
         }
         // never trusted as a whole, not known in time, or anything else a yes to the folder does not change
-        return start.starts() || once.test(repository, onceWords(repository, runs)) ? null : keptSafe(repository);
+        if (!start.starts() && !once.test(repository, onceWords(repository, runs))) {
+            return keptSafe(repository);
+        }
+        YES.set(new Yes(repository, runs));
+        return null;
     }
 
     /** The answer about trust, waited for until {@code until} where it is still being worked out. */
@@ -230,29 +263,32 @@ public final class CommitHooks implements Runnable {
     /** What stands in front of the question: every file by name, or the folder where none is there yet. */
     static String words(Runs runs) {
         if (!runs.files().isEmpty()) {
-            return Bundle.CommitHooks_runs(runs.files().stream()
-                    .map(file -> "<code>" + WorkspaceTrust.leftToRight(file.getPath()) + "</code>")
-                    .collect(Collectors.joining("<br>")));
+            return Bundle.CommitHooks_runs(named(runs.files()));
         }
         return runs.folder() == null ? ""
                 : Bundle.CommitHooks_folder("<code>" + WorkspaceTrust.leftToRight(runs.folder().getPath()) + "</code>");
     }
 
+    /** The hook files, one to a line. */
+    static String named(List<File> files) {
+        return files.stream().map(file -> "<code>" + WorkspaceTrust.leftToRight(file.getPath()) + "</code>")
+                .collect(Collectors.joining("<br>"));
+    }
+
     /** The disk is read by a worker. One that does not answer in time is a reason to ask, not to go on. */
-    private static Runs lookBriefly(File repository, long until) {
+    static Runs lookBriefly(File repository, List<String> hooks, long forMs) {
         AtomicReference<Runs> answer = new AtomicReference<>(Runs.UNKNOWN);
-        Function<File, Runs> now = look;
+        BiFunction<File, List<String>, Runs> now = look;
         try {
-            TrustRule.later(() -> answer.set(now.apply(repository)))
-                    .waitFinished(Math.max(1, TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime())));
+            TrustRule.later(() -> answer.set(now.apply(repository, hooks))).waitFinished(Math.max(1, forMs));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }
         return answer.get();
     }
 
-    /** The commit's own way of finding its hooks, asked and not run. */
-    static Runs lookWithJGit(File repository) {
+    /** The command's own way of finding its hooks, asked and not run. */
+    static Runs lookWithJGit(File repository, List<String> hooks) {
         try {
             ClassLoader classes = loader.get();
             Class<?> repositoryType = Class.forName("org.eclipse.jgit.lib.Repository", true, classes);
@@ -263,7 +299,7 @@ public final class CommitHooks implements Runnable {
                     .getMethod("getRepositoryForWorkingDir", File.class).invoke(null, repository)) {
                 Object fileSystem = repositoryType.getMethod("getFS").invoke(opened);
                 List<File> files = new ArrayList<>();
-                for (String hook : HOOKS) {
+                for (String hook : hooks) {
                     if (findHook.invoke(fileSystem, opened, hook) instanceof File file) {
                         files.add(file);
                     }
@@ -275,7 +311,7 @@ public final class CommitHooks implements Runnable {
                 return new Runs(List.copyOf(files), folder != null && folder.isDirectory() ? folder : null, true);
             }
         } catch (Exception | LinkageError ex) { // AutoCloseable.close is declared to throw anything
-            LOG.log(Level.INFO, "what a commit would run in " + repository + " could not be found out", ex);
+            LOG.log(Level.INFO, "what git would run in " + repository + " could not be found out", ex);
             return Runs.UNKNOWN;
         }
     }

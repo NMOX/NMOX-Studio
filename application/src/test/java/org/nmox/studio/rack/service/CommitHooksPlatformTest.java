@@ -91,7 +91,7 @@ class CommitHooksPlatformTest {
     }
 
     private static CommitHooks.Runs look(Path folder) {
-        CommitHooks.Runs runs = CommitHooks.lookWithJGit(folder.toFile());
+        CommitHooks.Runs runs = CommitHooks.lookWithJGit(folder.toFile(), CommitHooks.HOOKS);
         assertThat(runs.known()).as("JGit was asked").isTrue();
         return runs;
     }
