@@ -102,7 +102,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Standing by decision
 
-29 items.
+28 items.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
@@ -133,7 +133,6 @@ code again is a decision; one you only remember making is a guess.
 | 2 | structure | Build, Test and Run each switch over the project's kind. | two of them come to share a command. |
 | 1 | structure | Rack devices place their controls one by one. | a release takes on before and after pictures of every device. |
 | 68 | words | "Workspace" has four meanings, by the owner's decision. | a real user confuses two of them in one place. |
-| 182 | owner | KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. | the owner says whether lines of stdout may go too. |
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
