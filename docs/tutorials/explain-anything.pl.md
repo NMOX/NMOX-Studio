@@ -29,9 +29,9 @@ nie ma wywołania — każde oblicze uczciwie o tym mówi. To samo okno **KEY…
 
 1. **Nieudane uruchomienie (stojak).** Wstaw KVASIR, uruchom coś, co
    pada, naciśnij **EXPLAIN**. Co jest wysyłane: polecenie, kod wyjścia
-   i do pięciu próbek wierszy błędu. Pełne przejście — razem z kablem,
-   który sam, bez udziału rąk, wyjaśnia porażkę VERITAS — znajdziesz w
-   [samouczku o KVASIR](kvasir.pl.md).
+   i do pięciu wierszy wyjścia, które mówią, co poszło nie tak. Pełne
+   przejście — razem z kablem, który sam, bez udziału rąk, wyjaśnia
+   porażkę VERITAS — znajdziesz w [samouczku o KVASIR](kvasir.pl.md).
 
 2. **Twój kod (edytor).** Zaznacz kod w dowolnym języku → kliknij
    prawym → **Ask KVASIR: zapytaj o zaznaczenie…** i wpisz pytanie.

@@ -29,9 +29,9 @@ lo dice con honestidad. El mismo diálogo **KEY…** acepta también un servidor
 
 1. **Una ejecución fallida (el rack).** Monta KVASIR, ejecuta algo que
    falle y pulsa **EXPLAIN**. Qué se envía: el comando, el código de
-   salida y hasta cinco líneas de error de muestra. Consulta [el tutorial
-   de KVASIR](kvasir.es.md) para el recorrido completo, incluido el cable
-   que explica solo un fallo de VERITAS.
+   salida y hasta cinco líneas de la salida que dicen qué falló. Consulta
+   [el tutorial de KVASIR](kvasir.es.md) para el recorrido completo,
+   incluido el cable que explica solo un fallo de VERITAS.
 
 2. **Tu código (el editor).** Selecciona código en cualquier lenguaje →
    clic derecho → **Preguntar a KVASIR sobre la selección…** y escribe

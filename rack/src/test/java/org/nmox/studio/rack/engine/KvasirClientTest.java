@@ -122,7 +122,7 @@ class KvasirClientTest {
     void promptWithNoErrors() {
         FailureContext c = new FailureContext("FORGE", "vite build", 2,
                 List.of(), "site", -1);
-        assertThat(KvasirClient.assemblePrompt(c)).contains("Error output: (none captured)");
+        assertThat(KvasirClient.assemblePrompt(c)).contains("Output: (none that names a cause)");
     }
 
     // ---- the request envelope ----------------------------------------------

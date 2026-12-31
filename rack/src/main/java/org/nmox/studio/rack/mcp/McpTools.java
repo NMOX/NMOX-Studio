@@ -336,7 +336,7 @@ public final class McpTools {
                 new Tool("last_failure",
                         "Last failure",
                         "The most recent failed run: device, command, exit code, "
-                        + "and up to five error lines.",
+                        + "and up to five lines of its output that say why.",
                         noArgs(),
                         failureObject(),
                         args -> render(lastFailure(defaultFailure()))),

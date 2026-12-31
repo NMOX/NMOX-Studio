@@ -28,7 +28,8 @@ Options ▸ Rack et cloud.
 1. **Provoquez un échec.** Lancez quelque chose qui échoue — une
    construction avec une erreur de syntaxe, un test qui lève une
    exception. L’enregistreur de vol du rack capture la commande, le code
-   de sortie et jusqu’à cinq lignes d’erreur échantillonnées.
+   de sortie et jusqu’à cinq lignes de la sortie qui disent ce qui a
+   échoué.
 
 2. **Montez KVASIR** depuis la palette (catégorie OBSERVE) et pressez
    **EXPLAIN**.
@@ -36,11 +37,11 @@ Options ▸ Rack et cloud.
 3. **Donnez votre consentement (la première fois).** KVASIR a sa propre
    boîte de dialogue de consentement unique, par fournisseur, qui nomme
    l’éditeur qui reçoit les données et détaille exactement ce qui quitte
-   votre machine : la commande en échec, son code de sortie, au plus
-   5 lignes d’erreur, le nom de l’appareil et le nom du projet — et rien
-   d’autre (ni source, ni environnement, ni secrets). La confiance de
-   l’espace de travail garde l’*exécution* de code ; ce flux de données
-   sortant a sa propre porte.
+   votre machine : la commande en échec, son code de sortie, au plus 5
+   lignes de sa sortie, le nom de l’appareil et le nom du projet — et
+   rien d’autre (ni source, ni environnement, ni secrets). La confiance
+   de l’espace de travail garde l’*exécution* de code ; ce flux de
+   données sortant a sa propre porte.
 
 4. **Lisez le verdict.** Un court diagnostic s’affiche sur l’afficheur
    multiligne ; pressez **VIEW** pour ouvrir l’explication complète dans une

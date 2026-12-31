@@ -30,7 +30,7 @@ Optionen ▸ Rack & Cloud.
 1. **Verursachen Sie einen Fehlschlag.** Führen Sie etwas aus, das
    fehlschlägt — einen Build mit Syntaxfehler, einen Test, der eine Ausnahme
    wirft. Der Flugschreiber des Racks hält den Befehl, den Exit-Code und bis
-   zu fünf ausgewählte Fehlerzeilen fest.
+   zu fünf Zeilen der Ausgabe, die sagen, was schiefging, fest.
 
 2. **Setzen Sie KVASIR ein** — aus der Palette (Kategorie Beobachten) —
    und drücken Sie **EXPLAIN**.
@@ -38,11 +38,11 @@ Optionen ▸ Rack & Cloud.
 3. **Willigen Sie ein (beim ersten Mal).** KVASIR hat seinen eigenen,
    einmaligen Einwilligungsdialog, je Anbieter; er nennt den Anbieter, der
    die Daten erhält, und führt genau auf, was Ihren Rechner verlässt: den
-   fehlgeschlagenen Befehl, seinen Exit-Code, ≤5 Fehlerzeilen, den
-   Gerätenamen und den Projektnamen — und sonst nichts (kein Quelltext,
-   keine Umgebung, keine Geheimnisse). Das Arbeitsbereichs-Vertrauen
-   sichert das *Ausführen* von Code ab; dieser nach außen gerichtete
-   Datenfluss bekommt seine eigene Schranke.
+   fehlgeschlagenen Befehl, seinen Exit-Code, ≤5 Zeilen seiner Ausgabe,
+   den Gerätenamen und den Projektnamen — und sonst nichts (kein
+   Quelltext, keine Umgebung, keine Geheimnisse). Das
+   Arbeitsbereichs-Vertrauen sichert das *Ausführen* von Code ab; dieser
+   nach außen gerichtete Datenfluss bekommt seine eigene Schranke.
 
 4. **Lesen Sie das Urteil.** Eine kurze Diagnose erscheint auf dem
    mehrzeiligen LCD; drücken Sie **VIEW**, um die vollständige Erklärung

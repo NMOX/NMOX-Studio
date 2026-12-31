@@ -236,7 +236,7 @@ final class Texts {
         sb.append("Exit code: ").append(s.getInt("exitCode"));
         JSONArray lines = s.optJSONArray("errorLines");
         if (lines != null && !lines.isEmpty()) {
-            sb.append("\nError output:");
+            sb.append("\nWhat it said:");
             for (int i = 0; i < lines.length(); i++) {
                 sb.append("\n  ").append(lines.getString(i));
             }

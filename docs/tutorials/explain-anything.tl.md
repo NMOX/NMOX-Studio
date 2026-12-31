@@ -30,10 +30,10 @@ sinasabi ito ng bawat mukha. Tumatanggap din ang parehong dialog na **KEY…** n
 
 1. **Isang nabigong pagtakbo (ang rack).** Ilagay ang KVASIR, magpatakbo
    ng bagay na nabibigo, pindutin ang **EXPLAIN**. Ipinapadala: ang
-   command, exit code, at hanggang limang halimbawang linya ng error.
-   Tingnan ang [tutorial ng KVASIR](kvasir.tl.md) para sa buong gabay,
-   kasama ang cable na kusang nagpapaliwanag ng pagkabigo ng VERITAS nang
-   walang kamay.
+   command, exit code, at hanggang limang linya ng output na nagsasabi
+   kung ano ang nagkamali. Tingnan ang [tutorial ng KVASIR](kvasir.tl.md)
+   para sa buong gabay, kasama ang cable na kusang nagpapaliwanag ng
+   pagkabigo ng VERITAS nang walang kamay.
 
 2. **Ang iyong code (ang editor).** Pumili ng code sa anumang wika →
    i-right-click → **Magtanong sa KVASIR Tungkol sa Napili…** at itipa ang

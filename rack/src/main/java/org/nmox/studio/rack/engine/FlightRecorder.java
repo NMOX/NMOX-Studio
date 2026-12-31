@@ -81,6 +81,10 @@ public final class FlightRecorder implements RackBus.Listener {
         }
     }
 
+    /** Why a device's last failed run failed, in at most {@link ErrorLines#MOST} lines as they may be told. */
+    private record Reason(long exitAt, List<String> lines) {
+    }
+
     private static final FlightRecorder INSTANCE = new FlightRecorder();
     private static final int CAPACITY = 2_000;
     /** Error lines kept per run, so a 10k-line stack trace stays a sample. */
@@ -89,6 +93,9 @@ public final class FlightRecorder implements RackBus.Listener {
     private final Deque<Event> events = new ArrayDeque<>();
     private final Map<String, Long> launchAt = new HashMap<>();
     private final Map<String, Integer> errorsThisRun = new HashMap<>();
+    /** What each run that is going on has printed that may be the reason, should it fail. */
+    private final Map<String, ErrorLines> printed = new HashMap<>();
+    private final Map<String, Reason> reasons = new HashMap<>();
     private final Map<String, Stats> stats = new HashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final java.util.function.LongSupplier clock;
@@ -110,14 +117,23 @@ public final class FlightRecorder implements RackBus.Listener {
     @Override
     public void line(String device, String line, boolean err) {
         long now = clock.getAsLong();
+        boolean says = !line.startsWith("$ ") && !line.startsWith("[exit ");
+        // read outside the lock: readers on the event thread wait for it
+        ErrorLines.Weighed weighed = says ? ErrorLines.weigh(line, err) : null;
         synchronized (this) {
+            ErrorLines soFar = printed.get(device);
+            if (says && soFar != null) {
+                soFar.keep(weighed);
+            }
             if (line.startsWith("$ ")) {
                 launchAt.put(device, now);
                 errorsThisRun.put(device, 0);
+                printed.put(device, new ErrorLines());
                 record(new Event(now, device, Kind.LAUNCH, line.substring(2), -1));
             } else if (line.startsWith("[exit ")) {
                 int code = parseExit(line);
                 Long started = launchAt.remove(device);
+                printed.remove(device);
                 long ms = started == null ? -1 : now - started;
                 if (line.endsWith(" stopped")) {
                     // the executor's mark for a kill through its handle — the
@@ -130,6 +146,9 @@ public final class FlightRecorder implements RackBus.Listener {
                     st.stampOk(now);
                     record(new Event(now, device, Kind.EXIT_OK, "OK", ms));
                 } else {
+                    if (soFar != null) {
+                        keepReason(device, now, soFar.best());
+                    }
                     record(new Event(now, device, Kind.EXIT_FAIL, "exit " + code, ms));
                 }
             } else if (err && !line.isBlank()) {
@@ -147,6 +166,28 @@ public final class FlightRecorder implements RackBus.Listener {
                 // the same law RackBus.publish states at its own dispatch
             }
         }
+    }
+
+    /**
+     * The reason in memory, whole and in the order it was printed; and what
+     * came on stdout goes on the tape too, where only stderr went, so that a
+     * run of yesterday can still be explained.
+     */
+    private void keepReason(String device, long now, List<ErrorLines.Line> best) {
+        reasons.put(device, new Reason(now, best.stream().map(l -> ErrorLines.told(l.text())).toList()));
+        for (ErrorLines.Line line : best) {
+            if (!line.err()) {
+                record(new Event(now, device, Kind.ERROR, ErrorLines.told(line.text()), -1));
+            }
+        }
+    }
+
+    /**
+     * Why this failed run failed, or null when this session did not see it.
+     */
+    synchronized List<String> reasonOf(Event exit) {
+        Reason reason = reasons.get(exit.device());
+        return reason == null || reason.exitAt() != exit.at() ? null : reason.lines();
     }
 
     public static int parseExit(String line) {

@@ -365,7 +365,7 @@ preview, applied as one undo. **Complete with KVASIR** (⌥⌘G) — a
 completion at the caret shown as ghost text; Tab inserts, any edit
 dismisses. **Draft Commit Message** on the git chip — your staged diff,
 drafted; it never commits. And the rack's **KVASIR** device explains
-the last failed run (command, exit code, the error lines), then keeps
+the last failed run (command, exit code, the lines that say why), then keeps
 answering — EXPLAIN also reaches API Studio responses, DB Studio
 errors, the Browser's page errors and a failed Check My Work. Each flow
 earns its own one-time consent naming exactly what is sent and what is

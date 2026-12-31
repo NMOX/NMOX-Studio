@@ -30,9 +30,9 @@ ehrlich. Derselbe **KEY…**-Dialog nimmt statt eines gehosteten Anbieters auch 
 
 1. **Ein fehlgeschlagener Lauf (das Rack).** Setzen Sie KVASIR ein, führen
    Sie etwas aus, das fehlschlägt, und drücken Sie **EXPLAIN**. Gesendet
-   werden: der Befehl, der Exit-Code und bis zu fünf ausgewählte
-   Fehlerzeilen. Den vollständigen Rundgang, samt dem Kabel, das einen
-   Fehlschlag von VERITAS freihändig erklärt, finden Sie im
+   werden: der Befehl, der Exit-Code und bis zu fünf Zeilen der Ausgabe,
+   die sagen, was schiefging. Den vollständigen Rundgang, samt dem Kabel,
+   das einen Fehlschlag von VERITAS freihändig erklärt, finden Sie im
    [KVASIR-Tutorial](kvasir.de.md).
 
 2. **Ihr Code (der Editor).** Markieren Sie Code in beliebiger Sprache →

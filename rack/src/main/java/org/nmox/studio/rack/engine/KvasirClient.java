@@ -46,8 +46,9 @@ import org.nmox.studio.core.http.LoopbackUrls;
  * the request body (which carries only the failure context). It is never
  * logged, thrown, or {@link #toString()}ed. The prompt sent to the model
  * is exactly {@link FailureContext} — a failing command, its exit code,
- * up to five sampled error lines, the device name and the project name —
- * and nothing else: no source, no environment, no secrets.
+ * up to five lines of what it printed, the device name and the project name —
+ * and nothing else: no source file, no environment, and what looks like a
+ * secret is taken out of the command and the lines.
  *
  * <p><b>The fourth provider</b> ({@link KvasirProvider#LOCAL}) is a model
  * server the user names, so its endpoint is not a constant: it is read
@@ -80,13 +81,15 @@ public final class KvasirClient {
             List<String> errorLines, String projectName, long durationMs) {
 
         public FailureContext {
-            errorLines = errorLines == null ? List.of() : List.copyOf(errorLines);
+            // here and not at the callers: this record is everything that is sent
+            command = command == null ? null : org.nmox.studio.core.secrets.SecretShapes.takenOut(command);
+            errorLines = errorLines == null ? List.of() : errorLines.stream().map(ErrorLines::told).toList();
         }
 
         /**
          * Reconstructs the most recent failed run from the recorder: the
-         * last EXIT_FAIL, the LAUNCH command that preceded it, and that
-         * run's sampled ERROR lines. Empty when the last completed run
+         * last EXIT_FAIL, the LAUNCH command that preceded it, and the
+         * lines of that run that say why ({@link ErrorLines}). Empty when the last completed run
          * passed, or nothing has run yet.
          */
         public static java.util.Optional<FailureContext> fromRecorder(
@@ -110,8 +113,9 @@ public final class KvasirClient {
                 }
             }
             int code = FlightRecorder.parseExit(last.text());
-            return java.util.Optional.of(new FailureContext(
-                    device, command, code, errors, projectName, last.durationMs()));
+            List<String> reason = rec.reasonOf(last);
+            return java.util.Optional.of(new FailureContext(device, command, code,
+                    reason != null ? reason : ErrorLines.best(errors), projectName, last.durationMs()));
         }
     }
 
@@ -430,9 +434,9 @@ public final class KvasirClient {
         sb.append("Command: ").append(nz(ctx.command())).append('\n');
         sb.append("Exit code: ").append(ctx.exitCode()).append('\n');
         if (ctx.errorLines().isEmpty()) {
-            sb.append("Error output: (none captured)\n");
+            sb.append("Output: (none that names a cause)\n");
         } else {
-            sb.append("Error output (up to 5 sampled lines):\n");
+            sb.append("Output (up to 5 lines, chosen for naming a cause):\n");
             for (String line : ctx.errorLines()) {
                 sb.append("  ").append(line).append('\n');
             }

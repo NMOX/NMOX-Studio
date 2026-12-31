@@ -149,7 +149,7 @@ public final class GettingStartedSignals {
 
     private static boolean kvasirAsked() {
         try {
-            if (org.nmox.studio.rack.service.KvasirConsent.isGranted()) {
+            if (org.nmox.studio.rack.service.KvasirConsent.wasEverGranted()) {
                 return true;
             }
             // the CODE consent (Ask/Edit/Complete) is its own grant, same store
