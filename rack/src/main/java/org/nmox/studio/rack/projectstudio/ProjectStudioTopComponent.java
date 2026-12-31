@@ -127,6 +127,10 @@ public final class ProjectStudioTopComponent extends TopComponent {
         // publisher resolves the DataObject node off-EDT and equality-guards,
         // so a held arrow key is a stream of cheap compares, not disk walks.
         treePanel.setSelectionListener(this::selectionChanged);
+        // the line under the tree names the folder's manifest; a package.json
+        // written into an open folder appeared in the tree while the line went
+        // on saying "(no manifest yet)" (3.24.15)
+        treePanel.setChangeListener(() -> nameManifest(rack.getProjectDir()));
         // v1.285.0: the tree's context menu has offered Cut/Copy/Delete
         // since v1.64.0, but those are CallbackSystemActions — without
         // these bindings in the ActionMap this TopComponent's default
@@ -239,8 +243,14 @@ public final class ProjectStudioTopComponent extends TopComponent {
         File dir = rack.getProjectDir();
         treePanel.setRootDirectory(dir);
         statusLabel.setPath(dir.getAbsolutePath());
-        // the kind walk stats the root and one level of children — off the
-        // EDT (v1.33.1 law), newest aim wins; the suffix lands a beat later
+        nameManifest(dir);
+    }
+
+    /**
+     * The kind walk stats the root and one level of children — off the EDT
+     * (v1.33.1 law), newest aim wins; the suffix lands a beat later.
+     */
+    private void nameManifest(File dir) {
         KIND_RP.post(() -> {
             org.nmox.studio.rack.devices.ProjectInspector.ProjectKind kind =
                     org.nmox.studio.rack.devices.ProjectInspector.detectKind(dir);
@@ -254,6 +264,16 @@ public final class ProjectStudioTopComponent extends TopComponent {
 
     private static final org.openide.util.RequestProcessor KIND_RP =
             new org.openide.util.RequestProcessor("nmox-projectstudio-kind", 1, true);
+
+    /** For the tests: wait until the manifest's lane has run everything posted so far. */
+    static void awaitKind() {
+        KIND_RP.post(() -> { }).waitFinished();
+    }
+
+    /** For the tests: the line under the tree, whole. */
+    String footer() {
+        return statusLabel.getPath();
+    }
 
     /**
      * What the footer says after the aimed path. It said "(no

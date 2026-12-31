@@ -103,6 +103,7 @@ public class FileTreePanel extends JPanel implements ExplorerManager.Provider {
 
     private File root;
     private FileWatcher watcher;
+    private volatile Runnable changeListener = () -> { };
     /**
      * Notified on the EDT with the selected File — or null when nothing
      * is selected. Ledger 29 remainder (v1.48.0): the owning studio
@@ -253,6 +254,11 @@ public class FileTreePanel extends JPanel implements ExplorerManager.Provider {
         return root;
     }
 
+    /** Told, on the scanner's lane, that the folder's files changed on disk. One listener, like the selection's. */
+    void setChangeListener(Runnable listener) {
+        this.changeListener = listener;
+    }
+
     /** One listener is the whole contract; a second call replaces the first. */
     public void setSelectionListener(java.util.function.Consumer<File> listener) {
         this.selectionListener = listener;
@@ -297,11 +303,19 @@ public class FileTreePanel extends JPanel implements ExplorerManager.Provider {
             // when git, a generator or an atomic save writes in it) and an
             // in-place edit eventually: stat every file only each 10th poll
             watcher = new FileWatcher(watched, 1500, null,
-                    changed -> scanner.post(() -> FileUtil.refreshFor(watched))).contentEvery(10);
+                    changed -> changedOnDisk(watched)).contentEvery(10);
             watcher.start();
             watching = true;
             hiddenRecheck.schedule(HIDDEN_RECHECK_MS);
         }
+    }
+
+    /** What the watcher does when it saw a change. */
+    void changedOnDisk(File watched) {
+        scanner.post(() -> {
+            FileUtil.refreshFor(watched);
+            changeListener.run();
+        });
     }
 
     /**
