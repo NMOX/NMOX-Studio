@@ -163,6 +163,24 @@ class GrammarRegexesCompileGateTest {
     }
 
     @Test
+    @DisplayName("what these languages have learned lately is coloured (VS Code 1.151.1)")
+    void newerSyntax() throws Exception {
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.css",
+                ".outer {", "  &:hover > .x { top: 0 }", "}"), "hover"))
+                .as("a rule inside a rule").contains("entity.other.attribute-name.pseudo-class.css");
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.rust",
+                "let c = c\"text\";", "let n: usize = 1;"), "usize"))
+                .as("a number's type is coloured like the types of other languages").contains("storage.type.numeric.rust");
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.swift",
+                "class A { var n: Int { get async throws { 1 } } }"), "async"))
+                .as("a property that is read with await").contains("storage.modifier.async.swift");
+        assertThat(scopesOf(GrammarDependenciesLoadGateTest.tokenize(set, "source.php",
+                "class A { public function __construct(public private(set) string $n) {} }"), "private(set)"))
+                .as("a property that only its class may set").contains("storage.modifier.visibility.set.private.php");
+    }
+
+    @Test
     @DisplayName("CSS selectors are found after a line's start, a space, a brace, a comment and an escape")
     void cssSelectors() throws Exception {
         Registered set = GrammarDependenciesLoadGateTest.registered();
