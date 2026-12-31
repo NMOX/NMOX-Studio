@@ -1,12 +1,13 @@
 package org.nmox.studio.ui;
 
-import java.awt.Frame;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import javax.imageio.ImageIO;
+import org.nmox.studio.rack.service.DocsStaging;
 import org.openide.modules.OnStart;
 import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
@@ -35,6 +36,8 @@ import org.openide.windows.WindowManager;
 @OnStart
 public class DocsShots implements Runnable {
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(DocsShots.class.getName());
+
     /** TopComponent preferredID → tutorial image name (insertion order = capture order). */
     static final Map<String, String> SHOTS = new LinkedHashMap<>();
 
@@ -54,16 +57,13 @@ public class DocsShots implements Runnable {
         SHOTS.put("InfraDesignerTopComponent", "infra-designer.png");
         SHOTS.put("ApiClientTopComponent", "api-studio.png");
         SHOTS.put("DockerPanelTopComponent", "docker-panel.png");
-        SHOTS.put("BlockStudioTopComponent", "block-studio.png");
-        // v2.185.0: the Browser's EMPTY state. Named for the tutorial whose
-        // subject it is (DocsShotsTest's law), and shown in the user guide —
-        // NOT embedded in that tutorial, because the tutorials are held in
-        // fifteen-language lockstep and one picture would owe fourteen more
-        // forge runs. The name is accurate either way. The claim that it shows a page
-        // of ours rather than fetching a news site was provable only by the
-        // ABSENCE of a network call — and an absence is equally consistent
-        // with a blank pane. A painted window is the positive evidence.
+        // v2.185.0: the Browser's EMPTY state, a page of ours and not a news
+        // site: an absent network call is as consistent with a blank pane, and
+        // a painted window is the positive evidence. Shown in the user guide.
         SHOTS.put("WebBrowserTopComponent", "browser-to-source.png");
+        // LAST: its scene opens a project, and the pictures above show a
+        // first launch, where none is open
+        SHOTS.put("BlockStudioTopComponent", "block-studio.png");
     }
 
     /**
@@ -143,6 +143,19 @@ public class DocsShots implements Runnable {
         return hash < 0 ? value : value.substring(0, hash);
     }
 
+    /**
+     * Whether a picture is wanted in this run: every one, unless
+     * {@code -Dnmox.shots.only} names some ({@code "task-rack block-studio"}).
+     */
+    static boolean wanted(String only, String file) {
+        return only == null || only.isBlank()
+                || java.util.List.of(only.trim().split("[ ,]+")).contains(file.replaceFirst("\\.png.*$", ""));
+    }
+
+    static boolean wanted(String file) {
+        return wanted(System.getProperty("nmox.shots.only"), file);
+    }
+
     /** ms after selecting a tab before painting — lets componentShowing-deferred work land. */
     static final int SETTLE_MS = 2_500;
     /** ms after UI-ready before the first selection — lets the default-open set finish. */
@@ -182,14 +195,11 @@ public class DocsShots implements Runnable {
             if (!dir.isDirectory() && !dir.mkdirs()) {
                 // no output dir → no run: exit honestly instead of failing
                 // every capture with a confusing per-file IO error
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .warning("cannot create shots dir " + dir);
+                LOG.warning("cannot create shots dir " + dir);
                 org.openide.LifecycleManager.getDefault().exit();
             }
             // a consistent window size so every release's shots line up
-            Frame main = WindowManager.getDefault().getMainWindow();
-            main.setSize(1600, 1000);
-            main.validate();
+            DocsWindow.size(DocsWindow.USUAL);
             seedFakeRun();
             if (staged()) {
                 try {
@@ -203,11 +213,10 @@ public class DocsShots implements Runnable {
                     shelf.put("nim", 41);
                     shelf.put("gleam", 45);
                     shelf.put("lisp-clisp", 34);
-                    org.nmox.studio.rack.service.DocsStaging.seedLearningSpaces(
+                    DocsStaging.seedLearningSpaces(
                             new File(System.getProperty("user.home")), shelf);
                 } catch (java.io.IOException ex) {
-                    java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                            .warning("learning-space shelf not seeded: " + ex);
+                    LOG.warning("learning-space shelf not seeded: " + ex);
                 }
             }
         }
@@ -267,6 +276,10 @@ public class DocsShots implements Runnable {
                 return;
             }
             Map.Entry<String, String> shot = queue.next();
+            if (!wanted(shot.getValue())) {
+                next();
+                return;
+            }
             TopComponent tc = WindowManager.getDefault().findTopComponent(shot.getKey());
             if (tc == null) {
                 next(); // module not installed here — skip, never stall the run
@@ -276,6 +289,19 @@ public class DocsShots implements Runnable {
                 tc.open(); // Block Studio is not in the default-open set
             }
             tc.requestActive();
+            // a window whose empty state says nothing has a scene for its plain
+            // picture too; without fixtures (a platform walk) it stays as it is
+            if ("block-studio.png".equals(shot.getValue()) && !fixtures().isEmpty()) {
+                Staged scene = sceneShot("block-studio", new File(System.getProperty("user.home")), true, 60_000);
+                run(new Staged(scene.file(), () -> {
+                    clearFakeRuns();
+                    scene.arrange().run();
+                    window.besideTheDock();
+                }, () -> {
+                    window.without("navigatorTC"); // the platform opens it again when the project is open
+                    return scene.ready().getAsBoolean(); }, scene.maxWaitMs(), true, scene.moment()), this::next);
+                return;
+            }
             javax.swing.Timer settle = new javax.swing.Timer(SETTLE_MS, e -> {
                 capture(shot.getValue());
                 next();
@@ -348,8 +374,7 @@ public class DocsShots implements Runnable {
             } catch (Exception ex) {
                 // a failed shot must never wedge the run — the script's
                 // missing-file check reports it honestly
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .warning("shot " + filename + " failed: " + ex);
+                LOG.warning("shot " + filename + " failed: " + ex);
             }
         }
 
@@ -359,15 +384,20 @@ public class DocsShots implements Runnable {
          * A staged shot: {@code arrange} puts the app into the state the
          * guide describes (on the EDT), {@code ready} is polled every 250 ms
          * up to {@code maxWaitMs}, then the usual settle and paint. A stage
-         * that throws is skipped with a warning — never a stalled run.
+         * that throws is skipped with a warning — never a stalled run. One
+         * that has a {@code moment} is painted when it comes (3.24.15).
          */
-        record Staged(String file, Runnable arrange,
-                java.util.function.BooleanSupplier ready, int maxWaitMs, boolean required) {
+        record Staged(String file, Runnable arrange, BooleanSupplier ready, int maxWaitMs, boolean required, BooleanSupplier moment) {
 
-            Staged(String file, Runnable arrange, java.util.function.BooleanSupplier ready, int maxWaitMs) {
-                this(file, arrange, ready, maxWaitMs, false);
+            Staged(String file, Runnable arrange, BooleanSupplier ready, int maxWaitMs) {
+                this(file, arrange, ready, maxWaitMs, false, () -> true);
             }
         }
+
+        /** How long a picture's moment is waited for: the slowest comes at every other of a clock's five seconds. */
+        static final int MOMENT_MS = 60_000;
+
+        private final DocsWindow window = new DocsWindow();
 
         /**
          * v2.164.0: a scene whose picture only means something once its
@@ -380,11 +410,55 @@ public class DocsShots implements Runnable {
         private static Staged sceneShot(String id, File home, boolean aim, int maxWaitMs) {
             return new Staged(id + ".png", () -> {
                 File dir = stageScene(id, home);
-                if (aim && dir != null) {
-                    org.nmox.studio.rack.service.DocsStaging.aim(dir);
+                if (dir == null) {
+                    throw new IllegalStateException("it was not staged");
+                }
+                if (aim) {
+                    DocsStaging.aim(dir);
                 }
                 arrangeScene(id);
-            }, () -> sceneReady(id), maxWaitMs, true);
+            }, () -> sceneReady(id), maxWaitMs, true, () -> sceneMoment(id));
+        }
+
+        private static boolean sceneMoment(String id) {
+            org.nmox.studio.core.spi.DocsScene target = scene(id);
+            return target == null || target.moment();
+        }
+
+        private boolean racked;
+
+        /**
+         * The rack's three pictures are of one run: front and rear beside
+         * the project, for the guide, and the front alone, for the README and
+         * the website, where the picture is shown small.
+         */
+        private Staged rackShot(String file, File home, boolean front, boolean alone) {
+            String id = org.nmox.studio.rack.service.DocsRackRun.ID;
+            return new Staged(file, () -> {
+                if (!racked) {
+                    clearFakeRuns();
+                    File shop = stageScene(id, home);
+                    if (shop == null) {
+                        throw new IllegalStateException("it was not staged");
+                    }
+                    DocsStaging.aim(shop);
+                    arrangeScene(id);
+                    racked = true;
+                }
+                front("RackTopComponent");
+                if (alone) {
+                    DocsWindow.size(DocsWindow.THE_RACK_ALONE);
+                    window.maximise();
+                } else {
+                    window.besideTheDock();
+                }
+                DocsStaging.face(front);
+            }, () -> sceneReady(id), 90_000, true, () -> sceneMoment(id));
+        }
+
+        /** The classic site the editor's pictures open a file of. */
+        private static File classicSite(File home) {
+            return io(() -> DocsStaging.classicSite(home));
         }
 
         private static boolean sceneReady(String id) {
@@ -392,8 +466,7 @@ public class DocsShots implements Runnable {
             try {
                 return target != null && target.ready();
             } catch (RuntimeException | LinkageError ex) {
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .warning("scene " + id + " could not report readiness: " + ex);
+                LOG.warning("scene " + id + " could not report readiness: " + ex);
                 return false;
             }
         }
@@ -404,127 +477,60 @@ public class DocsShots implements Runnable {
             return s != null && !s.isBlank();
         }
 
-        /** KVASIR faceplate texts that mean the consult never happened — no shot then. */
-        static final java.util.List<String> KVASIR_REFUSALS = java.util.List.of(
-                "NO API KEY", "NEEDS CONSENT", "NEEDS YOUR OK", "NOTHING TO EXPLAIN",
-                "PRESS EXPLAIN", "CONSULTING", "OFFLINE", "COOLING DOWN");
-
-        /** True when the KVASIR LCD holds a diagnosis rather than a refusal or its idle hint. */
-        static boolean kvasirAnswered(String lcds) {
-            if (lcds == null || lcds.isBlank()) {
-                return false;
-            }
-            for (String refusal : KVASIR_REFUSALS) {
-                if (lcds.contains(refusal)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         private final java.util.Iterator<Staged> stagedQueue = stagedShots().iterator();
-        private boolean thinkSeen;
-        private long explainPressedAt;
-        private long firstStageAt;
+        private long openedAt;
+
+        /** A project just opened is read by the platform, with a progress bar in the status line. */
+        static final int OPENED_HOLD_MS = 8_000;
 
         /**
-         * The first staged picture follows a project aim, which starts the
-         * boot-time indexing (the spellchecker's "Building dictionary" bar):
-         * hold it long enough that the status line is quiet in the picture.
-         */
-        static final int FIRST_STAGE_HOLD_MS = 8_000;
-
-        /**
-         * The six states the user guide's hand-staged shots show, in the
-         * order the guide meets them. The fixtures live under the forge's
-         * (throwaway) user.home: a Classic Web site racked with the Classic
-         * Web Bench preset for the rack front, rear and editor shots; an
-         * Express experiment with its walkthrough for the experiments shot
-         * and, with VERITAS → KVASIR → MONITOR racked and a failed run fed
-         * to the recorder, for KVASIR's real diagnosis — which arrives in
-         * the running locale's language (v2.162.0) from the real API, so
-         * the run needs a key in the environment and consent seeded in the
-         * userdir (scripts/docs-shots.sh does both).
+         * The staged pictures, in the order the guide meets them. The
+         * fixtures live under the forge's (throwaway) user.home. The rack's
+         * and KVASIR's run their projects ({@code DocsRackRun},
+         * {@code DocsKvasir}); KVASIR's diagnosis arrives in the running
+         * locale's language (v2.162.0) from the real API, so the run needs
+         * a key in the environment and consent seeded in the userdir
+         * (scripts/docs-shots.sh does both).
          */
         private java.util.List<Staged> stagedShots() {
             if (!staged()) {
                 return java.util.List.of();
             }
             File home = new File(System.getProperty("user.home"));
-            File[] classic = new File[1];
-            File[] experiment = new File[1];
             return java.util.List.of(
-                    new Staged("task-rack.png", () -> {
-                        clearFakeRuns();
-                        classic[0] = io(() -> org.nmox.studio.rack.service.DocsStaging.classicSite(home));
-                        org.nmox.studio.rack.service.DocsStaging.aim(classic[0]);
-                        fakeRun("Run \u2014 " + org.nmox.studio.rack.service.DocsStaging.CLASSIC_NAME, "http://localhost:8080/");
-                        front("RackTopComponent");
-                        firstStageAt = System.currentTimeMillis();
-                    }, () -> System.currentTimeMillis() - firstStageAt > FIRST_STAGE_HOLD_MS, FIRST_STAGE_HOLD_MS + 1_000),
-                    new Staged("rack-rear.png",
-                            org.nmox.studio.rack.service.DocsStaging::flipRack, () -> true, 0),
+                    rackShot("task-rack.png", home, true, false),
+                    rackShot("rack-rear.png", home, false, false),
+                    rackShot("rack-lead.png", home, true, true),
                     new Staged("editor.png", () -> {
-                        org.nmox.studio.rack.service.DocsStaging.flipRack(); // back to the front
-                        org.nmox.studio.rack.service.DocsStaging.openFile(new File(classic[0], "js/app.js"));
-                    }, () -> true, 0),
+                        clearFakeRuns();
+                        File classic = classicSite(home);
+                        DocsStaging.aim(classic);
+                        fakeRun("Run \u2014 " + DocsStaging.CLASSIC_NAME, "http://localhost:8080/");
+                        DocsStaging.openFile(new File(classic, "js/app.js"));
+                        openedAt = System.currentTimeMillis();
+                    }, () -> System.currentTimeMillis() - openedAt > OPENED_HOLD_MS, OPENED_HOLD_MS + 1_000),
                     new Staged("experiment-walkthrough.png", () -> {
                         clearFakeRuns();
-                        experiment[0] = io(() -> org.nmox.studio.rack.service.DocsStaging.expressExperiment(home));
-                        org.nmox.studio.rack.service.DocsStaging.aim(experiment[0]);
-                        fakeRun("Run \u2014 " + org.nmox.studio.rack.service.DocsStaging.EXPERIMENT_NAME, "http://localhost:3000/");
+                        File experiment = io(() -> DocsStaging.expressExperiment(home));
+                        DocsStaging.aim(experiment);
+                        fakeRun("Run \u2014 " + DocsStaging.EXPERIMENT_NAME, "http://localhost:3000/");
                         show("ProjectExplorerTopComponent"); // the Workbench beside the walkthrough
-                        org.nmox.studio.rack.service.DocsStaging.openFile(
-                                new File(experiment[0], org.nmox.studio.rack.projectstudio.Experiments.GUIDE));
+                        DocsStaging.openFile(
+                                new File(experiment, org.nmox.studio.rack.projectstudio.Experiments.GUIDE));
                     }, () -> true, 0),
                     new Staged("kvasir-explain.png", () -> {
-                        java.util.logging.Logger.getLogger(DocsShots.class.getName()).info(
-                                "kvasir stage begins on the rack: " + org.nmox.studio.rack.service.DocsStaging.rackSummary());
-                        String fixed = org.nmox.studio.rack.service.DocsStaging.ensureRackOn(experiment[0]);
-                        if (!fixed.isEmpty()) {
-                            java.util.logging.Logger.getLogger(DocsShots.class.getName()).info(
-                                    "kvasir stage " + fixed + " \u2014 now: " + org.nmox.studio.rack.service.DocsStaging.rackSummary());
+                        clearFakeRuns();
+                        File cart = stageScene("kvasir-explain", home);
+                        if (cart == null) {
+                            throw new IllegalStateException("it was not staged");
                         }
+                        DocsStaging.aim(cart);
                         front("RackTopComponent");
-                        // node:test's own shape for one failing test in the Express API's suite
-                        org.nmox.studio.rack.service.DocsStaging.seedFailedRun(
-                                org.nmox.studio.rack.service.DocsStaging.FAILING_DEVICE, "npm test",
-                                java.util.List.of(
-                                        "\u2716 GET /health answers ok (14.2ms)",
-                                        "  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
-                                        "  'ok' !== 'okay'",
-                                        "\u2139 fail 1"), 1);
-                        thinkSeen = false;
-                        explainPressedAt = 0;
-                    }, () -> {
-                        // press only once KVASIR shows a failure is ready to explain:
-                        // the patch loads and the recorder fills on their own time
-                        if (explainPressedAt == 0 && !org.nmox.studio.rack.service.DocsStaging.kvasirRacked()) {
-                            String fixed = org.nmox.studio.rack.service.DocsStaging.ensureRackOn(experiment[0]);
-                            if (!fixed.isEmpty()) {
-                                java.util.logging.Logger.getLogger(DocsShots.class.getName()).info(
-                                        "kvasir stage " + fixed + " \u2014 now: " + org.nmox.studio.rack.service.DocsStaging.rackSummary());
-                            }
-                            return false;
-                        }
-                        String lcds = org.nmox.studio.rack.service.DocsStaging.kvasirLcds();
-                        if (explainPressedAt == 0) {
-                            if (lcds.contains("PRESS EXPLAIN")
-                                    && org.nmox.studio.rack.service.DocsStaging.pressKvasirExplain()) {
-                                explainPressedAt = System.currentTimeMillis();
-                            }
-                            return false;
-                        }
-                        boolean thinking = org.nmox.studio.rack.service.DocsStaging.kvasirThinking();
-                        if (thinking) {
-                            thinkSeen = true;
-                        }
-                        // done when the consult has come and gone — or, for a refusal
-                        // too quick for a 250 ms poll to see the LED, when the idle
-                        // hint has been replaced
-                        return !thinking && (thinkSeen || (!lcds.contains("PRESS EXPLAIN")
-                                && System.currentTimeMillis() - explainPressedAt > 1_500));
-                    }, 120_000),
+                        window.besideTheDock();
+                        arrangeScene("kvasir-explain");
+                    }, () -> sceneReady("kvasir-explain"), 120_000, true, () -> true),
+                    new Staged("learning-space.png", () -> openLearningSpace(home),
+                            () -> sceneReady("learning-space"), 60_000, true, () -> true),
                     // v2.163.0: the scenes whose windows only mean something
                     // with data in them. Each module stages its own fixture
                     // through its own writer (core.spi.DocsScene) because the
@@ -545,7 +551,7 @@ public class DocsShots implements Runnable {
                             }
                         }
                         if (demo != null) {
-                            org.nmox.studio.rack.service.DocsStaging.aim(demo);
+                            DocsStaging.aim(demo);
                         }
                         front("TasksTopComponent");
                     }, () -> true, 0),
@@ -577,8 +583,8 @@ public class DocsShots implements Runnable {
                         arrangeScene("api-studio"); // select the starter request and send
                     }, () -> false, 8_000),
                     new Staged("presentation-mode.png", () -> {
-                        org.nmox.studio.rack.service.DocsStaging.openFile(
-                                new File(classic[0], "js/app.js"));
+                        DocsStaging.openFile(
+                                new File(classicSite(home), "js/app.js"));
                         presentationMode();
                     }, () -> true, 0),
                     new Staged("editor-screenshot-2x.png", () -> {
@@ -623,6 +629,25 @@ public class DocsShots implements Runnable {
             return WindowManager.getDefault().getMainWindow();
         }
 
+        /**
+         * An open learning space as somebody who works in one has it: the
+         * tutorial and the sample side by side, the rack with the live
+         * interpreter under them.
+         */
+        private void openLearningSpace(File home) {
+            clearFakeRuns();
+            File space = stageScene("learning-space", home);
+            if (space == null) {
+                throw new IllegalStateException("it was not staged");
+            }
+            DocsStaging.aim(space);
+            DocsWindow.withoutFiles();
+            java.util.List<String> files = org.nmox.studio.rack.service.DocsLearning.shown();
+            files.forEach(file -> DocsStaging.openFile(new File(space, file)));
+            window.sideBySide(files.get(0), files.get(1), "RackTopComponent");
+            arrangeScene("learning-space");
+        }
+
         /** Presses View ▸ Presentation Mode, which is a toggle. */
         private static void presentationMode() {
             javax.swing.Action present = org.openide.awt.Actions.forID(
@@ -649,8 +674,7 @@ public class DocsShots implements Runnable {
                 return java.nio.file.Files.readString(new File(path).toPath(),
                         java.nio.charset.StandardCharsets.UTF_8);
             } catch (java.io.IOException unreadable) {
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .warning("fixtures unreadable at " + path + ": " + unreadable);
+                LOG.warning("fixtures unreadable at " + path + ": " + unreadable);
                 return "";
             }
         }
@@ -674,8 +698,7 @@ public class DocsShots implements Runnable {
             org.nmox.studio.core.spi.DocsScene target = scene(id);
             String content = fixtures();
             if (target == null || content.isEmpty()) {
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .warning("scene " + id + (target == null ? " is not registered" : " has no fixtures")
+                LOG.warning("scene " + id + (target == null ? " is not registered" : " has no fixtures")
                                 + " — its picture will be missing");
                 return null;
             }
@@ -684,8 +707,7 @@ public class DocsShots implements Runnable {
             } catch (java.io.IOException | RuntimeException | LinkageError | java.util.ServiceConfigurationError ex) {
                 // an Error here once stopped the whole forge silently (a cross-loader
                 // org.json type): skip the scene, say so, keep painting
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .log(java.util.logging.Level.WARNING, "scene " + id + " could not be staged", ex);
+                LOG.log(java.util.logging.Level.WARNING, "scene " + id + " could not be staged", ex);
                 return null;
             }
         }
@@ -699,8 +721,7 @@ public class DocsShots implements Runnable {
             try {
                 target.arrange();
             } catch (RuntimeException | LinkageError ex) {
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .warning("scene " + id + " could not be arranged: " + ex);
+                LOG.warning("scene " + id + " could not be arranged: " + ex);
             }
         }
 
@@ -747,12 +768,21 @@ public class DocsShots implements Runnable {
                 return;
             }
             Staged stage = stagedQueue.next();
+            if (!wanted(stage.file())) {
+                nextStaged();
+                return;
+            }
+            window.asAtFirst();
+            DocsStaging.face(true);
+            run(stage, this::nextStaged);
+        }
+
+        private void run(Staged stage, Runnable then) {
             try {
                 stage.arrange().run();
             } catch (RuntimeException | LinkageError ex) {
-                java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                        .warning("staged shot " + stage.file() + " could not be arranged \u2014 skipped: " + ex);
-                nextStaged();
+                LOG.warning("staged shot " + stage.file() + " could not be arranged \u2014 skipped: " + ex);
+                then.run();
                 return;
             }
             long deadline = System.currentTimeMillis() + stage.maxWaitMs();
@@ -762,28 +792,31 @@ public class DocsShots implements Runnable {
                     return;
                 }
                 poll.stop();
-                javax.swing.Timer settle = new javax.swing.Timer(SETTLE_MS, e2 -> {
-                    String lcds = "kvasir-explain.png".equals(stage.file())
-                            ? org.nmox.studio.rack.service.DocsStaging.kvasirLcds() : null;
-                    if (stage.required() && !stage.ready().getAsBoolean()) {
-                        java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                                .warning(stage.file() + " skipped \u2014 its scene never became ready within "
-                                        + stage.maxWaitMs() + " ms");
-                    } else if (lcds != null && !kvasirAnswered(lcds)) {
-                        java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                                .warning("kvasir-explain.png skipped \u2014 KVASIR did not answer; its faceplate reads: "
-                                        + lcds.replace('\n', ' ').strip() + " \u2014 the rack: "
-                                        + org.nmox.studio.rack.service.DocsStaging.rackSummary()
-                                        + " \u2014 EXPLAIN pressed: " + (explainPressedAt != 0));
-                    } else {
-                        captureComponent(targetFor(stage.file()), stage.file());
-                    }
-                    nextStaged();
-                });
+                javax.swing.Timer settle = new javax.swing.Timer(SETTLE_MS, e2 -> atItsMoment(stage, then));
                 settle.setRepeats(false);
                 settle.start();
             });
             poll.start();
+        }
+
+        private void atItsMoment(Staged stage, Runnable then) {
+            long deadline = System.currentTimeMillis() + MOMENT_MS;
+            javax.swing.Timer watch = new javax.swing.Timer(20, null);
+            watch.setInitialDelay(0);
+            watch.addActionListener(e -> {
+                boolean come = stage.moment().getAsBoolean();
+                if (!come && System.currentTimeMillis() <= deadline) {
+                    return;
+                }
+                watch.stop();
+                if (come && (!stage.required() || stage.ready().getAsBoolean())) {
+                    captureComponent(targetFor(stage.file()), stage.file());
+                } else {
+                    LOG.warning(stage.file() + " skipped \u2014 its scene never became ready within " + stage.maxWaitMs() + " ms, or the moment it is painted at never came");
+                }
+                then.run();
+            });
+            watch.start();
         }
 
         // --- forge v2: dialog shots -----------------------------------------
@@ -802,6 +835,10 @@ public class DocsShots implements Runnable {
                 return;
             }
             Map.Entry<String, String> shot = dialogQueue.next();
+            if (!wanted(shotFile(shot.getValue()))) {
+                nextDialog();
+                return;
+            }
             String[] parts = shot.getKey().split("/", 2);
             javax.swing.Action action = org.openide.awt.Actions.forID(parts[0], parts[1]);
             if (action == null) {
@@ -849,8 +886,7 @@ public class DocsShots implements Runnable {
                     settle.start();
                 } else if (System.currentTimeMillis() > deadline) {
                     poll.stop();
-                    java.util.logging.Logger.getLogger(DocsShots.class.getName())
-                            .warning("dialog for " + filename + " never appeared — skipped");
+                    LOG.warning("dialog for " + filename + " never appeared — skipped");
                     nextDialog();
                 }
             });

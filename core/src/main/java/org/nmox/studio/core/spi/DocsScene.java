@@ -75,4 +75,13 @@ public interface DocsScene {
     default boolean ready() {
         return true;
     }
+
+    /**
+     * Whether this instant is the one to paint, asked often on the event
+     * thread once the scene is ready. A run has lamps that are lit for a
+     * quarter of a second; a scene without one is paintable at any time.
+     */
+    default boolean moment() {
+        return true;
+    }
 }

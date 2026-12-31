@@ -54,6 +54,11 @@ public class Led extends JComponent implements javax.accessibility.Accessible {
         return on;
     }
 
+    /** Whether the lamp gives light at this moment; a blinking one does half of the time. */
+    public boolean isLit() {
+        return blink ? blinkPhase : on;
+    }
+
     public void setBlinking(boolean v) {
         String old = stateText();
         blink = v;
@@ -125,7 +130,7 @@ public class Led extends JComponent implements javax.accessibility.Accessible {
     protected void paintComponent(Graphics gr) {
         Graphics2D g = (Graphics2D) gr.create();
         RackStyle.antialias(g);
-        boolean lit = blink ? blinkPhase : on;
+        boolean lit = isLit();
         int cx = getWidth() / 2, cy = 8, r = 5;
 
         if (lit) {
