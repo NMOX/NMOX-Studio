@@ -201,8 +201,9 @@ public class BrowserDebugAction extends BaseAction {
         // profile is deleted, so nothing still holds files inside it
         Runnable cleanup = () -> {
             server.stop();
-            deleteRecursively(profile);
-            LIVE_PROFILES.remove(profile);
+            if (deletedOnceLetGo(profile, 10_000)) {
+                LIVE_PROFILES.remove(profile);
+            }
         };
         try {
             DapProxy proxy = DapProxy.start(server.port(), cleanup);
@@ -221,6 +222,23 @@ public class BrowserDebugAction extends BaseAction {
             cleanup.run();
             throw ex;
         }
+    }
+
+    /**
+     * Removes the profile, again and again while something still holds a
+     * file of it: on Windows a browser's last files are let go after its
+     * process has ended, and one try left the whole folder behind for good
+     * (3.24.18, on a runner). What is left at the end is tried once more
+     * when the IDE quits.
+     */
+    static boolean deletedOnceLetGo(Path profile, long millis) {
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(millis);
+        deleteRecursively(profile);
+        while (Files.exists(profile) && System.nanoTime() < until) {
+            java.util.concurrent.locks.LockSupport.parkNanos(200_000_000);
+            deleteRecursively(profile);
+        }
+        return !Files.exists(profile);
     }
 
     /** Best-effort profile removal; a leftover costs disk, never correctness. */

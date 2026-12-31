@@ -60,12 +60,13 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a --server-args="-screen 0 1920x1200x24" sh -c 'openbox & sleep 2; scripts/journey.sh all journey-out/all'
 
-      # the debuggers a person installs for Python and Go; Chrome is on the runners
+      # the debuggers a person installs for Python and Go, for the whole machine
+      # because the app gets a home of its own; Chrome is on the runners
       - name: Debuggers for Python and Go
         if: runner.os != 'macOS' && !cancelled()
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then python -m pip install debugpy==1.8.23; else python3 -m pip install --user --break-system-packages debugpy==1.8.23; fi
+          if [ "$RUNNER_OS" = Windows ]; then python -m pip install debugpy==1.8.23; else sudo python3 -m pip install --break-system-packages debugpy==1.8.23; fi
           go install github.com/go-delve/delve/cmd/dlv@v1.28.0
           go env GOPATH | sed 's|$|/bin|' >> "$GITHUB_PATH"
 

@@ -17,6 +17,10 @@ there is no such file. Breakpoints in Node programs were not affected.
   they are normally installed. It said that no browser was there, unless
   Chrome was installed for one user only or NMOX Studio was started from
   Git Bash.
+- **A missing Python or Go debugger is named, with the command that installs
+  it.** Without debugpy, Debug File on a Python file said nothing at all.
+- **The browser that Debug in Chrome opened leaves nothing behind on
+  Windows.** Its temporary profile stayed in NMOX Studio's cache.
 - **A debug session closes when the program has ended.** The session of a
   child process could stay in the Debugging window for good, and the
   debugger's buttons with it.

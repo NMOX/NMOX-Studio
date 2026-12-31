@@ -321,6 +321,10 @@ public class DapDebugAction extends BaseAction {
     private static void debugPython(File file, File workingDir, List<String> args, Map<String, String> env,
             String python) throws IOException {
         File cwd = workingDir != null ? workingDir : file.getParentFile();
+        List<String> python3 = ToolLocator.resolveCommand(List.of("python3"));
+        if (ToolLocator.isProgram(new File(python3.get(0))) && lacksDebugpy(python3, file.getParentFile())) {
+            throw new Spoken(needs("debugpy", (BaseUtilities.isWindows() ? "python" : "python3") + " -m pip install debugpy"));
+        }
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("python3", "-m", "debugpy.adapter"))));
         org.nmox.studio.core.process.ProcessSupport.startIn(pb, file.getParentFile());
@@ -341,8 +345,30 @@ public class DapDebugAction extends BaseAction {
         }
     }
 
+    /**
+     * Whether this Python says that it has no debugpy. Asked before the
+     * adapter is started: Python itself is there, so the start succeeds, and
+     * an adapter that ends without a word leaves the platform's session open
+     * for good (3.24.18). No answer in time is not a no.
+     */
+    static boolean lacksDebugpy(List<String> python, File folder) throws IOException {
+        List<String> ask = new java.util.ArrayList<>(python);
+        ask.addAll(List.of("-c", "import debugpy"));
+        var answer = org.nmox.studio.core.process.ProcessSupport.runTrusted(ask, folder, java.time.Duration.ofSeconds(20));
+        return !answer.timedOut() && answer.exitCode() != 0 && answer.stderr().contains("debugpy");
+    }
+
+    /** That a debugger is missing, and the command that installs it. */
+    static String needs(String debugger, String command) {
+        return org.openide.util.NbBundle.getMessage(DapDebugAction.class, "DapDebugAction_needs", debugger, command);
+    }
+
     /** delve serves DAP on a TCP port; we connect a socket to it. */
     private static void debugGo(File file) throws IOException, InterruptedException {
+        ToolLocator.forgetMisses(); // it may have been installed since it was missed
+        if (!ToolLocator.isProgram(new File(ToolLocator.resolve("dlv")))) {
+            throw new Spoken(needs("Delve", "go install github.com/go-delve/delve/cmd/dlv@latest"));
+        }
         int port = freePort();
         ProcessBuilder pb = new ProcessBuilder(BatchCommand.toStart(ToolLocator.resolveCommand(
                 List.of("dlv", "dap", "--listen=127.0.0.1:" + port))));

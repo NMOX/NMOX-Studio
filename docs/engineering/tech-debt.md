@@ -87,7 +87,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Left over from something closed
 
-8 items.
+6 items.
 
 | Item | Kind | What is left | Closed by |
 |---|---|---|---|
@@ -95,8 +95,6 @@ code again is a decision; one you only remember making is a guess.
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
 | 140 | proof | A stale Node gets an Angular language server four majors behind, and nothing says so. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
-| 26 | proof | The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM. | v3.13.0 |
-| 25 | proof | A debug session for a grandchild process was answered only by a stand-in for the platform. | v2.156.0 |
 | 127 | words | The window system's own docking is not mirrored in Hebrew and Arabic, and a mirrored pane is laid out once from the wrong side when it has no width yet. | v3.5.13 |
 | 106 | words | Other places that show an exception's own message to the person were never counted. | v2.180.0 |
 
@@ -3120,24 +3118,3 @@ The whole record is item 99 in [tech-debt-closed.md](tech-debt-closed.md).
 Status: closed v2.37.8, remainder open [missing feature] Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file.
 
 The whole record is item 82 in [tech-debt-closed.md](tech-debt-closed.md).
-
-### 26. Vendored js-debug invisible to the SBOM
-Status: closed v3.24.18
-
-The whole record is item 26 in [tech-debt-closed.md](tech-debt-closed.md).
-A breakpoint in a Node script is reached every night since 3.23.4, by the
-`debugged` journey. The rest was done with 1.151.0: its real-adapter tests
-passed under Node 20, 21, 22 and 24 on Linux and Windows, the `debugged-page`
-journey stops in a real Chrome, and our own modules name their licence in the
-root pom, where CycloneDX reads it. The page journey failed at once on Windows,
-which is how it was found that no breakpoint in Chrome, Python or Go had been
-reached there (`PlatformPaths`, `BrowserLocator`).
-
-### 25. One debug session per run: child processes run undebugged
-Status: closed v2.156.0
-
-The whole record is item 25 in [tech-debt-closed.md](tech-debt-closed.md).
-What was left, a session answered by the platform itself, is the
-`debugged-child` journey since 3.24.18. Its first runs showed that such a
-session could outlive its program: the platform ends one on the word
-`terminated` alone, and the relay closed the link without it.

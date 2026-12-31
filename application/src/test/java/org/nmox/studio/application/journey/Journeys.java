@@ -464,11 +464,8 @@ final class Journeys {
                     journal.await("run " + time + " waits again", 60, () -> enabled(app, DEBUG + "ContinueAction"));
                 }
                 journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
-                Thread.sleep(500);
+                drawn(app, "waiting");
                 Journal.check(!Files.exists(after), "the program went past the breakpoint");
-                if (time == 1) {
-                    app.picture("waiting");
-                }
                 long program = Long.parseLong(Files.readString(before));
                 if (byKey) {
                     app.ask("key", "app.js", "F5");
@@ -509,12 +506,11 @@ final class Journeys {
                 } catch (Failed itWentOn) {
                     journal.note("it went on by itself: " + itWentOn.getMessage());
                 }
-                Thread.sleep(2000);
+                journal.await("it goes on", 30, () -> Files.exists(before) || !enabled(app, DEBUG + "ContinueAction"));
                 journal.await("the child waits", 60, () -> Files.exists(before) || enabled(app, DEBUG + "ContinueAction"));
             }
             journal.await("the margin shows the child's line", 30, () -> marked(app, "child.js", Fixtures.BREAKPOINT, "Program Counter"));
-            Thread.sleep(500);
-            app.picture("waiting");
+            drawn(app, "waiting");
             Journal.check(!Files.exists(after), "the child went past the breakpoint");
             long child = Long.parseLong(Files.readString(before));
             Journal.check(ProcessHandle.of(child).isPresent(), "the child does not run");
@@ -543,14 +539,19 @@ final class Journeys {
             trusted(app, journal);
             journal.await("the program waits", 120, () -> Files.exists(before) && enabled(app, DEBUG + "ContinueAction"));
             journal.await("the margin shows the line it waits on", 30, () -> marked(app, file, Fixtures.BREAKPOINT, "Program Counter"));
-            Thread.sleep(500);
-            app.picture("waiting");
+            drawn(app, "waiting");
             Journal.check(!Files.exists(after), "the program went past the breakpoint");
             long program = Long.parseLong(Files.readString(before));
             hands.action("Debug", DEBUG + "ContinueAction");
             journal.await("the program is finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42") && ProcessHandle.of(program).isEmpty());
             journal.await("nothing is debugged any more", 60, () -> !enabled(app, DEBUG + "KillAction"));
         }
+    }
+
+    /** A picture, once what it is to show has had the time to be painted. */
+    private static void drawn(App app, String name) throws Exception {
+        Thread.sleep(500);
+        app.picture(name);
     }
 
     /** Opens a file and puts a breakpoint on its line. */
@@ -603,8 +604,7 @@ final class Journeys {
             startDebugging(app, journal, hands);
             journal.await("the page waits", 120, () -> said.contains("before") && enabled(app, DEBUG + "ContinueAction"));
             journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
-            Thread.sleep(500);
-            app.picture("waiting");
+            drawn(app, "waiting");
             Journal.check(said.equals(List.of("before")), "the page went past the breakpoint: " + said);
             List<ProcessHandle> browser = app.children().stream().filter(p -> p.info().command()
                     .map(c -> c.toLowerCase(java.util.Locale.ROOT)).filter(c -> c.contains("chrom") || c.contains("msedge")).isPresent()).toList();
