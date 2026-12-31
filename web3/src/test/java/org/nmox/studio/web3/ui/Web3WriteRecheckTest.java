@@ -87,7 +87,8 @@ class Web3WriteRecheckTest {
         final Web3StudioTopComponent[] made = new Web3StudioTopComponent[1];
         SwingUtilities.invokeAndWait(() -> made[0] = new Web3StudioTopComponent());
         onEdt(made[0], "applyReloadedWorkspace",
-                new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class}, dir, outcome, seen);
+                new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class, boolean.class},
+                dir, outcome, seen, false);
         return made[0];
     }
 
@@ -147,16 +148,16 @@ class Web3WriteRecheckTest {
                 .contains(VAULT.address());
 
         // a later reload of the still-conflicted file keeps it on screen
-        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class},
-                dir, Web3WorkspaceIO.loadGuarded(dir), SelfWriteTracker.Stamp.of(f));
+        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class, boolean.class},
+                dir, Web3WorkspaceIO.loadGuarded(dir), SelfWriteTracker.Stamp.of(f), false);
         assertThat(addressBook(w)).contains(VAULT);
 
         // resolved in git (their side kept): the deployment is written onto it
         Files.writeString(f.toPath(), "{\"version\":1,\"networks\":[],\"deployments\":["
                 + "{\"contractName\":\"Token\",\"address\":\"0x02\",\"networkName\":\"anvil\"}]}",
                 StandardCharsets.UTF_8);
-        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class},
-                dir, Web3WorkspaceIO.loadGuarded(dir), SelfWriteTracker.Stamp.of(f));
+        onEdt(w, "applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class, boolean.class},
+                dir, Web3WorkspaceIO.loadGuarded(dir), SelfWriteTracker.Stamp.of(f), false);
         flushSaveLane();
         List<DeploymentRecord> onDisk = Web3WorkspaceIO.load(dir).deployments();
         assertThat(onDisk).extracting(DeploymentRecord::address)

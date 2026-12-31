@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 /**
  * The TypeScript 7 servers that serve a project and are not the
@@ -41,12 +40,13 @@ final class StandIns {
     private static final class Serving {
 
         private final File dir;
+        /** Null for a server that no TypeScript replaces. */
         private final String at;
         private String last;
 
-        Serving(File dir) {
+        Serving(File dir, String at) {
             this.dir = dir;
-            this.at = TsServerPrecheck.seen(dir);
+            this.at = at;
             this.last = at;
         }
 
@@ -55,6 +55,9 @@ final class StandIns {
          * another one: {@code npm ci} takes everything away first.
          */
         synchronized boolean changed() {
+            if (at == null) {
+                return false;
+            }
             String now = TsServerPrecheck.seen(dir);
             boolean settled = now.equals(last);
             last = now;
@@ -73,14 +76,24 @@ final class StandIns {
     }
 
     static void add(File projectDir, Process process) {
-        RUNNING.put(process, new Serving(projectDir));
+        RUNNING.put(process, new Serving(projectDir, TsServerPrecheck.seen(projectDir)));
         process.onExit().thenAccept(RUNNING::remove);
         LOOK.schedule(LOOK_MILLIS);
     }
 
+    /** A server that is only kept in until its folder is trusted ({@link NoWayOut}): ended then, and never looked at. */
+    static void untilTrusted(File projectDir, Process process) {
+        RUNNING.putIfAbsent(process, new Serving(projectDir, null));
+        process.onExit().thenAccept(RUNNING::remove);
+    }
+
+    static Process[] running() {
+        return RUNNING.keySet().toArray(new Process[0]);
+    }
+
     private static void lookAgain() {
         look();
-        if (!RUNNING.isEmpty()) {
+        if (RUNNING.values().stream().anyMatch(serving -> serving.at != null)) {
             LOOK.schedule(LOOK_MILLIS);
         }
     }
@@ -117,21 +130,9 @@ final class StandIns {
                 leaving.add(each.getKey());
             }
         }
-        for (Process process : leaving) {
-            process.destroy();
-        }
-        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LEAVE_MILLIS);
-        for (Process process : leaving) {
-            try {
-                if (!process.waitFor(Math.max(0, until - System.nanoTime()), TimeUnit.NANOSECONDS)) {
-                    process.destroyForcibly().waitFor(LEAVE_MILLIS, TimeUnit.MILLISECONDS);
-                }
-            } catch (InterruptedException ex) {
-                process.destroyForcibly();
-                Thread.currentThread().interrupt();
-            }
-            RUNNING.remove(process);
-        }
+        // npm's programs are a shell on Windows that waits for the server: both have to go
+        org.nmox.studio.core.process.StartedIn.end(leaving, java.time.Duration.ofMillis(LEAVE_MILLIS));
+        leaving.forEach(RUNNING::remove);
         return !leaving.isEmpty();
     }
 }

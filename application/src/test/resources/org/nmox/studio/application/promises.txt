@@ -60,8 +60,14 @@ A folder you have not trusted runs none of its code.
 No rack device, version probe, debugger or task starts in an untrusted folder, and no language server that can run a project's code.
   = DevicePressesAskTrustTest, CommandProbeTrustTest, DebugTrustGateTest, SpawnTrustGateTest, ServerTrustLedgerTest
 
-Servers that only read, such as those for JSON, YAML and TOML, do start.
-  = ServerTrustLedgerTest
+Servers that only read, such as those for JSON and YAML, do start, and are kept from the network, so an address that a file names is not asked.
+  = ServerTrustLedgerTest, NoWayOutTest
+
+The Dockerfile server still asks Docker Hub, and nobody else, for an image's tags.
+  = NoWayOutTest, ledger 176
+
+On Windows a path can name another computer, and opening it signs in there as you: those servers open no such path, and the ones for Go and TOML, which cannot be kept from it, wait for trust.
+  = ServerTrustLedgerTest, NoWayOutTest, NoSharesTest
 
 One gap is known and open: if you press Commit in an untrusted repository, its own commit hooks run.
   = ledger 166
@@ -140,14 +146,14 @@ The plugin catalog, updates.xml from this repository's latest release on github.
 The newest version of a framework, from its own registry (npm view, cargo search, composer show, mix hex.info) | When a rack device that shows "installed → latest" mounts, in a folder you have trusted. The rack of an Angular project has one from the start, so opening such a project once it is trusted is enough | The package's public name, by the tool itself | Remove the device, or do not trust the folder
   = CommandProbeTrustTest, StarterRacksTest
 
-Whatever a language server you installed chooses to fetch (YAML and TOML servers read schemas from schemastore.org, and TypeScript fetches type packages for JavaScript projects) | When a file of its language opens. A server that can run a project's code waits for trust. The JSON, YAML and TOML servers start without it, and whether they then fetch a schema that a file in an untrusted folder names is being measured | Decided by that server | Uninstall the server
-  = ServerTrustLedgerTest, TsNativeTest
+Whatever a language server you installed chooses to fetch (YAML and TOML servers read schemas from schemastore.org, and TypeScript fetches type packages for JavaScript projects) | When a file of its language opens, in a folder you have trusted. Anywhere else a server that can run a project's code does not start, and one that only reads is started with no way to the network: an address that a file names is not asked. One exception is known: the Dockerfile server asks Docker Hub for an image's tags when you complete one | Decided by that server | Do not trust the folder, or uninstall the server
+  = ServerTrustLedgerTest, NoWayOutTest, TsNativeTest
 
 The state of your servers, from DigitalOcean or Hetzner with the token you gave, and from each server over SSH | While the Ops Hub's window is showing: the provider once a minute, each server every 15 seconds | The token to its provider; a fixed set of status commands to your own servers | Close the window
   = OpsHubTest
 
-The chain's number, newest block and accounts, from the network Contract Studio has selected: 127.0.0.1:8545 unless you or the project's .nmoxweb3.json name another | When Contract Studio shows a project or the network changes. A watch you start stays connected over a WebSocket, or asks again and again, until you stop it | Ordinary JSON-RPC requests, to that address | Close the window
-  = WatchRunnerTest, WatchSocketTest
+The chain's number, newest block and accounts, from the network selected in Contract Studio: 127.0.0.1:8545 until you choose another. In a folder you trust, the project's .nmoxweb3.json can change the address of the one you chose | When Contract Studio shows a project or the network changes. A watch you start stays connected over a WebSocket, or asks again and again, until you stop it | Ordinary JSON-RPC requests, to that address | Close the window
+  = AddressNobodyChoseTest, WatchRunnerTest, WatchSocketTest
 
 The IRC network you connected to | When the connection drops: it is dialled again, after longer and longer waits | Your nickname, and the password you saved for that network | Disconnect
   = IrcClientTest

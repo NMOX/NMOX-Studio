@@ -232,6 +232,7 @@ that changes without the tree changing. Package C4 of
 | `scripts/live/server/Dockerfile` | apt |
 | `scripts/probes/left-out-above/install.sh` | apt, npm, releases on GitHub |
 | `scripts/probes/pyright-trust/run.sh` | npm |
+| `scripts/probes/servers-that-ask/setup.sh` | Chocolatey, Go, apt, npm, releases on GitHub |
 | `scripts/probes/servers-that-read/install.sh` | Chocolatey, Go, apt, npm, pip, releases on GitHub |
 
 <!-- end of dependency tables -->

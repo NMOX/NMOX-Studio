@@ -44,6 +44,7 @@ final class Journeys {
         ALL.put("debugged", Journeys::debugged);
         ALL.put("committed", Journeys::committed);
         ALL.put("withdrawn", Journeys::withdrawn);
+        ALL.put("kept-in", Journeys::keptIn);
         ALL.put("slow-server", Journeys::slowServer);
         ALL.put("not-ours", Journeys::notOurs);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
@@ -176,6 +177,50 @@ final class Journeys {
             Journal.check(answered(app, TRUST, 20_000).contains(TRUST), "Run did not ask again");
             Thread.sleep(1500);
             Journal.check(app.starts().stream().skip(before).noneMatch(s -> under(project, s)), "something was started after Keep Safe");
+        }
+    }
+
+    // ---- an address that only a file chose ----------------------------
+
+    /**
+     * Open a file of a folder nobody trusted, and it names the address of
+     * its schema: the server that reads the file asks nobody. Then trust the
+     * folder, and the open file gets a server that does ask, which is also
+     * what shows that the silence before it was worth something.
+     */
+    private static void keptIn(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        com.sun.net.httpserver.HttpServer schemas = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getByName("127.0.0.1"), 0), 0);
+        schemas.createContext("/", exchange -> {
+            asked.incrementAndGet();
+            exchange.sendResponseHeaders(200, 2);
+            exchange.getResponseBody().write("{}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            exchange.close();
+        });
+        schemas.start();
+        Path project = Fixtures.keptIn(stage.work(), "served once trusted", "http://127.0.0.1:" + schemas.getAddress().getPort() + "/schema.json");
+        Path serves = project.resolve("server.json");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            hands.file("settings.yaml");
+            journal.await("the file's language server runs, with nobody asked", 60, () -> Files.exists(serves) && Files.size(serves) > 0);
+            long first = number(serves, "pid");
+            Journal.check(Files.readString(serves).contains("\"share\":false"), "it could open a share: " + Files.readString(serves));
+            journal.await("it has read the file and is done asking for the schema", 40, () -> marked(app, "settings.yaml", 1, "has read this"));
+            Journal.check(ProcessHandle.of(first).isPresent(), "the server ended, so its silence says nothing");
+            Journal.check(asked.get() == 0, "the address in the file was asked in a folder nobody trusted");
+            app.picture("kept-in");
+
+            hands.button("main", "Run Main Project");
+            trusted(app, journal);
+            journal.await("the server that was kept in made way", 30, () -> ProcessHandle.of(first).isEmpty());
+            journal.await("the next one asks for the schema", 60, () -> asked.get() > 0);
+            app.picture("trusted");
+        } finally {
+            schemas.stop(0);
         }
     }
 
@@ -331,14 +376,14 @@ final class Journeys {
         Path serves = project.resolve("server.json");
         try (App app = stage.start("--aim", project.toString())) {
             opened(app, journal, project);
-            app.ask("open", project.resolve("main.go").toString());
+            app.ask("open", project.resolve("settings.yaml").toString());
             journal.await("the server was started", 60, () -> Files.exists(serves));
             long longest = 0;
             long until = System.nanoTime() + (SLOWLY_MS - 1_000) * 1_000_000L;
             for (int line = 1; System.nanoTime() < until; line = line % 3 + 1) {
                 long asked = System.nanoTime();
                 try {
-                    app.ask("caret", "main.go", String.valueOf(line));
+                    app.ask("caret", "settings.yaml", String.valueOf(line));
                 } catch (Failed notYet) {
                     // the editor is not there yet; that too was an answer
                 }
@@ -348,9 +393,9 @@ final class Journeys {
             journal.note("while the server was starting, the window's longest silence was " + longest + " ms");
             app.picture("starting");
             Journal.check(longest < 2_500, "the window stood still for " + longest + " ms while a language server was starting");
-            Journal.check(!marked(app, "main.go", 1, "has read this"), "the server answered before its time, so this shows nothing");
-            journal.await("the server has the file, and its word on it is shown", 40, () -> marked(app, "main.go", 1, "has read this"));
-            Journal.check(started(app, "gopls") == 1, "it was started " + started(app, "gopls") + " times");
+            Journal.check(!marked(app, "settings.yaml", 1, "has read this"), "the server answered before its time, so this shows nothing");
+            journal.await("the server has the file, and its word on it is shown", 40, () -> marked(app, "settings.yaml", 1, "has read this"));
+            Journal.check(started(app, "yaml-language-server") == 1, "it was started " + started(app, "yaml-language-server") + " times");
             app.picture("answered");
         }
     }
@@ -1009,6 +1054,9 @@ final class Journeys {
             "vscode-json-language-server", "vscode-html-language-server", "vscode-css-language-server", "yaml-language-server",
             "taplo", "docker-langserver", "bash-language-server", "gopls", "intelephense", "pyright-langserver");
 
+    /** Of those, the ones that a file can make sign in to another computer, which is a thing of Windows: there they wait too. */
+    static final Set<String> WAIT_ON_WINDOWS = Set.of("gopls", "taplo");
+
     /** The first promise in SECURITY.md, three ways: what the JVM says it started, what runs now, and what sang. */
     private static void nothingRan(App app, Runner.Stage stage, Path project, boolean pressed, List<String> alsoWrong) throws IOException {
         List<List<String>> starts = app.starts();
@@ -1054,7 +1102,7 @@ final class Journeys {
 
     private static boolean reads(String command) {
         Matcher m = COMMAND.matcher(command);
-        return m.matches() && (SERVERS_THAT_READ.contains(m.group(1)) || m.group(1).equals("tsc") && String.valueOf(m.group(2)).startsWith("--lsp"));
+        return m.matches() && (SERVERS_THAT_READ.contains(m.group(1)) && !(App.windows() && WAIT_ON_WINDOWS.contains(m.group(1))) || m.group(1).equals("tsc") && String.valueOf(m.group(2)).startsWith("--lsp"));
     }
 
     /** The program's file name and its words; the one space a path to a program may hold is the one in "Program Files". */

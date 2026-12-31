@@ -1124,11 +1124,12 @@ public final class Web3StudioTopComponent extends TopComponent {
             org.nmox.studio.core.util.SelfWriteTracker.Stamp seen =
                     org.nmox.studio.core.util.SelfWriteTracker.Stamp.of(new File(dir, Web3WorkspaceIO.FILENAME));
             Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
+            boolean trusted = ChosenNetwork.isTrusted(dir);
             SwingUtilities.invokeLater(() -> {
                 if (seq != reloadSeq) {
                     return; // a newer reload superseded this read
                 }
-                applyReloadedWorkspace(dir, outcome, seen);
+                applyReloadedWorkspace(dir, outcome, seen, trusted);
             });
         });
     }
@@ -1151,7 +1152,7 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     /** EDT: swaps the studio onto a freshly read workspace. */
     private void applyReloadedWorkspace(File dir, Web3WorkspaceIO.LoadOutcome outcome,
-            org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
+            org.nmox.studio.core.util.SelfWriteTracker.Stamp seen, boolean trusted) {
         if (!dir.equals(boundDir)) {
             oversight.gasModel.set(List.of()); // the last project's report
             artifacts = List.of(); // and its contracts: this one's own are listed when they are scanned
@@ -1219,15 +1220,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         publishSearch();
         // keep the user's network if the reloaded list still has it —
         // an external edit that adds a deployment must not yank the combo
-        Network keep = null;
-        if (previous != null) {
-            for (Network network : networks) {
-                if (network.name().equals(previous.name())) {
-                    keep = network;
-                }
-            }
-        }
-        refreshNetworkCombo(keep);
+        refreshNetworkCombo(ChosenNetwork.after(previous, networks, trusted));
         rescan();
         restartPulseIfOpen();
         if (workspaceReadOnly) {

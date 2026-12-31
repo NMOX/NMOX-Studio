@@ -72,7 +72,7 @@ class TeamWeb3WindowTest {
         Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
 
         Method apply = Web3StudioTopComponent.class.getDeclaredMethod(
-                "applyReloadedWorkspace", File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class);
+                "applyReloadedWorkspace", File.class, Web3WorkspaceIO.LoadOutcome.class, SelfWriteTracker.Stamp.class, boolean.class);
         apply.setAccessible(true);
         Method save = Web3StudioTopComponent.class.getDeclaredMethod("saveWorkspace");
         save.setAccessible(true);
@@ -83,7 +83,7 @@ class TeamWeb3WindowTest {
             SwingUtilities.invokeAndWait(() -> {
                 made[0] = new Web3StudioTopComponent();
                 try {
-                    apply.invoke(made[0], dir, outcome, seen);
+                    apply.invoke(made[0], dir, outcome, seen, false);
                     save.invoke(made[0]);
                 } catch (Exception e) {
                     throw new IllegalStateException(e);

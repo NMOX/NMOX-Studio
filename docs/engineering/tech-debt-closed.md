@@ -30,6 +30,24 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.11 (2026-12-30)
+
+### 172. Contract Studio calls the address in a project's file before the folder is trusted
+Status: closed v3.24.11
+
+Found while H1 listed every request the product makes. A cloned repository
+can so learn that it was opened, and from which address; nothing of the
+project is sent, and no code runs. The questions page says it. The package
+that measures what a file can make a language server fetch (H2) is the place
+to decide both alike.
+
+It was worse than written here: a network that the file named "Local
+(anvil)", the name of the studio's own first entry, was called at first
+sight. Since 3.24.11 the studio calls a network from a project's file only
+when you choose it, and when the file is read again the choice stays only at
+the same address, or in a folder you trust. `AddressNobodyChoseTest` counts
+the requests at a server of its own.
+
 ## Closed from the record
 
 ### 174. Block Studio's "not written" was replaced by "Reloaded"

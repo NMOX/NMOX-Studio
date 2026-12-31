@@ -113,7 +113,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | G1 | Infra Deploy and Docker Write Files act on the project that was shown | M | | done, 3.24.9 |
 | H1 | The front page says what the code does | M | | done, 3.24.9 |
 | P1 | Flaky tests as a class: open files, and ten builds of one commit | M | | done, 3.24.10 |
-| H2 | A language server that only reads, and the address a file names | M | | todo |
+| H2 | A language server that only reads, and the address a file names | M | | done, 3.24.11 |
 | N1 | The first hour: Run, names, ports, hints | M | | todo |
 | L1 | Nothing typed is lost quietly | M | | todo |
 | G2 | One type and one ledger for "asked in" | M | G1 | todo |
@@ -446,6 +446,15 @@ included.
 a sign that the server read the file. The trap is the claim, so a second
 reader reads the trap. A setting that is sent and ignored looks the same
 as one that works until the trap is asked.
+
+**What the measuring changed.** Three servers were suspected and four
+asked: gopls fetches the modules a `go.mod` names. On Windows a path can name
+another computer too, and no setting of a server's is about that: seven
+opened such a path, the shell server through its helper. The switch is not
+the narrowest place that holds: one server of the four has one. What a program is started with holds for all (its
+proxy points nowhere), and Node loads a file first that refuses such paths.
+gopls and taplo are not Node's, so on Windows they are held. Ledger 172 was
+the same defect and is closed with it.
 
 **Proof.** The probe's verdict on both systems, with the control. A
 journey: an untrusted folder with such a file, and the trap hears

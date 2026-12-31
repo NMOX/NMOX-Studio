@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,8 +40,14 @@ class ServerTrustLedgerTest {
     @AfterEach
     void reset() {
         ServerTrust.trusted = org.nmox.studio.rack.service.WorkspaceTrust::isTrusted;
+        ServerTrust.windows = () -> false;
         ServerTrust.forgetForTest();
         ServerTrust.tookRefusal();
+    }
+
+    @AfterAll
+    static void theRealSystem() {
+        ServerTrust.windows = org.openide.util.BaseUtilities::isWindows;
     }
 
     /** Every binary a launch in LanguageServers names as a literal. */
@@ -170,6 +177,52 @@ class ServerTrustLedgerTest {
         }
     }
 
+    /**
+     * A file can name an address, and the server asks it (3.24.11, ledger
+     * 172). So one that may start without trust also says what it was seen to ask for, by a probe
+     * that has a case for it; and one that opens another computer's files
+     * whatever it is told is one that waits where a path can name one.
+     */
+    @Test
+    @DisplayName("every server that may start without trust says what it asks for because a file names it, and a probe that is here has a case for it")
+    void everyStarterSaysWhatItAsksFor(@TempDir Path project) throws Exception {
+        ServerTrust.trusted = d -> false;
+        String probe = Files.readString(Path.of("../scripts/probes/servers-that-ask/probe.mjs"), StandardCharsets.UTF_8);
+        List<String> untried = new ArrayList<>();
+        Set<String> waits = new TreeSet<>();
+        ServerTrust.SERVERS.forEach((binary, entry) -> {
+            boolean starts = ServerTrust.decide(binary, project.toFile()) == Verdict.START;
+            assertThat(entry.asks() != ServerTrust.Asks.NOT_LOOKED_INTO).as(binary).isEqualTo(starts);
+            if (starts && !probe.contains("'" + binary + "'")) {
+                untried.add(binary);
+            }
+            if (entry.asks() == ServerTrust.Asks.WAITS_ON_WINDOWS) {
+                waits.add(binary);
+            }
+        });
+        assertThat(untried).as("starts in a folder nobody trusted, and nobody saw what it asks for there").isEmpty();
+        assertThat(waits).containsExactly("gopls", "taplo");
+    }
+
+    @Test
+    @DisplayName("on Windows the two that open another computer's files wait for trust, and elsewhere they start")
+    void aSharesReaderWaitsOnWindows(@TempDir Path project) {
+        File dir = project.toFile();
+        for (String binary : List.of("gopls", "taplo", "/somewhere/bin/taplo.exe")) {
+            ServerTrust.windows = () -> true;
+            ServerTrust.trusted = d -> false;
+            assertThat(ServerTrust.decide(binary, dir)).as(binary).isEqualTo(Verdict.UNTRUSTED);
+            assertThat(ServerTrust.decide(binary, null)).as(binary + ", a file in no project").isEqualTo(Verdict.NO_PROJECT);
+            ServerTrust.trusted = d -> d.equals(dir);
+            assertThat(ServerTrust.decide(binary, dir)).as(binary + ", trusted").isEqualTo(Verdict.START);
+            ServerTrust.windows = () -> false;
+            ServerTrust.trusted = d -> false;
+            assertThat(ServerTrust.decide(binary, dir)).as(binary + ", not on Windows").isEqualTo(Verdict.START);
+        }
+        ServerTrust.windows = () -> true;
+        assertThat(ServerTrust.decide("yaml-language-server", dir)).as("Node's servers are kept from it instead").isEqualTo(Verdict.START);
+    }
+
     @Test
     @DisplayName("held, and unknown, are treated as running")
     void heldIsNotStarted(@TempDir Path project) {
@@ -247,7 +300,7 @@ class ServerTrustLedgerTest {
             assertThat(ServerTrust.refuses("rust-analyzer", project.toFile())).isTrue();
             assertThat(ServerTrust.tookRefusal()).as("the caller learns it was a refusal").isTrue();
             assertThat(ServerTrust.tookRefusal()).as("and only once").isFalse();
-            assertThat(ServerTrust.refuses("gopls", project.toFile())).isFalse();
+            assertThat(ServerTrust.refuses("yaml-language-server", project.toFile())).isFalse();
             assertThat(ServerTrust.tookRefusal()).isFalse();
         } finally {
             System.clearProperty("nmox.shots.dir");

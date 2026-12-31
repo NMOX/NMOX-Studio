@@ -322,6 +322,7 @@ class SpawnSiteTrustLedgerTest {
     void oneRuleForEveryReaderOfTrust() throws IOException {
         String trust = "org/nmox/studio/rack/service/WorkspaceTrust";
         assertThat(classes().count(calls(trust, "isTrusted"))).isEqualTo(new java.util.TreeMap<>(Map.of(
+                "org.nmox.studio.editor.lsp.ServerTrust", 1, // whether JSON's and YAML's servers, which start anyway, may ask the network (3.24.11)
                 "org.nmox.studio.rack.devices.MasterControlDevice", 1, // RUN SEQUENCE's question
                 "org.nmox.studio.rack.model.Rack", 1, // the cables
                 "org.nmox.studio.rack.service.TrustWithdrawal", 3, // where no yes is left: what may start, what is ended, what is counted (3.24.0)

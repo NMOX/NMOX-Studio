@@ -55,16 +55,24 @@ final class Fixtures {
         return dir;
     }
 
-    /** A Go file, and a server for it that needs {@code slowly} milliseconds to answer its first question. The real one only reads, so nobody is asked. */
-    static Path slowServer(Path parent, int slowly) throws IOException {
-        Path dir = Files.createDirectories(parent.resolve("journey-slow-server"));
-        Files.writeString(dir.resolve("go.mod"), "module journey\n\ngo 1.21\n");
-        Files.writeString(dir.resolve("main.go"), "package main\n\nfunc main() {}\n");
-        languageServer(parent, "gopls", dir.resolve("server.json"), slowly);
+    /** A project with a script to run, and a YAML file that names {@code schema}, which its server asks for as the real one does. */
+    static Path keptIn(Path parent, String page, String schema) throws IOException {
+        Path dir = start(parent, page);
+        Files.writeString(dir.resolve("settings.yaml"), "# yaml-language-server: $schema=" + schema + "\na: 1\n");
+        languageServer(parent, "yaml-language-server", dir.resolve("server.json"), 0);
         return dir;
     }
 
-    /** A language server by that name, first on the PATH: it writes its number into {@code told}, answers, stays, and marks the first line of a file it is given. */
+    /** A YAML file, and a server for it that needs {@code slowly} milliseconds to answer its first question. The real one only reads, so nobody is asked on any system. */
+    static Path slowServer(Path parent, int slowly) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-slow-server"));
+        Files.writeString(dir.resolve("package.json"), "{ \"name\": \"journey-slow-server\", \"version\": \"1.0.0\", \"private\": true }\n");
+        Files.writeString(dir.resolve("settings.yaml"), "one: 1\ntwo: 2\nthree: 3\n");
+        languageServer(parent, "yaml-language-server", dir.resolve("server.json"), slowly);
+        return dir;
+    }
+
+    /** A language server by that name, first on the PATH: it writes its number into {@code told}, answers, stays, marks the first line of a file it is given, and asks for the schema that file names: the mark comes when that is over. */
     private static void languageServer(Path parent, String name, Path told, int slowly) throws IOException {
         Path tools = Files.createDirectories(parent.resolve("tools"));
         Path server = tools.resolve("server.js");
@@ -73,7 +81,12 @@ final class Fixtures {
                   console.log('1.0.0');
                   process.exit(0);
                 }
-                require('fs').writeFileSync('%s', JSON.stringify({ pid: process.pid }));
+                const fs = require('fs'), http = require('http');
+                fs.writeFileSync('%s', JSON.stringify({ pid: process.pid, share: process.platform === 'win32' && fs.existsSync('//localhost/C$/Windows') }));
+                const ask = (url, over) => {
+                  const by = process.env.HTTP_PROXY || process.env.http_proxy;
+                  http.get(by ? { host: new URL(by).hostname, port: new URL(by).port, path: url } : url, answer => answer.resume().on('end', over)).on('error', over);
+                };
                 const say = what => {
                   const said = JSON.stringify({ jsonrpc: '2.0', ...what });
                   process.stdout.write('Content-Length: ' + Buffer.byteLength(said) + '\\r\\n\\r\\n' + said);
@@ -91,9 +104,11 @@ final class Fixtures {
                     if (asked.method === 'initialize') {
                       setTimeout(() => say({ id: asked.id, result: { capabilities: { textDocumentSync: 1 } } }), %d);
                     } else if (asked.method === 'textDocument/didOpen') {
+                      const named = /\\$schema=(http\\S+)/.exec(asked.params.textDocument.text);
                       const at = { line: 0, character: 0 }, to = { line: 0, character: 2 };
-                      say({ method: 'textDocument/publishDiagnostics', params: { uri: asked.params.textDocument.uri,
+                      const mark = () => say({ method: 'textDocument/publishDiagnostics', params: { uri: asked.params.textDocument.uri,
                         diagnostics: [{ range: { start: at, end: to }, severity: 1, message: 'the journey\\'s server has read this' }] } });
+                      if (named) ask(named[1], mark); else mark();
                     } else if (asked.id !== undefined && asked.method) {
                       say({ id: asked.id, result: null });
                     }

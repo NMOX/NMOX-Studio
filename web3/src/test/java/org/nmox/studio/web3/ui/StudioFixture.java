@@ -117,7 +117,8 @@ final class StudioFixture implements AutoCloseable {
         File file = new File(dir, Web3WorkspaceIO.FILENAME);
         SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(file);
         call("applyReloadedWorkspace", new Class<?>[]{File.class, Web3WorkspaceIO.LoadOutcome.class,
-            SelfWriteTracker.Stamp.class}, dir, Web3WorkspaceIO.loadGuarded(dir), seen);
+            SelfWriteTracker.Stamp.class, boolean.class}, dir, Web3WorkspaceIO.loadGuarded(dir), seen,
+                ChosenNetwork.isTrusted(dir));
     }
 
     /** One of the window's own methods, on this thread. */

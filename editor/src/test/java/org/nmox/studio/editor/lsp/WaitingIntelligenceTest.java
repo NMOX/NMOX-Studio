@@ -39,6 +39,7 @@ class WaitingIntelligenceTest {
         realTrusted = ServerTrust.trusted;
         realOwn = WaitingIntelligence.ownCompiler;
         realOnPath = WaitingIntelligence.onPath;
+        ServerTrust.windows = () -> false;
         ServerTrust.trusted = folder -> false;
         WaitingIntelligence.ownCompiler = folder -> false;
         WaitingIntelligence.onPath = binary -> true;
@@ -49,6 +50,7 @@ class WaitingIntelligenceTest {
         ServerTrust.trusted = realTrusted;
         WaitingIntelligence.ownCompiler = realOwn;
         WaitingIntelligence.onPath = realOnPath;
+        ServerTrust.windows = org.openide.util.BaseUtilities::isWindows;
     }
 
     private File project(String name) throws Exception {
@@ -207,6 +209,10 @@ class WaitingIntelligenceTest {
         file(project, "tool.py");
         file(project, "config.yaml");
         assertThat(WaitingIntelligence.names(project)).isEmpty();
+        file(project, "settings.toml");
+        ServerTrust.windows = () -> true;
+        assertThat(WaitingIntelligence.names(project)).as("on Windows two readers wait; the second goes by its own name").containsExactly("Go", "taplo");
+        ServerTrust.windows = () -> false;
 
         file(project, "src/main.rs");
         assertThat(WaitingIntelligence.names(project)).containsExactly("Rust");

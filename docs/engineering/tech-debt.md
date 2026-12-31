@@ -35,17 +35,18 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-42 items.
+44 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 172 | security | Showing a project in Contract Studio asks the network that its `.nmoxweb3.json` names for its state, and Workspace Trust is not asked. |
+| 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
 | 166 | security | Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
 | 170 | correctness | A late receipt that cannot be saved is only in its balloon, and a connection held for a file that cannot be written is lost when the app closes. |
 | 167 | correctness | A key or password typed into the app can be refused by the keychain without a word: the platform only logs it. |
 | 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
@@ -69,6 +70,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 177 | proof | Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather. |
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
 | 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
@@ -136,6 +138,51 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.11 (2026-12-30)
+
+### 176. What a server without trust can still ask
+Status: open [security] In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer.
+
+From package H2, which measured every server that starts without trust.
+
+- The Dockerfile server asks `auth.docker.io` and `registry-1.docker.io` for
+  the tags of an image when one is completed, and does not go by a proxy.
+  The address is Docker's and no file can choose it; the image's name goes
+  there. The questions page says so.
+- `no-shares.cjs` goes by what a path says. A symbolic link or a junction in
+  the project whose target is another computer's folder is a path of this one.
+  Git makes such a link on Windows only for a person who may make links, and
+  an archive can hold one. Nobody has tried it.
+- The same file does not cover `require()`, a list of patterns to `glob`, the
+  folder a child is started in, and a worker with an environment of its own.
+  The review showed each getting through in a small program; no server was
+  seen to use one with a path from a file.
+- Go's, Python's, TOML's, the shell's and TypeScript's servers stay kept in
+  inside a trusted folder while a folder above it holds something nobody was
+  asked about. Only the log says so.
+
+### 177. Two builds of one commit do not skip the same number of tests
+Status: open [proof] Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather.
+
+On Linux it goes by the order of the classes: 155 in the order of the folder
+and 154 in the reverse one, in ten builds of ten (3.24.11). So a class leaves
+something behind that another one looks for.
+
+Seen in the twenty builds of 3.24.10. A test that leaves itself out when it
+finds a machine slow or a port taken proves nothing that day and says so
+nowhere.
+
+### 178. A setting changed while the platform writes the last one can be lost
+Status: open [correctness] The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one.
+
+The platform lets go of the settings' lock before it reports that the file
+changed, and the report loads the file. The gap is microseconds wide, and a
+person who changes one setting twice in it is not expected; a test that did
+turned one Windows build red (3.24.11). It is shown by holding the gap open:
+`FileUtil.runAtomicAction` around a `flush` and a second `put`. The mend is the
+platform's. A test that sets the same setting twice uses a node with no file
+behind it, as `GeneralOptionsPanelControllerTest` does.
+
 ## Added by 3.24.10 (2026-12-30)
 
 ### 175. What the tests do when the event thread is slow is not known
@@ -166,15 +213,6 @@ and the website. What is left, in fifteen languages where a page has them:
   `kitchen-sink.md`, say "only the OS keychain". On Windows, and on a Linux
   without a keyring service, secrets are encrypted in the app's settings
   (item 167).
-
-### 172. Contract Studio calls the address in a project's file before the folder is trusted
-Status: open [security] Showing a project in Contract Studio asks the network that its `.nmoxweb3.json` names for its state, and Workspace Trust is not asked.
-
-Found while H1 listed every request the product makes. A cloned repository
-can so learn that it was opened, and from which address; nothing of the
-project is sent, and no code runs. The questions page says it. The package
-that measures what a file can make a language server fetch (H2) is the place
-to decide both alike.
 
 ### 173. Run Container in the Dockerize tab reads the project on the event thread
 Status: open [structure] Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still.
