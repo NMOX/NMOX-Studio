@@ -154,6 +154,10 @@ class ProblemReportTest {
         String body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw\n".repeat(60);
         assertThat(ProblemReport.logPart("-----BEGIN PRIVATE KEY-----\n" + body + "-----END PRIVATE KEY-----\nafter", "/h", "nobody"))
                 .as("its first line is older than the forty that are kept").isEqualTo("[redacted]\nafter");
+        assertThat(ProblemReport.logPart("-----BEGIN PRIVATE KEY-----\n" + body, "/h", "nobody"))
+                .as("its last line is not written yet, and its first is not among the forty").isEqualTo("[redacted]");
+        assertThat(ProblemReport.logPart("x".repeat(380) + " np" + "m_Q7f3kZ9xLm2Pv8Rt4Wb6Q7f3kZ9xLm2Pv8Rt4Wb6", "/h", "nobody"))
+                .as("the cut of a long line leaves too little of it to be known").doesNotContain("Q7f3");
         assertThat(ProblemReport.logPart("vQIBADANBg\n" + body + "-----END RSA PRIVATE KEY-----\nafter", "/h", "nobody"))
                 .as("the part of the log that was read begins inside it").isEqualTo("[redacted]\nafter");
         assertThat(ProblemReport.errorPart(java.util.List.of("-----BEGIN RSA PRIVATE KEY-----", "MIIEvQIB", "ggSjAgEA"), "/h", "nobody"))
