@@ -3122,10 +3122,12 @@ six are done, or when you press **Hide this list**.
   remembers its version.
 
 ![The first boot after an update — What's New opens over the main window with the releases this install had not seen](images/whats-new-first-boot.png)
-- **Report a Problem…** — a bug report with the environment and the last
-  forty lines of the log, redacted (your home path becomes `~`, your
-  login `<user>`, anything shaped like a credential `[redacted]`). Edit
-  it, then **Open on GitHub** pre-fills a new issue that you submit, or
+- **Report a Problem…** — a bug report with the environment (version,
+  system, how it was installed, language, the desktop on Linux), the last
+  failed run and the last forty lines of the log, redacted (your home path
+  becomes `~`, your login `<user>`, a mail address `<email>`, anything
+  shaped like a credential `[redacted]`). It cannot know every secret, so
+  read it. Edit it, then **Open on GitHub** pre-fills a new issue that you submit, or
   **Copy** it. The product never sends anything itself.
 - **Ask a Question…** — for everything that is not a defect: how do I,
   is it meant to, can it. It opens the project's question form on GitHub

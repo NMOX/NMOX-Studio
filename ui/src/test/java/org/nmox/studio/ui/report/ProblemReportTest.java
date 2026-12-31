@@ -113,8 +113,8 @@ class ProblemReportTest {
         assertThat(ProblemReport.redact("C:\\Users\\Ada L\\shop | c:\\users\\ada l\\shop | file:/C:/Users/Ada%20L/shop"
                 + " | C:/Users/Ada L/shop | \"C:\\\\Users\\\\Ada L\\\\shop\"", home, "Ada L"))
                 .doesNotContainIgnoringCase("ada").contains("~\\shop").contains("file:/~/shop");
-        assertThat(ProblemReport.redact("/home/dev/shop by dev, for developers", "/home/dev", "dev"))
-                .isEqualTo("~/shop by <user>, for developers");
+        assertThat(ProblemReport.redact("/home/dev/shop by dev, a webdev, for developers", "/home/dev", "dev"))
+                .isEqualTo("~/shop by <user>, a webdev, for developers");
         assertThat(ProblemReport.redact("/HOME/dev", "/home/dev", null)).as("another folder on Linux").isEqualTo("/HOME/dev");
     }
 

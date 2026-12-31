@@ -244,8 +244,9 @@ not a brand: nothing asks you to know NetBeans.
 ## Something is broken, or I have a question
 
 **Help ▸ Report a Problem…** opens a GitHub issue with your version,
-operating system and the last errors from the log already filled in, with
-tokens and home paths removed. It sends nothing by itself: you read it
+operating system, how it was installed and the last errors from the log
+already filled in, with tokens, passwords, mail addresses and home paths
+taken out where they can be recognised. It sends nothing by itself: you read it
 and press Submit. **Help ▸ Ask a Question…** opens the question form in
 [Discussions](https://github.com/NMOX/NMOX-Studio/discussions), where an
 answer stays findable. A security defect is reported privately:

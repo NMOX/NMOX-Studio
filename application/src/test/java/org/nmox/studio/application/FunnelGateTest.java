@@ -85,8 +85,8 @@ class FunnelGateTest {
                 {"name": "updates.xml.gz", "download_count": 1},
                 {"name": "NMOX-Studio-rack-1.0-SNAPSHOT.nbm", "download_count": 500},
                 {"name": "NMOX-Studio-core-1.0-SNAPSHOT.nbm", "download_count": 9},
-                {"name": "NMOX-Studio-9.9.0-sbom.json", "download_count": 2},
-                {"name": "SHA256SUMS", "download_count": 1}]},
+                {"name": "NMOX-Studio-9.9.0-sbom.json", "download_count": 3},
+                {"name": "SHA256SUMS", "download_count": 2}]},
               {"tag_name": "v9.8.0", "draft": false, "published_at": "2020-01-02T10:00:00Z", "assets": [
                 {"name": "NMOX-Studio-9.8.0-macos.dmg", "download_count": 10},
                 {"name": "NMOX-Studio-9.8.0-windows-setup.exe", "download_count": 20},
@@ -369,9 +369,9 @@ class FunnelGateTest {
         standInGh(tmp, "");
         JSONObject line = todayAfter(tmp, BEFORE);
         assertThat(line.getJSONObject("everyfile").toMap())
-                .as("the least fetched of the SBOM and the checksums: once; 9.8.0 has neither, so nothing is known of it")
-                .isEqualTo(Map.of("macos_dmg", 1, "windows_exe", 1, "linux_deb", 1, "linux_tar", 1,
-                        "portable_zip", 1, "updates_xml", 2, "update", 1));
+                .as("the least fetched of the SBOM and the checksums: twice, and a file taken once was taken whole once; 9.8.0 has neither, so nothing is known of it")
+                .isEqualTo(Map.of("macos_dmg", 2, "windows_exe", 2, "linux_deb", 2, "linux_tar", 1,
+                        "portable_zip", 1, "updates_xml", 3, "update", 2));
     }
 
     @Test
