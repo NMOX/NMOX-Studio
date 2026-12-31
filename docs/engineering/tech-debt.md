@@ -152,6 +152,13 @@ From package H2, which measured every server that starts without trust.
   the project whose target is another computer's folder is a path of this one.
   Git makes such a link on Windows only for a person who may make links, and
   an archive can hold one. Nobody has tried it.
+- The same file does not cover `require()`, a list of patterns to `glob`, the
+  folder a child is started in, and a worker with an environment of its own.
+  The review showed each getting through in a small program; no server was
+  seen to use one with a path from a file.
+- Go's, Python's, TOML's, the shell's and TypeScript's servers stay kept in
+  inside a trusted folder while a folder above it holds something nobody was
+  asked about. Only the log says so.
 
 ### 177. Two builds of one commit do not skip the same number of tests
 Status: open [proof] Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather.

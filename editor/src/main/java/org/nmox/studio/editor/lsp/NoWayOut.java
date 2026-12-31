@@ -31,8 +31,8 @@ import org.openide.util.BaseUtilities;
  * <p>On Windows a path can name another machine too, and reading a file
  * there makes Windows sign in to it as the person. No setting of a server's
  * is about that. Eight of the ten are run by Node, which loads a file before
- * it starts them ({@code no-shares.cjs}): it refuses such paths to every
- * function that takes one.
+ * it starts them ({@code no-shares.cjs}): it refuses such paths to the
+ * functions that read files. What gets past it is in the ledger (176).
  *
  * <p>A file in no project has no folder to trust, and its server is kept in
  * for good. In a project the server makes way when the folder is trusted
@@ -56,8 +56,17 @@ final class NoWayOut {
     }
 
     /** What holds for a server that is about to start for {@code dir}, asked once; null for a file in no project. */
-    static NoWayOut in(File dir) {
-        return new NoWayOut(dir, dir == null || !ServerTrust.trusted.test(dir));
+    static NoWayOut in(String command, File dir) {
+        return new NoWayOut(dir, dir == null || !ServerTrust.mayAsk(command, dir));
+    }
+
+    /** Ends a server that was started with a way out for a folder that has lost its trust meanwhile. */
+    boolean endsWhatIsTooFree(String command, Process process) {
+        boolean tooFree = !keptIn && !ServerTrust.mayAsk(command, dir);
+        if (tooFree) {
+            ProcessSupport.killTree(process);
+        }
+        return tooFree;
     }
 
     /**
@@ -68,6 +77,11 @@ final class NoWayOut {
     void close(Map<String, String> environment) throws IOException {
         if (keptIn) {
             close(environment, BaseUtilities.isWindows());
+            if (dir != null) {
+                // a project on a share keeps its own machine; cmd.exe, which starts
+                // npm's programs, takes no such folder as the current one
+                ProcessSupport.setVariable(environment, "NMOX_PROJECT_FOLDER", dir.getPath());
+            }
         }
     }
 

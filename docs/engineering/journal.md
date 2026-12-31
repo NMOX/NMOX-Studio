@@ -42,7 +42,14 @@ on another computer.
    about the schema. Watch all the time, and keep a control.
 5. **A name inside a longer name.** The probe looked for `c6` in a text that
    held `c16`. That makes a control look proven, which is the worse side.
-6. **Nobody's choice is not a choice.** Contract Studio called an address
+6. **A probe that runs out of names says SILENT.** It made two hundred and
+   there were more cases on Windows, so the last ones asked for a machine
+   that did not exist. Its control had the name of one of the cases as well.
+   A probe now stops when a name does not lead to its trap.
+7. **What the product started is not always the server.** On Windows npm
+   starts a shell that waits for the server. End what was started and its
+   children, or the server goes on alone.
+8. **Nobody's choice is not a choice.** Contract Studio called an address
    because its name was that of the first entry in the list. What a person
    chose is the name and the address together.
 

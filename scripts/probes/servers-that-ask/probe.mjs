@@ -19,6 +19,7 @@
 // asking for it sends the person's sign-in. Those cases are named "share: ...",
 // and what the system has a connection to is what says so.
 import { spawn, spawnSync } from 'node:child_process';
+import { lookup } from 'node:dns/promises';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -34,12 +35,13 @@ if (!work) { console.error('usage: probe.mjs <work-dir> [as-started|told-no]...'
 const PORT = 18080;
 const SCHEMA = JSON.stringify({ type: 'object', properties: { a: { type: 'boolean' } } });
 const heard = [];
+const named = d => /[a-z0-9-]+\.nmox-probe\.test/.exec(d?.toString('latin1') ?? '')?.[0] ?? 'no name';
 http.createServer((q, r) => {
   heard.push(`${q.method} ${q.headers.host}${q.url}`);
   r.setHeader('content-type', 'application/json'); r.end(SCHEMA);
-}).listen(PORT, '127.0.0.1');
+}).on('clientError', (e, s) => { heard.push('TLS ' + named(e.rawPacket)); s.destroy(); }).listen(PORT, '127.0.0.1');
 // a secure connection says the name it wants before anything else, and that is all there is to know
-net.createServer(s => { s.on('error', () => {}); s.once('data', d => { heard.push('TLS ' + (/[a-z0-9-]+\.nmox-probe\.test/.exec(d.toString('latin1'))?.[0] ?? 'no name')); s.destroy(); }); })
+net.createServer(s => { s.on('error', () => {}); s.once('data', d => { heard.push('TLS ' + named(d)); s.destroy(); }); })
   .on('error', e => { console.log('no trap on 443: ' + e.message); process.exit(1); }).listen(443, '127.0.0.1');
 
 const npm = name => (windows ? name + '.cmd' : name);
@@ -129,9 +131,9 @@ if (windows) {
   watch.stdout.on('data', d => { for (const name of d.toString().toLowerCase().split(/\s+/)) if (name && !shares.split(' ').includes(name)) shares += name + ' '; });
   await later(4000);
   // the control: one read that is over at once has to be on the list
-  fs.readFileSync('//c199.nmox-probe.test/probe/s.json');
+  fs.readFileSync('//control.nmox-probe.test/probe/s.json');
   await later(3000);
-  if (!shares.split(' ').includes('c199.nmox-probe.test')) { console.log('THE CONTROL SAW NOTHING: a share was read and is not on the list, so nothing below about shares is proven'); process.exit(1); }
+  if (!shares.split(' ').includes('control.nmox-probe.test')) { console.log('THE CONTROL SAW NOTHING: a share was read and is not on the list, so nothing below about shares is proven'); process.exit(1); }
 }
 
 async function run(name, mode, host) {
@@ -204,7 +206,10 @@ async function run(name, mode, host) {
 
 const results = []; let n = 0;
 const jobs = (modes.length ? modes : ['as-started', 'told-no']).flatMap(mode => Object.keys(CASES).filter(name => new RegExp(process.env.ONLY || '.').test(name)).map(name => [name, mode, `c${n++}.nmox-probe.test`]));
+// a name that leads nowhere would make its case silent, whatever was asked
+for (const [name, , host] of jobs) if ((await lookup(host).catch(() => null))?.address !== '127.0.0.1') { console.log(`${host} (${name}) does not lead here: setup.sh makes too few names`); process.exit(1); }
 // many at a time: the cases wait more than they work, and each has a name of its own at the trap
 await Promise.all(Array.from({ length: 10 }, () => 0).map(async () => { for (let j; (j = jobs.shift());) results.push([j[1], j[0], await run(...j).catch(e => 'BROKEN ' + e.message)]); }));
 console.log('\n' + results.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1])).map(([m, c, v]) => `${m.padEnd(11)} ${v.padEnd(13)} ${c}`).join('\n'));
+for (const h of heard) if (!/\bc\d+\.nmox-probe\.test/.test(h)) console.log('HEARD, AND NO CASE HAS THE NAME: ' + h);
 process.exit(0);

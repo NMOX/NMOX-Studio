@@ -26,8 +26,9 @@ These are the product's own promises. Breaking one is a vulnerability.
 - **A folder you have not trusted runs none of its code.** No rack device,
   version probe, debugger or task starts in an untrusted folder, and no
   language server that can run a project's code. Servers that only read, such
-  as those for JSON and YAML, do start, with no way to the network, so an
-  address that a file names is not asked. On Windows a path can name another
+  as those for JSON and YAML, do start, and are kept from the network, so an
+  address that a file names is not asked. The Dockerfile server still asks
+  Docker Hub, and nobody else, for an image's tags. On Windows a path can name another
   computer, and opening it signs in there as you: those servers open no such
   path, and the ones for Go and TOML, which cannot be kept from it, wait for
   trust. One gap is known and open: if you press Commit in an untrusted

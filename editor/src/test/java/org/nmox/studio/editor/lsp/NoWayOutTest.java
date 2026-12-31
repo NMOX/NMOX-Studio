@@ -46,6 +46,7 @@ class NoWayOutTest {
     private final java.util.function.Consumer<Runnable> realLane = ServerTrust.lane;
     private final java.util.function.BooleanSupplier realRestart = ServerTrust.restart;
     private final java.util.function.Consumer<String> realStatus = ServerTrust.status;
+    private final Predicate<File> realYes = ServerTrust.saidYes;
     private volatile boolean trusted;
     private final List<Boolean> aliveAtRestart = new ArrayList<>();
     private final List<Process> started = new ArrayList<>();
@@ -64,6 +65,7 @@ class NoWayOutTest {
         before = located().put(SERVER, program.toString());
         NoWayOut.guard = () -> GUARD;
         ServerTrust.trusted = dir -> trusted;
+        ServerTrust.saidYes = dir -> trusted;
         ServerTrust.lane = Runnable::run;
         ServerTrust.status = text -> { };
         ServerTrust.restart = () -> aliveAtRestart.add(started.get(started.size() - 1).isAlive());
@@ -73,6 +75,7 @@ class NoWayOutTest {
     void theRealOnes() throws Exception {
         NoWayOut.guard = realGuard;
         ServerTrust.trusted = realTrusted;
+        ServerTrust.saidYes = realYes;
         ServerTrust.lane = realLane;
         ServerTrust.status = realStatus;
         ServerTrust.restart = realRestart;
@@ -160,6 +163,49 @@ class NoWayOutTest {
 
         assertThat(ServerTrust.granted(project.toFile())).as("a free one waits for nothing").isFalse();
         assertThat(started.get(1).isAlive()).isTrue();
+    }
+
+    @Test
+    @DisplayName("the grant ends the server and not only the shell that npm starts it with")
+    void theServerBehindItsShim() throws Exception {
+        Files.writeString(Path.of(located().get(SERVER)), BaseUtilities.isWindows()
+                ? "@echo off\r\necho THAT=ALL\r\nping -n 60 127.0.0.1 >nul\r\nexit /b 0\r\n"
+                : "#!/bin/sh\necho THAT=ALL\n/bin/sleep 60\nexit 0\n");
+        Path project = Files.createDirectory(tmp.resolve("clone"));
+        given(project);
+        Process shell = started.get(0);
+        ProcessHandle server = null;
+        for (long until = System.nanoTime() + 20_000_000_000L; server == null && System.nanoTime() < until; Thread.onSpinWait()) {
+            server = shell.descendants().findFirst().orElse(null);
+        }
+        assertThat(server).as("the server the shell waits for").isNotNull();
+        trusted = true;
+        assertThat(ServerTrust.granted(project.toFile())).isTrue();
+        assertThat(shell.isAlive()).as("the shell").isFalse();
+        assertThat(server.isAlive()).as("the server").isFalse();
+    }
+
+    @Test
+    @DisplayName("trust taken back while a free server is being started: that one ends, and one that is kept in serves the folder")
+    void takenBackMeanwhile() throws Exception {
+        Path project = Files.createDirectory(tmp.resolve("clone"));
+        ServerTrust.saidYes = dir -> false;
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        ServerTrust.trusted = dir -> asked.getAndIncrement() == 0;
+        keptIn(given(project));
+        assertThat(org.nmox.studio.core.process.StartedIn.running(project.toFile().getAbsoluteFile()::equals))
+                .as("no other serves it").containsExactly(started.get(0));
+    }
+
+    @Test
+    @DisplayName("a trusted folder below one nobody answered about: free for a server that looks nowhere above, kept in for one that does")
+    void somethingLiesAbove() throws Exception {
+        Path project = Files.createDirectory(tmp.resolve("clone"));
+        ServerTrust.saidYes = dir -> true; // and trusted stays no, for what lies above
+        free(given(project));
+        for (String looksAbove : List.of("gopls", "taplo", "pyright-langserver", "bash-language-server", "typescript-language-server")) {
+            assertThat(ServerTrust.mayAsk(looksAbove, project.toFile())).as(looksAbove).isFalse();
+        }
     }
 
     @Test

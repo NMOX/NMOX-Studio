@@ -6,7 +6,7 @@ set -uo pipefail
 T=${1:?usage: setup.sh <dir>}; mkdir -p "$T/bin" "$T/dl"
 # with ONLY (see probe.mjs) just what those cases need
 want() { [ -z "${ONLY:-}" ] || echo "$1" | grep -qE "$ONLY"; }
-names() { for i in $(seq 0 199); do echo "127.0.0.1 c$i.nmox-probe.test"; done; }
+names() { for i in $(seq 0 399); do echo "127.0.0.1 c$i.nmox-probe.test"; done; echo "127.0.0.1 control.nmox-probe.test"; }
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     names >> /c/Windows/System32/drivers/etc/hosts
@@ -18,7 +18,7 @@ case "$(uname -s)" in
       New-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters -Name DisableStrictNameChecking -Value 1 -PropertyType DWORD -Force | Out-Null
       Restart-Service LanmanServer -Force'
     # the control of the shares: read by hand, the name has to be on the list
-    powershell -NoProfile -Command 'Get-Content \\c199.nmox-probe.test\probe\s.json; (Get-SmbConnection).ServerName'
+    powershell -NoProfile -Command 'Get-Content \\control.nmox-probe.test\probe\s.json; (Get-SmbConnection).ServerName'
     want shell && choco install -y --no-progress shellcheck shfmt >/dev/null
     want toml && gh release download --repo tamasfe/taplo -p 'taplo-windows-x86_64.zip' -D "$T/dl" && /c/Windows/System32/tar.exe -xf "$(cygpath -w "$T"/dl/*.zip)" -C "$(cygpath -w "$T/bin")"
     cygpath -w "$T/bin" >> "$GITHUB_PATH"; cygpath -w "$(go env GOPATH)/bin" >> "$GITHUB_PATH" ;;

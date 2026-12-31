@@ -13,12 +13,14 @@ network that the project named.
 
 ### Security
 
-- **A language server that starts without trust has no way to the network.**
+- **A language server that starts without trust does not ask the addresses
+  that files name.**
   The servers for JSON, YAML, TOML and Go asked an address that a file named,
   for a schema or a module, in a folder nobody had trusted. Its author could
   learn that you opened it, and could aim the request at your own network.
   Such a schema is now reported as missing until you trust the folder; then
-  the server starts again and loads it.
+  the server starts again and loads it. The Dockerfile server still asks
+  Docker Hub for an image's tags; no file can choose that address.
 - **On Windows, a file can no longer make a language server sign in to
   another computer as you.** A path such as `//host/share/file` in a schema,
   an include or a search path did that, for JSON, YAML, TOML, Go, Python,

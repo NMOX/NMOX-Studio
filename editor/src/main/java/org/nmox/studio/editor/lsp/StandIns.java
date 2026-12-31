@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 /**
  * The TypeScript 7 servers that serve a project and are not the
@@ -131,21 +130,9 @@ final class StandIns {
                 leaving.add(each.getKey());
             }
         }
-        for (Process process : leaving) {
-            process.destroy();
-        }
-        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LEAVE_MILLIS);
-        for (Process process : leaving) {
-            try {
-                if (!process.waitFor(Math.max(0, until - System.nanoTime()), TimeUnit.NANOSECONDS)) {
-                    process.destroyForcibly().waitFor(LEAVE_MILLIS, TimeUnit.MILLISECONDS);
-                }
-            } catch (InterruptedException ex) {
-                process.destroyForcibly();
-                Thread.currentThread().interrupt();
-            }
-            RUNNING.remove(process);
-        }
+        // npm's programs are a shell on Windows that waits for the server: both have to go
+        org.nmox.studio.core.process.StartedIn.end(leaving, java.time.Duration.ofMillis(LEAVE_MILLIS));
+        leaving.forEach(RUNNING::remove);
         return !leaving.isEmpty();
     }
 }

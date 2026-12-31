@@ -60,8 +60,11 @@ A folder you have not trusted runs none of its code.
 No rack device, version probe, debugger or task starts in an untrusted folder, and no language server that can run a project's code.
   = DevicePressesAskTrustTest, CommandProbeTrustTest, DebugTrustGateTest, SpawnTrustGateTest, ServerTrustLedgerTest
 
-Servers that only read, such as those for JSON and YAML, do start, with no way to the network, so an address that a file names is not asked.
+Servers that only read, such as those for JSON and YAML, do start, and are kept from the network, so an address that a file names is not asked.
   = ServerTrustLedgerTest, NoWayOutTest
+
+The Dockerfile server still asks Docker Hub, and nobody else, for an image's tags.
+  = NoWayOutTest, ledger 176
 
 On Windows a path can name another computer, and opening it signs in there as you: those servers open no such path, and the ones for Go and TOML, which cannot be kept from it, wait for trust.
   = ServerTrustLedgerTest, NoWayOutTest, NoSharesTest

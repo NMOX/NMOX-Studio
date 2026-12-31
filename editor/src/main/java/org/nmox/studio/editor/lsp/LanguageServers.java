@@ -93,7 +93,7 @@ public final class LanguageServers {
                 return null;
             }
             // without trust it may read, and is given no way to the network (3.24.11)
-            NoWayOut kept = NoWayOut.in(dir);
+            NoWayOut kept = NoWayOut.in(command.get(0), dir);
             // asked for while the platform's client holds the lock the window
             // waits for, a server is greeted beside it: see ServerHello (3.24.0).
             // (A file in no project is not: the client roots it where we cannot see.)
@@ -133,6 +133,9 @@ public final class LanguageServers {
             if (ServerTrust.refuses(command.get(0), dir)) {
                 org.nmox.studio.core.process.ProcessSupport.killTree(process);
                 return null;
+            }
+            if (kept.endsWhatIsTooFree(command.get(0), process)) {
+                return launch(lookup, command, initOptions, asking);
             }
             ServerStderr.watch(process, new File(command.get(0)).getName(), ServerStderr::toStatusLine);
             if (asking != null && asking.standIn() && dir != null) {

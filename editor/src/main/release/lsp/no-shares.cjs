@@ -3,14 +3,18 @@
 //
 // There a path can name another machine: //host/share/file. Reading it makes
 // Windows sign in to that machine as the person, and a schema, an include or a
-// search path in a project's file can hold such a path. So no function of `fs`
-// is given one; it fails as a file does that is not there. A project that lies
-// on a share itself keeps that machine and no other.
+// search path in a project's file can hold such a path. So the functions of
+// `fs` that take a path are not given one; it fails as a file does that is not
+// there. A project that lies on a share itself keeps that machine and no other.
+// Not covered: require(), a list of patterns to glob, the folder a child is
+// started in, a worker with an environment of its own, and a link inside the
+// project. No server that starts through here was seen to use one of them.
 'use strict';
 const fs = require('fs');
 const two = p => /^[\\/]{2}/.test(p);
 const machine = p => (/^[\\/]{2}(?:[?.][\\/]+UNC[\\/]+)?([^\\/]*)/i.exec(p)?.[1] ?? '').toLowerCase();
-const own = two(process.cwd()) ? machine(process.cwd()) : null;
+const home = process.env.NMOX_PROJECT_FOLDER || process.cwd();
+const own = two(home) ? machine(home) : null;
 
 function abroad(path) {
   let p = path;

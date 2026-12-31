@@ -65,12 +65,16 @@ class NoSharesTest {
             })();
             """;
 
-    private static List<String> run(Path program, String there, Path here, boolean guarded) throws Exception {
+    private static List<String> run(Path program, String there, Path here, boolean guarded, String project) throws Exception {
         List<String> command = new ArrayList<>(List.of("node"));
         command.addAll(List.of(program.toString(), there, here.toString()));
         Path out = program.resolveSibling(guarded ? "guarded.txt" : "free.txt");
         ProcessBuilder pb = new ProcessBuilder(command).directory(program.getParent().toFile()).redirectErrorStream(true).redirectOutput(out.toFile());
         pb.environment().remove("NODE_OPTIONS");
+        pb.environment().remove("NMOX_PROJECT_FOLDER");
+        if (project != null) {
+            pb.environment().put("NMOX_PROJECT_FOLDER", project);
+        }
         if (guarded) { // as NoWayOut gives it
             pb.environment().put("NODE_OPTIONS", "--require \"" + GUARD.getPath().replace('\\', '/') + "\"");
         }
@@ -95,13 +99,17 @@ class NoSharesTest {
         String there = BaseUtilities.isWindows()
                 ? "\\\\localhost\\" + path.charAt(0) + "$" + path.substring(2) : "/" + path;
 
-        List<String> free = run(program, there, here, false);
+        List<String> free = run(program, there, here, false, null);
         assertThat(free).as("without the guard each way reads it, or a refusal below says nothing").hasSize(23).allMatch(l -> l.endsWith(" read"));
 
-        List<String> guarded = run(program, there, here, true);
+        List<String> guarded = run(program, there, here, true, dir.toString());
         assertThat(guarded).hasSize(23);
         assertThat(guarded.subList(20, 23)).as("this machine's own").allMatch(l -> l.startsWith("own") && l.endsWith(" read"));
         assertThat(guarded.subList(0, 20)).as("another's").allMatch(l -> l.endsWith(" ENOENT") || l.endsWith(" nothing"))
                 .contains("existsSync nothing", "statSync-quiet nothing", "readFile ENOENT", "stream ENOENT", "esm ENOENT", "execFileSync ENOENT");
+
+        // npm's shell starts the server somewhere else, so the folder is told and not looked up
+        assertThat(run(program, there, here, true, there).subList(0, 15)).as("a project on that machine reads its own files")
+                .allMatch(l -> l.endsWith(" read"));
     }
 }

@@ -125,6 +125,22 @@ final class ServerTrust {
     /** Whether a directory is trusted; the silent check, never the prompt. Swapped by tests. */
     static Predicate<File> trusted = org.nmox.studio.rack.service.WorkspaceTrust::mayStart;
 
+    /** The person's yes to the folder, whatever lies above it. Swapped by tests. */
+    static Predicate<File> saidYes = org.nmox.studio.rack.service.WorkspaceTrust::isTrusted;
+
+    /** They open the file they are given and what it names, and look for no file of their own in the folders above. */
+    private static final java.util.Set<String> LOOK_NOWHERE_ABOVE = java.util.Set.of("vscode-json-language-server", "yaml-language-server");
+
+    /**
+     * Whether a server may ask the network for what the files of {@code dir}
+     * name. The others need an answer about the folders above as well: Go
+     * takes a go.work from there and Python's server its settings, and those
+     * can name an address too.
+     */
+    static boolean mayAsk(String command, File dir) {
+        return trusted.test(dir) || LOOK_NOWHERE_ABOVE.contains(binaryOf(command)) && saidYes.test(dir);
+    }
+
     static final Map<String, Entry> SERVERS = servers();
 
     private static Map<String, Entry> servers() {
@@ -353,8 +369,11 @@ final class ServerTrust {
     static void startsAgainWhenTrusted(String command, File projectDir, Process process) {
         StandIns.untilTrusted(projectDir, process);
         handsOver(command, projectDir);
-        if (trusted.test(projectDir)) {
+        if (mayAsk(command, projectDir)) {
             granted(projectDir);
+        } else if (saidYes.test(projectDir)) {
+            LOG.info(binaryOf(command) + " has no way to the network in " + projectDir
+                    + ": it looks in the folders above too, and nobody was asked about those");
         }
     }
 
