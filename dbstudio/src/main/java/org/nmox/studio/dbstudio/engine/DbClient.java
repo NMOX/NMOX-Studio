@@ -655,9 +655,9 @@ public final class DbClient implements DbBackend {
      * Connector/J 4.0 dials TLS by default ({@code verify-full}), and a
      * spec written before 3.9.0 carries {@code secure=false}, so leaving
      * the mode to the driver would have turned every existing plain
-     * connection into a refusal. {@code secure} means verify-full — the
-     * server's certificate is checked, never merely trusted; off means
-     * the cleartext connection those specs always had.
+     * connection into a refusal. {@code secure} means verify-full, which is
+     * less than its name: {@link TlsMode#PROVEN} says what the driver takes.
+     * Off means the cleartext connection those specs always had.
      */
     static String connectionUrl(ConnectionSpec spec) {
         if (carriesDriverOptions(spec)) {

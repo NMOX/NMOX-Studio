@@ -25,7 +25,19 @@ public enum TlsMode {
      * a server refused the encrypted login (SQLSTATE 28000).
      */
     IF_OFFERED,
-    /** Encrypted with a server whose certificate was checked, or no connection. */
+    /**
+     * Connector/J's {@code sslMode=verify-full} without a certificate named
+     * for it: encrypted or no connection, and the certificate is not the last
+     * word. One that an authority vouches for has to carry the server's name
+     * (read in the driver's classes). One that nobody vouches for does not end the handshake: the driver sends
+     * the login, and takes the connection if the server then proves, with a
+     * hash over that certificate, that it knows the password. MariaDB 11.4
+     * does. Measured with 4.0.0 and a certificate made out to another name:
+     * the user name and the answer to the password were sent to it, for MySQL
+     * and MariaDB, and with the proof the driver went on to its first command.
+     */
+    PROVEN,
+    /** Encrypted with a server whose certificate was checked before anything was sent, or no connection. */
     VERIFIED;
 
     public static TlsMode of(ConnectionSpec spec) {
@@ -33,7 +45,8 @@ public enum TlsMode {
             case SQLITE -> NO_NETWORK;
             case POSTGRES -> IF_OFFERED;
             case MONGODB -> NONE;
-            case MYSQL, MARIADB, COUCHDB -> spec.secure() ? VERIFIED : NONE;
+            case MYSQL, MARIADB -> spec.secure() ? PROVEN : NONE;
+            case COUCHDB -> spec.secure() ? VERIFIED : NONE;
         };
     }
 }

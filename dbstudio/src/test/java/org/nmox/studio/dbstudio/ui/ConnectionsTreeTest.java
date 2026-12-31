@@ -153,7 +153,10 @@ class ConnectionsTreeTest {
         assertThat(painted(postgres)).contains("PostgreSQL \u00b7 TLS if the server offers it");
         assertThat(tooltip(postgres)).contains(Bundle.TlsWords_ifOffered());
         assertThat(painted(new ConnectionSpec("m", "m", DbEngine.MYSQL, "h", 1, "d", "u", ""))).contains("MySQL \u00b7 no TLS");
-        assertThat(painted(new ConnectionSpec("m", "m", DbEngine.MYSQL, "h", 1, "d", "u", "", true))).contains("(MySQL \u00b7 TLS)");
+        ConnectionSpec mysql = new ConnectionSpec("m", "m", DbEngine.MYSQL, "h", 1, "d", "u", "", true);
+        assertThat(painted(mysql)).contains("MySQL \u00b7 TLS, proof by certificate or password");
+        assertThat(tooltip(mysql)).contains(Bundle.TlsWords_proven());
+        assertThat(painted(new ConnectionSpec("c", "c", DbEngine.COUCHDB, "h", 1, "d", "u", "", true))).contains("(CouchDB \u00b7 TLS)");
         ConnectionSpec file = new ConnectionSpec("s", "s", DbEngine.SQLITE, "", 0, "", "", "s.sqlite");
         assertThat(painted(file)).contains("(SQLite)");
         assertThat(tooltip(file)).isNull();

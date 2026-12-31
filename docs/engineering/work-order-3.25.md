@@ -611,9 +611,11 @@ NetBeans made it. Whether the default should change is the owner's.
 **Found when it was built.** `prefer` is weaker than its name. The driver
 checks no certificate, and when a server that has TLS refuses the encrypted
 login, the driver logs in again in the clear by itself (measured with the
-bundled 42.7.15). MongoDB is always in the clear, and the dialog offers
-nothing for it. Both are said now; the ledger item has the measurement for
-the owner's decision.
+bundled 42.7.15). MySQL's and MariaDB's driver sends the login to a server
+whose certificate nobody vouches for, and keeps the connection if the server
+proves that it knows the password (its review found that). MongoDB is always
+in the clear, and the dialog offers nothing for it. All of it is said now;
+the ledger item has the measurements for the owner's decision.
 
 ## P. The pipeline
 

@@ -1288,7 +1288,7 @@ the launchpad does not scroll.
 ## Added by the review of 3.9.0's DB Studio (2026-11-13)
 
 ### 142. What the hostile read of DB Studio's connection URL found and left
-Status: open [security] A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL uses TLS only where the server offers it. Both are said in the window; the default is the owner's.
+Status: open [security] A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's.
 
 Fixed in the review (tests `LoopbackRuleTest`, `HostileSpecUrlTest`,
 `HumanizeScopeTest`, `NotificationDetailIsPlainTest`): a host NAMED
@@ -1360,6 +1360,25 @@ reason:
   tried: it does the last also when the encrypted attempt times out. So a
   server that takes TLS can still be spoken to in the clear, which the plan
   did not know. Whether the default should change is the owner's decision.
+- **MySQL and MariaDB with *Use TLS* take a certificate nobody vouches for,
+  after the login** (found by the review of package T3; said since then in the
+  dialog, on the tree and in the user guide). The address says
+  `sslMode=verify-full` and names no certificate, and Connector/J 4.0.0 then
+  puts the judgement off. Measured by `TlsModeTest` with a server of its own
+  whose certificate is self-signed and made out to another name: the driver
+  sends the user name and the answer to the password first, for both engines;
+  it refuses the connection after that; and where the server proves with a
+  hash over its certificate that it knows the password, as MariaDB 11.4 does,
+  the connection is made. Somebody in the middle who does not know the
+  password gets no connection, but can try to guess the password from the
+  answer without asking the server again. A certificate that an authority
+  vouches for and that carries another name ends the handshake (read in the
+  driver's classes, not tried). **Open, the owner's decision:** whether to be
+  strict, so that nothing is sent before the certificate holds. It costs the
+  certificates MariaDB 11.4 makes for itself with no setup: they would stop
+  working unless the person names one, for which the dialog has no field.
+  CouchDB does not share this: its certificate is checked before a request or
+  a password is sent (the same test).
 - **MongoDB has no TLS at all here** (said since package T3). The address is
   `mongodb://` with no TLS option, the driver's own default is off, and the
   dialog has no box for it. A server that requires TLS cannot be reached.

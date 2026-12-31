@@ -2045,10 +2045,17 @@ again. If the project's file names another server than the one you typed the
 password for, after a `git pull` for example, you are asked before it is
 sent there. A password saved before 3.24.8 is used after you say yes, once
 for each project, and that question names the server too. **Use TLS** in the connection dialog encrypts the link to a
-MySQL, MariaDB or CouchDB server and verifies its certificate — a cloud
+MySQL, MariaDB or CouchDB server: a cloud
 database that requires TLS connects, a local one without it connects in
 the clear as before, and a server that offers no TLS says so in plain
-words when the box is ticked. The dialog says under the password what the
+words when the box is ticked. CouchDB's certificate is checked before
+anything is sent. For MySQL and MariaDB the driver is less strict. If nobody
+vouches for the server's certificate, it sends your login first, your user
+name and an answer worked out from your password, and keeps the connection
+only if the server then proves that it knows the password. MariaDB 11.4 and
+later can do that with the certificate it makes for itself. A server in the
+middle does not get a connection, but it can try to guess a weak password
+from that answer. The dialog says under the password what the
 connection will do, and the tree says it in short behind the name. For
 PostgreSQL there is nothing to choose: the driver uses TLS only if the
 server offers it, does not check the certificate, and goes on in the clear
