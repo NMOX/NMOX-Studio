@@ -87,7 +87,11 @@ class ContributorFloorGateTest {
                 continue; // deploy, on a machine that never deployed
             }
             try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
-                String descriptor = new String(zip.getInputStream(zip.getEntry("META-INF/maven/plugin.xml")).readAllBytes(), StandardCharsets.UTF_8);
+                java.util.zip.ZipEntry entry = zip.getEntry("META-INF/maven/plugin.xml");
+                if (entry == null) {
+                    continue; // a plugin of SpotBugs, not of Maven
+                }
+                String descriptor = new String(zip.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8);
                 read++;
                 Matcher needs = Pattern.compile("<requiredMavenVersion>\\[?([\\d.]+)").matcher(descriptor);
                 if (needs.find() && Runtime.Version.parse(needs.group(1).replaceAll("(\\.0)+$", "")).compareTo(floor) > 0) {

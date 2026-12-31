@@ -134,7 +134,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | todo |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
 | U4 | JavaFX after U1 | M | U1 | todo |
-| U5 | Small pins | S | | todo |
+| U5 | Small pins | S | | done, 2026-12-31 |
 | S1 | Parts that left a window count, and the thread findings are read | M | G6 | done, 3.24.16 |
 
 **Order.** The first release is G1 with A0 and H1: money, files and true
@@ -767,6 +767,15 @@ NetBeans 33 is out: measure both again there first. U4 waits with it.
   measured again on Linux as that item asks at each bump.
 - **U5**: the example device's pom, CycloneDX, and a decision written
   down for jQuery 4 and Inno Setup 7, each of which is a new major.
+
+  Done 2026-12-31. The example builds with the plugins that we build with,
+  CycloneDX is 2.9.3 and jQuery 3.8.0. jQuery 4 waits: it removes what classic
+  code calls, and 3.x is still mended (`NOTICE-vendor.md`). Inno Setup stays
+  at 6.7.1, the newest that Chocolatey carries (`release.yml`). The enforcer
+  plugin stays at 3.7.0, because 3.8.0 asks for Maven 3.9.0 itself. That
+  showed that our own floor was wrong: we said Maven 3.6.3, surefire needs
+  3.9.0, and Ubuntu 24.04 has 3.8.7. And running Classic Kit again after a
+  library was raised put a second copy of it on the page.
 
 ## S. Structure
 
