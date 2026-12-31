@@ -172,7 +172,7 @@ final class HookGate {
     static void before(String hook) {
         Command command = who.get();
         if (command.repository() == null) {
-            if (!onEventThread(() -> somewhere.test(hook, Bundle.HookGate_somewhere(hook)), new File(hook))) {
+            if (!onEventThread(() -> somewhere.test(hook, Bundle.HookGate_somewhere(hook)))) {
                 refuse(hook, command);
             }
             return;
@@ -229,14 +229,14 @@ final class HookGate {
         // each yes is followed by another look, as in WorkspaceTrust: the folder, then the repository it is part of
         for (int asked = 0; asked < 5 && start.answer() == TrustRule.StartAnswer.ASK; asked++) {
             File folder = start.folder();
-            if (!onEventThread(() -> CommitHooks.question.test(folder, first), folder)) {
+            if (!onEventThread(() -> CommitHooks.question.test(folder, first))) {
                 return false;
             }
             start = WorkspaceTrust.startHereAssuming(repository, true, folder);
         }
         String words = Bundle.HookGate_once(first.isEmpty() ? Bundle.HookGate_unknown() : first,
                 WorkspaceTrust.leftToRight(repository.getAbsolutePath()));
-        return start.starts() || onEventThread(() -> CommitHooks.once.test(repository, words), repository);
+        return start.starts() || onEventThread(() -> CommitHooks.once.test(repository, words));
     }
 
     private static boolean askAboutOne(String hook, String words) {
@@ -252,9 +252,10 @@ final class HookGate {
      * What the person says to {@code question}, asked on the event thread.
      * False when nobody could be asked: the event thread is stuck, it may be
      * waiting for the very command that waits here, or the command was
-     * cancelled. The question about {@code asked} is closed then.
+     * cancelled. A question that is open then stays, and its yes lets
+     * nothing run any more.
      */
-    static boolean onEventThread(BooleanSupplier question, File asked) {
+    static boolean onEventThread(BooleanSupplier question) {
         if (EventQueue.isDispatchThread()) {
             return question.getAsBoolean();
         }
@@ -282,13 +283,8 @@ final class HookGate {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt(); // the person cancelled the command
         }
-        if (over.getCount() > 0) {
-            if (!taken.compareAndSet(false, true)) {
-                EventQueue.invokeLater(() -> WorkspaceTrust.closeQuestion(asked));
-            }
-            return false;
-        }
-        return yes.get();
+        taken.set(true); // whoever has not been asked by now is not asked any more
+        return over.getCount() == 0 && yes.get();
     }
 
     // ---- no yes ------------------------------------------------------
