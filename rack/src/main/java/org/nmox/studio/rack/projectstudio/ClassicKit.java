@@ -281,17 +281,15 @@ public final class ClassicKit {
                     StandardCharsets.UTF_8);
             return new Outcome("index.html", "written — page skeleton with the script tags", true);
         }
-        String before = Files.readString(index.toPath(), StandardCharsets.UTF_8);
-        String after = wireScripts(before, delivery);
-        if (after.equals(before)) {
+        KitFiles.Rewrite page = KitFiles.rewrite(index, text -> wireScripts(text, delivery));
+        if (!page.changed()) {
             boolean allPresent = delivery.stream()
-                    .allMatch(lib -> before.contains(lib.vendorFile()));
+                    .allMatch(lib -> page.before().contains(lib.vendorFile()));
             return new Outcome("index.html", allPresent
                     ? "already wired"
                     : "skipped — no </head> to wire into", false);
         }
-        Files.writeString(index.toPath(), after, StandardCharsets.UTF_8);
-        return new Outcome("index.html", "wired", true);
+        return new Outcome("index.html", "wired" + page.note(), true);
     }
 
     /**

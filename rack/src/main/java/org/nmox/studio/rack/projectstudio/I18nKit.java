@@ -250,16 +250,14 @@ public final class I18nKit {
                     + " entry page by hand (I18N-NOTES.md shows what goes where)");
         }
         String rel = KitFiles.entryPageRel(projectDir, index);
-        String before = Files.readString(index.toPath(), StandardCharsets.UTF_8);
-        String after = wire(before);
-        if (after.equals(before)) {
-            return new Outcome(rel, false, before.contains("i18n.js")
+        KitFiles.Rewrite page = KitFiles.rewrite(index, I18nKit::wire);
+        if (!page.changed()) {
+            return new Outcome(rel, false, page.before().contains("i18n.js")
                     ? "already wired — the kit is idempotent."
                     : "no </head> to wire into — add the script tag by hand");
         }
-        Files.writeString(index.toPath(), after, StandardCharsets.UTF_8);
         return new Outcome(rel, true,
-                "i18n.js wired; mark your text with data-i18n keys next"
+                "i18n.js wired" + page.note() + "; mark your text with data-i18n keys next"
                 + " (I18N-NOTES.md walks it).");
     }
 

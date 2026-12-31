@@ -46,7 +46,7 @@ public final class PwaKit {
     public record Outcome(String path, String status) {
 
         public boolean written() {
-            return "written".equals(status) || "wired".equals(status);
+            return "written".equals(status) || status.startsWith("wired");
         }
     }
 
@@ -340,12 +340,7 @@ public final class PwaKit {
         if (!index.isFile()) {
             return new Outcome("index.html", "skipped — no index.html");
         }
-        String before = Files.readString(index.toPath(), StandardCharsets.UTF_8);
-        String after = wireHead(before, opts);
-        if (after.equals(before)) {
-            return new Outcome("index.html", "already wired");
-        }
-        Files.writeString(index.toPath(), after, StandardCharsets.UTF_8);
-        return new Outcome("index.html", "wired");
+        KitFiles.Rewrite page = KitFiles.rewrite(index, text -> wireHead(text, opts));
+        return new Outcome("index.html", page.changed() ? "wired" + page.note() : "already wired");
     }
 }
