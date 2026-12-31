@@ -203,6 +203,19 @@ public class JavaScriptLexer implements Lexer<JavaScriptTokenId> {
                     regexAllowed = ch != ')' && ch != ']';
                     return tokenFactory.createToken(JavaScriptTokenId.DELIMITER);
 
+                case '#':
+                    // a private name (#count): one identifier with its mark. Until
+                    // 3.24.15 the mark was an error in red before every one of them
+                    int named = input.read();
+                    if (named != EOF && Character.isJavaIdentifierStart(named)) {
+                        return finishIdentifier();
+                    }
+                    if (named != EOF) {
+                        input.backup(1);
+                    }
+                    regexAllowed = true;
+                    return tokenFactory.createToken(JavaScriptTokenId.ERROR);
+
                 default:
                     if (Character.isJavaIdentifierStart(ch)) {
                         return finishIdentifier();
