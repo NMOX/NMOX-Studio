@@ -11,6 +11,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.nmox.studio.dbstudio.engine.ServicesBackend;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.nmox.studio.dbstudio.model.DbEngine;
 
@@ -314,7 +315,12 @@ public final class DbWorkspaceIO {
                 // the keychain password both resolve. First occurrence
                 // keeps the id and the stored password; later duplicates
                 // re-mint (the v2.9.0 parse-time-heal law).
-                if (!seenIds.add(spec.id())) {
+                // An id of the Services window's kind is none of a file's: the
+                // studio would take the entry for the person's own connection
+                // of that name and say that NetBeans made it. Nothing is lost
+                // with the id: DB Studio keeps no password for such a one,
+                // and no history or saved query names an id.
+                if (spec.id().startsWith(ServicesBackend.ID_PREFIX) || !seenIds.add(spec.id())) {
                     spec = spec.withId(UUID.randomUUID().toString());
                 }
                 specs.add(spec);

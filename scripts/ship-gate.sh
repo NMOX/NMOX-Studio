@@ -45,10 +45,15 @@ runs_without_a_machine() {
 # A run that was run again has to say itself that it succeeded: while its
 # new jobs are being made, its old checks can be off the list, and a list
 # without them reads as passed.
+# The same between two jobs of a first run (3.24.14): the builds are made
+# when the job before them has ended, and for a moment that one's pass is the
+# whole list. So every run behind the list is asked, not only a repeated one.
 RERUNS=""
-again_green() {
-  local R
-  for R in $RERUNS; do
+runs_green() {
+  local R SEEN
+  SEEN=$(gh pr checks $PR 2>/dev/null | /usr/bin/sed -n 's|.*/actions/runs/\([0-9][0-9]*\)/.*|\1|p')
+  [ -n "$SEEN" ] || return 1
+  for R in $(printf '%s\n' $SEEN $RERUNS | sort -u); do
     [ "$(gh run view "$R" --json status,conclusion --jq '.status+":"+(.conclusion // "")' 2>/dev/null)" = completed:success ] || return 1
   done
 }
@@ -57,6 +62,13 @@ again_green() {
 # queue that kept the checks pending for half an hour walked into the
 # merge below with nothing verified, and the tree-identity fast path
 # then called that head "green" and tagged it.
+# A run somebody started again while the gate waited to do the same is
+# running, which is all the gate wanted (ledger 162).
+run_again() {
+  gh run rerun "$1" --failed && return 0
+  case "$(gh run view "$1" --json status --jq .status 2>/dev/null)" in ""|completed) return 1;; esac
+  echo "run $1 is running already"
+}
 GREEN=0
 # 150 rounds of thirty seconds: three lanes take 25 to 30 minutes on a
 # quiet night and a queued runner adds to that, so sixty rounds (3.5.13
@@ -77,7 +89,7 @@ while [ $((i+=1)) -le 150 ]; do
         echo "no machine for run $(echo $IDLE); running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"
         sleep $((NO_RUNNER*300-300))
         for R in $IDLE; do
-          gh run rerun "$R" --failed || { echo "RERUN-REFUSED: $R"; exit 1; }
+          run_again "$R" || { echo "RERUN-REFUSED: $R"; exit 1; }
           RERUNS="$RERUNS $R"
         done
         # the old failure is still what GitHub answers for a moment: ten looks for the new run
@@ -91,7 +103,7 @@ while [ $((i+=1)) -le 150 ]; do
       sleep 20; continue;;
   esac
   FAILS=0
-  if [[ "$STATE" == *pass* && "$STATE" != *pending* ]] && again_green; then GREEN=1; break; fi
+  if [[ "$STATE" == *pass* && "$STATE" != *pending* ]] && runs_green; then GREEN=1; break; fi
   sleep 30
 done
 [ "$GREEN" = 1 ] || { echo "CHECKS-TIMEOUT: the checks never read as passed ($STATE)"; exit 1; }
@@ -142,7 +154,7 @@ else
   echo "tree differs from PR head (main moved) — waiting for main CI"
   RERAN=0; NO_RUNNER=0; i=0
   while [ $((i+=1)) -le 90 ]; do
-    R=$(gh run list --branch main --commit "$SHA" --json status,conclusion,databaseId --jq '.[0] | .status+":"+(.conclusion // "")+":"+(.databaseId|tostring)' 2>/dev/null)
+    R=$(gh run list --workflow build-and-test.yml --branch main --commit "$SHA" --json status,conclusion,databaseId --jq '.[0] | .status+":"+(.conclusion // "")+":"+(.databaseId|tostring)' 2>/dev/null)
     V=${R%:*}
     echo "main: $V::$SHA"
     [[ "$V" == completed:success ]] && break
@@ -161,7 +173,7 @@ else
       NO_RUNNER=$((NO_RUNNER+1))
       echo "no machine for main's run ${R##*:}; running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"
       sleep $((NO_RUNNER*300-300))
-      gh run rerun "${R##*:}" --failed || { echo "RERUN-REFUSED: ${R##*:}"; exit 1; }
+      run_again "${R##*:}" || { echo "RERUN-REFUSED: ${R##*:}"; exit 1; }
       for look in 1 2 3 4 5 6 7 8 9 10; do
         sleep 15
         [ "$(gh run view "${R##*:}" --json status --jq .status 2>/dev/null)" = completed ] || break
@@ -182,10 +194,11 @@ echo "tagged $TAG"
 # and proven; this loop only carries it out. A run that finishes red has
 # its failed jobs re-run ONCE (which also revives the homebrew job that
 # was skipped behind it), and a second failure stops by name instead of
-# sitting out the whole timer, which is what v2.173.0 did.
+# sitting out the whole timer, which is what v2.173.0 did. 150 looks a minute
+# apart: Apple may take an hour for each of the two files (notarize.sh).
 RERAN=0; RERUN_SEEN=0; NO_RUNNER=0
 i=0
-while [ $((i+=1)) -le 90 ]; do
+while [ $((i+=1)) -le 150 ]; do
   N=$(gh release view "$TAG" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
   echo "assets: $N"
   RUN=$(gh run list --workflow release.yml --branch "$TAG" --limit 1 \
@@ -207,7 +220,7 @@ while [ $((i+=1)) -le 90 ]; do
       C=${RUN#completed:}; C=${C%:*}
       echo "release run ${RUN##*:} finished $C; re-running its failed jobs once"
       gh run rerun "${RUN##*:}" --failed 2>&1 | /usr/bin/tail -1
-      RERAN=1; RERUN_SEEN=0;;
+      RERAN=1; RERUN_SEEN=0; i=0;;
     again)
       NO_RUNNER=$((NO_RUNNER+1))
       echo "no machine for release run ${RUN##*:}; running it again, $NO_RUNNER of 4, in $((NO_RUNNER*5-5)) minutes"

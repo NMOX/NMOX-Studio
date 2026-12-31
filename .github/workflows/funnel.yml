@@ -29,8 +29,10 @@ on:
   schedule:
     - cron: "23 3 * * *"
 
+# actions: what our own runs downloaded is counted from them
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: funnel

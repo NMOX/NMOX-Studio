@@ -121,15 +121,15 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | G4 | The Task Board | L | G2 | done, 3.24.13 |
 | G5 | Block Studio | M | G2 | done, 3.24.13 |
 | G6 | The rack window, the NPM explorer, and what is left in Infra | M | G2 | done, 3.24.13 |
-| T1 | A commit that would run hooks asks first (ledger 166), one day | S | | todo |
+| T1 | A commit that would run hooks asks first (ledger 166), one day | S | | done, 3.24.14 |
 | T2 | The trust rule moves to `core` (D5, part two) | M | | todo |
-| T3 | DB Studio says what a connection does about TLS | S | | todo |
-| P2 | The release's two waits, and a red that reads as green | M | | todo |
+| T3 | DB Studio says what a connection does about TLS | S | | done, 3.24.14 |
+| P2 | The release's two waits, and a red that reads as green | M | | done, 3.24.14 |
 | P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | todo |
-| I1 | Counting that subtracts our own machines, and the report door | S | | todo |
+| I1 | Counting that subtracts our own machines, and the report door | S | | done, 3.24.14 |
 | N2 | What a runner can show now | L | | todo |
 | H3 | The pictures at the door | L | G1, N1 | todo |
-| H4 | One feature list on the README | S | H1 | todo |
+| H4 | One feature list on the README | S | H1 | done, 3.24.14 |
 | U1 | The platform after RELEASE310 (C4a) | L | G6 | todo |
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | todo |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
@@ -518,7 +518,11 @@ not stage it.
 The README has five lists of features on one page and calls the last one
 "the one list of everything". Keep that one, link it from the top, and
 remove the other four's repetitions. No sentence is added (rule 7). The
-proof is a count, and a gate that holds it.
+proof is a count, and a gate that holds it. **Found (2026-12-31).** The
+one list of everything left out three windows that the others named:
+Project Studio, the Ops Hub and the Tests window. They stand in it now.
+The counts of devices, grammars, learning spaces, engines and chains stood
+in up to four places each and stand in one.
 
 ## N. The first hour
 
@@ -580,13 +584,18 @@ README's sentence on the keychain is then made exact in the same release.
 ### T1. A commit that would run hooks asks first (ledger 166), one day
 
 Three things were tried and failed, and the ledger lists them. One was
-not: our own question in front of the commit action wherever it is
-registered (the Team menu, Favorites, the chip). Ask only when the
+not: our own question in front of the commit action. Ask only when the
 repository has a hook that would run or a hooks folder set, and name the
-file. **Limit: one day.** If no seam holds on all three doors, the item
-moves to standing with its bound written down (a clone brings no hooks;
-it takes an unpacked archive or a set folder), and H1's sentence stays
-bounded.
+file. **Limit: one day.**
+
+**Corrected when it was built.** "Wherever it is registered" was wrong. The
+Team menu and the context menus make their rows in code, and there are two
+doors more than the three this named: the Commit buttons of the Show
+Changes and Diff windows, which call the action directly. All five open the
+same commit window before anything is committed, so the question stands
+there (`CommitHooks`). It holds on every door; the item stays open for what
+is not a commit: merge, revert, cherry-pick, rebase, pull and push run hooks
+as well, and H1's sentence now names those.
 
 ### T2. The trust rule moves to `core` (D5, part two)
 
@@ -602,6 +611,15 @@ anywhere, and a connection taken from the Services window gets none of
 DB Studio's checks. Do not change a default. Say the mode in the
 connection dialog and on the tree, and say on a Services connection that
 NetBeans made it. Whether the default should change is the owner's.
+
+**Found when it was built.** `prefer` is weaker than its name. The driver
+checks no certificate, and when a server that has TLS refuses the encrypted
+login, the driver logs in again in the clear by itself (measured with the
+bundled 42.7.15). MySQL's and MariaDB's driver sends the login to a server
+whose certificate nobody vouches for, and keeps the connection if the server
+proves that it knows the password (its review found that). MongoDB is always
+in the clear, and the dialog offers nothing for it. All of it is said now;
+the ledger item has the measurements for the owner's decision.
 
 ## P. The pipeline
 
@@ -660,6 +678,15 @@ summary and in `release-run-verdict.sh`.
 **Traps.** Never try this on a real tag. A published tag is never moved.
 Pushes that touch workflows go over SSH.
 
+**Found (2026-12-31).** The two waits stay in sequence. The image holds the
+app with its ticket, so it cannot be made before the app's answer, and its
+own ticket is for exactly those bytes. One ticket less would leave the app
+without its own, which is what a first launch with no network rests on. The
+two waits were 18 and 24 minutes for 3.24.12, and nobody sits through them.
+What cost something was the lost connection and the second Mac, and those
+are gone. The review found one thing more: between two jobs of a pull
+request's run the gate could read one pass as all of them.
+
 **Proof.** One release whose time from merge to 21 files is measured
 against the table in "Measurements". A dry run in which a red Mac job is
 reported as red.
@@ -680,6 +707,12 @@ cure recorded, are either explained or left out of the blocking set.
 - `scripts/funnel-report.sh` subtracts what our own workflows download,
   counted from the runs of each release and not from a constant. What is
   left today is the same six files per release: find what takes them.
+  **Found (2026-12-31).** One machine takes every file of every release
+  once, back to 1.8.3, the checksums and the parts list included; the
+  second disk image is the maintainer's own `brew reinstall`
+  (`post-ship.sh`). Nothing else is left in 3.24.7 to 3.24.11, and the
+  module files say the same of updates from inside the app: 9 fetches, 8
+  of them the gauntlet's.
 - Read what Help ▸ Report a Problem… and Ask a Question… put into the
   page they open: the version, the system, and nothing private. A report
   that needs three questions back is a report that was not heard.
@@ -781,7 +814,8 @@ requests. 8 visitors and 17 views in fourteen days, no referrer. The most
 visited page is the Postman migration tutorial, with 3 visitors. 778
 releases; 24, 3, 0 and 0 in the last four weeks, newest first. Less our
 own workflows, each of the last twelve releases leaves 2 disk images, 1
-Windows installer, 1 Debian package, 1 tar and 1 zip.
+Windows installer, 1 Debian package, 1 tar and 1 zip. (I1 found whose they
+are: a machine that takes every file once, and our own cask reinstall.)
 
 **The ledger.** 39 open, 28 standing by decision, 10 closed with a
 remainder. 30 of the 39 open rows were checked against the source.

@@ -177,7 +177,7 @@ Rack faceplates keep their panel vocabulary on purpose.
 - **The Help menu answers three questions**: **What's New…** (the
   bundled release notes, and the unseen ones once after an update),
   **Report a Problem…** drafts a bug report with the version, OS, Java
-  and a redacted log tail (home path as ~, credentials as [redacted])
+  and a redacted log tail (home path as `~`, credentials as `[redacted]`, mail addresses as `<email>`)
   that YOU submit on GitHub — the product sends nothing; **Keyboard
   Shortcuts…** lists every NMOX chord from the running keymap, never a
   hand-kept list, with Copy as Markdown.

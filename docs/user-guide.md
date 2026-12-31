@@ -1507,6 +1507,24 @@ zero and only for a branch with an upstream.
 Its menu starts with **Switch Branch…**, **Commit…**, **Pull…** and
 **Push…**, the git module's own dialogs.
 
+A commit made there runs the repository's own git hooks: `pre-commit`,
+`commit-msg` and `post-commit`. In a folder you have not trusted, the
+commit window therefore opens with the Workspace Trust question in front of
+it, which names the hook files, or the folder the git setting
+`core.hooksPath` names. **Keep Safe** closes both and commits nothing.
+**Trust Workspace** leaves the commit window open to go on with, and is the
+same yes the rack asks for. A repository without hooks, or one you trust, is
+not asked about. The question comes from every way to that window: the
+chip, the **Team** menu, a file's context menu, and **Commit** in the Show
+Changes and Diff windows.
+Your home folder and `~/NMOX` are never trusted as a whole. In a repository
+kept there, and wherever it cannot be found out in time whether the folder is
+trusted, the question is about this one commit instead. **Allow Once** leaves
+the commit window open and remembers nothing, so the next commit asks again.
+A merge, a revert, a cherry-pick, a rebase, a pull and a push run hooks too
+and do not ask yet: leave them alone in a repository that came as an archive
+and that you do not trust.
+
 ![The platform's Show History window opened from the git chip, with the branch and dirty count in the status line](images/git-history.png)
 
 Click the chip and the git verbs are right there: **Show Changes** and
@@ -2027,10 +2045,22 @@ again. If the project's file names another server than the one you typed the
 password for, after a `git pull` for example, you are asked before it is
 sent there. A password saved before 3.24.8 is used after you say yes, once
 for each project, and that question names the server too. **Use TLS** in the connection dialog encrypts the link to a
-MySQL, MariaDB or CouchDB server and verifies its certificate — a cloud
+MySQL, MariaDB or CouchDB server: a cloud
 database that requires TLS connects, a local one without it connects in
 the clear as before, and a server that offers no TLS says so in plain
-words when the box is ticked. Three ways connections find you: add one manually, accept the
+words when the box is ticked. CouchDB's certificate is checked before
+anything is sent. For MySQL and MariaDB the driver is less strict. If nobody
+vouches for the server's certificate, it sends your login first, your user
+name and an answer worked out from your password, and keeps the connection
+only if the server then proves that it knows the password. MariaDB 11.4 and
+later can do that with the certificate it makes for itself. A server in the
+middle does not get a connection, but it can try to guess a weak password
+from that answer. The dialog says under the password what the
+connection will do, and the tree says it in short behind the name. For
+PostgreSQL there is nothing to choose: the driver uses TLS only if the
+server offers it, does not check the certificate, and goes on in the clear
+where the server offers none or refuses the encrypted login. MongoDB is
+always in the clear. Three ways connections find you: add one manually, accept the
 offer when your project's `.env` carries `DB_*`/`DATABASE_URL`, or accept
 the offer when a database container is running in Docker. The console is
 kind-aware (SQL kit for SQL engines, JSON commands for Mongo/Couch), runs
@@ -2252,7 +2282,11 @@ says when more remained, and **Cancel** stops the command on the server, so
 the connection is ready for the next one.
 NetBeans Database Explorer connections (Oracle, Derby, anything with a
 JDBC driver) appear in the tree too and run in the same console; their
-grids are read-only, for the reason above. The
+grids are read-only, for the reason above. NetBeans makes these
+connections, from the address you gave the Services window, and the tree
+says so behind each. What DB Studio checks for its own is not checked for
+them: the TLS mode, and options hidden in the address, such as one that lets
+the server ask for your files. The
 PostgreSQL driver that explorer offers (**Window ▸ Services ▸ Databases ▸
 Drivers**) is the one DB Studio bundles and keeps current, so a connection
 made in either place uses the same driver.
@@ -2795,7 +2829,8 @@ keeps a chord in that profile too.
 
 - **A folder you have not trusted starts nothing.** Open a repository
   somebody else wrote and none of its code runs: no language server that
-  executes the project, no git hook, no task. That covers the folder's
+  executes the project, no git hook, no task. (A merge or a push that you
+  start there yourself is [the one gap](../SECURITY.md).) That covers the folder's
   own saved rack too. A `.nmoxrack.json` that came with the clone mounts
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in
@@ -3122,10 +3157,12 @@ six are done, or when you press **Hide this list**.
   remembers its version.
 
 ![The first boot after an update — What's New opens over the main window with the releases this install had not seen](images/whats-new-first-boot.png)
-- **Report a Problem…** — a bug report with the environment and the last
-  forty lines of the log, redacted (your home path becomes `~`, your
-  login `<user>`, anything shaped like a credential `[redacted]`). Edit
-  it, then **Open on GitHub** pre-fills a new issue that you submit, or
+- **Report a Problem…** — a bug report with the environment (version,
+  system, how it was installed, language, the desktop on Linux), the last
+  failed run and the last forty lines of the log, redacted (your home path
+  becomes `~`, your login `<user>`, a mail address `<email>`, anything
+  shaped like a credential `[redacted]`). It cannot know every secret, so
+  read it. Edit it, then **Open on GitHub** pre-fills a new issue that you submit, or
   **Copy** it. The product never sends anything itself.
 - **Ask a Question…** — for everything that is not a defect: how do I,
   is it meant to, can it. It opens the project's question form on GitHub

@@ -114,3 +114,22 @@ jobs:
           name: journeys-${{ matrix.os }}
           path: journey-out/
           if-no-files-found: warn
+
+  # A Mac is allowed to be missing, not to be red. `continue-on-error` hides
+  # both: 3.24.7's run was green over a Mac that had failed.
+  macs:
+    name: a red Mac is red
+    if: always()
+    needs: [journey]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read what this run's jobs said
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/red-macs.sh "$GITHUB_RUN_ID"

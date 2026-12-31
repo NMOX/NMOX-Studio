@@ -126,25 +126,26 @@ class ReleaseSigningLanesGateTest {
         assertThat(dmg)
                 .as("and the RAW commented file must never reach codesign again")
                 .doesNotContain("--entitlements \"$ENTITLEMENTS\"");
+        // 3.24.14: handing in and waiting are notarize.sh's, run whole by ReleaseWaitsTest
+        String notarize = read(Path.of("..", "packaging", "macos", "notarize.sh"));
         assertThat(dmg)
-                .as("--wait, so a rejection fails the release instead of publishing something "
-                        + "Gatekeeper will refuse")
-                .contains("notarytool submit").contains("--wait");
+                .as("a rejection fails the release instead of publishing something Gatekeeper will refuse")
+                .contains("packaging/macos/notarize.sh \"$1\" ${NOTARY_ARGS[@]+\"${NOTARY_ARGS[@]}\"} || exit 1");
         // v2.188.1 came back `status: Invalid` and the run CONTINUED:
         // `notarytool submit --wait` exits ZERO on a rejected submission,
         // because its exit code reports the round trip rather than Apple's
         // verdict. The failure then surfaced two steps later as a CloudKit
         // "Record not found" from `stapler`, naming neither the bundle nor
         // the reason. Same shape as `gofmt -l` (v1.352.0): read the output.
-        assertThat(dmg)
+        assertThat(notarize)
                 .as("the verdict is in the OUTPUT — notarytool submit --wait exits 0 on a "
                         + "rejection, so an exit-code check passes a refused bundle straight "
                         + "through to stapling")
-                .contains("status:").contains("!= \"Accepted\"");
+                .contains("notarytool info").contains("Accepted) echo");
         // refusals speak: a rejection that does not name the offending file
         // cannot be acted on, and release-signing.md documented the lookup
         // as a manual step for a human who may hold no credentials locally
-        assertThat(dmg)
+        assertThat(notarize)
                 .as("a refused notarization must fetch Apple's log itself, not tell a human to")
                 .contains("notarytool log");
         // The app's own ticket is what makes a FIRST launch work offline once
@@ -152,6 +153,8 @@ class ReleaseSigningLanesGateTest {
         // the download. Both, or the offline case silently regresses.
         assertThat(dmg).as("the .app is stapled").contains("stapler staple \"$BUNDLE\"");
         assertThat(dmg).as("and so is the .dmg").contains("stapler staple \"$DMG\"");
+        assertThat(dmg).as("and the app a person drags out of the finished image still has its own")
+                .contains("xcrun stapler validate \"$INSIDE/$(basename \"$BUNDLE\")\" || {");
         assertThat(dmg)
                 .as("the nested binaries are sealed explicitly: `codesign --deep` is Apple-deprecated "
                         + "for signing and the notary service rejects one unsigned nested binary")

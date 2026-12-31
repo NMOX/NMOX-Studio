@@ -302,6 +302,7 @@
                                 <exclude>**/ActionIdsResolveTest.java</exclude>
                                 <exclude>**/NamesAsStringsGateTest.java</exclude>
                                 <exclude>**/CloneRepositoryReflectionTest.java</exclude>
+                                <exclude>**/CommitHooksPlatformTest.java</exclude>
                                 <exclude>**/SystemLocaleReachTest.java</exclude>
                                 <exclude>**/WayfindingVocabularyTest.java</exclude>
                                 <exclude>**/WindowMenuIsUnambiguousTest.java</exclude>
@@ -370,6 +371,7 @@
                                 <include>**/ActionIdsResolveTest.java</include>
                                 <include>**/NamesAsStringsGateTest.java</include>
                                 <include>**/CloneRepositoryReflectionTest.java</include>
+                                <include>**/CommitHooksPlatformTest.java</include>
                                 <include>**/SystemLocaleReachTest.java</include>
                                 <include>**/WayfindingVocabularyTest.java</include>
                                 <include>**/WindowMenuIsUnambiguousTest.java</include>

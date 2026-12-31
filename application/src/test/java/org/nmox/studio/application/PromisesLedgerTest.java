@@ -89,7 +89,7 @@ class PromisesLedgerTest {
         for (String s : sentences(between("README.md", "| The facts | |\n", "**Then:**"))) {
             out.put(s, "README.md");
         }
-        for (String s : sentences(between("README.md", "**The laws are tests, not intentions.**", "**Five studios, one window.**"))) {
+        for (String s : sentences(between("README.md", "**The laws are tests, not intentions.**", "**AI you switch on, with your own key.**"))) {
             out.put(s, "README.md");
         }
         for (String s : sentences(between("SECURITY.md", "Breaking one is a vulnerability.", "Not in scope:"))) {

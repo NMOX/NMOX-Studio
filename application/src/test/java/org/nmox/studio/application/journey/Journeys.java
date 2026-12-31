@@ -472,7 +472,8 @@ final class Journeys {
     /**
      * Change a file, press COMMIT, say what it is, and let the runner's own
      * git say what is in the repository: the message, the change, and that
-     * the project's own hook ran.
+     * the project's own hook ran. Before it, while nothing is trusted, the
+     * git window's own Commit: Keep Safe closes it and runs no hook.
      */
     private static void committed(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();
@@ -485,6 +486,12 @@ final class Journeys {
             app.ask("type", "notes.md", "written in the IDE\n");
             hands.action("System", "org.openide.actions.SaveAllAction");
             journal.await("the change is saved", 30, () -> Files.readString(project.resolve("notes.md")).endsWith("written in the IDE\n"));
+            hands.action("Git", "org.netbeans.modules.git.ui.commit.CommitAction");
+            journal.await("the git window's Commit asks about the hook", 30, () -> trustAsked(app));
+            app.ask("act", "dialog:" + TRUST, "push button", "Keep Safe");
+            journal.await("Keep Safe closes the commit window too", 20, () -> app.ask("dialogs").isEmpty());
+            Journal.check(!Files.exists(project.resolve(".git/hook-ran")), "the hook ran after Keep Safe");
+            Journal.check(Files.readAllLines(project.resolve(".git/logs/HEAD")).size() == 1, "there is a commit after Keep Safe");
             hands.window("RackTopComponent");
             hands.button("tab:RackTopComponent/TIMELINE", "COMMIT");
             trusted(app, journal);

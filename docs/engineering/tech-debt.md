@@ -35,16 +35,16 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-43 items.
+42 items.
 
 | Item | Kind | What is open |
 |---|---|---|
 | 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
-| 166 | security | Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not. |
+| 166 | security | A commit from the git window asks before the repository's hooks run. Merge, revert, cherry-pick, rebase, pull and push from the same menu do not ask. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
-| 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
+| 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
 | 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
@@ -71,9 +71,8 @@ code again is a decision; one you only remember making is a guess.
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
 | 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
-| 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
+| 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
 | 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
-| 162 | proof | `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed. |
 | 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
@@ -105,7 +104,7 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
-| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module is not held. Its commits run a repository's hooks (item 166). | a person finds the notice in each session a nuisance. |
+| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module is not held. A merge, a revert or a push from it runs a repository's hooks unasked (item 166). | a person finds the notice in each session a nuisance. |
 | 42 | security | An installed plugin's `descriptor()` and `build()` run when a saved rack is restored. | a rack full of plugins measurably slows the start. |
 | 12 | security | Contract Studio never signs. Left out with it: a `forge init` wizard and a field for the WebSocket address. | there is a hardware-wallet story in which the key never enters the IDE. |
 | 133 | correctness | A server's refusal for a file in no project is logged SEVERE by the platform. | an answer that is not a refusal is still logged that way. |
@@ -325,28 +324,57 @@ shows both; nothing proposes a change.
 
 ## Added by 3.24.3 (2026-12-28)
 
-### 166. A commit from the git window runs the repository's hooks unasked
-Status: open [security] Committing through the Team menu or the git chip's Commit runs the repository's own `pre-commit` hook, trusted or not.
+### 166. A merge, a revert or a push from the git window runs the repository's hooks unasked
+Status: open [security] A commit from the git window asks before the repository's hooks run. Merge, revert, cherry-pick, rebase, pull and push from the same menu do not ask.
 
-Found by the review of package B5, and measured with the app's own JGit: a
-commit in a repository with a `pre-commit` hook ran it, and nobody had been
-asked about trust. It is as old as the platform's git window. JGit has the
-same door for `commit-msg`, `post-commit` and `pre-push` (read in its
-classes, not tried).
+Found by the review of package B5 as a commit that ran a repository's
+`pre-commit` hook, trusted or not, and measured with the app's own JGit. It
+is as old as the platform's git window.
 
+- **A commit asks now** (package T1, `CommitHooks` in the rack). Where a hook
+  would run, or `core.hooksPath` names a folder that is there, and the
+  repository is not trusted, the question of Workspace Trust is asked and
+  names the hook files or the folder. Keep Safe closes the commit window and
+  commits nothing.
+- **Where trust cannot be given, the question is for one commit.** No trust
+  is stored for the home folder, `~/NMOX` or a folder above home, and on a
+  slow disk it may not be known in time. The first cut closed the commit
+  window there, with no yes to give; its review found that. Now the hooks are
+  named and a yes keeps the window open for this commit. Nothing is stored,
+  so it is no grant, and the next commit asks again.
+- **Where the question stands, and why not at the action.** The plan said:
+  in front of the commit action wherever it is registered. That would have
+  left doors open. The Team menu and the context menus build their rows in
+  code and not from the registration, and the Commit button of the Show
+  Changes and Diff windows calls the action past both. Every one of them
+  opens the same commit window first, and nothing else in the module starts
+  a commit (`CommitHooksPlatformTest` reads that from the module that ships,
+  so a platform bump that adds a way fails). So the question is asked when
+  that window opens. Walked in the assembled app from the Team menu's
+  action, a context menu's row and the call those buttons make.
+- **What would run is asked of JGit**, through the calls its commit makes, so
+  an included settings file and the common directory of a linked worktree
+  count. JGit knows `pre-commit`, `commit-msg` and `post-commit`, and no
+  `prepare-commit-msg`. On Windows it runs hooks only where Cygwin is; the
+  question is asked there too. A hook that is written while the commit window
+  is open is not seen.
+- **What is left.** A merge and a revert that make a commit run `pre-commit`,
+  a cherry-pick runs `post-commit`, and a push runs `pre-push`: measured by
+  the same test. A rebase, and a pull
+  that merges, go the same way in JGit's classes (read, not tried). None of
+  these is asked about.
 - **How far it reaches.** A clone brings no hooks: git leaves them out. An
   unpacked archive with its `.git` folder does, and so does a repository's
-  setting that names a hooks folder. The person has to press Commit in it.
-  Opening such a folder, its status, a diff and staging run nothing.
-- **Why it is not fixed here.** The dialog and the commit are the
-  platform's, reached from the Team menu, the Favorites and the chip. A
-  question at the chip alone would close one door of three. Two seams were
-  looked at in the bytecode and neither holds. JGit runs every hook through
-  one object, `FS.DETECTED`, which is final and made when its class loads,
-  and the factory it is made by is private. The platform's own `GitHook` is
-  asked before a commit from the dialog, but its refusal is caught and the
-  commit goes on. What is left to try: a commit dialog of ours in front of
-  the platform's action wherever it is registered, or a change to JGit's jar.
+  setting that names a hooks folder. The person has to merge, revert,
+  cherry-pick, rebase, pull or push in it. Opening such a folder, its status, a diff and staging
+  run nothing.
+- **What does not work.** JGit runs every hook through one object,
+  `FS.DETECTED`, which is final and made when its class loads, and the
+  factory it is made by is private. The platform's own `GitHook` is asked
+  before a commit from the dialog, but its refusal is caught and the commit
+  goes on. What is left to try for the other six: each opens a window of its
+  own first or starts at a menu row, so each needs its own reading, or JGit's
+  jar needs a change.
 - **The journeys see it.** The census takes a start of JGit's as the
   platform's only for the commands JGit asks for itself (`git --version` and
   the like). A hook fails the journey.
@@ -354,14 +382,14 @@ classes, not tried).
 ## Added by 3.24.2 (2026-12-28)
 
 ### 165. What the update path still takes on trust
-Status: open [proof] The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window.
+Status: open [proof] A refused update is still called a networking problem by the platform's own window, and another update centre is not checked.
 
 From package B3:
 
-- **`authenticode-sign.ps1`** fetches `Microsoft.Trusted.Signing.Client` from
-  nuget.org by version and runs it, with no hash. Nothing runs it today: the
-  step waits for a secret that is not set (86b). Give it a hash before that
-  secret is.
+- ~~**`authenticode-sign.ps1`** fetched `Microsoft.Trusted.Signing.Client`
+  with no hash.~~ 3.24.14: it is compared with nuget.org's own record of that
+  version before it is opened. Nothing runs the step today; it waits for a
+  secret that is not set (86b).
 - **The platform's window** says "Networking problem" after ours has said
   that the update was refused. It has one text for every download that ends
   early. Ours says that this one will come and that the network is fine.
@@ -432,20 +460,6 @@ From package D3 and its one independent review:
   not be read". The Task Board says that it is a newer version's.
 
 ## Added by 3.24.0 (2026-12-28)
-
-### 162. What the release gate still takes on trust
-Status: open [proof] `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed.
-
-From the one independent review of package C1, played against the stand-in
-for `gh` (`ShipGateNoRunnerTest` runs the same scripts):
-
-- **The files outrank the run.** A release run that fails after it has
-  published everything reads as `RELEASE-COMPLETE`. That was so before
-  3.24.0. The run's own word should be asked for as well.
-- When main has moved, the gate reads the first run GitHub lists for that
-  commit. A second one, of another workflow, could stand in front of it.
-- A run started again by hand while the gate waits to do the same ends the
-  gate with `RERUN-REFUSED`. Nothing is merged; the gate is started again.
 
 ## Added by 3.23.5 (2026-12-27)
 
@@ -1259,7 +1273,7 @@ the launchpad does not scroll.
 ## Added by the review of 3.9.0's DB Studio (2026-11-13)
 
 ### 142. What the hostile read of DB Studio's connection URL found and left
-Status: open [security] A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode.
+Status: open [security] A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's.
 
 Fixed in the review (tests `LoopbackRuleTest`, `HostileSpecUrlTest`,
 `HumanizeScopeTest`, `NotificationDetailIsPlainTest`): a host NAMED
@@ -1292,8 +1306,10 @@ reason:
   user registered there, refused for TLS, is told to untick *Use TLS* —
   and a Services entry has no such box (Edit is disabled for it). Read from
   the code, not reproduced: it needs a registered MySQL-family driver that
-  fails with those words. The user guide says the Services connections
-  "run in the same console" and says nothing of what they do not get.
+  fails with those words. **Said since package T3:** the tree says behind
+  each that NetBeans made it and that DB Studio does not check it, its
+  tooltip names what is not checked, and the user guide says the same. The
+  protections themselves are still absent.
 - **The third TLS rule is still loose where it applies, less so since
   3.13.1.** The named false positive is closed by measurement: a refused
   login arrives with SQLSTATE 28000 on mysql:8.4 and mariadb:11, and
@@ -1319,6 +1335,38 @@ reason:
   `sslmode=prefer`, which an active attacker can downgrade). Unchanged and
   out of this review's scope; with the option check a spec can no longer
   set `sslmode` either, in either direction, short of the Services window.
+  **Said since package T3** in the connection dialog and on the tree, as is
+  each other engine's mode (`TlsMode`, held against the bundled drivers by
+  `TlsModeTest`). Measured there with pgJDBC 42.7.15 and a server of the
+  test's own: it asks for TLS first; it takes a certificate nobody vouches
+  for; it logs in in the clear where the server says it has none; and after
+  a server that has TLS refused the encrypted login (SQLSTATE 28000) it
+  logs in once more in the clear by itself. Read in its classes and not
+  tried: it does the last also when the encrypted attempt times out. So a
+  server that takes TLS can still be spoken to in the clear, which the plan
+  did not know. Whether the default should change is the owner's decision.
+- **MySQL and MariaDB with *Use TLS* take a certificate nobody vouches for,
+  after the login** (found by the review of package T3; said since then in the
+  dialog, on the tree and in the user guide). The address says
+  `sslMode=verify-full` and names no certificate, and Connector/J 4.0.0 then
+  puts the judgement off. Measured by `TlsModeTest` with a server of its own
+  whose certificate is self-signed and made out to another name: the driver
+  sends the user name and the answer to the password first, for both engines;
+  it refuses the connection after that; and where the server proves with a
+  hash over its certificate that it knows the password, as MariaDB 11.4 does,
+  the connection is made. Somebody in the middle who does not know the
+  password gets no connection, but can try to guess the password from the
+  answer without asking the server again. A certificate that an authority
+  vouches for and that carries another name ends the handshake (read in the
+  driver's classes, not tried). **Open, the owner's decision:** whether to be
+  strict, so that nothing is sent before the certificate holds. It costs the
+  certificates MariaDB 11.4 makes for itself with no setup: they would stop
+  working unless the person names one, for which the dialog has no field.
+  CouchDB does not share this: its certificate is checked before a request or
+  a password is sent (the same test).
+- **MongoDB has no TLS at all here** (said since package T3). The address is
+  `mongodb://` with no TLS option, the driver's own default is off, and the
+  dialog has no box for it. A server that requires TLS cannot be reached.
 - **A comma in the host is left alone** (`h1,h2`): both drivers read it as
   a list of hosts, the field shows it as typed, and it never counts as the
   loopback. pgJDBC will try the second host when the first is down.
@@ -2038,7 +2086,7 @@ Decided in 3.5.6 and written here so that each can be decided again.
   hand.
 
 ### 135. Git and trust: what 3.5.7 gated and what it left (3.5.7)
-Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module is not held. Its commits run a repository's hooks (item 166). Reopens when: a person finds the notice in each session a nuisance.
+Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module is not held. A merge, a revert or a push from it runs a repository's hooks unasked (item 166). Reopens when: a person finds the notice in each session a nuisance.
 
 - **Gated:** the status-line chip's nine spawns (`git status`, `gh`), line
   blame, the Standup's `git log`. Each runs only when the repository's
@@ -2051,7 +2099,7 @@ Status: standing [security] Git runs only in a repository that is trusted; the p
   annotation `[main]`) is JGit. Measured in 3.24.3 with the app's own
   copy and a repository whose settings name a filter: asking for the
   status, a diff and staging a file ran nothing of the repository's. A
-  commit did (item 166).
+  commit did, and asks first since package T1 (item 166).
 - **A user's own repository waits too** until it is trusted once: the
   count, ahead and behind, and blame are absent in a repository opened
   from disk and never run. **Since 3.5.10 it says so when it is opened**:

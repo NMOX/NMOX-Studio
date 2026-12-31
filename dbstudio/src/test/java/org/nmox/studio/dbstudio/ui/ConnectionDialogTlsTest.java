@@ -37,7 +37,7 @@ class ConnectionDialogTlsTest {
     }
 
     @Test
-    @DisplayName("the box says https for CouchDB and names the certificate check for MySQL/MariaDB")
+    @DisplayName("the box says https for CouchDB, and for MySQL/MariaDB it promises no certificate check")
     void labelNamesWhatTheFlagDoes() {
         ConnectionDialog d = new ConnectionDialog(null);
         d.selectEngine(DbEngine.COUCHDB);
@@ -45,7 +45,8 @@ class ConnectionDialogTlsTest {
         assertThat(d.tlsBox().getToolTipText()).isEqualTo(Bundle.ConnectionDialog_tlsTooltip());
         d.selectEngine(DbEngine.MARIADB);
         assertThat(d.tlsBox().getText()).isEqualTo(Bundle.ConnectionDialog_useTlsSql()).doesNotContain("https");
-        assertThat(d.tlsBox().getToolTipText()).isEqualTo(Bundle.ConnectionDialog_tlsSqlTooltip());
+        assertThat(d.tlsBox().getToolTipText()).isEqualTo(Bundle.ConnectionDialog_tlsSqlTooltip()).doesNotContain("certificate");
+        assertThat(d.tlsBox().getText()).doesNotContain("certificate");
     }
 
     @Test
@@ -60,5 +61,27 @@ class ConnectionDialogTlsTest {
         assertThat(d.specForTest().secure()).isTrue();
         d.tlsBox().setSelected(false);
         assertThat(d.specForTest().secure()).isFalse();
+    }
+
+    @Test
+    @DisplayName("the dialog says what the connection does about TLS, for each engine and as the box is ticked")
+    void theModeIsSaid() {
+        ConnectionDialog d = new ConnectionDialog(null);
+        d.selectEngine(DbEngine.POSTGRES);
+        assertThat(d.tlsLine()).contains(Bundle.TlsWords_ifOffered())
+                .contains("only if the server offers it").contains("not checked").contains("in the clear");
+        d.selectEngine(DbEngine.MONGODB);
+        assertThat(d.tlsLine()).contains(Bundle.TlsWords_noneMongo()).contains("in the clear").contains("MongoDB");
+        d.selectEngine(DbEngine.MYSQL);
+        assertThat(d.tlsLine()).contains(Bundle.TlsWords_none());
+        d.tlsBox().setSelected(true);
+        assertThat(d.tlsLine()).as("the box was ticked").contains(Bundle.TlsWords_proven())
+                .contains("nobody vouches for is accepted").contains("sent before that").doesNotContain(Bundle.TlsWords_verified());
+        d.selectEngine(DbEngine.COUCHDB);
+        assertThat(d.tlsLine()).contains(Bundle.TlsWords_verified()).contains("certificate is checked");
+        d.selectEngine(DbEngine.POSTGRES);
+        assertThat(d.tlsLine()).as("a tick left from another engine changes nothing here").contains(Bundle.TlsWords_ifOffered());
+
+        assertThat(new ConnectionDialog(spec(DbEngine.MARIADB, true)).tlsLine()).contains(Bundle.TlsWords_proven());
     }
 }

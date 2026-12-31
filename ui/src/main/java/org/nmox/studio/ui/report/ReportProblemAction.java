@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -58,13 +59,15 @@ public final class ReportProblemAction implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         StatusDisplayer.getDefault().setStatusText(Bundle.ReportProblemAction_gathering());
         RP.post(() -> {
-            String tail = ProblemReport.redact(ProblemReport.tail(readLogTail(), ProblemReport.MAX_LOG_LINES),
+            String tail = ProblemReport.logPart(readLogTail(),
                     System.getProperty("user.home"), System.getProperty("user.name"));
             String version = runningVersion();
             String os = System.getProperty("os.name") + " " + System.getProperty("os.version")
                     + " (" + System.getProperty("os.arch") + ")";
             String java = System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")";
-            String body = ProblemReport.compose(version, os, java, tail, lastFailure());
+            String body = ProblemReport.compose(version, os, java, environment(System.getProperty("netbeans.home"),
+                    Locale.getDefault(), System.getenv("XDG_SESSION_TYPE"), System.getenv("XDG_CURRENT_DESKTOP")),
+                    tail, lastFailure());
             String title = "NMOX Studio " + (version == null ? "dev" : version) + ": ";
             SwingUtilities.invokeLater(() -> dialog(title, body));
         });
@@ -87,13 +90,29 @@ public final class ReportProblemAction implements ActionListener {
                             ProblemReport.redact(f.command(), System.getProperty("user.home"),
                                     System.getProperty("user.name")),
                             f.exitCode(),
-                            f.errorLines().stream().map(l -> ProblemReport.redact(l,
-                                    System.getProperty("user.home"), System.getProperty("user.name"))).toList(),
+                            ProblemReport.errorPart(f.errorLines(), System.getProperty("user.home"),
+                                    System.getProperty("user.name")),
                             f.durationMs()))
                     .orElse(null);
         } catch (RuntimeException | LinkageError unavailable) {
             return null; // no rack in this session: the report simply has no failed run
         }
+    }
+
+    /** What decides how a window behaves and had to be asked for: the installer, the language, the Linux desktop. */
+    static java.util.List<String> environment(String where, Locale language, String session, String desktop) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        String installed = ProblemReport.howInstalled(where);
+        if (!installed.isEmpty()) {
+            lines.add("Installed as: " + installed);
+        }
+        lines.add("Language: " + language.toLanguageTag());
+        String linux = java.util.stream.Stream.of(desktop, session).filter(s -> s != null && !s.isBlank())
+                .collect(java.util.stream.Collectors.joining(", "));
+        if (!linux.isEmpty()) {
+            lines.add("Desktop: " + linux);
+        }
+        return lines;
     }
 
     static String runningVersion() {

@@ -20,6 +20,31 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.14
+
+A commit asks before it runs a repository's hooks (T1), DB Studio says what a
+connection does about TLS (T3), and the counting, the report, the release's
+waits and the README (I1, P2, H4).
+
+1. **A refusal needs a yes that can be given.** The first cut asked about
+   trust, and where trust can never be stored, the home folder and `~/NMOX`,
+   it closed the commit window for good. The question must exist wherever the
+   refusal does, if only for once.
+2. **The name of a setting is not what it does.** `sslMode=verify-full` read
+   as "the certificate is checked", in our label too. A server of the test's
+   own showed the login arriving before anything was judged.
+3. **A new mask can uncover what the old one hid.** Patterns that take the
+   whole match changed what the next pattern sees, and two token shapes came
+   through that had been masked for months. Run the old and the new over the
+   same list.
+4. **Mask the whole text, then cut.** Line by line, a private key loses its
+   first line and nothing else.
+5. **"All checks passed" is about the checks that are listed.** Between two
+   jobs the list is one line long. The run itself has to say that it is done.
+6. **A gate that knows a phrase loses what is said in another.** With the
+   strip gone from the README, "93 built-in tutorials" was a count that no
+   test read.
+
 ## 2026-12-31: v3.24.13
 
 An answer goes to the project it was asked about (G2 to G6 of the 3.25 work

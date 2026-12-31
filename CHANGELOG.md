@@ -4,6 +4,65 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.14] - 2026-12-31
+
+**A commit asks before it runs a repository's own programs.** A git hook is
+a program that lies in the repository, and the git window's Commit started
+it whether you trusted the folder or not. The database window now says what
+each connection does about encryption, and a problem report keeps more of
+what it is about and less of who you are.
+
+### Security
+
+- **A commit from the git window asks before it runs a repository's hooks.**
+  In a folder you have not trusted, the question names the hook files, or the
+  folder that the git setting `core.hooksPath` names. Keep Safe closes the
+  commit window and commits nothing. Where a folder is never trusted as a
+  whole, your home folder and `~/NMOX`, the question is for that one commit
+  and nothing is remembered. Merge, revert, cherry-pick, rebase, pull and
+  push do not ask yet.
+- **Report a Problem masks more before you paste it.** Passwords in an
+  address, whole `Authorization` and `Cookie` headers, keys of more services,
+  private keys of contract accounts, e-mail addresses, your login and your
+  home folder in every spelling are taken out. It is a public issue, so read
+  the text before you send it: a password inside a sentence cannot be told.
+
+### Added
+
+- **DB Studio says what a connection does about TLS**, in the connection
+  dialog and on the tree. PostgreSQL uses it only if the server offers it and
+  does not check the certificate. MySQL and MariaDB with *Use TLS* accept a
+  certificate nobody vouches for if the server proves that it knows your
+  password, and send your login before that. MongoDB is always in the clear.
+  How the connections are made has not changed.
+- **A connection from the Services window says that NetBeans made it** and
+  that DB Studio's checks do not cover it.
+- **Report a Problem says what it used to be sent back for:** how the app was
+  installed, its language, the desktop on Linux, and a line for what you
+  expected. Long stack traces are folded, so the text fits into an issue.
+
+### Fixed
+
+- **"Verify the server's certificate" is no longer said where it was not
+  true.** That was the label of *Use TLS* for MySQL and MariaDB.
+- **A connection in a project's file cannot pass for one of the Services
+  window.**
+
+### For contributors
+
+- A commit of `main` that is a green pull request's own tree is not built on
+  a Mac a second time. A Mac job that failed makes the nightly journeys and
+  the update gauntlet red; one that GitHub never gave a machine is a warning.
+- A connection lost while Apple looks at a build asks about the same
+  submission again. Before, the release failed and an hour of a Mac was spent
+  twice. The app inside the finished disk image is asked for its ticket.
+- The release gate calls a release complete when its run has succeeded, not
+  when its files are there, and merges a pull request when its runs have
+  succeeded, not when the checks listed so far have passed.
+- The download report subtracts what our own workflows fetch.
+- The README has one list of features instead of five, and a gate that keeps
+  each count in one place.
+
 ## [3.24.13] - 2026-12-31
 
 **An answer goes to the project it was asked about.** While a dialog is
@@ -28675,6 +28734,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.14]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.13...v3.24.14
 [3.24.13]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.12...v3.24.13
 [3.24.12]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.11...v3.24.12
 [3.24.11]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.10...v3.24.11

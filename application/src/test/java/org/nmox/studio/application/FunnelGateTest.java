@@ -44,6 +44,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  *     of lines is left as it was;</li>
  * <li>the report gives what was taken as the difference between two lines
  *     and says how many days the difference covers;</li>
+ * <li>what machines took is subtracted: our own workflows counted step by
+ *     step from their runs (a step GitHub lists twice is one step), and the
+ *     one fetch every file of every release gets; where either is not known
+ *     the report shows a dash;</li>
  * <li>the workflow runs daily and on demand, never on a pull request,
  *     writes to the {@code metrics} branch and nothing else, and nothing
  *     waits for it.</li>
@@ -71,7 +75,7 @@ class FunnelGateTest {
             [
               {"tag_name": "v9.9.1", "draft": true, "assets": [
                 {"name": "NMOX-Studio-9.9.1-macos.dmg", "download_count": 1000}]},
-              {"tag_name": "v9.9.0", "draft": false, "assets": [
+              {"tag_name": "v9.9.0", "draft": false, "published_at": "2099-01-01T00:00:00Z", "assets": [
                 {"name": "NMOX-Studio-9.9.0-macos.dmg", "download_count": 4},
                 {"name": "NMOX-Studio-9.9.0-windows-setup.exe", "download_count": 2},
                 {"name": "nmox-studio_9.9.0_amd64.deb", "download_count": 3},
@@ -80,9 +84,10 @@ class FunnelGateTest {
                 {"name": "updates.xml", "download_count": 7},
                 {"name": "updates.xml.gz", "download_count": 1},
                 {"name": "NMOX-Studio-rack-1.0-SNAPSHOT.nbm", "download_count": 500},
-                {"name": "NMOX-Studio-9.9.0-sbom.json", "download_count": 500},
-                {"name": "SHA256SUMS", "download_count": 500}]},
-              {"tag_name": "v9.8.0", "draft": false, "assets": [
+                {"name": "NMOX-Studio-core-1.0-SNAPSHOT.nbm", "download_count": 9},
+                {"name": "NMOX-Studio-9.9.0-sbom.json", "download_count": 3},
+                {"name": "SHA256SUMS", "download_count": 2}]},
+              {"tag_name": "v9.8.0", "draft": false, "published_at": "2020-01-02T10:00:00Z", "assets": [
                 {"name": "NMOX-Studio-9.8.0-macos.dmg", "download_count": 10},
                 {"name": "NMOX-Studio-9.8.0-windows-setup.exe", "download_count": 20},
                 {"name": "updates.xml", "download_count": 30}]}
@@ -90,6 +95,15 @@ class FunnelGateTest {
             """;
 
     private record Ran(int exit, String out) {
+    }
+
+    private static String job(String name, String conclusion, String ended, String step) {
+        return "{\"name\": \"" + name + "\", \"steps\": [{\"name\": \"" + step + "\", \"conclusion\": \"" + conclusion
+                + "\", \"completed_at\": \"" + ended + "\"}]}";
+    }
+
+    private static String jobs(String... jobs) {
+        return "{\"jobs\": [" + String.join(", ", jobs) + "]}";
     }
 
     /**
@@ -111,6 +125,28 @@ class FunnelGateTest {
                 "[{\"referrer\": \"news.ycombinator.com\", \"count\": 40, \"uniques\": 31}]");
         Files.writeString(fixtures.resolve("paths.json"),
                 "[{\"path\": \"/NMOX/NMOX-Studio\", \"title\": \"t\", \"count\": 50, \"uniques\": 33}]");
+        Files.writeString(fixtures.resolve("runs-installed-boot.json"), "{\"workflow_runs\": [{\"id\": 11}, {\"id\": 12}]}");
+        Files.writeString(fixtures.resolve("runs-update-gauntlet.json"), "{\"workflow_runs\": [{\"id\": 21}]}");
+        Files.writeString(fixtures.resolve("jobs-11.json"), jobs(
+                // the run was repeated for its Mac: the Windows job is listed again as it was
+                job("installed boot (windows-latest)", "success", "2020-01-02T11:00:00Z", "Download the installer (Windows)"),
+                job("installed boot (windows-latest)", "success", "2020-01-02T11:00:00Z", "Download the installer (Windows)"),
+                job("installed boot (ubuntu-latest)", "success", "2020-01-02T11:00:00Z", "Download the package (Linux)"),
+                job("installed boot (macos-latest)", "failure", "2020-01-02T11:00:00Z", "Download the disk image (macOS)"),
+                job("installed boot (macos-latest)", "success", "2020-01-02T12:00:00Z", "Download the disk image (macOS)"),
+                job("installed boot (ubuntu-latest)", "success", "2020-01-01T11:00:00Z", "Download the package (Linux)")));
+        Files.writeString(fixtures.resolve("jobs-12.json"), jobs(
+                job("installed boot (windows-latest)", "success", "2020-01-02T13:00:00Z", "A dry run builds no Windows installer"),
+                job("installed boot (ubuntu-latest)", "success", "2020-01-02T13:00:00Z", "Download the package (Linux)"),
+                job("installed boot (macos-latest)", "success", "2020-01-02T13:00:00Z", "Download the disk image (macOS)")));
+        String older = "Install the older release with its own installer";
+        Files.writeString(fixtures.resolve("jobs-21.json"), jobs(
+                job("gauntlet (from v9.8.0)", "success", "2020-01-02T14:00:00Z", "Run the gauntlet under xvfb"),
+                job("window (windows-latest, from v9.8.0)", "success", "2020-01-02T14:00:00Z", older),
+                job("window (windows-latest, from v9.8.0)", "success", "2020-01-02T14:05:00Z", "It updates itself (Windows, macOS)"),
+                job("window (ubuntu-latest, from v9.8.0)", "success", "2020-01-02T14:00:00Z", older),
+                job("window (ubuntu-latest, from v9.8.0)", "success", "2020-01-02T14:05:00Z", "It updates itself (Linux)"),
+                job("window (macos-latest, from v9.8.0)", "success", "2020-01-02T14:00:00Z", older)));
         Path bin = Files.createDirectories(tmp.resolve("bin"));
         Path gh = bin.resolve("gh");
         Files.writeString(gh, String.join("\n",
@@ -127,6 +163,8 @@ class FunnelGateTest {
                 "  shift",
                 "done",
                 "case \"$path\" in",
+                "  */actions/workflows/*) f=runs-${path#*/workflows/}; f=${f%.yml/runs*}.json; kind=runs ;;",
+                "  */actions/runs/*) f=jobs-${path#*/runs/}; f=${f%/jobs*}.json; kind=jobs ;;",
                 "  */traffic/views) f=views.json; kind=traffic ;;",
                 "  */traffic/clones) f=clones.json; kind=traffic ;;",
                 "  */traffic/popular/referrers) f=referrers.json; kind=traffic ;;",
@@ -190,7 +228,7 @@ class FunnelGateTest {
         JSONObject downloads = line.getJSONObject("downloads");
         assertThat(downloads.toMap()).as("the draft's thousand, the modules, the SBOM and the checksums are nobody arriving")
                 .isEqualTo(Map.of("macos_dmg", 14, "windows_exe", 22, "linux_deb", 3, "linux_tar", 1,
-                        "portable_zip", 1, "updates_xml", 38));
+                        "portable_zip", 1, "updates_xml", 38, "update", 9));
         JSONObject latest = line.getJSONObject("latest");
         assertThat(latest.getString("tag")).as("the newest published release, not the draft above it").isEqualTo("v9.9.0");
         assertThat(latest.getJSONObject("downloads").getInt("updates_xml")).as("the catalog and its gzip are one catalog")
@@ -302,7 +340,100 @@ class FunnelGateTest {
         assertThat(Files.readString(out)).contains("is not on the PATH");
     }
 
+    /** The line before today's, which says when it was taken: an hour before the older release came out. */
+    private static final String BEFORE = "{\"day\":\"2020-01-02\",\"at\":\"2020-01-02T09:00:00Z\"}\n";
+
+    private static JSONObject todayAfter(Path tmp, String kept) throws Exception {
+        Path file = tmp.resolve("funnel.jsonl");
+        Files.writeString(file, kept);
+        Ran ran = run(tmp, SNAPSHOT, "--into", file.toString());
+        assertThat(ran.exit()).as(ran.out()).isZero();
+        List<String> lines = Files.readAllLines(file);
+        return new JSONObject(lines.get(lines.size() - 1));
+    }
+
+    @Test
+    @DisplayName("what our own workflows took is counted from their steps: a step listed twice once, a dry run's not, a failed one not, one before the last line not")
+    void ourOwnMachinesAreCounted(@TempDir Path tmp) throws Exception {
+        standInGh(tmp, "");
+        JSONObject line = todayAfter(tmp, BEFORE);
+        assertThat(line.getJSONObject("own").toMap()).isEqualTo(Map.of(
+                "windows_exe", 2, "linux_deb", 2, "macos_dmg", 2, "portable_zip", 1, "update", 3));
+        assertThat(line.has("own_refused")).isFalse();
+        assertThat(line.getInt("published")).as("released since the line before, and not the one that is still to come").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a file nobody arrives through says how often a release was taken whole, and no file is taken whole more often than it was taken")
+    void theFetchOfEveryFile(@TempDir Path tmp) throws Exception {
+        standInGh(tmp, "");
+        JSONObject line = todayAfter(tmp, BEFORE);
+        assertThat(line.getJSONObject("everyfile").toMap())
+                .as("the least fetched of the SBOM and the checksums: twice, and a file taken once was taken whole once; 9.8.0 has neither, so nothing is known of it")
+                .isEqualTo(Map.of("macos_dmg", 2, "windows_exe", 2, "linux_deb", 2, "linux_tar", 1,
+                        "portable_zip", 1, "updates_xml", 3, "update", 2));
+    }
+
+    @Test
+    @DisplayName("runs or jobs that cannot be read, or no line before this one: our own share is null with the reason, never zero")
+    void anUnknownShareIsNotZero(@TempDir Path tmp) throws Exception {
+        standInGh(tmp, "runs");
+        JSONObject noRuns = todayAfter(tmp, BEFORE);
+        assertThat(noRuns.isNull("own")).isTrue();
+        assertThat(noRuns.getString("own_refused")).contains("the runs of installed-boot.yml could not be read");
+        assertThat(noRuns.has("published")).isFalse();
+        standInGh(tmp, "jobs");
+        assertThat(todayAfter(tmp, BEFORE).getString("own_refused")).contains("the jobs of run 11 could not be read");
+        standInGh(tmp, "");
+        JSONObject first = todayAfter(tmp, "{\"day\":\"2020-01-02\"}\n");
+        assertThat(first.isNull("own")).as("a line of before 3.24.14 does not say when it was taken").isTrue();
+        assertThat(first.getString("own_refused")).contains("no line before this one");
+    }
+
+    @Test
+    @DisplayName("every step of our workflows that takes a release's file is one the snapshot counts, by the name it has there")
+    void everyDownloadOfOursIsCounted() throws Exception {
+        List<String> taking = new ArrayList<>();
+        try (Stream<Path> files = Files.list(WORKFLOWS)) {
+            for (Path file : files.sorted().toList()) {
+                String wf = GateSources.stripHashComments(Files.readString(file, StandardCharsets.UTF_8));
+                for (String step : wf.split("\\n\\s+- name: ")) {
+                    if (step.contains("gh release download") || step.contains("install-release.sh")
+                            || step.contains("update-gauntlet.sh") || step.contains("scripts/journey.sh updated")) {
+                        taking.add(step.lines().findFirst().orElseThrow().strip());
+                    }
+                }
+            }
+        }
+        assertThat(taking).as("the steps this law is about").hasSize(7);
+        String snapshot = Files.readString(SNAPSHOT, StandardCharsets.UTF_8);
+        assertThat(taking).allSatisfy(step -> assertThat(snapshot).contains(". == \"" + step + "\""));
+        assertThat(Files.readString(WORKFLOWS.resolve("installed-boot.yml"), StandardCharsets.UTF_8))
+                .as("how a dry run is told from a release").contains("- name: A dry run builds no Windows installer\n");
+    }
+
     // ------------------------------------------------------------ the report
+
+    @Test
+    @DisplayName("what is left is the difference less both kinds of machine, and a dash where one of them is not known")
+    void theReportSubtractsTheMachines(@TempDir Path tmp) throws Exception {
+        standInGh(tmp, "");
+        Path kept = tmp.resolve("funnel.jsonl");
+        Files.writeString(kept, String.join("\n",
+                "{\"day\":\"2026-12-20\",\"repo\":{\"stars\":3},\"downloads\":{\"macos_dmg\":10,\"update\":4},\"everyfile\":{\"macos_dmg\":5,\"update\":1},\"traffic\":null}",
+                "{\"day\":\"2026-12-21\",\"repo\":{\"stars\":3},\"downloads\":{\"macos_dmg\":20,\"windows_exe\":3,\"update\":20},"
+                        + "\"everyfile\":{\"macos_dmg\":7,\"windows_exe\":1,\"update\":2},\"own\":{\"macos_dmg\":4,\"windows_exe\":2,\"update\":8},\"published\":2,\"traffic\":null}",
+                "{\"day\":\"2026-12-22\",\"repo\":{\"stars\":3},\"downloads\":{\"macos_dmg\":30},\"everyfile\":{\"macos_dmg\":8},\"own\":null,"
+                        + "\"own_refused\":\"the runs of update-gauntlet.yml could not be read\",\"traffic\":null}",
+                ""));
+        Ran ran = run(tmp, REPORT, kept.toString());
+        assertThat(ran.exit()).as(ran.out()).isZero();
+        List<String> rows = ran.out().lines().map(l -> l.trim().replaceAll("\\s+", " ")).toList();
+        assertThat(rows).as(ran.out())
+                .contains("2026-12-21 1 2 4 0 0 0 0 7")
+                .contains("2026-12-22 1 - - - - - - -")
+                .contains("the newest line: the runs of update-gauntlet.yml could not be read");
+    }
 
     @Test
     @DisplayName("the report gives what was taken as the difference between two lines, and says how many days it covers")
@@ -360,11 +491,11 @@ class FunnelGateTest {
     }
 
     @Test
-    @DisplayName("the workflow may write contents and nothing else, and pushes to the metrics branch only")
+    @DisplayName("the workflow may write contents and nothing else, reads the runs it counts, and pushes to the metrics branch only")
     void theWorkflowWritesOneBranch() throws Exception {
         String wf = workflow();
         String permissions = wf.substring(wf.indexOf("\npermissions:"), wf.indexOf("\nconcurrency:"));
-        assertThat(permissions.strip()).isEqualTo("permissions:\n  contents: write");
+        assertThat(permissions.strip()).isEqualTo("permissions:\n  contents: write\n  actions: read");
         List<String> pushes = wf.lines().map(String::strip).filter(l -> l.contains("git push")).toList();
         assertThat(pushes).as("the push, and once more on top of a footprint line that came first")
                 .containsExactly("git push origin HEAD:refs/heads/metrics || {", "git push origin HEAD:refs/heads/metrics");

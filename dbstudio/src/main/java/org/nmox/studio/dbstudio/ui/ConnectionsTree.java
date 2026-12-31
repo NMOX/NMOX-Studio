@@ -77,6 +77,7 @@ final class ConnectionsTree {
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
         tree.setCellRenderer(new DbTreeRenderer());
+        javax.swing.ToolTipManager.sharedInstance().registerComponent(tree); // a tree asks its rows for a tooltip only then
         tree.addTreeSelectionListener(e -> onTreeSelect());
         tree.addTreeWillExpandListener(new TreeWillExpandListener() {
             @Override
@@ -439,25 +440,31 @@ final class ConnectionsTree {
         selectConnection(specId);
     }
 
-    /** Connection: name + grey engine badge (bold while connected); container: name + kind; column: name : type [PK]. */
+    /** Connection: name + grey badge, the engine and what it does about TLS (bold while connected); container: name + kind; column: name : type [PK]. */
     private final class DbTreeRenderer extends DefaultTreeCellRenderer {
         @Override
         public Component getTreeCellRendererComponent(JTree t, Object value, boolean sel,
                 boolean expanded, boolean leaf, int row, boolean focus) {
             super.getTreeCellRendererComponent(t, value, sel, expanded, leaf, row, focus);
+            setToolTipText(null); // one renderer for every row
             Object userObject = value instanceof DefaultMutableTreeNode node
                     ? node.getUserObject() : null;
             if (userObject instanceof ConnectionSpec spec) {
                 DbBackend backend = window.backends.get(spec.id());
                 boolean connected = backend != null && backend.isOpen();
                 String badge = isServicesSpec(spec)
-                        ? (spec.engine() != null
-                                ? Bundle.DbStudioTopComponent_servicesBadge(spec.engine().displayName()) : Bundle.DbStudioTopComponent_services())
-                        : spec.engine().displayName();
+                        ? Bundle.TlsWords_badge(spec.engine() != null
+                                ? Bundle.DbStudioTopComponent_servicesBadge(spec.engine().displayName()) : Bundle.DbStudioTopComponent_services(),
+                                Bundle.TlsWords_badgeServices())
+                        : TlsWords.badge(spec);
                 setText("<html>" + (connected ? "<b>" : "") + esc(spec.name())
                         + (connected ? "</b>" : "")
                         + " <font color='#8a8a8a'>(" + esc(badge)
                         + ")</font></html>");
+                String sentence = isServicesSpec(spec) ? Bundle.TlsWords_services() : TlsWords.sentence(spec);
+                if (sentence != null) {
+                    setToolTipText("<html>" + sentence + "</html>");
+                }
             } else if (userObject instanceof ServicesBranch) {
                 setText(Bundle.DbStudioTopComponent_servicesBranch());
             } else if (userObject instanceof TableInfo info) {
