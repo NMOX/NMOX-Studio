@@ -38,29 +38,34 @@ public final class ProblemReport {
     /** A log line longer than this is cut: one of them would fill the whole address. */
     static final int MAX_LINE_CHARS = 400;
 
-    /** Credential shapes that must never leave the machine in a bug report; the whole match goes. */
-    private static final Pattern SECRET = Pattern.compile(
-            "-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\\z)"
+    /**
+     * Credential shapes that must never leave the machine in a bug report;
+     * the whole match goes. One after the other over 64 KB of a log that
+     * anything may have written into, so each begins where a word does and
+     * none can read a long run of one character again from each of them.
+     */
+    private static final List<Pattern> SECRETS = java.util.stream.Stream.of(
+            "-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?s:.*?)(?:-----END [A-Z ]{0,40}PRIVATE KEY-----|\\z)",
             // a token known by how it starts, as a word of its own
-            + "|(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9+/=]{8,}"
+            "(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9+/=]{8,}"
             + "|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}"
             + "|xox[a-z]-[A-Za-z0-9-]{8,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}"
-            + "|do[a-z]_v1_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9]{16,}"
-            + "|eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]*)?)"
+            + "|do[a-z]_v1_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9._-]+)",
             // a header, with or without its scheme
-            + "|(?i:authorization)[\"']?\\s*[=:]\\s*[\"']?(?:(?i:basic|bearer|digest|token)\\s+)?[^\\s\"',]+"
-            + "|(?i:bearer)\\s+[A-Za-z0-9._~+/=-]{8,}"
+            "(?i)authorization[\"']?\\s*[=:]\\s*[\"']?(?:basic |bearer |digest |token )?[^\\s\"',]+",
+            "(?i)bearer\\s+[A-Z0-9._~+/=-]{8,}",
             // name = value and "name": "value", whatever stands before the name (DB_PASSWORD, client_secret)
-            + "|(?i:api[_-]?key|access[_-]?key|private[_-]?key|token|secret(?:[_-]?key)?|passw(?:or)?d|passphrase)"
-            + "[\"']?\\s*[=:]\\s*(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\S{4,})"
+            "(?i)(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret(?:[_-]?key)?|passw(?:or)?d|passphrase)"
+            + "[\"']?\\s*[=:]\\s*(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\S{4,})",
             // --password value
-            + "|--?[\\w-]*(?i:api-?key|token|secret|passw(?:or)?d|passphrase)[\\w-]*[ \\t]+[^\\s-]\\S{3,}");
+            "(?i)(?<![\\w-])-[\\w-]{0,40}(?:api-?key|token|secret|passw(?:or)?d|passphrase)[\\w-]{0,40}[ \\t]+[^\\s-]\\S{3,}")
+            .map(Pattern::compile).toList();
 
     /** Who signs in where, in an address: {@code scheme://name:password@host}. */
     private static final Pattern USER_INFO = Pattern.compile("://[^\\s/@\"']+@");
     /** An address of a person. {@code git@host} is not one, and neither is {@code package@1.2.3}. */
     private static final Pattern EMAIL = Pattern.compile(
-            "(?<![\\w.+-])(?!git@)[\\w.+-]+@[A-Za-z][\\w-]*(?:\\.[\\w-]+)*\\.[A-Za-z]{2,}\\b");
+            "(?<![\\w.+-])(?!git@)[\\w.+-]++@[A-Za-z][\\w.-]*\\.[A-Za-z]{2,}\\b");
     private static final Pattern FRAME = Pattern.compile("\\s+at [^\\s(]+\\(.*\\).*|\\s+at .+:\\d+(?::\\d+)?\\)?");
 
     private ProblemReport() {
@@ -138,7 +143,9 @@ public final class ProblemReport {
                 out = Pattern.compile(Pattern.quote(spelled), flags).matcher(out).replaceAll("~");
             }
         }
-        out = SECRET.matcher(out).replaceAll("[redacted]");
+        for (Pattern secret : SECRETS) {
+            out = secret.matcher(out).replaceAll("[redacted]");
+        }
         out = USER_INFO.matcher(out).replaceAll("://[redacted]@");
         out = EMAIL.matcher(out).replaceAll("<email>");
         if (user != null && user.length() >= 3) {

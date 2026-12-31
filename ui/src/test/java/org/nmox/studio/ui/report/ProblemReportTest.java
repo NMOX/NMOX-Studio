@@ -162,4 +162,15 @@ class ProblemReportTest {
         assertThat(ProblemReport.compose("v", "o", "j", java.util.List.of("Language: en"), "", null))
                 .contains("**What you expected**").contains("- Java: j\n- Language: en\n");
     }
+
+    @Test
+    @DisplayName("A log full of one character does not hold the report up: every pattern reads it once")
+    void aHostileLogIsReadInTime() {
+        for (String piece : java.util.List.of("-", "a", "a.", "@a.", "://", "token ", "-token", "-----BEGIN PRIVATE KEY-----", "eyJaaaaaaaa.",
+                "\tat a(", "\tat a:1", " ", "\"", "authorization: ", "a@")) {
+            String log = piece.repeat(64 * 1024 / piece.length());
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(20),
+                    () -> ProblemReport.tail(ProblemReport.redact(log, "/Users/x", "nobody"), 40), piece);
+        }
+    }
 }

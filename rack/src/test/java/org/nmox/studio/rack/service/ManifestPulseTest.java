@@ -25,17 +25,16 @@ class ManifestPulseTest {
     @Test
     @DisplayName("STORM LAW: a burst of manifest writes is exactly one dispatch, manifests only")
     void burstOfWritesDispatchesOnce() throws Exception {
-        List<List<Path>> batches = Collections.synchronizedList(new java.util.ArrayList<>());
-        CountDownLatch first = new CountDownLatch(1);
-        ManifestPulse pulse = new ManifestPulse(root.toFile(), 250, 500, batch -> {
-            batches.add(batch);
-            first.countDown();
-        });
+        long poll = 250;
+        long window = 500;
+        java.util.concurrent.BlockingQueue<List<Path>> arriving = new java.util.concurrent.LinkedBlockingQueue<>();
+        ManifestPulse pulse = new ManifestPulse(root.toFile(), poll, window, arriving::add);
         pulse.start();
         try {
             Thread.sleep(400); // let the baseline scan settle before writing
 
             // the kit: ten manifests, plus files that must NOT pulse
+            long from = System.nanoTime();
             String[] manifests = {"package.json", "package-lock.json", "bower.json",
                 "composer.json", "composer.lock", "foundry.toml", ".gas-snapshot",
                 "Gruntfile.js", "gulpfile.js", "webpack.config.js"};
@@ -47,13 +46,21 @@ class ManifestPulseTest {
             Files.createDirectories(root.resolve("sub"));
             Files.writeString(root.resolve("sub/package.json"), "{}");   // nested manifest counts
 
-            assertThat(first.await(5, TimeUnit.SECONDS)).isTrue();
-            // wait out a full extra poll+window: stragglers would land now
-            Thread.sleep(1_000);
+            long writing = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
 
-            assertThat(batches).as("one coalesced dispatch for the whole kit").hasSize(1);
-            List<String> names = batches.get(0).stream()
-                    .map(p -> p.getFileName().toString()).toList();
+            // until everything is in, and a full extra poll and window: a straggler would land now
+            List<String> names = new java.util.ArrayList<>();
+            int batches = 0;
+            List<Path> batch;
+            while ((batch = arriving.poll(names.containsAll(List.of(manifests)) ? 1_000 : 15_000, TimeUnit.MILLISECONDS)) != null) {
+                batches++;
+                batch.forEach(p -> names.add(p.getFileName().toString()));
+            }
+
+            // one, unless this machine took longer to write the kit than a window is
+            // long: a Windows runner did, once in ten builds, and the law is about bursts
+            assertThat(batches).as("one coalesced dispatch for the whole kit, written in %d ms", writing)
+                    .isBetween(1, 1 + (int) ((writing + poll) / window));
             assertThat(names).contains(manifests);
             assertThat(names).contains("package.json");                  // nested one too
             assertThat(names).doesNotContain("app.js", "data.json");
