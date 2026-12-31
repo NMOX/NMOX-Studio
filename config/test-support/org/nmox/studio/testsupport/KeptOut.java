@@ -22,7 +22,7 @@ import org.opentest4j.TestAbortedException;
 
 /**
  * A file or a folder this account is kept out of, on every system, until
- * {@link #close} (3.24.15, ledger 163). For a test of what the product does
+ * {@link #close} (3.24.16, ledger 163). For a test of what the product does
  * when it may not read or write something of the person's.
  *
  * <p>macOS and Linux take the permission away. Windows has none to take

@@ -6,7 +6,7 @@
 # only hands everything to nmox.cmd beside it, POSIX paths as Windows ones
 # and git's /dev/null as nul, which -d accepts.
 #
-# The line for cmd.exe is made here and travels in a variable (3.24.15). sh
+# The line for cmd.exe is made here and travels in a variable (3.24.16). sh
 # quotes only what has a space and never the line as a whole, so in the folder
 # the installer proposes, "NMOX Studio", a commit in any folder with a space
 # was refused ("...\Programs\NMOX is not recognized"), and what followed an &

@@ -11,8 +11,20 @@ the guide you see a shop running in the rack, a real failure explained by
 KVASIR, a component in Block Studio and an open learning space, in fifteen
 languages. Making them ran the product, and that found the defects below.
 
+### Security
+
+- **On Windows, a file's name can no longer run a command** when git opens it
+  with `nmox -w`. What stood after an `&` in the name was run, a program of
+  the repository included. It was measured on the script itself, called as
+  `git difftool` calls it.
+
 ### Fixed
 
+- **On Windows, `git commit` waits for the message you type in NMOX Studio.**
+  With `nmox -w` as git's editor the commit was given up after a second, and
+  in a folder with a space in its name it did not start.
+- **On Windows, quitting with a commit message open in the Terminal keeps the
+  commit**, as on macOS and Linux. The Terminal needs Cygwin there.
 - **Opening a project could freeze the window for good**, if the status line
   arrived while the first rack was being built. No start is known to have
   met it; a test arranged the moment.
@@ -42,6 +54,8 @@ languages. Making them ran the product, and that found the defects below.
 
 ### For contributors
 
+- No test is left out on Windows any more because nobody had written its
+  Windows half. There were 34, and they found the three points above.
 - SpotBugs' findings about threads are on in every module. What is excluded
   is named by field or method, with a reason, and a gate holds that.
 - 22 classes count for the coverage floors again, four of API Studio's among

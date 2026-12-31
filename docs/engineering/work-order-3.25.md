@@ -127,7 +127,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | P2 | The release's two waits, and a red that reads as green | M | | done, 3.24.14 |
 | P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | todo |
 | I1 | Counting that subtracts our own machines, and the report door | S | | done, 3.24.14 |
-| N2 | What a runner can show now | L | | todo |
+| N2 | What a runner can show now | L | | done, 3.24.16; 26 with U2 |
 | H3 | The pictures at the door | L | G1, N1 | done, 3.24.16 |
 | H4 | One feature list on the README | S | H1 | done, 3.24.14 |
 | U1 | The platform after RELEASE310 (C4a) | L | G6 | todo |
@@ -564,7 +564,7 @@ Each of these waits for a reason that is gone: a runner can do it.
 | 148 | KVASIR against a real local model server | done, 3.24.16: Ollama and llama.cpp's server, two rows of the live lane. LM Studio is a desktop program and has not been met |
 | 142 | A MySQL with a bad certificate is refused in the server's words | done, 3.24.16: a test in the MySQL and MariaDB rows, with the certificate each makes itself. MySQL is refused, MariaDB proves itself and is taken |
 | 141 | The `.dockerignore` exceptions beside a real docker | done: `OpsHubLiveTest` has read such files beside a real docker every night since 3.24.4 |
-| 163 | 34 tests of Windows behaviour that do not run on Windows | a measuring branch; port what can be ported |
+| 163 | 34 tests of Windows behaviour that do not run on Windows | done, 3.24.16: all of them do, and they found four defects in `nmox -w`. A junction is still in no test |
 
 Slice it by lane. Each row ends as a line in a lane that runs nightly, or
 as a ledger line that says what was seen.

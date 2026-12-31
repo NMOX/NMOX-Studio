@@ -44,7 +44,7 @@ rem delayed expansion OFF (so ! stays a character), appended with it ON (so
 rem & | < > ^ % in the value are never parsed again), and carried out of the
 rem inner SETLOCAL by FOR /F into a context where it is off again.
 rem
-rem Windows' own programs are named by their whole path (3.24.15). git runs an
+rem Windows' own programs are named by their whole path (3.24.16). git runs an
 rem editor with its own programs first on PATH, and there find is another
 rem program: it found no process, and a commit was given up a second after its
 rem message had opened. cmd also looks in the current folder before PATH, and

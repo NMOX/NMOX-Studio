@@ -460,37 +460,28 @@ From package B3:
 ## Added by 3.24.1 (2026-12-28)
 
 ### 163. What nobody looks at on Windows
-Status: open [proof] Thirty-four tests of things the product does on Windows run only on macOS and Linux.
+Status: open [proof] A link to a folder made without an administrator's rights (a junction) is in no test.
 
-Package B2 went through every test that is left out there. Each one says why
-now, and `LeftOutOnWindowsLedgerTest` counts those whose reason is only that
-nobody has written the Windows half. The number may only fall:
+Package B2 went through every test that is left out there and counted the
+ones whose reason was only that nobody had written the Windows half: 34.
+Since 3.24.16 (N2) there is none. 33 run on Windows as they are, and the
+one that asks a program to end from outside, which Windows cannot do, has
+a neighbor that runs there: the IDE that exits takes along what it
+started. `LeftOutOnWindowsLedgerTest` holds the number at zero.
 
-- the end of a Terminal, and a commit that waits in it for an editor (4);
-- which TypeScript server a project gets (8);
-- the debugger with a runtime from `node_modules/.bin` (1);
-- a file that cannot be read, copied aside or written: the project files,
-  the rack, the Task Board, Block Studio, API Studio's record of who may have
-  a secret, and the note for a session that ended badly (10);
-- a folder that cannot be looked into, above a project and under the file
-  watcher (2);
-- a program that keeps running behind a tool that ran out of time (1);
-- what the IDE started, when the IDE itself exits (1);
-- the REPL's trust question (1);
-- what `--` stops in the ssh of Windows (1);
-- git's own `sh` reaching `nmox.cmd` (1);
-- the scripts that bundle the TypeScript compiler, in Git Bash (2);
-- the address the platform walk gives for Docker (2).
+They found four defects, all in a commit that waits in `nmox` for its
+message, and all mended in 3.24.16:
 
-A link to a folder made without an administrator's rights (a junction) is in
-no test at all.
+- `nmox.cmd` asked Git's `find` instead of Windows' whether the IDE is
+  still there, and gave the commit up after a second;
+- in the folder the installer proposes, a commit in a folder with a space
+  in its name was refused;
+- what followed an `&` in a file's name was run as a command by a difftool;
+- a commit waiting in the IDE's own Terminal, which on Windows needs
+  Cygwin, was ended when the IDE quit, and `.git/index.lock` was left.
 
-One of them hides a question. When the IDE quits, a `git commit` that waits
-in `nmox` for its message is given three seconds to finish. The IDE knows
-such a commit by the command line of what git started, and Windows gives
-Java only the program's path, so there it gets none. Whether the commit is
-then lost is not measured. The edit-request watcher does know that somebody
-waits, and could say so.
+What is left is the junction. Our tests make symbolic links, which the
+build's Windows machine may do and a person's often may not.
 
 ### 164. What the project files still do not do
 Status: open [words] Two messages about a rack file could say more.

@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@code git commit} with {@code core.editor "nmox -w"}, by a real git and
- * the real command, on every system (3.24.15, ledger 163).
+ * the real command, on every system (3.24.16, ledger 163).
  *
  * <p>Origin: on Windows such a commit was given up a second after its
  * message had opened. {@code nmox.cmd} asked {@code tasklist | find} whether

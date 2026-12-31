@@ -45,6 +45,11 @@ thread findings read (S1).
    so does the message.
 9. **A token that changes shape changes for its readers.** `#total` became one
    name in the lexer, and occurrences and completion went blind to it.
+10. **A command is tested the way its caller starts it.** `nmox.cmd` had been
+   green from a console since 3.2.0. Git starts it with another `PATH`,
+   through another shell, from a folder with a space.
+11. **"Not ported" is not "fine".** 34 tests nobody had ported hid four
+   defects, one of them a way to run a stranger's command.
 
 ## 2026-12-31: v3.24.15
 

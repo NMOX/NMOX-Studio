@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Whether a terminal waits in {@code nmox -w} for a file the IDE holds
- * (3.24.15, ledger 163).
+ * (3.24.16, ledger 163).
  *
  * <p>The window that opens such a file says it here, and the end of the
  * Terminal asks: where a process does not show the command it was started

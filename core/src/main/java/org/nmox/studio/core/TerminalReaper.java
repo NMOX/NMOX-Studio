@@ -41,7 +41,7 @@ import org.openide.util.BaseUtilities;
  * Cygwin shell, who started it: the helper there has no git among its
  * descendants. So no commit got its grace, and quitting with a message open
  * ended it: {@code git commit} exited 130, nothing was committed and
- * {@code .git/index.lock} was left (measured twice on a runner, 3.24.15).
+ * {@code .git/index.lock} was left (measured twice on a runner, 3.24.16).
  * There the edit-request watcher says that somebody waits
  * ({@link WaitingInNmox}), and the git is one with a command file beneath it,
  * which {@code nmox.cmd} is; beneath git itself the chain holds.
