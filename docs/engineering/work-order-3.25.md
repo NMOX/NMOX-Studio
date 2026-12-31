@@ -750,6 +750,11 @@ still has no `registerCapability`. TM4E is still 0.14.1 there, so ledger
 Bring the upstream state of 45, 123, 130 and 138 up to date in the same
 pass.
 
+**Begun 2026-12-31**, on GitHub's machines, with no version moved:
+[release320-dossier.md](release320-dossier.md). It builds, passes the tests and
+the journeys on three systems, and the names we reach into are there. The
+largest thing left is git over SSH, whose client is another one.
+
 ### U2, U3, U4, U5
 
 - **U2** is C4c: js-debug from 1.140.1, with Node 20 and 21 on a runner,

@@ -2518,7 +2518,8 @@ their bug-report form with the two line numbers and the stack head.
 **Fixed upstream** by [apache/netbeans#9643](https://github.com/apache/netbeans/pull/9643),
 merged 2026-09-26 and part of NetBeans 32: `DAPStackTraceAnnotationHolder.contains`
 (line 100 there) no longer casts. It waits on our own move to that
-platform, package U1 of the [work order](work-order-3.25.md).
+platform, package U1 of the [work order](work-order-3.25.md); what is known
+about that move is in [release320-dossier.md](release320-dossier.md).
 
 ## Added by v2.19.4, the deps split
 

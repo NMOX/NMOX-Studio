@@ -174,7 +174,13 @@
                          in that JDK's native library) and does not exist on
                          Windows, whose only store is the registry; nbjunit's
                          factory is plain Java and the same on all three. Held by
-                         TestPreferencesGateTest. -->
+                         TestPreferencesGateTest.
+
+                         The line before it gives every test JVM the shared pool
+                         of the smallest machine we build on: GitHub's Mac has
+                         three cores, so two threads. A test that needed a third
+                         was green everywhere else and stopped the pull request
+                         of 3.24.16. Held by TestPoolGateTest. -->
                     <argLine>@{argLine}
                         --add-opens=java.base/java.net=ALL-UNNAMED
                         --add-opens=java.base/java.lang=ALL-UNNAMED
@@ -184,6 +190,7 @@
                         --add-opens=java.base/java.util=ALL-UNNAMED
                         --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED
                         --add-opens=java.desktop/java.awt=ALL-UNNAMED
+                        -Djava.util.concurrent.ForkJoinPool.common.parallelism=2
                         -Djava.util.prefs.PreferencesFactory=org.netbeans.junit.internal.MemoryPreferencesFactory</argLine>
                     <!-- Run the unit suite headless so it matches CI and never
                          pops a real Swing dialog (e.g. a workspace-trust prompt)
