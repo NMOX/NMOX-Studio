@@ -44,7 +44,14 @@ order), and a failed checkout keeps its hands off.
    system refused to replace a file that something had open. The report's
    second dialog was called "Error", and that was the whole answer. It took a
    runner to print it.
-6. **Two gits, two opinions.** The product's git goes by the system's
+6. **A dialog is not the only thing left open.** A piece held by the mouse
+   and a menu that stays up are questions too. Every Block Studio document
+   numbers its pieces from one, so the id of a held piece fitted a piece of
+   the next project.
+7. **Stopping a timer forgets what the timer meant.** Two windows knew of
+   unsaved edits only by a running timer, and stopped it to protect them. The
+   next change of the file found nothing to protect.
+8. **Two gits, two opinions.** The product's git goes by the system's
    settings and the fixture's by none, so on Windows a file that the one
    restored was a change to the other.
 

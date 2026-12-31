@@ -122,6 +122,8 @@ class BoardAnswersTest {
 
     @Test
     @DisplayName("a card the disk refused is still there after the tab was hidden and shown, or its loss is said")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
     void aRefusedCardAndTheNextLook() throws Exception {
         assertThat(shop.setWritable(false)).isTrue();
         try {
@@ -142,6 +144,8 @@ class BoardAnswersTest {
 
     @Test
     @DisplayName("a card the disk refused is written when the tab is shown again and the disk takes it")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
     void aRefusedCardIsTriedAgain() throws Exception {
         assertThat(shop.setWritable(false)).isTrue();
         try {

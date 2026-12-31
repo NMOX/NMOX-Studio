@@ -32,6 +32,18 @@ out could cost you an edit.
   writes an older board over one that was just pulled.
 - **Block Studio saves nothing while it is reading a project.** A Save in
   that moment put one project's component into the other's `src/components`.
+- **A piece you are dragging in Block Studio stays out of another project.**
+  If another project was opened before you let go, that project's own piece
+  with the same number was taken out and the file was saved without it.
+- **An edit in Block Studio that could not be saved is said.** If you opened
+  another project in that moment, the edit was gone and nothing told you.
+- **KVASIR sends the failure it showed you.** If another command failed while
+  the question was open, that one was sent to the AI in its place.
+- **API Studio and the Infra Designer keep the edits they said were unsaved.**
+  When the file changed on disk a second time, they were dropped. A card that
+  the disk refused stays on the Task Board, and is saved when it can be.
+- **The Docker Panel removes what was selected when it asked.** A refresh
+  under the question emptied the selection, and Yes did nothing.
 - **The rack window replaces the rack it asked about.** That holds for Load
   Patch, the presets, the gallery, an import and a shared rack. Save Patch
   marks as saved only what it wrote; a device added during the save was then

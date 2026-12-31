@@ -446,6 +446,8 @@ class BlockAnswersTest {
 
     @Test
     @DisplayName("an edit waiting to be saved, the disk refuses it, another project opened: the lost edit is said")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
     void anEditTheDiskRefusesAtTheSwitch() throws Exception {
         person.typed = "shop-basket";
         edt(this::editRoot);
