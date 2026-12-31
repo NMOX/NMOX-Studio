@@ -590,7 +590,10 @@ class PullDiagnosticsTest {
         assertThat(src).as("TypeScript 7's server is started in one place, and that place asks")
                 .containsOnlyOnce("TsNative.command(")
                 .contains("return launch(lookup, TsNative.command(exe), asking.offline() ? TsNative.fetchNothing() : null, asking);");
-        assertThat(src.split("launch\\(lookup, [^;]*, asking\\);", -1)).as("and no other server is asked: each was measured to"
+        // the same server once more, where the folder lost its trust while it was being started (3.24.11)
+        String again = "return launch(lookup, command, initOptions, asking);";
+        assertThat(src).containsOnlyOnce(again);
+        assertThat(src.replace(again, "").split("launch\\(lookup, [^;]*, asking\\);", -1)).as("and no other server is asked: each was measured to"
                 + " publish by itself, or not measured").hasSize(2);
     }
 
