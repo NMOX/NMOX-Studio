@@ -126,7 +126,7 @@ class JsDebugServerTest {
         assertThat(elapsedMs).isLessThan(9_000);
     }
 
-    // ---- the Node floor (js-debug v1.140.1: the bundle does not load under Node 18) ----
+    // ---- the Node floor (js-debug v1.151.0: the bundle does not load under Node 18) ----
 
     @Test
     @DisplayName("the major is read from what node --version prints, and only from a version")

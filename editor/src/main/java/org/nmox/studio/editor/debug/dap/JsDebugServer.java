@@ -39,15 +39,13 @@ public final class JsDebugServer {
     private static final String READY_MARKER = "Debug server listening at";
 
     /**
-     * The oldest Node major the vendored adapter LOADS under. Measured for
-     * js-debug v1.140.1: under Node 18.20.8 the bundle dies while loading
-     * ({@code SyntaxError: Invalid flags supplied to RegExp constructor
-     * 'v'} — the RegExp {@code v} flag arrived with Node 20), where
-     * v1.117.0 started. Its bundled HTTP client (got 16) declares Node 22;
-     * 22.9.0 is what the real-adapter tests ran on, and 20 and 21 were not
-     * measured — so the refusal covers what is certain and the user guide
-     * names 22. Re-measure on every adapter bump (the NOTICE beside the
-     * adapter says how).
+     * The oldest Node major the vendored adapter runs under. Measured for
+     * js-debug v1.151.0 on 2026-12-31: under Node 18.20.8 the bundle dies
+     * while loading ({@code SyntaxError: Invalid flags supplied to RegExp
+     * constructor 'v'}: that flag arrived with Node 20), and the
+     * real-adapter tests, Node and Chrome, pass under 20.20.2, 21.7.3,
+     * 22.24.0 and 24.24.0 on Linux and Windows. Measure again with every
+     * adapter (the NOTICE beside it says how).
      */
     public static final int MIN_NODE_MAJOR = 20;
     private static final java.time.Duration NODE_VERSION_TIMEOUT = java.time.Duration.ofSeconds(5);

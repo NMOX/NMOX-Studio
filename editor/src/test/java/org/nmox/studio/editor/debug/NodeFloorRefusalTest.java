@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The bundled js-debug adapter runs under the user's own Node, and since
- * v1.140.1 it does not load under Node 18. {@code JsDebugServerTest} holds
+ * v1.151.0 it does not load under Node 18. {@code JsDebugServerTest} holds
  * the refusal itself; this holds the two things around it: both doors that
  * start the adapter say the refusal instead of the generic "is the debug
  * adapter installed?", and the sentence carries both facts in every
