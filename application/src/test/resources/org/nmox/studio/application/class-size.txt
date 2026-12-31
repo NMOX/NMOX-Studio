@@ -53,7 +53,6 @@ rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectTemplates.java 2030
 
 rack/src/main/java/org/nmox/studio/rack/service/RackService.java 1750 +28 a pulled rack file that cannot be read leaves the rack on screen and says so; Resume is for the project whose session it was
 
-rack/src/main/java/org/nmox/studio/rack/service/WorkspaceTrust.java 1508 +6 the words in front of its question may say what else would start: a commit names the hooks
 
 rack/src/main/java/org/nmox/studio/rack/ui/RackPanel.java 1163
 

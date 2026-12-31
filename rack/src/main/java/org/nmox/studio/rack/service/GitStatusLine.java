@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.service;
 
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.core.util.PlainText;
 import java.awt.Component;
 import java.awt.KeyboardFocusManager;
@@ -208,7 +209,7 @@ public class GitStatusLine implements StatusLineElementProvider {
         if (said != null) {
             return Bundle.GitStatusLine_gitSaid(said);
         }
-        WorkspaceTrust.Start decided = chip.decided();
+        TrustRule.Start decided = chip.decided();
         if (decided == null) {
             return null;
         }

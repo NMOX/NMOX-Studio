@@ -7,7 +7,7 @@
  *
  * <p>This package is also where the rack PUBLISHES itself to the
  * platform: adapters registered with {@code @ServiceProvider} implement
- * the {@code core.spi} facades (ProjectAim, LiveServings, TrustGate) so
+ * the {@code core.spi} facades (ProjectAim, LiveServings, TrustQuestion) so
  * other modules can follow the aim without depending on the rack —
  * read {@code core.spi}'s package doc first if that sentence is new.
  *

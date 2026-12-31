@@ -180,13 +180,13 @@ public class GitDevice extends CommandDevice {
         if (refused != null) {
             return refused;
         }
-        org.nmox.studio.rack.service.WorkspaceTrust.Start decided = lastDecision();
+        org.nmox.studio.core.trust.TrustRule.Start decided = lastDecision();
         if (decided != null && decided.starts()
-                && decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NONE) {
+                && decided.git() == org.nmox.studio.core.trust.TrustRule.Git.NONE) {
             return decided.folder() != null ? noRepositoryOfItsOwn(decided.folder()) : NO_REPO;
         }
         if (decided != null && decided.starts()
-                && decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NOT_INSTALLED) {
+                && decided.git() == org.nmox.studio.core.trust.TrustRule.Git.NOT_INSTALLED) {
             return NO_GIT;
         }
         return null;
@@ -242,11 +242,11 @@ public class GitDevice extends CommandDevice {
      * the disk: off the event thread.
      */
     static String waitsOrAbsent(int code, File dir) {
-        org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
+        org.nmox.studio.core.trust.TrustRule.Start decided =
                 org.nmox.studio.rack.service.WorkspaceTrust.startHere(dir, false);
         // git found a repository and will not use it: its own words are on the read-out below after a press
-        String none = decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.NOT_INSTALLED
-                ? "GIT NOT INSTALLED" : decided.git() == org.nmox.studio.rack.service.WorkspaceTrust.Git.COULD_NOT_SAY
+        String none = decided.git() == org.nmox.studio.core.trust.TrustRule.Git.NOT_INSTALLED
+                ? "GIT NOT INSTALLED" : decided.git() == org.nmox.studio.core.trust.TrustRule.Git.COULD_NOT_SAY
                 && !decided.said().isEmpty() ? "GIT REFUSED" : "NO REPO";
         if (code != CommandProbe.NOT_TRUSTED) {
             return none; // git was started and gave no branch

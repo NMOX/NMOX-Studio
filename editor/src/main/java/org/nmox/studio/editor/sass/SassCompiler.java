@@ -196,7 +196,7 @@ public final class SassCompiler {
     static String askAboutAbove(File startDir) {
         return startDir != null && findLocalBinary(startDir) != null
                 && org.nmox.studio.rack.service.WorkspaceTrust.start(startDir, true).answer()
-                        == org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.ABOVE
+                        == org.nmox.studio.core.trust.TrustRule.StartAnswer.ABOVE
                 ? org.nmox.studio.rack.service.WorkspaceTrust.askToStart(startDir) : null;
     }
 

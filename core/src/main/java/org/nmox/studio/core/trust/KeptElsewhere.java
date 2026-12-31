@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import java.io.File;
 import org.nmox.studio.core.util.GitFacts;
@@ -87,7 +87,7 @@ final class KeptElsewhere {
 
     /** The two folders together, unless one of them is never offered. */
     private static Question askable(File tree, File main) {
-        return WorkspaceTrust.neverOffered(main) || WorkspaceTrust.neverOffered(tree)
+        return TrustRule.neverOffered(main) || TrustRule.neverOffered(tree)
                 ? new Question(null, null, main) : new Question(tree, main, main);
     }
 
@@ -96,7 +96,7 @@ final class KeptElsewhere {
         File found = null;
         File outer = above(top);
         for (int i = 0; i < DEEPEST && outer != null; i++, outer = above(outer)) {
-            if (place.inside(outer) && !WorkspaceTrust.neverOffered(outer)) {
+            if (place.inside(outer) && !TrustRule.neverOffered(outer)) {
                 found = outer;
             }
         }

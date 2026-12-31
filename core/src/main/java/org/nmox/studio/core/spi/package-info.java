@@ -15,8 +15,8 @@
  *
  * <p>The seams: {@code ProjectAim} (the aimed project + change
  * listeners), {@code LiveServings} (dev servers currently running),
- * {@code TrustGate} (workspace-trust checks for modules that spawn
- * project-controlled code), and {@code KvasirAsk} (text-only questions
+ * {@code TrustQuestion} (the Workspace Trust dialog, for a module that
+ * runs a project's code; the rule itself is {@code core.trust}), and {@code KvasirAsk} (text-only questions
  * to the AI device). One resident is not a seam but a shared registry:
  * {@code LiveRuns} (the IDE's own running commands, so the toolbar ■ can
  * stop a run spawned by any module — a pure class with no module to

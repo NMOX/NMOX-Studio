@@ -128,7 +128,7 @@ class ContainmentLedgerTest {
                 + "repository is and turns git's own answer into real paths; the prefix "
                 + "test in it reads git's sentence 'fatal: not a git repository', and the "
                 + "one name it joins under the folder is git's relative --git-common-dir. "
-                + "Whether those folders are trusted is decided by WorkspaceTrust.decide, "
+                + "Whether those folders are trusted is decided by TrustRule.decide, "
                 + "by real path, for each of the three. An answer that names a place outside "
                 + "the folder is the finding (a .git file can point anywhere), so "
                 + "Containment's null would hide exactly what the caller has to refuse."),

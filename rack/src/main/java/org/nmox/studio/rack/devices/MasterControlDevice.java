@@ -95,9 +95,9 @@ public class MasterControlDevice extends RackDevice {
                 && !org.nmox.studio.rack.service.TrustAnswers.ask(aimed, this::askTrust)) {
             return false;
         }
-        org.nmox.studio.rack.service.WorkspaceTrust.Start decided =
+        org.nmox.studio.core.trust.TrustRule.Start decided =
                 org.nmox.studio.rack.service.WorkspaceTrust.start(aimed, true);
-        return decided.answer() != org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.ABOVE
+        return decided.answer() != org.nmox.studio.core.trust.TrustRule.StartAnswer.ABOVE
                 || org.nmox.studio.rack.service.TrustAnswers.askAbove(decided.above(),
                         () -> org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(aimed));
     }

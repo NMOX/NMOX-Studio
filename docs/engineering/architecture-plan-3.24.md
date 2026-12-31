@@ -1018,7 +1018,7 @@ Docker view the docs forge uses must move with it and still hold
 (`DocsForgeDockerViewGateTest`): the owner's containers never appear in a
 picture.
 
-**Design, part two (write, do not build yet).** A design note in this
+**Design, part two (built in 3.24.15).** A design note in this
 file for moving the trust rule and store into `core`, leaving the dialogs
 in `rack`. The known trap: the store is
 `Preferences.userNodeForPackage(WorkspaceTrust.class)`, so the node's path
@@ -1026,40 +1026,52 @@ is the class's package. Moving the class moves the node and forgets every
 grant with no error. The node path must first become a literal pinned by
 a test. Build this only when B5 and B6 are done.
 
-**What moving it takes (written 2026-12-29, not built).** Read from the
-source: `WorkspaceTrust` (1,508 lines) holds four things in one class: the
-store, the rule, the wording and the dialogs.
+**What moving it takes (written 2026-12-29, corrected as it was
+built).** Read from the source: `WorkspaceTrust` (1,508 lines) held four
+things in one class: the store, the rule, the wording and the dialogs.
 
 1. **Pin the node first, in a commit of its own.** Four classes of
    `rack.service` call `Preferences.userNodeForPackage`: `WorkspaceTrust`
-   and `FoldersAbove` for the grants (children `trusted` and the folders
-   above), `KvasirConsent` and `AskKvasirModel` for the assistant. All four
-   land on `/org/nmox/studio/rack/service`. Replace each call with
+   and `FoldersAbove` for the grants (children `trusted` and `above`),
+   `KvasirConsent` and `AskKvasirModel` for the assistant. All four
+   land on `/org/nmox/studio/rack/service`. The two that move take
    `Preferences.userRoot().node("org/nmox/studio/rack/service")` through one
-   constant, and pin the literal in a test that writes with the old call and
-   reads with the new one. The path keeps the word `rack` for good: it is a
-   name on people's machines, like a keychain name.
+   constant (`TrustStore.NODE`). The assistant's two stay where they are, and
+   so does their node. `TrustNodeTest` writes the old store by hand and has a
+   freshly loaded rule read it. The path keeps the word `rack` for good: it
+   is a name on people's machines, like a keychain name.
 2. **Split before moving.** The rule and the store (`isTrusted`, `trust`,
    `withdraw`, `start`, `startHere`, `mayStart`, `trustedRoot`,
-   `neverOffered`, the caches) become `core.trust.TrustRule`. They need
-   `OwnFolders`, `FoldersAbove` and `GitWhere` (1,001 lines), which name
-   nothing of the rack but `GitProgram` and `WorkspaceTrust` itself
-   (`neverOffered`, `keyFor`, `flush`, `Above`, `DEFAULT_WORKSPACE`), so
-   these go along. The words, the
+   `neverOffered`, the caches) become `core.trust.TrustRule`, over a
+   `TrustStore` that nobody outside the package sees. They need
+   `OwnFolders`, `FoldersAbove`, `GitWhere`, `GitProgram` and
+   `KeptElsewhere`, so these go along, seen by nobody either. The words, the
    three dialogs, `folderFor`'s question and the notices stay in `rack` as
-   `WorkspaceTrust`, which keeps its public methods and hands them on:
-   46 classes in four modules call it. Ten of them also name its nested
-   types (`Start`, `Above`, `StartAnswer`, `Git`), which the rule returns:
-   `ServerTrust`, `PrettierFormatter`, `SassCompiler` and seven in `rack`.
-   Those ten change with the types; the others do not.
-3. **One seam back.** The rule asks for the open folder (`ProjectAim`,
-   already in `core.spi`) and tells grant listeners. The question itself
-   goes through a `TrustQuestion` interface in `core.spi` that `rack`
-   implements. With no `rack` there is nobody to ask, and the answer is no:
-   a null today means "nobody asked" to some callers of `TrustGate.find()`,
-   and each of them must be read when this is built.
-4. **Then `TrustGate` goes.** `core` and `web3` call the rule itself, so
-   there is no lookup left that can be null.
+   `WorkspaceTrust`, which keeps its public methods and hands them on: 45
+   classes call it. The ones that name its nested types (`Start`, `Above`,
+   `StartAnswer`, `Git`), which the rule returns, change with the types; the
+   others do not. `CommitHooks` (3.24.14) stays in `rack`: it asks, with
+   `WorkspaceTrust`'s question and in its words. No text moved, so no bundle
+   did.
+3. **One seam back.** The rule tells grant listeners, and whoever keeps a
+   record of what it has said (`SpokenRefusal`) when that is worth nothing
+   any more (`whenForgotten`). It does not ask for the open folder, as this
+   note once said: only the question's words name it. The question itself
+   goes through `TrustQuestion` in `core.spi`, which `rack` implements.
+   With no `rack` there is nobody to ask, and the answer is no. Three
+   callers of `TrustGate.find()` read a null: git's ceiling and the batch
+   files took the stricter half already; Contract Studio's `forge` buttons
+   took it for a yes and do not now.
+4. **Then `TrustGate` goes.** `web3` calls the rule itself. `core.process`
+   cannot: the rule starts git through `core.process`, and two packages that
+   name each other are a circle `package-cycles.txt` does not take. It asks
+   through `core.process.FolderTrust`, which `core.trust` answers from the
+   same module; where nothing answers (a test's own lookup), no folder is
+   trusted.
+5. **Who may write.** `rack`'s exports were locked to four friends. `core`
+   has none, so `TrustRule.trust` can be reached from every module.
+   `SpawnSiteTrustLedgerTest` names each class that stores a yes or takes
+   one back, and a new one fails there.
 
 **Traps.** The ledgers name classes by package (`SpawnSiteTrustLedgerTest`,
 `Starts`, `SpawnSiteTrustLedgerTest.NOT_ENDED_WITH_TRUST`). The translated

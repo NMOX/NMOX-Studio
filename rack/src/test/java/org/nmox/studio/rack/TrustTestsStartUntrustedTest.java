@@ -167,7 +167,7 @@ class TrustTestsStartUntrustedTest {
         }
         assertThat(offenders).as("a grant stored over the blanket one proves nothing: the test passes without it").isEmpty();
         assertThat(granting).as("the population is read from the sources, and it holds the classes about trust")
-                .contains("DevicePressesAskTrustTest.java", "GitDeviceTrustTest.java", "StartDecisionTest.java",
+                .contains("DevicePressesAskTrustTest.java", "GitDeviceTrustTest.java", "StartQuestionTest.java",
                         "CablesAtRestTest.java", "MasterRunAsksOnceTest.java", "ExecAsksTrustTest.java");
     }
 

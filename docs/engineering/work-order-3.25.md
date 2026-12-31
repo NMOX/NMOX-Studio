@@ -602,7 +602,15 @@ as well, and H1's sentence now names those.
 The design is in the last plan under D5, "Design, part two". Both of its
 dependencies are done. Build it as designed, with no change in what is
 asked or when. The proof is the spawn ledger and the journeys, unchanged
-and green, and `ModuleTableGateTest` with fewer edges.
+and green, and `ModuleTableGateTest` with no new edge.
+
+**Found when it was built.** The last proof said "with fewer edges", and no
+edge was there to remove. `core` and `web3` never named `rack`; they reached
+the rule through a lookup. `editor`, `tools`, `project` and `ui` name `rack`
+for the question, the aim and the runners as well. What went is the lookup
+that could answer null, and with it the one place that read a null as a yes
+(Contract Studio's `forge`). What the design had wrong is written beside it
+in the last plan.
 
 ### T3. DB Studio says what a connection does about TLS
 

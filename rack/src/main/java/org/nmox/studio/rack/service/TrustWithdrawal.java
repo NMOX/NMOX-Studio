@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.nmox.studio.core.process.StartedIn;
+import org.nmox.studio.core.trust.TrustRule;
 import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
@@ -90,11 +91,11 @@ public final class TrustWithdrawal {
 
     /** Whether it lies in one of {@code places}, as it is written or where its links lead. The disk is asked last. */
     private static boolean within(File folder, Collection<Path> places) {
-        Path written = OwnFolders.written(folder);
+        Path written = TrustRule.written(folder);
         if (places.stream().anyMatch(written::startsWith)) {
             return true;
         }
-        File place = WorkspaceTrust.place(folder);
+        File place = TrustRule.place(folder);
         return place != null && places.stream().anyMatch(place.toPath()::startsWith);
     }
 
@@ -128,18 +129,18 @@ public final class TrustWithdrawal {
     /** The store's half. No disk is asked where a folder is: one that does not answer must not keep the others trusted. */
     private static boolean takeBack(Collection<File> folders) {
         // the fence first, the grant second: a start in between still goes ahead, and is on the list that is read next
-        folders.forEach(folder -> TAKEN_BACK.add(OwnFolders.written(folder)));
+        folders.forEach(folder -> TAKEN_BACK.add(TrustRule.written(folder)));
         TrustAnswers.withdrew(folders);
-        return WorkspaceTrust.withdraw(folders);
+        return TrustRule.withdraw(folders);
     }
 
     private static String endWhatRan(Collection<File> folders, boolean stored) {
         java.util.Set<Process> programs = new java.util.LinkedHashSet<>();
         java.util.Set<ProcessHandle> left = new java.util.LinkedHashSet<>();
-        quietly("what was allowed above the folders", WorkspaceTrust::forgetAboveNoFolder);
+        quietly("what was allowed above the folders", TrustRule::forgetAboveNoFolder);
         quietly("where the folders are", () -> {
             for (File folder : folders) {
-                File place = WorkspaceTrust.place(folder);
+                File place = TrustRule.place(folder);
                 if (place != null) {
                     TAKEN_BACK.add(place.toPath());
                 }
@@ -147,8 +148,8 @@ public final class TrustWithdrawal {
         });
         List<Path> places = new ArrayList<>();
         for (File folder : folders) {
-            places.add(OwnFolders.written(folder));
-            File place = WorkspaceTrust.place(folder);
+            places.add(TrustRule.written(folder));
+            File place = TrustRule.place(folder);
             if (place != null) {
                 places.add(place.toPath());
             }
@@ -231,7 +232,7 @@ public final class TrustWithdrawal {
      * is there. Reads the disk, and may wait for a slow one.
      */
     public static boolean isGone(File folder) {
-        Path at = OwnFolders.written(folder);
+        Path at = TrustRule.written(folder);
         if (!Files.notExists(at)) {
             return false; // there, or the disk would not say
         }

@@ -12,7 +12,7 @@ apiclient 15
 
 application 19
 
-core 17
+core 17 +4 the trust rule's tests came here with it, and rack's number fell by as many
 
 dbstudio 35
 
@@ -22,7 +22,7 @@ infra 2 +1 between two looks at a real server, in a test that only the live lane
 
 project 6
 
-rack 102
+rack 97
 
 tools 20 +1 a program the tests start and stop, told to do nothing for a minute
 

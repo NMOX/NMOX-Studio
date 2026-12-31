@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.editor.format.PrettierFormatter.OnDemandOutcome;
 import org.nmox.studio.rack.service.WorkspaceTrust;
 
@@ -55,7 +56,7 @@ class PrettierTrustTest {
             return answer && WorkspaceTrust.trust(folder);
         };
         PrettierFormatter.aboveAsk = dir -> {
-            List<WorkspaceTrust.Above> above = WorkspaceTrust.start(dir, true).above();
+            List<TrustRule.Above> above = WorkspaceTrust.start(dir, true).above();
             above.forEach(one -> askedAbove.add(one.folder()));
             if (answer) {
                 WorkspaceTrust.allowAbove(dir, above);
@@ -481,7 +482,7 @@ class PrettierTrustTest {
         for (String name : names) {
             Path file = Files.createFile(outer.resolve(name));
             assertThat(WorkspaceTrust.start(project.toFile(), true).above()).as(name)
-                    .containsExactly(new WorkspaceTrust.Above(outer.toFile(), List.of(name)));
+                    .containsExactly(new TrustRule.Above(outer.toFile(), List.of(name)));
             Files.delete(file);
         }
     }

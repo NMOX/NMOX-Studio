@@ -2,7 +2,7 @@ package org.nmox.studio.web3.ui;
 
 import java.io.File;
 import java.util.List;
-import org.nmox.studio.core.spi.TrustGate;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.web3.model.Network;
 
 /**
@@ -34,9 +34,8 @@ final class ChosenNetwork {
         return null;
     }
 
-    /** Off the event thread: it reads the disk. Asks nobody; without the rack nothing says that a folder is trusted. */
+    /** Off the event thread: it reads the disk. Asks nobody. */
     static boolean isTrusted(File dir) {
-        TrustGate gate = TrustGate.find();
-        return gate != null && gate.mayStart(dir);
+        return TrustRule.mayStart(dir);
     }
 }

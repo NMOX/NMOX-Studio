@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.editor.lsp.ServerTrust.Reach;
 import org.nmox.studio.editor.lsp.ServerTrust.Verdict;
 import org.openide.util.NbBundle;
@@ -25,7 +26,7 @@ class ServerTrustGrantTest {
     private final List<String> said = new ArrayList<>();
     private int restarts;
     private boolean restartWorks = true;
-    private final java.util.function.Function<File, List<org.nmox.studio.rack.service.WorkspaceTrust.Above>> realAbove =
+    private final java.util.function.Function<File, List<org.nmox.studio.core.trust.TrustRule.Above>> realAbove =
             ServerTrust.above;
     private java.util.function.Consumer<Runnable> realLane;
     private java.util.function.Consumer<String> realStatus;
@@ -142,7 +143,7 @@ class ServerTrustGrantTest {
         };
         ServerTrust.noticeFirst = any -> false; // this project's own notice was had
         File stranger = new File("/stranger");
-        ServerTrust.above = any -> List.of(new org.nmox.studio.rack.service.WorkspaceTrust.Above(stranger, List.of("node_modules")));
+        ServerTrust.above = any -> List.of(new TrustRule.Above(stranger, List.of("node_modules")));
         log.addHandler(hear);
         try {
             org.nmox.studio.rack.service.WorkspaceTrust.whileAsking(dir, () -> ServerTrust.refuses("rust-analyzer", dir));

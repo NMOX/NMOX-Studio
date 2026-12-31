@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRuleFixtures;
 import org.nmox.studio.rack.devices.SshDevice;
 
 /**
@@ -56,7 +57,7 @@ class DeviceHearsTheDecisionTest {
 
     @AfterEach
     void restore() {
-        GitWhere.resetAsk();
+        TrustRuleFixtures.gitAgain();
         WorkspaceTrust.clearForTest();
         System.setProperty("user.home", homeBefore);
     }
@@ -69,9 +70,9 @@ class DeviceHearsTheDecisionTest {
         Ssh device = new Ssh();
         assertThat(device.answer(repo)).as("with git answering, it starts").isNull();
 
-        for (GitWhere.Kind kind : List.of(GitWhere.Kind.SILENT, GitWhere.Kind.UNREADABLE)) {
-            GitWhere.ask = (real, ceiling) -> GitWhere.Answer.of(kind);
-            assertThat(device.answer(repo)).as(kind.name()).isEqualTo("GIT DID NOT SAY WHERE THIS FOLDER\u2019S "
+        for (String kind : List.of("SILENT", "UNREADABLE")) {
+            TrustRuleFixtures.gitSays(kind);
+            assertThat(device.answer(repo)).as(kind).isEqualTo("GIT DID NOT SAY WHERE THIS FOLDER\u2019S "
                     + "REPOSITORY IS \u2014 NOTHING IS STARTED, PRESS AGAIN");
         }
         assertThat(asked).isEmpty();
@@ -84,14 +85,14 @@ class DeviceHearsTheDecisionTest {
         WorkspaceTrust.trust(repo.toFile());
         Ssh device = new Ssh();
         CountDownLatch release = new CountDownLatch(1);
-        GitWhere.ask = (real, ceiling) -> {
+        TrustRuleFixtures.gitSays(() -> {
             try {
                 release.await(30, TimeUnit.SECONDS);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
             }
-            return GitWhere.Answer.of(GitWhere.Kind.NONE);
-        };
+            return "NONE";
+        });
         String[] said = new String[1];
         try {
             SwingUtilities.invokeAndWait(() -> said[0] = device.answer(repo));

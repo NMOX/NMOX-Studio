@@ -2,6 +2,7 @@ package org.nmox.studio.rack.service;
 
 import java.io.File;
 import java.util.Objects;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.core.util.GitFacts;
 import org.openide.util.NbBundle.Messages;
 
@@ -84,10 +85,10 @@ final class GitChip {
         if (inSight == null) {
             return null;
         }
-        WorkspaceTrust.Start decided = verdictOf.apply(dir);
+        TrustRule.Start decided = verdictOf.apply(dir);
         // the decision names real paths; the aim may be spelled through a link
-        return decided.starts() && decided.git() == WorkspaceTrust.Git.NONE && decided.folder() != null
-                && decided.folder().equals(GitWhere.real(inSight)) ? null : inSight;
+        return decided.starts() && decided.git() == TrustRule.Git.NONE && decided.folder() != null
+                && decided.folder().equals(TrustRule.real(inSight)) ? null : inSight;
     }
 
     /**
@@ -161,8 +162,8 @@ final class GitChip {
     }
 
     private static boolean gitRuns(File folder) {
-        WorkspaceTrust.Start decided = verdictOf.apply(folder);
-        return decided.starts() && decided.git() == WorkspaceTrust.Git.HERE;
+        TrustRule.Start decided = verdictOf.apply(folder);
+        return decided.starts() && decided.git() == TrustRule.Git.HERE;
     }
 
     /**
@@ -185,8 +186,8 @@ final class GitChip {
         if (!visible()) {
             return null;
         }
-        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
-        return decided.starts() && decided.git() == WorkspaceTrust.Git.COULD_NOT_SAY
+        TrustRule.Start decided = verdictOf.apply(aimedDir);
+        return decided.starts() && decided.git() == TrustRule.Git.COULD_NOT_SAY
                 && !decided.said().isEmpty() ? decided.said() : null;
     }
 
@@ -200,8 +201,8 @@ final class GitChip {
         if (!visible()) {
             return null;
         }
-        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
-        return decided.answer() == WorkspaceTrust.StartAnswer.ASK ? decided.folder() : null;
+        TrustRule.Start decided = verdictOf.apply(aimedDir);
+        return decided.answer() == TrustRule.StartAnswer.ASK ? decided.folder() : null;
     }
 
     /** The folder git waits for and nobody is asked about, or null. */
@@ -209,12 +210,12 @@ final class GitChip {
         if (!visible()) {
             return null;
         }
-        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
-        return decided.answer() == WorkspaceTrust.StartAnswer.NEVER ? decided.folder() : null;
+        TrustRule.Start decided = verdictOf.apply(aimedDir);
+        return decided.answer() == TrustRule.StartAnswer.NEVER ? decided.folder() : null;
     }
 
     /** The decision for the aimed folder, or null while the chip shows nothing. */
-    WorkspaceTrust.Start decided() {
+    TrustRule.Start decided() {
         return visible() ? verdictOf.apply(aimedDir) : null;
     }
 
@@ -223,8 +224,8 @@ final class GitChip {
         if (!visible()) {
             return null;
         }
-        WorkspaceTrust.Start decided = verdictOf.apply(aimedDir);
-        return decided.answer() == WorkspaceTrust.StartAnswer.OUTSIDE ? decided.folder() : null;
+        TrustRule.Start decided = verdictOf.apply(aimedDir);
+        return decided.answer() == TrustRule.StartAnswer.OUTSIDE ? decided.folder() : null;
     }
 
     /**
@@ -232,13 +233,13 @@ final class GitChip {
      * remembered: the chip polls, and git is not started every few seconds
      * to be asked where its repository is. Swapped by tests.
      */
-    static java.util.function.Function<File, WorkspaceTrust.Start> verdictOf = GitChip::verdict;
+    static java.util.function.Function<File, TrustRule.Start> verdictOf = GitChip::verdict;
 
     static void resetVerdictOf() {
         verdictOf = GitChip::verdict;
     }
 
-    private static WorkspaceTrust.Start verdict(File folder) {
+    private static TrustRule.Start verdict(File folder) {
         return WorkspaceTrust.startHere(folder, false); // git takes nothing from the folders above its repository
     }
 

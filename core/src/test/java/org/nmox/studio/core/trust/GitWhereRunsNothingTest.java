@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
-import org.nmox.studio.rack.service.GitWhere.Kind;
+import org.nmox.studio.core.trust.GitWhere.Kind;
 
 /**
  * The measurement the start decision rests on (3.17.0): asking git where a

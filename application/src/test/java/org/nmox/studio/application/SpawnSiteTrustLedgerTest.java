@@ -50,7 +50,7 @@ class SpawnSiteTrustLedgerTest {
 
     /**
      * file basename → why it may spawn. GATED = calls
-     * WorkspaceTrust/TrustGate before the spawn; GATED-BY-CALLER = the
+     * WorkspaceTrust/TrustQuestion before the spawn; GATED-BY-CALLER = the
      * only path to it gates; BLESSED = argv is not project-controlled,
      * reason stated.
      */
@@ -247,14 +247,14 @@ class SpawnSiteTrustLedgerTest {
         assertThat(device.indexOf("launchSeq.incrementAndGet()")).as("nothing of a launch happens outside execDecided")
                 .isGreaterThan(decided);
         assertThat(device.indexOf("CommandExecutor.run(")).isGreaterThan(decided);
-        // web3's forge buttons gate through the soft-dependency facade
+        // web3's forge buttons ask through the seam: they do not know the rack
         assertThat(codeOf("../web3/src/main/java/org/nmox/studio/web3/ui/ForgeRuns.java"))
                 .as("Contract Studio's forge build/test execute the repo's Foundry "
-                        + "project (ffi = host commands) — gated via TrustGate (v1.224.0)")
-                .contains("TrustGate.find()");
-        // and the rack publishes the facade's one implementation
-        assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/service/RackTrustGate.java"))
-                .contains("@ServiceProvider(service = TrustGate.class)");
+                        + "project (ffi = host commands) — asked about through TrustQuestion (v1.224.0)")
+                .contains("if (!TrustQuestion.ask(dir)) {");
+        // and the rack answers it, with its one question
+        assertThat(codeOf("../rack/src/main/java/org/nmox/studio/rack/service/RackTrustQuestion.java"))
+                .contains("@ServiceProvider(service = TrustQuestion.class)").contains("return WorkspaceTrust.requestTrust(projectDir);");
     }
 
     /**
@@ -313,15 +313,18 @@ class SpawnSiteTrustLedgerTest {
      * and MAESTRO went by a folder's NAME while every tool went by where
      * the folder really is, so a project opened through a link was trusted
      * for its tools and at rest for its cables. There is one rule now,
-     * {@code WorkspaceTrust.trustedRoot}, by the real path, and
-     * {@code isTrusted} is that rule. A new reader is named here; a second
+     * {@code TrustRule.trustedRoot}, by the real path, and
+     * {@code isTrusted} is that rule. A new reader is named here, whether
+     * it asks the rule or the rack's class that hands it on; a second
      * rule (another reader of the stored names) fails here.
      */
     @Test
     @DisplayName("every reader of trust is named, and there is one rule beneath them all: the real path")
     void oneRuleForEveryReaderOfTrust() throws IOException {
-        String trust = "org/nmox/studio/rack/service/WorkspaceTrust";
-        assertThat(classes().count(calls(trust, "isTrusted"))).isEqualTo(new java.util.TreeMap<>(Map.of(
+        String trust = "org/nmox/studio/core/trust/TrustRule";
+        Map<String, Integer> readers = classes().count(calls(trust, "isTrusted").or(calls(HANDS_ON, "isTrusted")));
+        assertThat(readers.remove(HANDS_ON.replace('/', '.'))).as("handed on, once").isEqualTo(1);
+        assertThat(readers).isEqualTo(new java.util.TreeMap<>(Map.of(
                 "org.nmox.studio.editor.lsp.ServerTrust", 1, // whether JSON's and YAML's servers, which start anyway, may ask the network (3.24.11)
                 "org.nmox.studio.rack.devices.MasterControlDevice", 1, // RUN SEQUENCE's question
                 "org.nmox.studio.rack.model.Rack", 1, // the cables
@@ -330,15 +333,47 @@ class SpawnSiteTrustLedgerTest {
         Map<String, Integer> rule = classes().count(calls(trust, "trustedRoot"));
         rule.remove(trust.replace('/', '.'));
         assertThat(rule).as("the rule itself, outside its own class: git's ceiling")
-                .isEqualTo(Map.of("org.nmox.studio.rack.service.RackTrustGate", 1));
+                .isEqualTo(Map.of("org.nmox.studio.core.trust.TrustedFolders", 1));
         Set<String> readsTheStoredNames = new TreeSet<>();
         for (ClassCensus.Site site : classes().sites()) {
-            if (site.ref().owner().equals(trust) && site.ref().name().equals("grants")) {
+            if (site.ref().owner().equals("org/nmox/studio/core/trust/TrustStore") && site.ref().name().equals("names")) {
                 readsTheStoredNames.add(site.method());
             }
         }
         assertThat(readsTheStoredNames).as("the stored names are read by the one rule, by the list of those no longer counted, to wake them, and to show them to the person, none of them a second answer")
                 .containsExactly("setAside", "trustedFolders", "trustedRoot", "wakeBeneath");
+    }
+
+    /** The rack's class that asks the person: it hands the rule on to the modules that know the rack. */
+    private static final String HANDS_ON = "org/nmox/studio/rack/service/WorkspaceTrust";
+
+    /**
+     * Who may change what is stored (3.24.15). While the store lay in the
+     * rack its exports were locked to four friends; {@code core} has no
+     * friends, so any class in the product can reach {@code TrustRule.trust}
+     * now. Each one that does is named here with what makes it the person's
+     * own yes, and so is each that takes a yes back.
+     */
+    @Test
+    @DisplayName("who stores a yes, and who takes one back, is named: the dialog, and what the person has just made themselves")
+    void whoChangesWhatIsStored() throws IOException {
+        String rule = "org/nmox/studio/core/trust/TrustRule";
+        Set<String> writers = Set.of("trust", "allowAbove", "withdraw", "forgetAboveNoFolder", "clearForTest", "whenForgotten");
+        Map<String, String> found = new java.util.TreeMap<>();
+        for (ClassCensus.Site site : classes().sites()) {
+            if ((site.ref().owner().equals(rule) || site.ref().owner().equals(HANDS_ON)) && writers.contains(site.ref().name())) {
+                found.merge(site.type().substring(site.type().lastIndexOf('/') + 1), site.ref().name(),
+                        (a, b) -> java.util.Arrays.asList(a.split(" ")).contains(b) ? a : a + " " + b);
+            }
+        }
+        found.replaceAll((type, names) -> String.join(" ", new TreeSet<>(java.util.List.of(names.split(" ")))));
+        assertThat(found).as("a new writer: say here what makes it the person's own answer").isEqualTo(new java.util.TreeMap<>(Map.of(
+                "WorkspaceTrust", "allowAbove clearForTest trust whenForgotten", // the questions' yes; it hands the rest on
+                "TrustWithdrawal", "forgetAboveNoFolder withdraw", // Options, where a yes is taken back
+                "NewProjectDialog", "trust", // the project the person has just had made
+                "Experiments", "trust", // the folder the IDE makes for its own experiments
+                "LearningSpace", "trust", // and the one for the learning spaces
+                "DocsDebug", "clearForTest trust"))); // the pictures for the documents: a store of its own, for that run
     }
 
     /**
@@ -415,11 +450,11 @@ class SpawnSiteTrustLedgerTest {
                 + "only to the address the environment gave. `docker compose` is the verb that "
                 + "reads the folder (.env, compose.yaml), and the client never sends it (3.17.0; "
                 + "this row said 'fixed verbs', which answered another question)"),
-            Map.entry("org.nmox.studio.rack.service.GitWhere",
+            Map.entry("org.nmox.studio.core.trust.GitWhere",
                 "GATED: `git rev-parse --absolute-git-dir --git-common-dir --show-toplevel`, the one "
                 + "question git is asked about a folder before anything else of git's runs there "
                 + "(3.17.0). Started only in a folder whose real path is inside a trusted folder "
-                + "(WorkspaceTrust.start checks that first), with no GIT_ variable inherited, "
+                + "(TrustRule.start checks that first), with no GIT_ variable inherited, "
                 + "bounded, never on the event thread. The repository it answers about may be one "
                 + "nobody trusted, which is the case the question is for, so what rev-parse runs was "
                 + "measured (git 2.54.0, GitWhereRunsNothingTest): with core.fsmonitor, core.hooksPath "
@@ -439,7 +474,7 @@ class SpawnSiteTrustLedgerTest {
                 + "interpreter starts in the project folder and reads it. Measured there: `irb` ran "
                 + ".irbrc, `iex` ran .iex.exs, `python3 -i` imported the folder's readline.py"),
             Map.entry("org.nmox.studio.web3.ui.ForgeRuns",
-                "GATED: forge build/test behind the TrustGate facade (v1.224.0)"),
+                "GATED: forge build/test ask through core.spi.TrustQuestion (v1.224.0)"),
             // the runBounded callers, visible since the scan widened (v2.39.1):
             Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction",
                 "GATED: requestTrust on the aimed folder before any check runs (3.17.0). The argv is the "
@@ -497,7 +532,7 @@ class SpawnSiteTrustLedgerTest {
                 + ".git/config, which can name programs to run (core.fsmonitor for status, measured "
                 + "3.5.7). Every spawn is behind GitChip.mayRunProcess, which since 3.5.7 also "
                 + "requires the repository's folder to be trusted, and since 3.17.0 asks git's own "
-                + "rule (WorkspaceTrust.gitMayRun): the folder's real path and the repository git "
+                + "rule (TrustRule.gitMayRun): the folder's real path and the repository git "
                 + "itself names from there, both inside a trusted folder, the home folder never. "
                 + "Every git argv is GitFacts.own's, which switches core.fsmonitor off: a clone "
                 + "recorded in the index is statused under its own configuration"),
@@ -801,9 +836,31 @@ class SpawnSiteTrustLedgerTest {
     private static final Set<String> CORE_FILES = Set.of("org.nmox.studio.core.process.ProcessSupport");
 
     private static Set<String> coreClosure() throws IOException {
-        // the Docker client is a row itself, and whoever hands it a verb is a CALLER_GATED one
+        // the Docker client is a row itself, and whoever hands it a verb is a CALLER_GATED one;
+        // GitWhere is a row itself too, and no other package can call it: the next test holds that
         return classes().closure("core", SpawnSiteTrustLedgerTest::makesAProcess).stream()
-                .filter(method -> !method.startsWith("org/nmox/studio/core/docker/DockerClient.")).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+                .filter(method -> !method.startsWith("org/nmox/studio/core/docker/DockerClient.")
+                        && !method.startsWith(GIT_WHERE + ".")).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+    }
+
+    private static final String GIT_WHERE = "org/nmox/studio/core/trust/GitWhere";
+
+    /**
+     * The class that asks git came into {@code core} with the trust rule
+     * (3.24.15). It starts git in a folder its caller names and asks nobody,
+     * because its caller is the rule that has just found the folder trusted.
+     */
+    @Test
+    @DisplayName("only the trust rule's own package can have git asked where a repository is")
+    void gitIsAskedByTheRuleOnly() throws IOException {
+        assertThat(codeOf("../core/src/main/java/org/nmox/studio/core/trust/GitWhere.java")).contains("\nfinal class GitWhere {");
+        Set<String> packages = new TreeSet<>();
+        for (ClassCensus.Site site : classes().sites()) {
+            if (site.ref().owner().equals(GIT_WHERE)) {
+                packages.add(site.type().substring(0, site.type().lastIndexOf('/')));
+            }
+        }
+        assertThat(packages).containsExactly("org/nmox/studio/core/trust");
     }
 
     @Test
@@ -1220,7 +1277,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.rack.engine.CommandExecutor", 1), Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", 1),
             Map.entry("org.nmox.studio.web3.ui.ForgeRuns", 1), Map.entry("org.nmox.studio.ui.actions.CheckMyWorkAction", 1),
             Map.entry("org.nmox.studio.ui.browser.fx.ComplexTextShaping", 1), Map.entry("org.nmox.studio.rack.devices.CommandProbe", 1),
-            Map.entry("org.nmox.studio.infra.ops.OpsHub", 1), Map.entry("org.nmox.studio.infra.ops.ui.ReducedMotion", 1), Map.entry("org.nmox.studio.rack.service.GitWhere", 2),
+            Map.entry("org.nmox.studio.infra.ops.OpsHub", 1), Map.entry("org.nmox.studio.infra.ops.ui.ReducedMotion", 1), Map.entry("org.nmox.studio.core.trust.GitWhere", 2),
             Map.entry("org.nmox.studio.infra.ops.remote.ProcessRemoteRunner", 1), Map.entry("org.nmox.studio.rack.projectstudio.EnvironmentDoctor", 1),
             Map.entry("org.nmox.studio.ui.actions.GitSetupAction", 1), Map.entry("org.nmox.studio.rack.service.GitStatusLine", 3), Map.entry("org.nmox.studio.rack.service.GitPullRequests", 1),
             Map.entry("org.nmox.studio.web3.ui.DocsContract", 1), Map.entry("org.nmox.studio.rack.projectstudio.ImagePress", 1),

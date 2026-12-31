@@ -1,4 +1,4 @@
-package org.nmox.studio.rack.service;
+package org.nmox.studio.core.trust;
 
 import java.io.File;
 import java.io.IOException;
@@ -23,7 +23,7 @@ import org.nmox.studio.core.util.PlainText;
  * {@code git rev-parse --absolute-git-dir --git-common-dir --show-toplevel}.
  *
  * <p><b>Asking is a process, in that folder.</b> It is started only by
- * {@link WorkspaceTrust#start}, and only once the folder's real path is
+ * {@link TrustRule#start}, and only once the folder's real path is
  * inside a folder the person trusted. Measured with git 2.54.0 before
  * this was relied on, and held by {@code GitWhereRunsNothingTest}: in a
  * repository whose configuration names a program as {@code core.fsmonitor},
@@ -48,7 +48,7 @@ import org.nmox.studio.core.util.PlainText;
  * <p>The child inherits no {@code GIT_*} variable and no {@code .env}: a
  * {@code GIT_DIR} this process happened to carry would answer for every
  * folder. An answer git GAVE is remembered per real folder for the session
- * and forgotten when the rack is aimed again or a grant changes
+ * and forgotten when another project is opened or a grant changes
  * ({@link #forget}); a person's own press asks afresh, except that a press
  * which was told "still checking" is owed the answer that arrives behind it
  * ({@link #of(File, File, Long)}). A git that did not answer in time is
@@ -104,7 +104,7 @@ final class GitWhere {
     static final int LANES = 4;
 
     private static final org.openide.util.RequestProcessor ASK =
-            new org.openide.util.RequestProcessor("rack-git-where", LANES);
+            new org.openide.util.RequestProcessor("trust-git-where", LANES);
 
     private GitWhere() {
     }
@@ -235,7 +235,7 @@ final class GitWhere {
         return ASK.post(work);
     }
 
-    /** Forgets every answer: the rack was aimed again, or a grant changed. */
+    /** Forgets every answer: another project was opened, or a grant changed. */
     static void forget() {
         FORGOTTEN.incrementAndGet();
         ANSWERS.clear();

@@ -851,7 +851,7 @@ final class Journeys {
             Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", "the REPL's START: rack() presses it"),
             Map.entry("org.nmox.studio.rack.service.GitStatusLine", "nobody presses it: it reads the repository when a project opens, which is every journey here"),
             Map.entry("org.nmox.studio.rack.service.GitPullRequests", "it asks GitHub, and a journey uses no network"),
-            Map.entry("org.nmox.studio.rack.service.GitWhere", "nobody presses it: the same reading"),
+            Map.entry("org.nmox.studio.core.trust.GitWhere", "nobody presses it: the same reading"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and a stand-in for each server that may not start is on the PATH"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller", "its button is on a notice that appears only where a server is missing, which differs by machine"),
             Map.entry("org.nmox.studio.rack.projectstudio.NewProjectDialog", "it installs into the folder it has just made, not into the clone"),

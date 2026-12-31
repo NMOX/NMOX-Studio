@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRule;
+import org.nmox.studio.core.trust.TrustRuleFixtures;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.Rack;
 import org.nmox.studio.rack.model.RackDevice;
@@ -180,7 +182,7 @@ class OwnRackOpensAsSavedTest {
     @Test
     @DisplayName("the same in the default workspace, ~/NMOX, saved on a new install where the rack has been there since launch and no file was ever read")
     void theDefaultWorkspaceToo() throws Exception {
-        Path workspace = Files.createDirectory(home.resolve(WorkspaceTrust.DEFAULT_WORKSPACE));
+        Path workspace = Files.createDirectory(home.resolve(TrustRule.DEFAULT_WORKSPACE));
         Path elsewhere = Files.createDirectory(tmp.resolve("elsewhere"));
         File there = workspace.resolve(RackIO.DEFAULT_FILENAME).toFile();
         try {
@@ -250,7 +252,7 @@ class OwnRackOpensAsSavedTest {
     @Test
     @DisplayName("the first rack of a run looks for an old yes on the home folder, and it is said once")
     void anOldYesIsLookedForAtStart() throws Exception {
-        WorkspaceTrust.storeAsAnOlderVersionDid(home.toFile());
+        TrustRuleFixtures.asAnOlderVersionStored(home.toFile());
 
         aimedAt(new RackService(), home);
         OwnFolderNotices.awaitStart();
@@ -281,7 +283,7 @@ class OwnRackOpensAsSavedTest {
     @DisplayName("the notice is shown once per file in a session; the status line says the short sentence at every open")
     void theNoticeIsOncePerFile() throws Exception {
         Files.writeString(patch.toPath(), CABLED_AND_RUNNING, StandardCharsets.UTF_8);
-        Path workspace = Files.createDirectory(home.resolve(WorkspaceTrust.DEFAULT_WORKSPACE));
+        Path workspace = Files.createDirectory(home.resolve(TrustRule.DEFAULT_WORKSPACE));
         Files.writeString(workspace.resolve(RackIO.DEFAULT_FILENAME), CABLED_AND_RUNNING, StandardCharsets.UTF_8);
 
         aimedAt(new RackService(), home);
@@ -391,7 +393,7 @@ class OwnRackOpensAsSavedTest {
     @Test
     @DisplayName("a rack kept in ~/NMOX from 3.16: the launch ends there and reads nothing, Load Patch shows it, and the Save Patch its sentence asks for works and wakes its cables")
     void aRackFromAnEarlierVersionInTheDefaultWorkspace() throws Exception {
-        Path workspace = Files.createDirectory(home.resolve(WorkspaceTrust.DEFAULT_WORKSPACE));
+        Path workspace = Files.createDirectory(home.resolve(TrustRule.DEFAULT_WORKSPACE));
         File there = workspace.resolve(RackIO.DEFAULT_FILENAME).toFile();
         Files.writeString(there.toPath(), CABLED, StandardCharsets.UTF_8);
         try {
@@ -427,7 +429,7 @@ class OwnRackOpensAsSavedTest {
     @Test
     @DisplayName("Load Patch of another folder's file adopts nothing: the aimed folder's own unread file is still not written over")
     void anotherFileIsNotAdopted() throws Exception {
-        Path workspace = Files.createDirectory(home.resolve(WorkspaceTrust.DEFAULT_WORKSPACE));
+        Path workspace = Files.createDirectory(home.resolve(TrustRule.DEFAULT_WORKSPACE));
         File there = workspace.resolve(RackIO.DEFAULT_FILENAME).toFile();
         Files.writeString(there.toPath(), CABLED, StandardCharsets.UTF_8);
         RackService service = new RackService();

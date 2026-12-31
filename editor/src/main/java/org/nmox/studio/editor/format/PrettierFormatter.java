@@ -121,7 +121,7 @@ public final class PrettierFormatter {
         }
         if (VERSION_CHOSEN_ABOVE.test(dir)) {
             if (org.nmox.studio.rack.service.WorkspaceTrust.start(dir, false).answer()
-                    != org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.NOT_YET) {
+                    != org.nmox.studio.core.trust.TrustRule.StartAnswer.NOT_YET) {
                 saySaveNotFormatted(settings);
             }
             return null;
@@ -198,7 +198,7 @@ public final class PrettierFormatter {
     /** On the event thread the answer can be late; the next save has it, and nothing false is said about this one. */
     private static boolean stillChecking(File dir) {
         return org.nmox.studio.rack.service.WorkspaceTrust.startHere(dir, false).answer()
-                == org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer.NOT_YET;
+                == org.nmox.studio.core.trust.TrustRule.StartAnswer.NOT_YET;
     }
 
     /** Test hook: a new session. */

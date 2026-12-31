@@ -242,8 +242,7 @@ public final class ProcessSupport {
      */
     public static Map<String, String> gitFence(File folder) {
         File real = real(folder != null ? folder : neutralDir());
-        org.nmox.studio.core.spi.TrustGate gate = org.nmox.studio.core.spi.TrustGate.find();
-        return gitFence(real, gate != null ? gate.trustedRoot(real) : null);
+        return gitFence(real, FolderTrust.find().trustedRoot(real));
     }
 
     /**

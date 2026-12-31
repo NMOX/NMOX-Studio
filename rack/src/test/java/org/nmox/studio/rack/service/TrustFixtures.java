@@ -1,6 +1,7 @@
 package org.nmox.studio.rack.service;
 
 import java.io.File;
+import org.nmox.studio.core.trust.TrustRuleFixtures;
 
 /** What a test in another package needs of the trust store that the product gives nobody. */
 public final class TrustFixtures {
@@ -10,11 +11,11 @@ public final class TrustFixtures {
 
     /** From here on there is no git on this computer, until {@link #gitAgain}. */
     public static void withoutGit() {
-        GitWhere.ask = (real, ceiling) -> GitWhere.Answer.of(GitWhere.Kind.NO_GIT);
+        TrustRuleFixtures.gitSays("NO_GIT");
     }
 
     public static void gitAgain() {
-        GitWhere.resetAsk();
+        TrustRuleFixtures.gitAgain();
     }
 
     /** The person presses Trust: stored as the dialog stores it, with the main repository a worktree's question names. */
@@ -28,7 +29,7 @@ public final class TrustFixtures {
      * are read past now.
      */
     public static void asAnOlderVersionStored(File folder) {
-        WorkspaceTrust.storeAsAnOlderVersionDid(folder);
+        TrustRuleFixtures.asAnOlderVersionStored(folder);
     }
 
     /** Stands in for the person at the question about what lies above a folder (3.23.0). */

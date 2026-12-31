@@ -214,7 +214,7 @@ NMOX-Studio/
 
 | Module | Description | Key Components |
 |--------|-------------|----------------|
-| **core** | Shared SPI facades, the public Device SPI, process/IO utilities | `spi` (ProjectAim, LiveServings, TrustGate…), `spi.device`, `ProcessSupport`, `AtomicFiles`, `BoundedReads` |
+| **core** | Shared SPI facades, the public Device SPI, process/IO utilities | `spi` (ProjectAim, LiveServings, TrustQuestion…), `spi.device`, `trust.TrustRule`, `ProcessSupport`, `AtomicFiles`, `BoundedReads` |
 | **ui** | Main windows, Workbench home base, actions | `MainWindow`, Workbench, actions |
 | **editor** | Polyglot editor — grammars, LSP, completion, outline | `WebFileSupport`, polyglot/grammars/lsp/outline |
 | **rack** | The Task Rack — hardware-styled task devices and patch engine | `RackTopComponent`, devices, engine, docker (HARBOR) |

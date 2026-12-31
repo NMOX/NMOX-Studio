@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.core.util.GitFacts;
 import org.nmox.studio.core.util.PlainText;
 import org.openide.util.NbBundle;
@@ -112,7 +113,7 @@ final class RackTrustNotice {
     static volatile Predicate<File> gitNoticeCovers = folder -> {
         File root = GitFacts.repoRoot(folder);
         return root != null
-                && WorkspaceTrust.startHere(folder, false).answer() == WorkspaceTrust.StartAnswer.ASK;
+                && WorkspaceTrust.startHere(folder, false).answer() == TrustRule.StartAnswer.ASK;
     };
 
     /** Whether the folder is one nothing is asked about: home exactly, the default workspace exactly. Tests replace it. */

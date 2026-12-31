@@ -15,7 +15,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.model.Rack;
-import org.nmox.studio.rack.service.WorkspaceTrust.StartAnswer;
+import org.nmox.studio.core.trust.TrustRule.StartAnswer;
+import org.nmox.studio.core.trust.TrustRuleFixtures;
 
 /**
  * One rule for "is this trusted", by where the folder really is (3.17.0).
@@ -128,7 +129,7 @@ class TrustThroughAnotherNameTest {
     void anOldYesUnderALinksName() throws Exception {
         Path app = project("disk/app");
         GitFixtures.link(home.resolve("code"), home.resolve("disk"));
-        WorkspaceTrust.storeAsAnOlderVersionDid(home.resolve("code/app").toFile());
+        TrustRuleFixtures.asAnOlderVersionStored(home.resolve("code/app").toFile());
 
         assertThat(WorkspaceTrust.isTrusted(app.toFile())).isTrue();
         opensAndCarries(home.resolve("code/app").toFile(), 0);
