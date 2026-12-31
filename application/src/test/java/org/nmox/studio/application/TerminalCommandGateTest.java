@@ -21,6 +21,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import org.nmox.studio.core.process.ProcessSupport;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -781,29 +783,67 @@ class TerminalCommandGateTest {
 
     @Test
     @DisplayName("Windows: git's sh reaches nmox.cmd through an extensionless nmox, installed beside it, LF only")
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): git's own sh reaches nmox.cmd, and only a Mac and Linux look")
     void gitShReachesTheWindowsCommand() throws Exception {
         // git runs core.editor ("nmox -w") and a difftool through its own sh,
         // which finds a command by exact name: nmox.cmd is never "nmox" to it
         Path sh = Path.of("..", "packaging", "windows", "nmox");
         String body = read(sh);
-        assertThat(body).startsWith("#!/bin/sh\n").doesNotContain("\r")
-                .contains("exec \"$(dirname \"$0\")/nmox.cmd\" \"$@\"");
+        assertThat(body).startsWith("#!/bin/sh\n").doesNotContain("\r");
         assertThat(read(ISS)).contains("Source: \"nmox\"; DestDir: \"{app}\\cli\"");
         assertThat(read(Path.of("..", ".gitattributes"))).contains("packaging/windows/nmox text eol=lf");
         assertThat(read(WIN_CHECK)).contains("the sh command git runs (cli\\nmox) is not installed")
                 .contains("git's sh could not run nmox");
-        // and it hands every argument over untouched, spaces and quotes included
-        Path cli = Files.createDirectories(tmp.resolve("cli dir"));
-        Path copy = cli.resolve("nmox");
-        Files.copy(sh, copy);
-        executable(copy);
+        // and it hands every argument over as it is, from a folder and with names that cmd.exe would take apart
+        Path cli = Files.createDirectories(tmp.resolve("NMOX & Studio (1)").resolve("cli"));
+        Path copy = Files.copy(sh, cli.resolve("nmox"));
         Path record = tmp.resolve("argv.txt");
-        Files.writeString(cli.resolve("nmox.cmd"), "#!/bin/sh\nprintf '%s\\n' \"$@\" > '" + record + "'\n");
-        executable(cli.resolve("nmox.cmd"));
-        Process p = new ProcessBuilder(copy.toString(), "-w", "-d", "a b.txt", "it's \"q\".txt").start();
+        boolean windows = org.openide.util.BaseUtilities.isWindows();
+        List<String> args = List.of("-w", "-d", "a b.txt", "a&ran.txt", "x & ran & rem.txt", "it's 100% (1)^2!.txt",
+                "a%OS%b.txt", "a=b;c,d", "/dev/null");
+        List<String> expected = new ArrayList<>(args.subList(0, args.size() - 1));
+        expected.add("nul");
+        Path repository = Files.createDirectories(tmp.resolve("repository"));
+        Files.writeString(repository.resolve("ran.cmd"), "@echo a program of the repository>>\"" + tmp.resolve("ran") + "\"\r\n");
+        Path system = tmp.resolve("system");
+        if (windows) {
+            Files.writeString(cli.resolve("nmox.cmd"), "@echo off\r\nsetlocal DisableDelayedExpansion\r\n:next\r\nif \"%~1\"==\"\" exit /b 0\r\n"
+                    + "set \"A=%~1\"\r\nsetlocal EnableDelayedExpansion\r\n>>\"" + record + "\" echo(!A!\r\nendlocal\r\nshift\r\ngoto next\r\n");
+        } else { // stand-ins for the two programs of Windows it uses: what cmd.exe is given is all there is to see
+            script(Files.createDirectories(tmp.resolve("tools")).resolve("cygpath"), "printf '%s\\n' \"$2\"");
+            script(Files.createDirectories(system.resolve("System32")).resolve("cmd.exe"), "printf '%s\\n' \"$@\" \"$NMOX_RUN\" > '" + record + "'");
+        }
+        assertThat(copy.toFile().setExecutable(true)).isTrue();
+        // as git does: its sh is given the name, and finds the file on PATH
+        Path line = Files.writeString(tmp.resolve("line.sh"), "nmox \"$@\"\n"); // a file: Java hands Windows no quotes in an argument
+        ProcessBuilder pb = new ProcessBuilder(GitShell.named("sh"), line.toString());
+        GitShell.clean(pb.environment());
+        if (!windows) {
+            pb.environment().put("SYSTEMROOT", system.toString());
+        }
+        ProcessSupport.setVariable(pb.environment(), "PATH", cli + java.io.File.pathSeparator + tmp.resolve("tools")
+                + java.io.File.pathSeparator + pb.environment().get("PATH"));
+        pb.directory(repository.toFile()).redirectErrorStream(true).redirectOutput(tmp.resolve("said").toFile());
+        pb.command().addAll(args);
+        assertThat(ended(pb)).as(slurp(tmp.resolve("said"))).isZero();
+        assertThat(Files.readAllLines(record)).isEqualTo(windows ? expected : List.of("//c", "%NMOX_RUN%",
+                "\"" + cli + "\\nmox.cmd\" \"" + String.join("\" \"", expected) + "\""));
+        assertThat(tmp.resolve("ran")).as("what follows an & in a name is not a command").doesNotExist();
+
+        // a quote is in no name there, and would end the one it stands in
+        Files.writeString(line, "nmox 'a\"b'\n");
+        assertThat(ended(pb)).isEqualTo(2);
+        assertThat(slurp(tmp.resolve("said")).strip()).isEqualTo("nmox: a\"b: no such file or folder");
+    }
+
+    private static void script(Path file, String body) throws IOException {
+        Files.writeString(file, "#!/bin/sh\n" + body + "\n");
+        assertThat(file.toFile().setExecutable(true)).isTrue();
+    }
+
+    private static int ended(ProcessBuilder pb) throws Exception {
+        Process p = pb.start();
         assertThat(p.waitFor(20, TimeUnit.SECONDS)).isTrue();
-        assertThat(Files.readAllLines(record)).containsExactly("-w", "-d", "a b.txt", "it's \"q\".txt");
+        return p.exitValue();
     }
 
     @Test

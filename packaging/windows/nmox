@@ -3,6 +3,28 @@
 # core.editor ("nmox -w") and a difftool's cmd through its own sh, and sh
 # finds a command by its exact name, never by adding .cmd: without this file
 # the setting nmox --help prints would break every commit on Windows. It
-# only hands everything to nmox.cmd beside it; sh turns POSIX paths into
-# Windows ones on the way (and git's /dev/null into nul, which -d accepts).
-exec "$(dirname "$0")/nmox.cmd" "$@"
+# only hands everything to nmox.cmd beside it, POSIX paths as Windows ones
+# and git's /dev/null as nul, which -d accepts.
+#
+# The line for cmd.exe is made here and travels in a variable (3.24.15). sh
+# quotes only what has a space and never the line as a whole, so in the folder
+# the installer proposes, "NMOX Studio", a commit in any folder with a space
+# was refused ("...\Programs\NMOX is not recognized"), and what followed an &
+# in a file's name was run as a command. cmd reads the variable's value once:
+# in quotes nothing in it is a command, and a % stays a %.
+line="\"$(cygpath -w "$(dirname "$0")")\\nmox.cmd\""
+for a in "$@"; do
+  case $a in
+    *\"* | *'
+'*) printf 'nmox: %s: no such file or folder\n' "$a" >&2; exit 2 ;; # no name on Windows has one
+    /dev/null) a=nul ;;
+    '/?') ;;
+    /*) at=$(printf '%s\n' "$a" | sed -n 's/^.*[^:0-9]\(\(:[0-9][0-9]*\)\{1,2\}\)$/\1/p') # file:line:column
+        a=$(cygpath -w "${a%"$at"}")$at ;;
+  esac
+  line="$line \"$a\""
+done
+export NMOX_RUN="$line" MSYS2_ENV_CONV_EXCL="NMOX_RUN${MSYS2_ENV_CONV_EXCL:+;$MSYS2_ENV_CONV_EXCL}"
+c=//c # Git's sh makes /c of it, where /c would become C:/
+case $(uname -s) in CYGWIN*) c=/c ;; esac # Cygwin's hands it over as it is
+exec "$(cygpath -u "$SYSTEMROOT")/System32/cmd.exe" $c %NMOX_RUN%
