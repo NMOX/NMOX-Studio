@@ -330,6 +330,11 @@ public class NewProjectDialog extends JDialog {
             return;
         }
         Object template = templateList.getSelectedValue();
+        String refused = GoModule.refusal(template, name);
+        if (refused != null) {
+            warn(refused);
+            return;
+        }
         File dir = targetDir();
         Target target = targetState(dir);
         if (target != Target.FREE) {

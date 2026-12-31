@@ -755,7 +755,7 @@ public enum ProjectTemplates {
                 module %s
 
                 go 1.22
-                """.formatted(goModule(name)));
+                """.formatted(GoModule.of(name)));
             write(dir, "main.go", """
                 package main
 
@@ -814,7 +814,7 @@ public enum ProjectTemplates {
                 /%1$s.exe
                 bin/
                 *.test
-                """.formatted(goModule(name));
+                """.formatted(GoModule.of(name));
         }
 
         @Override
@@ -1769,11 +1769,6 @@ public enum ProjectTemplates {
         return sb.isEmpty() ? "App" : sb.toString();
     }
 
-    /** my-app -> myapp, a Go module's name and so its program's. */
-    private static String goModule(String name) {
-        return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
-    }
-
     /** my-app -> my_app, for Elixir app atoms and file names. */
     static String snake(String name) {
         return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[-\\s]+", "_").replaceAll("[^a-z0-9_]", "");
@@ -1937,6 +1932,10 @@ public enum ProjectTemplates {
     }
 
     public void generate(File dir, String name) throws IOException {
+        String refused = GoModule.refusal(this, name);
+        if (refused != null) {
+            throw new IOException(refused); // before anything is written: an experiment comes here with nobody asked
+        }
         Path root = dir.toPath();
         Files.createDirectories(root);
         try (var entries = Files.list(root)) {
