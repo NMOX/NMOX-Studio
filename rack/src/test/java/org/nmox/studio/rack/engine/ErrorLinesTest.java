@@ -207,7 +207,8 @@ class ErrorLinesTest {
             recorder.line("VERITAS", "Error: on the other stream, after " + line.length(), false);
         }
         recorder.line("VERITAS", "[exit 1]", false);
-        assertThat(FailureContext.fromRecorder(recorder, "shop").orElseThrow().errorLines()).isNotEmpty()
+        assertThat(FailureContext.fromRecorder(recorder, "shop").orElseThrow().errorLines())
+                .as("and the other stream is still told").hasSize(key.size())
                 .noneMatch(l -> l.contains("FAKE") || l.contains("Zm9v"));
     }
 
@@ -269,6 +270,18 @@ class ErrorLinesTest {
         List<String> onOneStream = new java.util.ArrayList<>(log);
         onOneStream.addAll(crash);
         assertThat(failed(onOneStream, List.of()).errorLines()).contains("Error: listen EADDRINUSE: address already in use :::3001");
+        // lines that are all different, so that only the place in the run can tell
+        List<String> different = new java.util.ArrayList<>();
+        for (int i = 0; i < 500; i++) {
+            different.add("Error: " + Integer.toString(i, 26).chars().mapToObj(c -> String.valueOf((char) (c < 'a' ? c - '0' + 'q' : c)))
+                    .collect(java.util.stream.Collectors.joining()) + " went wrong");
+        }
+        assertThat(failed(different, List.of()).errorLines()).contains(different.get(0), different.get(499));
+        // and why it stopped may be followed by what still came in
+        List<String> inTheMiddle = new java.util.ArrayList<>(log.subList(0, 30));
+        inTheMiddle.add("Error: the database went away");
+        inTheMiddle.addAll(log.subList(30, 60));
+        assertThat(failed(inTheMiddle, List.of()).errorLines()).hasSize(ErrorLines.MOST).contains("Error: the database went away");
         List<String> compiler = new java.util.ArrayList<>(List.of("src/a.ts(3,5): error TS2322: the first of them"));
         for (int i = 0; i < 20_000; i++) {
             compiler.add("src/b" + i + ".ts(1,1): error TS2304: Cannot find name 'x" + i + "'.");
