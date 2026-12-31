@@ -2,6 +2,7 @@ package org.nmox.studio.rack.service;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,6 +17,8 @@ class BuiltOnceTest {
 
     private final BuiltOnce once = new BuiltOnce();
     private final AtomicInteger built = new AtomicInteger();
+    /** A thread for each: the shared pool of a machine with three cores has two, and two of these wait. */
+    private final Executor eachItsOwn = task -> Thread.ofPlatform().daemon().start(task);
 
     @Test
     @DisplayName("one that comes while it is built waits until it is whole; one that holds the tree lock goes on")
@@ -28,18 +31,18 @@ class BuiltOnceTest {
             await(go);
             whole.set(true);
             built.incrementAndGet();
-        }));
+        }), eachItsOwn);
         await(begun);
         CompletableFuture<Boolean> second = CompletableFuture.supplyAsync(() -> {
             once.ensure(built::incrementAndGet);
             return whole.get();
-        });
+        }, eachItsOwn);
         CompletableFuture<Boolean> underTheTreeLock = CompletableFuture.supplyAsync(() -> {
             synchronized (BuiltOnce.TREE_LOCK) {
                 once.ensure(built::incrementAndGet);
                 return whole.get();
             }
-        });
+        }, eachItsOwn);
         try {
             assertThat(underTheTreeLock).as("it did not wait").succeedsWithin(30, TimeUnit.SECONDS).isEqualTo(false);
         } finally {
