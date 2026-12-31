@@ -35,10 +35,11 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-44 items.
+45 items.
 
 | Item | Kind | What is open |
 |---|---|---|
+| 185 | security | From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included. |
 | 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
 | 166 | security | A commit from the git window asks before the repository's hooks run. Merge, revert, cherry-pick, rebase, pull and push from the same menu do not ask. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
@@ -192,6 +193,21 @@ Found while package S1 read SpotBugs' 79 findings about threads.
 - `ResponsePane.saveTo` shows "Could not save" without `PlainStatus.text`.
 - Taking a REPL out of the rack, or changing the project, waits up to two
   seconds for its program. STOP does not.
+
+### 185. `nmox` on Windows, typed in PowerShell
+Status: open [security] From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included.
+
+PowerShell puts an argument for a command file in quotes only when it has a
+space in it, and `cmd.exe` then reads the rest as a line of its own
+(measured in 5.1 and 7: `nmox 'a&ran&b.txt'` ran the folder's `ran.cmd`;
+`%CD%.txt` is expanded, `a^b.txt` loses its `^`). Every `.cmd` has this, and
+`nmox.cmd` sees the line too late to mend it. The way out is a small program
+in its place, or `nmox.ps1` beside it, which PowerShell prefers and which a
+strict execution policy refuses. Git and Git Bash are closed since 3.24.16.
+
+Also open, all older and small: `nmox.cmd` opens about 144 of 400 names and
+says nothing; `nmox C:\` hands the IDE a stray quote, and so does the value
+of an option that ends in a backslash; an empty argument ends the list.
 
 ## Added by 3.24.13 (2026-12-31)
 

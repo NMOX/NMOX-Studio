@@ -13,18 +13,23 @@ languages. Making them ran the product, and that found the defects below.
 
 ### Security
 
-- **On Windows, a file's name can no longer run a command** when git opens it
-  with `nmox -w`. What stood after an `&` in the name was run, a program of
-  the repository included. It was measured on the script itself, called as
-  `git difftool` calls it.
+- **On Windows, a file's name can no longer run a command** when git or Git
+  Bash opens it with `nmox`. What stood after an `&` in the name was run, a
+  program of the repository included. It was measured on the script itself,
+  called as `git difftool` calls it. PowerShell hands such a name to every
+  command file in a way that still does this; we cannot mend that from
+  `nmox.cmd` (ledger 185).
 
 ### Fixed
 
 - **On Windows, `git commit` waits for the message you type in NMOX Studio.**
   With `nmox -w` as git's editor the commit was given up after a second, and
   in a folder with a space in its name it did not start.
+- **In Git Bash, `nmox /c/work/app.es6:42` opens line 42**, and more names than
+  Windows takes in one command are refused aloud.
 - **On Windows, quitting with a commit message open in the Terminal keeps the
-  commit**, as on macOS and Linux. The Terminal needs Cygwin there.
+  commit**, as on macOS and Linux, also when you close the tab and quit at
+  once. The Terminal needs Cygwin there.
 - **Opening a project could freeze the window for good**, if the status line
   arrived while the first rack was being built. No start is known to have
   met it; a test arranged the moment.

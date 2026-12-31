@@ -48,7 +48,11 @@ thread findings read (S1).
 10. **A command is tested the way its caller starts it.** `nmox.cmd` had been
    green from a console since 3.2.0. Git starts it with another `PATH`,
    through another shell, from a folder with a space.
-11. **"Not ported" is not "fine".** 34 tests nobody had ported hid four
+11. **A script that starts another shell inherits the person's settings.** The
+   mended command passed 58 hostile names and still opened an empty prompt
+   for everybody who had told Git Bash to leave paths alone, and a commit
+   went through without its message.
+12. **"Not ported" is not "fine".** 34 tests nobody had ported hid four
    defects, one of them a way to run a stranger's command.
 
 ## 2026-12-31: v3.24.15
