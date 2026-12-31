@@ -81,7 +81,8 @@ final class Templates {
             made.ended("Test", "npm test", "1 passed");
         });
         template("PYTHON_CLI", "Python CLI", made -> {
-            made.offers("Test");
+            made.offers("Run", "Test");
+            made.ended("Run", "python3 main.py", "Hello, NMOX!");
             made.ended("Test", "python3 -m pytest", "1 passed");
         });
         template("GO_SERVICE", "Go Service", made -> {
@@ -113,7 +114,8 @@ final class Templates {
         });
         template("PHP_WEB", "PHP Web (LEMP)", made -> {
             made.pressed("CRATE", "INSTALL", "composer install");
-            made.offers("Test");
+            made.offers("Run", "Test");
+            made.served("php -S 127.0.0.1:", "", TITLE, "api/health", "{\"ok\":true}");
             made.ended("Test", "./vendor/bin/phpunit", "OK (");
             made.leaves("composer.lock");
         });

@@ -103,6 +103,12 @@ final class WebProjectActionProvider implements ActionProvider {
         // URL comes from the port the banner NAMES — announcing the old
         // constant while python bound the next port up would register a
         // serving nothing listens on (the v1.93.0 class)
+        if (plain.contains("Development Server (")) {
+            // php -S puts its address in brackets, and the shared scan would
+            // take the closing one along (RunDevice reads it the same way)
+            return "http://127.0.0.1:" + org.nmox.studio.rack.devices.ServeUrls
+                    .bannerPort(plain, WebProjectCommands.PHP_PORT) + "/";
+        }
         return plain.contains("Serving HTTP")
                 ? "http://localhost:" + org.nmox.studio.rack.devices.ServeUrls
                         .bannerPort(plain, WebProjectCommands.STATIC_PORT) + "/"
@@ -140,11 +146,13 @@ final class WebProjectActionProvider implements ActionProvider {
         if (COMMAND_DEBUG.equals(command)) {
             return debugMainEntry(debugLauncher.get()) != null;
         }
-        return resolve(command) != null || runsNothingYet(command);
+        // in this order: Run's command looks for a free port in some kinds,
+        // and the platform asks this at every paint of the toolbar
+        return saysWhyItDoesNotRun(command) != null || resolve(command) != null;
     }
 
     /**
-     * Where the no-script refusal is said. A seam because the status strip
+     * Where that Run has nothing to start is said. A seam because the status strip
      * is one per JVM: a message set with an importance (a balloon, the
      * rack's patch refusal) outranks plain text until it clears, so a test
      * reading the strip reads whichever came first.
@@ -153,18 +161,28 @@ final class WebProjectActionProvider implements ActionProvider {
             org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(text));
 
     /**
-     * A Node project's Run with no dev, start or serve script (3.1.0). It
-     * was simply greyed - the one thing a newcomer presses first, disabled
-     * without a word. It stays pressable, and the press says why and shows
-     * the scripts the project does have (the NPM Explorer).
+     * What Run says in a project of a kind that can be run and has nothing
+     * to start: the message's key, or null for any other kind and command.
+     * A Node project with no dev, start or serve script (3.1.0) was simply
+     * greyed - the one thing a newcomer presses first, disabled without a
+     * word - and so was every Python and PHP one (ledger 160). It stays
+     * pressable, and the press says why.
      */
-    private boolean runsNothingYet(String command) {
-        if (!COMMAND_RUN.equals(command)) {
-            return false;
+    private String saysWhyItDoesNotRun(String command) {
+        File dir = COMMAND_RUN.equals(command) ? FileUtil.toFile(project.getProjectDirectory()) : null;
+        if (dir == null) {
+            return null;
         }
-        File dir = FileUtil.toFile(project.getProjectDirectory());
-        return dir != null && kindCache.get(dir, System.currentTimeMillis()) == ProjectKind.NODE;
+        return switch (kindCache.get(dir, System.currentTimeMillis())) {
+            case NODE -> NO_SCRIPT;
+            case PYTHON -> "WebProjectActionProvider_noPythonFile";
+            case PHP -> "WebProjectActionProvider_noPhpPage";
+            default -> null;
+        };
     }
+
+    /** The one answer that comes with a window: the scripts the project does have. */
+    private static final String NO_SCRIPT = "WebProjectActionProvider_noRunScript";
 
     @Override
     public void invokeAction(String command, Lookup context) {
@@ -189,11 +207,11 @@ final class WebProjectActionProvider implements ActionProvider {
             return;
         }
         List<String> cmd = resolve(command);
-        if (dir != null && cmd == null && runsNothingYet(command)) {
-            noRunScriptStatus.accept(org.openide.util.NbBundle.getMessage(WebProjectActionProvider.class,
-                    "WebProjectActionProvider_noRunScript"));
-            org.openide.windows.TopComponent explorer = org.openide.windows.WindowManager.getDefault()
-                    .findTopComponent("NpmExplorerTopComponent");
+        String why = cmd == null ? saysWhyItDoesNotRun(command) : null;
+        if (why != null) {
+            noRunScriptStatus.accept(org.openide.util.NbBundle.getMessage(WebProjectActionProvider.class, why));
+            org.openide.windows.TopComponent explorer = !NO_SCRIPT.equals(why) ? null
+                    : org.openide.windows.WindowManager.getDefault().findTopComponent("NpmExplorerTopComponent");
             if (explorer != null) {
                 explorer.open();
                 explorer.requestActive();

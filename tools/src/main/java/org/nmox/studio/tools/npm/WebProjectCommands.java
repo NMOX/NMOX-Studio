@@ -5,6 +5,7 @@ import java.util.List;
 import org.netbeans.spi.project.ActionProvider;
 import org.nmox.studio.rack.devices.ProjectInspector;
 import org.nmox.studio.rack.devices.ProjectInspector.ProjectKind;
+import org.nmox.studio.rack.devices.RunEntry;
 
 /**
  * Maps a platform project action (Run / Build / Test / Clean) to the
@@ -23,6 +24,9 @@ final class WebProjectCommands {
      * contains a localhost URL for the scan to find).
      */
     static final int STATIC_PORT = 8000;
+
+    /** Where the PHP lane starts to look for a free port, as IGNITION's does. */
+    static final int PHP_PORT = 8000;
 
     private WebProjectCommands() {
     }
@@ -141,8 +145,8 @@ final class WebProjectCommands {
                 }
                 return fixed(action, null, List.of("cmake", "-B", "build"), null, null);
             case PYTHON:
-                return ActionProvider.COMMAND_TEST.equals(action)
-                        ? List.of("python3", "-m", "pytest") : null;
+                return fixed(action, RunEntry.isThere(dir, kind) ? RunEntry.python(dir) : null, null,
+                        List.of("python3", "-m", "pytest"), null);
             case RUBY:
                 return ActionProvider.COMMAND_TEST.equals(action)
                         ? List.of("rake", "test") : null;
@@ -205,8 +209,13 @@ final class WebProjectCommands {
                 return fixed(action, List.of("shards", "run"), List.of("shards", "build"),
                         List.of("crystal", "spec"), null);
             case PHP:
-                // run is docroot-dependent (IGNITION owns `php -S`); the
-                // test runner mirrors VERITAS' vendored-first resolution
+                // Run is IGNITION's own `php -S`, on a probed port like
+                // STATIC's; the test runner mirrors VERITAS' vendored-first
+                // resolution
+                if (ActionProvider.COMMAND_RUN.equals(action)) {
+                    return RunEntry.isThere(dir, kind) ? RunEntry.php(dir,
+                            org.nmox.studio.core.util.FreePorts.firstFreeFrom(PHP_PORT)) : null;
+                }
                 return fixed(action, null, null,
                         new File(dir, "vendor/bin/phpunit").isFile()
                                 ? List.of("./vendor/bin/phpunit")

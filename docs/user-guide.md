@@ -315,10 +315,14 @@ empty shelf offers the 93-space catalog instead of a dead end.
 **Run, Build, Test — and Stop:** the toolbar's ▶ (F6) runs the aimed
 project the way its toolchain runs: the `dev`, `start` or `serve`
 script from package.json (the first it has), `cargo run`, `go run`,
-`dotnet run`, and for a plain folder of HTML a small static server on the
-first free port from 8080. A Node project with none of those three
+`dotnet run`, a Python project's `main.py`, `app.py` or `src/main.py` (the
+first it has), PHP's own server for a PHP project's `public` folder, or for
+the project itself when `index.php` is there, and for a plain folder of
+HTML a small static server. Both servers take the first free port from
+8000. A Node project with none of those three
 scripts says so when you press ▶ and shows its scripts in the NPM
-Explorer, where a double-click runs one. Build,
+Explorer, where a double-click runs one; a Python or PHP project with
+nothing to run says what ▶ looks for. Build,
 Test and Clean sit beside it and in the Run menu. A dev server that
 announces its address lights the ⇄ chip on the status line and opens
 the page in the in-app Browser. Everything runs behind the Workspace

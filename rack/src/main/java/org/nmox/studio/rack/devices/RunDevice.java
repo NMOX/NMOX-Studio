@@ -38,12 +38,6 @@ public class RunDevice extends CommandDevice {
     /** The php lane's preferred port; probed upward when busy (v1.320.0). */
     private static final int PHP_PORT = 8000;
 
-    /** php -S's bind address for this launch — port probed, not pinned. */
-    private static String phpAddress() {
-        return "127.0.0.1:" + org.nmox.studio.core.util.FreePorts
-                .firstFreeFrom(PHP_PORT);
-    }
-
     /** The TARGET knob's positions, in their on-disk index order. */
     static List<String> targets() {
         return List.of(TARGETS);
@@ -210,7 +204,7 @@ public class RunDevice extends CommandDevice {
             return null;
         }
         List<String> base = switch (target) {
-            case "python" -> List.of("python3", entryPoint("main.py", "app.py", "src/main.py"));
+            case "python" -> RunEntry.python(commandDir());
             case "bun" -> List.of("bun", "run", "start");
             case "deno" -> List.of("deno", "task", "start");
             case "go" -> List.of("go", "run", ".");
@@ -252,11 +246,8 @@ public class RunDevice extends CommandDevice {
             case "ruby" -> new File(commandDir(), "config.ru").isFile()
                     ? List.of("rackup")
                     : List.of("ruby", entryPoint("main.rb", "app.rb"));
-            // composer-era layout serves the public/ docroot; a bare tree
-            // serves from the project root
-            case "php" -> new File(commandDir(), "public").isDirectory()
-                    ? List.of("php", "-S", phpAddress(), "-t", "public")
-                    : List.of("php", "-S", phpAddress());
+            // the port is probed, not pinned (v1.320.0)
+            case "php" -> RunEntry.php(commandDir(), org.nmox.studio.core.util.FreePorts.firstFreeFrom(PHP_PORT));
             case "make" -> List.of("make", "run");
             // the 2005 stack: serve the folder itself; python3 is a
             // Doctor-probed staple, and READY/URL fire on its banner
