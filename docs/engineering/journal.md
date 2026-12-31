@@ -27,7 +27,10 @@ learnt while the platform was measured (U1, held).
 
 1. **A new pin shows what the old one hid.** Reading why the enforcer 3.8.0
    asks for Maven 3.9.0 showed that our own floor was false. Raising jQuery
-   showed that Classic Kit knew a library only by its exact file name.
+   showed that Classic Kit knew a library only by its exact file name. The
+   first mend looked for the name anywhere in the page's text, and the review
+   showed three pages it left without a library: what a page says is not what
+   it loads.
 2. **A yes is for a sentence.** When the sentence changes, the yes is a new
    one with a new name, and the person is told why they are asked again.
 3. **"Error" in a line is not an error.** The names of tests that passed fill
