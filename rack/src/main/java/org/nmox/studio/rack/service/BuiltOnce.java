@@ -11,7 +11,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * <p>Making a component takes the tree lock, so the thread that builds needs
  * it. The event thread holds it whenever a component is added or taken away,
  * laid out, or painted inside another, and whatever runs there may ask for
- * this. If it waited, both would wait for good (until 3.24.15 the status line
+ * this. If it waited, both would wait for good (until 3.24.16 the status line
  * could meet the first project that way). What it goes on with is the same
  * object, not yet filled; what is filled in later is announced to those who
  * listen, as every later change is.

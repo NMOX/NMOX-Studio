@@ -310,7 +310,7 @@
          thread that wants it. One such thread is easily missed: whoever makes a
          Swing component waits for AWT's tree lock, and the event thread holds
          that one while it adds, lays out and paints. RackService.getRack stood
-         here over exactly that until 3.24.15 (TreeLockTest measures it now). -->
+         here over exactly that until 3.24.16 (TreeLockTest measures it now). -->
 
     <!-- The one instance, made once. Nothing is waited for in the constructor. -->
     <Match>

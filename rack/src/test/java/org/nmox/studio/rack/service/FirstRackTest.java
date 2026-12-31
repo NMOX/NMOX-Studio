@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * platform's "Opening projects" thread while the window's own parts are
  * being added. Building it makes Swing components, which take AWT's tree
  * lock; the parts are added under that lock, and the status line asks for
- * the rack as it arrives. Each waited for the other for good, until 3.24.15.
+ * the rack as it arrives. Each waited for the other for good, until 3.24.16.
  *
  * <p>In a program of its own: two threads that wait for each other never end,
  * and the event thread is one of them.
