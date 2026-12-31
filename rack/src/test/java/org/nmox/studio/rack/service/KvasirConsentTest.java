@@ -78,7 +78,7 @@ class KvasirConsentTest {
                 KvasirConsent.grantErrorLinesForTest();
                 String again = KvasirConsent.failureMessage(ctx());
                 assertThat(first).as(language).startsWith("<html>").endsWith("</html>").contains("npm test", "VERITAS", "app").doesNotContain("{");
-                assertThat(again).as(language).startsWith(first.substring(0, first.length() - 7)).endsWith("</html>");
+                assertThat(again).as(language).startsWith(first.replaceFirst("\\u2069?</html>$", "")).endsWith("</html>"); // where the sentence is isolated, its mark closes behind it
                 assertThat(again.length()).as(language).isGreaterThan(first.length() + 20);
             }
         } finally {
