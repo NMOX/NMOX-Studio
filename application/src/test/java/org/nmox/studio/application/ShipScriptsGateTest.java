@@ -154,8 +154,9 @@ class ShipScriptsGateTest {
                 .as("the files do not outrank the run: what failed after them is the cask (ledger 162)")
                 .isEqualTo("rerun");
         assertThat(verdict("21", "completed:success:1", "0", "0")).isEqualTo("complete");
-        assertThat(verdict("21", "in_progress::1", "0", "0")).as("the files are there and nothing is red").isEqualTo("complete");
-        assertThat(verdict("21", "", "0", "0")).as("GitHub did not say").isEqualTo("complete");
+        assertThat(verdict("21", "in_progress::1", "0", "0")).as("the files are there, the cask is not").isEqualTo("wait");
+        assertThat(verdict("21", "in_progress::1", "1", "1")).as("the re-run of a red cask").isEqualTo("wait");
+        assertThat(verdict("21", "", "0", "0")).as("GitHub did not say").isEqualTo("wait");
         assertThat(verdict("21", "completed:failure:1", "1", "1")).isEqualTo("fail");
         assertThat(verdict("16", "completed:failure:1", "0", "0"))
                 .as("finished red, not yet re-run → re-run its failed jobs").isEqualTo("rerun");

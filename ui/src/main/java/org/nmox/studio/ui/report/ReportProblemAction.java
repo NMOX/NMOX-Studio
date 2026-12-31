@@ -59,9 +59,8 @@ public final class ReportProblemAction implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         StatusDisplayer.getDefault().setStatusText(Bundle.ReportProblemAction_gathering());
         RP.post(() -> {
-            // redacted before it is cut to its last lines: half a private key has no shape to be known by
-            String tail = ProblemReport.shortLines(ProblemReport.tail(ProblemReport.redact(readLogTail(),
-                    System.getProperty("user.home"), System.getProperty("user.name")), ProblemReport.MAX_LOG_LINES));
+            String tail = ProblemReport.logPart(readLogTail(),
+                    System.getProperty("user.home"), System.getProperty("user.name"));
             String version = runningVersion();
             String os = System.getProperty("os.name") + " " + System.getProperty("os.version")
                     + " (" + System.getProperty("os.arch") + ")";
@@ -91,8 +90,8 @@ public final class ReportProblemAction implements ActionListener {
                             ProblemReport.redact(f.command(), System.getProperty("user.home"),
                                     System.getProperty("user.name")),
                             f.exitCode(),
-                            f.errorLines().stream().map(l -> ProblemReport.redact(l,
-                                    System.getProperty("user.home"), System.getProperty("user.name"))).toList(),
+                            ProblemReport.errorPart(f.errorLines(), System.getProperty("user.home"),
+                                    System.getProperty("user.name")),
                             f.durationMs()))
                     .orElse(null);
         } catch (RuntimeException | LinkageError unavailable) {

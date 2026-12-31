@@ -30,7 +30,7 @@ jobs:
           ALL='["ubuntu-latest","macos-latest","windows-latest"]'
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(scripts/already-built-on-a-mac.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")" = yes ]; then
             ALL='["ubuntu-latest","windows-latest"]'
-            echo "::notice::no Mac: the pull request built this very tree on one, green"
+            echo "::notice::no Mac: the pull request was green on one over this very tree"
           fi
           echo "os=$ALL" >> "$GITHUB_OUTPUT"
 

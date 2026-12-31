@@ -182,7 +182,7 @@ half really took is at the bottom. Specifically:
   sign that library inside its jar (unzip, sign, rezip) in
   `build-dmg.sh` — a known, bounded piece of work, not a redesign.
 - **The stapled ticket travelling with `cp -R`** into the DMG staging
-  directory was assumed until 3.24.14. Every build now mounts the finished
+  directory was assumed until 3.24.14. Every notarized build now mounts the finished
   image and asks `stapler validate` about the app inside it. If that ever
   fails, copy with `ditto` instead.
 - **Timing.** Apple takes about twenty minutes for each of the two files

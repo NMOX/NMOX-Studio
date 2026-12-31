@@ -66,6 +66,7 @@ class ShipGateNoRunnerTest {
                 case "$1 $2" in
                   "pr checks")
                     printf 'build (ubuntu)\\tpass\\t1m\\thttps://github.com/o/r/actions/runs/77/job/770\\n'
+                    if [ "$(n first-job)" -gt 0 ]; then exit; fi
                     [ -e "$SCENE/service" ] && printf 'a service\\tfail\\t1m\\thttps://service.example/x\\n'
                     if [ "$(n again-77)" -gt 0 ] && [ "$(n gone)" -gt 0 ]; then echo $(( $(n gone) - 1 )) > "$SCENE/gone"; exit; fi
                     case $(shown 77) in
@@ -80,8 +81,10 @@ class ShipGateNoRunnerTest {
                       *mergeCommit*) git -C "$REPO" rev-parse HEAD;;
                       *headRefOid*) git -C "$REPO" rev-parse "$(cat "$SCENE/head")";;
                     esac;;
-                  "pr merge") echo merged > "$SCENE/merged";;
+                  "pr merge") n first-job > "$SCENE/merged-at"; echo merged > "$SCENE/merged";;
                   "run view")
+                    if [[ "$*" == *"json status,conclusion"* ]] && [ "$(n first-job)" -gt 0 ]; then
+                      echo $(( $(n first-job) - 1 )) > "$SCENE/first-job"; echo in_progress:; exit; fi
                     [[ "$*" == *"json status,conclusion"* ]] && {
                       [ "$(n gone)" -gt 0 ] && echo in_progress: || case $(shown "$3") in
                         red) echo completed:failure;; running) echo in_progress:;; *) echo completed:success;; esac; exit; }
@@ -136,6 +139,17 @@ class ShipGateNoRunnerTest {
         assertThat(ran.reruns()).containsExactly("run rerun 77 --failed", "run rerun 77 --failed");
         assertThat(ran.longWaits()).containsExactly("300");
         assertThat(git(origin, "tag")).as("the tag is where the gate pushes to").isEqualTo("v9.9.9");
+    }
+
+    @Test
+    @DisplayName("between two jobs of a run the list is one pass and nothing else: the gate waits for the run's own word")
+    void betweenTwoJobs() throws Exception {
+        Files.writeString(state.resolve("first-job"), "3\n");
+        Ran ran = gate();
+        assertThat(ran.exit()).as(ran.out()).isZero();
+        assertThat(ran.out().substring(0, ran.out().indexOf("merged"))).contains("checks: pass");
+        assertThat(Files.readString(state.resolve("first-job"))).as("it waited").isEqualTo("0\n");
+        assertThat(lines("merged-at")).as("the builds were made and done when it merged").containsExactly("0");
     }
 
     @Test

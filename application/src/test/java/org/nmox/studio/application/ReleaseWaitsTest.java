@@ -121,6 +121,19 @@ class ReleaseWaitsTest {
         assertThat(ran.out()).contains("no verdict from Apple").doesNotContain("refused");
     }
 
+    @Test
+    @DisplayName("the image that was looked into is let go of, and something still reading it does not fail the release")
+    void aBusyImageIsNoFailure() throws Exception {
+        String dmg = Files.readString(Path.of("..", "packaging", "macos", "build-dmg.sh"));
+        String line = dmg.lines().filter(l -> l.contains("hdiutil detach \"$INSIDE\"")).findFirst().orElseThrow();
+        script(dir.resolve("bin/hdiutil"), "echo \"$*\" >> \"$SCENE/detached\"; echo 'Resource busy' >&2; exit 16");
+        script(dir.resolve("last-lines"), "set -euo pipefail\nINSIDE=/x\n" + line + "\necho 'the release goes on'");
+        Ran ran = run("1", dir.resolve("last-lines").toString());
+        assertThat(ran.exit()).isZero();
+        assertThat(ran.out()).contains("the release goes on");
+        assertThat(Files.readAllLines(state.resolve("detached"))).containsExactly("detach /x", "detach -force /x");
+    }
+
     // ------------------------------------------------------------ a Mac for main
 
     @Test
@@ -199,8 +212,9 @@ class ReleaseWaitsTest {
                 String wf = GateSources.stripHashComments(Files.readString(file));
                 if (wf.contains("continue-on-error: ${{ matrix.os == 'macos-latest' }}")) {
                     forgiving.add(file.getFileName().toString());
-                    assertThat(wf).as(file.getFileName().toString()).contains("run: scripts/red-macs.sh \"$GITHUB_RUN_ID\"")
-                            .contains("if: always()");
+                    assertThat(wf).as(file.getFileName().toString()).contains("\n  macs:\n");
+                    assertThat(wf.substring(wf.indexOf("\n  macs:\n"))).as("the last job of %s", file.getFileName())
+                            .contains("run: scripts/red-macs.sh \"$GITHUB_RUN_ID\"").contains("\n    if: always()");
                 }
             }
         }

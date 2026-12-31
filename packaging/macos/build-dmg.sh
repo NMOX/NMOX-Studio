@@ -710,8 +710,9 @@ if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
         # copies and a compression since it was stapled, so it is asked.
         INSIDE="$(mktemp -d)"
         hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$INSIDE" >/dev/null
-        xcrun stapler validate "$INSIDE/$(basename "$BUNDLE")" || { hdiutil detach "$INSIDE" >/dev/null; echo "ERROR: the app inside the image lost its ticket"; exit 1; }
-        hdiutil detach "$INSIDE" >/dev/null
+        xcrun stapler validate "$INSIDE/$(basename "$BUNDLE")" || { echo "ERROR: the app inside the image lost its ticket"; exit 1; }
+        # something may still be reading it (Spotlight, a scanner): that is no reason to fail a good release
+        hdiutil detach "$INSIDE" >/dev/null 2>&1 || { sleep 5; hdiutil detach -force "$INSIDE" >/dev/null 2>&1; } || true
         echo "==> Done: $DMG"
         echo "    Developer ID signed, notarized and stapled - no Gatekeeper prompt,"
         echo "    and no quarantine attribute to clear."

@@ -35,37 +35,15 @@ public final class ProblemReport {
     private static final String LOG_START = "\n**Log tail** (redacted \u2014 paths under your home show as ~)\n\n```\n";
     /** Frames of one stack trace that are kept: the rest would push the next error out of the tail. */
     static final int MAX_FRAMES = 6;
+    /** ... and so many of our own, wherever they stand: the first six are often all the JDK's. */
+    static final int MAX_OWN_FRAMES = 4;
+    private static final String OWN_FRAME = "org.nmox.";
     /** A log line longer than this is cut: one of them would fill the whole address. */
     static final int MAX_LINE_CHARS = 400;
 
-    /**
-     * Credential shapes that must never leave the machine in a bug report;
-     * the whole match goes. One after the other over 64 KB of a log that
-     * anything may have written into, so each begins where a word does and
-     * none can read a long run of one character again from each of them.
-     */
-    private static final List<Pattern> SECRETS = java.util.stream.Stream.of(
-            "-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?s:.*?)(?:-----END [A-Z ]{0,40}PRIVATE KEY-----|\\z)",
-            // a token known by how it starts, as a word of its own
-            "(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9+/=]{8,}"
-            + "|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}"
-            + "|xox[a-z]-[A-Za-z0-9-]{8,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}"
-            + "|do[a-z]_v1_[A-Za-z0-9]{8,}|hf_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9._-]+)",
-            // a header, with or without its scheme
-            "(?i)authorization[\"']?\\s*[=:]\\s*[\"']?(?:basic |bearer |digest |token )?[^\\s\"',]+",
-            "(?i)bearer\\s+[A-Z0-9._~+/=-]{8,}",
-            // name = value and "name": "value", whatever stands before the name (DB_PASSWORD, client_secret)
-            "(?i)(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret(?:[_-]?key)?|passw(?:or)?d|passphrase)"
-            + "[\"']?\\s*[=:]\\s*(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\S{4,})",
-            // --password value
-            "(?i)(?<![\\w-])-[\\w-]{0,40}(?:api-?key|token|secret|passw(?:or)?d|passphrase)[\\w-]{0,40}[ \\t]+[^\\s-]\\S{3,}")
-            .map(Pattern::compile).toList();
-
-    /** Who signs in where, in an address: {@code scheme://name:password@host}. */
-    private static final Pattern USER_INFO = Pattern.compile("://[^\\s/@\"']+@");
-    /** An address of a person. {@code git@host} is not one, and neither is {@code package@1.2.3}. */
+    /** An address of a person. {@code git@host} is not one, and neither are {@code package@1.2.3} and {@code logo@home.png}. */
     private static final Pattern EMAIL = Pattern.compile(
-            "(?<![\\w.+-])(?!git@)[\\w.+-]++@[A-Za-z][\\w.-]*\\.[A-Za-z]{2,}\\b");
+            "(?<![\\w.+-])(?!git@)[\\w.+-]++(?:@|%40)[A-Za-z][\\w.-]*\\.(?!(?:png|jpe?g|gif|svg|webp|js|ts|css|json|html)\\b)[A-Za-z]{2,}\\b");
     private static final Pattern FRAME = Pattern.compile("\\s+at [^\\s(]+\\(.*\\).*|\\s+at .+:\\d+(?::\\d+)?\\)?");
 
     private ProblemReport() {
@@ -93,24 +71,44 @@ public final class ProblemReport {
     private static List<String> foldFrames(String[] lines) {
         List<String> folded = new ArrayList<>();
         int frames = 0;
+        int own = 0;
+        int left = 0;
         for (String line : lines) {
             boolean frame = FRAME.matcher(line).matches();
-            if (!frame && frames > MAX_FRAMES) {
-                folded.add(moreFrames(frames));
-            }
+            boolean ours = frame && line.contains(OWN_FRAME);
             frames = frame ? frames + 1 : 0;
-            if (frames <= MAX_FRAMES) {
-                folded.add(line);
+            own = !frame ? 0 : ours ? own + 1 : own;
+            if (frames > MAX_FRAMES && !(ours && own <= MAX_OWN_FRAMES)) {
+                left++;
+                continue;
             }
+            left = moreFrames(folded, left);
+            folded.add(line);
         }
-        if (frames > MAX_FRAMES) {
-            folded.add(moreFrames(frames));
-        }
+        moreFrames(folded, left);
         return folded;
     }
 
-    private static String moreFrames(int frames) {
-        return "\t[" + (frames - MAX_FRAMES) + " more frames]";
+    /** Says how many frames were left out here, and starts counting again. */
+    private static int moreFrames(List<String> folded, int left) {
+        if (left > 0) {
+            folded.add("\t[" + left + " more frames]");
+        }
+        return 0;
+    }
+
+    /**
+     * The end of a log as a report carries it. The order is the point: a
+     * secret is looked for in the whole text, and only then is it cut. Half
+     * a private key, or a value without its name, has no shape to be known by.
+     */
+    static String logPart(String log, String home, String user) {
+        return shortLines(tail(redact(log, home, user), MAX_LOG_LINES));
+    }
+
+    /** The error lines of a failed run, read as one text for the same reason, each cut to a line's length. */
+    static List<String> errorPart(List<String> lines, String home, String user) {
+        return shortLines(redact(String.join("\n", lines), home, user)).lines().toList();
     }
 
     /**
@@ -143,10 +141,7 @@ public final class ProblemReport {
                 out = Pattern.compile(Pattern.quote(spelled), flags).matcher(out).replaceAll("~");
             }
         }
-        for (Pattern secret : SECRETS) {
-            out = secret.matcher(out).replaceAll("[redacted]");
-        }
-        out = USER_INFO.matcher(out).replaceAll("://[redacted]@");
+        out = SecretShapes.takenOut(out);
         out = EMAIL.matcher(out).replaceAll("<email>");
         if (user != null && user.length() >= 3) {
             // as a word: a login called "dev" is not in "developer"
@@ -159,7 +154,9 @@ public final class ProblemReport {
     /** Every way a log writes one folder, longest first. */
     private static List<String> spellings(String home) {
         String forward = home.replace('\\', '/');
+        String address = URLEncoder.encode(forward, StandardCharsets.UTF_8).replace("+", "%20");
         return java.util.stream.Stream.of(home, home.replace("\\", "\\\\"), forward, forward.replace(" ", "%20"),
+                        address, address.replace("%2F", "/").replace("%3A", ":"),
                         forward.replace(":", "%3A").replace("/", "%2F").replace(" ", "%20"))
                 .distinct().sorted(java.util.Comparator.comparingInt(String::length).reversed()).toList();
     }
@@ -173,7 +170,7 @@ public final class ProblemReport {
         if (at.contains(".app/Contents/")) {
             return "macOS app (disk image or Homebrew)";
         }
-        if (at.startsWith("/opt/nmox-studio")) {
+        if (at.startsWith("/opt/nmox-studio/")) {
             return ".deb package";
         }
         if (at.contains("/Programs/NMOX Studio")) {

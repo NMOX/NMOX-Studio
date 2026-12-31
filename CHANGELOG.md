@@ -22,8 +22,10 @@ what it is about and less of who you are.
   and nothing is remembered. Merge, revert, cherry-pick, rebase, pull and
   push do not ask yet.
 - **Report a Problem masks more before you paste it.** Passwords in an
-  address, keys of more services, e-mail addresses, your login and your home
-  folder in every spelling are taken out of the text.
+  address, whole `Authorization` and `Cookie` headers, keys of more services,
+  private keys of contract accounts, e-mail addresses, your login and your
+  home folder in every spelling are taken out. It is a public issue, so read
+  the text before you send it: a password inside a sentence cannot be told.
 
 ### Added
 
@@ -54,9 +56,12 @@ what it is about and less of who you are.
 - A connection lost while Apple looks at a build asks about the same
   submission again. Before, the release failed and an hour of a Mac was spent
   twice. The app inside the finished disk image is asked for its ticket.
-- The release gate no longer calls a release complete because its files are
-  there when the run itself failed.
+- The release gate calls a release complete when its run has succeeded, not
+  when its files are there, and merges a pull request when its runs have
+  succeeded, not when the checks listed so far have passed.
 - The download report subtracts what our own workflows fetch.
+- The README has one list of features instead of five, and a gate that keeps
+  each count in one place.
 
 ## [3.24.13] - 2026-12-31
 

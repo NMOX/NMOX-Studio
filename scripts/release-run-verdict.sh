@@ -16,8 +16,8 @@
 # no-runner.sh's word for the run and <no-runner tries> how many re-runs that
 # word has had already (3.24.0).
 # Echoes one of:
-#   complete  the release is whole and its run has not said otherwise; stop
-#             waiting, happily. (Until 3.24.14 the files outranked the run: one
+#   complete  the release is whole and its run says so; stop waiting, happily.
+#             A run that is still going has the cask to write yet. (Until 3.24.14 the files outranked the run: one
 #             that failed after it had published everything, before the cask
 #             was written, read as a finished release. Ledger 162.)
 #   rerun     the run finished red and has not been re-run yet
@@ -39,7 +39,7 @@ WHY=${5:-}
 TRIES=${6:-0}
 
 case "$RUN" in
-  completed:success:*|in_progress:*|queued:*|"") [ "$ASSETS" = 21 ] && { echo complete; exit 0; };;
+  completed:success:*) [ "$ASSETS" = 21 ] && { echo complete; exit 0; };;
 esac
 
 case "$RUN" in
