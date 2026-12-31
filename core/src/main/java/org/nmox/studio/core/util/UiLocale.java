@@ -24,7 +24,15 @@ import java.util.regex.Pattern;
  * optional country) inside a marker block it owns, and never a string a
  * user typed. Anything else in the file is preserved byte for byte.
  *
- * <p>Pure: no disk, no prefs. The Options panel reads and writes the file.
+ * <p><b>On Windows no shell reads it.</b> The launcher there is a program
+ * that takes the last {@code default_options} line it finds as it stands, so
+ * {@code ${default_options}} arrived as those very characters and every
+ * option the install names was gone: the branding, and the {@code --add-opens}
+ * without which the platform does not start. From v2.97.0 to 3.24.14 choosing
+ * a language on Windows was the last thing the IDE did there. The line for
+ * Windows is therefore written out whole, from the install's own conf.
+ *
+ * <p>Pure: no disk, no prefs. {@code LanguageFile} (ui) reads and writes the file.
  */
 public final class UiLocale {
 
@@ -81,9 +89,12 @@ public final class UiLocale {
     static final String BEGIN = "# nmox-locale-begin (Options > General > Language; edit there)";
     static final String END = "# nmox-locale-end";
     private static final Pattern BLOCK = Pattern.compile(
-            "(?ms)^" + Pattern.quote(BEGIN) + "\\n.*?^" + Pattern.quote(END) + "\\n?");
+            "(?ms)^" + Pattern.quote(BEGIN) + "\\R.*?^" + Pattern.quote(END) + "\\R?");
     private static final Pattern LOCALE_LINE = Pattern.compile(
             "--locale (" + CODE.pattern() + ")");
+
+    private static final String EARLIER = "${default_options}";
+    private static final Pattern OPTIONS_LINE = Pattern.compile("(?m)^default_options=([\"'])(.*)\\1[ \\t]*\\r?$");
 
     private UiLocale() {
     }
@@ -93,8 +104,8 @@ public final class UiLocale {
         return userdir.resolve("etc").resolve("nmoxstudio.conf");
     }
 
-    /** The block this class owns for a code; empty for the system default. */
-    static String block(String code) {
+    /** The block this class owns for a code, after {@code options}; empty for the system default. */
+    static String block(String code, String options) {
         if (code == null || code.isEmpty()) {
             return "";
         }
@@ -102,19 +113,54 @@ public final class UiLocale {
             throw new IllegalArgumentException("not a launcher locale code: " + code);
         }
         return BEGIN + "\n"
-                + "default_options=\"${default_options} --locale " + code + "\"\n"
+                + "default_options=\"" + options + " --locale " + code + "\"\n"
                 + END + "\n";
     }
 
     /**
      * The conf with the language block replaced (or removed for the system
-     * default). Every other line survives untouched; a file with no block
-     * gains one at the end; a code that is not a launcher locale code is
-     * refused before anything is built.
+     * default), for a launcher that is a shell script. Every other line
+     * survives untouched; a file with no block gains one at the end; a code
+     * that is not a launcher locale code is refused before anything is built.
      */
     public static String apply(String existingConf, String code) {
+        return replaced(existingConf, block(code, EARLIER));
+    }
+
+    /**
+     * The same for the Windows launcher, which expands nothing: the block
+     * repeats the options that stand before it, the install's and then the
+     * user's own.
+     *
+     * @param installedConf the text of the install's {@code etc/nmoxstudio.conf}
+     * @throws IllegalArgumentException when that names no options: a block
+     *         written then would take them all away
+     */
+    public static String applyWhole(String existingConf, String code, String installedConf) {
+        if (code == null || code.isEmpty()) {
+            return replaced(existingConf, "");
+        }
+        String installed = options("", installedConf);
+        if (installed.isBlank()) {
+            throw new IllegalArgumentException("the install's conf names no default_options");
+        }
         String base = existingConf == null ? "" : existingConf;
-        String replacement = block(code);
+        Matcher m = BLOCK.matcher(base);
+        return replaced(base, block(code, options(installed, m.find() ? base.substring(0, m.start()) : base)));
+    }
+
+    /** What {@code default_options} is after a conf was read, given what it was before. */
+    private static String options(String before, String conf) {
+        String options = before;
+        Matcher line = OPTIONS_LINE.matcher(conf);
+        while (line.find()) {
+            options = line.group(2).replace(EARLIER, options);
+        }
+        return options;
+    }
+
+    private static String replaced(String existingConf, String replacement) {
+        String base = existingConf == null ? "" : existingConf;
         Matcher m = BLOCK.matcher(base);
         if (m.find()) {
             return base.substring(0, m.start()) + replacement + base.substring(m.end());

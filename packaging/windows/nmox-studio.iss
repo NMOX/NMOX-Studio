@@ -295,6 +295,87 @@ begin
     RegWriteExpandStringValue(Root, SubKey, 'Path', Kept);
 end;
 
+const
+  EarlierOptions = '${default_options}';
+
+{ Reads one line of a launcher conf: when it sets default_options, Options
+  becomes its value, with what Options was in the place of the variable. }
+procedure FollowOptions(Line: String; var Options: String);
+var
+  Value, Quote: String;
+begin
+  Line := Trim(Line);
+  if Pos('default_options=', Line) <> 1 then
+    exit;
+  Value := Copy(Line, Length('default_options=') + 1, Length(Line));
+  Quote := Copy(Value, 1, 1);
+  if (Length(Value) < 2) or ((Quote <> '"') and (Quote <> '''')) or (Copy(Value, Length(Value), 1) <> Quote) then
+    exit;
+  Value := Copy(Value, 2, Length(Value) - 2);
+  StringChangeEx(Value, EarlierOptions, Options, True);
+  Options := Value;
+end;
+
+{ The language chosen in Options is a line of the user's own launcher conf,
+  and nmoxstudio64.exe expands nothing in it: from 2.97.0 to 3.24.14 that
+  line named the variable, every option of the install was lost, and the IDE
+  did not start again. A new version did not start either, since the line is
+  the user's. So the setup writes it as the IDE does today (UiLocale,
+  LanguageFile): the install's options, the user's own, and the language. }
+procedure MendLanguageLine();
+var
+  Mine, Options, Line: String;
+  Installed, Lines: TArrayOfString;
+  I, L: Integer;
+  Ours, Changed: Boolean;
+begin
+  Mine := ExpandConstant('{userappdata}\nmoxstudio\dev\etc\nmoxstudio.conf');
+  if not FileExists(Mine) then
+    exit;
+  if not LoadStringsFromFile(ExpandConstant('{app}\etc\nmoxstudio.conf'), Installed) then
+    exit;
+  if not LoadStringsFromFile(Mine, Lines) then
+    exit;
+  Options := '';
+  for I := 0 to GetArrayLength(Installed) - 1 do
+    FollowOptions(Installed[I], Options);
+  if Options = '' then
+    exit;
+  Ours := False;
+  Changed := False;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    Line := Trim(Lines[I]);
+    if Pos('# nmox-locale-begin', Line) = 1 then
+      Ours := True
+    else if Pos('# nmox-locale-end', Line) = 1 then
+      Ours := False
+    else if not Ours then
+      FollowOptions(Line, Options)
+    else if Pos('default_options=', Line) = 1 then
+    begin
+      L := Pos(' --locale ', Line);
+      if L > 0 then
+      begin
+        Line := 'default_options="' + Options + Copy(Line, L, Length(Line));
+        if Line <> Lines[I] then
+        begin
+          Lines[I] := Line;
+          Changed := True;
+        end;
+      end;
+    end;
+  end;
+  if Changed then
+    SaveStringsToUTF8FileWithoutBOM(Mine, Lines, False);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    MendLanguageLine();
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then

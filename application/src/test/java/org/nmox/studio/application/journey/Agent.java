@@ -355,6 +355,17 @@ public final class Agent {
 
     /** Selects the one row of the list of that name whose words begin so, as a click on it does. */
     private static List<String> choose(String scope, String name, String row) throws Exception {
+        List<Control> boxes = find(scope).stream().filter(c -> c.of() instanceof javax.swing.JComboBox<?> && c.name().equals(name)).toList();
+        if (boxes.size() == 1) {
+            javax.swing.JComboBox<?> box = (javax.swing.JComboBox<?>) boxes.get(0).of();
+            for (int i = 0; i < box.getItemCount(); i++) {
+                if (box.isEnabled() && row.equals(box.getItemAt(i))) {
+                    box.setSelectedIndex(i);
+                    return List.of();
+                }
+            }
+            throw new Refused("nothing in " + name + " reads \"" + row + "\", or it is disabled");
+        }
         List<Control> hits = find(scope).stream().filter(c -> c.of() instanceof javax.swing.JList<?> && c.name().equals(name)).toList();
         if (hits.size() != 1) {
             throw new Refused(hits.size() + " lists are named \"" + name + "\" in " + scope);
@@ -635,7 +646,9 @@ public final class Agent {
         List<String> out = new ArrayList<>();
         for (Object one : (List<?>) all.invoke(centre.getMethod("getInstance").invoke(null))) {
             List<String> words = new ArrayList<>();
-            components((Container) one.getClass().getMethod("getBalloonComp").invoke(one), c -> {
+            // a notification of the platform's own may have a title and no balloon
+            Container balloon = (Container) one.getClass().getMethod("getBalloonComp").invoke(one);
+            components(balloon == null ? new Container() : balloon, c -> {
                 if (c instanceof javax.swing.JLabel l && l.getText() != null) {
                     words.add(l.getText());
                 } else if (c instanceof AbstractButton b) {

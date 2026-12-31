@@ -189,6 +189,52 @@ jobs:
             else { New-ItemProperty -Path 'HKCU:\Environment' -Name Path -PropertyType ExpandString -Value $saved -Force | Out-Null }
           }
 
+      # The language chosen in Options is a line of the user's own launcher
+      # conf, which the launcher reads as it stands. Up to 3.24.14 that line
+      # took every option of the install away and the IDE never started again,
+      # in this version or a newer one. The setup writes it anew: the block as
+      # those releases wrote it goes in, and what was installed starts, under
+      # its own name and in French. First the block alone, to see that it is
+      # still the thing that stops the start.
+      - name: Verify the setup mends a language that stops the start
+        shell: bash
+        run: |
+          set -u
+          SETUP="$(ls application/target/dist/NMOX-Studio-*-windows-setup.exe)"
+          APP="$(cygpath -u "$LOCALAPPDATA")/Programs/NMOX Studio"
+          UD="$(cygpath -u "$APPDATA")/nmoxstudio/dev"
+          CONF="$UD/etc/nmoxstudio.conf"
+          LOG="$UD/var/log/messages.log"
+          install() { MSYS2_ARG_CONV_EXCL='*' "$SETUP" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART; }
+          start() {
+            [ ! -f "$LOG" ] || mv "$LOG" "$LOG.earlier"
+            timeout 180 "$APP/bin/nmoxstudio64.exe" --jdkhome "$(cygpath -m "$JAVA_HOME")" --nosplash -J-Dnetbeans.close=true > start.txt 2>&1 || true
+            grep -aE 'Product Version|System Locale' "$LOG" || true
+          }
+          french() {
+            grep -aq 'Product Version         = NMOX Studio' "$LOG" \
+              && grep -aq 'System Locale; Encoding = fr (nmoxstudio)' "$LOG" \
+              && grep -aq 'org.nmox.NMOX.Studio.core' "$LOG"
+          }
+          install
+          mkdir -p "$UD/etc"
+          BEGIN='# nmox-locale-begin (Options > General > Language; edit there)'
+          printf '# größer, by hand\n%s\ndefault_options="${default_options} --locale fr"\n# nmox-locale-end\n' "$BEGIN" > "$CONF"
+          start
+          if french; then echo "::error::the old line starts the IDE, so this step proves nothing"; exit 1; fi
+          install
+          cat "$CONF"
+          WANT="$(tr -d '\r' < "$APP/etc/nmoxstudio.conf" | grep '^default_options=')"
+          printf '# größer, by hand\n%s\n%s --locale fr"\n# nmox-locale-end\n' "$BEGIN" "${WANT%\"}" > want.txt
+          tr -d '\r' < "$CONF" | cmp - want.txt || { echo "::error::the setup did not write the line as the IDE does"; exit 1; }
+          start
+          french || { cat start.txt; echo "::error::what was installed does not start in French under its own name"; exit 1; }
+          BEFORE="$(sha256sum < "$CONF")"
+          install
+          [ "$BEFORE" = "$(sha256sum < "$CONF")" ] || { echo "::error::a second install changed the line again"; exit 1; }
+          MSYS2_ARG_CONV_EXCL='*' "$APP/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          echo "a language that stopped the start is mended by the setup"
+
       # "Open with NMOX Studio" on a folder and inside one (3.1.0): the
       # contextmenu task is unticked by default, so a default install writes
       # no key; ticked, both keys carry the English label (this runner's
