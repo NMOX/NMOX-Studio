@@ -52,7 +52,7 @@ public class AngularDevice extends CommandDevice {
         // ---- row 2: run/build/test + schematics ----
         RackButton serve = place(new RackButton("SERVE", RackStyle.GO), 44, 96);
         RackButton stop = place(new RackButton("STOP", RackStyle.STOP), 108, 96);
-        prodSwitch = place(new ToggleSwitch("BUILD AS", true, "PROD", "DEV"), 174, 88);
+        prodSwitch = place(new ToggleSwitch("BUILD AS", true, "PROD", "DEV"), 168, 88);
         RackButton build = place(new RackButton("BUILD", RackStyle.GO), 240, 96);
         RackButton test = place(new RackButton("TEST", new Color(99, 197, 70)), 304, 96);
         schematicKnob = place(new Knob("SCHEMATIC", SCHEMATICS, 0), 380, 84);
