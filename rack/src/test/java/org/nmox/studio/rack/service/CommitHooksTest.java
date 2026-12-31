@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -191,10 +192,11 @@ class CommitHooksTest {
         return took.get();
     }
 
-    @Test
-    @DisplayName("a trusted repository on a disk that does not answer is asked about and not refused, and the event thread is held for a bounded while")
-    void aSlowDiskAsks() throws Exception {
-        assertThat(WorkspaceTrust.trust(repository)).isTrue();
+    @ParameterizedTest(name = "trusted: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a repository on a disk that does not answer is asked about and not refused, the yes is not kept, and the event thread is held for a bounded while")
+    void aSlowDiskAsks(boolean trusted) throws Exception {
+        assertThat(trusted && !WorkspaceTrust.trust(repository)).isFalse();
         CountDownLatch go = new CountDownLatch(1);
         for (int lane = 0; lane < GitWhere.LANES; lane++) {
             GitWhere.later(() -> await(go, 30_000));
@@ -210,7 +212,8 @@ class CommitHooksTest {
         } finally {
             go.countDown();
         }
-        assertThat(WorkspaceTrust.storedForTest()).as("the yes from before and no other").containsExactly(repository.getPath());
+        assertThat(WorkspaceTrust.storedForTest()).as("the yes from before and no other")
+                .isEqualTo(trusted ? List.of(repository.getPath()) : List.of());
     }
 
     @Test
