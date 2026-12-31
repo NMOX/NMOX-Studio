@@ -207,6 +207,8 @@ public class BrowserDebugAction extends BaseAction {
         };
         try {
             DapProxy proxy = DapProxy.start(server.port(), cleanup);
+            proxy.onRefused(why -> StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(
+                    org.openide.util.NbBundle.getMessage(BrowserDebugAction.class, "BrowserDebugAction_failed", why))));
             DAPConfiguration.create(proxy.clientInput(), proxy.clientOutput())
                     .addConfiguration(Map.of(
                             "type", "pwa-chrome",
@@ -254,7 +256,8 @@ public class BrowserDebugAction extends BaseAction {
                     LOG.log(Level.FINE, "profile file not deleted", ex);
                 }
             });
-        } catch (IOException ex) {
+        } catch (IOException | java.io.UncheckedIOException ex) {
+            // the walk itself throws the unchecked one, at a folder that cannot be listed just now
             LOG.log(Level.FINE, "profile dir not walked", ex);
         }
     }

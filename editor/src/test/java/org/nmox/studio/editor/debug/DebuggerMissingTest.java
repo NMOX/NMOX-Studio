@@ -27,25 +27,50 @@ class DebuggerMissingTest {
     @TempDir
     Path dir;
 
-    /** A Python that says {@code words} on its error stream and ends with {@code code}. */
-    private List<String> python(int code, String words) throws IOException {
+    /** A Python that says {@code words} on its error stream and ends with {@code code}; asked who manages it, it says {@code managed}. */
+    private List<String> python(int code, String words, String managed) throws IOException {
         if (BaseUtilities.isWindows()) {
-            Path script = Files.writeString(dir.resolve("python.cmd"), "@echo " + words + " 1>&2\r\n@exit /b " + code + "\r\n");
+            Path script = Files.writeString(dir.resolve("python.cmd"), "@echo %* | findstr EXTERNALLY >nul && (echo " + managed + "& exit /b 0)\r\n"
+                    + "@echo " + words + " 1>&2\r\n@exit /b " + code + "\r\n");
             return List.of(script.toString());
         }
-        Path script = Files.writeString(dir.resolve("python"), "#!/bin/sh\necho \"" + words + "\" >&2\nexit " + code + "\n");
+        Path script = Files.writeString(dir.resolve("python"), "#!/bin/sh\ncase \"$2\" in *EXTERNALLY*) echo " + managed + "; exit 0;; esac\n"
+                + "echo \"" + words + "\" >&2\nexit " + code + "\n");
         assertThat(script.toFile().setExecutable(true)).isTrue();
         return List.of(script.toString());
     }
 
     @Test
-    @DisplayName("Python is asked, and only its own word that debugpy is not there counts as a no")
-    void onlyPythonsOwnWord() throws IOException {
+    @DisplayName("Python is asked, and a debugpy that is not there is named with this Python's own command")
+    void aMissingDebugpy() throws IOException {
         File folder = dir.toFile();
-        assertThat(DapDebugAction.lacksDebugpy(python(1, "ModuleNotFoundError: No module named debugpy"), folder)).isTrue();
-        assertThat(DapDebugAction.lacksDebugpy(python(0, ""), folder)).isFalse();
-        assertThat(DapDebugAction.lacksDebugpy(python(0, "debugpy warns about something"), folder)).isFalse();
-        assertThat(DapDebugAction.lacksDebugpy(python(1, "something else is wrong"), folder)).isFalse();
+        String none = "ModuleNotFoundError: No module named 'debugpy'";
+        assertThat(DapDebugAction.pythonRefuses(python(0, "", "False"), folder)).isNull();
+        assertThat(DapDebugAction.pythonRefuses(python(0, "debugpy warns about something", "False"), folder)).isNull();
+        List<String> python = python(1, none, "False");
+        assertThat(DapDebugAction.pythonRefuses(python, folder)).contains("debugpy", DapDebugAction.installsDebugpy(python.get(0), false, BaseUtilities.isWindows()));
+        assertThat(DapDebugAction.pythonRefuses(python(1, none, "True"), folder)).contains(" --break-system-packages debugpy");
+    }
+
+    @Test
+    @DisplayName("any other no of Python's is said in its own words, and never as a debugpy that is missing")
+    void anotherRefusal() throws IOException {
+        assertThat(DapDebugAction.pythonRefuses(python(49, "Python was not found", "False"), dir.toFile()))
+                .contains("Python was not found").doesNotContain("pip install");
+        assertThat(DapDebugAction.pythonRefuses(python(1, "debugpy/__init__.py: No module named 'a_module_it_needs'", "False"), dir.toFile()))
+                .contains("a_module_it_needs").doesNotContain("pip install");
+        assertThat(DapDebugAction.pythonRefuses(python(3, "", "False"), dir.toFile())).contains("(3)");
+    }
+
+    @Test
+    @DisplayName("the command can be pasted: a path with a space is quoted, for PowerShell as it needs it")
+    void theCommandCanBePasted() {
+        assertThat(DapDebugAction.installsDebugpy("/opt/homebrew/bin/python3", true, false))
+                .isEqualTo("/opt/homebrew/bin/python3 -m pip install --user --break-system-packages debugpy");
+        assertThat(DapDebugAction.installsDebugpy("C:\\Users\\Jo Doe\\python.exe", false, true))
+                .isEqualTo("& \"C:\\Users\\Jo Doe\\python.exe\" -m pip install debugpy");
+        assertThat(DapDebugAction.installsDebugpy("/Users/jo/my tools/python3", false, false))
+                .isEqualTo("\"/Users/jo/my tools/python3\" -m pip install debugpy");
     }
 
     @Test
@@ -80,6 +105,23 @@ class DebuggerMissingTest {
         }
         assertThat(gone.get()).isTrue();
         assertThat(profile).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("a folder that cannot even be listed for a moment is tried again")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "a folder nobody may list is made with the Unix permission bits")
+    void aFolderThatCannotBeListed() throws Exception {
+        Path profile = Files.createDirectories(dir.resolve("profile"));
+        File inside = Files.createDirectories(profile.resolve("Default")).toFile();
+        Files.writeString(inside.toPath().resolve("Cookies"), "x");
+        assertThat(inside.setReadable(false)).isTrue();
+        try {
+            assertThat(BrowserDebugAction.deletedOnceLetGo(profile, 0)).as("closed").isFalse();
+        } finally {
+            assertThat(inside.setReadable(true)).isTrue();
+        }
+        assertThat(BrowserDebugAction.deletedOnceLetGo(profile, 60_000)).isTrue();
     }
 
     private interface Held extends AutoCloseable {
