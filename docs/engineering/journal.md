@@ -40,7 +40,17 @@ The trust rule moves to `core` (T2), and two finds from beside the road.
    failed run beside `F:0` was staged badly, and true: on Node 23 and later
    the device counted nothing. A test's sample output has the date of the
    tool that printed it.
-7. **A red that belongs to the test before can still be the product's.** A
+7. **"Never verified" is a defect until somebody looks.** Ledger 85 has asked
+   since v2.153.0 whether the Windows launcher reads the language
+   from the user's file. It does, and the line ended every start after it. The
+   conf's own comment said that this launcher expands nothing. The first look
+   took six minutes on a runner.
+8. **Start the app a second time.** Every check booted a fresh user directory.
+   What the app writes for its own next start is read by nobody but a second
+   start.
+9. **A state that stops the start can only be mended from outside.** Code in
+   the app does not run there, so the setup carries the repair.
+10. **A red that belongs to the test before can still be the product's.** A
    save fired after its test had ended. The filter that hid one such sentence
    had been there for weeks; the window it came from did not write what was
    waiting when it was closed.

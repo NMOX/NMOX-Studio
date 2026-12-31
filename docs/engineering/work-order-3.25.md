@@ -556,7 +556,7 @@ Each of these waits for a reason that is gone: a runner can do it.
 
 | Ledger | Question | Where |
 |---|---|---|
-| 85 | Does the Windows launcher read the language from the user's conf? | installed boot |
+| 85 | Does the Windows launcher read the language from the user's conf? | done, 3.24.15: it did, and never started again; the journey `language` and a step of the Windows installer check |
 | 26 | js-debug on Node 20 and 21 | with U2 |
 | 140 | Is the Angular template's underline painted? | a journey; the agent already opens files |
 | 147 | Does F5 start what the chord is bound to? | a journey |

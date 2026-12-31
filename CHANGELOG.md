@@ -11,6 +11,11 @@ whether a tool may start in a folder moved into the product's base module,
 where every window asks the same one. You are asked what you were asked
 before, and every folder you trusted stays trusted.
 
+**On Windows, choosing a language no longer stops NMOX Studio from starting.**
+If yours stopped after you chose one, install this version with the setup and
+it starts again. With the portable zip, delete
+`%APPDATA%\nmoxstudio\dev\etc\nmoxstudio.conf` and choose the language again.
+
 ### Security
 
 - **Taking trust back counts at once everywhere.** For up to three seconds
@@ -21,6 +26,12 @@ before, and every folder you trusted stays trusted.
 
 ### Fixed
 
+- **A language chosen in Options stopped the next start on Windows**, in every
+  release since 2.97.0, and a newer version did not start either. The
+  language is a line in your own launcher file, and the Windows launcher took
+  that line in place of every option the app is installed with. The line now
+  repeats those options, each start brings it up to date, and the setup
+  mends the line an earlier version left.
 - **VERITAS counts and names failed tests on Node 23 and later.** Node changed
   what `node --test` prints, and the device showed `P:0 F:0` beside a failed
   run, with an empty list behind FAILURES and nothing for *Re-run failed*.
@@ -35,6 +46,9 @@ before, and every folder you trusted stays trusted.
   gates that looked for the old names see the new ones, and the list of who
   may store a yes goes by a class's full name.
 - A red build of the Soak workflow prints what the failed test said.
+- The journey `language` chooses French in Options and starts the app again,
+  every night on three systems. The Windows installer check puts in the line
+  earlier releases wrote, sees the start fail, and sees the setup mend it.
 
 ## [3.24.14] - 2026-12-31
 

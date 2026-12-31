@@ -243,6 +243,11 @@ not a brand: nothing asks you to know NetBeans.
 
 ## Something is broken, or I have a question
 
+On Windows, a version before 3.24.15 did not start again after you chose a
+language in Options. Install the newest version with the setup, which mends
+it. With the portable zip, delete
+`%APPDATA%\nmoxstudio\dev\etc\nmoxstudio.conf` first.
+
 **Help ▸ Report a Problem…** opens a GitHub issue with your version,
 operating system, how it was installed and the last errors from the log
 already filled in, with tokens, passwords, mail addresses and home paths
