@@ -16,12 +16,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.netbeans.api.project.Project;
 import org.netbeans.modules.lsp.client.spi.LanguageServerProvider.LanguageServerDescription;
 import org.nmox.studio.core.process.ToolLocator;
+import org.nmox.studio.testsupport.StandIn;
+import org.openide.util.BaseUtilities;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
@@ -33,7 +33,6 @@ import org.openide.util.lookup.Lookups;
  * servers. Every case here is one the 3.18.0 review found wrong or found
  * held by no test.
  */
-@DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): the stand-in is a script, and on Windows the compiler must be an .exe")
 class TypeScriptMakesWayTest {
 
     private static final String SERVER = LanguageServers.TYPESCRIPT_BINARY;
@@ -47,6 +46,7 @@ class TypeScriptMakesWayTest {
     private final java.util.function.Consumer<Runnable> realLane = ServerTrust.lane;
     private final java.util.function.BooleanSupplier realRestart = ServerTrust.restart;
     private final java.util.function.Consumer<String> realStatus = ServerTrust.status;
+    private final java.util.function.Supplier<File> realGuard = NoWayOut.guard;
 
     private final AtomicBoolean trusted = new AtomicBoolean();
     private final List<String> restarts = new ArrayList<>();
@@ -65,6 +65,7 @@ class TypeScriptMakesWayTest {
         ServerTrust.lane = Runnable::run;
         ServerTrust.restart = () -> restarts.add("restart");
         ServerTrust.status = text -> { };
+        NoWayOut.guard = () -> new File("src/main/release/lsp/no-shares.cjs").getAbsoluteFile(); // Windows asks for it
         System.setProperty("nmox.shots.dir", "the notification is not under test"); // log only
     }
 
@@ -76,6 +77,7 @@ class TypeScriptMakesWayTest {
         ServerTrust.lane = realLane;
         ServerTrust.restart = realRestart;
         ServerTrust.status = realStatus;
+        NoWayOut.guard = realGuard;
         System.clearProperty("nmox.shots.dir");
         ServerTrust.forgetForTest();
         ServerTrust.tookRefusal();
@@ -173,7 +175,12 @@ class TypeScriptMakesWayTest {
         assertThat(LanguageServers.typeScriptToInstall(project.toFile())).isNull();
         typescript(project, "5.9.3", true);
         assertThat(LanguageServers.typeScriptToInstall(project.toFile())).as("it serves, and says itself what it leaves out").isNull();
-        assertThat(app.setExecutable(false)).isTrue();
+        if (BaseUtilities.isWindows()) {
+            // every .exe may be started there, so it is one that is gone; a running one can still be renamed
+            Files.move(app.toPath(), tmp.resolve("tsc.away"));
+        } else {
+            assertThat(app.setExecutable(false)).isTrue();
+        }
         TsNative.bundled = () -> TsNative.bundledExe(app);
         assertThat(TsNative.bundled.get()).as("a file that cannot be started serves nobody").isNull();
         assertThat(LanguageServers.typeScriptToInstall(project.toFile())).isNotNull();
@@ -243,19 +250,16 @@ class TypeScriptMakesWayTest {
         started.add(server);
         Path says = Path.of(tmp.toString(), "started-" + process(server).pid());
         long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(20);
-        while ((!Files.exists(says) || Files.size(says) == 0) && System.nanoTime() < until) {
+        while (!Files.exists(says) && System.nanoTime() < until) {
             Thread.sleep(20);
         }
-        return Files.readString(says).strip();
+        return Files.readString(says);
     }
 
     /** A program that writes down that it started, and waits for its input to end, as a language server does. */
     private File program(String at) throws Exception {
-        Path file = tmp.resolve(at);
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, "#!/bin/sh\necho '" + file + "' > '" + tmp + "/started-'$$\nexec /bin/cat > /dev/null\n");
-        assertThat(file.toFile().setExecutable(true)).isTrue();
-        return file.toFile();
+        StandIn program = StandIn.at(tmp.resolve(at));
+        return program.writes(tmp.resolve("started-" + StandIn.PID), program.path().toString()).reads(null).make().toFile();
     }
 
     private static void typescript(Path project, String version, boolean tsserver) throws Exception {
