@@ -324,6 +324,13 @@ class BlockAnswersTest {
         mouse(java.awt.event.MouseEvent.MOUSE_DRAGGED, rows.get(2).y() + rows.get(2).h() + 2);
     }
 
+    /** A pull that brings a component: the file says something else than the canvas, so the pieces are read anew. */
+    private void pullOneMoreComponent() throws Exception {
+        BlockWorkspace ws = BlockWorkspace.fromJson(new org.json.JSONObject(components(shop)));
+        ws.add().root().setParam("tag", "shop-pulled");
+        Files.writeString(shop.resolve(BlockIO.WORKSPACE_FILE), ws.toJson().toString(2) + "\n");
+    }
+
     private void savesNow() throws Exception {
         edt(() -> {
             ((javax.swing.Timer) field("saver")).stop();
@@ -350,6 +357,7 @@ class BlockAnswersTest {
     void aDragOverAPull() throws Exception {
         onePieceEach();
         edt(this::grabTheFirstPieceAndDragItDown);
+        pullOneMoreComponent();
         edt(() -> reload("pulled"));
         settle();
         edt(() -> mouse(java.awt.event.MouseEvent.MOUSE_RELEASED, 0));
@@ -374,17 +382,18 @@ class BlockAnswersTest {
     }
 
     @Test
-    @DisplayName("the add menu left open over a pull: the piece chosen is added, or it is said that it is not")
+    @DisplayName("the add menu left open over a pull: nothing is added, nothing is asked, and it is said")
     void theAddMenuOverAPull() throws Exception {
         Block parent = studio.currentDoc().root();
+        pullOneMoreComponent();
         edt(() -> reload("pulled"));
         settle();
         person.typed = "typed-element";
         edt(() -> ((BlockCanvas) field("canvas")).insertKind(BlockKind.ELEMENT, parent, 0));
         savesNow();
-        assertThat(person.asked).as("the parameters were asked for").hasSize(1);
-        assertThat(components(shop).contains("typed-element") || !refused.isEmpty())
-                .as("typed text is on the canvas, or a sentence says it is not").isTrue();
+        assertThat(person.asked).as("nothing is asked about a piece that is not there").isEmpty();
+        assertThat(refused).as("and it is said").hasSize(1);
+        assertThat(components(shop)).doesNotContain("typed-element");
     }
 
     @Test

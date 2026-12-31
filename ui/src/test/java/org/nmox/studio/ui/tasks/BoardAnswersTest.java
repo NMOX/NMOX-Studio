@@ -141,6 +141,23 @@ class BoardAnswersTest {
     }
 
     @Test
+    @DisplayName("a card the disk refused is written when the tab is shown again and the disk takes it")
+    void aRefusedCardIsTriedAgain() throws Exception {
+        assertThat(shop.setWritable(false)).isTrue();
+        try {
+            person.typed = "refused by the disk";
+            edt(() -> button("New card").doClick());
+            settle();
+            assertThat(text(shop)).doesNotContain("refused by the disk");
+        } finally {
+            shop.setWritable(true);
+        }
+        edt(() -> { window.componentShowing(); window.componentHidden(); });
+        settle();
+        assertThat(text(shop)).contains("refused by the disk");
+    }
+
+    @Test
     @DisplayName("control: over the product's own aim and rack, cards twice in a row, a fresh folder, closed and opened, there and back")
     void ordinaryUse() throws Exception {
         org.nmox.studio.rack.model.Rack rack = org.nmox.studio.rack.service.RackService.getDefault().getRack();
