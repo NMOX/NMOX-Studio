@@ -164,6 +164,7 @@ public final class DapProxy {
     // --- routing ---------------------------------------------------------
 
     private void onClientFrame(JSONObject frame) throws IOException {
+        PlatformPaths.own(frame, windows);
         if (!"request".equals(frame.optString("type"))) {
             if ("response".equals(frame.optString("type"))
                     && "attachedChildSession".equals(frame.optString("command"))) {
@@ -487,6 +488,7 @@ public final class DapProxy {
         }
 
         private void onPlatformFrame(JSONObject frame) throws IOException {
+            PlatformPaths.own(frame, windows);
             String type = frame.optString("type");
             if ("response".equals(type)
                     && "attachedChildSession".equals(frame.optString("command"))) {
@@ -828,6 +830,13 @@ public final class DapProxy {
     }
 
     private volatile long endGraceMillis = END_GRACE_MILLIS;
+
+    /** Test seam: speaks as it does on Windows. */
+    void windowsForTest() {
+        windows = true;
+    }
+
+    private volatile boolean windows = org.openide.util.BaseUtilities.isWindows();
 
     /** Whether the client has been told, by anyone, that the session ended. */
     private final AtomicBoolean endTold = new AtomicBoolean();

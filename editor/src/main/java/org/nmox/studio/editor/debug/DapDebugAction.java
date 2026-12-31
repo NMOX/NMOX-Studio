@@ -17,9 +17,11 @@ import org.netbeans.modules.lsp.client.debugger.api.DAPConfiguration;
 import org.nmox.studio.core.spi.DebugLauncher;
 import org.nmox.studio.editor.debug.dap.DapProxy;
 import org.nmox.studio.editor.debug.dap.JsDebugServer;
+import org.nmox.studio.editor.debug.dap.PlatformPaths;
 import org.nmox.studio.core.process.BatchCommand;
 import org.nmox.studio.core.process.ToolLocator;
 import org.openide.awt.StatusDisplayer;
+import org.openide.util.BaseUtilities;
 import org.openide.filesystems.FileObject;
 import org.openide.loaders.DataObject;
 import org.openide.util.RequestProcessor;
@@ -329,7 +331,7 @@ public class DapDebugAction extends BaseAction {
         // adapter's lifecycle; until then a failed configure/launch must
         // not leave the spawned adapter running for the IDE's lifetime
         try {
-            DAPConfiguration.create(adapter.getInputStream(), adapter.getOutputStream())
+            DAPConfiguration.create(adapter.getInputStream(), PlatformPaths.toAdapter(adapter.getOutputStream(), BaseUtilities.isWindows()))
                     .addConfiguration(pythonLaunchRequest(file, cwd, args, env, python))
                     .setSessionName("Python: " + file.getName())
                     .launch();
@@ -355,7 +357,7 @@ public class DapDebugAction extends BaseAction {
         Socket socket = null;
         try {
             socket = connectWithRetry(port, 20);
-            DAPConfiguration.create(socket.getInputStream(), socket.getOutputStream())
+            DAPConfiguration.create(socket.getInputStream(), PlatformPaths.toAdapter(socket.getOutputStream(), BaseUtilities.isWindows()))
                     .addConfiguration(Map.of(
                             "type", "go",
                             "request", "launch",

@@ -1,5 +1,6 @@
 package org.nmox.studio.editor.debug.dap;
 
+import java.io.ByteArrayInputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -68,6 +69,17 @@ final class DapFrames {
                     + payload.length + " of " + contentLength + " bytes)");
         }
         return new String(payload, StandardCharsets.UTF_8);
+    }
+
+    /** How many bytes the frame at {@code from} takes, or 0 while it is not whole. */
+    static int wholeLength(byte[] bytes, int from) throws IOException {
+        ByteArrayInputStream in = new ByteArrayInputStream(bytes, from, bytes.length - from);
+        int before = in.available();
+        try {
+            return read(in) == null ? 0 : before - in.available();
+        } catch (EOFException notYet) {
+            return 0;
+        }
     }
 
     /** Writes one frame and flushes. Callers serialize access per stream. */

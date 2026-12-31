@@ -314,6 +314,17 @@ class DapProxyTest {
         assertThat(session.awaitEof(5_000)).as("the platform's child session reads EOF").isTrue();
     }
 
+    @Test
+    @DisplayName("on Windows the adapter is told a file's own name, from the first link on")
+    void aFilesOwnNameOnWindows() throws Exception {
+        proxy.windowsForTest();
+        JSONObject breakpoints = new JSONObject().put("source", new JSONObject().put("path", "/C:/work/app.js"))
+                .put("breakpoints", new JSONArray().put(new JSONObject().put("line", 4)));
+        client.request("setBreakpoints", breakpoints);
+        JSONObject first = adapter.parentReceived();
+        assertThat(first.getJSONObject("arguments").getJSONObject("source").getString("path")).isEqualTo("C:\\work\\app.js");
+    }
+
     /** A child session as the platform opens it: dialed, greeted, and its target running. */
     private DapClient childSession() throws Exception {
         spliceChild();
@@ -340,6 +351,17 @@ class DapProxyTest {
 
         assertThat(session.awaitEvent("terminated")).isNotNull();
         assertThat(session.awaitEof(5_000)).as("then a clean end of the stream").isTrue();
+    }
+
+    @Test
+    @DisplayName("on Windows a child's session names a file its own way too")
+    void aChildsFileOnWindows() throws Exception {
+        proxy.windowsForTest();
+        DapClient session = childSession();
+        session.request("setBreakpoints", new JSONObject().put("source", new JSONObject().put("path", "/C:/work/child.js"))
+                .put("breakpoints", new JSONArray().put(new JSONObject().put("line", 4))));
+
+        assertThat(adapter.received(3).getJSONObject("arguments").getJSONObject("source").getString("path")).isEqualTo("C:\\work\\child.js");
     }
 
     @Test

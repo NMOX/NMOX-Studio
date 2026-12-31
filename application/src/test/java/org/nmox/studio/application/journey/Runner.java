@@ -40,7 +40,7 @@ public final class Runner {
 
     public static void main(String[] args) throws Exception {
         if (args.length != 5) {
-            System.err.println("usage: Runner <app dir> <agent jar> <jdk|own> <out dir> <journey|all|installs|templates|talk>");
+            System.err.println("usage: Runner <app dir> <agent jar> <jdk|own> <out dir> <journey|all|installs|debuggers|templates|talk>");
             System.exit(2);
         }
         Path app = Path.of(args[0]).toRealPath();
@@ -57,11 +57,13 @@ public final class Runner {
         Files.deleteIfExists(out.resolve("verdict.txt"));
         Map<String, Journey> journeys = new java.util.LinkedHashMap<>(Journeys.ALL);
         journeys.putAll(Journeys.INSTALLS);
+        journeys.putAll(Journeys.DEBUGGERS);
         journeys.putAll(Templates.ALL);
         journeys.putAll(Journeys.ALONE);
         List<String> names = switch (args[4]) {
             case "all" -> List.copyOf(Journeys.ALL.keySet());
             case "installs" -> List.copyOf(Journeys.INSTALLS.keySet());
+            case "debuggers" -> List.copyOf(Journeys.DEBUGGERS.keySet());
             case "templates" -> List.copyOf(Templates.ALL.keySet());
             default -> List.of(args[4]);
         };

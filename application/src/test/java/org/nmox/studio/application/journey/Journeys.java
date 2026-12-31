@@ -31,6 +31,9 @@ final class Journeys {
     /** {@code installs}: each fetches a real tool from its registry first, so a runner's journeys and not a developer's by default. */
     static final Map<String, Runner.Journey> INSTALLS = new LinkedHashMap<>();
 
+    /** {@code debuggers}: a real Chrome in a real window, and the debuggers a person installs for Python and Go. */
+    static final Map<String, Runner.Journey> DEBUGGERS = new LinkedHashMap<>();
+
     /** Asked for by name alone: they need a machine or an app that not every run has. */
     static final Map<String, Runner.Journey> ALONE = new LinkedHashMap<>();
 
@@ -40,7 +43,9 @@ final class Journeys {
         ALONE.put("mistyped", Journeys::mistyped);
         ALONE.put("network-folder", Journeys::networkFolder);
         ALONE.put("updated", Updated::updated);
-        ALONE.put("debugged-page", Journeys::debuggedPage);
+        DEBUGGERS.put("debugged-page", Journeys::debuggedPage);
+        DEBUGGERS.put("debugged-python", stage -> debuggedFile(stage, "app.py"));
+        DEBUGGERS.put("debugged-go", stage -> debuggedFile(stage, "main.go"));
         ALL.put("start", Journeys::start);
         ALL.put("debugged", Journeys::debugged);
         ALL.put("debugged-child", Journeys::debuggedChild);
@@ -520,6 +525,34 @@ final class Journeys {
         }
     }
 
+    /**
+     * The same for a file alone, through Debug File: Python's debugger and
+     * Go's are spoken to without the proxy that stands before Node's. Each
+     * needs its language and its debugger on the machine.
+     */
+    private static void debuggedFile(Runner.Stage stage, String file) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.debuggedFiles(stage.work());
+        Path before = project.resolve("before.txt");
+        Path after = project.resolve("after.txt");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            breakpoint(app, journal, hands, file);
+            hands.editor(file, "nmox-debug-file");
+            trusted(app, journal);
+            journal.await("the program waits", 120, () -> Files.exists(before) && enabled(app, DEBUG + "ContinueAction"));
+            journal.await("the margin shows the line it waits on", 30, () -> marked(app, file, Fixtures.BREAKPOINT, "Program Counter"));
+            Thread.sleep(500);
+            app.picture("waiting");
+            Journal.check(!Files.exists(after), "the program went past the breakpoint");
+            long program = Long.parseLong(Files.readString(before));
+            hands.action("Debug", DEBUG + "ContinueAction");
+            journal.await("the program is finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42") && ProcessHandle.of(program).isEmpty());
+            journal.await("nothing is debugged any more", 60, () -> !enabled(app, DEBUG + "KillAction"));
+        }
+    }
+
     /** Opens a file and puts a breakpoint on its line. */
     private static void breakpoint(App app, Journal journal, Hands hands, String file) throws Exception {
         hands.file(file);
@@ -541,7 +574,7 @@ final class Journeys {
      * The same in a page: the browser opens it, its script waits on the
      * breakpoint, goes on when it is let go, and Finish Debugger Session takes
      * the browser with it. The page's own requests say how far it is. It
-     * opens a real window of a real Chrome, so it is asked for by name.
+     * opens a real window of a real Chrome, so it is a runner's.
      */
     private static void debuggedPage(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();

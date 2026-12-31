@@ -152,6 +152,26 @@ final class Fixtures {
         return dir;
     }
 
+    /** The same program in Python and in Go, each debugged as the one file it is. */
+    static Path debuggedFiles(Path parent) throws IOException {
+        Path dir = Files.createDirectories(parent.resolve("journey-debugged-files"));
+        Files.writeString(dir.resolve("go.mod"), "module journey\n\ngo 1.21\n");
+        Files.writeString(dir.resolve("app.py"), """
+                import os
+                open('before.txt', 'w').write(str(os.getpid()))
+                answer = 6 * 7
+                open('after.txt', 'w').write(str(answer))
+                """);
+        Files.writeString(dir.resolve("main.go"), """
+                package main
+                import ("os"; "strconv")
+                func main() { answer := 6 * 7; os.WriteFile("before.txt", []byte(strconv.Itoa(os.Getpid())), 0o644)
+                os.WriteFile("after.txt", []byte(strconv.Itoa(answer)), 0o644)
+                }
+                """);
+        return dir;
+    }
+
     /**
      * The same, one process further down: the program behind the npm script
      * starts another one, and the breakpoint's line is in that. The first
