@@ -56,6 +56,28 @@ class PendingConnectionsTest {
     }
 
     @Test
+    @DisplayName("what an earlier start kept is held again, but not over a newer one, nor over a removal")
+    void takenUpAgain() throws Exception {
+        f.press("takeUp", project.toFile(), List.of(shop));
+        assertThat(f.window.pending.heldConnections)
+                .containsExactly(new PendingConnections.HeldConnection(project.toFile(), shop));
+
+        ConnectionSpec edited = new ConnectionSpec("c1", "shop", DbEngine.POSTGRES, "new.example", 5432, "shop", "", "");
+        f.press("holdUntilSaved", edited);
+        f.press("takeUp", project.toFile(), List.of(shop));
+        assertThat(f.window.pending.heldConnections).extracting(PendingConnections.HeldConnection::spec)
+                .containsExactly(edited);
+
+        // removed after the kept ones were read and before they are taken up
+        f.onEdt(() -> {
+            f.window.pending.heldConnections.clear();
+            return f.window.pending.removalsPending.add(new PendingConnections.HeldConnection(project.toFile(), shop));
+        });
+        f.press("takeUp", project.toFile(), List.of(shop));
+        assertThat(f.window.pending.heldConnections).isEmpty();
+    }
+
+    @Test
     @DisplayName("an edited connection replaces the one the file still names")
     void anEditReplaces() throws Exception {
         f.onEdt(() -> f.window.specs.add(shop));
