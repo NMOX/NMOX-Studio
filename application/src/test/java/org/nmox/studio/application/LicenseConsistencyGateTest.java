@@ -58,7 +58,9 @@ class LicenseConsistencyGateTest {
     @DisplayName("NBM metadata (root pom licenseName) says Apache 2.0")
     void nbmMetadata() throws Exception {
         assertThat(read("..", "pom.xml"))
-                .contains("<licenseName>Apache License, Version 2.0</licenseName>");
+                .contains("<licenseName>Apache License, Version 2.0</licenseName>")
+                .as("the name CycloneDX knows it by: without it the published list of parts gave our own modules no license")
+                .contains("<licenses>").contains("<name>Apache-2.0</name>");
     }
 
     /**

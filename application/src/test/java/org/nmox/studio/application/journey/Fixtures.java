@@ -153,6 +153,21 @@ final class Fixtures {
     }
 
     /**
+     * The same, one process further down: the program behind the npm script
+     * starts another one, and the breakpoint's line is in that. The first
+     * writes down what the second ended with.
+     */
+    static Path debuggedChild(Path parent) throws IOException {
+        Path dir = debugged(parent);
+        Files.move(dir.resolve("app.js"), dir.resolve("child.js"));
+        Files.writeString(dir.resolve("app.js"), """
+                const fs = require('fs');
+                require('child_process').fork('./child.js').on('exit', code => fs.writeFileSync('ended.txt', String(code)));
+                """);
+        return dir;
+    }
+
+    /**
      * A page whose script tells its server, before the breakpoint's line and
      * on it, that it got there, and the {@code .vscode/launch.json} that
      * debugs it in a browser.

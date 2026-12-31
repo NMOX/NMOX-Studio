@@ -43,6 +43,7 @@ final class Journeys {
         ALONE.put("debugged-page", Journeys::debuggedPage);
         ALL.put("start", Journeys::start);
         ALL.put("debugged", Journeys::debugged);
+        ALL.put("debugged-child", Journeys::debuggedChild);
         ALL.put("committed", Journeys::committed);
         ALL.put("withdrawn", Journeys::withdrawn);
         ALL.put("kept-in", Journeys::keptIn);
@@ -428,11 +429,7 @@ final class Journeys {
         try (App app = stage.start("--aim", project.toString())) {
             opened(app, journal, project);
             Hands hands = new Hands(app, journal, project);
-            hands.file("app.js");
-            app.ask("caret", "app.js", String.valueOf(Fixtures.BREAKPOINT));
-            journal.await("a breakpoint can be set", 30, () -> enabled(app, DEBUG + "ToggleBreakpointAction"));
-            hands.action("Debug", DEBUG + "ToggleBreakpointAction");
-            journal.await("the margin shows it", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Breakpoint"));
+            breakpoint(app, journal, hands, "app.js");
             int early = 0;
             for (int time = 1; time <= DEBUGGED_TIMES; time++) {
                 Files.deleteIfExists(before);
@@ -484,6 +481,63 @@ final class Journeys {
     }
 
     /**
+     * The same in a process that the debugged program started itself: it waits
+     * on its own breakpoint, goes on, and both are finished.
+     */
+    private static void debuggedChild(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.debuggedChild(stage.work());
+        Path before = project.resolve("before.txt");
+        Path after = project.resolve("after.txt");
+        Path ended = project.resolve("ended.txt");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Hands hands = new Hands(app, journal, project);
+            breakpoint(app, journal, hands, "child.js");
+            startDebugging(app, journal, hands);
+            journal.await("something waits", 90, () -> enabled(app, DEBUG + "ContinueAction"));
+            // on Windows each process may wait once before its first line (ledger 156)
+            for (int early = 1; !Files.exists(before); early++) {
+                Journal.check(App.windows() && early <= 4, "stopped before the first line of the child, " + early + " times");
+                try {
+                    hands.action("Debug", DEBUG + "ContinueAction");
+                } catch (Failed itWentOn) {
+                    journal.note("it went on by itself: " + itWentOn.getMessage());
+                }
+                Thread.sleep(2000);
+                journal.await("the child waits", 60, () -> Files.exists(before) || enabled(app, DEBUG + "ContinueAction"));
+            }
+            journal.await("the margin shows the child's line", 30, () -> marked(app, "child.js", Fixtures.BREAKPOINT, "Program Counter"));
+            Thread.sleep(500);
+            app.picture("waiting");
+            Journal.check(!Files.exists(after), "the child went past the breakpoint");
+            long child = Long.parseLong(Files.readString(before));
+            Journal.check(ProcessHandle.of(child).isPresent(), "the child does not run");
+            hands.action("Debug", DEBUG + "ContinueAction");
+            journal.await("both are finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42")
+                    && Files.exists(ended) && Files.readString(ended).equals("0") && ProcessHandle.of(child).isEmpty());
+            journal.await("nothing is debugged any more", 60, () -> !enabled(app, DEBUG + "KillAction"));
+        }
+    }
+
+    /** Opens a file and puts a breakpoint on its line. */
+    private static void breakpoint(App app, Journal journal, Hands hands, String file) throws Exception {
+        hands.file(file);
+        app.ask("caret", file, String.valueOf(Fixtures.BREAKPOINT));
+        journal.await("a breakpoint can be set", 30, () -> enabled(app, DEBUG + "ToggleBreakpointAction"));
+        hands.action("Debug", DEBUG + "ToggleBreakpointAction");
+        journal.await("the margin shows it", 30, () -> marked(app, file, Fixtures.BREAKPOINT, "Breakpoint"));
+    }
+
+    /** Starts the project's own configuration for the first time, and says yes to the folder. */
+    private static void startDebugging(App app, Journal journal, Hands hands) throws Exception {
+        hands.action("Debug", "org.nmox.studio.tools.vscode.StartDebuggingAction");
+        hands.dialog("Start Debugging");
+        hands.button("dialog:Start Debugging", "Debug");
+        trusted(app, journal);
+    }
+
+    /**
      * The same in a page: the browser opens it, its script waits on the
      * breakpoint, goes on when it is let go, and Finish Debugger Session takes
      * the browser with it. The page's own requests say how far it is. It
@@ -512,15 +566,8 @@ final class Journeys {
         try (App app = stage.start("--aim", project.toString())) {
             opened(app, journal, project);
             Hands hands = new Hands(app, journal, project);
-            hands.file("app.js");
-            app.ask("caret", "app.js", String.valueOf(Fixtures.BREAKPOINT));
-            journal.await("a breakpoint can be set", 30, () -> enabled(app, DEBUG + "ToggleBreakpointAction"));
-            hands.action("Debug", DEBUG + "ToggleBreakpointAction");
-            journal.await("the margin shows it", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Breakpoint"));
-            hands.action("Debug", "org.nmox.studio.tools.vscode.StartDebuggingAction");
-            hands.dialog("Start Debugging");
-            hands.button("dialog:Start Debugging", "Debug");
-            trusted(app, journal);
+            breakpoint(app, journal, hands, "app.js");
+            startDebugging(app, journal, hands);
             journal.await("the page waits", 120, () -> said.contains("before") && enabled(app, DEBUG + "ContinueAction"));
             journal.await("the margin shows the line it waits on", 30, () -> marked(app, "app.js", Fixtures.BREAKPOINT, "Program Counter"));
             Thread.sleep(500);
