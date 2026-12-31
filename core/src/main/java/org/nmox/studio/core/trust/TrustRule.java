@@ -563,7 +563,10 @@ public final class TrustRule {
         long version = GRANTS_VERSION.get();
         Seen before = SEEN.get(key);
         if (before != null && before.version() != version) {
-            before = null; // put there by a look that ended while a yes was taken back
+            // put there by a look that ended while a yes was taken back, between that look's last
+            // question and the clearing. No test holds this or the same line below: the gap is
+            // between two statements of two threads, and everywhere else the clearing hides it
+            before = null;
         }
         if (before != null && !fresh && now - before.at() < SEEN_FOR_NANOS) {
             return before.start();
