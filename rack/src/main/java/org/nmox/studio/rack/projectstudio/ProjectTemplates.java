@@ -1567,7 +1567,7 @@ public enum ProjectTemplates {
                   <meta charset="utf-8">
                   <title>%s</title>
                   <link rel="stylesheet" href="css/style.css">
-                  <script src="vendor/jquery-3.7.1.min.js"></script>
+                  <script src="vendor/jquery-3.8.0.min.js"></script>
                   <script src="js/app.js"></script>
                 </head>
                 <body>
@@ -1600,9 +1600,9 @@ public enum ProjectTemplates {
                 """);
             // the bundled pinned build, byte for byte (see the Classic Kit's
             // NOTICE-vendor.md for provenance and SHA-256)
-            Path vendored = dir.resolve("vendor/jquery-3.7.1.min.js");
+            Path vendored = dir.resolve("vendor/jquery-3.8.0.min.js");
             Files.createDirectories(vendored.getParent());
-            Files.write(vendored, ClassicKit.vendorBytes("jquery-3.7.1.min.js"));
+            Files.write(vendored, ClassicKit.vendorBytes("jquery-3.8.0.min.js"));
         }
 
         @Override
@@ -1635,7 +1635,7 @@ public enum ProjectTemplates {
         @Override
         String readmeHints() {
             return """
-                - no install, no build: index.html loads `vendor/jquery-3.7.1.min.js` from a
+                - no install, no build: index.html loads `vendor/jquery-3.8.0.min.js` from a
                   plain script tag and `js/app.js` does its work in $(document).ready
                 - IGNITE on IGNITION serves this folder statically and VITALS scores the page
                 - DYNAMO runs taskfiles: add a Gruntfile.js or gulpfile.js (File → Classic

@@ -72,7 +72,7 @@ le schéma contre la sortie réelle), et porte l’annotation
 | `run_history` | Les lancements et les sorties de l’enregistreur de vol, les plus récents d’abord, chaque sortie avec sa commande, son code et sa durée ; une exécution que vous avez arrêtée vous-même se lit `stopped`, jamais `failed` | `limit` |
 | `live_servers` | Chaque serveur de développement dont l’IDE sait qu’il sert, avec son URL | — |
 | `live_runs` | Chaque commande en cours à cet instant (ce que le ■ de la barre d’outils arrêterait), avec son heure de démarrage | — |
-| `last_failure` | L’exécution échouée la plus récente : appareil, commande, code de sortie, jusqu’à cinq lignes d’erreur | — |
+| `last_failure` | L’exécution échouée la plus récente : appareil, commande, code de sortie, jusqu’à cinq lignes de sa sortie qui disent ce qui a échoué | — |
 | `diagnostics` | Ce que les linters et les vérificateurs signalent en ce moment | `file` (filtre par sous-chaîne) |
 | `find_symbol` | Où un nom est déclaré — le même index qu’Aller au symbole (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | La structure d’un fichier — les éléments mêmes du Navigateur | `file` |

@@ -52,6 +52,41 @@ class KvasirConsentTest {
     }
 
     @Test
+    @DisplayName("a yes to error lines is not a yes to normal output: the question comes again and says why, once")
+    void theOlderYesDoesNotCount() {
+        assertThat(KvasirConsent.failureMessage(ctx())).contains("lines of what the command printed").doesNotContain("asks again", "{6}");
+
+        KvasirConsent.grantErrorLinesForTest();
+        assertThat(KvasirConsent.isGranted()).isFalse();
+        assertThat(KvasirConsent.wasEverGranted()).as("the first step is still done").isTrue();
+        assertThat(KvasirConsent.failureMessage(ctx())).contains("asks again", "error lines only");
+
+        KvasirConsent.grant();
+        assertThat(KvasirConsent.isGranted()).isTrue();
+        assertThat(KvasirConsent.grantedErrorLines()).as("nothing left to explain").isFalse();
+    }
+
+    @Test
+    @DisplayName("the consent sentence is whole in every language, with and without the older yes")
+    void inEveryLanguage() {
+        java.util.Locale before = java.util.Locale.getDefault();
+        try {
+            for (String language : java.util.List.of("en", "ar", "de", "es", "fr", "he", "hi", "id", "pl", "pt", "ru", "tl", "uk", "vi", "zh")) {
+                java.util.Locale.setDefault(java.util.Locale.forLanguageTag(language));
+                KvasirConsent.revokeForTest();
+                String first = KvasirConsent.failureMessage(ctx());
+                KvasirConsent.grantErrorLinesForTest();
+                String again = KvasirConsent.failureMessage(ctx());
+                assertThat(first).as(language).startsWith("<html>").endsWith("</html>").contains("npm test", "VERITAS", "app").doesNotContain("{");
+                assertThat(again).as(language).startsWith(first.replaceFirst("\\u2069?</html>$", "")).endsWith("</html>"); // where the sentence is isolated, its mark closes behind it
+                assertThat(again.length()).as(language).isGreaterThan(first.length() + 20);
+            }
+        } finally {
+            java.util.Locale.setDefault(before);
+        }
+    }
+
+    @Test
     @DisplayName("headless requestConsent auto-allows but persists nothing")
     void headlessAutoAllowsWithoutPersisting() {
         // surefire runs headless, so this exercises the no-human branch

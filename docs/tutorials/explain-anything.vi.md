@@ -26,9 +26,10 @@ có khóa thì không có lời gọi — gương mặt nào cũng nói thật �
 ## Bốn gương mặt
 
 1. **Một lần chạy hỏng (giá).** Gắn KVASIR, chạy thứ gì đó thất bại, nhấn
-   **EXPLAIN**. Những gì được gửi: lệnh, mã thoát và tối đa năm dòng lỗi được
-   lấy mẫu. Xem [bài hướng dẫn KVASIR](kvasir.vi.md) để đi trọn vẹn, kể cả sợi
-   dây tự giải thích một lần hỏng của VERITAS mà không cần bấm.
+   **EXPLAIN**. Những gì được gửi: lệnh, mã thoát và tối đa năm dòng đầu ra
+   cho biết điều gì đã sai. Xem [bài hướng dẫn KVASIR](kvasir.vi.md) để đi
+   trọn vẹn, kể cả sợi dây tự giải thích một lần hỏng của VERITAS mà không cần
+   bấm.
 
 2. **Mã của bạn (trình soạn thảo).** Chọn mã ở bất kỳ ngôn ngữ nào → nhấp
    chuột phải → **Hỏi KVASIR về vùng chọn…** rồi gõ câu hỏi. Những gì được gửi:

@@ -29,7 +29,7 @@ Opciones ▸ Rack y nube.
 1. **Provoca un fallo.** Ejecuta algo que falle: una compilación con un
    error de sintaxis, una prueba que lanza una excepción. El registrador
    de vuelo del rack captura el comando, el código de salida y hasta cinco
-   líneas de error de muestra.
+   líneas de la salida que dicen qué falló.
 
 2. **Monta KVASIR** desde la paleta (categoría Observar) y pulsa
    **EXPLAIN**.
@@ -37,11 +37,12 @@ Opciones ▸ Rack y nube.
 3. **Da tu consentimiento (la primera vez).** KVASIR tiene su propio
    diálogo de consentimiento, que aparece una vez por proveedor, nombra
    al proveedor que recibe los datos y detalla exactamente lo que sale de
-   tu máquina: el comando que falló, su código de salida, ≤5 líneas de
-   error, el nombre del dispositivo y el nombre del proyecto, y nada más
-   (ni código fuente, ni entorno, ni secretos). La confianza del espacio
-   de trabajo protege la *ejecución* de código; este flujo de datos hacia
-   fuera tiene su propia compuerta.
+   tu máquina: el comando que falló, su código de salida, ≤5 líneas de su
+   salida, el nombre del dispositivo y el nombre del proyecto, y nada más
+   (ni código fuente, ni entorno). Lo que parece una clave o una
+   contraseña se quita antes. La confianza del espacio de trabajo protege
+   la *ejecución* de código; este flujo de datos hacia fuera tiene su
+   propia compuerta.
 
 4. **Lee el veredicto.** En la pantalla LCD de varias líneas aparece un
    diagnóstico breve; pulsa **VIEW** para abrir la explicación completa

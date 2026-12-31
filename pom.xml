@@ -108,6 +108,9 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
+                <!-- Held: 3.8.0 asks for Maven 3.9.0 itself, so on an older one
+                     Maven would refuse this plugin before the rule below could
+                     say what to install. It brings nothing that we use. -->
                 <version>3.7.0</version>
             </plugin>
             <!-- Pinned at the version every module already resolved
@@ -174,7 +177,13 @@
                          in that JDK's native library) and does not exist on
                          Windows, whose only store is the registry; nbjunit's
                          factory is plain Java and the same on all three. Held by
-                         TestPreferencesGateTest. -->
+                         TestPreferencesGateTest.
+
+                         The line before it gives every test JVM the shared pool
+                         of the smallest machine we build on: GitHub's Mac has
+                         three cores, so two threads. A test that needed a third
+                         was green everywhere else and stopped the pull request
+                         of 3.24.16. Held by TestPoolGateTest. -->
                     <argLine>@{argLine}
                         --add-opens=java.base/java.net=ALL-UNNAMED
                         --add-opens=java.base/java.lang=ALL-UNNAMED
@@ -184,6 +193,7 @@
                         --add-opens=java.base/java.util=ALL-UNNAMED
                         --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED
                         --add-opens=java.desktop/java.awt=ALL-UNNAMED
+                        -Djava.util.concurrent.ForkJoinPool.common.parallelism=2
                         -Djava.util.prefs.PreferencesFactory=org.netbeans.junit.internal.MemoryPreferencesFactory</argLine>
                     <!-- Run the unit suite headless so it matches CI and never
                          pops a real Swing dialog (e.g. a workspace-trust prompt)
@@ -254,8 +264,8 @@
                                     <message>NMOX Studio builds with JDK 25 or newer (this JVM is ${java.version}). OpenJFX 26's jars are class-file 68, so an older javac fails the ui module as hundreds of misleading "cannot find symbol: variable Bundle" errors instead of saying this. Point JAVA_HOME at a JDK 25 - macOS: brew install openjdk@25, then export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home ; anywhere: Temurin 25 (https://adoptium.net) or Zulu 25 (https://www.azul.com/downloads/). The bytecode still targets 21 - only the build JDK moved.</message>
                                 </requireJavaVersion>
                                 <requireMavenVersion>
-                                    <version>[3.6.3,)</version>
-                                    <message>NMOX Studio builds with Maven 3.6.3 or newer (this is ${maven.version}). Get a current one from https://maven.apache.org/download.cgi or your package manager (brew install maven).</message>
+                                    <version>[3.9.0,)</version>
+                                    <message>NMOX Studio builds with Maven 3.9.0 or newer (this is ${maven.version}); the test runner needs it. Get a current one from https://maven.apache.org/download.cgi or your package manager (brew install maven).</message>
                                 </requireMavenVersion>
                             </rules>
                         </configuration>

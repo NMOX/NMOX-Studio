@@ -68,7 +68,7 @@ real output by the build), and is annotated `readOnlyHint: true`.
 | `run_history` | The flight recorder's launches and exits, newest first, each exit with its command, code and duration; a run you stopped yourself reads `stopped`, never `failed` | `limit` |
 | `live_servers` | Every dev server the IDE knows is serving, with its URL | — |
 | `live_runs` | Every command running right now (what the toolbar ■ would stop), with when it started | — |
-| `last_failure` | The most recent failed run: device, command, exit code, up to five error lines | — |
+| `last_failure` | The most recent failed run: device, command, exit code, up to five lines of its output that say why | — |
 | `diagnostics` | What the linters and checkers currently report | `file` (substring filter) |
 | `find_symbol` | Where a name is declared — the same index as Go to Symbol (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | One file's structure — the Navigator's own items | `file` |

@@ -26,7 +26,8 @@ obejmuje każde oblicze KVASIR i jest też w Opcje ▸ Stojak i chmura.
 
 1. **Wywołaj porażkę.** Uruchom coś, co pada — budowanie z błędem
    składni, test, który rzuca wyjątek. Rejestrator lotu stojaka zapisuje
-   polecenie, kod wyjścia i do pięciu próbek wierszy błędu.
+   polecenie, kod wyjścia i do pięciu wierszy wyjścia, które mówią, co
+   poszło nie tak.
 
 2. **Wstaw KVASIR** z palety (kategoria Obserwacja) i naciśnij
    **EXPLAIN**.
@@ -34,10 +35,11 @@ obejmuje każde oblicze KVASIR i jest też w Opcje ▸ Stojak i chmura.
 3. **Udziel zgody (za pierwszym razem).** KVASIR ma własne, jednorazowe
    okno zgody, osobne dla każdego dostawcy, które nazywa firmę
    otrzymującą dane i wylicza dokładnie, co opuszcza twoją maszynę:
-   nieudane polecenie, jego kod wyjścia, ≤5 wierszy błędu, nazwę
+   nieudane polecenie, jego kod wyjścia, ≤5 wierszy jego wyjścia, nazwę
    urządzenia i nazwę projektu — i nic więcej (bez kodu źródłowego, bez
-   środowiska, bez sekretów). Zaufanie do obszaru roboczego pilnuje
-   *uruchamiania* kodu; ten wychodzący przepływ danych ma własną bramkę.
+   środowiska). To, co wygląda na klucz lub hasło, jest najpierw
+   usuwane. Zaufanie do obszaru roboczego pilnuje *uruchamiania* kodu;
+   ten wychodzący przepływ danych ma własną bramkę.
 
 4. **Przeczytaj werdykt.** Krótka diagnoza pojawia się na wielowierszowym
    wyświetlaczu; naciśnij **VIEW**, żeby otworzyć pełne wyjaśnienie w oknie

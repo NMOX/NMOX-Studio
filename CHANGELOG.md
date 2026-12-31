@@ -4,6 +4,50 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.17] - 2026-12-31
+
+**KVASIR is told why a test failed.** Most test tools print a failure as
+normal output, and KVASIR was sent error lines only, so it often knew no more
+than the exit code. It now reads both and sends up to five lines that say
+what went wrong.
+
+**KVASIR asks for your consent once more**, for each provider, because what
+it sends has changed. Your earlier yes was for error lines. Until you answer,
+nothing is sent, and a cable into KVASIR waits for you to press EXPLAIN once.
+
+### Changed
+
+- **KVASIR's five lines are chosen, not the first five.** Lines that name a
+  cause go first, then those that name what failed, from the beginning and the
+  end of what was printed. Before, `cargo test` sent "Compiling" and
+  "Finished", and `node --test` and `go test` sent nothing.
+- **What looks like a key or a password is taken out** of the command and the
+  lines before KVASIR or a coding agent on the agent port reads them, a
+  private key over several lines too. A password in the middle of a sentence
+  cannot be told from other words.
+- **BLACKBOX shows the reason of a failed run too** when it came as normal
+  output or after the first five error lines, and a failed run can still be
+  explained after a restart.
+- **New classic projects get jQuery 3.8.0**, from 3.7.1.
+
+### Fixed
+
+- **Running Classic Kit again no longer loads a library twice.** On a page
+  that an earlier NMOX Studio had wired, a newer copy was put behind the old
+  one, and a second jQuery drops every plugin of the first.
+
+### For contributors
+
+- **The build needs Maven 3.9**, and says so at its first step. We said 3.6.3,
+  but the test runner needs 3.9.0, so Ubuntu 24.04's Maven 3.8.7 passed our
+  check and failed later. A gate reads what each plugin asks for.
+- Every test JVM has the shared pool of a three-core Mac, and the app is also
+  started as on a computer in Saudi Arabia, on all three systems.
+- NetBeans 32 was measured and is held: with Arabic digits it does not start,
+  and a git key with a passphrase no longer signs in
+  (`docs/engineering/release320-dossier.md`).
+- The software bill of materials is made with CycloneDX 2.9.3.
+
 ## [3.24.16] - 2026-12-31
 
 **The pictures show the product at work.** On the README, the website and in
@@ -28851,6 +28895,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.17]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.16...v3.24.17
 [3.24.16]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.15...v3.24.16
 [3.24.15]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.14...v3.24.15
 [3.24.14]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.13...v3.24.14

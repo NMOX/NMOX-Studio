@@ -41,7 +41,8 @@ import org.openide.util.NbPreferences;
  */
 @org.openide.util.NbBundle.Messages({
     "KvasirConsent_recipient={0}''s API ({1})",
-    "KvasirConsent_failureMessage=<html><b>Send this failure to {0} for an explanation?</b><br><br>KVASIR will send <b>only</b> the following, and nothing else:<ul><li>the failing command: <code>{1}</code></li><li>its exit code: <code>{2}</code></li><li>up to five sampled error lines</li><li>the device (task lane): <code>{3}</code></li><li>the project name: <code>{4}</code></li></ul>It does <b>not</b> send your source files, environment variables, or any secret.<br><br>{5} This choice is remembered.</html>",
+    "KvasirConsent_failureMessage=<html><b>Send this failure to {0} for an explanation?</b><br><br>KVASIR will send <b>only</b> the following, and nothing else:<ul><li>the failing command: <code>{1}</code></li><li>its exit code: <code>{2}</code></li><li>up to five lines of what the command printed, the ones that say what went wrong</li><li>the device (task lane): <code>{3}</code></li><li>the project name: <code>{4}</code></li></ul>It does <b>not</b> send your source files or environment variables. What looks like a key or a password is taken out first.<br><br>{5} This choice is remembered.{6}</html>",
+    "KvasirConsent_askedAgain=KVASIR asks again because it now also reads normal output. Your earlier yes was for error lines only.",
     "KvasirConsent_sendToKvasir=Send to KVASIR",
     "KvasirConsent_keepLocal=Keep Local",
     "KvasirConsent_failureTitle=KVASIR — send failure for explanation?",
@@ -69,7 +70,11 @@ public final class KvasirConsent {
     private static final Preferences PREFS = migrated(
             NbPreferences.forModule(KvasirConsent.class),
             Preferences.userNodeForPackage(KvasirConsent.class));
-    private static final String GRANTED_KEY = "kvasir.external.consent";
+    private static final String GRANTED_KEY = "kvasir.output.consent";
+    /** The yes that was given until 3.24.16, to a dialog that said "error lines".
+     *  Lines of stdout go out since, so it counts for nothing but the words
+     *  that say why the question comes again. */
+    private static final String ERROR_LINES_KEY = "kvasir.external.consent";
     /** The CODE flow's own grant. The failure-flow dialog above promises
      *  "does not send your source files" — so a grant given there can
      *  never authorize sending source. Ask KVASIR asks its own question. */
@@ -184,9 +189,25 @@ public final class KvasirConsent {
         return granted(GRANTED_KEY);
     }
 
+    /** Whether there is an older yes, for error lines only: why the question comes again. */
+    static boolean grantedErrorLines() {
+        return granted(ERROR_LINES_KEY);
+    }
+
+    /** Whether the person has ever said yes to this flow, also to what it asked before. */
+    public static boolean wasEverGranted() {
+        return isGranted() || grantedErrorLines();
+    }
+
+    /** Test hook: the yes a build up to 3.24.16 stored. */
+    static void grantErrorLinesForTest() {
+        record(ERROR_LINES_KEY);
+    }
+
     /** Records consent (used after the dialog is accepted). */
     static void grant() {
         record(GRANTED_KEY);
+        PREFS.remove(scoped(ERROR_LINES_KEY));
     }
 
     /**
@@ -247,14 +268,15 @@ public final class KvasirConsent {
     /** Test hook: forget the configured provider's grant. */
     static void revokeForTest() {
         PREFS.remove(scoped(GRANTED_KEY));
+        PREFS.remove(scoped(ERROR_LINES_KEY));
     }
 
     /**
      * Ensures consent, prompting once if needed. Returns true when KVASIR
      * may send. The dialog names exactly what is sent — the failing
-     * command, its exit code, up to five error lines, the device name and
-     * the project name — and what is not: no source, no environment, no
-     * secrets. A blocking platform dialog, safe to call from any thread.
+     * command, its exit code, up to five lines it printed, the device name
+     * and the project name — and what is not: no source file and no
+     * environment. A blocking platform dialog, safe to call from any thread.
      */
     public static boolean requestConsent(FailureContext ctx) {
         if (isGranted()) {
@@ -266,9 +288,7 @@ public final class KvasirConsent {
         if (GraphicsEnvironment.isHeadless()) {
             return true;
         }
-        String message = Bundle.KvasirConsent_failureMessage(recipient(), escape(ctx.command()),
-                String.valueOf(ctx.exitCode()), escape(ctx.device()), escape(ctx.projectName()),
-                keyLine());
+        String message = failureMessage(ctx);
         Object sendOption = Bundle.KvasirConsent_sendToKvasir();
         Object keepLocal = Bundle.KvasirConsent_keepLocal();
         NotifyDescriptor nd = new NotifyDescriptor(
@@ -283,6 +303,12 @@ public final class KvasirConsent {
             return true;
         }
         return false;
+    }
+
+    static String failureMessage(FailureContext ctx) {
+        return Bundle.KvasirConsent_failureMessage(recipient(), escape(ctx.command()),
+                String.valueOf(ctx.exitCode()), escape(ctx.device()), escape(ctx.projectName()),
+                keyLine(), grantedErrorLines() ? "<br><br>" + Bundle.KvasirConsent_askedAgain() : "");
     }
 
     // ---- kind-scoped consent for SPI-published flows ---------------------

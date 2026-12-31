@@ -28,9 +28,9 @@ the user guide's KVASIR section has the details.
 
 ## The four faces
 
-1. **A failed run (the rack).** Mount KVASIR, run something that
-   fails, press **EXPLAIN**. What's sent: the command, exit code, and
-   up to five sampled error lines. See [the KVASIR
+1. **A failed run (the rack).** Mount KVASIR, run something that fails,
+   press **EXPLAIN**. What's sent: the command, exit code, and up to
+   five lines of the output that say what went wrong. See [the KVASIR
    tutorial](kvasir.md) for the full walk, including the cable that
    auto-explains a VERITAS failure hands-free.
 

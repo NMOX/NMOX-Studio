@@ -686,12 +686,19 @@ address to another server, or the same one between `https://` and
 
 - the failing command (e.g. `npm test`);
 - its exit code;
-- up to five sampled lines of error output;
+- up to five lines of what the command printed, on either stream, the
+  ones that say what went wrong;
 - the device (task lane) that ran it (e.g. `VERITAS`);
 - the project's name.
 
-It does **not** send your source files, your environment variables, your
-`.env`, or any secret. Your API key authenticates the request and is never
+It does **not** send your source files, your environment variables or your
+`.env`. A line of output can quote a line of your code, as a failed
+assertion does. What looks like a key or a password is taken out of the
+command and the lines first; a password in the middle of a sentence has no
+shape to be known by, so a tool that prints one can still give it away.
+Until 3.24.16 only error lines were sent. Many test tools print a failure
+as normal output, so since then both are read, and a yes from before does
+not count: KVASIR asks once more and says why. Your API key authenticates the request and is never
 part of the message (a model server with no key stored is sent none, and
 the dialog says so). The consent is remembered; everything is off until you
 press the button.

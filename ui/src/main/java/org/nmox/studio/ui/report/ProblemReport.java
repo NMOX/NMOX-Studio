@@ -1,5 +1,6 @@
 package org.nmox.studio.ui.report;
 
+import org.nmox.studio.core.secrets.SecretShapes;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

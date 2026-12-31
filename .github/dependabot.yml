@@ -46,6 +46,11 @@ updates:
       - dependency-name: "org.netbeans.api:*"
       - dependency-name: "org.netbeans.modules:*"
       - dependency-name: "org.netbeans.cluster:*"
+      # From 3.8.0 on the enforcer needs Maven 3.9.0 itself. Its one work here
+      # is to tell a contributor with an older Maven what to install, and
+      # Maven would refuse the plugin before it could (2026-12-31).
+      - dependency-name: "org.apache.maven.plugins:maven-enforcer-plugin"
+        versions: [">=3.8.0"]
 
   # The GitHub Actions used by the build/release workflows.
   - package-ecosystem: github-actions

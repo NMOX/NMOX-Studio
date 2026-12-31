@@ -21,8 +21,7 @@ import org.openide.util.lookup.ServiceProvider;
  * device it was said to come from, so VERITAS showed {@code P:0 F:0} and no
  * FAIL lamp beside KVASIR's words about its failed test. Here VERITAS runs
  * the suite of a small cart whose discount takes ten off instead of ten
- * percent (its reporter writes to the error stream, the one KVASIR is given
- * lines of), and the cable from its FAIL jack makes KVASIR ask, as it does for
+ * percent, and the cable from its FAIL jack makes KVASIR ask, as it does for
  * anybody who has given their consent. The answer comes from the real
  * service; without a key the picture is skipped.
  */

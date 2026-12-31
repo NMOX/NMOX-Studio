@@ -56,6 +56,60 @@ class ContributorFloorGateTest {
                 .contains("<requireMavenVersion>");
     }
 
+    /**
+     * Each plugin's own descriptor says which Maven it needs. We said 3.6.3
+     * while surefire needed 3.9.0, so a contributor on Ubuntu 24.04, whose
+     * package is 3.8.7, passed our check and failed later in its words.
+     */
+    @Test
+    @DisplayName("the Maven the pom asks for is enough for every plugin of the build")
+    void theMavenFloorIsTrue() throws Exception {
+        String pom = read(REPO.resolve("pom.xml"));
+        Matcher rule = Pattern.compile("<requireMavenVersion>\\s*<version>\\[([\\d.]+),\\)</version>").matcher(pom);
+        assertThat(rule.find()).isTrue();
+        Runtime.Version floor = Runtime.Version.parse(rule.group(1).replaceAll("(\\.0)+$", ""));
+        // the repository this very build reads, whatever its place
+        Path junit = Path.of(Test.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path repository = junit;
+        while (!Files.isDirectory(repository.resolve("org/apache/maven/plugins"))) {
+            repository = repository.getParent();
+            assertThat(repository).as("the local repository above %s", junit).isNotNull();
+        }
+        List<String> read = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        Matcher plugin = Pattern.compile("<plugin>\\s*(?:<groupId>([\\w.]+)</groupId>\\s*)?<artifactId>([\\w.-]+)</artifactId>"
+                + "\\s*(?:<!--.*?-->\\s*)?<version>([^<]+)</version>", Pattern.DOTALL).matcher(pom);
+        while (plugin.find()) {
+            assertThat(plugin.group(3)).as("the version of %s, as a number that this test can look up", plugin.group(2)).matches("[\\w.-]+");
+            String group = plugin.group(1) == null ? "org.apache.maven.plugins" : plugin.group(1);
+            Path jar = repository.resolve(group.replace('.', '/')).resolve(plugin.group(2)).resolve(plugin.group(3))
+                    .resolve(plugin.group(2) + "-" + plugin.group(3) + ".jar");
+            if (!Files.isRegularFile(jar)) {
+                continue; // of a phase that this build does not reach; the ones that ran are asked for below
+            }
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+                java.util.zip.ZipEntry entry = zip.getEntry("META-INF/maven/plugin.xml");
+                if (entry == null) {
+                    continue; // a plugin of SpotBugs, not of Maven
+                }
+                String descriptor = new String(zip.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8);
+                read.add(plugin.group(2));
+                Matcher needs = Pattern.compile("<requiredMavenVersion>\\[?([\\d.]+)").matcher(descriptor);
+                if (needs.find() && Runtime.Version.parse(needs.group(1).replaceAll("(\\.0)+$", "")).compareTo(floor) > 0) {
+                    problems.add(plugin.group(2) + " " + plugin.group(3) + " needs Maven " + needs.group(1));
+                }
+            }
+        }
+        assertThat(read).as("plugins whose descriptor was read: these ran before this test did")
+                .contains("maven-enforcer-plugin", "maven-compiler-plugin", "maven-surefire-plugin", "nbm-maven-plugin");
+        assertThat(problems).as("the pom says Maven %s is enough", rule.group(1)).isEmpty();
+        String said = "Maven " + rule.group(1).replaceAll("(\\.0)+$", "") + "+";
+        for (String page : List.of("build.sh", "README.md", "CONTRIBUTING.md", "CLAUDE.md", "docs/README.md")) {
+            assertThat(Pattern.compile("Maven \\d[\\d.]*\\+").matcher(read(REPO.resolve(page))).results().map(m -> m.group()).distinct())
+                    .as("what %s asks a contributor for", page).containsExactly(said);
+        }
+    }
+
     @Test
     @DisplayName("every CI setup-java installs at least the enforced JDK, and no step name says otherwise")
     void ciAgrees() throws IOException {

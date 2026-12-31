@@ -17,7 +17,7 @@ for the five platform ideas everything rides on.
 
 ## Build and run
 
-- **JDK 25** to build, and **Maven 3.6.3+**. The root pom refuses an
+- **JDK 25** to build, and **Maven 3.9+**. The root pom refuses an
   older JDK at `validate` with the reason and where to get one, because
   on JDK 21 the failure is otherwise hundreds of misleading
   `cannot find symbol: Bundle` errors in the ui module (OpenJFX 26's

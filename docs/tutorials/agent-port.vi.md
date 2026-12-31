@@ -71,7 +71,7 @@ kiểm schema đối chiếu với kết quả thật), và được chú thích
 | `run_history` | Các lần khởi chạy và kết thúc trong bộ ghi chuyến bay, mới nhất trước, mỗi lần kết thúc kèm lệnh, mã và thời lượng; một lần chạy do chính bạn dừng ghi là `stopped`, không bao giờ là `failed` | `limit` |
 | `live_servers` | Mọi máy chủ phát triển mà IDE biết đang phục vụ, kèm URL | — |
 | `live_runs` | Mọi lệnh đang chạy ngay lúc này (thứ mà nút ■ trên thanh công cụ sẽ dừng), kèm thời điểm bắt đầu | — |
-| `last_failure` | Lần chạy hỏng gần nhất: thiết bị, lệnh, mã thoát, tối đa năm dòng lỗi | — |
+| `last_failure` | Lần chạy hỏng gần nhất: thiết bị, lệnh, mã thoát, tối đa năm dòng đầu ra cho biết điều gì đã sai | — |
 | `diagnostics` | Những gì các trình soi lỗi và trình kiểm tra đang báo | `file` (lọc theo chuỗi con) |
 | `find_symbol` | Một cái tên được khai báo ở đâu — cùng chỉ mục với Đi tới ký hiệu (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Cấu trúc của một tệp — chính các mục của Bộ điều hướng | `file` |

@@ -26,16 +26,17 @@ cấp áp dụng cho mọi gương mặt của KVASIR và cũng nằm ở Tùy c
 
 1. **Gây ra một lần hỏng.** Chạy thứ gì đó thất bại — một lần dựng có lỗi cú
    pháp, một bài kiểm thử ném ngoại lệ. Hộp đen của giá ghi lại lệnh, mã thoát
-   và tối đa năm dòng lỗi được lấy mẫu.
+   và tối đa năm dòng đầu ra cho biết điều gì đã sai.
 
 2. **Gắn KVASIR** từ bảng chọn (nhóm OBSERVE) và nhấn **EXPLAIN**.
 
 3. **Đồng ý (lần đầu).** KVASIR có hộp thoại đồng ý một lần của riêng nó, theo
    từng nhà cung cấp, gọi tên bên sẽ nhận dữ liệu và nói rõ đúng những gì rời
-   khỏi máy bạn: lệnh bị hỏng, mã thoát của nó, tối đa 5 dòng lỗi, tên thiết bị
-   và tên dự án — ngoài ra không có gì (không mã nguồn, không biến môi trường,
-   không bí mật). Lòng tin không gian làm việc canh việc *chạy* mã; còn luồng dữ
-   liệu đi ra ngoài này có cổng riêng.
+   khỏi máy bạn: lệnh bị hỏng, mã thoát của nó, tối đa 5 dòng đầu ra của nó, tên
+   thiết bị và tên dự án — ngoài ra không có gì (không mã nguồn, không biến môi
+   trường). Những gì trông giống khóa hoặc mật khẩu sẽ được bỏ đi trước. Lòng
+   tin không gian làm việc canh việc *chạy* mã; còn luồng dữ liệu đi ra ngoài
+   này có cổng riêng.
 
 4. **Đọc phán quyết.** Một chẩn đoán ngắn hiện trên màn hình LCD nhiều dòng;
    nhấn **VIEW** để mở phần giải thích đầy đủ trong một cửa sổ hội thoại. Núm **MODEL** chọn FAST

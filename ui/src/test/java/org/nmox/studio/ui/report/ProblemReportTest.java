@@ -162,6 +162,9 @@ class ProblemReportTest {
                 .as("the part of the log that was read begins inside it").isEqualTo("[redacted]\nafter");
         assertThat(ProblemReport.errorPart(java.util.List.of("-----BEGIN RSA PRIVATE KEY-----", "MIIEvQIB", "ggSjAgEA"), "/h", "nobody"))
                 .containsExactly("[redacted]");
+        assertThat(ProblemReport.errorPart(new org.nmox.studio.rack.engine.KvasirClient.FailureContext("SOLDER", "deploy", 1,
+                java.util.List.of("Error: refused", "-----BEGIN PRIVATE KEY-----", "MIIEvQIB", "ggSjAgEA", "-----END PRIVATE KEY-----"), "shop", 1).errorLines(), "/h", "nobody"))
+                .as("as the report gets them, from the record of a failed run").containsExactly("Error: refused", "[redacted]");
         assertThat(ProblemReport.errorPart(java.util.List.of("  \"password\":", "    \"Q7f3kZ9x\"", "}"), "/h", "nobody").toString())
                 .doesNotContain("Q7f3");
         assertThat(ProblemReport.errorPart(java.util.List.of("x".repeat(9000)), "/h", "nobody").getFirst())

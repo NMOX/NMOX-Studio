@@ -28,8 +28,8 @@ Mga Pagpipilian ▸ Rack at Cloud pati.
 
 1. **Magdulot ng pagkabigo.** Magpatakbo ng bagay na nabibigo — build na
    may syntax error, test na naghahagis ng exception. Itinatala ng flight
-   recorder ng rack ang command, exit code, at hanggang limang halimbawang
-   linya ng error.
+   recorder ng rack ang command, exit code, at hanggang limang linya ng
+   output na nagsasabi kung ano ang nagkamali.
 
 2. **Ilagay ang KVASIR** mula sa palette (kategoryang OBSERVE) at pindutin
    ang **EXPLAIN**.
@@ -38,10 +38,11 @@ Mga Pagpipilian ▸ Rack at Cloud pati.
    minsanang dialog ng pahintulot ang KVASIR, kada provider, na
    pinapangalanan ang vendor na tatanggap ng data at inilalahad nang
    eksakto kung ano ang umaalis sa iyong makina: ang nabigong command, ang
-   exit code nito, ≤5 linya ng error, ang pangalan ng device, at ang
-   pangalan ng proyekto — at walang iba (walang source, walang environment,
-   walang lihim). Binabantayan ng Tiwala sa Workspace ang *pagpapatakbo* ng
-   code; may sarili nitong tarangkahan ang palabas na daloy ng data na ito.
+   exit code nito, ≤5 linya ng output nito, ang pangalan ng device, at ang
+   pangalan ng proyekto — at walang iba (walang source, walang
+   environment). Inaalis muna ang anumang mukhang key o password.
+   Binabantayan ng Tiwala sa Workspace ang *pagpapatakbo* ng code; may
+   sarili nitong tarangkahan ang palabas na daloy ng data na ito.
 
 4. **Basahin ang hatol.** Lumilitaw ang maikling diyagnosis sa LCD na may
    maraming linya; pindutin ang **VIEW** para buksan ang buong paliwanag

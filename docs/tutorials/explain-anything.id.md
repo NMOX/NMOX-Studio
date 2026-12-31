@@ -27,7 +27,7 @@ kunci sistem operasi Anda, atau ekspor `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, at
 
 1. **Jalannya yang gagal (rak).** Pasang KVASIR, jalankan sesuatu yang gagal,
    tekan **EXPLAIN**. Yang dikirim: perintah, kode keluar, dan sampai lima baris
-   galat sampel. Lihat [tutorial
+   keluaran yang menyebutkan apa yang salah. Lihat [tutorial
    KVASIR](kvasir.id.md) untuk panduan lengkapnya, termasuk kabel yang otomatis
    menjelaskan kegagalan VERITAS tanpa tangan.
 

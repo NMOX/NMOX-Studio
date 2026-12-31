@@ -30,6 +30,35 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.17 (2026-12-31)
+
+### 182. KVASIR is not told why most tests failed
+Status: closed v3.24.17
+
+Measured 2026-12-31 with one wrong discount. `node --test` and `go test`
+wrote every line on stdout, so nothing would be sent. The first five lines
+of `cargo test` on stderr are its progress. Python's `unittest` writes to
+stderr, and its first five lines end before the reason.
+
+It is the owner's because of the consent. The dialog says "up to five
+sampled error lines", and a yes given to it is remembered. Lines of stdout
+would go out under a yes that was given for less. If the answer is that they
+may, the sentence changes in every language and the question is asked again.
+What can be done without that answer is to choose better among the lines of
+stderr, and to take secrets out of the command and the lines before they
+are sent.
+
+The owner said yes on 2026-12-31. `ErrorLines` chooses at most five lines of
+both streams: those that name a cause, then those that name what failed.
+The recorder keeps the beginning and the end of a run, and only when it has
+failed are the secrets taken out, of each stream as one text, and the lines
+chosen. Judging line by line, as first built, let the body of a private key
+through; the independent review found that, and four ways in which noise took
+the place of the reason.
+The new yes is stored as `kvasir.output.consent`. The old one,
+`kvasir.external.consent`, counts for nothing but one sentence that says why
+the question comes again, and goes with the new yes.
+
 ## Closed by 3.24.14 (2026-12-31)
 
 ### 162. What the release gate still takes on trust

@@ -72,7 +72,7 @@ valida el esquema contra la salida real), y lleva la anotación
 | `run_history` | Los arranques y salidas de la caja negra, lo más reciente primero, cada salida con su comando, código y duración; una ejecución que detuviste tú se lee `stopped`, nunca `failed` | `limit` |
 | `live_servers` | Cada servidor de desarrollo que el IDE sabe que está sirviendo, con su URL | — |
 | `live_runs` | Cada comando que se ejecuta ahora mismo (lo que detendría el ■ de la barra), con la hora a la que empezó | — |
-| `last_failure` | La ejecución fallida más reciente: dispositivo, comando, código de salida, hasta cinco líneas de error | — |
+| `last_failure` | La ejecución fallida más reciente: dispositivo, comando, código de salida, hasta cinco líneas de su salida que dicen qué falló | — |
 | `diagnostics` | Lo que informan ahora mismo los linters y comprobadores | `file` (filtro por subcadena) |
 | `find_symbol` | Dónde se declara un nombre — el mismo índice que Ir al símbolo (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | La estructura de un archivo — los mismos elementos que el Navegador | `file` |

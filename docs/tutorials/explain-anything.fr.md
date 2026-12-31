@@ -30,9 +30,9 @@ visage le dit honnêtement. La même boîte de dialogue **KEY…** accepte aussi
 
 1. **Une exécution échouée (le rack).** Montez KVASIR, lancez quelque chose
    qui échoue, pressez **EXPLAIN**. Ce qui est envoyé : la commande, le code
-   de sortie et jusqu’à cinq lignes d’erreur échantillonnées. Voyez [le
-   tutoriel KVASIR](kvasir.fr.md) pour le parcours complet, y compris le
-   câble qui explique en mains libres un échec de VERITAS.
+   de sortie et jusqu’à cinq lignes de la sortie qui disent ce qui a échoué.
+   Voyez [le tutoriel KVASIR](kvasir.fr.md) pour le parcours complet, y
+   compris le câble qui explique en mains libres un échec de VERITAS.
 
 2. **Votre code (l’éditeur).** Sélectionnez du code dans n’importe quel
    langage → clic droit → **Demander à KVASIR à propos de la sélection…**

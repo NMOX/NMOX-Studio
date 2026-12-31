@@ -1,4 +1,4 @@
-package org.nmox.studio.ui.report;
+package org.nmox.studio.core.secrets;
 
 import java.util.List;
 import java.util.regex.Pattern;
@@ -6,9 +6,10 @@ import java.util.stream.Stream;
 
 /**
  * What a credential looks like in a log, a command line or a header, taken
- * out before anybody else reads it. A report is pasted into a public issue,
- * so a doubt is a secret: a shape that sometimes takes a harmless word is
- * right here, and one that lets a key through is not.
+ * out before anybody else reads it: a problem report is pasted into a public
+ * issue, and what KVASIR is told goes to a service. So a doubt is a secret:
+ * a shape that sometimes takes a harmless word is right here, and one that
+ * lets a key through is not.
  *
  * <p>The patterns run one after the other over 64 KB of text that anything
  * may have written into. Each starts at a word it knows and reads on in one
@@ -19,7 +20,7 @@ import java.util.stream.Stream;
  * <p>What cannot be told: a password in a sentence, and one with a space in
  * it and no quotes around it. The person reads the report before it goes.
  */
-final class SecretShapes {
+public final class SecretShapes {
 
     /** Between a name and its value: a quote that may be escaped, and one of the signs that languages write. */
     private static final String IS = "\\\\{0,3}[\"']?\\]?\\s{0,20}(?:=>|[=:]|%3[AaDd])\\s{0,20}";
@@ -77,10 +78,27 @@ final class SecretShapes {
     private SecretShapes() {
     }
 
-    static String takenOut(String text) {
+    /** The text with every shape above taken out of it. */
+    public static String takenOut(String text) {
+        return takenOut(text, false);
+    }
+
+    /**
+     * The same for lines that were printed one after the other, read as the
+     * one text they are, because a key lies across lines. As many come back
+     * as went in: of a key over five lines the first says so and four are empty.
+     */
+    public static List<String> takenOut(List<String> lines) {
+        String text = lines.stream().map(line -> line.replace('\n', ' ')).collect(java.util.stream.Collectors.joining("\n"));
+        return lines.isEmpty() ? List.of() : List.of(takenOut(text, true).split("\n", -1));
+    }
+
+    private static String takenOut(String text, boolean keepsLines) {
         String out = text;
         for (Pattern secret : ALL) {
-            out = secret.matcher(out).replaceAll("[redacted]");
+            out = keepsLines
+                    ? secret.matcher(out).replaceAll(m -> "[redacted]" + "\n".repeat((int) m.group().chars().filter(c -> c == '\n').count()))
+                    : secret.matcher(out).replaceAll("[redacted]");
         }
         for (Pattern who : USER_INFO) {
             out = who.matcher(out).replaceAll("://[redacted]@");

@@ -50,9 +50,9 @@ class FlightRecorderTest {
         rec.line("VERITAS", "[exit 1]", true);
 
         long errors = rec.timeline().stream().filter(e -> e.kind() == Kind.ERROR).count();
-        assertThat(errors).as("error sample cap").isEqualTo(5);
+        assertThat(errors).as("the first five, and those of the reason that are not among them").isEqualTo(7);
         assertThat(rec.last().kind()).isEqualTo(Kind.EXIT_FAIL);
-        assertThat(rec.errorsSince(0)).hasSize(6); // 5 samples + the failed exit
+        assertThat(rec.errorsSince(0)).hasSize(8); // and the failed exit
     }
 
     @Test

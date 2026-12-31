@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.json.JSONObject;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * The Classic Kit: extends an existing codebase with the classic web
@@ -72,7 +74,7 @@ public final class ClassicKit {
             return npmName != null;
         }
 
-        /** Checkbox-ready text: "jQuery 3.7.1". */
+        /** Checkbox-ready text: "jQuery 3.8.0". */
         public String label() {
             return display + " " + version;
         }
@@ -92,10 +94,10 @@ public final class ClassicKit {
                 : lib.display() + " ships vendored only — no canonical npm package";
     }
 
-    private static final Lib JQUERY = new Lib("jquery", "jQuery", "3.7.1",
-            "jquery-3.7.1.min.js",
-            "<script src=\"vendor/jquery-3.7.1.min.js\"></script>",
-            "jquery", "^3.7.1");
+    private static final Lib JQUERY = new Lib("jquery", "jQuery", "3.8.0",
+            "jquery-3.8.0.min.js",
+            "<script src=\"vendor/jquery-3.8.0.min.js\"></script>",
+            "jquery", "^3.8.0");
     private static final Lib ALPINE = new Lib("alpine", "Alpine.js", "3.17.5",
             "alpinejs-3.17.5.min.js",
             "<script defer src=\"vendor/alpinejs-3.17.5.min.js\"></script>",
@@ -213,9 +215,10 @@ public final class ClassicKit {
     public static List<Outcome> write(File projectDir, Options opts) throws IOException {
         List<Outcome> outcomes = new ArrayList<>();
         List<Lib> delivery = deliveryList(opts);
+        List<Lib> delivered = List.of();
         if (!delivery.isEmpty()) {
             if (opts.mode() == Mode.VENDORED) {
-                vendorLibraries(projectDir, delivery, outcomes);
+                delivered = vendorLibraries(projectDir, delivery, outcomes);
             } else {
                 npmLibraries(projectDir, delivery, outcomes);
             }
@@ -235,20 +238,30 @@ public final class ClassicKit {
         }
         if (opts.generators().contains("bower")) {
             // bower.json records the libraries only when they arrive as files
-            // (vendored); npm-delivered deps belong to package.json alone
-            List<Lib> recorded = opts.mode() == Mode.VENDORED ? delivery : List.of();
+            // (vendored); npm-delivered deps belong to package.json alone, and
+            // a version that the page had before is not the one we would write
             outcomes.add(writeGenerated(projectDir, "bower.json",
-                    bowerJson(projectDir.getName(), recorded)));
+                    bowerJson(projectDir.getName(), delivered)));
         }
         return outcomes;
     }
 
     // ---- vendored delivery ----
 
-    private static void vendorLibraries(File projectDir, List<Lib> delivery,
+    /** Writes the files the page does not have yet, and says which libraries are here in our version. */
+    private static List<Lib> vendorLibraries(File projectDir, List<Lib> delivery,
             List<Outcome> outcomes) throws IOException {
+        File index = new File(projectDir, "index.html");
+        String page = index.isFile() ? KitFiles.rewrite(index, text -> text).before() : "";
+        List<Lib> delivered = new ArrayList<>();
         for (Lib lib : delivery) {
             String rel = "vendor/" + lib.vendorFile();
+            PageScripts.Tag loaded = loadedBy(page, lib, there(projectDir));
+            if (loaded != null && !loaded.path().equals(rel)) {
+                outcomes.add(new Outcome(loaded.src(), "index.html loads this " + lib.display() + " already, untouched", false));
+                continue;
+            }
+            delivered.add(lib);
             File target = new File(projectDir, rel);
             if (target.exists()) {
                 outcomes.add(new Outcome(rel, "already exists, untouched", false));
@@ -259,6 +272,7 @@ public final class ClassicKit {
             outcomes.add(new Outcome(rel, "written", true));
         }
         outcomes.add(wireIndex(projectDir, delivery));
+        return delivered;
     }
 
     /**
@@ -281,33 +295,67 @@ public final class ClassicKit {
                     StandardCharsets.UTF_8);
             return new Outcome("index.html", "written — page skeleton with the script tags", true);
         }
-        KitFiles.Rewrite page = KitFiles.rewrite(index, text -> wireScripts(text, delivery));
-        if (!page.changed()) {
-            boolean allPresent = delivery.stream()
-                    .allMatch(lib -> page.before().contains(lib.vendorFile()));
-            return new Outcome("index.html", allPresent
-                    ? "already wired"
-                    : "skipped — no </head> to wire into", false);
-        }
-        return new Outcome("index.html", "wired" + page.note(), true);
+        KitFiles.Rewrite page = KitFiles.rewrite(index, text -> wireScripts(text, delivery, there(projectDir)));
+        List<String> missing = delivery.stream().filter(lib -> loadedBy(page.after(), lib, there(projectDir)) == null)
+                .map(Lib::display).toList();
+        String status = missing.isEmpty() ? page.changed() ? "wired" : "already wired"
+                : !HtmlWiring.hasHeadClose(page.after()) ? "skipped — no </head> to wire into"
+                : (page.changed() ? "wired, but not " : "not wired: ") + String.join(", ", missing)
+                + " (the page loads Underscore with defer or async; put the script tag of Backbone behind it, the same way)";
+        return new Outcome("index.html", status + page.note(), page.changed());
+    }
+
+    /** Whether what a page asks for can be there: a file beside it is looked for, any other address is believed. */
+    private static Predicate<PageScripts.Tag> there(File projectDir) {
+        return tag -> !tag.beside() || new File(projectDir, tag.path()).isFile();
+    }
+
+    /**
+     * The tag by which the page loads this library, in whatever version and
+     * from wherever, or null. Such a page keeps what it has: a second jQuery
+     * behind the first drops every plugin the first one had. A build that is
+     * named after something else is not seen.
+     */
+    static PageScripts.Tag loadedBy(String html, Lib lib, Predicate<PageScripts.Tag> there) {
+        String stem = lib.vendorFile().substring(0, lib.vendorFile().indexOf('-' + lib.version()));
+        Pattern file = Pattern.compile("(?i)" + stem.replace("alpinejs", "alpine(?:js)?")
+                + "(?:-(?:v?\\d[\\d.]{0,20}?|latest|umd|min|compat|nocompat))*(?:\\.(?:slim|umd|debug|min))*\\.js");
+        // cdn.example/npm/alpinejs@3.x.x/dist/cdn.min.js and unpkg.com/htmx.org@2.0.4 name it in the address alone
+        Pattern address = Pattern.compile("(?i).*/" + Pattern.quote(lib.npmName() == null ? stem : lib.npmName())
+                + "@[^/]{1,40}(?:/dist/cdn(?:\\.min)?\\.js)?");
+        return PageScripts.of(html).stream()
+                .filter(tag -> file.matcher(tag.file()).matches() || address.matcher(tag.path()).matches())
+                .filter(there).findFirst().orElse(null);
     }
 
     /**
      * Script tags for every delivered library the page does not already
      * load, inserted before {@code </head>} via the shared
      * {@link HtmlWiring} seam. Delivery order is preserved, so
-     * Underscore's tag lands ahead of Backbone's. Running it twice
+     * Underscore's tag lands ahead of Backbone's. Where the page has
+     * Underscore further down, Backbone goes behind it; where that one waits
+     * until the page is read, Backbone is left out. Running it twice
      * changes nothing. The tags themselves are catalog literals — no
      * markup is assembled from variables here.
      */
-    static String wireScripts(String html, List<Lib> delivery) {
+    static String wireScripts(String html, List<Lib> delivery, Predicate<PageScripts.Tag> there) {
         StringBuilder add = new StringBuilder();
+        String page = html;
         for (Lib lib : delivery) {
-            if (!html.contains(lib.vendorFile())) {
+            if (loadedBy(html, lib, there) != null) {
+                continue;
+            }
+            PageScripts.Tag needed = lib == BACKBONE ? loadedBy(html, UNDERSCORE, there) : null;
+            if (needed != null && needed.later()) {
+                continue;
+            }
+            if (needed != null && HtmlWiring.isBehindHead(html, needed.start())) {
+                page = page.substring(0, needed.end()) + "\n  " + lib.scriptTag() + page.substring(needed.end());
+            } else {
                 add.append("  ").append(lib.scriptTag()).append('\n');
             }
         }
-        return HtmlWiring.insertBeforeHeadClose(html, add.toString());
+        return HtmlWiring.insertBeforeHeadClose(page, add.toString());
     }
 
     /**

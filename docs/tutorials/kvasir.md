@@ -28,18 +28,19 @@ KVASIR face and also lives in Options ▸ Rack & Cloud.
 
 1. **Cause a failure.** Run something that fails — a build with a syntax
    error, a test that throws. The rack's flight recorder captures the
-   command, exit code, and up to five sampled error lines.
+   command, exit code, and up to five lines of the output that say what
+   went wrong.
 
 2. **Mount KVASIR** from the palette (OBSERVE category) and press
    **EXPLAIN**.
 
 3. **Grant consent (first time).** KVASIR has its own one-time consent
    dialog, per provider, naming the vendor that receives the data and
-   spelling out exactly what leaves your machine: the failing
-   command, its exit code, ≤5 error lines, the device name, and the
-   project name — and nothing else (no source, no environment, no
-   secrets). Workspace Trust guards *running* code; this outward data
-   flow gets its own gate.
+   spelling out exactly what leaves your machine: the failing command,
+   its exit code, at most five lines of its output, the device name, and
+   the project name — and nothing else (no source, no environment). What
+   looks like a key or a password is taken out first. Workspace Trust
+   guards *running* code; this outward data flow gets its own gate.
 
 4. **Read the verdict.** A short diagnosis appears on the multi-line LCD;
    press **VIEW** to open the full explanation in a conversation window. The **MODEL** knob picks

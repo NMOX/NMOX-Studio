@@ -190,7 +190,7 @@ if [ "${NMOX_SHOTS_STAGED:-0}" = "1" ]; then
   # app only through an interactive shell, so the launch below runs under
   # `zsh -ilc` — ~/.zshrc is where CLAUDE_API_KEY lives and a plain exec of
   # the launcher inherits this script's non-interactive environment instead
-  printf 'kvasir.external.consent=true\nkvasir.provider=anthropic\n' > "$PREFS/rack.properties"
+  printf 'kvasir.output.consent=true\nkvasir.provider=anthropic\n' > "$PREFS/rack.properties"
   # API Studio's picture is a response, so something must answer the starter
   # request's /health on loopback for the length of the run
   # (v2.164.0: and the shop front the DevTools picture picks from, which the

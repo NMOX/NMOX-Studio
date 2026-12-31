@@ -94,6 +94,9 @@ Every document here is current; the v0.x-era papers were removed in
 - **[release310-dossier.md](./release310-dossier.md)** — the platform
   upgrade's measured facts (RELEASE300→310): every decompiled assumption
   re-checked, the slf4j placement root cause, the GO call's remainder.
+- **[release320-dossier.md](./release320-dossier.md)** — the same for
+  RELEASE310→320: measured on runners, what is identical, what moved,
+  and the three things for which we wait for NetBeans 33.
 - **[angular-parity.md](./angular-parity.md)** — the Angular parity
   scorecard against the reference tooling, kept current as the framework
   bet's honest ledger.

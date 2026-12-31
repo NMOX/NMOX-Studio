@@ -65,13 +65,13 @@ class ClassicKitActionTest {
     @DisplayName("The report marks changes with a check and leaves-alone with a dash")
     void reportRendersHonestly() {
         String report = ClassicKitAction.renderReport(List.of(
-                new ClassicKit.Outcome("vendor/jquery-3.7.1.min.js", "written", true),
+                new ClassicKit.Outcome("vendor/jquery-3.8.0.min.js", "written", true),
                 new ClassicKit.Outcome("index.html", "already wired", false),
                 new ClassicKit.Outcome("webpack.config.js.suggested",
                         "existing webpack.config.js kept — suggestion written alongside", true)));
 
         assertThat(report)
-                .contains("✓ vendor/jquery-3.7.1.min.js\n")
+                .contains("✓ vendor/jquery-3.8.0.min.js\n")
                 .contains("– index.html  (already wired)")
                 .contains("✓ webpack.config.js.suggested  (existing webpack.config.js kept");
         // "written" needs no echo — the check mark says it

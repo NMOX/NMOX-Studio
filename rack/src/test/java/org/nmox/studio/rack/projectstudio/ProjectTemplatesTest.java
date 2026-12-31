@@ -157,15 +157,15 @@ class ProjectTemplatesTest {
         // index.html loads jQuery from a plain script tag, header/content
         // divs, no modules
         String html = Files.readString(dir.toPath().resolve("index.html"));
-        assertThat(html).contains("<script src=\"vendor/jquery-3.7.1.min.js\"></script>")
+        assertThat(html).contains("<script src=\"vendor/jquery-3.8.0.min.js\"></script>")
                 .contains("<div id=\"header\">").contains("<div id=\"content\">")
                 .doesNotContain("type=\"module\"");
         assertThat(Files.readString(dir.toPath().resolve("js/app.js")))
                 .contains("$(document).ready");
 
         // the vendored build is byte-equal to the bundled pinned resource
-        assertThat(Files.readAllBytes(dir.toPath().resolve("vendor/jquery-3.7.1.min.js")))
-                .isEqualTo(ClassicKit.vendorBytes("jquery-3.7.1.min.js"));
+        assertThat(Files.readAllBytes(dir.toPath().resolve("vendor/jquery-3.8.0.min.js")))
+                .isEqualTo(ClassicKit.vendorBytes("jquery-3.8.0.min.js"));
 
         // vendor/ is committed on purpose: the .gitignore must not eat it
         assertThat(Files.readString(dir.toPath().resolve(".gitignore")))

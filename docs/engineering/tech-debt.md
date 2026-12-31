@@ -102,7 +102,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Standing by decision
 
-29 items.
+28 items.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
@@ -133,28 +133,11 @@ code again is a decision; one you only remember making is a guess.
 | 2 | structure | Build, Test and Run each switch over the project's kind. | two of them come to share a command. |
 | 1 | structure | Rack devices place their controls one by one. | a release takes on before and after pictures of every device. |
 | 68 | words | "Workspace" has four meanings, by the owner's decision. | a real user confuses two of them in one place. |
-| 182 | owner | KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. | the owner says whether lines of stdout may go too. |
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
 
 ## Added by 3.24.16 (2026-12-31)
-
-### 182. KVASIR is not told why most tests failed
-Status: standing [owner] KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. Reopens when: the owner says whether lines of stdout may go too.
-
-Measured 2026-12-31 with one wrong discount. `node --test` and `go test`
-wrote every line on stdout, so nothing would be sent. The first five lines
-of `cargo test` on stderr are its progress. Python's `unittest` writes to
-stderr, and its first five lines end before the reason.
-
-It is the owner's because of the consent. The dialog says "up to five
-sampled error lines", and a yes given to it is remembered. Lines of stdout
-would go out under a yes that was given for less. If the answer is that they
-may, the sentence changes in every language and the question is asked again.
-What can be done without that answer is to choose better among the lines of
-stderr, and to take secrets out of the command and the lines before they
-are sent.
 
 ### 183. What the new pictures showed and did not mend
 Status: open [correctness] MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored.
@@ -2518,7 +2501,8 @@ their bug-report form with the two line numbers and the stack head.
 **Fixed upstream** by [apache/netbeans#9643](https://github.com/apache/netbeans/pull/9643),
 merged 2026-09-26 and part of NetBeans 32: `DAPStackTraceAnnotationHolder.contains`
 (line 100 there) no longer casts. It waits on our own move to that
-platform, package U1 of the [work order](work-order-3.25.md).
+platform, package U1 of the [work order](work-order-3.25.md); what is known
+about that move is in [release320-dossier.md](release320-dossier.md).
 
 ## Added by v2.19.4, the deps split
 
