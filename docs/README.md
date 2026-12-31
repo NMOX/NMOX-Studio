@@ -104,7 +104,7 @@ The repository [README](../README.md) covers building, the module layout,
 and how to add a module; **[CLAUDE.md](../CLAUDE.md)** is the deep
 architecture reference, and [CONTRIBUTING.md](../CONTRIBUTING.md#the-inner-loop)
 has the inner loop: one-module rebuilds, single tests, throwaway
-userdirs. Building needs JDK 25 and Maven 3.6.3+ (the build refuses an
+userdirs. Building needs JDK 25 and Maven 3.9+ (the build refuses an
 older JDK by name):
 
 ```bash

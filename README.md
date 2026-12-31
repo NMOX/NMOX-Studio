@@ -271,7 +271,7 @@ a `⌁ agent port :N` chip while it runs. The full account is in
   The bytecode still targets Java 21 and the installers bundle their own
   runtime, so JDK 25 is needed only to build. The portable zip runs on
   any Java 21 or newer.
-- **Maven 3.6.3+**
+- **Maven 3.9+**
 - **Git**
 
 ### Build and run

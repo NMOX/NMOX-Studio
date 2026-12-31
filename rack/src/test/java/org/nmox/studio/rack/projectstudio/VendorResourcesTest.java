@@ -29,7 +29,7 @@ class VendorResourcesTest {
      * file is scanned (Alpine\u2019s version property sits past 21 KB).
      */
     private static final Map<String, List<String>> MARKERS = Map.of(
-            "jquery-3.7.1.min.js", List.of("jQuery v3.7.1"),
+            "jquery-3.8.0.min.js", List.of("jQuery v3.8.0"),
             "mootools-core-1.6.0-compat.min.js", List.of("MooTools", "1.6.0"),
             "prototype-1.7.3.js", List.of("Prototype JavaScript framework", "1.7.3"),
             "backbone-1.6.1.min.js", List.of("Backbone", "VERSION=\"1.6.1\""),

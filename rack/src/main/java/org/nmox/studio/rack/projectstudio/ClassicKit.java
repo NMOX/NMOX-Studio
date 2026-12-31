@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.json.JSONObject;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The Classic Kit: extends an existing codebase with the classic web
@@ -72,7 +74,7 @@ public final class ClassicKit {
             return npmName != null;
         }
 
-        /** Checkbox-ready text: "jQuery 3.7.1". */
+        /** Checkbox-ready text: "jQuery 3.8.0". */
         public String label() {
             return display + " " + version;
         }
@@ -92,10 +94,10 @@ public final class ClassicKit {
                 : lib.display() + " ships vendored only — no canonical npm package";
     }
 
-    private static final Lib JQUERY = new Lib("jquery", "jQuery", "3.7.1",
-            "jquery-3.7.1.min.js",
-            "<script src=\"vendor/jquery-3.7.1.min.js\"></script>",
-            "jquery", "^3.7.1");
+    private static final Lib JQUERY = new Lib("jquery", "jQuery", "3.8.0",
+            "jquery-3.8.0.min.js",
+            "<script src=\"vendor/jquery-3.8.0.min.js\"></script>",
+            "jquery", "^3.8.0");
     private static final Lib ALPINE = new Lib("alpine", "Alpine.js", "3.17.5",
             "alpinejs-3.17.5.min.js",
             "<script defer src=\"vendor/alpinejs-3.17.5.min.js\"></script>",
@@ -247,7 +249,14 @@ public final class ClassicKit {
 
     private static void vendorLibraries(File projectDir, List<Lib> delivery,
             List<Outcome> outcomes) throws IOException {
+        File index = new File(projectDir, "index.html");
+        String page = index.isFile() ? KitFiles.rewrite(index, text -> text).before() : "";
         for (Lib lib : delivery) {
+            String loaded = loadedBy(page, lib);
+            if (loaded != null && !loaded.equals(lib.vendorFile())) {
+                outcomes.add(new Outcome("vendor/" + loaded, "index.html loads this version already, untouched", false));
+                continue;
+            }
             String rel = "vendor/" + lib.vendorFile();
             File target = new File(projectDir, rel);
             if (target.exists()) {
@@ -284,12 +293,24 @@ public final class ClassicKit {
         KitFiles.Rewrite page = KitFiles.rewrite(index, text -> wireScripts(text, delivery));
         if (!page.changed()) {
             boolean allPresent = delivery.stream()
-                    .allMatch(lib -> page.before().contains(lib.vendorFile()));
+                    .allMatch(lib -> loadedBy(page.before(), lib) != null);
             return new Outcome("index.html", allPresent
                     ? "already wired"
                     : "skipped — no </head> to wire into", false);
         }
         return new Outcome("index.html", "wired" + page.note(), true);
+    }
+
+    /**
+     * The file of this library that the page names, whatever its version, or
+     * null. A page that an earlier release of the kit wired keeps what it has:
+     * a second jQuery behind the first drops every plugin the first one had.
+     */
+    static String loadedBy(String html, Lib lib) {
+        String[] around = lib.vendorFile().split(Pattern.quote(lib.version()), 2);
+        Matcher file = Pattern.compile("(?<![\\w.-])" + Pattern.quote(around[0]) + "\\d{1,4}(?:\\.\\d{1,4}){1,3}"
+                + Pattern.quote(around[1])).matcher(html);
+        return file.find() ? file.group() : null;
     }
 
     /**
@@ -303,7 +324,7 @@ public final class ClassicKit {
     static String wireScripts(String html, List<Lib> delivery) {
         StringBuilder add = new StringBuilder();
         for (Lib lib : delivery) {
-            if (!html.contains(lib.vendorFile())) {
+            if (loadedBy(html, lib) == null) {
                 add.append("  ").append(lib.scriptTag()).append('\n');
             }
         }

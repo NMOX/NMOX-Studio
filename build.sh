@@ -19,7 +19,7 @@ case "$1" in
 esac
 
 if ! command -v mvn >/dev/null 2>&1; then
-    echo "ERROR: Maven is not on PATH. Install Maven 3.6.3+ (brew install maven, or https://maven.apache.org/download.cgi)." >&2
+    echo "ERROR: Maven is not on PATH. Install Maven 3.9+ (brew install maven, or https://maven.apache.org/download.cgi)." >&2
     exit 1
 fi
 

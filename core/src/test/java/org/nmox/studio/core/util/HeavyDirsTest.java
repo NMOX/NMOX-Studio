@@ -44,7 +44,7 @@ class HeavyDirsTest {
     @DisplayName("the names a caller owns stay out of the base")
     void theCallerOwnedNamesStayOut() {
         assertThat(HeavyDirs.NAMES)
-                .as("the Classic Kit writes vendor/jquery-3.7.1.min.js and wires a "
+                .as("the Classic Kit writes vendor/jquery-3.8.0.min.js and wires a "
                         + "script tag at it — the file tree must expand vendor/")
                 .doesNotContain("vendor")
                 .as(".nmox holds the IDE's own state, and a learning space under it "

@@ -133,7 +133,7 @@ jobs:
             "-Dnbm.keystorealias=$NBM_ALIAS" "-Dnbm.keystorepass=$NBM_PASS"
       - name: Software Bill of Materials (CycloneDX)
         run: |
-          mvn -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom \
+          mvn -B org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
             -DoutputFormat=json -DoutputName=bom
           # The vendored js-debug adapter has no Maven coordinate, so the
           # aggregate BOM cannot see it (ledger 26). Append it by hand from
@@ -487,6 +487,9 @@ jobs:
           $launchers = Get-ChildItem application\target\nmoxstudio\bin\*.exe | ForEach-Object { $_.FullName }
           if (-not $launchers) { throw "no launcher exes found to sign" }
           ./packaging/windows/authenticode-sign.ps1 @launchers
+      # 6.7.1 is the newest that Chocolatey carries (2026-12-31). Inno Setup 7
+      # is a new major with nothing in it that this installer needs; take it
+      # when 6 is no longer mended, with a "Windows installer check" first.
       - name: Install Inno Setup
         run: choco install innosetup --version 6.7.1 --no-progress -y
       - name: Build installer

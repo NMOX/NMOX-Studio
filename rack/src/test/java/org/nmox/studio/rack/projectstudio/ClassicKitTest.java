@@ -48,12 +48,12 @@ class ClassicKitTest {
             List<ClassicKit.Outcome> outcomes = ClassicKit.write(project(),
                     options(Set.of("jquery"), ClassicKit.Mode.VENDORED, Set.of()));
 
-            Path vendored = dir.resolve("vendor/jquery-3.7.1.min.js");
+            Path vendored = dir.resolve("vendor/jquery-3.8.0.min.js");
             assertThat(vendored).exists();
             assertThat(Files.readAllBytes(vendored))
-                    .isEqualTo(ClassicKit.vendorBytes("jquery-3.7.1.min.js"));
+                    .isEqualTo(ClassicKit.vendorBytes("jquery-3.8.0.min.js"));
             assertThat(Files.readString(dir.resolve("index.html")))
-                    .contains("<script src=\"vendor/jquery-3.7.1.min.js\"></script>");
+                    .contains("<script src=\"vendor/jquery-3.8.0.min.js\"></script>");
             assertThat(outcomes).extracting(ClassicKit.Outcome::status)
                     .containsExactly("written", "wired");
         }
@@ -75,6 +75,48 @@ class ClassicKitTest {
                     .containsExactly("already exists, untouched",
                             "already exists, untouched", "already wired");
             assertThat(Files.readString(dir.resolve("index.html"))).isEqualTo(wiredOnce);
+        }
+
+        @Test
+        @DisplayName("A page wired with an older version keeps it: no library is loaded twice")
+        void anOlderVersionStays() throws Exception {
+            String html = "<html><head>\n  <script src=\"vendor/jquery-3.7.1.min.js\"></script>\n"
+                    + "  <script src=\"vendor/underscore-1.13.7.min.js\"></script>\n"
+                    + "  <script src=\"vendor/backbone-1.6.0.min.js\"></script>\n</head><body></body></html>";
+            Files.writeString(dir.resolve("index.html"), html);
+
+            List<ClassicKit.Outcome> outcomes = ClassicKit.write(project(),
+                    options(Set.of("jquery", "backbone"), ClassicKit.Mode.VENDORED, Set.of()));
+
+            assertThat(Files.readString(dir.resolve("index.html"))).isEqualTo(html);
+            assertThat(outcomes).allSatisfy(o -> assertThat(o.changed()).isFalse());
+            assertThat(outcomes).extracting(ClassicKit.Outcome::path).containsExactly("vendor/jquery-3.7.1.min.js",
+                    "vendor/underscore-1.13.7.min.js", "vendor/backbone-1.6.0.min.js", "index.html");
+            assertThat(outcomes.get(3).status()).isEqualTo("already wired");
+            assertThat(dir.resolve("vendor")).as("no file that nothing loads").doesNotExist();
+        }
+
+        @Test
+        @DisplayName("Another file that only starts the same is not the library")
+        void aPluginIsNotTheLibrary() throws Exception {
+            Files.writeString(dir.resolve("index.html"), "<html><head><script src=\"js/jquery-ui-1.13.2.min.js\"></script>"
+                    + "<script src=\"js/my-jquery-3.7.1.min.js\"></script></head><body></body></html>");
+
+            ClassicKit.write(project(), options(Set.of("jquery"), ClassicKit.Mode.VENDORED, Set.of()));
+
+            assertThat(Files.readString(dir.resolve("index.html"))).contains("vendor/" + ClassicKit.libraries().get(0).vendorFile());
+        }
+
+        @Test
+        @DisplayName("Every library of the kit is known by its file in any version")
+        void everyLibraryIsKnown() {
+            List<ClassicKit.Lib> all = new java.util.ArrayList<>(ClassicKit.libraries());
+            all.add(ClassicKit.underscore());
+            assertThat(all).allSatisfy(lib -> {
+                assertThat(ClassicKit.loadedBy(lib.scriptTag(), lib)).isEqualTo(lib.vendorFile());
+                String older = lib.vendorFile().replace(lib.version(), "0.9.1");
+                assertThat(ClassicKit.loadedBy("<script src=\"js/" + older + "\">", lib)).isEqualTo(older);
+            });
         }
 
         @Test
@@ -131,14 +173,14 @@ class ClassicKitTest {
         @DisplayName("An existing vendor file of the same name is never overwritten")
         void existingVendorFileUntouched() throws Exception {
             Files.createDirectories(dir.resolve("vendor"));
-            Files.writeString(dir.resolve("vendor/jquery-3.7.1.min.js"), "// my patched copy");
+            Files.writeString(dir.resolve("vendor/jquery-3.8.0.min.js"), "// my patched copy");
             Files.writeString(dir.resolve("index.html"),
                     "<html><head></head><body></body></html>");
 
             List<ClassicKit.Outcome> outcomes = ClassicKit.write(project(),
                     options(Set.of("jquery"), ClassicKit.Mode.VENDORED, Set.of()));
 
-            assertThat(Files.readString(dir.resolve("vendor/jquery-3.7.1.min.js")))
+            assertThat(Files.readString(dir.resolve("vendor/jquery-3.8.0.min.js")))
                     .isEqualTo("// my patched copy");
             assertThat(outcomes.get(0).status()).isEqualTo("already exists, untouched");
         }
@@ -180,7 +222,7 @@ class ClassicKitTest {
 
             JSONObject json = new JSONObject(Files.readString(dir.resolve("package.json")));
             JSONObject deps = json.getJSONObject("dependencies");
-            assertThat(deps.getString("jquery")).isEqualTo("^3.7.1");
+            assertThat(deps.getString("jquery")).isEqualTo("^3.8.0");
             assertThat(deps.getString("backbone")).isEqualTo("^1.6.1");
             assertThat(deps.getString("underscore")).isEqualTo("^1.13.8");
             assertThat(deps.getString("knockout")).isEqualTo("^3.5.3");
@@ -255,7 +297,7 @@ class ClassicKitTest {
          */
         private static final java.util.Map<String, String[]> REGISTRY_VERIFIED = java.util.Map.of(
                 //  npm name        range the kit writes, what it resolved to, checked on
-                "jquery", new String[]{"^3.7.1", "3.7.1", "2026-11-13"},
+                "jquery", new String[]{"^3.8.0", "3.8.0", "2026-12-31"},
                 "alpinejs", new String[]{"^3.17.5", "3.17.5", "2026-11-13"},
                 "htmx.org", new String[]{"^2.0.11", "2.0.11", "2026-11-13"},
                 "backbone", new String[]{"^1.6.1", "1.6.1", "2026-11-13"},
@@ -451,7 +493,7 @@ class ClassicKitTest {
             JSONObject bower = new JSONObject(Files.readString(dir.resolve("bower.json")));
             assertThat(bower.getString("name")).isEqualTo(project().getName());
             JSONObject deps = bower.getJSONObject("dependencies");
-            assertThat(deps.getString("jquery")).isEqualTo("^3.7.1");
+            assertThat(deps.getString("jquery")).isEqualTo("^3.8.0");
             assertThat(deps.getString("backbone")).isEqualTo("^1.6.1");
             assertThat(deps.getString("underscore")).isEqualTo("^1.13.8");
         }

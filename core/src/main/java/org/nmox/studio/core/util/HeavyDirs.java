@@ -31,7 +31,7 @@ import java.util.Set;
  *
  * <ul>
  *   <li>{@code vendor} — six walks skip it and they are right to, but this
- *       product's own Classic Kit WRITES {@code vendor/jquery-3.7.1.min.js}
+ *       product's own Classic Kit WRITES {@code vendor/jquery-3.8.0.min.js}
  *       and wires a script tag at it, so a file tree that refuses to expand
  *       {@code vendor/} would hide files the IDE itself just put there.
  *       Those six callers ask for it by name.</li>

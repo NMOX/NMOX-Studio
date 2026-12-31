@@ -12,7 +12,7 @@ license: MIT or MIT-style, and Zero-Clause BSD for htmx. Only the supported jQue
 
 | File | Library | Version | License |
 |---|---|---|---|
-| jquery-3.7.1.min.js | jQuery | 3.7.1 | MIT (banner in file; https://jquery.org/license/) |
+| jquery-3.8.0.min.js | jQuery | 3.8.0 | MIT (banner in file; https://jquery.org/license/) |
 | mootools-core-1.6.0-compat.min.js | MooTools Core (compat build) | 1.6.0 | MIT-style (banner in file; https://github.com/mootools/mootools-core) |
 | prototype-1.7.3.js | Prototype | 1.7.3 | MIT-style (banner in file; https://github.com/prototypejs/prototype/blob/master/LICENSE) |
 | backbone-1.6.1.min.js | Backbone.js | 1.6.1 | MIT (https://github.com/jashkenas/backbone/blob/master/LICENSE) |
@@ -21,11 +21,11 @@ license: MIT or MIT-style, and Zero-Clause BSD for htmx. Only the supported jQue
 | alpinejs-3.17.5.min.js | Alpine.js | 3.17.5 | MIT (https://github.com/alpinejs/alpine/blob/main/LICENSE.md) |
 | htmx-2.0.11.min.js | htmx | 2.0.11 | 0BSD, Zero-Clause BSD (https://github.com/bigskysoftware/htmx/blob/master/LICENSE) |
 
-## Fetch record (2026-07-05; five rows refreshed 2026-11-13, marked)
+## Fetch record (2026-07-05; six rows refreshed since, marked)
 
 | File | Source URL | Bytes | SHA-256 |
 |---|---|---|---|
-| jquery-3.7.1.min.js | https://code.jquery.com/jquery-3.7.1.min.js | 87533 | fc9a93dd241f6b045cbff0481cf4e1901becd0e12fb45166a8f17f95823f0b1a |
+| jquery-3.8.0.min.js (2026-12-31) | https://code.jquery.com/jquery-3.8.0.min.js | 88176 | 42c9beb67d11f78edb63796d0d9bfb074d0fc1a20b47ad72fcb7fb0f3dc6a6fe |
 | mootools-core-1.6.0-compat.min.js | https://cdnjs.cloudflare.com/ajax/libs/mootools/1.6.0/mootools-core-compat.min.js | 127518 | 07bec3e5fa672d0e0e028a72e4e26a0269906687519fd5f5761d42805e61a31f |
 | prototype-1.7.3.js | https://cdnjs.cloudflare.com/ajax/libs/prototype/1.7.3/prototype.js | 199803 | 46bc7c7b853bf69ab0b165153453f7c1e84bf6982fe8adb6245088a5f3de8360 |
 | backbone-1.6.1.min.js (2026-11-13) | https://cdnjs.cloudflare.com/ajax/libs/backbone.js/1.6.1/backbone-min.js | 25690 | 2d42cb138dcf8277903341663010cff4f56da441c6adaf8aa76c0b58579ec4e7 |
@@ -46,8 +46,14 @@ byte-identical to the build the Knockout team publishes (measured for
 3.5.1: 67224 bytes on cdnjs, 68249 in the npm tarball), so the file here
 is now the release asset itself.
 
-Held on purpose: jQuery 3.7.1 is the newest 3.x (jQuery 4.0.0 is a new
-major that removes APIs classic code uses), htmx 2.0.x (htmx 4 is
+jQuery 3.8.0 was fetched once; its size and SHA-256 are those that
+jsDelivr lists for `dist/jquery.min.js` of the npm package.
+
+Held on purpose: jQuery 3.8.0 is the newest 3.x. jQuery 4 removes what
+classic code calls (`jQuery.trim`, `jQuery.isArray` and others, the
+`toggleClass(boolean)` form), and this kit is for classic code, so it stays
+on 3.x for as long as that line is mended; 3.8.0 came out on the day of
+4.1.0. Decided 2026-12-31. htmx 2.0.x (htmx 4 is
 published under npm's `next` tag), and MooTools 1.6.0 / Prototype 1.7.3,
 which are their projects' final releases.
 

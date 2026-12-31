@@ -122,7 +122,7 @@ final class Templates {
             made.ended("Test", "./vendor/bin/phpunit", "OK (");
             made.leaves("composer.lock");
         });
-        classic("CLASSIC_WEB_JQUERY", "Classic Web (jQuery)", "vendor/jquery-3.7.1.min.js", "jQuery v3.7.1");
+        classic("CLASSIC_WEB_JQUERY", "Classic Web (jQuery)", "vendor/jquery-3.8.0.min.js", "jQuery v3.8.0");
         classic("CLASSIC_WEB_MOOTOOLS", "Classic Web (MooTools)", "vendor/mootools-core-1.6.0-compat.min.js", "MooTools");
     }
 

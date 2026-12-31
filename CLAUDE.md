@@ -80,7 +80,7 @@ pattern is an OR of its lines — every enforced literal is ONE line.
 
 ### Prerequisites
 - **Java 25+** (the bundled runtime and CI are JDK 25 LTS since v1.253.0; the compiler still TARGETS 21 bytecode on purpose — see the law at maven.compiler.target)
-- **Maven 3.6.3+** (both floors are enforced at `validate`)
+- **Maven 3.9+** (both floors are enforced at `validate`)
 
 **IMPORTANT**: BUILD with JDK 25. JavaFX 26's jars are class-file 68 (JDK 24+),
 so the `ui` module cannot be compiled by an older javac — and the failure does not
