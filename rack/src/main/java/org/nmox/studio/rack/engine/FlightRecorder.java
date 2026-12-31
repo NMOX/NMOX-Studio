@@ -92,8 +92,9 @@ public final class FlightRecorder implements RackBus.Listener {
 
     private final Deque<Event> events = new ArrayDeque<>();
     private final Map<String, Long> launchAt = new HashMap<>();
-    private final Map<String, Integer> errorsThisRun = new HashMap<>();
-    /** What each run that is going on has printed that may be the reason, should it fail. */
+    /** The lines of stderr that are on the tape for the run that is going on, or the last one. */
+    private final Map<String, List<String>> errorsThisRun = new HashMap<>();
+    /** What each run that is going on has printed, its beginning and its end, should it fail. */
     private final Map<String, ErrorLines> printed = new HashMap<>();
     private final Map<String, Reason> reasons = new HashMap<>();
     private final Map<String, Stats> stats = new HashMap<>();
@@ -117,44 +118,27 @@ public final class FlightRecorder implements RackBus.Listener {
     @Override
     public void line(String device, String line, boolean err) {
         long now = clock.getAsLong();
-        boolean says = !line.startsWith("$ ") && !line.startsWith("[exit ");
-        // read outside the lock: readers on the event thread wait for it
-        ErrorLines.Weighed weighed = says ? ErrorLines.weigh(line, err) : null;
-        synchronized (this) {
-            ErrorLines soFar = printed.get(device);
-            if (says && soFar != null) {
-                soFar.keep(weighed);
-            }
-            if (line.startsWith("$ ")) {
-                launchAt.put(device, now);
-                errorsThisRun.put(device, 0);
-                printed.put(device, new ErrorLines());
-                record(new Event(now, device, Kind.LAUNCH, line.substring(2), -1));
-            } else if (line.startsWith("[exit ")) {
-                int code = parseExit(line);
-                Long started = launchAt.remove(device);
-                printed.remove(device);
-                long ms = started == null ? -1 : now - started;
-                if (line.endsWith(" stopped")) {
-                    // the executor's mark for a kill through its handle — the
-                    // user's stop reads STOPPED whatever the code (the v2.74.0
-                    // faceplate law, now in the record too)
-                    record(new Event(now, device, Kind.STOPPED, "exit " + code, ms));
-                } else if (code == 0) {
-                    Stats st = stats.computeIfAbsent(device, d -> new Stats());
-                    st.addOk(ms);
-                    st.stampOk(now);
-                    record(new Event(now, device, Kind.EXIT_OK, "OK", ms));
+        if (line.startsWith("[exit ")) {
+            exited(device, line, now);
+        } else {
+            boolean launch = line.startsWith("$ ");
+            String kept = launch ? null : ErrorLines.kept(line);
+            synchronized (this) {
+                if (launch) {
+                    launchAt.put(device, now);
+                    errorsThisRun.put(device, new ArrayList<>());
+                    printed.put(device, new ErrorLines());
+                    record(new Event(now, device, Kind.LAUNCH, line.substring(2), -1));
                 } else {
-                    if (soFar != null) {
-                        keepReason(device, now, soFar.best());
+                    ErrorLines soFar = printed.get(device);
+                    if (soFar != null && !line.isBlank()) {
+                        soFar.keep(kept, err);
                     }
-                    record(new Event(now, device, Kind.EXIT_FAIL, "exit " + code, ms));
-                }
-            } else if (err && !line.isBlank()) {
-                int seen = errorsThisRun.merge(device, 1, Integer::sum);
-                if (seen <= ERRORS_PER_RUN) {
-                    record(new Event(now, device, Kind.ERROR, line, -1));
+                    List<String> seen = errorsThisRun.computeIfAbsent(device, d -> new ArrayList<>());
+                    if (err && !line.isBlank() && seen.size() < ERRORS_PER_RUN) {
+                        seen.add(kept);
+                        record(new Event(now, device, Kind.ERROR, line, -1));
+                    }
                 }
             }
         }
@@ -168,16 +152,45 @@ public final class FlightRecorder implements RackBus.Listener {
         }
     }
 
-    /**
-     * The reason in memory, whole and in the order it was printed; and what
-     * came on stdout goes on the tape too, where only stderr went, so that a
-     * run of yesterday can still be explained.
-     */
-    private void keepReason(String device, long now, List<ErrorLines.Line> best) {
-        reasons.put(device, new Reason(now, best.stream().map(l -> ErrorLines.told(l.text())).toList()));
-        for (ErrorLines.Line line : best) {
-            if (!line.err()) {
-                record(new Event(now, device, Kind.ERROR, ErrorLines.told(line.text()), -1));
+    private void exited(String device, String line, long now) {
+        int code = parseExit(line);
+        // the executor's mark for a kill through its handle: the user's stop
+        // reads STOPPED whatever the code (the v2.74.0 faceplate law, now in
+        // the record too)
+        boolean stopped = line.endsWith(" stopped");
+        Long started;
+        ErrorLines run;
+        List<String> onTape;
+        synchronized (this) {
+            started = launchAt.remove(device);
+            run = printed.remove(device);
+            onTape = List.copyOf(errorsThisRun.getOrDefault(device, List.of()));
+        }
+        // chosen outside the lock: readers on the event thread wait for it
+        List<String> why = run == null || stopped || code == 0 ? null : run.best();
+        List<String> missing = why == null ? List.of() : new ArrayList<>(why);
+        if (why != null) {
+            missing.removeAll(ErrorLines.told(onTape));
+        }
+        long ms = started == null ? -1 : now - started;
+        synchronized (this) {
+            if (stopped) {
+                record(new Event(now, device, Kind.STOPPED, "exit " + code, ms));
+            } else if (code == 0) {
+                Stats st = stats.computeIfAbsent(device, d -> new Stats());
+                st.addOk(ms);
+                st.stampOk(now);
+                record(new Event(now, device, Kind.EXIT_OK, "OK", ms));
+            } else {
+                if (why != null) {
+                    reasons.put(device, new Reason(now, why));
+                }
+                // the tape has the first lines of stderr; the reason goes with
+                // them, so that a run of yesterday can still be explained
+                for (String told : missing) {
+                    record(new Event(now, device, Kind.ERROR, told, -1));
+                }
+                record(new Event(now, device, Kind.EXIT_FAIL, "exit " + code, ms));
             }
         }
     }

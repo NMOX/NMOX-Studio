@@ -83,7 +83,7 @@ public final class KvasirClient {
         public FailureContext {
             // here and not at the callers: this record is everything that is sent
             command = command == null ? null : org.nmox.studio.core.secrets.SecretShapes.takenOut(command);
-            errorLines = errorLines == null ? List.of() : errorLines.stream().map(ErrorLines::told).toList();
+            errorLines = errorLines == null ? List.of() : ErrorLines.told(errorLines);
         }
 
         /**
@@ -108,7 +108,7 @@ public final class KvasirClient {
                 }
                 if (e.kind() == FlightRecorder.Kind.LAUNCH && e.at() <= last.at()) {
                     command = e.text(); // keep the latest launch at or before the failure
-                } else if (e.kind() == FlightRecorder.Kind.ERROR && e.at() >= runStart) {
+                } else if (e.kind() == FlightRecorder.Kind.ERROR && e.at() >= runStart && e.at() <= last.at()) {
                     errors.add(e.text());
                 }
             }
@@ -428,7 +428,7 @@ public final class KvasirClient {
                 .append("Explain in plain language what most likely went wrong and ")
                 .append("the concrete next step to fix it. Be concise: a short ")
                 .append("diagnosis, then a fix. You are given only what is below — ")
-                .append("no source files, no environment, no secrets.\n\n");
+                .append("no source files, no environment, and what looks like a secret was taken out.\n\n");
         sb.append("Project: ").append(nz(ctx.projectName())).append('\n');
         sb.append("Device (task lane): ").append(nz(ctx.device())).append('\n');
         sb.append("Command: ").append(nz(ctx.command())).append('\n');

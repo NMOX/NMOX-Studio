@@ -80,9 +80,25 @@ public final class SecretShapes {
 
     /** The text with every shape above taken out of it. */
     public static String takenOut(String text) {
+        return takenOut(text, false);
+    }
+
+    /**
+     * The same for lines that were printed one after the other, read as the
+     * one text they are, because a key lies across lines. As many come back
+     * as went in: of a key over five lines the first says so and four are empty.
+     */
+    public static List<String> takenOut(List<String> lines) {
+        String text = lines.stream().map(line -> line.replace('\n', ' ')).collect(java.util.stream.Collectors.joining("\n"));
+        return lines.isEmpty() ? List.of() : List.of(takenOut(text, true).split("\n", -1));
+    }
+
+    private static String takenOut(String text, boolean keepsLines) {
         String out = text;
         for (Pattern secret : ALL) {
-            out = secret.matcher(out).replaceAll("[redacted]");
+            out = keepsLines
+                    ? secret.matcher(out).replaceAll(m -> "[redacted]" + "\n".repeat((int) m.group().chars().filter(c -> c == '\n').count()))
+                    : secret.matcher(out).replaceAll("[redacted]");
         }
         for (Pattern who : USER_INFO) {
             out = who.matcher(out).replaceAll("://[redacted]@");

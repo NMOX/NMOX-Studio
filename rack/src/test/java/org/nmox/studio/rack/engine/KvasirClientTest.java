@@ -107,7 +107,7 @@ class KvasirClientTest {
                 .contains("Exit code: 1")
                 .contains("FAIL src/app.test.js")
                 .contains("Expected 2, received 3")
-                .contains("no source files, no environment, no secrets");
+                .contains("no source files, no environment, and what looks like a secret was taken out");
     }
 
     @Test

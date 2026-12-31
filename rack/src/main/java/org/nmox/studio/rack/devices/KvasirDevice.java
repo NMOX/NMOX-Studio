@@ -413,9 +413,26 @@ public class KvasirDevice extends RackDevice {
         onEdt(this::refreshIdle);
     }
 
-    /** The live-recorder failure source (production). */
+    /** A run's end, and what there is to explain about it. */
+    private record Known(FlightRecorder.Event end, String project, Optional<FailureContext> failure) {
+    }
+
+    private volatile Known known;
+
+    /**
+     * The live-recorder failure source (production). Made once for each end
+     * of a run: the lamp asks again on the event thread for every line that
+     * any device prints.
+     */
     private Optional<FailureContext> readFailureFromRecorder() {
-        return FailureContext.fromRecorder(FlightRecorder.getDefault(), projectDir().getName());
+        FlightRecorder.Event end = FlightRecorder.getDefault().last();
+        String project = projectDir().getName();
+        Known now = known;
+        if (now == null || !java.util.Objects.equals(now.end(), end) || !now.project().equals(project)) {
+            now = new Known(end, project, FailureContext.fromRecorder(FlightRecorder.getDefault(), project));
+            known = now;
+        }
+        return now.failure();
     }
 
     /** Sets the idle hint from whether there is a failed run to explain. */
