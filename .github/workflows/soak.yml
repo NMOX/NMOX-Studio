@@ -60,14 +60,16 @@ jobs:
           java-version: 25
           cache: maven
       - name: Build and test, and go on after a red test
+        # from PowerShell, as Build and Test starts it on Windows: what Git's bash
+        # starts there may list every folder and finds Git's own ssh first
+        shell: pwsh
         run: |
-          mkdir -p soak-out
-          ORDER=filesystem
-          [ $((RUN % 2)) -eq 0 ] && ORDER=reversealphabetical
-          EXIT=0
-          mvn -B -ntp verify -Dsurefire.runOrder="$ORDER" -Dmaven.test.failure.ignore=true -Dspotbugs.skip=true > soak-out/build.log 2>&1 || EXIT=$?
-          echo "$ORDER $EXIT" > soak-out/ended
-          grep -aE '^\[(ERROR|WARNING)\].*(Tests run|Rule violated)|^\[ERROR\]   |BUILD|^\[left open\]' soak-out/build.log | tail -200 || true
+          New-Item -ItemType Directory -Force soak-out | Out-Null
+          $order = if ([int]$env:RUN % 2 -eq 0) { 'reversealphabetical' } else { 'filesystem' }
+          mvn -B -ntp verify "-Dsurefire.runOrder=$order" "-Dmaven.test.failure.ignore=true" "-Dspotbugs.skip=true" *> soak-out/build.log
+          [IO.File]::WriteAllText("$PWD/soak-out/ended", "$order $LASTEXITCODE`n")
+          Select-String -Path soak-out/build.log -Pattern '^\[(ERROR|WARNING)\].*(Tests run|Rule violated)|^\[ERROR\]   |BUILD|^\[left open\]' | Select-Object -Last 200 | ForEach-Object Line
+          exit 0
       # its exit code is this job's: green is said by the reports or not at all
       - name: The verdict
         if: always()

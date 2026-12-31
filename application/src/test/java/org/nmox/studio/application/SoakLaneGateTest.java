@@ -255,7 +255,7 @@ class SoakLaneGateTest {
                 .doesNotContain("pull_request", "workflow_run", "workflow_call");
         assertThat(wf).contains("\npermissions:\n  contents: read\n", "os: [ubuntu-latest, windows-latest]\n",
                 "run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\n", "max-parallel: 10\n", "fail-fast: false\n",
-                "[ $((RUN % 2)) -eq 0 ] && ORDER=reversealphabetical\n", "-Dsurefire.runOrder=\"$ORDER\"",
+                "if ([int]$env:RUN % 2 -eq 0) { 'reversealphabetical' } else { 'filesystem' }\n", "\"-Dsurefire.runOrder=$order\"",
                 "exit \"$CODE\"\n", "scripts/soak-report.sh summary said 10 ubuntu-latest windows-latest")
                 .doesNotContain("macos", "secrets.", "GITHUB_TOKEN", "github.token", "write");
         assertThat(wf.lines().map(String::strip).filter(l -> l.startsWith("permissions:"))).as("one grant, at the top").hasSize(1);

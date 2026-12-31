@@ -245,7 +245,8 @@ class OwnFolderStartsLedgerTest {
             helm.applyState(java.util.Map.of("host", "deploy@host.invalid", "command", "true"));
             List<String> argv = new java.util.ArrayList<>(helm.buildCommand());
             argv.set(argv.indexOf("deploy@host.invalid"), evil); // what the refusal above keeps from ever being built
-            argv.addAll(1, List.of("-F", org.nmox.studio.core.process.ProcessSupport.nullDevice().getPath())); // this machine's own ssh settings stay out of the measurement
+            // this machine's own ssh settings stay out of the measurement; an empty file, because Git's ssh on Windows knows no NUL
+            argv.addAll(1, List.of("-F", Files.createFile(scratch.toRealPath().resolve("config")).toString()));
 
             org.nmox.studio.core.process.ProcessSupport.runBounded(argv, scratch.toFile(), java.time.Duration.ofSeconds(30));
             assertThat(Files.exists(marker)).as("the device's argv: %s", argv).isFalse();
