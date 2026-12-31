@@ -143,6 +143,6 @@ class DanglingIncludesGateTest {
                 }
             }
         }
-        assertThat(stubs).as("the rules upstream grammars include and no longer define").isGreaterThanOrEqualTo(30);
+        assertThat(stubs).as("the rules upstream grammars include and no longer define").isGreaterThanOrEqualTo(32);
     }
 }

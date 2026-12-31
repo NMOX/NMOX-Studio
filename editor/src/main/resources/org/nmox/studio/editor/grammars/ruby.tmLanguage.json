@@ -137,7 +137,7 @@
 					"name": "variable.ruby"
 				}
 			},
-			"match": "(?<!\\.)\\b(case|if|elsif|unless|until|while)\\b\\s*(\\()*?\\s*([_a-z][A-Za-z0-9_]*)\\s*=[^=>]",
+			"match": "(?<!\\.)\\b(case|if|elsif|unless|until|while)\\b\\s*(\\()*?\\s*([_a-z][A-Za-z0-9_]*)\\s*(?==[^=>])",
 			"comment": "A local variable assignment in a condition"
 		},
 		{
@@ -1635,7 +1635,7 @@
 							"name": "string.definition.begin.ruby"
 						}
 					},
-					"contentName": "text.haml",
+					"contentName": "string.unquoted.heredoc.ruby",
 					"while": "^(?!\\s*((?:[_\\w]+_|)HAML)\\s*$)",
 					"patterns": [
 						{
@@ -1709,7 +1709,7 @@
 							"name": "string.definition.begin.ruby"
 						}
 					},
-					"contentName": "source.sql",
+					"contentName": "string.unquoted.heredoc.ruby",
 					"while": "^(?!\\s*((?:[_\\w]+_|)SQL)\\s*$)",
 					"patterns": [
 						{
@@ -2116,7 +2116,7 @@
 							"name": "string.definition.begin.ruby"
 						}
 					},
-					"contentName": "text.slim",
+					"contentName": "string.unquoted.heredoc.ruby",
 					"while": "^(?!\\s*((?:[_\\w]+_|)SLIM)\\s*$)",
 					"patterns": [
 						{

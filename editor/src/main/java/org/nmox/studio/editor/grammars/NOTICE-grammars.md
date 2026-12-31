@@ -4,15 +4,16 @@ The `.tmLanguage.json` files in this package are sourced from the
 Visual Studio Code repository, tag **1.151.1**
 (https://github.com/microsoft/vscode/tree/1.151.1/extensions), which
 redistributes them under MIT-compatible licenses. They were taken over from
-tag 1.95.0 on 2026-12-31. Twenty had changed: nineteen are the newer files,
-and YAML's stays, for the reason given with its row. The others are the same
-files at both tags. Upstream origins, as the `cgmanifest.json` beside each
+tag 1.95.0 on 2026-12-31. Twenty had changed. Seventeen are the newer files;
+those of C++, R and YAML stay at 1.95.0, for the reasons below. The others are
+the same files at both tags. Upstream origins, as the `cgmanifest.json` beside each
 file names them at that tag:
 
 | Grammar | VS Code extension | Upstream |
 |---|---|---|
 | java.tmLanguage.json | extensions/java | redhat-developer/vscode-java (MIT) |
-| c.tmLanguage.json / cpp.tmLanguage.json | extensions/cpp | jeff-hykin/better-cpp-syntax (MIT) |
+| c.tmLanguage.json | extensions/cpp | jeff-hykin/better-cpp-syntax (MIT) |
+| cpp.tmLanguage.json | extensions/cpp of VS Code 1.95.0 | jeff-hykin/better-cpp-syntax (MIT) |
 | python.tmLanguage.json | extensions/python | MagicStack/MagicPython (MIT) |
 | ruby.tmLanguage.json | extensions/ruby | Shopify/ruby-lsp (MIT) |
 | rust.tmLanguage.json | extensions/rust | dustypomerleau/rust-syntax (MIT) |
@@ -32,7 +33,8 @@ file names them at that tag:
 | swift.tmLanguage.json | extensions/swift | jtbandes/swift-tmlanguage (MIT) |
 | kotlin.tmLanguage.json | — | fwcd/vscode-kotlin at commit 626e20d5c51a4379c4c0ee293aa89e58b5232aec (MIT) |
 
-| csharp/fsharp/groovy/perl/r/julia .tmLanguage.json | extensions/* | VS Code 1.151.1 bundled (MIT-compatible; `r` is from REditorSupport/vscode-R-syntax) |
+| csharp/fsharp/groovy/perl/julia .tmLanguage.json | extensions/* | VS Code 1.151.1 bundled (MIT-compatible) |
+| r.tmLanguage.json | extensions/r | VS Code 1.95.0 bundled (MIT-compatible) |
 | dart.tmLanguage.json | extensions/dart | dart-lang/dart-syntax-highlight (BSD-3); until 3.24.19 it was Dart-Code/Dart-Code's copy of the same grammar |
 | scala.tmLanguage.json | — | scala/vscode-scala-syntax at commit 672fa16c64e12b2cc8b98da011411463968de727 (MIT) |
 | haskell.tmLanguage.json | — | JustusAdam/language-haskell at commit bb1b12741e4931428586a47a46869cbfc61a3fe9 (by its date; see below) (BSD-3), converted YAML→JSON |
@@ -179,7 +181,13 @@ bundled as *editors*: the NetBeans ide cluster ships native editor
 support for those mimes, and a second registration would duplicate
 editors. (The embed-only YAML grammar above does not bind an editor.)
 
-**YAML's grammar stays at VS Code's tag 1.95.0.** It colours front matter and
+**The grammars of C++ and R stay at VS Code's tag 1.95.0.** Over 120 real
+files the newer C++ file took 1.6 times as long, and `requires` lost its colour
+in the clause behind a template's parameters. What it does better is quieter
+angle brackets. The newer R file only loses: `...`, `::`, and the name and the
+backslash of `sq <- \(x)`. Look again at the next bump.
+
+**YAML's stays there too.** It colours front matter and
 fenced blocks only. The one VS Code has shipped since
 (RedCMD/YAML-Syntax-Highlighter) is five files written for the newest
 Oniguruma. 22 of its patterns do not compile in joni, and block mappings
@@ -187,7 +195,8 @@ begin with one whose look-behind has no bound. In 194 places it writes several
 code points in one escape, `\x{85 2028 2029}`. joni does not refuse that; it
 reads the letters and digits one by one, so a class that should leave out a
 line separator leaves out every `2`. `GrammarRegexesCompileGateTest` fails
-while a shipped grammar holds such an escape.
+while a shipped grammar holds such an escape, or `\u200B` or `\N`, which joni
+misreads the same way.
 
 ## Scope stubs (in-house, not vendored)
 
@@ -204,7 +213,8 @@ only for their scope names — `source.x86_64`, `source.x86`,
 `source.json.comments`, `source.go`, `source.asp.vb.net`,
 `source.css.postcss`, `text.html.javadoc`, `source.toml`,
 `source.postcss`, `source.openesql`, `source.ocaml.ocamldoc`,
-`source.ocaml.interface`, `source.json5`, `regexp`; the batch also
+`source.ocaml.interface`, `source.json5`, `regexp`; since 3.24.19 also
+`text.haml` and `text.slim`; the batch also
 held `text.git-rebase` and `text.git-commit` until 3.2.0 vendored the
 real grammars) — the scopes
 vendored grammars (and the platform's own markdown fences) include and
@@ -238,7 +248,8 @@ still carries a rule-local repository.
 Fourteen vendored grammars include rules by names their own repositories no
 longer define, and one is asked for a rule by another grammar: `c`
 (`string_context`), `cairo` (`lifetimes`), `cpp`
-(`root_context`, which `julia` asks it for), `d` (seven), `fortran` (two), `graphql` (two),
+(`preprocessor_number_literal`, `string_escaped_char`, and `root_context`,
+which `julia` asks it for), `d` (seven), `fortran` (two), `graphql` (two),
 `haxe` (two), `kotlin` (`type-constraint`), `less` (`at-viewport`),
 `ng-expression` (two), `shell` (`arithmetic_dollar`,
 `line_continuation_character`), `swift` (`constraint`,
@@ -279,7 +290,7 @@ grammars and will fail when a later TM4E closes it.
 ## Look-behinds rewritten for joni (3.5.4)
 
 TM4E runs joni, which compiles a look-behind only when every alternative at
-its top level has a fixed length. 22 patterns in eleven vendored
+its top level has a fixed length. 21 patterns in eleven vendored
 grammars use more than that, and joni refuses each one at the moment its
 rule is first needed: `elixir` (one, in the top-level patterns, so every
 file: it opened as an empty editor), `haxe` (one, likewise), `svelte` (nine), `haskell` (one),
@@ -302,6 +313,13 @@ compiles:
 - Haxe's fallback return-type rule asks whether `function` appears anywhere
   earlier on the line, which no bounded pattern can; it is switched off
   (`(?!)`), and the method rule's own return-type rule colours the type.
+
+Three more grammars are changed by the same script, for other reasons. `csharp`
+wrote `\u200B` and `less` wrote `\N`; both are written now as joni reads them.
+In `ruby` the rule for an assignment in a condition took the operator without
+naming it and one character behind it, so `if name ="a b"` lost its opening
+quote; it stops before the operator now. And a Ruby heredoc in SQL, Haml or
+Slim is a string, because there is no grammar for those here.
 
 Only those patterns change. Re-run the script when one of these grammars is
 bumped; it stops if it finds neither the upstream pattern nor its rewrite.

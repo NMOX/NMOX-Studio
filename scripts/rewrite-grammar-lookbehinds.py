@@ -96,6 +96,22 @@ REWRITES["ruby.tmLanguage.json"] = [
 ]
 
 
+# What upstream wrote and the engine reads as something else, or what upstream
+# got wrong: not look-behinds, and rewritten here so that a bump does not lose it
+REWRITES["ruby.tmLanguage.json"] += [
+    # `if line =~ /x/`: the rule took the operator without naming it, and one
+    # character behind it, so `if name ="a b"` swallowed the opening quote
+    ("(?<!\\.)\\b(case|if|elsif|unless|until|while)\\b\\s*(\\()*?\\s*([_a-z][A-Za-z0-9_]*)\\s*=[^=>]",
+     "(?<!\\.)\\b(case|if|elsif|unless|until|while)\\b\\s*(\\()*?\\s*([_a-z][A-Za-z0-9_]*)\\s*(?==[^=>])"),
+]
+# joni reads the letters of \u200B and of \N one by one
+REWRITES["csharp.tmLanguage.json"] = [("\\u200B", "\\x{200B}")]
+REWRITES["less.tmLanguage.json"] = [("(?:\\N|[[:^xdigit:]]", "(?:[^\\n]|[[:^xdigit:]]")]
+# a heredoc in a language that has no grammar here is a string
+NO_GRAMMAR = {"ruby.tmLanguage.json": [('"contentName": "%s"' % scope, '"contentName": "string.unquoted.heredoc.ruby"')
+                                       for scope in ("source.sql", "text.haml", "text.slim")]}
+
+
 def in_json(pattern):
     """The pattern as it stands inside a JSON string."""
     return json.dumps(pattern, ensure_ascii=False)[1:-1]
@@ -115,6 +131,8 @@ def main(directory):
             elif new_text not in text:
                 sys.exit("%s: neither the pattern upstream wrote nor its rewrite is here: %s\n"
                          "The grammar changed; decide the rewrite again and update this table." % (name, old))
+        for old, new in NO_GRAMMAR.get(name, []):
+            text = text.replace(old, new)
         if text != before:
             json.loads(text)  # what is written is a grammar, or nothing is written
             with open(path, "w", encoding="utf-8", newline="") as f:

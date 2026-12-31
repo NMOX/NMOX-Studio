@@ -29,7 +29,7 @@
 	],
 	"repository": {
 		"hover": {
-			"begin": "\\A\\u200B",
+			"begin": "\\A\\x{200B}",
 			"name": "meta.hover.cs",
 			"end": "(?!)",
 			"patterns": [
@@ -115,7 +115,7 @@
 					]
 				},
 				{
-					"begin": "(?x)\n(?<=\\u200B)\n(?<constructor>\n  @?[_[:alpha:]][_[:alnum:]]*\n  (?<args><(?:[^<>]|\\g<args>)*>)?\n  (?:\\s*(?:\\.|::)\\s*@?[_[:alpha:]][_[:alnum:]]*\\g<args>?)*\n)\\s*(?=\\()",
+					"begin": "(?x)\n(?<=\\x{200B})\n(?<constructor>\n  @?[_[:alpha:]][_[:alnum:]]*\n  (?<args><(?:[^<>]|\\g<args>)*>)?\n  (?:\\s*(?:\\.|::)\\s*@?[_[:alpha:]][_[:alnum:]]*\\g<args>?)*\n)\\s*(?=\\()",
 					"beginCaptures": {
 						"1": {
 							"patterns": [
