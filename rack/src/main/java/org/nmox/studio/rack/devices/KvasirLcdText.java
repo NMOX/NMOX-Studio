@@ -149,17 +149,45 @@ final class KvasirLcdText {
         List<String> out = new ArrayList<>();
         int spare = ROWS - sections.size();
         for (String section : sections) {
-            int cut = section.length() > KvasirDevice.LCD_COLUMNS && spare > 0
-                    ? section.lastIndexOf(' ', KvasirDevice.LCD_COLUMNS) : -1;
+            int cut = spare > 0 && columns(section) > KvasirDevice.LCD_COLUMNS ? rowEnd(section) : -1;
             if (cut > 0) {
                 out.add(section.substring(0, cut));
-                out.add(section.substring(cut + 1));
+                out.add(section.substring(cut).stripLeading());
                 spare--;
             } else {
                 out.add(section);
             }
         }
         return out;
+    }
+
+    /** Where the first row of a wide section ends: at a space, or beside an ideograph, which needs none. */
+    private static int rowEnd(String section) {
+        int end = -1;
+        int used = 0;
+        for (int i = 0; i < section.length() && used <= KvasirDevice.LCD_COLUMNS; i++) {
+            char c = section.charAt(i);
+            if (c == ' ' || i > 0 && ideograph(c) || i > 0 && wide(section.charAt(i - 1)) && !wide(c) && Character.isLetterOrDigit(c)) {
+                end = i;
+            }
+            used += wide(c) ? 2 : 1;
+        }
+        return end;
+    }
+
+    /** How many columns of the glass a text takes: the characters of Chinese, Japanese and Korean take two. */
+    static int columns(String text) {
+        return text.length() + (int) text.chars().filter(c -> wide((char) c)).count();
+    }
+
+    private static boolean wide(char c) {
+        return c >= '\u1100' && c <= '\u115F' || c >= '\u2E80' && c <= '\uA4CF' || c >= '\uAC00' && c <= '\uD7A3'
+                || c >= '\uF900' && c <= '\uFAFF' || c >= '\uFF00' && c <= '\uFF60';
+    }
+
+    /** A wide character that may open a row: a word's, not a full stop's or a comma's. */
+    private static boolean ideograph(char c) {
+        return wide(c) && Character.isLetter(c);
     }
 
     /** Whether the line opens (after a list mark, if it has one) with a short label and a colon. */

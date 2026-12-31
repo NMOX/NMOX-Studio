@@ -91,6 +91,21 @@ class KvasirLcdTextTest {
     }
 
     @Test
+    @DisplayName("an ideograph takes two columns and a row may end after any of them (photographed in Chinese: the middle of the fix was lost behind an ellipsis)")
+    void theSpareRowOfChinese() {
+        String ten = "\u6253\u5F00\u6587\u4EF6\u6539\u6298\u6263\u7684\u8BA1\u7B97"; // ten ideographs
+        String fix = "\u4FEE\u590D\uFF1A " + ten + ten + ten + "\uFF0C\u597D";
+        String[] rows = KvasirLcdText.glance("\u8BCA\u65AD\uFF1A \u9519\n" + fix).split("\n");
+        assertThat(rows).as("the fix goes on in the spare row").hasSize(3);
+        assertThat(rows[1] + rows[2]).as("nothing is lost where it is cut").isEqualTo(fix);
+        assertThat(KvasirLcdText.columns(rows[1])).isBetween(KvasirDevice.LCD_COLUMNS - 4, KvasirDevice.LCD_COLUMNS);
+        assertThat(KvasirLcdText.columns("abc \u9519\uFF0C")).isEqualTo(8);
+        String comma = "\u4FEE\u590D\uFF1A " + "\u6539".repeat((KvasirDevice.LCD_COLUMNS - 7) / 2) + "\uFF0C\u597D\u597D";
+        assertThat(KvasirLcdText.glance("\u8BCA\u65AD\uFF1A \u9519\n" + comma).split("\n")[2])
+                .as("a comma does not open a row").doesNotStartWith("\uFF0C").endsWith("\uFF0C\u597D\u597D");
+    }
+
+    @Test
     @DisplayName("bold: **x** and __x__ become x, also around a code span, in brackets, and before a colon")
     void boldMarksAreRemoved() {
         assertThat(KvasirLcdText.plain("**Diagnosis:** the port is taken")).isEqualTo("Diagnosis: the port is taken");
