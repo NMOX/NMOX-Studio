@@ -130,7 +130,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | N2 | What a runner can show now | L | | done, 3.24.16; 26 with U2 |
 | H3 | The pictures at the door | L | G1, N1 | done, 3.24.16 |
 | H4 | One feature list on the README | S | H1 | done, 3.24.14 |
-| U1 | The platform after RELEASE310 (C4a) | L | G6 | todo |
+| U1 | The platform after RELEASE310 (C4a) | L | G6, NetBeans 33 | held, 2026-12-31 |
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | todo |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
 | U4 | JavaFX after U1 | M | U1 | todo |
@@ -750,10 +750,12 @@ still has no `registerCapability`. TM4E is still 0.14.1 there, so ledger
 Bring the upstream state of 45, 123, 130 and 138 up to date in the same
 pass.
 
-**Begun 2026-12-31**, on GitHub's machines, with no version moved:
+**Measured and held 2026-12-31**, on GitHub's machines, with no version moved:
 [release320-dossier.md](release320-dossier.md). It builds, passes the tests and
-the journeys on three systems, and the names we reach into are there. The
-largest thing left is git over SSH, whose client is another one.
+the journeys on three systems, and the names we reach into are there. It is
+held because 32 does not start its bundles on a computer in Saudi Arabia, and
+because a key with a passphrase no longer signs in to git. Reopens when
+NetBeans 33 is out: measure both again there first. U4 waits with it.
 
 ### U2, U3, U4, U5
 

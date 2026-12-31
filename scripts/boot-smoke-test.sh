@@ -95,7 +95,16 @@ if [ "${TRACE_LAUNCHER:-no}" = yes ]; then
     set -- "$@" --trace "$(native "$TRACE")"
 fi
 
-echo "boot-smoke: booting $LAUNCHER"
+# BOOT_SMOKE_COMPUTER="ar SA" starts it as on a computer set to that language
+# and country. Java writes numbers in that country's digits where nobody asked
+# for a language, and NetBeans 32 could not start its bundles there
+# (apache/netbeans#9850). The log must then say that this is where it ran.
+COMPUTER="${BOOT_SMOKE_COMPUTER:-}"
+if [ -n "$COMPUTER" ]; then
+    set -- "$@" "-J-Duser.language=${COMPUTER% *}" "-J-Duser.country=${COMPUTER#* }"
+fi
+
+echo "boot-smoke: booting $LAUNCHER${COMPUTER:+ as on a computer in $COMPUTER}"
 echo "boot-smoke: userdir  $USERDIR (fresh, removed on exit)"
 
 BOOT_START=$(date +%s)
@@ -158,6 +167,9 @@ grep -q "Turning on modules" "$LOG" || fail_with_log "module system never starte
 # held: the list of modules this boot turned on must not contain it.
 if grep -qE '^[[:space:]]+org\.netbeans\.(modules|lib)\.uihandler ' "$LOG"; then
     fail_with_log "the platform's usage-statistics module (uihandler) was turned on; the product promises no telemetry"
+fi
+if [ -n "$COMPUTER" ] && ! grep -q "System Locale; Encoding = ${COMPUTER% *}_${COMPUTER#* } " "$LOG"; then
+    fail_with_log "it did not run as on a computer in $COMPUTER, so this start proves nothing about one"
 fi
 [ "$APP_EXIT" -eq 0 ] || fail_with_log "launcher exited $APP_EXIT (expected a clean shutdown)"
 
