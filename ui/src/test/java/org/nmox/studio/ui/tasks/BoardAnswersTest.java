@@ -116,8 +116,9 @@ class BoardAnswersTest {
     }
 
     @AfterEach
-    void nobodyListens() {
+    void nobodyListens() throws Exception {
         Heard.stop();
+        Heard.offTheLine();
     }
 
     @Test

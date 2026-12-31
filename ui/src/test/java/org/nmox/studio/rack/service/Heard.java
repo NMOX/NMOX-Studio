@@ -21,4 +21,15 @@ public final class Heard {
     public static void stop() {
         SpokenRefusal.resetHeard();
     }
+
+    /**
+     * Takes the sentence that lingers off the status line, after everything
+     * that might still say one is done: it hides plain status text for fifteen
+     * seconds, and the next class may read the line.
+     */
+    public static void offTheLine() throws Exception {
+        RackService.getDefault().awaitPatchIdle();
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        SpokenRefusal.hold(null);
+    }
 }
