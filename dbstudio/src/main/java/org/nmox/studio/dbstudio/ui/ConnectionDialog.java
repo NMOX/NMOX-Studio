@@ -98,6 +98,8 @@ final class ConnectionDialog extends JPanel {
     /** TLS opt-in: CouchDB's https (ledger 54 L2) and MySQL/MariaDB's sslMode (3.9.0). */
     private final javax.swing.JCheckBox secureBox =
             new javax.swing.JCheckBox(Bundle.ConnectionDialog_useTls());
+    /** What the connection will do about TLS, for the engine and the box as they stand. */
+    private final JLabel tlsLabel = new JLabel(" ");
     private final JLabel testLabel = new JLabel(" ");
     private final JPanel cards = new JPanel(new CardLayout());
 
@@ -120,6 +122,7 @@ final class ConnectionDialog extends JPanel {
 
         engineCombo.setRenderer(new EngineRenderer());
         engineCombo.addActionListener(e -> engineChanged());
+        secureBox.addItemListener(e -> tlsSaid());
 
         JPanel top = grid();
         addRow(top, 0, Bundle.ConnectionDialog_nameLabel(), nameField);
@@ -190,6 +193,7 @@ final class ConnectionDialog extends JPanel {
         JLabel hint = new JLabel(Bundle.ConnectionDialog_keychainHint());
         addRow(panel, 5, "", hint);
         addRow(panel, 6, "", secureBox);
+        addRow(panel, 7, "", tlsLabel);
         return panel;
     }
 
@@ -236,8 +240,8 @@ final class ConnectionDialog extends JPanel {
         lastDefaultPort = engine.defaultPort();
         // the TLS flag means something on CouchDB's HTTP transport and on the
         // MySQL/MariaDB driver (3.9.0: Connector/J 4.0 dials TLS by default,
-        // so the mode is always ours to say); PostgreSQL negotiates its own,
-        // Mongo's client has its own setting
+        // so the mode is always ours to say); for PostgreSQL and MongoDB there
+        // is nothing to choose, and tlsLabel says what they do
         secureBox.setVisible(engine.offersTls());
         // one literal per sink: the markup-render gates read the head of each
         // setText/setToolTipText argument, and a ternary's head is not a literal
@@ -248,8 +252,19 @@ final class ConnectionDialog extends JPanel {
             secureBox.setText(Bundle.ConnectionDialog_useTls());
             secureBox.setToolTipText(Bundle.ConnectionDialog_tlsTooltip());
         }
+        tlsSaid();
         revalidate();
         repaint();
+    }
+
+    private void tlsSaid() {
+        String sentence = TlsWords.sentence(specFromFields(""));
+        tlsLabel.setText(Bundle.TlsWords_small(sentence == null ? "" : sentence));
+    }
+
+    /** Package-private for the TLS test. */
+    String tlsLine() {
+        return tlsLabel.getText();
     }
 
     private ConnectionSpec specFromFields(String id) {

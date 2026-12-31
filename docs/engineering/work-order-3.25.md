@@ -608,6 +608,13 @@ DB Studio's checks. Do not change a default. Say the mode in the
 connection dialog and on the tree, and say on a Services connection that
 NetBeans made it. Whether the default should change is the owner's.
 
+**Found when it was built.** `prefer` is weaker than its name. The driver
+checks no certificate, and when a server that has TLS refuses the encrypted
+login, the driver logs in again in the clear by itself (measured with the
+bundled 42.7.15). MongoDB is always in the clear, and the dialog offers
+nothing for it. Both are said now; the ledger item has the measurement for
+the owner's decision.
+
 ## P. The pipeline
 
 ### P1. Flaky tests as a class: open files, and ten builds of one commit

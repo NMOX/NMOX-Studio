@@ -1281,7 +1281,7 @@ the launchpad does not scroll.
 ## Added by the review of 3.9.0's DB Studio (2026-11-13)
 
 ### 142. What the hostile read of DB Studio's connection URL found and left
-Status: open [security] A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode.
+Status: open [security] A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL uses TLS only where the server offers it. Both are said in the window; the default is the owner's.
 
 Fixed in the review (tests `LoopbackRuleTest`, `HostileSpecUrlTest`,
 `HumanizeScopeTest`, `NotificationDetailIsPlainTest`): a host NAMED
@@ -1314,8 +1314,10 @@ reason:
   user registered there, refused for TLS, is told to untick *Use TLS* —
   and a Services entry has no such box (Edit is disabled for it). Read from
   the code, not reproduced: it needs a registered MySQL-family driver that
-  fails with those words. The user guide says the Services connections
-  "run in the same console" and says nothing of what they do not get.
+  fails with those words. **Said since package T3:** the tree says behind
+  each that NetBeans made it and that DB Studio does not check it, its
+  tooltip names what is not checked, and the user guide says the same. The
+  protections themselves are still absent.
 - **The third TLS rule is still loose where it applies, less so since
   3.13.1.** The named false positive is closed by measurement: a refused
   login arrives with SQLSTATE 28000 on mysql:8.4 and mariadb:11, and
@@ -1341,6 +1343,19 @@ reason:
   `sslmode=prefer`, which an active attacker can downgrade). Unchanged and
   out of this review's scope; with the option check a spec can no longer
   set `sslmode` either, in either direction, short of the Services window.
+  **Said since package T3** in the connection dialog and on the tree, as is
+  each other engine's mode (`TlsMode`, held against the bundled drivers by
+  `TlsModeTest`). Measured there with pgJDBC 42.7.15 and a server of the
+  test's own: it asks for TLS first; it takes a certificate nobody vouches
+  for; it logs in in the clear where the server says it has none; and after
+  a server that has TLS refused the encrypted login (SQLSTATE 28000) it
+  logs in once more in the clear by itself. Read in its classes and not
+  tried: it does the last also when the encrypted attempt times out. So a
+  server that takes TLS can still be spoken to in the clear, which the plan
+  did not know. Whether the default should change is the owner's decision.
+- **MongoDB has no TLS at all here** (said since package T3). The address is
+  `mongodb://` with no TLS option, the driver's own default is off, and the
+  dialog has no box for it. A server that requires TLS cannot be reached.
 - **A comma in the host is left alone** (`h1,h2`): both drivers read it as
   a list of hosts, the field shows it as typed, and it never counts as the
   loopback. pgJDBC will try the second host when the first is down.

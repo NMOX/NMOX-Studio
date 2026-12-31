@@ -2043,7 +2043,12 @@ for each project, and that question names the server too. **Use TLS** in the con
 MySQL, MariaDB or CouchDB server and verifies its certificate — a cloud
 database that requires TLS connects, a local one without it connects in
 the clear as before, and a server that offers no TLS says so in plain
-words when the box is ticked. Three ways connections find you: add one manually, accept the
+words when the box is ticked. The dialog says under the password what the
+connection will do, and the tree says it in short behind the name. For
+PostgreSQL there is nothing to choose: the driver uses TLS only if the
+server offers it, does not check the certificate, and goes on in the clear
+where the server offers none or refuses the encrypted login. MongoDB is
+always in the clear. Three ways connections find you: add one manually, accept the
 offer when your project's `.env` carries `DB_*`/`DATABASE_URL`, or accept
 the offer when a database container is running in Docker. The console is
 kind-aware (SQL kit for SQL engines, JSON commands for Mongo/Couch), runs
@@ -2265,7 +2270,11 @@ says when more remained, and **Cancel** stops the command on the server, so
 the connection is ready for the next one.
 NetBeans Database Explorer connections (Oracle, Derby, anything with a
 JDBC driver) appear in the tree too and run in the same console; their
-grids are read-only, for the reason above. The
+grids are read-only, for the reason above. NetBeans makes these
+connections, from the address you gave the Services window, and the tree
+says so behind each. What DB Studio checks for its own is not checked for
+them: the TLS mode, and options hidden in the address, such as one that lets
+the server ask for your files. The
 PostgreSQL driver that explorer offers (**Window ▸ Services ▸ Databases ▸
 Drivers**) is the one DB Studio bundles and keeps current, so a connection
 made in either place uses the same driver.

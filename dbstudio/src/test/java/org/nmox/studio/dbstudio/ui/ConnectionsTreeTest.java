@@ -140,6 +140,40 @@ class ConnectionsTreeTest {
         assertThat(painted("Loading")).contains("<i>");
     }
 
+    /** What the tree shows when the mouse rests on a row, asked the way the tree asks its rows. */
+    private String tooltip(Object userObject) throws Exception {
+        return f.onEdt(() -> ((JLabel) tree.getCellRenderer().getTreeCellRendererComponent(
+                tree, new DefaultMutableTreeNode(userObject), false, false, false, 0, false)).getToolTipText());
+    }
+
+    @Test
+    @DisplayName("a connection says on the tree what it does about TLS, and the whole of it in its tooltip")
+    void theTlsModeIsOnTheTree() throws Exception {
+        ConnectionSpec postgres = new ConnectionSpec("p", "p", DbEngine.POSTGRES, "db.example", 5432, "d", "u", "");
+        assertThat(painted(postgres)).contains("PostgreSQL \u00b7 TLS if the server offers it");
+        assertThat(tooltip(postgres)).contains(Bundle.TlsWords_ifOffered());
+        assertThat(painted(new ConnectionSpec("m", "m", DbEngine.MYSQL, "h", 1, "d", "u", ""))).contains("MySQL \u00b7 no TLS");
+        assertThat(painted(new ConnectionSpec("m", "m", DbEngine.MYSQL, "h", 1, "d", "u", "", true))).contains("(MySQL \u00b7 TLS)");
+        ConnectionSpec file = new ConnectionSpec("s", "s", DbEngine.SQLITE, "", 0, "", "", "s.sqlite");
+        assertThat(painted(file)).contains("(SQLite)");
+        assertThat(tooltip(file)).isNull();
+        assertThat(tooltip(postgres)).isNotNull();
+        assertThat(tooltip(new TableInfo("", "", "t", "TABLE"))).as("nothing is left over from the row before").isNull();
+        assertThat(tree.getMouseListeners()).as("the tree shows tooltips at all")
+                .contains(javax.swing.ToolTipManager.sharedInstance());
+    }
+
+    @Test
+    @DisplayName("a connection of the Services window says that NetBeans made it and that DB Studio's checks do not cover it")
+    void aServicesConnectionSaysWhoMadeIt() throws Exception {
+        for (DbEngine engine : new DbEngine[]{DbEngine.POSTGRES, null}) { // null: Derby, Oracle and the like
+            ConnectionSpec spec = new ConnectionSpec("nb:theirs", "theirs", engine, "h", 1, "d", "u", null);
+            assertThat(painted(spec)).contains("made by NetBeans, not checked by DB Studio")
+                    .as("what its driver does is not ours to say").doesNotContain("TLS");
+            assertThat(tooltip(spec)).contains(Bundle.TlsWords_services()).contains("NetBeans made this connection");
+        }
+    }
+
     @Test
     @DisplayName("a typed cell is tinted, Revert takes the tint and the value back")
     void aTypedCellIsTinted() throws Exception {
