@@ -473,7 +473,9 @@ final class Journeys {
                     hands.action("Debug", DEBUG + "ContinueAction");
                 }
                 journal.await("run " + time + " finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42")
-                        && ProcessHandle.of(program).isEmpty() && !enabled(app, DEBUG + "ContinueAction"));
+                        && ProcessHandle.of(program).isEmpty() && !enabled(app, DEBUG + "ContinueAction")
+                        // the session goes after its program, later on Windows, and until then F5 starts nothing: it says that a program runs
+                        && !enabled(app, DEBUG + "KillAction"));
             }
             journal.note("early stops: " + early + " of " + DEBUGGED_TIMES);
             Journal.check(App.windows() ? early < DEBUGGED_TIMES : early == 0, "stopped before the first line " + early + " times of " + DEBUGGED_TIMES);
