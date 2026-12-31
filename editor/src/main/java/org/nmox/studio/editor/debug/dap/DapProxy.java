@@ -80,6 +80,8 @@ public final class DapProxy {
     private final List<ChildRelay> relays = new CopyOnWriteArrayList<>();
     /** How long a relay waits for the platform to dial its port. */
     static final int ACCEPT_TIMEOUT_MS = 30_000;
+    /** How long the platform has to read a child session's last words before its socket goes. */
+    private static final long READ_OUT_MILLIS = 10_000;
 
     private final Object toClientLock = new Object();
     private final Object toParentLock = new Object();
@@ -371,6 +373,11 @@ public final class DapProxy {
      * {@code attachedChildSession} is ours and never reaches the adapter;
      * and a {@code startDebugging} the adapter raises on THIS link spawns
      * another relay, offered on this link's platform session.
+     *
+     * <p>The platform ends a session on the word {@code terminated} and on
+     * nothing else: a closed stream leaves it standing, its actions still lit
+     * (3.24.18; read in its {@code DAPDebugger}, and seen on Linux one run in
+     * four). So whatever ends a relay, that word is written first, once.
      */
     private final class ChildRelay {
         private final ServerSocket server;
@@ -386,6 +393,10 @@ public final class DapProxy {
         private volatile int attachSeq = Integer.MIN_VALUE;
         private volatile Socket platform;
         private volatile Socket adapter;
+        /** The run is over, whether or not the platform has dialed yet. */
+        private volatile boolean over;
+        /** The platform was told the end; guarded by {@link #toPlatformLock}. */
+        private boolean endSaid;
 
         ChildRelay(JSONObject configuration, String request) throws IOException {
             this.configuration = configuration;
@@ -419,24 +430,60 @@ public final class DapProxy {
             try {
                 adapter = dial(adapterPort);
             } catch (IOException ex) {
-                LOG.log(Level.INFO, "could not reach the adapter for a child session", ex);
-                closeQuietly(p);
+                LOG.log(over ? Level.FINE : Level.INFO, "could not reach the adapter for a child session", ex);
+                sayTheEnd();
+                return;
+            }
+            if (over) { // the run ended between the two dials
+                end();
                 return;
             }
             pumpFrames("nmox-dap-child-platform", platform, this::onPlatformFrame, () -> {
                 closeQuietly(adapter);
                 closeQuietly(platform);
             });
-            pumpFrames("nmox-dap-child-adapter", adapter, this::onAdapterFrame, () -> {
-                // half-close so the platform drains what we wrote (the
-                // terminated event is the last thing) before it reads EOF
-                try {
-                    platform.shutdownOutput();
-                } catch (IOException ex) {
-                    LOG.log(Level.FINE, "child session half-close failed", ex);
+            pumpFrames("nmox-dap-child-adapter", adapter, this::onAdapterFrame, this::end);
+        }
+
+        /** The run, or this target, is over: the platform's session hears it and the adapter's link goes. */
+        void end() {
+            over = true;
+            closeServer();
+            sayTheEnd();
+            closeQuietly(adapter);
+        }
+
+        /**
+         * The last word, and then a half-close, so that the platform reads
+         * all of it before the end of the stream. Its socket is closed when
+         * the platform closes its own, or after a while when it does not.
+         */
+        private void sayTheEnd() {
+            Socket p = platform;
+            if (p == null) {
+                return;
+            }
+            synchronized (toPlatformLock) {
+                if (p.isOutputShutdown() || p.isClosed()) {
+                    return;
                 }
-                closeQuietly(adapter);
-            });
+                try {
+                    if (!endSaid) {
+                        writeInjected(new JSONObject().put("type", "event").put("event", "terminated"));
+                    }
+                    p.shutdownOutput();
+                } catch (IOException ex) {
+                    LOG.log(Level.FINE, "the end did not reach a child session", ex);
+                }
+            }
+            Threads.startDaemon(() -> {
+                try {
+                    Thread.sleep(READ_OUT_MILLIS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+                closeQuietly(p);
+            }, "nmox-dap-child-read-out");
         }
 
         private void onPlatformFrame(JSONObject frame) throws IOException {
@@ -508,12 +555,13 @@ public final class DapProxy {
         private void writeInjected(JSONObject frame) throws IOException {
             synchronized (toPlatformLock) {
                 frame.put("seq", injected++);
-                DapFrames.write(platform.getOutputStream(), frame.toString());
+                writePlatform(frame);
             }
         }
 
         private void writePlatform(JSONObject frame) throws IOException {
             synchronized (toPlatformLock) {
+                endSaid |= "terminated".equals(frame.optString("event"));
                 DapFrames.write(platform.getOutputStream(), frame.toString());
             }
         }
@@ -729,7 +777,7 @@ public final class DapProxy {
         }
         closeQuietly(childSocket);
         closeQuietly(parentSocket);
-        relays.forEach(ChildRelay::close);
+        relays.forEach(ChildRelay::end);
         stopAdapter();
     }
 
