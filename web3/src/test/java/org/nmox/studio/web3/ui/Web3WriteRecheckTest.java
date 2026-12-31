@@ -150,6 +150,7 @@ class Web3WriteRecheckTest {
             flushSaveLane();
             SwingUtilities.invokeAndWait(() -> { });
             if (done.call()) {
+                SwingUtilities.invokeAndWait(() -> { }); // it was asked from outside, maybe in the middle of an event
                 return;
             }
             StudioFixture.laneIdle();

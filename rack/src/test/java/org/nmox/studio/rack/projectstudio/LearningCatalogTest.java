@@ -150,7 +150,7 @@ class LearningCatalogTest {
     @DisplayName("the Playwright space installs the one browser its tests use, and says what the download costs")
     void playwrightInstallsWhatItUses() {
         LearningCatalog.Space space = LearningCatalog.find("playwright");
-        assertThat(LearningSpace.installHint(space))
+        assertThat(LearningSpace.installHint(space).replaceAll("'$", "")) // Linux's brings its own shell, in quotes
                 .as("no `projects` in the space's config, so Chromium alone runs: Firefox and WebKit were downloaded for nothing")
                 .endsWith("npx playwright install chromium");
         assertThat(space.tutorial()).contains("npx playwright install chromium").contains("about 600 MB");

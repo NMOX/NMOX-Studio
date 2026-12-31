@@ -131,6 +131,7 @@ class HeldConnectionTest {
             ((SaveLane) lane.get(null)).flush(5, TimeUnit.SECONDS);
             SwingUtilities.invokeAndWait(() -> { });
             if (done.getAsBoolean()) {
+                SwingUtilities.invokeAndWait(() -> { }); // it was asked from outside, maybe in the middle of an event
                 return;
             }
             Thread.sleep(20);
