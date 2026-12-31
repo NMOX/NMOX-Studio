@@ -163,6 +163,10 @@ From package H2, which measured every server that starts without trust.
 ### 177. Two builds of one commit do not skip the same number of tests
 Status: open [proof] Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather.
 
+On Linux it goes by the order of the classes: 155 in the order of the folder
+and 154 in the reverse one, in ten builds of ten (3.24.11). So a class leaves
+something behind that another one looks for.
+
 Seen in the twenty builds of 3.24.10. A test that leaves itself out when it
 finds a machine slow or a port taken proves nothing that day and says so
 nowhere.
